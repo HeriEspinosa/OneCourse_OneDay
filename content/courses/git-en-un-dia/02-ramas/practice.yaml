@@ -1,0 +1,188 @@
+type: SIMULATION
+content:
+  es:
+    title: Viernes, 5 p. m. Bug en producción
+    intro: Estás a mitad de una nueva función. Cada decisión cambia lo que pasa después.
+    competencies:
+      - { id: seguridad, label: Seguridad del código }
+      - { id: flujo, label: Flujo de equipo }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'Estás en la rama `feature/carrito` con cambios **sin guardar**. Llega un mensaje: «¡El botón de pago está roto en producción! ¿Puedes arreglarlo ya?». ¿Qué haces primero?'
+        choices:
+          - text: Guardo mi trabajo a medias (un commit "WIP" en mi rama o `git stash`) antes de cambiar de rama.
+            next: guardado
+            effects: { seguridad: 2, flujo: 1 }
+            feedback: Bien. Tu trabajo queda a salvo y no se mezclará con el arreglo.
+          - text: Me cambio a `main` directamente, con los cambios sin guardar.
+            next: mezcla
+            effects: { seguridad: -2 }
+            feedback: Git se niega o intenta llevarse tus cambios a la otra rama. El arreglo y la función quedarán mezclados.
+          - text: Arreglo el bug aquí mismo, en `feature/carrito`, y lo subo todo junto.
+            next: final_mezclado
+            effects: { flujo: -2 }
+            feedback: El arreglo urgente ahora depende de una función a medio terminar.
+      mezcla:
+        text: Git te avisa de que tus cambios locales se sobrescribirían. ¿Qué haces?
+        choices:
+          - text: Vuelvo atrás y guardo con `git stash` antes de seguir.
+            next: guardado
+            effects: { seguridad: 1 }
+            feedback: Rectificar a tiempo también es profesional.
+          - text: Fuerzo el cambio con `git checkout -f`.
+            next: final_perdido
+            effects: { seguridad: -3 }
+            feedback: '`-f` descartó tus cambios sin preguntar.'
+      guardado:
+        text: Tu trabajo está a salvo. ¿Dónde haces el arreglo?
+        choices:
+          - text: 'Actualizo `main` y creo una rama `hotfix/boton-pago` desde ahí (`git switch main && git pull && git switch -c hotfix/boton-pago`).'
+            next: hotfix
+            effects: { flujo: 2 }
+            feedback: El arreglo nace de la versión real de producción y queda aislado.
+          - text: Hago el arreglo directamente en `main` y lo subo.
+            next: directo_main
+            effects: { flujo: -1, seguridad: -1 }
+            feedback: Funciona, pero nadie revisará un cambio que va directo a producción.
+      hotfix:
+        text: Arreglaste el bug en `hotfix/boton-pago` y las pruebas pasan. ¿Cómo lo integras?
+        choices:
+          - text: Abro un Pull Request hacia `main`, pido una revisión rápida y, tras fusionar, actualizo mi rama de la función con `main`.
+            next: final_ideal
+            effects: { flujo: 2, seguridad: 1 }
+          - text: Lo fusiono yo mismo en `main` sin revisión y vuelvo a mi función.
+            next: final_bueno
+            effects: { flujo: -1 }
+      directo_main:
+        text: El arreglo ya está en `main`, pero tu rama de la función no lo tiene. ¿Algo más?
+        choices:
+          - text: Actualizo mi rama de la función con `git merge main` para no arrastrar el bug.
+            next: final_bueno
+            effects: { flujo: 1 }
+          - text: Sigo con mi función como si nada.
+            next: final_regular
+            effects: { flujo: -1 }
+      final_ideal:
+        text: Fin del escenario.
+        ending:
+          title: Arreglo limpio, revisado y sin perder nada
+          text: Aislaste tu trabajo, creaste un hotfix desde producción, lo revisaron y mantuviste tu rama al día. Así trabaja un equipo profesional.
+          score: 1
+      final_bueno:
+        text: Fin del escenario.
+        ending:
+          title: Bug arreglado, con riesgos
+          text: El bug está resuelto, pero un cambio sin revisión o una rama desactualizada pueden causar problemas la próxima vez.
+          score: 0.7
+      final_regular:
+        text: Fin del escenario.
+        ending:
+          title: Arreglo con deuda
+          text: Tu rama de la función no tiene el arreglo; cuando la fusiones podrías reintroducir el bug.
+          score: 0.4
+      final_mezclado:
+        text: Fin del escenario.
+        ending:
+          title: Arreglo urgente atrapado en una función a medias
+          text: Para publicar el arreglo hay que publicar también código sin terminar. Usa ramas separadas para cosas separadas.
+          score: 0.2
+      final_perdido:
+        text: Fin del escenario.
+        ending:
+          title: Trabajo perdido
+          text: Forzar el cambio descartó tus cambios. Guarda siempre antes de cambiar de rama.
+          score: 0
+  en:
+    title: Friday, 5 p.m. Bug in production
+    intro: You are halfway through a new feature. Every decision changes what happens next.
+    competencies:
+      - { id: seguridad, label: Code safety }
+      - { id: flujo, label: Team workflow }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'You are on the `feature/cart` branch with **unsaved** changes. A message arrives: "The checkout button is broken in production! Can you fix it now?". What do you do first?'
+        choices:
+          - text: I save my unfinished work (a "WIP" commit on my branch or `git stash`) before switching branches.
+            next: guardado
+            effects: { seguridad: 2, flujo: 1 }
+            feedback: Good. Your work is safe and will not get mixed with the fix.
+          - text: I switch to `main` right away, with the unsaved changes.
+            next: mezcla
+            effects: { seguridad: -2 }
+            feedback: Git refuses or tries to carry your changes to the other branch. The fix and the feature will get mixed.
+          - text: I fix the bug right here on `feature/cart` and push everything together.
+            next: final_mezclado
+            effects: { flujo: -2 }
+            feedback: The urgent fix now depends on an unfinished feature.
+      mezcla:
+        text: Git warns you that your local changes would be overwritten. What do you do?
+        choices:
+          - text: I go back and save with `git stash` before continuing.
+            next: guardado
+            effects: { seguridad: 1 }
+            feedback: Correcting course in time is professional too.
+          - text: I force the switch with `git checkout -f`.
+            next: final_perdido
+            effects: { seguridad: -3 }
+            feedback: '`-f` discarded your changes without asking.'
+      guardado:
+        text: Your work is safe. Where do you make the fix?
+        choices:
+          - text: 'I update `main` and create a `hotfix/checkout-button` branch from there (`git switch main && git pull && git switch -c hotfix/checkout-button`).'
+            next: hotfix
+            effects: { flujo: 2 }
+            feedback: The fix starts from the real production version and stays isolated.
+          - text: I make the fix directly on `main` and push it.
+            next: directo_main
+            effects: { flujo: -1, seguridad: -1 }
+            feedback: It works, but nobody will review a change that goes straight to production.
+      hotfix:
+        text: You fixed the bug on `hotfix/checkout-button` and the tests pass. How do you integrate it?
+        choices:
+          - text: I open a Pull Request into `main`, ask for a quick review and, after merging, update my feature branch with `main`.
+            next: final_ideal
+            effects: { flujo: 2, seguridad: 1 }
+          - text: I merge it into `main` myself without review and go back to my feature.
+            next: final_bueno
+            effects: { flujo: -1 }
+      directo_main:
+        text: The fix is now on `main`, but your feature branch does not have it. Anything else?
+        choices:
+          - text: I update my feature branch with `git merge main` so I do not carry the bug.
+            next: final_bueno
+            effects: { flujo: 1 }
+          - text: I keep working on my feature as if nothing happened.
+            next: final_regular
+            effects: { flujo: -1 }
+      final_ideal:
+        text: End of scenario.
+        ending:
+          title: Clean fix, reviewed, nothing lost
+          text: You isolated your work, created a hotfix from production, got it reviewed and kept your branch up to date. That is how a professional team works.
+          score: 1
+      final_bueno:
+        text: End of scenario.
+        ending:
+          title: Bug fixed, with risks
+          text: The bug is solved, but an unreviewed change or an outdated branch can cause trouble next time.
+          score: 0.7
+      final_regular:
+        text: End of scenario.
+        ending:
+          title: Fix with debt
+          text: Your feature branch does not have the fix; when you merge it you could reintroduce the bug.
+          score: 0.4
+      final_mezclado:
+        text: End of scenario.
+        ending:
+          title: Urgent fix trapped in an unfinished feature
+          text: To ship the fix you must also ship unfinished code. Use separate branches for separate things.
+          score: 0.2
+      final_perdido:
+        text: End of scenario.
+        ending:
+          title: Work lost
+          text: Forcing the switch discarded your changes. Always save before switching branches.
+          score: 0

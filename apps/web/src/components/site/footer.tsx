@@ -1,0 +1,62 @@
+import Link from 'next/link';
+import { BRAND, TAXONOMY_KINDS } from '@one/core';
+import { Logo } from '@one/ui';
+import { getT } from '@/i18n/server';
+import { routes } from '@/lib/routes';
+
+export async function Footer() {
+  const { locale, t } = await getT();
+  const columns = [
+    {
+      title: t.nav.explore,
+      links: [
+        { href: routes.courses(locale), label: t.nav.courses },
+        { href: routes.paths(locale), label: t.nav.paths },
+        { href: routes.specializations(locale), label: t.nav.specializations },
+      ],
+    },
+    {
+      title: t.home.exploreBy,
+      links: TAXONOMY_KINDS.map((kind) => ({ href: routes.terms(locale, kind), label: t.terms.plural[kind] })),
+    },
+    {
+      title: BRAND.method,
+      links: [
+        { href: routes.method(locale), label: t.nav.method },
+        { href: routes.developers(locale), label: t.nav.developers },
+        { href: routes.search(locale), label: t.nav.search },
+      ],
+    },
+  ];
+
+  return (
+    <footer className="defer-render mt-24 border-t border-line">
+      <div className="container-one grid gap-10 py-14 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+        <div className="max-w-xs">
+          <Logo name={BRAND.name} />
+          <p className="mt-4 font-display text-lg font-semibold">{t.one.tagline}</p>
+          <p className="mt-2 text-sm text-muted">{BRAND.description[locale]}</p>
+        </div>
+        {columns.map((col) => (
+          <nav key={col.title} aria-label={col.title}>
+            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-muted">{col.title}</h2>
+            <ul className="mt-3 space-y-2 text-sm">
+              {col.links.map((l) => (
+                <li key={l.href}>
+                  <Link href={l.href} className="text-ink-soft hover:text-ink hover:underline">
+                    {l.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </div>
+      <div className="border-t border-line">
+        <p className="container-one py-6 text-xs text-muted">
+          © {BRAND.legalName} · {BRAND.founder}. {t.footer.rights} {t.footer.madeWith}
+        </p>
+      </div>
+    </footer>
+  );
+}

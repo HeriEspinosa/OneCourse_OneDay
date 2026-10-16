@@ -1,0 +1,66 @@
+import type { Metadata, Viewport } from 'next';
+import { Bricolage_Grotesque, Inter, JetBrains_Mono } from 'next/font/google';
+import { notFound } from 'next/navigation';
+import { locale as rootLocale } from 'next/root-params';
+import { BRAND, isLocale, LOCALE_META, LOCALES } from '@one/core';
+import { getMessages } from '@/i18n';
+import { SITE_URL } from '@/lib/site';
+import '../globals.css';
+
+const display = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-display', display: 'swap' });
+// Solo la fuente de títulos se precarga (el LCP suele ser el H1); el cuerpo usa un fallback con métricas ajustadas.
+const sans = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap', preload: false });
+const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', display: 'swap', preload: false });
+
+// Aplica el tema guardado antes del primer pintado (sin parpadeo).
+const THEME_SCRIPT = `try{var t=localStorage.getItem('one-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}`;
+
+export function generateStaticParams() {
+  return LOCALES.map((locale) => ({ locale }));
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const value = await rootLocale();
+  const locale = isLocale(value) ? value : 'es';
+  const t = getMessages(locale);
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: { default: t.meta.homeTitle, template: `%s · ${BRAND.name}` },
+    description: t.meta.homeDescription,
+    applicationName: BRAND.name,
+    icons: { icon: '/icon.svg' },
+    authors: [{ name: BRAND.founder }],
+    creator: BRAND.founder,
+    openGraph: {
+      type: 'website',
+      siteName: BRAND.name,
+      locale: LOCALE_META[locale].ogLocale,
+      alternateLocale: LOCALES.filter((l) => l !== locale).map((l) => LOCALE_META[l].ogLocale),
+    },
+    twitter: { card: 'summary_large_image' },
+    robots: { index: true, follow: true, googleBot: { 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 } },
+    formatDetection: { telephone: false },
+  };
+}
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: BRAND.colors.paper },
+    { media: '(prefers-color-scheme: dark)', color: '#0c0c0e' },
+  ],
+};
+
+export default async function RootLayout({ children }: LayoutProps<'/[locale]'>) {
+  const value = await rootLocale();
+  if (!isLocale(value)) notFound();
+  return (
+    <html lang={value} className={`${display.variable} ${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className="min-h-dvh">{children}</body>
+    </html>
+  );
+}

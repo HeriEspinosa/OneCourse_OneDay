@@ -1,0 +1,599 @@
+// OneCourse OneDay — modelo de datos.
+//
+// Dos mundos separados a propósito:
+//   · BORRADOR (Course, Concept, *Translation, PracticeDraft): lo que edita el Studio.
+//   · PUBLICADO (PublishedCourse, PublishedConcept, PracticeLocale, SearchDocument):
+//     lo único que leen el sitio, la API y el MCP. Se genera al publicar (ONE Check).
+// Lo secreto (respuestas, tests ocultos, grafos de simulación) vive solo en
+// PracticeDraft y PracticeKey, y ningún lector público los selecciona.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Locale {
+  es
+  en
+}
+
+enum Role {
+  LEARNER
+  EDITOR
+  ADMIN
+}
+
+enum TaxonomyKind {
+  BRANCH
+  SECTION
+  PROFESSION
+  INDUSTRY
+  TECHNOLOGY
+}
+
+enum CourseLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum CourseStatus {
+  DRAFT
+  REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PracticeType {
+  QUIZ
+  CODE
+  SIMULATION
+}
+
+enum RelationType {
+  PREREQUISITE
+  NEXT
+  RELATED
+}
+
+enum AssetKind {
+  IMAGE
+  PDF
+  VIDEO
+  LOTTIE
+  RIVE
+}
+
+enum SourceFormat {
+  MARKDOWN
+  HTML
+  PDF
+}
+
+enum AttemptStatus {
+  OPEN
+  SUBMITTED
+  EXPIRED
+}
+
+enum ProgressStatus {
+  STARTED
+  PASSED
+}
+
+enum SearchType {
+  COURSE
+  CONCEPT
+  TERM
+  PATH
+  SPECIALIZATION
+}
+
+// ─── Identidad (Better Auth) ────────────────────────────────────────────
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  role          Role      @default(LEARNER)
+  locale        Locale    @default(es)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  enrollments   Enrollment[]
+  progress      ConceptProgress[]
+  attempts      Attempt[]
+  activity      ActivityDay[]
+  revisions     ContentRevision[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ─── Grafo de aprendizaje: facetas ──────────────────────────────────────
+
+model TaxonomyTerm {
+  id           String                    @id @default(cuid())
+  /// Clave estable para importación (p. ej. "tecnologia/desarrollo-web").
+  key          String                    @unique
+  kind         TaxonomyKind
+  parentId     String?
+  parent       TaxonomyTerm?             @relation("TermTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children     TaxonomyTerm[]            @relation("TermTree")
+  order        Int                       @default(0)
+  icon         String?
+  translations TaxonomyTermTranslation[]
+  courses      CourseTerm[]
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @updatedAt
+
+  @@index([kind, order])
+}
+
+model TaxonomyTermTranslation {
+  termId         String
+  term           TaxonomyTerm @relation(fields: [termId], references: [id], onDelete: Cascade)
+  locale         Locale
+  /// Copia de TaxonomyTerm.kind: el slug es único por tipo e idioma.
+  kind           TaxonomyKind
+  name           String
+  slug           String
+  description    String       @default("")
+  seoTitle       String?
+  seoDescription String?
+
+  @@id([termId, locale])
+  @@unique([kind, locale, slug])
+}
+
+// ─── Cursos (borrador) ──────────────────────────────────────────────────
+
+model Course {
+  id               String              @id @default(cuid())
+  key              String              @unique
+  status           CourseStatus        @default(DRAFT)
+  level            CourseLevel         @default(BEGINNER)
+  coverAssetId     String?
+  version          Int                 @default(0)
+  publishedAt      DateTime?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  translations     CourseTranslation[]
+  concepts         Concept[]
+  terms            CourseTerm[]
+  relationsFrom    CourseRelation[]    @relation("RelationFrom")
+  relationsTo      CourseRelation[]    @relation("RelationTo")
+  paths            PathCourse[]
+  enrollments      Enrollment[]
+  published        PublishedCourse[]
+}
+
+model CourseTranslation {
+  courseId       String
+  course         Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  locale         Locale
+  title          String
+  slug           String
+  summary        String   @default("")
+  outcomes       String[]
+  seoTitle       String?
+  seoDescription String?
+
+  @@id([courseId, locale])
+}
+
+model CourseTerm {
+  courseId String
+  course   Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  termId   String
+  term     TaxonomyTerm @relation(fields: [termId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, termId])
+  @@index([termId])
+}
+
+model CourseRelation {
+  fromId String
+  from   Course       @relation("RelationFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  toId   String
+  to     Course       @relation("RelationTo", fields: [toId], references: [id], onDelete: Cascade)
+  type   RelationType
+
+  @@id([fromId, toId, type])
+  @@index([toId])
+}
+
+/// Un concepto = un ciclo O·N·E (Objetivo · Noción · Ejecución).
+model Concept {
+  id               String               @id @default(cuid())
+  key              String
+  courseId         String
+  course           Course               @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  order            Int
+  estimatedMinutes Int
+  translations     ConceptTranslation[]
+  practice         Practice?
+  progress         ConceptProgress[]
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  @@unique([courseId, key])
+  @@index([courseId, order])
+}
+
+model ConceptTranslation {
+  conceptId    String
+  concept      Concept      @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  locale       Locale
+  title        String
+  slug         String
+  /// O — Objetivo: qué podrá HACER el estudiante.
+  objective    String
+  /// N — Noción en Markdown + directivas (formato canónico).
+  source       String
+  /// Formato del que se importó originalmente.
+  sourceFormat SourceFormat @default(MARKDOWN)
+  updatedAt    DateTime     @updatedAt
+
+  @@id([conceptId, locale])
+}
+
+model ContentRevision {
+  id        String   @id @default(cuid())
+  conceptId String
+  locale    Locale
+  objective String
+  source    String
+  authorId  String?
+  author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([conceptId, locale, createdAt])
+}
+
+// ─── E — Ejecución (prácticas) ──────────────────────────────────────────
+
+model Practice {
+  id          String           @id @default(cuid())
+  conceptId   String           @unique
+  concept     Concept          @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  type        PracticeType
+  /// Settings publicados (umbral, intentos/día, cooldown, modo estricto…).
+  settings    Json             @default("{}")
+  publishedAt DateTime?
+  draft       PracticeDraft?
+  locales     PracticeLocale[]
+  keys        PracticeKey[]
+  attempts    Attempt[]
+}
+
+/// SECRETO: autoría completa (incluye respuestas). Solo Studio.
+model PracticeDraft {
+  practiceId String   @id
+  practice   Practice @relation(fields: [practiceId], references: [id], onDelete: Cascade)
+  authoring  Json
+  /// Texto YAML tal como lo escribió el autor (conserva orden y comentarios).
+  source     String?
+  updatedAt  DateTime @updatedAt
+}
+
+/// Spec publicada (sin respuestas). Sirve para generar variantes.
+model PracticeLocale {
+  practiceId String
+  practice   Practice @relation(fields: [practiceId], references: [id], onDelete: Cascade)
+  locale     Locale
+  spec       Json
+
+  @@id([practiceId, locale])
+}
+
+/// SECRETO: respuestas, tests ocultos, grafos. Solo el calificador.
+model PracticeKey {
+  practiceId String
+  practice   Practice @relation(fields: [practiceId], references: [id], onDelete: Cascade)
+  locale     Locale
+  key        Json
+
+  @@id([practiceId, locale])
+}
+
+model Attempt {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  practiceId  String
+  practice    Practice      @relation(fields: [practiceId], references: [id], onDelete: Cascade)
+  conceptId   String
+  locale      Locale
+  seed        String
+  /// SECRETO: variante/estado del intento (orden real, valores, nodo actual).
+  variant     Json
+  status      AttemptStatus @default(OPEN)
+  startedAt   DateTime      @default(now())
+  submittedAt DateTime?
+  score       Float?
+  passed      Boolean?
+  result      Json?
+  integrity   Json?
+  /// Origen: "web", "embed:<dominio>" o "api:<organización>".
+  channel     String        @default("web")
+
+  @@index([userId, practiceId, startedAt])
+  @@index([practiceId, startedAt])
+}
+
+// ─── Progreso del estudiante ────────────────────────────────────────────
+
+model Enrollment {
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId    String
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  @@id([userId, courseId])
+}
+
+model ConceptProgress {
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conceptId String
+  concept   Concept        @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  courseId  String
+  status    ProgressStatus @default(STARTED)
+  bestScore Float          @default(0)
+  attempts  Int            @default(0)
+  passedAt  DateTime?
+  updatedAt DateTime       @updatedAt
+
+  @@id([userId, conceptId])
+  @@index([userId, courseId])
+}
+
+/// "Días ONE": un día con al menos una práctica aprobada.
+model ActivityDay {
+  userId          String
+  user            User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Fecha UTC (YYYY-MM-DD).
+  day             String
+  practicesPassed Int    @default(0)
+
+  @@id([userId, day])
+}
+
+// ─── Rutas y especializaciones ──────────────────────────────────────────
+
+model Path {
+  id              String               @id @default(cuid())
+  key             String               @unique
+  order           Int                  @default(0)
+  translations    PathTranslation[]
+  courses         PathCourse[]
+  specializations SpecializationPath[]
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+}
+
+model PathTranslation {
+  pathId         String
+  path           Path    @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  locale         Locale
+  title          String
+  slug           String
+  summary        String  @default("")
+  seoTitle       String?
+  seoDescription String?
+
+  @@id([pathId, locale])
+  @@unique([locale, slug])
+}
+
+model PathCourse {
+  pathId   String
+  path     Path   @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  order    Int
+
+  @@id([pathId, courseId])
+  @@index([courseId])
+}
+
+model Specialization {
+  id           String                      @id @default(cuid())
+  key          String                      @unique
+  order        Int                         @default(0)
+  translations SpecializationTranslation[]
+  paths        SpecializationPath[]
+  createdAt    DateTime                    @default(now())
+  updatedAt    DateTime                    @updatedAt
+}
+
+model SpecializationTranslation {
+  specializationId String
+  specialization   Specialization @relation(fields: [specializationId], references: [id], onDelete: Cascade)
+  locale           Locale
+  title            String
+  slug             String
+  summary          String         @default("")
+  outcomes         String[]
+  seoTitle         String?
+  seoDescription   String?
+
+  @@id([specializationId, locale])
+  @@unique([locale, slug])
+}
+
+model SpecializationPath {
+  specializationId String
+  specialization   Specialization @relation(fields: [specializationId], references: [id], onDelete: Cascade)
+  pathId           String
+  path             Path           @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  order            Int
+
+  @@id([specializationId, pathId])
+}
+
+// ─── Recursos ───────────────────────────────────────────────────────────
+
+model Asset {
+  id          String    @id @default(cuid())
+  kind        AssetKind
+  url         String
+  storageKey  String?
+  mime        String?
+  size        Int?
+  alt         String?
+  title       String?
+  poster      String?
+  embedUrl    String?
+  /// Identificador en el proveedor (p. ej. uid de Cloudflare Stream).
+  providerId  String?
+  transcript  String?
+  durationSec Int?
+  createdAt   DateTime  @default(now())
+}
+
+// ─── Modelo PUBLICADO (lectura pública) ─────────────────────────────────
+
+model PublishedCourse {
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  locale      Locale
+  slug        String
+  title       String
+  summary     String
+  level       CourseLevel
+  minutes     Int
+  /// Modelo de lectura completo (conceptos, objetivos, términos, recursos…).
+  data        Json
+  version     Int
+  publishedAt DateTime
+  updatedAt   DateTime @updatedAt
+
+  @@id([courseId, locale])
+  @@unique([locale, slug])
+}
+
+model PublishedConcept {
+  conceptId String
+  courseId  String
+  locale    Locale
+  slug      String
+  order     Int
+  title     String
+  objective String
+  /// Noción compilada (hast, html portable, encabezados, recursos) + metadatos de la práctica pública.
+  data      Json
+  updatedAt DateTime @updatedAt
+
+  @@id([conceptId, locale])
+  @@unique([courseId, locale, slug])
+  @@index([courseId, locale, order])
+}
+
+model SearchDocument {
+  id        String     @id @default(cuid())
+  locale    Locale
+  type      SearchType
+  refId     String
+  /// Para conceptos: curso al que pertenecen (para construir la URL).
+  parentId  String?
+  title     String
+  summary   String
+  /// Título normalizado (sin acentos, minúsculas) para tolerancia a errores (trigramas).
+  titleNorm String
+  /// Texto completo normalizado para búsqueda de texto completo.
+  body      String
+  boost     Float      @default(1)
+  updatedAt DateTime   @updatedAt
+
+  @@unique([type, refId, locale])
+  @@index([titleNorm(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([locale, type])
+}
+
+// ─── Distribución (API / MCP) ───────────────────────────────────────────
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  /// Dominios autorizados para embeber cursos (iframe).
+  domains   String[]
+  createdAt DateTime @default(now())
+  apiKeys   ApiKey[]
+}
+
+model ApiKey {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name            String
+  /// Prefijo visible (p. ej. "one_live_ab12cd") para identificar la clave sin revelarla.
+  prefix          String
+  /// SHA-256 de la clave completa. La clave en claro nunca se guarda.
+  hash            String       @unique
+  scopes          String[]
+  rateLimitPerMin Int          @default(120)
+  lastUsedAt      DateTime?
+  revokedAt       DateTime?
+  createdAt       DateTime     @default(now())
+
+  @@index([organizationId])
+}

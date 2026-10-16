@@ -1,0 +1,47 @@
+# Servicios locales que replican producción (Neon Postgres + Upstash Redis).
+# Puertos elegidos para no chocar con otros proyectos locales.
+name: onecourse
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: one
+      POSTGRES_PASSWORD: one
+      POSTGRES_DB: onecourse
+    ports:
+      - '5440:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U one -d onecourse']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - '6390:6379'
+
+  # Emula la API REST de Upstash sobre Redis local (mismo cliente que en producción).
+  redis-http:
+    image: hiett/serverless-redis-http:latest
+    environment:
+      SRH_MODE: env
+      SRH_TOKEN: local-upstash-token
+      SRH_CONNECTION_STRING: redis://redis:6379
+    ports:
+      - '8079:80'
+    depends_on:
+      - redis
+
+  # Bandeja de correo local para los magic links (http://localhost:8026).
+  mail:
+    image: axllent/mailpit:v1.27
+    ports:
+      - '1026:1025'
+      - '8026:8025'
+
+volumes:
+  db-data:

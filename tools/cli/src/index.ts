@@ -1,0 +1,141 @@
+import path from 'node:path';
+import { describeIssue, type Locale } from '@one/core';
+import {
+  createApiKeys,
+  getDb,
+  publishCourse,
+  reindexGraph,
+  setCourseRelations,
+  upsertCourseDraft,
+  upsertPaths,
+  upsertSpecializations,
+  upsertTerms,
+} from '@one/db';
+import { createLocalRunner } from '@one/practice/runners/local';
+import { readContentFolder } from './content-folder';
+
+const [command, ...args] = process.argv.slice(2);
+const flags = new Set(args.filter((a) => a.startsWith('--')));
+const positional = args.filter((a) => !a.startsWith('--'));
+// pnpm ejecuta el script dentro del paquete; las rutas relativas se resuelven desde donde lo llamaste.
+const cwd = process.env.INIT_CWD ?? process.cwd();
+const repoRoot = path.resolve(import.meta.dirname, '../../..');
+
+const color = {
+  green: (s: string) => `\x1b[32m${s}\x1b[0m`,
+  red: (s: string) => `\x1b[31m${s}\x1b[0m`,
+  yellow: (s: string) => `\x1b[33m${s}\x1b[0m`,
+  dim: (s: string) => `\x1b[2m${s}\x1b[0m`,
+  bold: (s: string) => `\x1b[1m${s}\x1b[0m`,
+};
+
+async function importContent() {
+  const root = positional[0] ? path.resolve(cwd, positional[0]) : path.join(repoRoot, 'content');
+  const only = args.find((a) => a.startsWith('--only='))?.slice('--only='.length);
+  const publish = !flags.has('--no-publish');
+  const lang: Locale = flags.has('--en') ? 'en' : 'es';
+  const db = getDb();
+
+  console.log(color.bold(`\nONE · importando contenido desde ${root}\n`));
+  const bundle = await readContentFolder(root, only);
+
+  if (bundle.terms.length) {
+    await upsertTerms(db, bundle.terms);
+    console.log(`  ${color.green('✓')} ${bundle.terms.length} nodos de taxonomía`);
+  }
+
+  for (const course of bundle.courses) await upsertCourseDraft(db, course);
+  for (const course of bundle.courses) await setCourseRelations(db, course.key, course.relations);
+  console.log(`  ${color.green('✓')} ${bundle.courses.length} cursos en borrador`);
+
+  if (bundle.paths.length) await upsertPaths(db, bundle.paths);
+  if (bundle.specializations.length) await upsertSpecializations(db, bundle.specializations);
+  console.log(`  ${color.green('✓')} ${bundle.paths.length} rutas · ${bundle.specializations.length} especializaciones`);
+
+  let failed = 0;
+  const tags = new Set<string>(['catalog', 'graph', 'search']);
+  if (publish) {
+    console.log(color.bold('\nONE Check\n'));
+    const runner = process.env.CODE_RUNNER === 'local-unsafe' ? createLocalRunner() : undefined;
+    for (const course of bundle.courses) {
+      const row = await db.course.findUniqueOrThrow({ where: { key: course.key }, select: { id: true } });
+      const result = await publishCourse(db, row.id, { runner });
+      const status = result.published ? color.green('PUBLICADO') : color.red('RECHAZADO');
+      console.log(`  ${status} ${course.key} ${color.dim(`(${result.report.totalMinutes} min · ${result.locales.join(', ')})`)}`);
+      for (const issue of result.report.issues) {
+        const where = [issue.locale, issue.concept].filter(Boolean).join(' · ');
+        const mark = issue.severity === 'error' ? color.red('✗') : color.yellow('!');
+        console.log(`     ${mark} ${describeIssue(issue, lang)} ${color.dim(where)}`);
+      }
+      result.tags.forEach((t) => tags.add(t));
+      if (!result.published) failed++;
+    }
+  }
+
+  await reindexGraph(db);
+  console.log(`\n  ${color.green('✓')} índice de búsqueda actualizado`);
+  await notifySite(tags);
+  console.log('');
+  await db.$disconnect();
+  if (failed) process.exit(1);
+}
+
+/** Pide a la web que invalide su caché (si está levantada). No falla si no responde. */
+async function notifySite(tags: Set<string>) {
+  const site = process.env.NEXT_PUBLIC_SITE_URL;
+  const secret = process.env.REVALIDATE_SECRET;
+  if (!site || !secret) return;
+  try {
+    const res = await fetch(`${site}/api/revalidate`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tags: [...tags] }),
+      signal: AbortSignal.timeout(5000),
+    });
+    console.log(`  ${res.ok ? color.green('✓') : color.yellow('!')} caché del sitio ${res.ok ? 'invalidada' : `no invalidada (${res.status})`}`);
+  } catch {
+    console.log(`  ${color.dim('· el sitio no está levantado: la caché se renovará al iniciar')}`);
+  }
+}
+
+async function grant() {
+  const [email, role = 'ADMIN'] = positional;
+  if (!email || !['LEARNER', 'EDITOR', 'ADMIN'].includes(role)) {
+    console.error('Uso: pnpm admin:grant <email> [ADMIN|EDITOR|LEARNER]');
+    process.exit(1);
+  }
+  const db = getDb();
+  const user = await db.user.update({ where: { email }, data: { role: role as 'ADMIN' } }).catch(() => null);
+  if (!user) {
+    console.error(color.red(`No existe un usuario con email ${email}. Inicia sesión en la web primero.`));
+    process.exit(1);
+  }
+  console.log(color.green(`✓ ${email} ahora es ${role}`));
+  await db.$disconnect();
+}
+
+async function apiKey() {
+  const [orgSlug, name = 'default'] = positional;
+  if (!orgSlug) {
+    console.error('Uso: pnpm --filter @one/cli apikey <organizacion> [nombre]');
+    process.exit(1);
+  }
+  const db = getDb();
+  const org = await db.organization.upsert({ where: { slug: orgSlug }, create: { slug: orgSlug, name: orgSlug, domains: [] }, update: {} });
+  const { key, record } = await createApiKeys(db).issue({ organizationId: org.id, name });
+  console.log(color.bold(`\nAPI key para ${org.name} (${record.prefix}…)`));
+  console.log(`\n  ${key}\n`);
+  console.log(color.yellow('  Guárdala ahora: no se volverá a mostrar.\n'));
+  await db.$disconnect();
+}
+
+const commands: Record<string, () => Promise<void>> = { import: importContent, grant, apikey: apiKey };
+const run = command ? commands[command] : undefined;
+if (!run) {
+  console.error('Comandos: import [carpeta] [--only=<curso>] [--no-publish] · grant <email> <rol> · apikey <org> [nombre]');
+  process.exit(1);
+}
+run().catch((error) => {
+  console.error(color.red(String(error?.stack ?? error)));
+  process.exit(1);
+});

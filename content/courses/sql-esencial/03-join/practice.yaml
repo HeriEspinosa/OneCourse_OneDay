@@ -1,0 +1,166 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 6
+content:
+  es:
+    title: Total por cliente
+    instructions: |
+      Muestra el `nombre` de **cada** cliente y el total de sus pedidos. Los clientes **sin pedidos** deben aparecer con total **0**.
+
+      Ordena por total de **mayor a menor** y luego por `nombre`. Ojo: puede haber clientes distintos con el mismo nombre.
+    starter: |
+      SELECT c.nombre
+      FROM clientes c
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE clientes (
+          id     int PRIMARY KEY,
+          nombre text NOT NULL,
+          ciudad text NOT NULL
+        );
+        CREATE TABLE pedidos (
+          id         int PRIMARY KEY,
+          cliente_id int NOT NULL, -- referencia a clientes.id
+          total      numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: Tres clientes, uno sin pedidos
+        data:
+          clientes:
+            - { id: 1, nombre: Ana, ciudad: Lima }
+            - { id: 2, nombre: Luis, ciudad: Quito }
+            - { id: 3, nombre: Marta, ciudad: Lima }
+          pedidos:
+            - { id: 1, cliente_id: 1, total: 100 }
+            - { id: 2, cliente_id: 1, total: 50.5 }
+            - { id: 3, cliente_id: 2, total: 30 }
+        expected:
+          - [Ana, 150.5]
+          - [Luis, 30]
+          - [Marta, 0]
+    hidden:
+      data:
+        type: object
+        fields:
+          clientes:
+            type: array
+            minLength: 3
+            maxLength: 8
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                nombre: { type: pick, values: [Ana, Luis, Marta, Diego, Sofía] }
+                ciudad: { type: pick, values: [Lima, Quito, Bogotá, CDMX] }
+          pedidos:
+            type: array
+            minLength: 0
+            maxLength: 14
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                cliente_id: { type: int, min: 1, max: 10 }
+                total: { type: float, min: 5, max: 300, decimals: 2 }
+      edgeCases:
+        - data:
+            clientes:
+              - { id: 1, nombre: Ana, ciudad: Lima }
+              - { id: 2, nombre: Ana, ciudad: Quito }
+            pedidos:
+              - { id: 1, cliente_id: 1, total: 40 }
+              - { id: 2, cliente_id: 2, total: 60 }
+              - { id: 3, cliente_id: 9, total: 999 }
+        - data:
+            clientes:
+              - { id: 1, nombre: Luis, ciudad: Lima }
+            pedidos: []
+      reference: |
+        SELECT c.nombre, COALESCE(SUM(p.total), 0) AS total
+        FROM clientes c
+        LEFT JOIN pedidos p ON p.cliente_id = c.id
+        GROUP BY c.id, c.nombre
+        ORDER BY total DESC, c.nombre
+  en:
+    title: Total per customer
+    instructions: |
+      Show the `name` of **every** customer and the total of their orders. Customers **without orders** must appear with a total of **0**.
+
+      Sort by total from **highest to lowest** and then by `name`. Watch out: different customers may share the same name.
+    starter: |
+      SELECT c.name
+      FROM customers c
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE customers (
+          id   int PRIMARY KEY,
+          name text NOT NULL,
+          city text NOT NULL
+        );
+        CREATE TABLE orders (
+          id          int PRIMARY KEY,
+          customer_id int NOT NULL, -- references customers.id
+          total       numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: Three customers, one without orders
+        data:
+          customers:
+            - { id: 1, name: Ana, city: Lima }
+            - { id: 2, name: Luis, city: Quito }
+            - { id: 3, name: Marta, city: Lima }
+          orders:
+            - { id: 1, customer_id: 1, total: 100 }
+            - { id: 2, customer_id: 1, total: 50.5 }
+            - { id: 3, customer_id: 2, total: 30 }
+        expected:
+          - [Ana, 150.5]
+          - [Luis, 30]
+          - [Marta, 0]
+    hidden:
+      data:
+        type: object
+        fields:
+          customers:
+            type: array
+            minLength: 3
+            maxLength: 8
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                name: { type: pick, values: [Ana, Luis, Marta, Diego, Sofia] }
+                city: { type: pick, values: [Lima, Quito, Bogota, Mexico City] }
+          orders:
+            type: array
+            minLength: 0
+            maxLength: 14
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                customer_id: { type: int, min: 1, max: 10 }
+                total: { type: float, min: 5, max: 300, decimals: 2 }
+      edgeCases:
+        - data:
+            customers:
+              - { id: 1, name: Ana, city: Lima }
+              - { id: 2, name: Ana, city: Quito }
+            orders:
+              - { id: 1, customer_id: 1, total: 40 }
+              - { id: 2, customer_id: 2, total: 60 }
+              - { id: 3, customer_id: 9, total: 999 }
+        - data:
+            customers:
+              - { id: 1, name: Luis, city: Lima }
+            orders: []
+      reference: |
+        SELECT c.name, COALESCE(SUM(o.total), 0) AS total
+        FROM customers c
+        LEFT JOIN orders o ON o.customer_id = c.id
+        GROUP BY c.id, c.name
+        ORDER BY total DESC, c.name

@@ -1,0 +1,112 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 6
+content:
+  es:
+    title: Pedidos pagados grandes
+    instructions: |
+      Lista los pedidos con estado `'pagado'` y total **mayor que 100**, mostrando `id`, `cliente` y `total`.
+
+      Ordénalos del **mayor al menor total**; si dos pedidos tienen el mismo total, por `id` ascendente.
+    starter: |
+      SELECT id, cliente, total
+      FROM pedidos
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE pedidos (
+          id      int PRIMARY KEY,
+          cliente text NOT NULL,
+          total   numeric(10,2) NOT NULL,
+          estado  text NOT NULL -- 'pagado' | 'pendiente' | 'cancelado'
+        );
+    visibleTests:
+      - name: Cinco pedidos de ejemplo
+        data:
+          pedidos:
+            - { id: 1, cliente: Ana, total: 250, estado: pagado }
+            - { id: 2, cliente: Luis, total: 80, estado: pagado }
+            - { id: 3, cliente: Marta, total: 400, estado: cancelado }
+            - { id: 4, cliente: Diego, total: 120.5, estado: pagado }
+            - { id: 5, cliente: Sofía, total: 100, estado: pagado }
+        expected:
+          - [1, Ana, 250]
+          - [4, Diego, 120.5]
+    hidden:
+      data:
+        type: object
+        fields:
+          pedidos:
+            type: array
+            minLength: 4
+            maxLength: 15
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                cliente: { type: pick, values: [Ana, Luis, Marta, Diego, Sofía, Pedro] }
+                total: { type: pick, values: [50, 99.99, 100, 100.01, 150, 150, 230.4, 410] }
+                estado: { type: pick, values: [pagado, pagado, pendiente, cancelado] }
+      edgeCases:
+        - data:
+            pedidos:
+              - { id: 1, cliente: Ana, total: 100, estado: pagado }
+              - { id: 2, cliente: Luis, total: 100.01, estado: pagado }
+              - { id: 3, cliente: Marta, total: 300, estado: pendiente }
+      reference: |
+        SELECT id, cliente, total FROM pedidos WHERE estado = 'pagado' AND total > 100 ORDER BY total DESC, id
+  en:
+    title: Large paid orders
+    instructions: |
+      List the orders with status `'paid'` and a total **greater than 100**, showing `id`, `customer` and `total`.
+
+      Sort them from **highest to lowest total**; if two orders have the same total, by ascending `id`.
+    starter: |
+      SELECT id, customer, total
+      FROM orders
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE orders (
+          id       int PRIMARY KEY,
+          customer text NOT NULL,
+          total    numeric(10,2) NOT NULL,
+          status   text NOT NULL -- 'paid' | 'pending' | 'cancelled'
+        );
+    visibleTests:
+      - name: Five sample orders
+        data:
+          orders:
+            - { id: 1, customer: Ana, total: 250, status: paid }
+            - { id: 2, customer: Luis, total: 80, status: paid }
+            - { id: 3, customer: Marta, total: 400, status: cancelled }
+            - { id: 4, customer: Diego, total: 120.5, status: paid }
+            - { id: 5, customer: Sofia, total: 100, status: paid }
+        expected:
+          - [1, Ana, 250]
+          - [4, Diego, 120.5]
+    hidden:
+      data:
+        type: object
+        fields:
+          orders:
+            type: array
+            minLength: 4
+            maxLength: 15
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                customer: { type: pick, values: [Ana, Luis, Marta, Diego, Sofia, Peter] }
+                total: { type: pick, values: [50, 99.99, 100, 100.01, 150, 150, 230.4, 410] }
+                status: { type: pick, values: [paid, paid, pending, cancelled] }
+      edgeCases:
+        - data:
+            orders:
+              - { id: 1, customer: Ana, total: 100, status: paid }
+              - { id: 2, customer: Luis, total: 100.01, status: paid }
+              - { id: 3, customer: Marta, total: 300, status: pending }
+      reference: |
+        SELECT id, customer, total FROM orders WHERE status = 'paid' AND total > 100 ORDER BY total DESC, id

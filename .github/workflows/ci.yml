@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DATABASE_URL: postgresql://one:one@localhost:5432/onecourse
+  BETTER_AUTH_SECRET: ci-secret-not-for-production-0123456789
+  BETTER_AUTH_URL: http://localhost:3000
+  NEXT_PUBLIC_SITE_URL: http://localhost:3000
+  SMTP_URL: smtp://localhost:1025
+  MAILPIT_URL: http://localhost:8025
+  REVALIDATE_SECRET: ci-revalidate
+  # Solo CI: los tests ocultos corren en un proceso local (en producción, Vercel Sandbox).
+  CODE_RUNNER: local-unsafe
+
+jobs:
+  quality:
+    name: Lint · Typecheck · Unit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm --filter @one/core --filter @one/practice --filter @one/content test
+
+  e2e:
+    name: Integración · E2E · Lighthouse
+    runs-on: ubuntu-latest
+    needs: quality
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: one
+          POSTGRES_PASSWORD: one
+          POSTGRES_DB: onecourse
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U one -d onecourse" --health-interval 5s --health-timeout 3s --health-retries 10
+      mailpit:
+        image: axllent/mailpit:v1.27
+        ports: ['1025:1025', '8025:8025']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm db:deploy
+      - name: Importar y publicar contenido (ONE Check)
+        run: pnpm content:import
+      - name: Integración (motor de intentos y anti-fuga)
+        run: pnpm --filter @one/db test
+      - run: pnpm --filter @one/web build
+      - run: pnpm --filter @one/web exec playwright install --with-deps chromium
+      - name: E2E
+        run: pnpm --filter @one/web test:e2e -- --project=desktop
+      - name: Lighthouse CI (presupuestos de rendimiento y SEO)
+        working-directory: apps/web
+        run: npx @lhci/cli@0.15.x autorun
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/test-results

@@ -1,0 +1,52 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import type { NextConfig } from 'next';
+import { localizedRedirects, localizedRewrites } from './src/lib/routes';
+
+// Un solo .env en la raíz del monorepo.
+const rootEnv = path.resolve(import.meta.dirname, '../../.env');
+if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
+
+const securityHeaders = [
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
+];
+
+const nextConfig: NextConfig = {
+  // Cache Components + Partial Prefetching: shell estático + streaming de lo personal.
+  cacheComponents: true,
+  partialPrefetching: true,
+  poweredByHeader: false,
+  // CSS (~11 KB) incrustado en <head>: elimina una petición que bloquea el primer pintado.
+  experimental: { inlineCss: true },
+  transpilePackages: ['@one/core', '@one/content', '@one/practice', '@one/db', '@one/ui'],
+  serverExternalPackages: ['@electric-sql/pglite', '@prisma/client', '@prisma/adapter-pg', 'pg', 'shiki', '@shikijs/rehype', 'unpdf', 'nodemailer', '@vercel/sandbox'],
+  // PGlite (PostgreSQL en WebAssembly) se carga desde un worker: el rastreo no lo ve, así que se incluye a mano
+  // en las rutas que califican prácticas (Server Actions de conceptos y validación en Studio).
+  outputFileTracingIncludes: {
+    '/[locale]/courses/[course]/[concept]': ['./node_modules/@electric-sql/pglite/**/*'],
+    '/[locale]/studio/courses/[id]/concepts/[conceptId]': ['./node_modules/@electric-sql/pglite/**/*'],
+  },
+  images: {
+    formats: ['image/avif', 'image/webp'],
+    remotePatterns: [{ protocol: 'https', hostname: '**.r2.dev' }, { protocol: 'https', hostname: 'videodelivery.net' }],
+  },
+  async rewrites() {
+    return localizedRewrites();
+  },
+  async redirects() {
+    return localizedRedirects();
+  },
+  async headers() {
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      // El reproductor embebible se puede mostrar en sitios de terceros (control por dominio en la app).
+      { source: '/:locale(es|en)/embed/:path*', headers: [{ key: 'Content-Security-Policy', value: 'frame-ancestors *' }] },
+      { source: '/((?!(?:es|en)/embed/).*)', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }] },
+    ];
+  },
+};
+
+export default nextConfig;
