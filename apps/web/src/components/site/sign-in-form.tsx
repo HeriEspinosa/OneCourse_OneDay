@@ -3,7 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Mail } from 'lucide-react';
-import { authClient } from '@/lib/auth-client';
+import { sendMagicLink, signInSocial } from '@/lib/use-session';
 
 interface Props {
   locale: string;
@@ -23,8 +23,7 @@ export function SignInForm({ locale, providers, labels }: Props) {
     // Se lee del formulario (no de estado): funciona aunque se haya escrito/autocompletado antes de hidratar.
     const email = String(new FormData(e.currentTarget).get('email') ?? '').trim();
     setState('sending');
-    const { error } = await authClient.signIn.magicLink({ email, callbackURL: next });
-    setState(error ? 'error' : 'sent');
+    setState((await sendMagicLink(email, next)) ? 'sent' : 'error');
   };
 
   if (state === 'sent') {
@@ -52,7 +51,7 @@ export function SignInForm({ locale, providers, labels }: Props) {
           <p className="mb-3 text-center text-sm text-muted">{labels.or}</p>
           <div className="grid gap-2">
             {providers.map((provider) => (
-              <button key={provider} type="button" className="btn btn-ghost w-full capitalize" onClick={() => authClient.signIn.social({ provider, callbackURL: next })}>
+              <button key={provider} type="button" className="btn btn-ghost w-full capitalize" onClick={() => signInSocial(provider, next)}>
                 {provider === 'github' ? 'GitHub' : 'Google'}
               </button>
             ))}

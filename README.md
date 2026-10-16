@@ -119,8 +119,9 @@ Directivas de la Noción: `::video[Título]{youtube="ID"}`, `::video{asset="…"
 
 ## Calidad verificada
 
-- 96 pruebas unitarias y de integración, y 21 e2e (incluidas prácticas SQL y HTML/CSS, editores visuales de práctica, flujo editorial de revisión, autoría con arrastrar y menú `/`, e importación de PDF de punta a punta). En local, los e2e usan 3 workers contra `pnpm dev`.
-- Lighthouse en escritorio: rendimiento 99, accesibilidad 100, buenas prácticas 100, SEO 100.
-- Lighthouse en móvil (simulado, medido en local): rendimiento 76–81, SEO y accesibilidad 100. Es el mismo rango que la página más simple del sitio, así que corresponde al costo base de React y Next; conviene confirmarlo con PageSpeed Insights una vez desplegado.
+- 96 pruebas unitarias y de integración, y 23 e2e (presupuestos de rendimiento incluidos: sin petición de sesión para visitantes anónimos y CSS cacheable; incluidas prácticas SQL y HTML/CSS, editores visuales de práctica, flujo editorial de revisión, autoría con arrastrar y menú `/`, e importación de PDF de punta a punta). En local, los e2e usan 3 workers contra `pnpm dev`.
+- Lighthouse en escritorio: rendimiento 99–100 (LCP 0,74–0,80 s, TBT < 50 ms), accesibilidad 100, buenas prácticas 100, SEO 100.
+- Lighthouse en móvil (simulado, medido en local, mediana de 3): rendimiento 73–82, SEO y accesibilidad 100. El resto es el costo base de React y Next (≈125 KB de JS de framework de un total de 150 KB) bajo la CPU 4× más lenta que simula Lighthouse. En un Chromium real, el primer pintado y el LCP llegan a ~0,3 s. Conviene confirmarlo con PageSpeed Insights y los datos de campo una vez desplegado.
+- Payload por página: HTML 17–26 KB gzip, CSS 11 KB gzip (un archivo cacheado para todo el sitio) y JS 150–156 KB gzip. La búsqueda usa índices GIN (texto completo y trigramas): con 20 000 documentos responde en ~54 ms (antes, ~3,1 s).
 - El pipeline de CI (`.github/workflows/ci.yml`) ejecuta lint, tipos, pruebas, build, e2e y Lighthouse CI.
 # Next.js_onecourse_oneday

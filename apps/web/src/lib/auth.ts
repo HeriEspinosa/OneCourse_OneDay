@@ -1,10 +1,14 @@
 import 'server-only';
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
+import { createAuthMiddleware } from 'better-auth/api';
 import { nextCookies } from 'better-auth/next-js';
 import { magicLink } from 'better-auth/plugins/magic-link';
 import { getDb } from '@one/db';
 import { magicLinkEmail, sendEmail } from './email';
+import { SESSION_HINT_COOKIE } from './session-hint';
+
+const SESSION_SECONDS = 60 * 60 * 24 * 30;
 
 const google =
   process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
@@ -29,10 +33,18 @@ export const auth = betterAuth({
     },
   },
   session: {
-    expiresIn: 60 * 60 * 24 * 30,
+    expiresIn: SESSION_SECONDS,
     cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   socialProviders: { ...google, ...github },
+  hooks: {
+    // Pista de sesión para el navegador: se pone al entrar (enlace mágico, Google, GitHub) y se borra al salir.
+    after: createAuthMiddleware(async (ctx) => {
+      const secure = process.env.NODE_ENV === 'production';
+      if (ctx.context.newSession) ctx.setCookie(SESSION_HINT_COOKIE, '1', { path: '/', sameSite: 'lax', httpOnly: false, secure, maxAge: SESSION_SECONDS });
+      else if (ctx.path === '/sign-out') ctx.setCookie(SESSION_HINT_COOKIE, '', { path: '/', sameSite: 'lax', httpOnly: false, secure, maxAge: 0 });
+    }),
+  },
   // Límite por IP (incluye 5 magic links/min). Activo en producción; local y CI no se bloquean.
   rateLimit: { enabled: process.env.NODE_ENV === 'production', window: 60, max: 100 },
   plugins: [

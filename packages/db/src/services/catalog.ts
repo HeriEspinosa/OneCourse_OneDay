@@ -414,14 +414,15 @@ export function createCatalog(db: Db) {
       if (!tokens.length) return [];
       // Prefijo en el último término: "javas" encuentra "javascript" mientras escribes.
       const tsquery = tokens.map((t, i) => (i === tokens.length - 1 ? `${t}:*` : t)).join(' & ');
+      // Las tres condiciones usan índice: GIN sobre "searchVector" (trigger) y GIN trigram sobre "titleNorm" (% y LIKE).
       const rows = await db.$queryRaw<Array<Omit<SearchHit, 'slug'>>>`
         SELECT "type", "refId", "parentId", "title", "summary",
-          (ts_rank(to_tsvector('simple', "body"), to_tsquery('simple', ${tsquery})) * 4
+          (ts_rank("searchVector", to_tsquery('simple', ${tsquery})) * 4
             + similarity("titleNorm", ${q}) * 2
             + CASE WHEN "titleNorm" LIKE ${`%${q}%`} THEN 1 ELSE 0 END) * "boost" AS "score"
         FROM "SearchDocument"
         WHERE "locale" = ${locale}::"Locale"
-          AND (to_tsvector('simple', "body") @@ to_tsquery('simple', ${tsquery})
+          AND ("searchVector" @@ to_tsquery('simple', ${tsquery})
                OR "titleNorm" % ${q}
                OR "titleNorm" LIKE ${`%${q}%`})
         ORDER BY "score" DESC

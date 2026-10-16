@@ -587,11 +587,14 @@ model SearchDocument {
   titleNorm String
   /// Texto completo normalizado para búsqueda de texto completo.
   body      String
+  /// to_tsvector('simple', body), mantenido por un trigger (ver migración search_vector) e indexado con GIN.
+  searchVector Unsupported("tsvector")?
   boost     Float      @default(1)
   updatedAt DateTime   @updatedAt
 
   @@unique([type, refId, locale])
   @@index([titleNorm(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([searchVector], type: Gin)
   @@index([locale, type])
 }
 

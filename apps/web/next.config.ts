@@ -19,8 +19,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
-  // CSS (~11 KB) incrustado en <head>: elimina una petición que bloquea el primer pintado.
-  experimental: { inlineCss: true },
+  // CSS como archivo (11 KB gzip, cacheado para todo el sitio). Incrustarla (`inlineCss`) la repetía en cada
+  // documento y dentro del payload RSC (2× en páginas con PPR y en cada navegación): HTML −55 % sin ella.
+  experimental: { inlineCss: false },
   transpilePackages: ['@one/core', '@one/content', '@one/practice', '@one/db', '@one/ui'],
   serverExternalPackages: ['@electric-sql/pglite', '@prisma/client', '@prisma/adapter-pg', 'pg', 'shiki', '@shikijs/rehype', 'unpdf', 'nodemailer', '@vercel/sandbox'],
   // PGlite (PostgreSQL en WebAssembly) se carga desde un worker: el rastreo no lo ve, así que se incluye a mano

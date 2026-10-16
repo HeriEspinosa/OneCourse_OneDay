@@ -24,6 +24,8 @@ test.describe('sitio público', () => {
 
   test('cambiar de idioma conserva la página traducida', async ({ page }) => {
     await page.goto('/es/cursos/git-en-un-dia/ramas');
+    // El selector necesita la página hidratada (lee los hreflang del documento).
+    await page.waitForLoadState('networkidle');
     await page.getByRole('button', { name: /EN · Idioma: English/ }).click();
     await expect(page).toHaveURL(/\/en\/courses\/git-in-one-day\/branches$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Branches to work without fear');
