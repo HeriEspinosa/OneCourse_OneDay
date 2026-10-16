@@ -1,0 +1,124 @@
+# OneCourse OneDay
+
+**Un concepto. Una práctica. Un día.**
+
+Plataforma de cursos rápidos y prácticos construida sobre una filosofía propia: el **Método ONE**.
+
+## El Método ONE
+
+| Ley | Qué significa | Cómo lo hace cumplir el sistema |
+|---|---|---|
+| **Un concepto** | Cada unidad enseña una sola idea. | 3–8 conceptos por curso, máximo 60 min por concepto. |
+| **Una práctica** | Ningún concepto termina sin que el estudiante lo ejecute. | Todo concepto exige exactamente una práctica. |
+| **Un día** | Cada curso se completa en un día. | Duración total ≤ 360 min. |
+
+Cada concepto sigue el ciclo **O·N·E**:
+
+- **O, Objetivo:** una frase verificable con verbo de acción. Se rechazan "entender" o "conocer".
+- **N, Noción:** la explicación mínima, en Markdown, video, PDF o animación.
+- **E, Ejecución:** quiz, código (JavaScript, TypeScript, Python, SQL o HTML/CSS) o simulación, calificado en el servidor.
+
+El **ONE Check** (`packages/core/src/one`) es el validador de publicación. Un curso que incumple el método, el SEO, la accesibilidad o los idiomas **no se puede publicar**.
+
+## Arquitectura
+
+```
+apps/web          Next.js 16: sitio, Studio, API REST /api/v1, servidor MCP /mcp, embeds
+packages/core     Leyes ONE, ONE Check, grafo de recomendaciones (TS puro, sin frameworks)
+packages/practice Motor anti-trampa: quiz parametrizado, código y SQL con tests ocultos, HTML/CSS con requisitos ocultos, simulaciones
+packages/content  Markdown + directivas → HTML saneado, importadores de HTML y PDF
+packages/db       Prisma 7 + PostgreSQL: borrador ↔ modelo publicado, publicación, intentos
+packages/contracts Esquemas Zod compartidos por la API (OpenAPI) y el MCP
+packages/ui       Tokens de diseño (amanecer O·N·E), logo
+tools/cli         Contenido como código: importar, publicar, roles, API keys
+content/          5 cursos semilla (HTML/CSS, JavaScript, Git, SQL, ventas), bilingües
+```
+
+**Principio de seguridad:** el navegador nunca recibe respuestas. Lo secreto (respuestas, tests ocultos, grafos de simulación) vive solo en `PracticeDraft` y `PracticeKey`, y lo lee únicamente el calificador. Hay pruebas automáticas que lo verifican en el HTML, la API, el MCP y el modelo publicado.
+
+## Puesta en marcha (local)
+
+Requisitos: Node 22.12+, pnpm 12, Docker y, opcionalmente, Python 3 (ejercicios en Python).
+
+```bash
+pnpm install
+cp .env.example .env            # genera BETTER_AUTH_SECRET y REVALIDATE_SECRET
+pnpm db:up                      # Postgres :5440, Redis + REST de Upstash :8079, Mailpit :8026
+pnpm db:deploy                  # migraciones
+pnpm content:import             # importa los cursos semilla y los publica pasando el ONE Check
+pnpm dev                        # http://localhost:3000
+```
+
+> Si editas `next.config.ts` con `pnpm dev` en marcha, reinicia el servidor: el reinicio automático de Next 16.4 puede dejar las páginas recargándose en bucle.
+
+- **Entrar:** usa cualquier correo. El enlace mágico llega a Mailpit, en http://localhost:8026.
+- **Studio:** `pnpm admin:grant tu@correo.com ADMIN` y luego abre `/es/studio`.
+- **API key para empresas:** `pnpm api:key acme intranet`.
+
+## Scripts
+
+| Comando | Qué hace |
+|---|---|
+| `pnpm dev` / `pnpm build` / `pnpm start` | Web en desarrollo / build de producción / servidor de producción |
+| `pnpm lint` · `pnpm typecheck` | ESLint · TypeScript en todos los paquetes |
+| `pnpm test` | Pruebas unitarias y de integración (Vitest; `db` requiere la base levantada) |
+| `pnpm test:e2e` | Playwright: sitio, prácticas con sesión real, Studio, API y MCP |
+| `pnpm content:import [carpeta] [--only=curso] [--no-publish]` | Contenido como código |
+| `pnpm db:migrate` · `pnpm db:studio` | Migraciones en desarrollo · Prisma Studio |
+
+## Crear cursos
+
+**Desde el Studio** (`/es/studio`): plantilla O·N·E, Markdown con vista previa en vivo, importación de HTML y PDF, subida de imágenes, PDF, Lottie, Rive y video (Cloudflare Stream), prácticas en YAML con validación, y publicación con el ONE Check.
+
+**Como código** (`content/courses/<curso>/`):
+
+```
+course.yaml                 nivel, nodos del grafo, relaciones, títulos/slugs por idioma
+01-concepto/es.md · en.md   frontmatter: title, slug, objective (O), minutes · cuerpo: Noción (N)
+01-concepto/practice.yaml   Ejecución (E): QUIZ | CODE | SIMULATION
+```
+
+**Ejercicios SQL:** el estudiante escribe una consulta de solo lectura que se ejecuta en PostgreSQL real (PGlite, WebAssembly) contra datasets aleatorios generados por intento. Se definen con `language: sql`, `sql.schema`, `visibleTests[].data` y `hidden.data` (generadores `index`, `date`, `pick`, `float`…). Las escrituras, las funciones de sistema y las sentencias múltiples se rechazan, y cada consulta tiene un tiempo límite duro. Para probar, el navegador usa el mismo motor.
+
+**Ejercicios HTML/CSS:** el HTML del estudiante se **analiza, nunca se ejecuta** (linkedom en el servidor, DOMParser en el navegador), así que se califica sin sandbox. La vista previa va en un iframe `sandbox` sin permisos. Se definen con `language: html`, `html.checks` (visibles: se cumplen en vivo mientras escribe) y `hidden.checks` (requisitos del enunciado que no se listan; al fallar solo se revela el nombre del primero). Cada comprobación es de estructura (`selector` + `count`, `text`, `textIncludes`, `attr`) o de estilo (`css: { selector, property, value | valueIncludes | not, state: hover, media: max-width }`). Las de estilo resuelven una mini-cascada (especificidad, orden, `!important`, estilos en línea, herencia y colores equivalentes), así que vale cualquier selector correcto. Al publicar se exige que la referencia cumpla todo y que el código inicial no.
+
+Directivas de la Noción: `::video[Título]{youtube="ID"}`, `::video{asset="…"}`, `::pdf{asset="…" pages="3-5"}`, `::lottie[alt]{asset="…" loop}`, `::rive[alt]{asset="…"}`, `:::callout[Título]{type="tip|info|warning|key"} … :::` y `:kbd[Ctrl+S]`.
+
+## Distribución
+
+- **REST API v1:** `/api/v1` (OpenAPI 3.1 en `/api/v1/openapi.json`, documentación interactiva en `/api/v1/docs`). CORS, ETag, límites por IP o por API key.
+- **MCP:** `/mcp` (Streamable HTTP). Tools de búsqueda, cursos, conceptos, grafo, rutas y recomendaciones; prompts `plan_de_aprendizaje` y `disenar_curso_one`.
+  ```bash
+  claude mcp add --transport http onecourse https://<dominio>/mcp --header "Authorization: Bearer one_live_..."
+  ```
+- **Embeds y oEmbed:** `/<idioma>/embed/courses/<curso>` y `/api/oembed?url=…`.
+
+## SEO
+
+- URLs localizadas (`/es/cursos/…` · `/en/courses/…`) con `hreflang`, `x-default` y canonical.
+- Una página indexable por concepto.
+- JSON-LD de Course, LearningResource, Quiz, VideoObject, BreadcrumbList, ItemList, Organization, WebSite + SearchAction y DefinedTerm (Método ONE).
+- Sitemap con alternates y videos, `robots.txt`, `llms.txt`, imágenes OG dinámicas e IndexNow al publicar.
+
+## Despliegue en producción (Vercel)
+
+| Servicio | Variables |
+|---|---|
+| Postgres (Neon) | `DATABASE_URL` → luego `pnpm db:deploy` |
+| Better Auth | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, (opcional) Google/GitHub OAuth |
+| Correo (Resend) | `RESEND_API_KEY`, `EMAIL_FROM` |
+| Rate limit (Upstash) | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` |
+| Tests ocultos (Vercel Sandbox) | `CODE_RUNNER=vercel-sandbox` (usa OIDC de Vercel) |
+| Archivos (R2) / video (Stream) | `R2_*`, `CF_STREAM_*` |
+| Publicación | `NEXT_PUBLIC_SITE_URL`, `REVALIDATE_SECRET`, `INDEXNOW_KEY` |
+
+> `CODE_RUNNER=local-unsafe` es solo para desarrollo y CI: ejecuta el código del estudiante en un proceso local **sin aislamiento**. En producción la plataforma lo bloquea.
+
+## Calidad verificada
+
+- 86 pruebas unitarias y de integración, y 19 e2e (incluidas prácticas SQL y HTML/CSS, editores visuales de práctica e importación de PDF de punta a punta).
+- Lighthouse en escritorio: rendimiento 99, accesibilidad 100, buenas prácticas 100, SEO 100.
+- Lighthouse en móvil (simulado, medido en local): rendimiento 76–81, SEO y accesibilidad 100. Es el mismo rango que la página más simple del sitio, así que corresponde al costo base de React y Next; conviene confirmarlo con PageSpeed Insights una vez desplegado.
+- El pipeline de CI (`.github/workflows/ci.yml`) ejecuta lint, tipos, pruebas, build, e2e y Lighthouse CI.
+#   N e x t . j s _ o n e c o u r s e _ o n e d a y  
+ 
