@@ -1,6 +1,6 @@
 import 'server-only';
 import { cacheLife, cacheTag } from 'next/cache';
-import type { CourseLevel, Locale, TaxonomyKind } from '@one/core';
+import type { CourseLevel, IntersectionKind, Locale, TaxonomyKind } from '@one/core';
 import { catalogTags, createCatalog, getDb } from '@one/db';
 
 /**
@@ -58,6 +58,20 @@ export async function getTerm(locale: Locale, kind: TaxonomyKind, slug: string) 
   cacheLife('max');
   cacheTag(catalogTags.all, catalogTags.graph);
   return catalog().getTerm(locale, kind, slug);
+}
+
+export async function listIntersections(locale: Locale, termId?: string) {
+  'use cache';
+  cacheLife('max');
+  cacheTag(catalogTags.all, catalogTags.graph);
+  return catalog().listIntersections(locale, termId);
+}
+
+export async function getIntersection(locale: Locale, profession: string, kind: IntersectionKind, term: string) {
+  'use cache';
+  cacheLife('max');
+  cacheTag(catalogTags.all, catalogTags.graph);
+  return catalog().getIntersection(locale, profession, kind, term);
 }
 
 export async function listPaths(locale: Locale) {

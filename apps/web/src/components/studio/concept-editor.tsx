@@ -2,10 +2,11 @@
 
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, CircleAlert, FileUp, Save, Wand2 } from 'lucide-react';
+import { CheckCircle2, CircleAlert, FileUp, History, Save, Wand2 } from 'lucide-react';
 import { checkObjective, createVideoUpload, importHtml, previewNotion, saveConcept } from '@/app/actions/studio';
 import { PracticeEditor } from './practice/practice-editor';
-import { DIRECTIVE_SNIPPETS } from './practice-templates';
+import { DIRECTIVE_SNIPPETS, SLASH_COMMANDS } from './practice-templates';
+import { RevisionHistory } from './revision-history';
 import type { SourceEditorHandle } from './source-editor';
 
 const SourceEditor = dynamic(() => import('./source-editor'), { ssr: false, loading: () => <div className="h-[360px] animate-pulse rounded-xl bg-paper" /> });
@@ -34,10 +35,20 @@ export function ConceptEditor({ conceptId, uiLocale, initial }: Props) {
   const [translations, setTranslations] = useState(initial.translations);
   const [practiceYaml, setPracticeYaml] = useState(initial.practiceYaml);
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, showStatus] = useState<string | null>(null);
+  const statusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** Un mensaje nuevo cancela el borrado programado del anterior (si no, «Guardado ✓» borraría el siguiente aviso). */
+  const setStatus = (message: string | null, clearAfterMs?: number) => {
+    clearTimeout(statusTimer.current);
+    showStatus(message);
+    if (clearAfterMs) statusTimer.current = setTimeout(() => showStatus(null), clearAfterMs);
+  };
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof previewNotion>> | null>(null);
   const [objectiveCheck, setObjectiveCheck] = useState<Awaited<ReturnType<typeof checkObjective>> | null>(null);
   const editor = useRef<SourceEditorHandle | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  // Al restaurar una versión, el editor de Markdown se vuelve a montar con el texto restaurado.
+  const [restored, setRestored] = useState(0);
 
   const current = translations[tab];
   const set = (patch: Partial<Translation>) => setTranslations((all) => ({ ...all, [tab]: { ...all[tab], ...patch } }));
@@ -58,8 +69,7 @@ export function ConceptEditor({ conceptId, uiLocale, initial }: Props) {
     setSaving(true);
     const res = await saveConcept(conceptId, { minutes, translations, practiceYaml });
     setSaving(false);
-    setStatus(res.ok ? 'Guardado ✓' : res.error);
-    setTimeout(() => setStatus(null), 3000);
+    setStatus(res.ok ? 'Guardado ✓' : res.error, res.ok ? 3000 : undefined);
   };
 
   const upload = async (file: File) => {
@@ -103,11 +113,28 @@ export function ConceptEditor({ conceptId, uiLocale, initial }: Props) {
           Duración
           <input type="number" min={1} max={60} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="input !w-20 !py-1.5" /> min
         </label>
-        <button type="button" onClick={save} className="btn btn-primary ml-auto" disabled={saving}>
+        <button type="button" onClick={() => setHistoryOpen((v) => !v)} className="btn btn-ghost ml-auto" aria-expanded={historyOpen}>
+          <History className="size-4" aria-hidden /> Historial
+        </button>
+        <button type="button" onClick={save} className="btn btn-primary" disabled={saving}>
           <Save className="size-4" aria-hidden /> {saving ? 'Guardando…' : 'Guardar'}
         </button>
         {status ? <span className="basis-full text-sm font-medium sm:basis-auto">{status}</span> : null}
       </div>
+
+      {historyOpen ? (
+        <RevisionHistory
+          conceptId={conceptId}
+          locale={tab}
+          current={{ objective: current.objective, source: current.source }}
+          onClose={() => setHistoryOpen(false)}
+          onRestore={(revision) => {
+            set(revision);
+            setRestored((v) => v + 1);
+            setStatus('Versión restaurada en el editor: guarda para confirmarla.');
+          }}
+        />
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
@@ -145,7 +172,9 @@ export function ConceptEditor({ conceptId, uiLocale, initial }: Props) {
       <section className="rounded-2xl border border-sky/40 bg-sky-soft/40 p-5">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <span className="font-display font-bold">N · Noción</span>
-          <span className="text-xs text-muted">Markdown + directivas. Mínimo 40 palabras (200+ recomendado para SEO).</span>
+          <span className="text-xs text-muted">
+            Markdown + directivas: escribe <kbd className="rounded border border-line bg-card px-1 font-mono">/</kbd> para insertar. Mínimo 40 palabras (200+ recomendado para SEO).
+          </span>
         </div>
         <div className="mb-3 flex flex-wrap gap-1.5">
           {DIRECTIVE_SNIPPETS.map((s) => (
@@ -175,7 +204,15 @@ export function ConceptEditor({ conceptId, uiLocale, initial }: Props) {
           </button>
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
-          <SourceEditor key={`md-${tab}`} value={current.source} language="markdown" label="Noción (Markdown)" onChange={(v) => set({ source: v })} handleRef={editor} />
+          <SourceEditor
+            key={`md-${tab}-${restored}`}
+            value={current.source}
+            language="markdown"
+            label="Noción (Markdown)"
+            onChange={(v) => set({ source: v })}
+            handleRef={editor}
+            slashCommands={SLASH_COMMANDS}
+          />
           <div className="max-h-[640px] overflow-y-auto rounded-xl border border-line bg-card p-5">
             {preview ? (
               <>

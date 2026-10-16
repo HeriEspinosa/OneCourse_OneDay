@@ -48,6 +48,8 @@ export const routes = {
   specialization: (l: Locale, slug: string) => join(l, SEGMENTS.specializations[l], slug),
   terms: (l: Locale, kind: TaxonomyKind) => join(l, SEGMENTS[TERM_ROUTE[kind]][l]),
   term: (l: Locale, kind: TaxonomyKind, slug: string) => join(l, SEGMENTS[TERM_ROUTE[kind]][l], slug),
+  /** Intersección profesión × faceta: /es/profesiones/desarrollador-web/tecnologias/javascript */
+  intersection: (l: Locale, profession: string, kind: TaxonomyKind, term: string) => join(l, SEGMENTS.professions[l], profession, SEGMENTS[TERM_ROUTE[kind]][l], term),
   method: (l: Locale) => join(l, SEGMENTS.method[l]),
   search: (l: Locale, q?: string) => join(l, SEGMENTS.search[l]) + (q ? `?q=${encodeURIComponent(q)}` : ''),
   signIn: (l: Locale, next?: string) => join(l, SEGMENTS.signIn[l]) + (next ? `?next=${encodeURIComponent(next)}` : ''),

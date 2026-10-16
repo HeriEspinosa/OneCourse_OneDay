@@ -1,5 +1,19 @@
 import 'server-only';
+import type { Transporter } from 'nodemailer';
 import { BRAND } from '@one/core';
+
+let transport: Promise<Transporter> | undefined;
+
+/** Una sola conexión SMTP reutilizable (pool): no se abre un socket nuevo por correo. */
+function smtp() {
+  transport ??= import('nodemailer').then(({ createTransport }) => {
+    const url = new URL(process.env.SMTP_URL!);
+    url.searchParams.set('pool', 'true');
+    url.searchParams.set('maxConnections', '3');
+    return createTransport(url.toString());
+  });
+  return transport;
+}
 
 /**
  * Envío de correos transaccionales.
@@ -19,8 +33,7 @@ export async function sendEmail(params: { to: string; subject: string; html: str
   }
 
   if (process.env.SMTP_URL) {
-    const { createTransport } = await import('nodemailer');
-    await createTransport(process.env.SMTP_URL).sendMail({ from, ...params });
+    await (await smtp()).sendMail({ from, ...params });
     return;
   }
 
@@ -41,4 +54,21 @@ export function magicLinkEmail(url: string, locale: 'es' | 'en') {
     <p style="color:#5c5c66;font-size:13px;margin-top:24px">${copy.note}</p>
   </div></body></html>`;
   return { subject: copy.subject, html, text: `${copy.title}\n\n${url}\n\n${copy.note}` };
+}
+
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** Aviso transaccional genérico (flujo editorial de Studio). */
+export function noticeEmail(params: { title: string; body: string; note?: string | null; cta: string; url: string }) {
+  const note = params.note ? `<blockquote style="margin:0 0 24px;padding:12px 16px;background:#faf9f6;border-left:3px solid #ff5b14;border-radius:8px;white-space:pre-wrap">${escapeHtml(params.note)}</blockquote>` : '';
+  const html = `<!doctype html><html><body style="margin:0;background:#faf9f6;font-family:system-ui,sans-serif;color:#0e0e10">
+  <div style="max-width:520px;margin:40px auto;padding:32px;background:#fff;border:1px solid #e6e3dc;border-radius:16px">
+    <div style="width:36px;height:36px;border-radius:50%;background:#ff5b14"></div>
+    <h1 style="font-size:20px;margin:20px 0 8px">${escapeHtml(params.title)}</h1>
+    <p style="color:#5c5c66;margin:0 0 20px">${escapeHtml(params.body)}</p>
+    ${note}
+    <a href="${params.url}" style="display:inline-block;background:#0e0e10;color:#faf9f6;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600">${escapeHtml(params.cta)}</a>
+  </div></body></html>`;
+  const text = [params.title, params.body, params.note ? `«${params.note}»` : '', params.url].filter(Boolean).join('\n\n');
+  return { subject: params.title, html, text };
 }

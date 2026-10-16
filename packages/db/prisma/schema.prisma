@@ -113,6 +113,7 @@ model User {
   attempts      Attempt[]
   activity      ActivityDay[]
   revisions     ContentRevision[]
+  courseEvents  CourseEvent[]
 
   @@map("user")
 }
@@ -209,7 +210,10 @@ model Course {
   level            CourseLevel         @default(BEGINNER)
   coverAssetId     String?
   version          Int                 @default(0)
+  /// Primera publicación (datePublished en schema.org).
   publishedAt      DateTime?
+  /// Última publicación: el borrador editado después tiene cambios sin publicar.
+  lastPublishedAt  DateTime?
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt
   translations     CourseTranslation[]
@@ -220,6 +224,29 @@ model Course {
   paths            PathCourse[]
   enrollments      Enrollment[]
   published        PublishedCourse[]
+  events           CourseEvent[]
+}
+
+enum CourseEventKind {
+  SUBMITTED
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+  UNPUBLISHED
+}
+
+/// Flujo editorial: DRAFT → REVIEW → PUBLISHED, con notas del revisor.
+model CourseEvent {
+  id        String          @id @default(cuid())
+  courseId  String
+  course    Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  kind      CourseEventKind
+  note      String?
+  actorId   String?
+  actor     User?           @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt DateTime        @default(now())
+
+  @@index([courseId, createdAt])
 }
 
 model CourseTranslation {

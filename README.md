@@ -68,7 +68,9 @@ pnpm dev                        # http://localhost:3000
 
 ## Crear cursos
 
-**Desde el Studio** (`/es/studio`): plantilla O·N·E, Markdown con vista previa en vivo, importación de HTML y PDF, subida de imágenes, PDF, Lottie, Rive y video (Cloudflare Stream), prácticas en YAML con validación, y publicación con el ONE Check.
+**Desde el Studio** (`/es/studio`): plantilla O·N·E, Markdown con vista previa en vivo y menú `/` para insertar directivas (notas, video, PDF, Lottie, Rive, código, tablas…), conceptos que se reordenan arrastrando, importación de HTML y PDF, subida de imágenes, PDF, Lottie, Rive y video (Cloudflare Stream), prácticas en YAML o con editores visuales, historial de versiones de cada concepto (comparar y restaurar) y publicación con el ONE Check.
+
+**Flujo editorial:** editores (`EDITOR`) y administradores (`ADMIN`) publican directamente, siempre que el curso pase el ONE Check. La revisión es una segunda mirada opcional: «Enviar a revisión» avisa al equipo, y cualquier miembro puede aprobar y publicar, o pedir cambios con una nota obligatoria que devuelve el curso a borrador. Cada paso queda en la actividad del curso. Mientras se revisa, la versión publicada sigue en línea, y el panel indica si hay cambios sin publicar.
 
 **Como código** (`content/courses/<curso>/`):
 
@@ -97,6 +99,7 @@ Directivas de la Noción: `::video[Título]{youtube="ID"}`, `::video{asset="…"
 
 - URLs localizadas (`/es/cursos/…` · `/en/courses/…`) con `hreflang`, `x-default` y canonical.
 - Una página indexable por concepto.
+- Páginas de intersección profesión × tecnología, sección o industria (`/es/profesiones/desarrollador-web/tecnologias/javascript`). Solo existen si tienen al menos 2 cursos y no duplican la página de la profesión ni la del tema, para evitar contenido pobre o duplicado. Aparecen solas en el sitemap y en las páginas de faceta a medida que crece el catálogo.
 - JSON-LD de Course, LearningResource, Quiz, VideoObject, BreadcrumbList, ItemList, Organization, WebSite + SearchAction y DefinedTerm (Método ONE).
 - Sitemap con alternates y videos, `robots.txt`, `llms.txt`, imágenes OG dinámicas e IndexNow al publicar.
 
@@ -116,9 +119,8 @@ Directivas de la Noción: `::video[Título]{youtube="ID"}`, `::video{asset="…"
 
 ## Calidad verificada
 
-- 86 pruebas unitarias y de integración, y 19 e2e (incluidas prácticas SQL y HTML/CSS, editores visuales de práctica e importación de PDF de punta a punta).
+- 96 pruebas unitarias y de integración, y 21 e2e (incluidas prácticas SQL y HTML/CSS, editores visuales de práctica, flujo editorial de revisión, autoría con arrastrar y menú `/`, e importación de PDF de punta a punta). En local, los e2e usan 3 workers contra `pnpm dev`.
 - Lighthouse en escritorio: rendimiento 99, accesibilidad 100, buenas prácticas 100, SEO 100.
 - Lighthouse en móvil (simulado, medido en local): rendimiento 76–81, SEO y accesibilidad 100. Es el mismo rango que la página más simple del sitio, así que corresponde al costo base de React y Next; conviene confirmarlo con PageSpeed Insights una vez desplegado.
 - El pipeline de CI (`.github/workflows/ci.yml`) ejecuta lint, tipos, pruebas, build, e2e y Lighthouse CI.
-#   N e x t . j s _ o n e c o u r s e _ o n e d a y  
- 
+# Next.js_onecourse_oneday

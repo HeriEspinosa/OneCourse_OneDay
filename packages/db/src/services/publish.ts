@@ -303,7 +303,7 @@ export async function publishCourse(db: Db, courseId: string, options: PublishOp
         where: { type: 'CONCEPT', parentId: courseId, refId: { notIn: course.concepts.map((c) => c.id) } },
       });
 
-      await tx.course.update({ where: { id: courseId }, data: { status: 'PUBLISHED', version, publishedAt } });
+      await tx.course.update({ where: { id: courseId }, data: { status: 'PUBLISHED', version, publishedAt, lastPublishedAt: new Date() } });
     },
     { timeout: 60_000 },
   );

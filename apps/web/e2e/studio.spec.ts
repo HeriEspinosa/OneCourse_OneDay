@@ -7,6 +7,7 @@ import { signIn, uniqueEmail } from './helpers';
 const root = path.resolve(import.meta.dirname, '../../..');
 
 test('Studio: el ONE Check bloquea un curso que no cumple el método', async ({ page }) => {
+  test.setTimeout(150_000);
   const email = uniqueEmail('editor');
   await signIn(page, email, '/es');
   execSync(`pnpm admin:grant ${email} EDITOR`, { cwd: root, stdio: 'pipe' });

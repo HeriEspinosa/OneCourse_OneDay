@@ -1,8 +1,11 @@
 import {
+  computeIntersections,
+  LOCALES,
   normalizeSearchText,
   recommendNext,
   type CourseLevel,
   type GraphCourse,
+  type IntersectionKind,
   type Locale,
   type NextReason,
   type TaxonomyKind,
@@ -22,6 +25,21 @@ export interface TermSummary extends TermRef {
   parentId: string | null;
   courseCount: number;
   alternates: Partial<Record<Locale, string>>;
+}
+
+/** Página programática profesión × (tecnología | sección | industria). */
+export interface IntersectionSummary {
+  profession: TermSummary;
+  term: TermSummary & { kind: IntersectionKind };
+  courseCount: number;
+}
+
+export interface IntersectionDetail extends IntersectionSummary {
+  courses: CourseCard[];
+  /** Slugs por idioma, solo donde la intersección también merece página. */
+  alternates: Partial<Record<Locale, { profession: string; term: string }>>;
+  /** Otras intersecciones de la misma profesión: "cada cosa te lleva a otra". */
+  siblings: IntersectionSummary[];
 }
 
 export interface PathCard {
@@ -167,9 +185,23 @@ export function createCatalog(db: Db) {
     });
   }
 
+  async function intersectionsFor(locale: Locale) {
+    const [terms, courses] = await Promise.all([termSummaries(locale), publishedCourses(locale)]);
+    const byId = new Map(terms.map((t) => [t.id, t]));
+    const pairs = computeIntersections(courses.map((c) => ({ id: c.id, terms: c.terms })));
+    return {
+      courses,
+      list: pairs.flatMap((p) => {
+        const profession = byId.get(p.professionId);
+        const term = byId.get(p.termId);
+        return profession && term ? [{ profession, term: { ...term, kind: p.kind }, courseCount: p.courseIds.length, courseIds: p.courseIds }] : [];
+      }),
+    };
+  }
+
   async function graph() {
     const [courses, relations, paths] = await Promise.all([
-      db.course.findMany({ where: { status: 'PUBLISHED' }, select: { id: true, terms: { select: { term: { select: { id: true, kind: true } } } } } }),
+      db.course.findMany({ where: { published: { some: {} } }, select: { id: true, terms: { select: { term: { select: { id: true, kind: true } } } } } }),
       db.courseRelation.findMany(),
       db.path.findMany({ include: { courses: { orderBy: { order: 'asc' } } } }),
     ]);
@@ -232,6 +264,29 @@ export function createCatalog(db: Db) {
         courses: courses.map(toCard),
         related,
         paths,
+      };
+    },
+
+    async listIntersections(locale: Locale, termId?: string): Promise<IntersectionSummary[]> {
+      const { list } = await intersectionsFor(locale);
+      return list.filter((i) => !termId || i.profession.id === termId || i.term.id === termId).map(({ courseIds: _ids, ...rest }) => rest);
+    },
+
+    async getIntersection(locale: Locale, professionSlug: string, kind: IntersectionKind, termSlug: string): Promise<IntersectionDetail | null> {
+      const { list, courses } = await intersectionsFor(locale);
+      const found = list.find((i) => i.profession.slug === professionSlug && i.term.kind === kind && i.term.slug === termSlug);
+      if (!found) return null;
+      const alternates: IntersectionDetail['alternates'] = {};
+      for (const other of LOCALES) {
+        const match = other === locale ? found : (await intersectionsFor(other)).list.find((i) => i.profession.id === found.profession.id && i.term.id === found.term.id);
+        if (match) alternates[other] = { profession: match.profession.slug, term: match.term.slug };
+      }
+      const { courseIds, ...summary } = found;
+      return {
+        ...summary,
+        courses: courses.filter((c) => courseIds.includes(c.id)).map(toCard),
+        alternates,
+        siblings: list.filter((i) => i.profession.id === found.profession.id && i.term.id !== found.term.id).map(({ courseIds: _ids, ...rest }) => rest),
       };
     },
 
@@ -412,6 +467,9 @@ export function createCatalog(db: Db) {
 
     /** Todo lo publicado, para sitemaps, llms.txt y feeds. */
     async sitemap() {
+      const intersections = Object.fromEntries(
+        await Promise.all(LOCALES.map(async (l) => [l, (await intersectionsFor(l)).list.map(({ courseIds: _ids, ...rest }) => rest)] as const)),
+      ) as Record<Locale, IntersectionSummary[]>;
       const [courses, concepts, terms, paths, specs] = await Promise.all([
         db.publishedCourse.findMany({ select: { courseId: true, locale: true, slug: true, updatedAt: true, data: true } }),
         db.publishedConcept.findMany({ select: { conceptId: true, courseId: true, locale: true, slug: true, updatedAt: true, data: true } }),
@@ -425,6 +483,7 @@ export function createCatalog(db: Db) {
         terms,
         paths,
         specializations: specs,
+        intersections,
       };
     },
   };

@@ -201,6 +201,16 @@ export const en: Messages = {
     parent: 'Part of',
     noCourses: 'Courses coming soon.',
     courseCount: '{n} courses',
+    combos: 'Combinations with their own courses',
+    intersection: {
+      TECHNOLOGY: '{profession}: {term} courses',
+      SECTION: '{profession}: {term} courses',
+      INDUSTRY: '{profession} in {term}: courses',
+    },
+    intersectionLead: '{n} one-day courses on {term} built for the {profession} role. Every concept ends with a graded practice: you learn by doing.',
+    moreFor: 'More for {profession}',
+    allAbout: 'Everything on {term}',
+    allFor: 'Everything for {profession}',
   },
   paths: {
     title: 'Paths',

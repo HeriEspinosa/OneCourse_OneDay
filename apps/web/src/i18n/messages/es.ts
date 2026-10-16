@@ -200,6 +200,16 @@ export const es = {
     parent: 'Parte de',
     noCourses: 'Pronto habrá cursos aquí.',
     courseCount: '{n} cursos',
+    combos: 'Combinaciones con cursos propios',
+    intersection: {
+      TECHNOLOGY: '{profession}: cursos de {term}',
+      SECTION: '{profession}: cursos de {term}',
+      INDUSTRY: '{profession} en {term}: cursos',
+    },
+    intersectionLead: '{n} cursos de un día sobre {term} para el perfil de {profession}. Cada concepto termina con una práctica calificada: aprendes haciendo.',
+    moreFor: 'Más para {profession}',
+    allAbout: 'Todo sobre {term}',
+    allFor: 'Todo para {profession}',
   },
   paths: {
     title: 'Rutas',

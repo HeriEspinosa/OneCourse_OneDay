@@ -5,5 +5,6 @@ export * from './services/publish';
 export * from './services/learning';
 export * from './services/authoring';
 export * from './services/api-keys';
+export * from './services/editorial';
 export { Prisma } from './generated/prisma/client';
 export type { Role, Locale as DbLocale } from './generated/prisma/client';

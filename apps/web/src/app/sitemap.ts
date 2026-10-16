@@ -65,6 +65,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const term of data.terms) {
     add(Object.fromEntries(term.translations.map((t) => [t.locale, routes.term(t.locale, term.kind, t.slug)])), { lastModified: term.updatedAt, changeFrequency: 'weekly', priority: 0.6 });
   }
+  // Intersecciones profesión × faceta: solo las que tienen cursos propios (ver computeIntersections).
+  const intersections = Map.groupBy(
+    LOCALES.flatMap((l) => data.intersections[l].map((i) => ({ locale: l, ...i }))),
+    (i) => `${i.profession.id}:${i.term.id}`,
+  );
+  for (const versions of intersections.values()) {
+    add(Object.fromEntries(versions.map((v) => [v.locale, routes.intersection(v.locale, v.profession.slug, v.term.kind, v.term.slug)])), { changeFrequency: 'weekly', priority: 0.6 });
+  }
   for (const path of data.paths) {
     add(Object.fromEntries(path.translations.map((t) => [t.locale, routes.path(t.locale, t.slug)])), { lastModified: path.updatedAt, changeFrequency: 'weekly', priority: 0.7 });
   }

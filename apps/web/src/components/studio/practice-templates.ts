@@ -229,3 +229,23 @@ export const DIRECTIVE_SNIPPETS = [
   { label: 'Tecla', text: ':kbd[Ctrl+S]' },
   { label: 'Código', text: '\n```js\n// código\n```\n' },
 ];
+
+/**
+ * Comandos «/» del editor de la Noción. Plantillas con campos (`${…}`) que se recorren con Tab.
+ * Cubren todas las directivas que entiende el pipeline de contenido (`@one/content`).
+ */
+export const SLASH_COMMANDS = [
+  { label: '/nota', detail: 'Nota destacada', snippet: ':::callout[${Título}]{type="tip"}\n${Texto de la nota.}\n:::\n' },
+  { label: '/clave', detail: 'Idea clave', snippet: ':::callout[${Recuerda}]{type="key"}\n${La idea que no se puede olvidar.}\n:::\n' },
+  { label: '/info', detail: 'Información', snippet: ':::callout[${Dato}]{type="info"}\n${Contexto útil.}\n:::\n' },
+  { label: '/aviso', detail: 'Advertencia', snippet: ':::callout[${Cuidado}]{type="warning"}\n${El error típico.}\n:::\n' },
+  { label: '/video', detail: 'Video de YouTube', snippet: '::video[${Título del video}]{youtube="${ID_DEL_VIDEO}"}\n' },
+  { label: '/pdf', detail: 'Visor de PDF (recurso subido)', snippet: '::pdf[${Título}]{asset="${ID_DEL_RECURSO}" pages="${1-3}"}\n' },
+  { label: '/lottie', detail: 'Animación Lottie', snippet: '::lottie[${Descripción}]{asset="${ID_DEL_RECURSO}" loop}\n' },
+  { label: '/rive', detail: 'Animación interactiva Rive', snippet: '::rive[${Descripción}]{asset="${ID_DEL_RECURSO}"}\n' },
+  { label: '/imagen', detail: 'Imagen con texto alternativo', snippet: '![${Texto alternativo}](${https://…})\n' },
+  { label: '/codigo', detail: 'Bloque de código', snippet: '```${js}\n${// código}\n```\n' },
+  { label: '/tabla', detail: 'Tabla', snippet: '| ${Columna} | ${Columna} |\n|---|---|\n| ${valor} | ${valor} |\n' },
+  { label: '/titulo', detail: 'Encabezado de sección', snippet: '## ${Título}\n' },
+  { label: '/tecla', detail: 'Atajo de teclado', snippet: ':kbd[${Ctrl+S}]' },
+] as const;

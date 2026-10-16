@@ -1,22 +1,29 @@
 'use server';
 
 import { refresh } from 'next/cache';
+import { after } from 'next/server';
 import { parse as parseYaml } from 'yaml';
 import { describeIssue, evaluateObjective, isLocale, LOCALES, ONE_LAWS, slugify, type Locale, type OneCheckReport } from '@one/core';
 import { compileNotion, htmlToMarkdown } from '@one/content';
 import {
   createApiKeys,
+  EditorialError,
   getDb,
+  lastSubmitter,
   publishCourse,
+  publishWithAudit,
   reindexGraph,
+  requestChanges,
   savePracticeDraft,
-  unpublishCourse,
+  submitForReview,
+  unpublishWithAudit,
   upsertPaths,
   upsertSpecializations,
   upsertTerms,
   type TermInput,
 } from '@one/db';
 import { compilePractice, verifyReference, type CodeKey, type CodeSpec } from '@one/practice';
+import { noticeEmail, sendEmail } from '@/lib/email';
 import { pingIndexNow, revalidateCatalog } from '@/lib/publishing';
 import { routes } from '@/lib/routes';
 import { getCodeRunner } from '@/lib/services';
@@ -128,19 +135,17 @@ export async function addConcept(courseId: string, form: FormData) {
   refresh();
 }
 
-export async function moveConcept(conceptId: string, direction: -1 | 1) {
+/** Reordena todos los conceptos de un curso (arrastrar y soltar en Studio). */
+export async function reorderConcepts(courseId: string, orderedIds: string[]) {
   await requireEditor();
   const db = getDb();
-  const concept = await db.concept.findUniqueOrThrow({ where: { id: conceptId } });
-  const siblings = await db.concept.findMany({ where: { courseId: concept.courseId }, orderBy: { order: 'asc' } });
-  const index = siblings.findIndex((c) => c.id === conceptId);
-  const target = siblings[index + direction];
-  if (!target) return;
-  await db.$transaction([
-    db.concept.update({ where: { id: concept.id }, data: { order: target.order } }),
-    db.concept.update({ where: { id: target.id }, data: { order: concept.order } }),
-  ]);
+  const current = await db.concept.findMany({ where: { courseId }, select: { id: true, order: true } });
+  const same = current.length === orderedIds.length && new Set(orderedIds).size === orderedIds.length && current.every((c) => orderedIds.includes(c.id));
+  if (!same) return { ok: false as const };
+  const order = new Map(current.map((c) => [c.id, c.order]));
+  await db.$transaction(orderedIds.flatMap((id, i) => (order.get(id) === i ? [] : [db.concept.update({ where: { id }, data: { order: i } })])));
   refresh();
+  return { ok: true as const };
 }
 
 export async function deleteConcept(conceptId: string) {
@@ -185,6 +190,23 @@ export async function saveConcept(conceptId: string, payload: ConceptPayload): P
   }
   if (authoring) await savePracticeDraft(db, conceptId, authoring, payload.practiceYaml);
   return { ok: true };
+}
+
+/** Historial de la Noción y el Objetivo de un concepto (una revisión por guardado con cambios). */
+export async function listRevisions(conceptId: string, locale: string) {
+  await requireEditor();
+  const rows = await getDb().contentRevision.findMany({
+    where: { conceptId, locale: loc(locale) },
+    orderBy: { createdAt: 'desc' },
+    take: 50,
+    select: { id: true, createdAt: true, author: { select: { name: true, email: true } } },
+  });
+  return rows.map((r) => ({ id: r.id, createdAt: r.createdAt.toISOString(), author: r.author ? r.author.name || r.author.email : null }));
+}
+
+export async function getRevision(id: string) {
+  await requireEditor();
+  return getDb().contentRevision.findUniqueOrThrow({ where: { id }, select: { id: true, objective: true, source: true } });
 }
 
 /** Vista previa de la Noción con el mismo pipeline que la publicación. */
@@ -239,21 +261,108 @@ export async function checkCourse(courseId: string, uiLocale: string) {
   return describe(result.report, loc(uiLocale));
 }
 
-export async function publish(courseId: string, uiLocale: string) {
-  await requireEditor();
-  const result = await publishCourse(getDb(), courseId, { runner: await getCodeRunner() });
+/**
+ * Avisos por correo DESPUÉS de responder (`after`): la acción no espera a SMTP/Resend
+ * y un fallo de envío no rompe el flujo. Lotes pequeños para no saturar el servidor de correo.
+ */
+function notifyLater(build: () => Promise<{ to: string[]; email: ReturnType<typeof noticeEmail> } | null>) {
+  after(async () => {
+    const message = await build();
+    if (!message) return;
+    for (let i = 0; i < message.to.length; i += 5) {
+      await Promise.allSettled(message.to.slice(i, i + 5).map((address) => sendEmail({ to: address, ...message.email })));
+    }
+  });
+}
+
+async function courseTitle(courseId: string) {
+  const t = await getDb().courseTranslation.findMany({ where: { courseId }, select: { locale: true, title: true } });
+  return (t.find((x) => x.locale === 'es') ?? t[0])?.title ?? 'Curso';
+}
+
+const studioCourseUrl = (courseId: string) => absolute(routes.studio('es', 'courses', courseId));
+const displayName = (user: SessionUser) => user.name || user.email;
+
+/** Editor → revisión. Solo llega a revisión lo que pasa el ONE Check. */
+export async function submitReview(courseId: string, note: string, uiLocale: string) {
+  const user = await requireEditor();
+  try {
+    const result = await submitForReview(getDb(), { courseId, actorId: user.id, note, runner: await getCodeRunner() });
+    if (result.submitted) {
+      notifyLater(async () => {
+        // Cualquier miembro del equipo puede revisar: se avisa a todos menos a quien envía.
+        const team = await getDb().user.findMany({
+          where: { role: { in: ['EDITOR', 'ADMIN'] }, NOT: { id: user.id } },
+          // Administradores primero, luego quien trabajó más recientemente; con tope para equipos grandes.
+          orderBy: [{ role: 'desc' }, { updatedAt: 'desc' }],
+          select: { email: true },
+          take: 50,
+        });
+        const title = await courseTitle(courseId);
+        return {
+          to: team.map((a) => a.email),
+          email: noticeEmail({ title: `Revisión pendiente: ${title}`, body: `${displayName(user)} envió «${title}» a revisión. Ya pasó el ONE Check.`, note, cta: 'Revisar en Studio', url: studioCourseUrl(courseId) }),
+        };
+      });
+    }
+    refresh();
+    return { ok: true as const, submitted: result.submitted, report: describe(result.report, loc(uiLocale)) };
+  } catch (error) {
+    if (error instanceof EditorialError) return { ok: false as const, error: error.code };
+    throw error;
+  }
+}
+
+/** Revisor (editor o administrador) → devuelve el curso a borrador con una nota obligatoria. */
+export async function requestCourseChanges(courseId: string, note: string) {
+  const user = await requireEditor();
+  try {
+    await requestChanges(getDb(), { courseId, actorId: user.id, note });
+  } catch (error) {
+    if (error instanceof EditorialError) return { ok: false as const, error: error.code };
+    throw error;
+  }
+  notifyLater(async () => {
+    const author = await lastSubmitter(getDb(), courseId);
+    if (!author || author.id === user.id) return null;
+    const title = await courseTitle(courseId);
+    return {
+      to: [author.email],
+      email: noticeEmail({ title: `Cambios pedidos: ${title}`, body: `${displayName(user)} revisó «${title}» y pidió cambios antes de publicarlo.`, note, cta: 'Abrir en Studio', url: studioCourseUrl(courseId) }),
+    };
+  });
+  refresh();
+  return { ok: true as const };
+}
+
+/** Editores y administradores publican; si había una revisión pendiente, cuenta como aprobada. */
+export async function publish(courseId: string, uiLocale: string, note?: string) {
+  const user = await requireEditor();
+  const result = await publishWithAudit(getDb(), { courseId, actorId: user.id, note, runner: await getCodeRunner() });
   if (result.published) {
     revalidateCatalog(result.tags);
     const urls = Object.entries(result.slugs).map(([l, slug]) => absolute(routes.course(l as Locale, slug!)));
-    await pingIndexNow(urls);
+    // IndexNow y avisos, después de responder.
+    after(() => pingIndexNow(urls));
+    if (result.approved) {
+      notifyLater(async () => {
+        const author = await lastSubmitter(getDb(), courseId);
+        if (!author || author.id === user.id) return null;
+        const title = await courseTitle(courseId);
+        return {
+          to: [author.email],
+          email: noticeEmail({ title: `Publicado: ${title}`, body: `${displayName(user)} aprobó y publicó «${title}». Ya está en el sitio, la API y el MCP.`, note, cta: 'Ver en Studio', url: studioCourseUrl(courseId) }),
+        };
+      });
+    }
   }
   refresh();
   return { published: result.published, report: describe(result.report, loc(uiLocale)) };
 }
 
 export async function unpublish(courseId: string) {
-  await requireEditor();
-  revalidateCatalog(await unpublishCourse(getDb(), courseId));
+  const user = await requireEditor();
+  revalidateCatalog(await unpublishWithAudit(getDb(), { courseId, actorId: user.id }));
   refresh();
 }
 
