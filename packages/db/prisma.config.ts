@@ -11,6 +11,8 @@ export default defineConfig({
     path: 'prisma/migrations',
   },
   datasource: {
-    url: process.env.DATABASE_URL ?? 'postgresql://one:one@localhost:5440/onecourse',
+    // Migraciones por conexión DIRECTA (en Neon, la URL sin «-pooler»): el pooler en modo transacción
+    // no admite los bloqueos que usa `migrate deploy`. La app usa DATABASE_URL (con pooler).
+    url: process.env.DIRECT_URL || process.env.DATABASE_URL || 'postgresql://one:one@localhost:5440/onecourse',
   },
 });

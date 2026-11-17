@@ -286,6 +286,17 @@ export const es = {
     completed: 'Completados',
     empty: 'Aún no empiezas ningún curso. El mejor día para empezar es hoy.',
     explore: 'Explorar cursos',
+    data: {
+      title: 'Tus datos',
+      lead: 'Tu progreso es tuyo: descárgalo cuando quieras o borra tu cuenta y todo lo asociado.',
+      export: 'Descargar mis datos (JSON)',
+      deleteTitle: 'Eliminar mi cuenta',
+      deleteLead: 'Se borrarán tu cuenta, tu progreso, tus intentos y tu racha. No se puede deshacer.',
+      confirmLabel: 'Escribe tu correo para confirmar',
+      deleteButton: 'Eliminar definitivamente',
+      mismatch: 'El correo no coincide con el de tu cuenta.',
+      deleting: 'Eliminando…',
+    },
   },
   developers: {
     title: 'API y MCP para empresas',
@@ -294,6 +305,9 @@ export const es = {
   footer: {
     rights: 'Todos los derechos reservados.',
     madeWith: 'Hecho con el Método ONE.',
+    legal: 'Legal',
+    privacy: 'Privacidad',
+    terms: 'Términos de uso',
   },
   errors: {
     notFound: 'No encontramos esta página',

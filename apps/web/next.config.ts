@@ -14,6 +14,10 @@ const securityHeaders = [
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
 ];
 
+// CSP base sin nonces (los nonces harían dinámica cada página y romperían el shell estático):
+// impide inyectar <base>, plugins y formularios hacia otros dominios. frame-ancestors va por ruta (embeds).
+const BASE_CSP = "base-uri 'self'; object-src 'none'; form-action 'self'";
+
 const nextConfig: NextConfig = {
   // Cache Components + Partial Prefetching: shell estático + streaming de lo personal.
   cacheComponents: true,
@@ -44,8 +48,14 @@ const nextConfig: NextConfig = {
     return [
       { source: '/:path*', headers: securityHeaders },
       // El reproductor embebible se puede mostrar en sitios de terceros (control por dominio en la app).
-      { source: '/:locale(es|en)/embed/:path*', headers: [{ key: 'Content-Security-Policy', value: 'frame-ancestors *' }] },
-      { source: '/((?!(?:es|en)/embed/).*)', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }] },
+      { source: '/:locale(es|en)/embed/:path*', headers: [{ key: 'Content-Security-Policy', value: `${BASE_CSP}; frame-ancestors *` }] },
+      {
+        source: '/((?!(?:es|en)/embed/).*)',
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: `${BASE_CSP}; frame-ancestors 'self'` },
+        ],
+      },
     ];
   },
 };

@@ -53,9 +53,19 @@ export async function Footer() {
         ))}
       </div>
       <div className="border-t border-line">
-        <p className="container-one py-6 text-xs text-muted">
-          © {BRAND.legalName} · {BRAND.founder}. {t.footer.rights} {t.footer.madeWith}
-        </p>
+        <div className="container-one flex flex-wrap items-center gap-x-6 gap-y-2 py-6 text-xs text-muted">
+          <p>
+            © {BRAND.legalName} · {BRAND.founder}. {t.footer.rights} {t.footer.madeWith}
+          </p>
+          <nav aria-label={t.footer.legal} className="flex gap-4 sm:ml-auto">
+            <Link href={routes.privacy(locale)} className="hover:text-ink hover:underline">
+              {t.footer.privacy}
+            </Link>
+            <Link href={routes.termsOfUse(locale)} className="hover:text-ink hover:underline">
+              {t.footer.terms}
+            </Link>
+          </nav>
+        </div>
       </div>
     </footer>
   );

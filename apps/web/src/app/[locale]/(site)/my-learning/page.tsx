@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import { CheckCircle2, Flame } from 'lucide-react';
 import { LOCALES, type Locale } from '@one/core';
 import { PageHero } from '@/components/catalog/bits';
+import { AccountData } from '@/components/site/account-data';
 import { getMessages } from '@/i18n';
 import { getLocale } from '@/i18n/server';
 import { routes } from '@/lib/routes';
@@ -82,6 +83,8 @@ async function Dashboard({ locale }: { locale: Locale }) {
           </section>
         ) : null,
       )}
+
+      <AccountData homeHref={routes.home(locale)} labels={t.learning.data} />
     </div>
   );
 }

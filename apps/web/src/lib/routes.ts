@@ -18,6 +18,8 @@ export const SEGMENTS = {
   signIn: { es: 'entrar', en: 'sign-in' },
   learning: { es: 'mi-aprendizaje', en: 'my-learning' },
   developers: { es: 'desarrolladores', en: 'developers' },
+  privacy: { es: 'privacidad', en: 'privacy' },
+  termsOfUse: { es: 'terminos', en: 'terms' },
 } as const satisfies Record<string, Record<Locale, string>>;
 
 export type RouteKey = keyof typeof SEGMENTS;
@@ -55,6 +57,8 @@ export const routes = {
   signIn: (l: Locale, next?: string) => join(l, SEGMENTS.signIn[l]) + (next ? `?next=${encodeURIComponent(next)}` : ''),
   learning: (l: Locale) => join(l, SEGMENTS.learning[l]),
   developers: (l: Locale) => join(l, SEGMENTS.developers[l]),
+  privacy: (l: Locale) => join(l, SEGMENTS.privacy[l]),
+  termsOfUse: (l: Locale) => join(l, SEGMENTS.termsOfUse[l]),
   studio: (l: Locale, ...rest: string[]) => join(l, 'studio', ...rest),
 };
 

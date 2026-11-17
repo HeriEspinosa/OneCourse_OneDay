@@ -25,6 +25,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   add(forAll(routes.paths), { changeFrequency: 'weekly', priority: 0.8 });
   add(forAll(routes.specializations), { changeFrequency: 'weekly', priority: 0.8 });
   add(forAll(routes.developers), { changeFrequency: 'monthly', priority: 0.5 });
+  add(forAll(routes.privacy), { changeFrequency: 'yearly', priority: 0.2 });
+  add(forAll(routes.termsOfUse), { changeFrequency: 'yearly', priority: 0.2 });
   for (const kind of TAXONOMY_KINDS) add(forAll((l) => routes.terms(l, kind)), { changeFrequency: 'weekly', priority: 0.7 });
 
   // Cursos (agrupados por id para enlazar sus traducciones)

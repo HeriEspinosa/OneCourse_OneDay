@@ -287,6 +287,17 @@ export const en: Messages = {
     completed: 'Completed',
     empty: 'You have not started any course yet. The best day to start is today.',
     explore: 'Explore courses',
+    data: {
+      title: 'Your data',
+      lead: 'Your progress is yours: download it anytime or delete your account and everything linked to it.',
+      export: 'Download my data (JSON)',
+      deleteTitle: 'Delete my account',
+      deleteLead: 'Your account, progress, attempts and streak will be deleted. This cannot be undone.',
+      confirmLabel: 'Type your email to confirm',
+      deleteButton: 'Delete permanently',
+      mismatch: 'The email does not match your account.',
+      deleting: 'Deleting…',
+    },
   },
   developers: {
     title: 'API & MCP for companies',
@@ -295,6 +306,9 @@ export const en: Messages = {
   footer: {
     rights: 'All rights reserved.',
     madeWith: 'Built with the ONE Method.',
+    legal: 'Legal',
+    privacy: 'Privacy',
+    terms: 'Terms of use',
   },
   errors: {
     notFound: 'We could not find this page',

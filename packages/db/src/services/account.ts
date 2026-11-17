@@ -1,0 +1,32 @@
+import type { Db } from '../client';
+
+/**
+ * Derechos sobre los datos personales (RGPD art. 15, 17 y 20; LFPDPPP derechos ARCO):
+ * descargar todo lo que guardamos de una persona y borrar su cuenta.
+ */
+
+/** Todo lo personal, en un formato legible y portable. Nunca incluye secretos ni datos anti-trampa. */
+export async function exportUserData(db: Db, userId: string) {
+  const [user, sessions, accounts, enrollments, progress, attempts, activity] = await Promise.all([
+    db.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, name: true, email: true, emailVerified: true, image: true, role: true, locale: true, createdAt: true, updatedAt: true } }),
+    // Sin el token de sesión: es una credencial.
+    db.session.findMany({ where: { userId }, select: { createdAt: true, expiresAt: true, ipAddress: true, userAgent: true } }),
+    // Sin tokens de OAuth ni contraseña.
+    db.account.findMany({ where: { userId }, select: { providerId: true, createdAt: true } }),
+    db.enrollment.findMany({ where: { userId }, select: { courseId: true, startedAt: true, completedAt: true } }),
+    db.conceptProgress.findMany({ where: { userId }, select: { courseId: true, conceptId: true, status: true, bestScore: true, attempts: true, passedAt: true } }),
+    // Sin semilla ni variante: revelarían las respuestas de prácticas aún abiertas.
+    db.attempt.findMany({
+      where: { userId },
+      orderBy: { startedAt: 'asc' },
+      select: { id: true, conceptId: true, locale: true, status: true, startedAt: true, submittedAt: true, score: true, passed: true, integrity: true },
+    }),
+    db.activityDay.findMany({ where: { userId }, orderBy: { day: 'asc' }, select: { day: true, practicesPassed: true } }),
+  ]);
+  return { exportedAt: new Date().toISOString(), user, sessions, accounts, enrollments, progress, attempts, activity };
+}
+
+/** Borra la cuenta y, en cascada, sesiones, progreso, intentos y actividad. Lo publicado en Studio se conserva sin autor. */
+export async function deleteUserAccount(db: Db, userId: string) {
+  await db.user.delete({ where: { id: userId } });
+}

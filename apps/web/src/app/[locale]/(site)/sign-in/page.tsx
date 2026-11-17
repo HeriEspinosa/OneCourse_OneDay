@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Suspense } from 'react';
 import { LOCALES } from '@one/core';
 import { LogoMark } from '@one/ui';
@@ -30,7 +31,16 @@ export default async function SignInPage() {
               <SignInForm locale={locale} providers={SOCIAL_PROVIDERS} labels={t.auth} />
             </Suspense>
           </div>
-          <p className="mt-6 text-xs text-muted">{t.auth.terms}</p>
+          <p className="mt-6 text-xs text-muted">
+            {t.auth.terms}{' '}
+            <Link href={routes.termsOfUse(locale)} className="underline hover:text-ink">
+              {t.footer.terms}
+            </Link>{' '}
+            ·{' '}
+            <Link href={routes.privacy(locale)} className="underline hover:text-ink">
+              {t.footer.privacy}
+            </Link>
+          </p>
         </div>
       </div>
     </div>

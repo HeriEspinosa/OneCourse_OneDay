@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { Bricolage_Grotesque, Inter, JetBrains_Mono } from 'next/font/google';
 import { notFound } from 'next/navigation';
+import { Analytics } from '@vercel/analytics/next';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 import { locale as rootLocale } from 'next/root-params';
 import { BRAND, isLocale, LOCALE_META, LOCALES } from '@one/core';
 import { getMessages } from '@/i18n';
@@ -60,7 +62,12 @@ export default async function RootLayout({ children }: LayoutProps<'/[locale]'>)
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh">
+        {children}
+        {/* Anónimos y sin cookies; solo envían datos en Vercel. Core Web Vitals de usuarios reales. */}
+        <Analytics />
+        <SpeedInsights />
+      </body>
     </html>
   );
 }

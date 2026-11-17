@@ -10,6 +10,16 @@ export const BRAND = {
   method: 'ONE',
   legalName: 'OneCourse OneDay',
   founder: 'Ing. Heri Espinosa',
+  /**
+   * Datos del responsable para las páginas legales. REVISAR antes del lanzamiento
+   * (idealmente con asesoría legal): país y ley aplicable dependen de dónde se constituya el negocio.
+   */
+  legal: {
+    controller: 'Ing. Heri Espinosa',
+    contactEmail: 'hola@onecourseoneday.com',
+    jurisdiction: { es: '', en: '' },
+    updatedAt: '2026-11-17',
+  },
   tagline: {
     es: 'Un concepto. Una práctica. Un día.',
     en: 'One concept. One practice. One day.',

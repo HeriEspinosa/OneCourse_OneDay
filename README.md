@@ -105,21 +105,34 @@ Directivas de la Noción: `::video[Título]{youtube="ID"}`, `::video{asset="…"
 
 ## Despliegue en producción (Vercel)
 
-| Servicio | Variables |
-|---|---|
-| Postgres (Neon) | `DATABASE_URL` → luego `pnpm db:deploy` |
-| Better Auth | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, (opcional) Google/GitHub OAuth |
-| Correo (Resend) | `RESEND_API_KEY`, `EMAIL_FROM` |
-| Rate limit (Upstash) | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` |
-| Tests ocultos (Vercel Sandbox) | `CODE_RUNNER=vercel-sandbox` (usa OIDC de Vercel) |
-| Archivos (R2) / video (Stream) | `R2_*`, `CF_STREAM_*` |
-| Publicación | `NEXT_PUBLIC_SITE_URL`, `REVALIDATE_SECRET`, `INDEXNOW_KEY` |
+En producción, la app **no arranca** si falta configuración crítica (`src/instrumentation.ts`). El error lista qué falta y para qué sirve.
 
-> `CODE_RUNNER=local-unsafe` es solo para desarrollo y CI: ejecuta el código del estudiante en un proceso local **sin aislamiento**. En producción la plataforma lo bloquea.
+| Servicio | Variables | Notas |
+|---|---|---|
+| Postgres (Neon) | `DATABASE_URL` (URL con `-pooler`), `DIRECT_URL` (URL directa) | Las migraciones usan `DIRECT_URL`. Activa la recuperación a un punto en el tiempo (backups) |
+| Sitio | `NEXT_PUBLIC_SITE_URL` | `https://` y mismo origen que `BETTER_AUTH_URL` |
+| Better Auth | `BETTER_AUTH_SECRET` (≥ 32 caracteres), `BETTER_AUTH_URL`, Google/GitHub opcionales | Callbacks OAuth: `https://TU-DOMINIO/api/auth/callback/google` (y `/github`) |
+| Correo (Resend) | `RESEND_API_KEY`, `EMAIL_FROM` | Verifica el dominio en Resend (SPF, DKIM y DMARC) o los enlaces irán a spam |
+| Límites anti-abuso (Upstash) | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Compartidos entre instancias: búsqueda, API, envíos y enlaces de acceso |
+| Tests ocultos (Vercel Sandbox) | `CODE_RUNNER=vercel-sandbox` | Usa el OIDC de Vercel; revisa límites y costo por ejecución de tu plan |
+| Archivos (R2) / video (Stream) | `R2_*`, `CF_STREAM_*` | Opcionales: sin ellos Studio no sube archivos/videos (solo YouTube) |
+| Publicación y tareas | `REVALIDATE_SECRET`, `CRON_SECRET`, `INDEXNOW_KEY` | El cron diario limpia sesiones, tokens e intentos caducados |
+
+**Orden de lanzamiento**
+
+1. Proyecto en Vercel con *Root Directory* `apps/web` (el `vercel.json` ya define build y cron). Variables de arriba en *Production*.
+2. Dominio propio y redirección `www` ↔ raíz hacia **una** sola URL, la de `NEXT_PUBLIC_SITE_URL`.
+3. Primer despliegue: el build de *Production* aplica las migraciones (`pnpm db:deploy`); los *previews* no las tocan.
+4. Contenido y equipo, desde tu equipo con las variables de producción: `pnpm content:import ./content` y `pnpm admin:grant tu@correo.com ADMIN`.
+5. Revisa y completa `BRAND.legal` en `packages/core/src/brand.ts` (país y ley aplicable), y los textos de privacidad y términos con asesoría legal.
+6. Alta en Google Search Console y Bing Webmaster Tools con el sitemap (`/sitemap.xml`), y activa *Speed Insights* y *Web Analytics* en Vercel.
+7. Prueba de humo en producción: entrar con enlace mágico, aprobar una práctica de cada tipo (quiz, código, SQL, HTML/CSS, simulación) y publicar un curso desde Studio.
+
+> `CODE_RUNNER=local-unsafe` es solo para desarrollo y CI: ejecuta el código del estudiante en un proceso local **sin aislamiento**. En producción la plataforma no arranca con ese valor.
 
 ## Calidad verificada
 
-- 96 pruebas unitarias y de integración, y 23 e2e (presupuestos de rendimiento incluidos: sin petición de sesión para visitantes anónimos y CSS cacheable; incluidas prácticas SQL y HTML/CSS, editores visuales de práctica, flujo editorial de revisión, autoría con arrastrar y menú `/`, e importación de PDF de punta a punta). En local, los e2e usan 3 workers contra `pnpm dev`.
+- 99 pruebas unitarias y de integración, y 25 e2e (privacidad: exportar y borrar la cuenta; presupuestos de rendimiento: sin petición de sesión para visitantes anónimos y CSS cacheable; incluidas prácticas SQL y HTML/CSS, editores visuales de práctica, flujo editorial de revisión, autoría con arrastrar y menú `/`, e importación de PDF de punta a punta). En local, los e2e usan 3 workers contra `pnpm dev`.
 - Lighthouse en escritorio: rendimiento 99–100 (LCP 0,74–0,80 s, TBT < 50 ms), accesibilidad 100, buenas prácticas 100, SEO 100.
 - Lighthouse en móvil (simulado, medido en local, mediana de 3): rendimiento 73–82, SEO y accesibilidad 100. El resto es el costo base de React y Next (≈125 KB de JS de framework de un total de 150 KB) bajo la CPU 4× más lenta que simula Lighthouse. En un Chromium real, el primer pintado y el LCP llegan a ~0,3 s. Conviene confirmarlo con PageSpeed Insights y los datos de campo una vez desplegado.
 - Payload por página: HTML 17–26 KB gzip, CSS 11 KB gzip (un archivo cacheado para todo el sitio) y JS 150–156 KB gzip. La búsqueda usa índices GIN (texto completo y trigramas): con 20 000 documentos responde en ~54 ms (antes, ~3,1 s).
