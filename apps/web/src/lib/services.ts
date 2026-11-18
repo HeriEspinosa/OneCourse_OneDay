@@ -1,6 +1,6 @@
 import 'server-only';
 import { createMemoryRateLimiter, type RateLimiter } from '@one/core';
-import { createApiKeys, createLearning, getDb } from '@one/db';
+import { createApiKeys, createCertificates, createLearning, getDb } from '@one/db';
 import type { CodeRunner } from '@one/practice';
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
@@ -76,8 +76,16 @@ export async function getLearning() {
   learning ??= createLearning(getDb(), {
     codeRunner: () => lazyRunner!,
     submitLimiter: rateLimiter('submit', 20, 60),
+    issueCertificates: async (userId, courseId) => {
+      const issued = await getCertificates().issueEligible(userId, { courseId });
+      return issued.map(({ code, kind }) => ({ code, kind }));
+    },
   });
   return learning;
+}
+
+export function getCertificates() {
+  return createCertificates(getDb());
 }
 
 export function getApiKeys() {

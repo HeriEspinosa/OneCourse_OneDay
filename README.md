@@ -20,6 +20,20 @@ Cada concepto sigue el ciclo **O·N·E**:
 
 El **ONE Check** (`packages/core/src/one`) es el validador de publicación. Un curso que incumple el método, el SEO, la accesibilidad o los idiomas **no se puede publicar**.
 
+## Certificación ONE
+
+Un certificado ONE se gana con **evidencia**: solo cuentan intentos calificados en el servidor. Las reglas viven en `packages/core/src/one/certification.ts` (puras y con tests) y están versionadas (`CERTIFICATION_RULES.version`); cada certificado guarda la versión con la que se emitió.
+
+| Certificado | Requisitos |
+|---|---|
+| **De Ruta** (`ONE-R-…`) | 1. **Dominio total:** todos los conceptos de la ruta aprobados (umbral de cada práctica, 80 % por defecto). 2. **Excelencia:** dominio medio ≥ 85 % (mejor nota por concepto). 3. **Integridad:** al menos una aprobación limpia (sin señales de integridad) por concepto. 4. **Ritmo ONE:** tantos días ONE distintos con aprobaciones de la ruta como cursos tiene. |
+| **De Especialización** (`ONE-E-…`) | 1. **Rutas certificadas:** todas las rutas de la especialización. 2. **Excelencia:** dominio medio ≥ 85 % en toda la especialización. 3. **Consolidación:** por cada ruta, un concepto vuelto a aprobar (variante nueva) 7 días o más después de certificarla (práctica de recuperación espaciada). |
+
+- Se emiten **solos** al aprobar la práctica que completa el último requisito, y desde «Mi aprendizaje» (botón «Emitir mis certificados») para quien terminó antes. Sin nombre en la cuenta no se emite: el certificado es público.
+- Cada certificado guarda una **instantánea** (títulos por idioma, cursos, competencias, evidencia): si la ruta cambia después, sigue diciendo lo que acreditó.
+- Verificación pública en `/es/certificados/<código>` (`/en/certificates/<código>`), con JSON-LD `EducationalOccupationalCredential`, impresión a PDF y botón «Añadir a LinkedIn». Las páginas no se indexan (llevan el nombre de una persona).
+- Revocar (fraude comprobado o error de emisión): `pnpm cert:revoke <código> <motivo>`. La verificación lo muestra como revocado.
+
 ## Arquitectura
 
 ```
@@ -65,6 +79,7 @@ pnpm dev                        # http://localhost:3000
 | `pnpm test:e2e` | Playwright: sitio, prácticas con sesión real, Studio, API y MCP |
 | `pnpm content:import [carpeta] [--only=curso] [--no-publish]` | Contenido como código |
 | `pnpm db:migrate` · `pnpm db:studio` | Migraciones en desarrollo · Prisma Studio |
+| `pnpm cert:revoke <código> <motivo>` | Revoca un certificado ONE |
 
 ## Crear cursos
 

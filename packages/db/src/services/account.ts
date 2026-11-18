@@ -7,7 +7,7 @@ import type { Db } from '../client';
 
 /** Todo lo personal, en un formato legible y portable. Nunca incluye secretos ni datos anti-trampa. */
 export async function exportUserData(db: Db, userId: string) {
-  const [user, sessions, accounts, enrollments, progress, attempts, activity] = await Promise.all([
+  const [user, sessions, accounts, enrollments, progress, attempts, activity, certificates] = await Promise.all([
     db.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, name: true, email: true, emailVerified: true, image: true, role: true, locale: true, createdAt: true, updatedAt: true } }),
     // Sin el token de sesión: es una credencial.
     db.session.findMany({ where: { userId }, select: { createdAt: true, expiresAt: true, ipAddress: true, userAgent: true } }),
@@ -22,11 +22,16 @@ export async function exportUserData(db: Db, userId: string) {
       select: { id: true, conceptId: true, locale: true, status: true, startedAt: true, submittedAt: true, score: true, passed: true, integrity: true },
     }),
     db.activityDay.findMany({ where: { userId }, orderBy: { day: 'asc' }, select: { day: true, practicesPassed: true } }),
+    db.certificate.findMany({
+      where: { userId },
+      orderBy: { issuedAt: 'asc' },
+      select: { code: true, kind: true, refKey: true, recipientName: true, score: true, minutes: true, rulesVersion: true, snapshot: true, issuedAt: true, revokedAt: true, revokedReason: true },
+    }),
   ]);
-  return { exportedAt: new Date().toISOString(), user, sessions, accounts, enrollments, progress, attempts, activity };
+  return { exportedAt: new Date().toISOString(), user, sessions, accounts, enrollments, progress, attempts, activity, certificates };
 }
 
-/** Borra la cuenta y, en cascada, sesiones, progreso, intentos y actividad. Lo publicado en Studio se conserva sin autor. */
+/** Borra la cuenta y, en cascada, sesiones, progreso, intentos, actividad y certificados (dejan de verificarse). Lo publicado en Studio se conserva sin autor. */
 export async function deleteUserAccount(db: Db, userId: string) {
   await db.user.delete({ where: { id: userId } });
 }

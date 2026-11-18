@@ -14,6 +14,7 @@ export const SEGMENTS = {
   industries: { es: 'industrias', en: 'industries' },
   technologies: { es: 'tecnologias', en: 'technologies' },
   method: { es: 'metodo-one', en: 'one-method' },
+  certificates: { es: 'certificados', en: 'certificates' },
   search: { es: 'buscar', en: 'search' },
   signIn: { es: 'entrar', en: 'sign-in' },
   learning: { es: 'mi-aprendizaje', en: 'my-learning' },
@@ -53,6 +54,8 @@ export const routes = {
   /** Intersección profesión × faceta: /es/profesiones/desarrollador-web/tecnologias/javascript */
   intersection: (l: Locale, profession: string, kind: TaxonomyKind, term: string) => join(l, SEGMENTS.professions[l], profession, SEGMENTS[TERM_ROUTE[kind]][l], term),
   method: (l: Locale) => join(l, SEGMENTS.method[l]),
+  certificates: (l: Locale) => join(l, SEGMENTS.certificates[l]),
+  certificate: (l: Locale, code: string) => join(l, SEGMENTS.certificates[l], code),
   search: (l: Locale, q?: string) => join(l, SEGMENTS.search[l]) + (q ? `?q=${encodeURIComponent(q)}` : ''),
   signIn: (l: Locale, next?: string) => join(l, SEGMENTS.signIn[l]) + (next ? `?next=${encodeURIComponent(next)}` : ''),
   learning: (l: Locale) => join(l, SEGMENTS.learning[l]),

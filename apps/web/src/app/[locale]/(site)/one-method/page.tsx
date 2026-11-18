@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { BadgeCheck, CalendarDays, Lightbulb, ShieldCheck, Sprout } from 'lucide-react';
 import { LOCALES } from '@one/core';
 import { LogoMark } from '@one/ui';
+import { CertificationRules } from '@/components/certification/certification-rules';
 import { OneCycleStrip } from '@/components/one/one-cycle-strip';
 import { JsonLd } from '@/components/seo/json-ld';
 import { getMessages } from '@/i18n';
@@ -76,6 +77,18 @@ export default async function MethodPage() {
           <div className="mt-8">
             <OneCycleStrip locale={locale} />
           </div>
+        </section>
+
+        <section id="certificacion" className="scroll-mt-24 py-16">
+          <p className="eyebrow">{t.certification.eyebrow}</p>
+          <h2 className="mt-2 text-3xl font-bold sm:text-4xl">{t.certification.title}</h2>
+          <p className="mt-2 max-w-2xl text-muted">{t.certification.lead}</p>
+          <div className="mt-8">
+            <CertificationRules locale={locale} headingLevel={3} />
+          </div>
+          <Link href={routes.certificates(locale)} className="btn btn-ghost mt-8">
+            {t.certification.page.verifyTitle} →
+          </Link>
         </section>
 
         <section className="grid gap-6 py-10 lg:grid-cols-2">

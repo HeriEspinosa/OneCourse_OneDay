@@ -30,7 +30,7 @@ export async function Footer() {
   ];
 
   return (
-    <footer className="defer-render mt-24 border-t border-line">
+    <footer className="defer-render mt-24 border-t border-line print:hidden">
       <div className="container-one grid gap-10 py-14 md:grid-cols-[1.4fr_repeat(3,1fr)]">
         <div className="max-w-xs">
           <Logo name={BRAND.name} />

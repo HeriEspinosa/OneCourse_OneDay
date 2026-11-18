@@ -1,0 +1,92 @@
+type: CODE
+shared:
+  language: javascript
+  entry: buildProductSearch
+  visibleTests:
+    - name: Solo nombre
+      args: [{ name: mate }]
+      expected:
+        text: SELECT id, name, price FROM products WHERE name ILIKE $1 ORDER BY id LIMIT 50
+        values: ['%mate%']
+    - name: Intento de inyección en los tres filtros
+      args: [{ name: "x' OR '1'='1", category: bebidas, maxPrice: 20 }]
+      expected:
+        text: SELECT id, name, price FROM products WHERE name ILIKE $1 AND category = $2 AND price <= $3 ORDER BY id LIMIT 50
+        values: ["%x' OR '1'='1%", bebidas, 20]
+    - name: Sin filtros
+      args: [{}]
+      expected:
+        text: SELECT id, name, price FROM products ORDER BY id LIMIT 50
+        values: []
+  hidden:
+    count: 14
+    args:
+      - type: object
+        fields:
+          name: { type: pick, values: ['', mate, "x' OR '1'='1", null, té verde, "'; DELETE FROM products; --"] }
+          category: { type: pick, values: [null, '', bebidas, snacks, "snacks' --"] }
+          maxPrice: { type: pick, values: [null, 0, 10, 25.5] }
+    edgeCases:
+      - args: [{ maxPrice: 0 }]
+      - args: [{ category: "' OR 1=1 --" }]
+      - args: [{ name: '', category: '', maxPrice: null }]
+    reference: |
+      function buildProductSearch(filters) {
+        const where = [];
+        const values = [];
+        const add = (fragment, value) => {
+          values.push(value);
+          where.push(fragment.replace('?', '$' + values.length));
+        };
+        if (typeof filters.name === 'string' && filters.name !== '') add('name ILIKE ?', '%' + filters.name + '%');
+        if (typeof filters.category === 'string' && filters.category !== '') add('category = ?', filters.category);
+        if (typeof filters.maxPrice === 'number' && Number.isFinite(filters.maxPrice)) add('price <= ?', filters.maxPrice);
+        let text = 'SELECT id, name, price FROM products';
+        if (where.length) text += ' WHERE ' + where.join(' AND ');
+        return { text: text + ' ORDER BY id LIMIT 50', values };
+      }
+content:
+  es:
+    title: Un buscador a prueba de inyección
+    instructions: |
+      Escribe `buildProductSearch(filters)`, que devuelva `{ text, values }` listos para `client.query(text, values)`.
+
+      - Base: `SELECT id, name, price FROM products`
+      - Condiciones, **en este orden** y unidas con ` AND ` tras un ` WHERE `:
+        1. `name` (texto no vacío) → `name ILIKE $n`, con valor `%nombre%`
+        2. `category` (texto no vacío) → `category = $n`
+        3. `maxPrice` (número; **0 también cuenta**) → `price <= $n`
+      - Los filtros ausentes, `null` o `''` se ignoran.
+      - Siempre termina con ` ORDER BY id LIMIT 50`.
+
+      **Ningún valor del usuario puede aparecer dentro de `text`**: los tests intentarán inyectar SQL.
+    starter: |
+      function buildProductSearch(filters) {
+        const where = [];
+        const values = [];
+        // Por cada filtro activo: guarda el valor y añade la condición con $1, $2…
+        let text = 'SELECT id, name, price FROM products';
+        return { text: text + ' ORDER BY id LIMIT 50', values };
+      }
+  en:
+    title: An injection-proof search
+    instructions: |
+      Write `buildProductSearch(filters)`, returning `{ text, values }` ready for `client.query(text, values)`.
+
+      - Base: `SELECT id, name, price FROM products`
+      - Conditions, **in this order** and joined with ` AND ` after a ` WHERE `:
+        1. `name` (non-empty string) → `name ILIKE $n`, with value `%name%`
+        2. `category` (non-empty string) → `category = $n`
+        3. `maxPrice` (number; **0 counts too**) → `price <= $n`
+      - Missing, `null` or `''` filters are ignored.
+      - It always ends with ` ORDER BY id LIMIT 50`.
+
+      **No user value may appear inside `text`**: the tests will try to inject SQL.
+    starter: |
+      function buildProductSearch(filters) {
+        const where = [];
+        const values = [];
+        // For each active filter: store the value and add the condition with $1, $2…
+        let text = 'SELECT id, name, price FROM products';
+        return { text: text + ' ORDER BY id LIMIT 50', values };
+      }

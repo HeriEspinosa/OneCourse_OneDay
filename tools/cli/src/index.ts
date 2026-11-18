@@ -2,6 +2,7 @@ import path from 'node:path';
 import { describeIssue, type Locale } from '@one/core';
 import {
   createApiKeys,
+  createCertificates,
   getDb,
   publishCourse,
   reindexGraph,
@@ -129,10 +130,28 @@ async function apiKey() {
   await db.$disconnect();
 }
 
-const commands: Record<string, () => Promise<void>> = { import: importContent, grant, apikey: apiKey };
+/** Revoca un certificado (fraude comprobado o error de emisión). La verificación pública lo mostrará como revocado. */
+async function revoke() {
+  const [code, ...reasonParts] = positional;
+  const reason = reasonParts.join(' ').trim();
+  if (!code || !reason) {
+    console.error('Uso: pnpm cert:revoke <código> <motivo>');
+    process.exit(1);
+  }
+  const db = getDb();
+  const row = await createCertificates(db).revoke(code, reason);
+  if (!row) {
+    console.error(color.red(`No existe el certificado ${code}.`));
+    process.exit(1);
+  }
+  console.log(color.green(`✓ ${row.code} revocado: ${reason}`));
+  await db.$disconnect();
+}
+
+const commands: Record<string, () => Promise<void>> = { import: importContent, grant, apikey: apiKey, revoke };
 const run = command ? commands[command] : undefined;
 if (!run) {
-  console.error('Comandos: import [carpeta] [--only=<curso>] [--no-publish] · grant <email> <rol> · apikey <org> [nombre]');
+  console.error('Comandos: import [carpeta] [--only=<curso>] [--no-publish] · grant <email> <rol> · apikey <org> [nombre] · revoke <código> <motivo>');
   process.exit(1);
 }
 run().catch((error) => {

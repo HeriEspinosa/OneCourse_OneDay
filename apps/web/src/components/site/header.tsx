@@ -23,7 +23,7 @@ export async function Header() {
   const userRoutes = { signIn: routes.signIn(locale), learning: routes.learning(locale), studio: routes.studio(locale) };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line/80 bg-paper">
+    <header className="sticky top-0 z-40 border-b border-line/80 bg-paper print:hidden">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-paper">
         {t.nav.skip}
       </a>

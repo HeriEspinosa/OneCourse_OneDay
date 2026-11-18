@@ -2,11 +2,13 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Lock, PartyPopper, ShieldCheck, Sprout } from 'lucide-react';
+import { Award, CheckCircle2, Lock, PartyPopper, ShieldCheck, Sprout } from 'lucide-react';
 import type { CodeResult, CodeView, PracticeView, QuizResult, QuizView, SimulationResult, SimulationView } from '@one/practice';
+import type { Locale } from '@one/core';
 import type { PracticePublicMeta } from '@one/db';
 import { chooseOption, practiceStatus, startPractice, submitCode, submitQuiz } from '@/app/actions/practice';
 import type { Messages } from '@/i18n';
+import { routes } from '@/lib/routes';
 import { useSession } from '@/lib/use-session';
 import dynamic from 'next/dynamic';
 import { Countdown } from './countdown';
@@ -25,6 +27,8 @@ interface Outcome {
   remainingToday: number;
   firstPass: boolean;
   courseCompleted: boolean;
+  /** Certificados ONE emitidos con esta aprobación. */
+  certificates?: Array<{ code: string; kind: 'PATH' | 'SPECIALIZATION' }>;
   result: QuizResult | CodeResult | SimulationResult;
 }
 
@@ -203,6 +207,17 @@ export function PracticePanel({ conceptId, locale, meta, labels, typeLabel, sign
               <button type="button" className="btn btn-ghost" onClick={refresh}>
                 {labels.retry}
               </button>
+            ) : null}
+            {state.outcome.certificates?.length ? (
+              <div className="flex basis-full flex-wrap items-center gap-3 border-t border-sprout/30 pt-3">
+                <Award className="size-6 text-sun-strong" aria-hidden />
+                <p className="flex-1 font-display text-lg font-extrabold">{labels.certificateEarned}</p>
+                {state.outcome.certificates.map((c) => (
+                  <Link key={c.code} href={routes.certificate(locale as Locale, c.code)} className="btn btn-sun">
+                    {labels.viewCertificate} · <span className="font-mono text-xs">{c.code}</span>
+                  </Link>
+                ))}
+              </div>
             ) : null}
           </div>
         ) : null}

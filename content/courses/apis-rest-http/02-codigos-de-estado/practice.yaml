@@ -1,0 +1,119 @@
+type: CODE
+shared:
+  language: javascript
+  entry: handle
+  visibleTests:
+    - name: 'GET /products/2 → 200 con el producto'
+      args:
+        - { method: GET, path: /products/2 }
+        - [{ id: 1, name: Mate, price: 12 }, { id: 2, name: Yerba, price: 8 }]
+      expected: { status: 200, body: { id: 2, name: Yerba, price: 8 } }
+    - name: 'POST válido → 201 con id nuevo'
+      args:
+        - { method: POST, path: /products, body: { name: Té, price: 5 } }
+        - [{ id: 1, name: Mate, price: 12 }, { id: 2, name: Yerba, price: 8 }]
+      expected: { status: 201, body: { id: 3, name: Té, price: 5 } }
+    - name: 'DELETE de un id inexistente → 404'
+      args:
+        - { method: DELETE, path: /products/9 }
+        - [{ id: 1, name: Mate, price: 12 }]
+      expected: { status: 404, body: { error: not_found } }
+    - name: 'PUT no está permitido → 405'
+      args:
+        - { method: PUT, path: /products/1, body: { name: Mate, price: 10 } }
+        - [{ id: 1, name: Mate, price: 12 }]
+      expected: { status: 405, body: { error: method_not_allowed } }
+  hidden:
+    count: 16
+    args:
+      - type: object
+        fields:
+          method: { type: pick, values: [GET, GET, POST, DELETE, PUT, PATCH] }
+          path: { type: pick, values: [/products, /products/1, /products/2, /products/3, /products/9, /users, /products/abc] }
+          body:
+            type: pick
+            values:
+              - { name: Cacao, price: 15 }
+              - { name: '', price: 5 }
+              - { name: Café, price: -1 }
+              - { name: Café, price: 0 }
+              - { name: Yerba }
+              - { name: '   ', price: 3 }
+              - null
+      - type: array
+        minLength: 0
+        maxLength: 3
+        of:
+          type: object
+          fields:
+            id: { type: index, offset: 1 }
+            name: { type: pick, values: [Mate, Yerba, Té, Cacao] }
+            price: { type: pick, values: [5, 8, 12, 20] }
+    edgeCases:
+      - args: [{ method: POST, path: /products, body: { name: Mate, price: 1 } }, []]
+      - args: [{ method: GET, path: /products }, []]
+      - args: [{ method: DELETE, path: /products/1 }, [{ id: 1, name: Mate, price: 12 }]]
+    reference: |
+      function handle(req, products) {
+        const match = /^\/products(?:\/(\d+))?$/.exec(req.path);
+        if (!match) return { status: 404, body: { error: 'not_found' } };
+        const notAllowed = { status: 405, body: { error: 'method_not_allowed' } };
+
+        if (match[1] === undefined) {
+          if (req.method === 'GET') return { status: 200, body: products };
+          if (req.method !== 'POST') return notAllowed;
+          const b = req.body;
+          const valid = b != null && typeof b.name === 'string' && b.name.trim() !== '' && typeof b.price === 'number' && b.price > 0;
+          if (!valid) return { status: 422, body: { error: 'invalid' } };
+          const id = products.reduce((max, p) => Math.max(max, p.id), 0) + 1;
+          return { status: 201, body: { id, name: b.name, price: b.price } };
+        }
+
+        if (req.method !== 'GET' && req.method !== 'DELETE') return notAllowed;
+        const product = products.find((p) => p.id === Number(match[1]));
+        if (!product) return { status: 404, body: { error: 'not_found' } };
+        return req.method === 'GET' ? { status: 200, body: product } : { status: 204, body: null };
+      }
+content:
+  es:
+    title: El manejador de /products
+    instructions: |
+      Escribe `handle(req, products)`. `req` es `{ method, path, body? }` y `products` es la lista actual (`{ id, name, price }`). Devuelve `{ status, body }`:
+
+      | Petición | Respuesta |
+      |---|---|
+      | `GET /products` | `200`, la lista completa |
+      | `POST /products` con `name` (texto no vacío) y `price` (número **> 0**) | `201`, `{ id, name, price }` con `id` = mayor id + 1 (1 si la lista está vacía) |
+      | `POST /products` con datos inválidos | `422`, `{ error: 'invalid' }` |
+      | `GET /products/:id` | `200` con el producto, o `404` |
+      | `DELETE /products/:id` | `204` con `body: null`, o `404` |
+      | Otro método en `/products` o `/products/:id` | `405`, `{ error: 'method_not_allowed' }` |
+      | Cualquier otra ruta (también `/products/abc`) | `404`, `{ error: 'not_found' }` |
+
+      El cuerpo del `404` siempre es `{ error: 'not_found' }`. No modifiques `products`.
+    starter: |
+      function handle(req, products) {
+        // 1. ¿La ruta es /products o /products/<número>?
+        // 2. Según el método, responde con el código correcto
+      }
+  en:
+    title: The /products handler
+    instructions: |
+      Write `handle(req, products)`. `req` is `{ method, path, body? }` and `products` is the current list (`{ id, name, price }`). Return `{ status, body }`:
+
+      | Request | Response |
+      |---|---|
+      | `GET /products` | `200`, the whole list |
+      | `POST /products` with `name` (non-empty string) and `price` (number **> 0**) | `201`, `{ id, name, price }` with `id` = highest id + 1 (1 if the list is empty) |
+      | `POST /products` with invalid data | `422`, `{ error: 'invalid' }` |
+      | `GET /products/:id` | `200` with the product, or `404` |
+      | `DELETE /products/:id` | `204` with `body: null`, or `404` |
+      | Any other method on `/products` or `/products/:id` | `405`, `{ error: 'method_not_allowed' }` |
+      | Any other path (including `/products/abc`) | `404`, `{ error: 'not_found' }` |
+
+      The `404` body is always `{ error: 'not_found' }`. Do not modify `products`.
+    starter: |
+      function handle(req, products) {
+        // 1. Is the path /products or /products/<number>?
+        // 2. Depending on the method, answer with the right code
+      }

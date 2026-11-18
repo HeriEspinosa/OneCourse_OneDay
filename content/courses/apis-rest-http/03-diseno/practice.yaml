@@ -1,0 +1,160 @@
+type: SIMULATION
+content:
+  es:
+    title: La revisión de diseño de la API de pedidos
+    intro: Mañana tres socios empiezan a integrar la API de pedidos. Eres quien aprueba el diseño.
+    competencies:
+      - { id: contrato, label: Calidad del contrato }
+      - { id: evolucion, label: Capacidad de evolucionar }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'El borrador tiene estas rutas: `POST /createOrder`, `GET /getOrders`, `GET /deleteOrder?id=`. ¿Qué propones?'
+        choices:
+          - text: Recursos con métodos HTTP — `POST /orders`, `GET /orders`, `GET /orders/{id}`, `DELETE /orders/{id}`.
+            next: errores
+            effects: { contrato: 2 }
+            feedback: URLs con sustantivos y el verbo en el método. Predecible para cualquier desarrollador.
+          - text: Dejarlas así; funcionan y cambiarlas retrasa la entrega.
+            next: errores
+            effects: { contrato: -2 }
+            feedback: 'Y un GET que borra datos es un riesgo real: cualquier rastreador puede dispararlo.'
+      errores:
+        text: 'Hoy, cuando algo falla, la API responde `200` con `{ "ok": false, "msg": "error" }`. ¿Qué haces?'
+        choices:
+          - text: Usar el código de estado correcto y un cuerpo `application/problem+json` (RFC 9457) con type, title, status y detail.
+            next: paginacion
+            effects: { contrato: 2 }
+            feedback: Los clientes, proxies y alertas ya pueden reaccionar al código, y el detalle explica el problema.
+          - text: Devolver `500` con la traza completa de la excepción para que los socios depuren rápido.
+            next: paginacion
+            effects: { contrato: -1 }
+            feedback: Las trazas exponen detalles internos útiles para un atacante, y no todo error es del servidor.
+          - text: Mantener el `200` pero con mensajes más claros.
+            next: paginacion
+            effects: { contrato: -1 }
+            feedback: Mejor texto, pero los reintentos y el monitoreo siguen ciegos.
+      paginacion:
+        text: '`GET /orders` devuelve todos los pedidos: hoy son 3 000, en un año serán millones. ¿Qué diseño eliges?'
+        choices:
+          - text: Paginación por cursor con un límite por defecto y máximo (`?limit=50&after=…`), devolviendo el cursor de la siguiente página.
+            next: cambio
+            effects: { contrato: 1, evolucion: 2 }
+            feedback: Estable y eficiente aunque la tabla crezca o se inserten pedidos entre páginas.
+          - text: Paginación por offset (`?limit=50&offset=…`), con límite máximo.
+            next: cambio
+            effects: { contrato: 1, evolucion: 1 }
+            feedback: Correcta para volúmenes moderados; con offsets enormes se vuelve lenta y puede repetir filas.
+          - text: Sin paginación; ya se optimizará cuando sea un problema.
+            next: cambio
+            effects: { evolucion: -2 }
+            feedback: Añadir paginación después obliga a todos los socios a cambiar su integración.
+      cambio:
+        text: 'Seis meses después, negocio quiere renombrar el campo `total` a `amount` y convertirlo de número a objeto `{ value, currency }`. Los socios ya usan `total`.'
+        choices:
+          - text: Añadir `amount` como campo nuevo, mantener `total` marcado como obsoleto y anunciar su retirada con fecha (cabecera `Sunset`) en una versión futura.
+            next: final_ideal
+            effects: { evolucion: 2, contrato: 1 }
+          - text: Publicar el cambio en `/v2/orders` y mantener `/v1` durante un año con aviso a los socios.
+            next: final_bueno
+            effects: { evolucion: 1, contrato: 1 }
+          - text: Cambiarlo directamente; los socios se adaptarán al ver los errores.
+            next: final_roto
+            effects: { evolucion: -3, contrato: -1 }
+      final_ideal:
+        text: Fin de la revisión.
+        ending:
+          title: Una API lista para crecer
+          text: Recursos predecibles, errores estándar, paginación estable y evolución compatible. Los socios integran una vez y no vuelven a sufrir.
+          score: 1
+      final_bueno:
+        text: Fin de la revisión.
+        ending:
+          title: Buen diseño, evolución más costosa
+          text: Versionar es correcto para cambios incompatibles, pero aquí un campo nuevo habría evitado mantener dos versiones.
+          score: 0.8
+      final_roto:
+        text: Fin de la revisión.
+        ending:
+          title: Socios rotos en producción
+          text: Un cambio incompatible sin aviso rompe integraciones y la confianza. Los contratos públicos se evolucionan añadiendo, no modificando.
+          score: 0.2
+  en:
+    title: The orders API design review
+    intro: Tomorrow three partners start integrating the orders API. You are the one who approves the design.
+    competencies:
+      - { id: contrato, label: Contract quality }
+      - { id: evolucion, label: Ability to evolve }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'The draft has these routes: `POST /createOrder`, `GET /getOrders`, `GET /deleteOrder?id=`. What do you propose?'
+        choices:
+          - text: Resources with HTTP methods — `POST /orders`, `GET /orders`, `GET /orders/{id}`, `DELETE /orders/{id}`.
+            next: errores
+            effects: { contrato: 2 }
+            feedback: Noun URLs with the verb in the method. Predictable for any developer.
+          - text: Leave them; they work and changing them delays delivery.
+            next: errores
+            effects: { contrato: -2 }
+            feedback: 'And a GET that deletes data is a real risk: any crawler can trigger it.'
+      errores:
+        text: 'Today, when something fails, the API answers `200` with `{ "ok": false, "msg": "error" }`. What do you do?'
+        choices:
+          - text: Use the right status code and an `application/problem+json` body (RFC 9457) with type, title, status and detail.
+            next: paginacion
+            effects: { contrato: 2 }
+            feedback: Clients, proxies and alerts can now react to the code, and the detail explains the problem.
+          - text: Return `500` with the full exception stack trace so partners can debug quickly.
+            next: paginacion
+            effects: { contrato: -1 }
+            feedback: Stack traces expose internal details useful to an attacker, and not every error is the server's.
+          - text: Keep the `200` but with clearer messages.
+            next: paginacion
+            effects: { contrato: -1 }
+            feedback: Better text, but retries and monitoring are still blind.
+      paginacion:
+        text: '`GET /orders` returns every order: 3,000 today, millions in a year. Which design do you choose?'
+        choices:
+          - text: Cursor pagination with a default and maximum limit (`?limit=50&after=…`), returning the next page cursor.
+            next: cambio
+            effects: { contrato: 1, evolucion: 2 }
+            feedback: Stable and efficient even as the table grows or orders are inserted between pages.
+          - text: Offset pagination (`?limit=50&offset=…`), with a maximum limit.
+            next: cambio
+            effects: { contrato: 1, evolucion: 1 }
+            feedback: Fine for moderate volumes; with huge offsets it gets slow and may repeat rows.
+          - text: No pagination; we will optimize when it becomes a problem.
+            next: cambio
+            effects: { evolucion: -2 }
+            feedback: Adding pagination later forces every partner to change their integration.
+      cambio:
+        text: 'Six months later, the business wants to rename the `total` field to `amount` and turn it from a number into a `{ value, currency }` object. Partners already use `total`.'
+        choices:
+          - text: Add `amount` as a new field, keep `total` marked as deprecated and announce its retirement with a date (`Sunset` header) in a future version.
+            next: final_ideal
+            effects: { evolucion: 2, contrato: 1 }
+          - text: Ship the change under `/v2/orders` and keep `/v1` for a year with notice to partners.
+            next: final_bueno
+            effects: { evolucion: 1, contrato: 1 }
+          - text: Change it directly; partners will adapt when they see the errors.
+            next: final_roto
+            effects: { evolucion: -3, contrato: -1 }
+      final_ideal:
+        text: End of the review.
+        ending:
+          title: An API ready to grow
+          text: Predictable resources, standard errors, stable pagination and compatible evolution. Partners integrate once and never suffer again.
+          score: 1
+      final_bueno:
+        text: End of the review.
+        ending:
+          title: Good design, costlier evolution
+          text: Versioning is right for incompatible changes, but here a new field would have avoided maintaining two versions.
+          score: 0.8
+      final_roto:
+        text: End of the review.
+        ending:
+          title: Partners broken in production
+          text: An incompatible change without notice breaks integrations and trust. Public contracts evolve by adding, not modifying.
+          score: 0.2

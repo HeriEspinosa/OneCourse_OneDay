@@ -5,6 +5,7 @@ import { LOCALES } from '@one/core';
 import { getDb } from '@one/db';
 import { Breadcrumbs, PageHero } from '@/components/catalog/bits';
 import { DayTimeline } from '@/components/catalog/day-timeline';
+import { CertificateCard } from '@/components/certification/certificate-card';
 import { JsonLd } from '@/components/seo/json-ld';
 import { fmt, formatMinutes, getMessages } from '@/i18n';
 import { getLocale } from '@/i18n/server';
@@ -58,20 +59,23 @@ export default async function PathPage({ params }: PageProps<'/[locale]/paths/[s
       </PageHero>
       <div className="container-one grid gap-12 py-12 lg:grid-cols-[1.6fr_1fr]">
         <DayTimeline courses={path.courses} locale={locale} />
-        {path.specializations.length ? (
-          <aside>
-            <h2 className="font-display text-lg font-bold">{t.paths.inSpecializations}</h2>
-            <ul className="mt-3 space-y-2">
-              {path.specializations.map((s) => (
-                <li key={s.id}>
-                  <Link href={routes.specialization(locale, s.slug)} className="card card-hover block p-4 font-semibold">
-                    {s.title} →
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </aside>
-        ) : null}
+        <aside className="space-y-8">
+          <CertificateCard kind="PATH" locale={locale} />
+          {path.specializations.length ? (
+            <div>
+              <h2 className="font-display text-lg font-bold">{t.paths.inSpecializations}</h2>
+              <ul className="mt-3 space-y-2">
+                {path.specializations.map((s) => (
+                  <li key={s.id}>
+                    <Link href={routes.specialization(locale, s.slug)} className="card card-hover block p-4 font-semibold">
+                      {s.title} →
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </aside>
       </div>
     </>
   );

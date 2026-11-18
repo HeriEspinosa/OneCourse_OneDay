@@ -1,0 +1,150 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 6
+content:
+  es:
+    title: Más caros que su categoría
+    instructions: |
+      Lista los productos cuyo precio es **mayor que el precio promedio de su propia categoría**, mostrando `id`, `nombre`, `categoria` y `precio`.
+
+      Ordena por `categoria` (A→Z), después por `precio` de mayor a menor y, en empate, por `id`.
+
+      Pista: calcula los promedios en una CTE con `WITH`.
+    starter: |
+      WITH promedios AS (
+        -- promedio de precio por categoría
+      )
+      SELECT p.id, p.nombre, p.categoria, p.precio
+      FROM productos p
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE productos (
+          id        int PRIMARY KEY,
+          nombre    text NOT NULL,
+          categoria text NOT NULL,
+          precio    numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: Tres categorías
+        data:
+          productos:
+            - { id: 1, nombre: Teclado, categoria: perifericos, precio: 30 }
+            - { id: 2, nombre: Ratón, categoria: perifericos, precio: 20 }
+            - { id: 3, nombre: Monitor, categoria: pantallas, precio: 200 }
+            - { id: 4, nombre: Portátil, categoria: computo, precio: 900 }
+            - { id: 5, nombre: Webcam, categoria: perifericos, precio: 55 }
+            - { id: 6, nombre: Monitor 4K, categoria: pantallas, precio: 400 }
+            - { id: 7, nombre: Tablet, categoria: computo, precio: 300 }
+        expected:
+          - [4, Portátil, computo, 900]
+          - [6, Monitor 4K, pantallas, 400]
+          - [5, Webcam, perifericos, 55]
+    hidden:
+      data:
+        type: object
+        fields:
+          productos:
+            type: array
+            minLength: 4
+            maxLength: 15
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                nombre: { type: pick, values: [Cable, Altavoz, Lámpara, Cámara, Router, Funda] }
+                categoria: { type: pick, values: [audio, hogar, video] }
+                precio: { type: pick, values: [10, 20, 20, 35, 50, 80, 120] }
+      edgeCases:
+        - data:
+            productos:
+              - { id: 1, nombre: Cable, categoria: audio, precio: 20 }
+              - { id: 2, nombre: Altavoz, categoria: audio, precio: 20 }
+              - { id: 3, nombre: Lámpara, categoria: hogar, precio: 10 }
+              - { id: 4, nombre: Funda, categoria: hogar, precio: 30 }
+              - { id: 5, nombre: Router, categoria: hogar, precio: 20 }
+      reference: |
+        WITH promedios AS (
+          SELECT categoria, AVG(precio) AS promedio
+          FROM productos
+          GROUP BY categoria
+        )
+        SELECT p.id, p.nombre, p.categoria, p.precio
+        FROM productos p
+        JOIN promedios pr ON pr.categoria = p.categoria
+        WHERE p.precio > pr.promedio
+        ORDER BY p.categoria, p.precio DESC, p.id
+  en:
+    title: Pricier than their category
+    instructions: |
+      List the products whose price is **greater than the average price of their own category**, showing `id`, `name`, `category` and `price`.
+
+      Sort by `category` (A→Z), then by `price` from highest to lowest and, on ties, by `id`.
+
+      Hint: compute the averages in a CTE with `WITH`.
+    starter: |
+      WITH averages AS (
+        -- average price per category
+      )
+      SELECT p.id, p.name, p.category, p.price
+      FROM products p
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE products (
+          id       int PRIMARY KEY,
+          name     text NOT NULL,
+          category text NOT NULL,
+          price    numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: Three categories
+        data:
+          products:
+            - { id: 1, name: Keyboard, category: peripherals, price: 30 }
+            - { id: 2, name: Mouse, category: peripherals, price: 20 }
+            - { id: 3, name: Monitor, category: displays, price: 200 }
+            - { id: 4, name: Laptop, category: computing, price: 900 }
+            - { id: 5, name: Webcam, category: peripherals, price: 55 }
+            - { id: 6, name: 4K Monitor, category: displays, price: 400 }
+            - { id: 7, name: Tablet, category: computing, price: 300 }
+        expected:
+          - [4, Laptop, computing, 900]
+          - [6, 4K Monitor, displays, 400]
+          - [5, Webcam, peripherals, 55]
+    hidden:
+      data:
+        type: object
+        fields:
+          products:
+            type: array
+            minLength: 4
+            maxLength: 15
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                name: { type: pick, values: [Cable, Speaker, Lamp, Camera, Router, Case] }
+                category: { type: pick, values: [audio, home, video] }
+                price: { type: pick, values: [10, 20, 20, 35, 50, 80, 120] }
+      edgeCases:
+        - data:
+            products:
+              - { id: 1, name: Cable, category: audio, price: 20 }
+              - { id: 2, name: Speaker, category: audio, price: 20 }
+              - { id: 3, name: Lamp, category: home, price: 10 }
+              - { id: 4, name: Case, category: home, price: 30 }
+              - { id: 5, name: Router, category: home, price: 20 }
+      reference: |
+        WITH averages AS (
+          SELECT category, AVG(price) AS average
+          FROM products
+          GROUP BY category
+        )
+        SELECT p.id, p.name, p.category, p.price
+        FROM products p
+        JOIN averages a ON a.category = p.category
+        WHERE p.price > a.average
+        ORDER BY p.category, p.price DESC, p.id

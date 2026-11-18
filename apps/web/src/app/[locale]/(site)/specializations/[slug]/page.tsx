@@ -6,6 +6,7 @@ import { LOCALES } from '@one/core';
 import { getDb } from '@one/db';
 import { Breadcrumbs, PageHero } from '@/components/catalog/bits';
 import { DayTimeline } from '@/components/catalog/day-timeline';
+import { CertificateCard } from '@/components/certification/certificate-card';
 import { JsonLd } from '@/components/seo/json-ld';
 import { fmt, formatMinutes, getMessages } from '@/i18n';
 import { getLocale } from '@/i18n/server';
@@ -62,6 +63,9 @@ export default async function SpecializationPage({ params }: PageProps<'/[locale
               </li>
             ))}
           </ul>
+          <div className="mt-8">
+            <CertificateCard kind="SPECIALIZATION" locale={locale} />
+          </div>
         </section>
         <section className="space-y-10">
           <h2 className="text-2xl font-bold">{t.specializations.paths}</h2>

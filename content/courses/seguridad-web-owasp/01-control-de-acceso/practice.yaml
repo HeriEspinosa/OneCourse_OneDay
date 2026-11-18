@@ -1,0 +1,176 @@
+type: SIMULATION
+content:
+  es:
+    title: '«Puedo ver las facturas de otros»'
+    intro: Lunes, 9:10. Llega un correo de una clienta al equipo de soporte. Eres la persona responsable de la API.
+    competencies:
+      - { id: tecnica, label: Corrección técnica }
+      - { id: respuesta, label: Respuesta al incidente }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'La clienta escribe: «Cambié el número en la dirección de mi factura (/api/invoices/1041 → 1042) y vi la factura de otra empresa». ¿Qué haces primero?'
+        choices:
+          - text: Reproducirlo en un entorno de pruebas con dos cuentas y, si se confirma, tratarlo como incidente de seguridad prioritario.
+            next: confirmado
+            effects: { respuesta: 2 }
+            feedback: Confirmar con evidencia y escalar a tiempo es lo correcto.
+          - text: Responder a la clienta que es imposible porque hace falta iniciar sesión.
+            next: negacion
+            effects: { respuesta: -2 }
+            feedback: Estar autenticado no significa estar autorizado.
+      negacion:
+        text: Dos días después, otro cliente publica en redes una captura con facturas ajenas. ¿Qué haces?
+        choices:
+          - text: Abrir el incidente ya, reproducirlo y corregirlo con prioridad máxima.
+            next: confirmado
+            effects: { respuesta: 1 }
+            feedback: Tarde, pero el rumbo es correcto.
+          - text: Pedir que borren la publicación y esperar a que no vuelva a pasar.
+            next: final_crisis
+            effects: { respuesta: -3 }
+      confirmado:
+        text: 'Confirmado: el endpoint busca la factura por `id` y solo comprueba que haya sesión. ¿Cómo lo corriges?'
+        choices:
+          - text: Filtrar en la consulta por `id` **y** por el cliente de la sesión, devolver 404 si no coincide y añadir un test que lo pruebe con dos cuentas.
+            next: alcance
+            effects: { tecnica: 2 }
+            feedback: Autorización en el servidor, en la consulta, y protegida por un test de regresión.
+          - text: Cambiar los ids numéricos por UUID para que no se puedan adivinar.
+            next: uuid
+            effects: { tecnica: -1 }
+            feedback: Dificulta adivinar, pero cualquiera que obtenga un enlace sigue viendo la factura.
+          - text: Ocultar en la interfaz la dirección de la API para que nadie vea el número.
+            next: uuid
+            effects: { tecnica: -2 }
+            feedback: La interfaz no es una barrera de seguridad; la API sigue abierta.
+      uuid:
+        text: Un compañero de seguridad revisa el cambio y pregunta qué impide a un usuario autenticado leer una factura ajena si conoce su identificador.
+        choices:
+          - text: Añadir la comprobación de propietario en la consulta y un test con dos cuentas.
+            next: alcance
+            effects: { tecnica: 1 }
+            feedback: 'Ahora sí: el identificador ya no es lo único que protege el recurso.'
+          - text: Responder que adivinar un UUID es prácticamente imposible y cerrar el ticket.
+            next: final_parche
+            effects: { tecnica: -2 }
+      alcance:
+        text: La corrección está desplegada. ¿Qué sigue?
+        choices:
+          - text: Revisar los registros para saber qué facturas se accedieron sin permiso, informar a la dirección y al responsable de protección de datos, y avisar a los clientes afectados según la ley aplicable.
+            next: final_ideal
+            effects: { respuesta: 2 }
+          - text: Nada más; ya está arreglado y avisar solo generaría alarma.
+            next: final_silencio
+            effects: { respuesta: -2 }
+      final_ideal:
+        text: Fin del incidente.
+        ending:
+          title: Incidente cerrado como un profesional
+          text: Confirmaste con evidencia, corregiste la causa en el servidor con un test, mediste el alcance y cumpliste con los afectados y la ley.
+          score: 1
+      final_silencio:
+        text: Fin del incidente.
+        ending:
+          title: Código arreglado, responsabilidad pendiente
+          text: Sin medir el alcance ni avisar, la empresa incumple sus obligaciones legales y pierde la confianza cuando se descubra.
+          score: 0.5
+      final_parche:
+        text: Fin del incidente.
+        ending:
+          title: Un parche que no corrige la causa
+          text: Ocultar el identificador no es autorizar. Cualquier enlace filtrado sigue exponiendo datos de otros clientes.
+          score: 0.2
+      final_crisis:
+        text: Fin del incidente.
+        ending:
+          title: Crisis pública
+          text: Negar y esconder convirtió un fallo técnico en una crisis de reputación con datos expuestos durante días.
+          score: 0
+  en:
+    title: '"I can see other people''s invoices"'
+    intro: Monday, 9:10. A customer email reaches the support team. You are the person responsible for the API.
+    competencies:
+      - { id: tecnica, label: Technical correctness }
+      - { id: respuesta, label: Incident response }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'The customer writes: "I changed the number in my invoice address (/api/invoices/1041 → 1042) and saw another company''s invoice". What do you do first?'
+        choices:
+          - text: Reproduce it in a test environment with two accounts and, if confirmed, treat it as a priority security incident.
+            next: confirmado
+            effects: { respuesta: 2 }
+            feedback: Confirming with evidence and escalating in time is right.
+          - text: Reply that it is impossible because signing in is required.
+            next: negacion
+            effects: { respuesta: -2 }
+            feedback: Being authenticated does not mean being authorized.
+      negacion:
+        text: Two days later, another customer posts a screenshot with other people's invoices on social media. What do you do?
+        choices:
+          - text: Open the incident now, reproduce it and fix it with top priority.
+            next: confirmado
+            effects: { respuesta: 1 }
+            feedback: Late, but the course is right.
+          - text: Ask them to delete the post and hope it does not happen again.
+            next: final_crisis
+            effects: { respuesta: -3 }
+      confirmado:
+        text: 'Confirmed: the endpoint looks up the invoice by `id` and only checks that there is a session. How do you fix it?'
+        choices:
+          - text: Filter the query by `id` **and** by the session's customer, return 404 when it does not match and add a test that tries it with two accounts.
+            next: alcance
+            effects: { tecnica: 2 }
+            feedback: Authorization on the server, in the query, protected by a regression test.
+          - text: Replace numeric ids with UUIDs so they cannot be guessed.
+            next: uuid
+            effects: { tecnica: -1 }
+            feedback: It makes guessing harder, but anyone who gets a link still sees the invoice.
+          - text: Hide the API address in the interface so nobody sees the number.
+            next: uuid
+            effects: { tecnica: -2 }
+            feedback: The interface is not a security barrier; the API is still open.
+      uuid:
+        text: A security colleague reviews the change and asks what stops an authenticated user from reading someone else's invoice if they know its identifier.
+        choices:
+          - text: Add the owner check to the query and a test with two accounts.
+            next: alcance
+            effects: { tecnica: 1 }
+            feedback: 'Now it does: the identifier is no longer the only thing protecting the resource.'
+          - text: Answer that guessing a UUID is practically impossible and close the ticket.
+            next: final_parche
+            effects: { tecnica: -2 }
+      alcance:
+        text: The fix is deployed. What comes next?
+        choices:
+          - text: Review the logs to find which invoices were accessed without permission, inform management and the data protection officer, and notify affected customers as the applicable law requires.
+            next: final_ideal
+            effects: { respuesta: 2 }
+          - text: Nothing else; it is fixed and notifying would only cause alarm.
+            next: final_silencio
+            effects: { respuesta: -2 }
+      final_ideal:
+        text: End of the incident.
+        ending:
+          title: Incident closed like a professional
+          text: You confirmed with evidence, fixed the root cause on the server with a test, measured the scope and met your duties to those affected and to the law.
+          score: 1
+      final_silencio:
+        text: End of the incident.
+        ending:
+          title: Code fixed, responsibility pending
+          text: Without measuring the scope or notifying, the company breaches its legal duties and loses trust when it comes out.
+          score: 0.5
+      final_parche:
+        text: End of the incident.
+        ending:
+          title: A patch that does not fix the cause
+          text: Hiding the identifier is not authorizing. Any leaked link still exposes other customers' data.
+          score: 0.2
+      final_crisis:
+        text: End of the incident.
+        ending:
+          title: Public crisis
+          text: Denying and hiding turned a technical flaw into a reputation crisis with data exposed for days.
+          score: 0

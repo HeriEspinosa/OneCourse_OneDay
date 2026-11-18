@@ -1,0 +1,132 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 6
+content:
+  es:
+    title: La mejor venta de cada vendedor
+    instructions: |
+      Para cada vendedor, muestra su **venta de mayor monto**: `vendedor`, `id` y `monto`.
+
+      Si un vendedor tiene dos ventas con el mismo monto máximo, elige la de **menor `id`**. Ordena el resultado por `vendedor`.
+
+      Pista: `ROW_NUMBER() OVER (PARTITION BY … ORDER BY …)` dentro de una CTE.
+    starter: |
+      WITH ranking AS (
+        SELECT vendedor, id, monto
+        FROM ventas
+      )
+      SELECT vendedor, id, monto
+      FROM ranking
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE ventas (
+          id       int PRIMARY KEY,
+          vendedor text NOT NULL,
+          monto    numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: Empate en Luis
+        data:
+          ventas:
+            - { id: 1, vendedor: Ana, monto: 100 }
+            - { id: 2, vendedor: Luis, monto: 300 }
+            - { id: 3, vendedor: Ana, monto: 250 }
+            - { id: 4, vendedor: Luis, monto: 300 }
+            - { id: 5, vendedor: Sofia, monto: 80 }
+        expected:
+          - [Ana, 3, 250]
+          - [Luis, 2, 300]
+          - [Sofia, 5, 80]
+    hidden:
+      data:
+        type: object
+        fields:
+          ventas:
+            type: array
+            minLength: 3
+            maxLength: 16
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                vendedor: { type: pick, values: [Ana, Diego, Luis, Marta] }
+                monto: { type: pick, values: [50, 120, 120, 300, 300, 450] }
+      edgeCases:
+        - data:
+            ventas:
+              - { id: 1, vendedor: Diego, monto: 450 }
+              - { id: 2, vendedor: Diego, monto: 450 }
+              - { id: 3, vendedor: Diego, monto: 450 }
+      reference: |
+        WITH ranking AS (
+          SELECT vendedor, id, monto,
+                 ROW_NUMBER() OVER (PARTITION BY vendedor ORDER BY monto DESC, id) AS puesto
+          FROM ventas
+        )
+        SELECT vendedor, id, monto FROM ranking WHERE puesto = 1 ORDER BY vendedor
+  en:
+    title: Each seller's best sale
+    instructions: |
+      For each seller, show their **highest-amount sale**: `seller`, `id` and `amount`.
+
+      If a seller has two sales with the same maximum amount, pick the one with the **lowest `id`**. Sort the result by `seller`.
+
+      Hint: `ROW_NUMBER() OVER (PARTITION BY … ORDER BY …)` inside a CTE.
+    starter: |
+      WITH ranking AS (
+        SELECT seller, id, amount
+        FROM sales
+      )
+      SELECT seller, id, amount
+      FROM ranking
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE sales (
+          id     int PRIMARY KEY,
+          seller text NOT NULL,
+          amount numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: Tie for Luis
+        data:
+          sales:
+            - { id: 1, seller: Ana, amount: 100 }
+            - { id: 2, seller: Luis, amount: 300 }
+            - { id: 3, seller: Ana, amount: 250 }
+            - { id: 4, seller: Luis, amount: 300 }
+            - { id: 5, seller: Sofia, amount: 80 }
+        expected:
+          - [Ana, 3, 250]
+          - [Luis, 2, 300]
+          - [Sofia, 5, 80]
+    hidden:
+      data:
+        type: object
+        fields:
+          sales:
+            type: array
+            minLength: 3
+            maxLength: 16
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                seller: { type: pick, values: [Ana, Diego, Luis, Marta] }
+                amount: { type: pick, values: [50, 120, 120, 300, 300, 450] }
+      edgeCases:
+        - data:
+            sales:
+              - { id: 1, seller: Diego, amount: 450 }
+              - { id: 2, seller: Diego, amount: 450 }
+              - { id: 3, seller: Diego, amount: 450 }
+      reference: |
+        WITH ranking AS (
+          SELECT seller, id, amount,
+                 ROW_NUMBER() OVER (PARTITION BY seller ORDER BY amount DESC, id) AS place
+          FROM sales
+        )
+        SELECT seller, id, amount FROM ranking WHERE place = 1 ORDER BY seller

@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import { CheckCircle2, Flame } from 'lucide-react';
 import { LOCALES, type Locale } from '@one/core';
 import { PageHero } from '@/components/catalog/bits';
+import { CertificatesPanel } from '@/components/certification/certificates-panel';
 import { AccountData } from '@/components/site/account-data';
 import { getMessages } from '@/i18n';
 import { getLocale } from '@/i18n/server';
@@ -45,6 +46,8 @@ async function Dashboard({ locale }: { locale: Locale }) {
         </div>
         <p className="basis-full text-xs text-muted">{t.learning.streakHint}</p>
       </section>
+
+      <CertificatesPanel userId={user.id} locale={locale} />
 
       {!courses.length ? (
         <div className="card p-8 text-center">

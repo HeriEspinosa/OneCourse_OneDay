@@ -8,5 +8,6 @@ export * from './services/api-keys';
 export * from './services/editorial';
 export * from './services/account';
 export * from './services/maintenance';
+export * from './services/certificates';
 export { Prisma } from './generated/prisma/client';
 export type { Role, Locale as DbLocale } from './generated/prisma/client';

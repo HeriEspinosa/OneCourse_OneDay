@@ -6,6 +6,7 @@ export * from './one/laws';
 export * from './one/objective';
 export * from './one/one-check';
 export * from './one/messages';
+export * from './one/certification';
 export * from './graph/recommend-next';
 export * from './diff';
 export * from './graph/intersections';

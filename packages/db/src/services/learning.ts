@@ -68,6 +68,8 @@ export interface SubmitOutcome {
   /** Concepto aprobado por primera vez en este envío. */
   firstPass: boolean;
   courseCompleted: boolean;
+  /** Certificados ONE emitidos gracias a este envío. */
+  certificates: Array<{ code: string; kind: 'PATH' | 'SPECIALIZATION' }>;
 }
 
 const json = (value: unknown) => value as Prisma.InputJsonValue;
@@ -79,6 +81,8 @@ export interface LearningDeps {
   codeRunner: () => CodeRunner;
   /** Límite de envíos por usuario (anti fuerza bruta). */
   submitLimiter?: RateLimiter;
+  /** Tras una aprobación: emite los certificados ONE ganados (rutas del curso y sus especializaciones). */
+  issueCertificates?: (userId: string, courseId: string) => Promise<Array<{ code: string; kind: 'PATH' | 'SPECIALIZATION' }>>;
 }
 
 export function createLearning(db: Db, deps: LearningDeps) {
@@ -184,9 +188,16 @@ export function createLearning(db: Db, deps: LearningDeps) {
       }
     }
 
+    // Cualquier aprobación puede completar un requisito (días ONE, repaso de consolidación).
+    // Un fallo al emitir nunca debe invalidar la calificación: se reintenta en la próxima visita a "Mi aprendizaje".
+    let certificates: SubmitOutcome['certificates'] = [];
+    if (passed && deps.issueCertificates) {
+      certificates = await deps.issueCertificates(userId, courseId).catch(() => []);
+    }
+
     const today = await history(userId, attempt.practiceId);
     const remainingToday = Math.max(0, settings.maxAttemptsPerDay - today.length);
-    return { attemptId: attempt.id, passed, score, result: params.result, remainingToday, firstPass, courseCompleted };
+    return { attemptId: attempt.id, passed, score, result: params.result, remainingToday, firstPass, courseCompleted, certificates };
   }
 
   return {

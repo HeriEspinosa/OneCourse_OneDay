@@ -114,6 +114,7 @@ model User {
   activity      ActivityDay[]
   revisions     ContentRevision[]
   courseEvents  CourseEvent[]
+  certificates  Certificate[]
 
   @@map("user")
 }
@@ -452,6 +453,7 @@ model Path {
   translations    PathTranslation[]
   courses         PathCourse[]
   specializations SpecializationPath[]
+  certificates    Certificate[]
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @updatedAt
 }
@@ -487,6 +489,7 @@ model Specialization {
   order        Int                         @default(0)
   translations SpecializationTranslation[]
   paths        SpecializationPath[]
+  certificates Certificate[]
   createdAt    DateTime                    @default(now())
   updatedAt    DateTime                    @updatedAt
 }
@@ -514,6 +517,43 @@ model SpecializationPath {
   order            Int
 
   @@id([specializationId, pathId])
+}
+
+// ─── Certificación ONE ──────────────────────────────────────────────────
+
+enum CertificateKind {
+  PATH
+  SPECIALIZATION
+}
+
+/// Credencial verificable emitida por evidencia (ver `@one/core` · certification.ts).
+/// Guarda una instantánea: si la ruta cambia después, el certificado sigue diciendo lo que acreditó.
+model Certificate {
+  id               String          @id @default(cuid())
+  /// Código público de verificación (p. ej. ONE-R-7KQ2-9XHD-M3PA).
+  code             String          @unique
+  userId           String
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind             CertificateKind
+  pathId           String?
+  path             Path?           @relation(fields: [pathId], references: [id], onDelete: SetNull)
+  specializationId String?
+  specialization   Specialization? @relation(fields: [specializationId], references: [id], onDelete: SetNull)
+  /// Clave estable de la ruta o especialización (sobrevive si se borra).
+  refKey           String
+  recipientName    String
+  /// Dominio medio (0..1) al emitir.
+  score            Float
+  minutes          Int
+  rulesVersion     Int
+  /// Títulos por idioma, cursos, competencias y evidencias en el momento de emitir.
+  snapshot         Json
+  issuedAt         DateTime        @default(now())
+  revokedAt        DateTime?
+  revokedReason    String?
+
+  @@unique([userId, kind, refKey])
+  @@index([userId, issuedAt])
 }
 
 // ─── Recursos ───────────────────────────────────────────────────────────
