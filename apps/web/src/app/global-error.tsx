@@ -1,7 +1,11 @@
 'use client';
 
+import { useEffect } from 'react';
+import { reportClientError } from '@/lib/report-client-error';
+
 /** Último recurso: el layout raíz falló, así que esta página trae su propio <html> y estilos mínimos. */
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => reportClientError('global', error), [error]);
   return (
     <html lang="es">
       <body style={{ margin: 0, minHeight: '100dvh', display: 'grid', placeItems: 'center', fontFamily: 'system-ui, sans-serif', background: '#FAF9F6', color: '#0E0E10', textAlign: 'center', padding: 16 }}>

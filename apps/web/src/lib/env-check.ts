@@ -42,6 +42,7 @@ export function checkProductionEnv(env: NodeJS.ProcessEnv = process.env): EnvRep
 
   if (!has('R2_ACCOUNT_ID') || !has('R2_BUCKET') || !has('R2_PUBLIC_URL')) warnings.push('R2 sin configurar: Studio no podrá subir imágenes, PDF ni animaciones');
   if (!has('CF_STREAM_ACCOUNT_ID') || !has('CF_STREAM_API_TOKEN')) warnings.push('Cloudflare Stream sin configurar: solo videos de YouTube');
+  if (!has('MCLOG_URL') || !has('MCLOG_API_KEY')) warnings.push('MCLog sin configurar: los errores de producción solo quedarán en los logs de Vercel');
   if (!has('INDEXNOW_KEY')) warnings.push('INDEXNOW_KEY sin configurar: Bing/Yandex no se enteran al publicar');
 
   return { errors, warnings };

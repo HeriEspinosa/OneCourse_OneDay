@@ -4,6 +4,7 @@ import { createApiKeys, createLearning, getDb } from '@one/db';
 import type { CodeRunner } from '@one/practice';
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
+import { reportWarning } from './mclog';
 
 /**
  * Composición de servicios (adaptadores concretos de los puertos del dominio).
@@ -20,6 +21,7 @@ function getRedis(): Redis | null {
 }
 
 const limiters = new Map<string, RateLimiter>();
+let lastRedisWarning = 0;
 
 /** Limitador de ventana deslizante (Upstash) con respaldo en memoria si Redis no está configurado. */
 export function rateLimiter(name: string, max: number, windowSec: number): RateLimiter {
@@ -35,8 +37,12 @@ export function rateLimiter(name: string, max: number, windowSec: number): RateL
           try {
             const res = await rl.limit(id);
             return { success: res.success, limit: res.limit, remaining: res.remaining, reset: res.reset };
-          } catch {
-            // Si Redis no responde, no tumbamos la plataforma: degradamos a memoria.
+          } catch (error) {
+            // Si Redis no responde, no tumbamos la plataforma: degradamos a memoria (y avisamos, como mucho 1 vez/min).
+            if (Date.now() - lastRedisWarning > 60_000) {
+              lastRedisWarning = Date.now();
+              void reportWarning('Upstash Redis no responde: límites de uso degradados a memoria', { service: 'rate-limit', limiter: name, error: (error as Error).message });
+            }
             return memory.limit(id);
           }
         },

@@ -44,8 +44,11 @@ test('Studio: reordenar conceptos arrastrando y menú «/» de directivas', asyn
   await page.keyboard.press('Control+End');
   await page.keyboard.press('Enter');
   await page.keyboard.type('/no');
-  await expect(page.locator('.cm-tooltip-autocomplete').getByText('/nota')).toBeVisible();
-  await page.keyboard.press('Enter');
+  // Se elige con el ratón: CodeMirror ignora un Enter que llega < 75 ms tras abrirse la lista
+  // (interactionDelay), algo que una persona nunca hace pero Playwright sí.
+  const option = page.locator('.cm-tooltip-autocomplete li', { hasText: '/nota' });
+  await expect(option).toBeVisible();
+  await option.click();
   await page.keyboard.type('Ojo con el orden');
   await page.keyboard.press('Tab');
   await page.keyboard.type('Primero el objetivo, luego la práctica.');

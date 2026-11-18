@@ -24,6 +24,7 @@ import {
 } from '@one/db';
 import { compilePractice, verifyReference, type CodeKey, type CodeSpec } from '@one/practice';
 import { noticeEmail, sendEmail } from '@/lib/email';
+import { reportError } from '@/lib/mclog';
 import { pingIndexNow, revalidateCatalog } from '@/lib/publishing';
 import { routes } from '@/lib/routes';
 import { getCodeRunner } from '@/lib/services';
@@ -270,7 +271,8 @@ function notifyLater(build: () => Promise<{ to: string[]; email: ReturnType<type
     const message = await build();
     if (!message) return;
     for (let i = 0; i < message.to.length; i += 5) {
-      await Promise.allSettled(message.to.slice(i, i + 5).map((address) => sendEmail({ to: address, ...message.email })));
+      const results = await Promise.allSettled(message.to.slice(i, i + 5).map((address) => sendEmail({ to: address, ...message.email })));
+      for (const r of results) if (r.status === 'rejected') await reportError(r.reason, { service: 'email', kind: 'studio-notice', subject: message.email.subject });
     }
   });
 }

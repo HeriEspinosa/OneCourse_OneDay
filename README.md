@@ -117,6 +117,8 @@ En producción, la app **no arranca** si falta configuración crítica (`src/ins
 | Tests ocultos (Vercel Sandbox) | `CODE_RUNNER=vercel-sandbox` | Usa el OIDC de Vercel; revisa límites y costo por ejecución de tu plan |
 | Archivos (R2) / video (Stream) | `R2_*`, `CF_STREAM_*` | Opcionales: sin ellos Studio no sube archivos/videos (solo YouTube) |
 | Publicación y tareas | `REVALIDATE_SECRET`, `CRON_SECRET`, `INDEXNOW_KEY` | El cron diario limpia sesiones, tokens e intentos caducados |
+| Errores y logs (MCLog) | `MCLOG_URL`, `MCLOG_API_KEY` (scope `ingest`), `MCLOG_RELEASE` opcional | Ver «Seguimiento de errores» abajo |
+| Buscadores | `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | Solo si verificas por meta etiqueta; con verificación DNS no hacen falta |
 
 **Orden de lanzamiento**
 
@@ -125,14 +127,24 @@ En producción, la app **no arranca** si falta configuración crítica (`src/ins
 3. Primer despliegue: el build de *Production* aplica las migraciones (`pnpm db:deploy`); los *previews* no las tocan.
 4. Contenido y equipo, desde tu equipo con las variables de producción: `pnpm content:import ./content` y `pnpm admin:grant tu@correo.com ADMIN`.
 5. Revisa y completa `BRAND.legal` en `packages/core/src/brand.ts` (país y ley aplicable), y los textos de privacidad y términos con asesoría legal.
-6. Alta en Google Search Console y Bing Webmaster Tools con el sitemap (`/sitemap.xml`), y activa *Speed Insights* y *Web Analytics* en Vercel.
+6. Buscadores: en **Google Search Console** crea una propiedad de **dominio** (verificación con un registro TXT en el DNS) y envía `https://TU-DOMINIO/sitemap.xml`. En **Bing Webmaster Tools**, «Importar desde Google Search Console» trae el sitio y el sitemap en un paso. Activa también *Speed Insights* y *Web Analytics* en Vercel.
 7. Prueba de humo en producción: entrar con enlace mágico, aprobar una práctica de cada tipo (quiz, código, SQL, HTML/CSS, simulación) y publicar un curso desde Studio.
+
+### Seguimiento de errores (MCLog)
+
+Con `MCLOG_URL` y `MCLOG_API_KEY` configuradas, todo llega a MCLog con la aplicación `onecourse-oneday`, el entorno (`production`, o `staging` en los previews) y el commit desplegado como *release*:
+
+- **Errores del servidor** (render, rutas API, server actions): `onRequestError` en `src/instrumentation.ts`. El `digest` es el mismo «ref» que ve el usuario en la página de error.
+- **Errores del navegador** (límites de error de React, `window.onerror`, promesas sin capturar): pasan por `/api/log`, que valida, limita por IP y reenvía. La API key nunca llega al navegador.
+- **Fallos silenciosos**: envío de correos (enlace de acceso y avisos de Studio), IndexNow, caída de Upstash (como mucho un aviso por minuto) y el resumen del cron diario.
+
+Nunca se envían correos, IPs, cookies ni query strings. Sin las variables no se envía nada (local y CI).
 
 > `CODE_RUNNER=local-unsafe` es solo para desarrollo y CI: ejecuta el código del estudiante en un proceso local **sin aislamiento**. En producción la plataforma no arranca con ese valor.
 
 ## Calidad verificada
 
-- 99 pruebas unitarias y de integración, y 25 e2e (privacidad: exportar y borrar la cuenta; presupuestos de rendimiento: sin petición de sesión para visitantes anónimos y CSS cacheable; incluidas prácticas SQL y HTML/CSS, editores visuales de práctica, flujo editorial de revisión, autoría con arrastrar y menú `/`, e importación de PDF de punta a punta). En local, los e2e usan 3 workers contra `pnpm dev`.
+- 99 pruebas unitarias y de integración, y 26 e2e (errores del navegador hacia MCLog; privacidad: exportar y borrar la cuenta; presupuestos de rendimiento: sin petición de sesión para visitantes anónimos y CSS cacheable; incluidas prácticas SQL y HTML/CSS, editores visuales de práctica, flujo editorial de revisión, autoría con arrastrar y menú `/`, e importación de PDF de punta a punta). En local, los e2e usan 3 workers contra `pnpm dev`.
 - Lighthouse en escritorio: rendimiento 99–100 (LCP 0,74–0,80 s, TBT < 50 ms), accesibilidad 100, buenas prácticas 100, SEO 100.
 - Lighthouse en móvil (simulado, medido en local, mediana de 3): rendimiento 73–82, SEO y accesibilidad 100. El resto es el costo base de React y Next (≈125 KB de JS de framework de un total de 150 KB) bajo la CPU 4× más lenta que simula Lighthouse. En un Chromium real, el primer pintado y el LCP llegan a ~0,3 s. Conviene confirmarlo con PageSpeed Insights y los datos de campo una vez desplegado.
 - Payload por página: HTML 17–26 KB gzip, CSS 11 KB gzip (un archivo cacheado para todo el sitio) y JS 150–156 KB gzip. La búsqueda usa índices GIN (texto completo y trigramas): con 20 000 documentos responde en ~54 ms (antes, ~3,1 s).

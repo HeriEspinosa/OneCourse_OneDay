@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { LogoMark } from '@one/ui';
+import { reportClientError } from '@/lib/report-client-error';
 
 const COPY = {
   es: { title: 'Algo falló de nuestro lado', lead: 'Ya quedó registrado. Prueba de nuevo; si sigue pasando, vuelve en unos minutos.', retry: 'Reintentar', home: 'Ir al inicio' },
@@ -15,6 +16,7 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
   const t = COPY[locale === 'en' ? 'en' : 'es'];
   useEffect(() => {
     console.error(error);
+    reportClientError('boundary', error);
   }, [error]);
 
   return (

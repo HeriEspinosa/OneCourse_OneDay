@@ -6,6 +6,7 @@ import { nextCookies } from 'better-auth/next-js';
 import { magicLink } from 'better-auth/plugins/magic-link';
 import { getDb } from '@one/db';
 import { magicLinkEmail, sendEmail } from './email';
+import { reportError } from './mclog';
 import { rateLimiter } from './services';
 import { SESSION_HINT_COOKIE } from './session-hint';
 
@@ -66,7 +67,13 @@ export const auth = betterAuth({
       sendMagicLink: async ({ email, url }) => {
         const locale = url.includes('/en/') || url.includes('locale=en') ? 'en' : 'es';
         const message = magicLinkEmail(url, locale);
-        await sendEmail({ to: email, ...message });
+        try {
+          await sendEmail({ to: email, ...message });
+        } catch (error) {
+          // Sin correo nadie puede entrar: es de lo primero que hay que ver en MCLog.
+          await reportError(error, { service: 'email', kind: 'magic-link', locale });
+          throw error;
+        }
       },
     }),
     nextCookies(),

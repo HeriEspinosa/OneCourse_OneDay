@@ -1,6 +1,7 @@
 import 'server-only';
 import { revalidateTag } from 'next/cache';
 import { SITE_URL } from './site';
+import { reportError } from './mclog';
 
 /** Invalida la caché del catálogo tras publicar (stale-while-revalidate: nadie espera). */
 export function revalidateCatalog(tags: string[]) {
@@ -19,5 +20,5 @@ export async function pingIndexNow(urls: string[]) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json; charset=utf-8' },
     body: JSON.stringify({ host, key, keyLocation: `${SITE_URL}/indexnow-key.txt`, urlList: urls.slice(0, 10_000) }),
-  }).catch((error) => console.warn('[indexnow]', error));
+  }).catch((error) => reportError(error, { service: 'indexnow', urls: urls.length }));
 }

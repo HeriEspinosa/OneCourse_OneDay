@@ -51,7 +51,7 @@ export function privacyPolicy(locale: Locale): LegalDocument {
         {
           title: 'Providers that process data for us',
           body: [
-            'Vercel (hosting and isolated code execution), Neon (database), Resend (sign-in emails), Upstash (abuse limits), Cloudflare (files and videos for courses) and, only if you use them, Google or GitHub to sign in. Some are in the United States; transfers rely on their standard contractual clauses.',
+            'Vercel (hosting and isolated code execution), Neon (database), Resend (sign-in emails), Upstash (abuse limits), MCLog (technical error logs: page, browser and failure details, no personal data), Cloudflare (files and videos for courses) and, only if you use them, Google or GitHub to sign in. Some are in the United States; transfers rely on their standard contractual clauses.',
           ],
         },
         {
@@ -97,7 +97,7 @@ export function privacyPolicy(locale: Locale): LegalDocument {
       {
         title: 'Proveedores que tratan datos por nosotros',
         body: [
-          'Vercel (alojamiento y ejecución aislada de código), Neon (base de datos), Resend (correos para entrar), Upstash (límites anti-abuso), Cloudflare (archivos y videos de los cursos) y, solo si los usas, Google o GitHub para entrar. Algunos están en Estados Unidos; las transferencias se amparan en sus cláusulas contractuales tipo.',
+          'Vercel (alojamiento y ejecución aislada de código), Neon (base de datos), Resend (correos para entrar), Upstash (límites anti-abuso), MCLog (registro técnico de errores: ruta, navegador y detalle del fallo, sin datos personales), Cloudflare (archivos y videos de los cursos) y, solo si los usas, Google o GitHub para entrar. Algunos están en Estados Unidos; las transferencias se amparan en sus cláusulas contractuales tipo.',
         ],
       },
       {

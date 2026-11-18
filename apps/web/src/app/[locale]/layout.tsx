@@ -5,6 +5,7 @@ import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { locale as rootLocale } from 'next/root-params';
 import { BRAND, isLocale, LOCALE_META, LOCALES } from '@one/core';
+import { ErrorReporter } from '@/components/site/error-reporter';
 import { getMessages } from '@/i18n';
 import { SITE_URL } from '@/lib/site';
 import '../globals.css';
@@ -40,6 +41,11 @@ export async function generateMetadata(): Promise<Metadata> {
       alternateLocale: LOCALES.filter((l) => l !== locale).map((l) => LOCALE_META[l].ogLocale),
     },
     twitter: { card: 'summary_large_image' },
+    // Propiedad de prefijo de URL en Search Console / Bing Webmaster (si no se verifica por DNS).
+    verification: {
+      google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+      other: process.env.BING_SITE_VERIFICATION ? { 'msvalidate.01': process.env.BING_SITE_VERIFICATION } : undefined,
+    },
     robots: { index: true, follow: true, googleBot: { 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 } },
     formatDetection: { telephone: false },
   };
@@ -65,6 +71,7 @@ export default async function RootLayout({ children }: LayoutProps<'/[locale]'>)
       <body className="min-h-dvh">
         {children}
         {/* Anónimos y sin cookies; solo envían datos en Vercel. Core Web Vitals de usuarios reales. */}
+        <ErrorReporter />
         <Analytics />
         <SpeedInsights />
       </body>
