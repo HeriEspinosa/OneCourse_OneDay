@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { getDb } from '../client';
+import { daysAgo, passCourse as seedPassCourse, type PassOptions } from '../testing';
 import { createCertificates } from './certificates';
 
 /**
@@ -11,7 +12,6 @@ const hasDb = Boolean(process.env.DATABASE_URL);
 const db = hasDb ? getDb() : (null as never);
 const certificates = hasDb ? createCertificates(db) : (null as never);
 const users: string[] = [];
-const DAY = 86_400_000;
 
 async function newUser(name = 'Ada Lovelace') {
   const id = randomUUID();
@@ -20,58 +20,8 @@ async function newUser(name = 'Ada Lovelace') {
   return id;
 }
 
-/** Aprueba todos los conceptos de un curso, con un intento aprobado por concepto en la fecha indicada. */
-async function passCourse(
-  userId: string,
-  courseKey: string,
-  at: Date,
-  options: { score?: number; flags?: string[] } = {},
-) {
-  const course = await db.course.findUniqueOrThrow({
-    where: { key: courseKey },
-    select: { id: true, concepts: { select: { id: true, practice: { select: { id: true } } } } },
-  });
-  await db.enrollment.upsert({
-    where: { userId_courseId: { userId, courseId: course.id } },
-    create: { userId, courseId: course.id, startedAt: at },
-    update: {},
-  });
-  for (const concept of course.concepts) {
-    const score = options.score ?? 1;
-    await db.attempt.create({
-      data: {
-        userId,
-        practiceId: concept.practice!.id,
-        conceptId: concept.id,
-        locale: 'es',
-        seed: 'test',
-        variant: {},
-        status: 'SUBMITTED',
-        startedAt: at,
-        submittedAt: at,
-        score,
-        passed: score >= 0.8,
-        integrity: { flags: options.flags ?? [] },
-      },
-    });
-    await db.conceptProgress.upsert({
-      where: { userId_conceptId: { userId, conceptId: concept.id } },
-      create: {
-        userId,
-        conceptId: concept.id,
-        courseId: course.id,
-        status: score >= 0.8 ? 'PASSED' : 'STARTED',
-        bestScore: score,
-        attempts: 1,
-        passedAt: at,
-      },
-      update: { bestScore: score, status: score >= 0.8 ? 'PASSED' : 'STARTED' },
-    });
-  }
-  return course;
-}
-
-const daysAgo = (n: number) => new Date(Date.now() - n * DAY);
+const passCourse = (userId: string, courseKey: string, at: Date, options?: PassOptions) =>
+  seedPassCourse(db, userId, courseKey, at, options);
 
 describe.skipIf(!hasDb)('certificados ONE (integración)', () => {
   afterAll(async () => {
@@ -135,6 +85,8 @@ describe.skipIf(!hasDb)('certificados ONE (integración)', () => {
 
     await certificates.revoke(path!.code, 'prueba');
     expect((await certificates.verify(path!.code, 'en'))?.revokedAt).not.toBeNull();
+    // Un certificado revocado sigue existiendo: su página responde 200 y muestra la revocación.
+    expect(await certificates.exists(path!.code.toLowerCase())).toBe(true);
   });
 
   it('la especialización exige rutas certificadas y un repaso aprobado 7 días después', async () => {
@@ -187,5 +139,7 @@ describe.skipIf(!hasDb)('certificados ONE (integración)', () => {
   it('un código inexistente o mal formado no verifica nada', async () => {
     expect(await certificates.verify('ONE-R-0000-0000-0000', 'es')).toBeNull();
     expect(await certificates.verify('<script>', 'es')).toBeNull();
+    expect(await certificates.exists('ONE-R-0000-0000-0000')).toBe(false);
+    expect(await certificates.exists('<script>')).toBe(false);
   });
 });

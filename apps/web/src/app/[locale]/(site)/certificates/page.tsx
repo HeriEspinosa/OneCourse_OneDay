@@ -20,7 +20,13 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-/** Si llega ?code=…, valida el formato y lleva a la página del certificado. */
+const firstParam = (value: string | string[] | undefined) =>
+  (Array.isArray(value) ? value[0] : value)?.trim() ?? '';
+
+/**
+ * - `?code=…`: valida el formato y lleva a la página del certificado.
+ * - `?missing=…`: lo pone el Proxy al reescribir aquí, con estado 404, un código que no existe.
+ */
 async function VerifyForm({
   locale,
   searchParams,
@@ -29,9 +35,10 @@ async function VerifyForm({
   searchParams: PageProps<'/[locale]/certificates'>['searchParams'];
 }) {
   const t = getMessages(locale).certification.page;
-  const raw = (await searchParams).code;
-  const input = (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? '';
-  const code = input ? normalizeCertificateCode(input) : null;
+  const params = await searchParams;
+  const missing = firstParam(params.missing).slice(0, 64);
+  const input = missing || firstParam(params.code);
+  const code = !missing && input ? normalizeCertificateCode(input) : null;
   if (code) redirect(routes.certificate(locale, code));
 
   return (

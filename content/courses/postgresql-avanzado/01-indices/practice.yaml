@@ -1,0 +1,124 @@
+type: QUIZ
+settings:
+  minTimeSec: 30
+content:
+  es:
+    title: La consulta lenta del panel
+    intro: El panel de pedidos tarda 9 segundos. Tienes acceso a la base de datos de pruebas con datos reales anonimizados.
+    itemsPerAttempt: 5
+    items:
+      - id: explain
+        kind: single
+        prompt: '¿Qué comando muestra el plan elegido **y** los tiempos reales de ejecución?'
+        options:
+          - { text: '`EXPLAIN ANALYZE`', correct: true }
+          - { text: '`EXPLAIN`' }
+          - { text: '`ANALYZE`' }
+          - { text: '`VACUUM`' }
+        explanation: EXPLAIN solo estima; EXPLAIN ANALYZE ejecuta y mide. ANALYZE a secas actualiza estadísticas.
+      - id: seq-scan
+        kind: single
+        prompt: 'El plan de `WHERE cliente_id = 42` sobre 30 millones de filas muestra `Seq Scan`. ¿Qué significa?'
+        options:
+          - { text: 'Que lee la tabla completa porque no hay un índice útil', correct: true }
+          - { text: 'Que usa el índice de forma secuencial' }
+          - { text: 'Que la consulta está bloqueada' }
+          - { text: 'Que el resultado está en caché' }
+        explanation: Un Seq Scan recorre todas las filas; con una condición tan selectiva, falta un índice.
+      - id: composite
+        kind: single
+        prompt: 'Las consultas frecuentes filtran por `cliente_id` y, a veces, también por `estado`. ¿Qué índice creas?'
+        options:
+          - { text: '`(cliente_id, estado)`', correct: true }
+          - { text: '`(estado, cliente_id)`' }
+          - { text: 'Uno en cada columna del resto de la tabla' }
+          - { text: '`(estado)`' }
+        explanation: La primera columna del índice debe ser la que siempre aparece en el filtro por igualdad.
+      - id: lower
+        kind: single
+        prompt: 'El inicio de sesión busca con `WHERE lower(email) = $1` y hay un índice sobre `email`, pero no se usa. ¿Solución?'
+        options:
+          - { text: '`CREATE INDEX ON usuarios (lower(email))`', correct: true }
+          - { text: 'Reconstruir el índice sobre `email`' }
+          - { text: 'Cambiar a `LIKE`' }
+          - { text: 'Aumentar la memoria del servidor' }
+        explanation: Al aplicar una función a la columna, el índice útil es el de esa misma expresión.
+      - id: concurrently
+        kind: fill
+        prompt: 'Para crear un índice en producción sin bloquear las escrituras usas `CREATE INDEX ____________`.'
+        accept: [CONCURRENTLY]
+        explanation: Tarda más en construirse, pero la tabla sigue aceptando INSERT y UPDATE.
+      - id: cost
+        kind: truefalse
+        prompt: Añadir índices a todas las columnas es buena práctica porque solo acelera las consultas.
+        answer: false
+        explanation: Cada índice ocupa disco y ralentiza INSERT, UPDATE y DELETE.
+      - id: like
+        kind: single
+        prompt: '`WHERE nombre LIKE ''%mate%''` es lenta. ¿Qué tipo de índice puede ayudar?'
+        options:
+          - { text: 'GIN con trigramas (`pg_trgm`)', correct: true }
+          - { text: 'B-tree sobre `nombre`' }
+          - { text: 'Un índice parcial sobre `nombre`' }
+          - { text: 'Ninguno: es imposible acelerarla' }
+        explanation: Un comodín al principio impide recorrer el B-tree en orden; los trigramas indexan fragmentos del texto.
+  en:
+    title: The dashboard's slow query
+    intro: The orders dashboard takes 9 seconds. You have access to the test database with anonymized real data.
+    itemsPerAttempt: 5
+    items:
+      - id: explain
+        kind: single
+        prompt: 'Which command shows the chosen plan **and** the real execution times?'
+        options:
+          - { text: '`EXPLAIN ANALYZE`', correct: true }
+          - { text: '`EXPLAIN`' }
+          - { text: '`ANALYZE`' }
+          - { text: '`VACUUM`' }
+        explanation: EXPLAIN only estimates; EXPLAIN ANALYZE runs and measures. ANALYZE on its own refreshes statistics.
+      - id: seq-scan
+        kind: single
+        prompt: 'The plan for `WHERE customer_id = 42` over 30 million rows shows `Seq Scan`. What does it mean?'
+        options:
+          - { text: 'It reads the full table because there is no useful index', correct: true }
+          - { text: 'It uses the index sequentially' }
+          - { text: 'The query is blocked' }
+          - { text: 'The result is cached' }
+        explanation: A Seq Scan walks every row; with such a selective condition, an index is missing.
+      - id: composite
+        kind: single
+        prompt: 'Frequent queries filter by `customer_id` and sometimes also by `status`. Which index do you create?'
+        options:
+          - { text: '`(customer_id, status)`', correct: true }
+          - { text: '`(status, customer_id)`' }
+          - { text: 'One on every other column of the table' }
+          - { text: '`(status)`' }
+        explanation: The index's first column should be the one always present in the equality filter.
+      - id: lower
+        kind: single
+        prompt: 'Sign-in searches with `WHERE lower(email) = $1` and there is an index on `email`, but it is not used. The fix?'
+        options:
+          - { text: '`CREATE INDEX ON users (lower(email))`', correct: true }
+          - { text: 'Rebuild the index on `email`' }
+          - { text: 'Switch to `LIKE`' }
+          - { text: 'Add memory to the server' }
+        explanation: When you apply a function to the column, the useful index is the one on that same expression.
+      - id: concurrently
+        kind: fill
+        prompt: 'To create an index in production without blocking writes you use `CREATE INDEX ____________`.'
+        accept: [CONCURRENTLY]
+        explanation: It takes longer to build, but the table keeps accepting INSERT and UPDATE.
+      - id: cost
+        kind: truefalse
+        prompt: Indexing every column is good practice because it only speeds up queries.
+        answer: false
+        explanation: Every index takes disk space and slows down INSERT, UPDATE and DELETE.
+      - id: like
+        kind: single
+        prompt: '`WHERE name LIKE ''%mate%''` is slow. Which kind of index can help?'
+        options:
+          - { text: 'GIN with trigrams (`pg_trgm`)', correct: true }
+          - { text: 'B-tree on `name`' }
+          - { text: 'A partial index on `name`' }
+          - { text: 'None: it cannot be sped up' }
+        explanation: A leading wildcard prevents walking the B-tree in order; trigrams index fragments of the text.

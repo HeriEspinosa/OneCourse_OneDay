@@ -1,0 +1,124 @@
+type: QUIZ
+settings:
+  minTimeSec: 30
+content:
+  es:
+    title: Tu primer despliegue
+    intro: Vas a desplegar la API de una aplicación de reservas en el clúster de la empresa.
+    itemsPerAttempt: 5
+    items:
+      - id: object
+        kind: single
+        prompt: Quieres 3 réplicas de la API que se reinicien solas y se actualicen sin cortes. ¿Qué objeto creas?
+        options:
+          - { text: 'Un Deployment', correct: true }
+          - { text: 'Tres Pods creados a mano' }
+          - { text: 'Un Namespace' }
+          - { text: 'Un Service' }
+        explanation: El Deployment gestiona ReplicaSets, mantiene las réplicas y orquesta las actualizaciones.
+      - id: pod-dies
+        kind: truefalse
+        prompt: Un Pod creado a mano, sin Deployment, se recrea solo si el nodo donde corre se cae.
+        answer: false
+        explanation: Los Pods son efímeros; solo un controlador (ReplicaSet, Deployment) crea reemplazos.
+      - id: labels
+        kind: single
+        prompt: '¿Cómo encuentra un Deployment los Pods que le pertenecen?'
+        options:
+          - { text: 'Por las etiquetas que coinciden con su `selector`', correct: true }
+          - { text: 'Por el nombre del contenedor' }
+          - { text: 'Por la IP de cada Pod' }
+          - { text: 'Por el orden de creación' }
+        explanation: Las etiquetas y los selectores son el pegamento de Kubernetes, también para los Services.
+      - id: apply
+        kind: fill
+        prompt: 'Para crear o actualizar recursos a partir de un manifiesto se usa `kubectl _____ -f deployment.yaml`.'
+        accept: [apply]
+        explanation: '`apply` es declarativo: lleva el clúster hacia lo que describe el archivo.'
+      - id: rollback
+        kind: single
+        prompt: 'La versión 1.4.3 empieza a dar errores 500 justo después de desplegarla. ¿Cuál es la vuelta atrás más rápida?'
+        options:
+          - { text: '`kubectl rollout undo deployment/api`', correct: true }
+          - { text: 'Borrar el Deployment y crearlo de nuevo' }
+          - { text: 'Reiniciar todos los nodos' }
+          - { text: 'Escalar a 0 réplicas' }
+        explanation: El Deployment conserva el historial de ReplicaSets y vuelve al anterior de forma progresiva.
+      - id: latest
+        kind: multiple
+        prompt: '¿Por qué es mala práctica `image: api:latest` en producción?'
+        options:
+          - { text: 'No sabes qué versión exacta corre en cada Pod', correct: true }
+          - { text: 'Un reinicio puede traer código distinto sin despliegue', correct: true }
+          - { text: 'Hace imposible una vuelta atrás fiable', correct: true }
+          - { text: 'Kubernetes no permite esa etiqueta' }
+        explanation: Kubernetes la acepta, pero rompe la trazabilidad; usa versiones inmutables o digest.
+      - id: rolling
+        kind: order
+        prompt: Ordena lo que ocurre en un rolling update.
+        steps:
+          - Se aplica el manifiesto con la imagen nueva
+          - El Deployment crea un Pod con la versión nueva
+          - El Pod nuevo pasa a estar listo y recibe tráfico
+          - Se retira un Pod de la versión anterior
+        explanation: Se repite hasta reemplazar todos los Pods, respetando maxSurge y maxUnavailable.
+  en:
+    title: Your first deployment
+    intro: You are about to deploy a booking application's API to the company cluster.
+    itemsPerAttempt: 5
+    items:
+      - id: object
+        kind: single
+        prompt: You want 3 replicas of the API that restart on their own and update with zero downtime. Which object do you create?
+        options:
+          - { text: 'A Deployment', correct: true }
+          - { text: 'Three hand-made Pods' }
+          - { text: 'A Namespace' }
+          - { text: 'A Service' }
+        explanation: The Deployment manages ReplicaSets, keeps the replicas and orchestrates updates.
+      - id: pod-dies
+        kind: truefalse
+        prompt: A hand-made Pod, without a Deployment, is recreated on its own if its node goes down.
+        answer: false
+        explanation: Pods are ephemeral; only a controller (ReplicaSet, Deployment) creates replacements.
+      - id: labels
+        kind: single
+        prompt: 'How does a Deployment find the Pods that belong to it?'
+        options:
+          - { text: 'Through labels matching its `selector`', correct: true }
+          - { text: 'Through the container name' }
+          - { text: 'Through each Pod''s IP' }
+          - { text: 'Through creation order' }
+        explanation: Labels and selectors are Kubernetes' glue, for Services too.
+      - id: apply
+        kind: fill
+        prompt: 'To create or update resources from a manifest you use `kubectl _____ -f deployment.yaml`.'
+        accept: [apply]
+        explanation: '`apply` is declarative: it moves the cluster toward what the file describes.'
+      - id: rollback
+        kind: single
+        prompt: 'Version 1.4.3 starts returning 500 errors right after deploying it. What is the fastest rollback?'
+        options:
+          - { text: '`kubectl rollout undo deployment/api`', correct: true }
+          - { text: 'Delete the Deployment and create it again' }
+          - { text: 'Restart every node' }
+          - { text: 'Scale to 0 replicas' }
+        explanation: The Deployment keeps the ReplicaSet history and goes back to the previous one progressively.
+      - id: latest
+        kind: multiple
+        prompt: 'Why is `image: api:latest` bad practice in production?'
+        options:
+          - { text: 'You do not know exactly which version each Pod runs', correct: true }
+          - { text: 'A restart can bring different code without a deployment', correct: true }
+          - { text: 'It makes a reliable rollback impossible', correct: true }
+          - { text: 'Kubernetes does not allow that tag' }
+        explanation: Kubernetes accepts it, but it breaks traceability; use immutable versions or digests.
+      - id: rolling
+        kind: order
+        prompt: Put in order what happens in a rolling update.
+        steps:
+          - The manifest with the new image is applied
+          - The Deployment creates a Pod with the new version
+          - The new Pod becomes ready and receives traffic
+          - A Pod of the previous version is removed
+        explanation: It repeats until every Pod is replaced, respecting maxSurge and maxUnavailable.

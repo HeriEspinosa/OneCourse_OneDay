@@ -1,0 +1,106 @@
+type: QUIZ
+settings:
+  minTimeSec: 30
+content:
+  es:
+    title: El informe trimestral
+    intro: 'Tienes `ventas` (order_id, cliente_id, region, mes, importe) y `clientes` (cliente_id, segmento).'
+    itemsPerAttempt: 5
+    items:
+      - id: named-agg
+        kind: single
+        prompt: '¿Qué código devuelve, por región, el número de pedidos y el importe total con nombres de columna claros?'
+        options:
+          - { text: '`ventas.groupby("region").agg(pedidos=("order_id", "count"), total=("importe", "sum"))`', correct: true }
+          - { text: '`ventas.groupby("importe").sum("region")`' }
+          - { text: '`ventas.agg("region", "count", "sum")`' }
+          - { text: '`ventas.pivot("region")`' }
+        explanation: Las agregaciones con nombre definen la columna resultante, la columna de origen y la función.
+      - id: count-size
+        kind: truefalse
+        prompt: 'En un groupby, `count` cuenta los valores no nulos de una columna y `size` cuenta todas las filas del grupo.'
+        answer: true
+        explanation: Si hay nulos, count y size dan resultados distintos; elige según la pregunta.
+      - id: rows-after-left
+        kind: numeric
+        prompt: 'Haces `ventas.merge(clientes, on="cliente_id", how="left", validate="many_to_one")`. `ventas` tiene **{filas}** filas y la validación pasa. ¿Cuántas filas tiene el resultado?'
+        vars:
+          filas: { min: 500, max: 20000, step: 100 }
+        answer: filas
+        tolerance: 0
+        unit: filas
+        explanation: Un merge left con la derecha única conserva exactamente las filas de la izquierda.
+      - id: inflated
+        kind: single
+        prompt: 'Tras un merge, el total de ventas pasó de 1,2 M a 1,9 M. ¿Causa más probable?'
+        options:
+          - { text: 'Claves duplicadas en la tabla de la derecha que multiplicaron filas', correct: true }
+          - { text: 'Un error de redondeo de pandas' }
+          - { text: 'El merge left elimina filas' }
+          - { text: 'Que la columna importe es de tipo float' }
+        explanation: '`validate="many_to_one"` habría detectado los clientes duplicados antes de inflar los totales.'
+      - id: how
+        kind: single
+        prompt: 'Quieres conservar **todas** las ventas, tengan o no cliente registrado. ¿Qué `how` usas?'
+        options:
+          - { text: '`left`', correct: true }
+          - { text: '`inner`' }
+          - { text: '`right`' }
+          - { text: '`cross`' }
+        explanation: left conserva todas las filas de la izquierda; inner descartaría las ventas sin cliente.
+      - id: pivot
+        kind: fill
+        prompt: 'El método que crea una tabla con regiones en filas, meses en columnas e importe sumado es `ventas.___________(index="region", columns="mes", values="importe", aggfunc="sum")`.'
+        accept: [pivot_table]
+        explanation: pivot_table equivale a la tabla dinámica de Excel; fill_value=0 rellena las combinaciones vacías.
+  en:
+    title: The quarterly report
+    intro: 'You have `sales` (order_id, customer_id, region, month, amount) and `customers` (customer_id, segment).'
+    itemsPerAttempt: 5
+    items:
+      - id: named-agg
+        kind: single
+        prompt: 'Which code returns, per region, the number of orders and the total amount with clear column names?'
+        options:
+          - { text: '`sales.groupby("region").agg(orders=("order_id", "count"), total=("amount", "sum"))`', correct: true }
+          - { text: '`sales.groupby("amount").sum("region")`' }
+          - { text: '`sales.agg("region", "count", "sum")`' }
+          - { text: '`sales.pivot("region")`' }
+        explanation: Named aggregations define the resulting column, the source column and the function.
+      - id: count-size
+        kind: truefalse
+        prompt: 'In a groupby, `count` counts a column''s non-null values and `size` counts every row in the group.'
+        answer: true
+        explanation: With nulls, count and size give different results; choose according to the question.
+      - id: rows-after-left
+        kind: numeric
+        prompt: 'You run `sales.merge(customers, on="customer_id", how="left", validate="many_to_one")`. `sales` has **{filas}** rows and validation passes. How many rows does the result have?'
+        vars:
+          filas: { min: 500, max: 20000, step: 100 }
+        answer: filas
+        tolerance: 0
+        unit: rows
+        explanation: A left merge with a unique right side keeps exactly the left side's rows.
+      - id: inflated
+        kind: single
+        prompt: 'After a merge, total sales went from 1.2 M to 1.9 M. Most likely cause?'
+        options:
+          - { text: 'Duplicate keys in the right table that multiplied rows', correct: true }
+          - { text: 'A pandas rounding error' }
+          - { text: 'A left merge removes rows' }
+          - { text: 'The amount column is a float' }
+        explanation: '`validate="many_to_one"` would have caught the duplicate customers before inflating the totals.'
+      - id: how
+        kind: single
+        prompt: 'You want to keep **every** sale, whether or not the customer is registered. Which `how` do you use?'
+        options:
+          - { text: '`left`', correct: true }
+          - { text: '`inner`' }
+          - { text: '`right`' }
+          - { text: '`cross`' }
+        explanation: left keeps every row from the left; inner would drop sales without a customer.
+      - id: pivot
+        kind: fill
+        prompt: 'The method that builds a table with regions as rows, months as columns and summed amount is `sales.___________(index="region", columns="month", values="amount", aggfunc="sum")`.'
+        accept: [pivot_table]
+        explanation: pivot_table is the equivalent of an Excel PivotTable; fill_value=0 fills empty combinations.

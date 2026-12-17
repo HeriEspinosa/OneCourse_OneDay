@@ -1,0 +1,136 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 6
+content:
+  es:
+    title: Resumen de pedidos por cliente
+    instructions: |
+      Para cada cliente muestra, en este orden:
+
+      - `cliente_id`
+      - `pedidos`: cuántos pedidos tiene en total,
+      - `pagados`: cuántos tienen estado `'pagado'`,
+      - `importe_pagado`: la suma del importe de sus pedidos pagados (**0** si no tiene ninguno).
+
+      Ordena por `importe_pagado` de mayor a menor y, en empate, por `cliente_id`. Usa `FILTER`.
+    starter: |
+      SELECT cliente_id, COUNT(*) AS pedidos
+      FROM pedidos
+      GROUP BY cliente_id
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE pedidos (
+          id         int PRIMARY KEY,
+          cliente_id int NOT NULL,
+          estado     text NOT NULL, -- 'pagado', 'pendiente' o 'cancelado'
+          importe    numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: Tres clientes, uno sin pedidos pagados
+        data:
+          pedidos:
+            - { id: 1, cliente_id: 1, estado: pagado, importe: 100 }
+            - { id: 2, cliente_id: 1, estado: cancelado, importe: 50 }
+            - { id: 3, cliente_id: 2, estado: pagado, importe: 30 }
+            - { id: 4, cliente_id: 2, estado: pagado, importe: 20.5 }
+            - { id: 5, cliente_id: 3, estado: pendiente, importe: 80 }
+        expected:
+          - [1, 2, 1, 100]
+          - [2, 2, 2, 50.5]
+          - [3, 1, 0, 0]
+    hidden:
+      data:
+        type: object
+        fields:
+          pedidos:
+            type: array
+            minLength: 3
+            maxLength: 14
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                cliente_id: { type: pick, values: [1, 2, 3, 4] }
+                estado: { type: pick, values: [pagado, pagado, pendiente, cancelado] }
+                importe: { type: pick, values: [10, 25.5, 40, 100, 250] }
+      edgeCases:
+        - data:
+            pedidos:
+              - { id: 1, cliente_id: 7, estado: cancelado, importe: 10 }
+              - { id: 2, cliente_id: 5, estado: pendiente, importe: 99 }
+      reference: |
+        SELECT cliente_id,
+               COUNT(*) AS pedidos,
+               COUNT(*) FILTER (WHERE estado = 'pagado') AS pagados,
+               COALESCE(SUM(importe) FILTER (WHERE estado = 'pagado'), 0) AS importe_pagado
+        FROM pedidos
+        GROUP BY cliente_id
+        ORDER BY importe_pagado DESC, cliente_id
+  en:
+    title: Order summary per customer
+    instructions: |
+      For each customer show, in this order:
+
+      - `customer_id`
+      - `orders`: how many orders they have in total,
+      - `paid_orders`: how many have status `'paid'`,
+      - `paid_amount`: the sum of the amount of their paid orders (**0** if they have none).
+
+      Sort by `paid_amount` from highest to lowest and, on ties, by `customer_id`. Use `FILTER`.
+    starter: |
+      SELECT customer_id, COUNT(*) AS orders
+      FROM orders
+      GROUP BY customer_id
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE orders (
+          id          int PRIMARY KEY,
+          customer_id int NOT NULL,
+          status      text NOT NULL, -- 'paid', 'pending' or 'cancelled'
+          amount      numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: Three customers, one with no paid orders
+        data:
+          orders:
+            - { id: 1, customer_id: 1, status: paid, amount: 100 }
+            - { id: 2, customer_id: 1, status: cancelled, amount: 50 }
+            - { id: 3, customer_id: 2, status: paid, amount: 30 }
+            - { id: 4, customer_id: 2, status: paid, amount: 20.5 }
+            - { id: 5, customer_id: 3, status: pending, amount: 80 }
+        expected:
+          - [1, 2, 1, 100]
+          - [2, 2, 2, 50.5]
+          - [3, 1, 0, 0]
+    hidden:
+      data:
+        type: object
+        fields:
+          orders:
+            type: array
+            minLength: 3
+            maxLength: 14
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                customer_id: { type: pick, values: [1, 2, 3, 4] }
+                status: { type: pick, values: [paid, paid, pending, cancelled] }
+                amount: { type: pick, values: [10, 25.5, 40, 100, 250] }
+      edgeCases:
+        - data:
+            orders:
+              - { id: 1, customer_id: 7, status: cancelled, amount: 10 }
+              - { id: 2, customer_id: 5, status: pending, amount: 99 }
+      reference: |
+        SELECT customer_id,
+               COUNT(*) AS orders,
+               COUNT(*) FILTER (WHERE status = 'paid') AS paid_orders,
+               COALESCE(SUM(amount) FILTER (WHERE status = 'paid'), 0) AS paid_amount
+        FROM orders
+        GROUP BY customer_id
+        ORDER BY paid_amount DESC, customer_id

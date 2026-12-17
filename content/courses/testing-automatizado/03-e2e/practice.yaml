@@ -1,0 +1,138 @@
+type: SIMULATION
+content:
+  es:
+    title: La suite que nadie cree
+    intro: 'Entras como QA en una tienda online. La suite e2e falla en uno de cada cuatro despliegues y el equipo ya la ignora. Tienes un sprint para recuperar la confianza.'
+    competencies:
+      - { id: estabilidad, label: Estabilidad de la suite }
+      - { id: criterio, label: Criterio de pruebas }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'La prueba más inestable es «añadir al carrito»: hace `click` en `.btn-primary:nth-child(2)` y luego `waitForTimeout(2000)` antes de comprobar el contador. ¿Qué cambias?'
+        choices:
+          - text: 'Usar `getByRole(''button'', { name: ''Añadir al carrito'' })` y sustituir la espera fija por `await expect(contador).toHaveText(''1'')`, que reintenta sola.'
+            next: datos
+            effects: { estabilidad: 2 }
+            feedback: Localizador robusto y accesible, y una aserción que espera exactamente lo necesario.
+          - text: 'Subir la espera a 5 segundos.'
+            next: lenta
+            effects: { estabilidad: -1 }
+          - text: 'Activar 3 reintentos y no tocar la prueba.'
+            next: final_oculto
+            effects: { estabilidad: -2 }
+      lenta:
+        text: 'La prueba falla menos, pero la suite tarda el doble y sigue fallando en la CI, que es más lenta que tu portátil.'
+        choices:
+          - text: 'Quitar las esperas fijas y usar aserciones con reintento y localizadores por rol.'
+            next: datos
+            effects: { estabilidad: 1 }
+            feedback: Mejor tarde que nunca; las esperas fijas siempre son demasiado cortas o demasiado largas.
+          - text: 'Subir la espera a 10 segundos.'
+            next: final_oculto
+            effects: { estabilidad: -2 }
+      datos:
+        text: 'Otras pruebas fallan cuando se ejecutan en paralelo: todas usan el mismo usuario `test@tienda.com` y el mismo carrito.'
+        choices:
+          - text: 'Que cada prueba cree su propio usuario por la API con un correo único y limpie lo que crea.'
+            next: alcance
+            effects: { estabilidad: 2 }
+          - text: 'Ejecutar toda la suite en serie con un solo worker.'
+            next: alcance
+            effects: { estabilidad: 0, criterio: -1 }
+            feedback: Evita el choque, pero la suite tarda mucho más y oculta el acoplamiento.
+      alcance:
+        text: 'El jefe de producto pide una prueba e2e por cada combinación de descuentos (60 combinaciones) para el próximo Black Friday.'
+        choices:
+          - text: 'Cubrir las reglas de descuento con pruebas unitarias de la función de cálculo y dejar dos e2e del flujo de compra con descuento.'
+            next: final_ideal
+            effects: { criterio: 2 }
+          - text: 'Escribir las 60 pruebas e2e.'
+            next: final_lenta
+            effects: { criterio: -1 }
+      final_ideal:
+        text: Fin del sprint.
+        ending:
+          title: Una suite en la que se confía
+          text: 'Localizadores accesibles, aserciones con reintento, datos aislados y cada regla probada en el nivel adecuado. La suite vuelve a bloquear despliegues solo cuando hay un error real.'
+          score: 1
+      final_lenta:
+        text: Fin del sprint.
+        ending:
+          title: Estable, pero lenta y cara
+          text: 'Las pruebas ya no fallan al azar, pero 60 e2e para reglas de cálculo alargan la CI y se mantienen mal. Las combinaciones se prueban mejor con pruebas unitarias.'
+          score: 0.6
+      final_oculto:
+        text: Fin del sprint.
+        ending:
+          title: El problema sigue ahí
+          text: 'Más espera o más reintentos esconden la inestabilidad sin resolverla. La CI se vuelve lenta y un error real que falle a veces pasará desapercibido.'
+          score: 0.2
+  en:
+    title: The suite nobody believes
+    intro: 'You join an online store as QA. The e2e suite fails on one in four deployments and the team already ignores it. You have one sprint to restore trust.'
+    competencies:
+      - { id: estabilidad, label: Suite stability }
+      - { id: criterio, label: Testing judgment }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'The flakiest test is "add to cart": it clicks `.btn-primary:nth-child(2)` and then `waitForTimeout(2000)` before checking the counter. What do you change?'
+        choices:
+          - text: 'Use `getByRole(''button'', { name: ''Add to cart'' })` and replace the fixed wait with `await expect(counter).toHaveText(''1'')`, which retries on its own.'
+            next: datos
+            effects: { estabilidad: 2 }
+            feedback: A robust, accessible locator and an assertion that waits exactly as long as needed.
+          - text: 'Raise the wait to 5 seconds.'
+            next: lenta
+            effects: { estabilidad: -1 }
+          - text: 'Enable 3 retries and leave the test alone.'
+            next: final_oculto
+            effects: { estabilidad: -2 }
+      lenta:
+        text: 'The test fails less, but the suite takes twice as long and still fails in CI, which is slower than your laptop.'
+        choices:
+          - text: 'Remove the fixed waits and use retrying assertions and role-based locators.'
+            next: datos
+            effects: { estabilidad: 1 }
+            feedback: Better late than never; fixed waits are always too short or too long.
+          - text: 'Raise the wait to 10 seconds.'
+            next: final_oculto
+            effects: { estabilidad: -2 }
+      datos:
+        text: 'Other tests fail when run in parallel: they all use the same `test@store.com` user and the same cart.'
+        choices:
+          - text: 'Have each test create its own user through the API with a unique email and clean up what it creates.'
+            next: alcance
+            effects: { estabilidad: 2 }
+          - text: 'Run the whole suite serially with a single worker.'
+            next: alcance
+            effects: { estabilidad: 0, criterio: -1 }
+            feedback: It avoids the clash, but the suite takes much longer and hides the coupling.
+      alcance:
+        text: 'The product manager asks for one e2e test per discount combination (60 combinations) for next Black Friday.'
+        choices:
+          - text: 'Cover the discount rules with unit tests of the calculation function and keep two e2e tests of the checkout flow with a discount.'
+            next: final_ideal
+            effects: { criterio: 2 }
+          - text: 'Write the 60 e2e tests.'
+            next: final_lenta
+            effects: { criterio: -1 }
+      final_ideal:
+        text: End of the sprint.
+        ending:
+          title: A suite people trust
+          text: 'Accessible locators, retrying assertions, isolated data and each rule tested at the right level. The suite blocks deployments again only when there is a real bug.'
+          score: 1
+      final_lenta:
+        text: End of the sprint.
+        ending:
+          title: Stable, but slow and expensive
+          text: 'The tests no longer fail at random, but 60 e2e tests for calculation rules lengthen CI and are hard to maintain. Combinations are better tested with unit tests.'
+          score: 0.6
+      final_oculto:
+        text: End of the sprint.
+        ending:
+          title: The problem is still there
+          text: 'More waiting or more retries hide the flakiness without fixing it. CI becomes slow and a real bug that fails occasionally will go unnoticed.'
+          score: 0.2

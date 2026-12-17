@@ -1,0 +1,99 @@
+type: CODE
+shared:
+  language: python
+  entry: clean_sales
+  visibleTests:
+    - name: Importes como texto, región normalizada y un duplicado
+      args:
+        - - { order_id: 1, region: ' norte ', amount: '1,200.75' }
+          - { order_id: 2, region: SUR, amount: 40 }
+          - { order_id: 1, region: Norte, amount: '1,200.75' }
+      expected:
+        - { order_id: 1, region: Norte, amount: 1200.75 }
+        - { order_id: 2, region: Sur, amount: 40 }
+    - name: Importe vacío o inválido se descarta; región vacía es Unknown
+      args:
+        - - { order_id: 1, region: Centro, amount: '' }
+          - { order_id: 2, region: null, amount: abc }
+          - { order_id: 3, region: '  ', amount: ' 25.50 ' }
+      expected:
+        - { order_id: 3, region: Unknown, amount: 25.5 }
+    - name: Primero se descartan los inválidos y después se deduplica
+      args:
+        - - { order_id: 5, region: Sur, amount: null }
+          - { order_id: 5, region: Sur, amount: '99.999' }
+      expected:
+        - { order_id: 5, region: Sur, amount: 100 }
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 10
+        of:
+          type: object
+          fields:
+            order_id: { type: pick, values: [1, 2, 3, 4, 5] }
+            region: { type: pick, values: [' norte ', SUR, Centro, null, '', '  ', este] }
+            amount: { type: pick, values: ['100', ' 25.50 ', '1,200.75', '', null, abc, 40, 19.99, '0'] }
+    edgeCases:
+      - args: [[]]
+      - args: [[{ order_id: 9, region: oeste, amount: '0.5' }]]
+    reference: |
+      def clean_sales(rows):
+          seen = set()
+          result = []
+          for row in rows:
+              amount = row.get("amount")
+              if isinstance(amount, str):
+                  text = amount.strip().replace(",", "")
+                  try:
+                      amount = float(text) if text else None
+                  except ValueError:
+                      amount = None
+              if amount is None:
+                  continue
+              order_id = row["order_id"]
+              if order_id in seen:
+                  continue
+              seen.add(order_id)
+              region = (row.get("region") or "").strip()
+              result.append({
+                  "order_id": order_id,
+                  "region": region.title() if region else "Unknown",
+                  "amount": round(float(amount), 2),
+              })
+          return result
+content:
+  es:
+    title: La receta de limpieza
+    instructions: |
+      Escribe `clean_sales(rows)`, que recibe una lista de diccionarios `{'order_id', 'region', 'amount'}` y devuelve la lista limpia, **en el orden original**, aplicando estos pasos como lo haría pandas:
+
+      1. **Importe a número** (`to_numeric` con `errors='coerce'`): si `amount` es texto, quita los espacios de los extremos y las comas de miles y conviértelo a `float`. Si queda vacío o no es un número, es inválido. `None` también es inválido.
+      2. **Descarta** las filas con importe inválido (`dropna`).
+      3. **Deduplica** por `order_id` quedándote con la **primera** aparición entre las filas que quedan (`drop_duplicates(keep='first')`).
+      4. **Región:** quita espacios y pon formato título (`' norte '` → `'Norte'`, `'SUR'` → `'Sur'`). Si es `None` o queda vacía, usa `'Unknown'`.
+      5. **Redondea** el importe a 2 decimales.
+
+      Cada elemento del resultado es `{'order_id': …, 'region': …, 'amount': …}`.
+    starter: |
+      def clean_sales(rows):
+          # 1. Importe a número  2. Descartar inválidos  3. Deduplicar  4. Región  5. Redondear
+          pass
+  en:
+    title: The cleaning recipe
+    instructions: |
+      Write `clean_sales(rows)`, which receives a list of dictionaries `{'order_id', 'region', 'amount'}` and returns the clean list, **in the original order**, applying these steps the way pandas would:
+
+      1. **Amount to number** (`to_numeric` with `errors='coerce'`): if `amount` is text, strip the surrounding spaces and the thousands commas and convert it to `float`. If it ends up empty or is not a number, it is invalid. `None` is invalid too.
+      2. **Discard** rows with an invalid amount (`dropna`).
+      3. **Deduplicate** by `order_id`, keeping the **first** occurrence among the remaining rows (`drop_duplicates(keep='first')`).
+      4. **Region:** strip spaces and use title case (`' norte '` → `'Norte'`, `'SUR'` → `'Sur'`). If it is `None` or ends up empty, use `'Unknown'`.
+      5. **Round** the amount to 2 decimals.
+
+      Each result item is `{'order_id': …, 'region': …, 'amount': …}`.
+    starter: |
+      def clean_sales(rows):
+          # 1. Amount to number  2. Discard invalid  3. Deduplicate  4. Region  5. Round
+          pass

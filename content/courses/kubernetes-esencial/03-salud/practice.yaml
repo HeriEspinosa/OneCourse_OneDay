@@ -1,0 +1,158 @@
+type: SIMULATION
+content:
+  es:
+    title: Guardia de viernes
+    intro: 'Estás de guardia. Son las 21:00 del viernes y la alerta dice: «la API de reservas responde errores 503». Tienes acceso con kubectl al namespace de producción.'
+    competencies:
+      - { id: diagnostico, label: Diagnóstico }
+      - { id: fiabilidad, label: Fiabilidad }
+    start: inicio
+    nodes:
+      inicio:
+        text: '`kubectl get pods` muestra los 3 Pods de la API en `CrashLoopBackOff`, con 14 reinicios. ¿Qué haces primero?'
+        choices:
+          - text: 'Ejecutar `kubectl describe pod` y `kubectl logs <pod> --previous` para ver por qué termina el proceso.'
+            next: causa
+            effects: { diagnostico: 2 }
+            feedback: Los logs del contenedor que acaba de morir suelen decir la causa exacta.
+          - text: 'Borrar los Pods para que se creen de nuevo.'
+            next: borrar
+            effects: { diagnostico: -1 }
+          - text: 'Escalar a 10 réplicas.'
+            next: borrar
+            effects: { diagnostico: -2 }
+      borrar:
+        text: 'Los Pods nuevos vuelven a `CrashLoopBackOff` en un minuto. Sigues sin saber por qué.'
+        choices:
+          - text: 'Revisar `describe` y `logs --previous`.'
+            next: causa
+            effects: { diagnostico: 1 }
+          - text: 'Reiniciar los nodos del clúster.'
+            next: final_caos
+            effects: { diagnostico: -2, fiabilidad: -2 }
+      causa:
+        text: 'Los logs dicen «Error: STRIPE_API_KEY no está definida». El despliegue de las 20:45 renombró el Secret y el Deployment apunta al nombre viejo. ¿Qué haces?'
+        choices:
+          - text: 'Ejecutar `kubectl rollout undo` para recuperar el servicio ya y, después, corregir la referencia al Secret con calma en un despliegue revisado.'
+            next: oom
+            effects: { fiabilidad: 2, diagnostico: 1 }
+            feedback: Primero restaurar, después corregir. Recuperar el servicio es la prioridad.
+          - text: 'Editar el Deployment en vivo con `kubectl edit` y pegar la clave real como variable de entorno.'
+            next: oom
+            effects: { fiabilidad: -1 }
+            feedback: Funciona, pero la clave queda en texto plano en el manifiesto y el cambio no está en Git.
+      oom:
+        text: 'Servicio recuperado. El lunes notas que un Pod se reinicia cada pocas horas con `OOMKilled`. Su límite de memoria es 512Mi y el uso crece de forma constante desde el arranque.'
+        choices:
+          - text: 'Subir el límite de forma temporal para ganar margen, abrir una incidencia para investigar la fuga con perfiles de memoria y añadir una alerta de reinicios.'
+            next: sondas
+            effects: { fiabilidad: 2, diagnostico: 1 }
+          - text: 'Quitar el límite de memoria del contenedor.'
+            next: sondas
+            effects: { fiabilidad: -2 }
+            feedback: Sin límite, la fuga puede agotar la memoria del nodo y afectar a otros servicios.
+      sondas:
+        text: 'Para el postmortem revisas las sondas: la `livenessProbe` comprueba la conexión a PostgreSQL. ¿Qué propones?'
+        choices:
+          - text: 'Que la liveness compruebe solo el propio proceso y que la readiness refleje si puede atender peticiones, para que una caída de la base de datos no reinicie todos los Pods.'
+            next: final_ideal
+            effects: { fiabilidad: 2 }
+          - text: 'Dejarla así: si no hay base de datos, mejor reiniciar.'
+            next: final_fragil
+            effects: { fiabilidad: -1 }
+      final_ideal:
+        text: Fin de la guardia.
+        ending:
+          title: Incidente resuelto y aprendido
+          text: 'Diagnosticaste con datos, restauraste con una vuelta atrás, protegiste el nodo frente a la fuga y corregiste las sondas para que el próximo fallo de una dependencia no se convierta en una cascada de reinicios.'
+          score: 1
+      final_fragil:
+        text: Fin de la guardia.
+        ending:
+          title: Resuelto, pero frágil
+          text: 'El servicio volvió, pero la liveness ligada a la base de datos provocará reinicios en cascada en la próxima caída de PostgreSQL.'
+          score: 0.6
+      final_caos:
+        text: Fin de la guardia.
+        ending:
+          title: Más ruido, misma causa
+          text: 'Reiniciar nodos afectó a todos los servicios del clúster y no tocó la causa: un Secret mal referenciado. Diagnosticar primero habría resuelto el incidente en minutos.'
+          score: 0.1
+  en:
+    title: Friday on-call
+    intro: 'You are on call. It is 9 p.m. on Friday and the alert says: "the booking API is returning 503 errors". You have kubectl access to the production namespace.'
+    competencies:
+      - { id: diagnostico, label: Diagnosis }
+      - { id: fiabilidad, label: Reliability }
+    start: inicio
+    nodes:
+      inicio:
+        text: '`kubectl get pods` shows the API''s 3 Pods in `CrashLoopBackOff`, with 14 restarts. What do you do first?'
+        choices:
+          - text: 'Run `kubectl describe pod` and `kubectl logs <pod> --previous` to see why the process exits.'
+            next: causa
+            effects: { diagnostico: 2 }
+            feedback: The logs of the container that just died usually state the exact cause.
+          - text: 'Delete the Pods so they get recreated.'
+            next: borrar
+            effects: { diagnostico: -1 }
+          - text: 'Scale to 10 replicas.'
+            next: borrar
+            effects: { diagnostico: -2 }
+      borrar:
+        text: 'The new Pods go back to `CrashLoopBackOff` within a minute. You still do not know why.'
+        choices:
+          - text: 'Check `describe` and `logs --previous`.'
+            next: causa
+            effects: { diagnostico: 1 }
+          - text: 'Restart the cluster nodes.'
+            next: final_caos
+            effects: { diagnostico: -2, fiabilidad: -2 }
+      causa:
+        text: 'The logs say "Error: STRIPE_API_KEY is not defined". The 8:45 p.m. deployment renamed the Secret and the Deployment points to the old name. What do you do?'
+        choices:
+          - text: 'Run `kubectl rollout undo` to restore service now and, afterwards, fix the Secret reference calmly in a reviewed deployment.'
+            next: oom
+            effects: { fiabilidad: 2, diagnostico: 1 }
+            feedback: Restore first, fix second. Bringing the service back is the priority.
+          - text: 'Edit the Deployment live with `kubectl edit` and paste the real key as an environment variable.'
+            next: oom
+            effects: { fiabilidad: -1 }
+            feedback: It works, but the key ends up in plain text in the manifest and the change is not in Git.
+      oom:
+        text: 'Service restored. On Monday you notice a Pod restarting every few hours with `OOMKilled`. Its memory limit is 512Mi and usage grows steadily from startup.'
+        choices:
+          - text: 'Raise the limit temporarily for some headroom, open an issue to investigate the leak with memory profiles and add an alert on restarts.'
+            next: sondas
+            effects: { fiabilidad: 2, diagnostico: 1 }
+          - text: 'Remove the container''s memory limit.'
+            next: sondas
+            effects: { fiabilidad: -2 }
+            feedback: Without a limit, the leak can exhaust the node's memory and affect other services.
+      sondas:
+        text: 'For the postmortem you review the probes: the `livenessProbe` checks the PostgreSQL connection. What do you propose?'
+        choices:
+          - text: 'Have liveness check only the process itself and readiness reflect whether it can serve requests, so a database outage does not restart every Pod.'
+            next: final_ideal
+            effects: { fiabilidad: 2 }
+          - text: 'Leave it: without a database, restarting is better.'
+            next: final_fragil
+            effects: { fiabilidad: -1 }
+      final_ideal:
+        text: End of the shift.
+        ending:
+          title: Incident solved and learned from
+          text: 'You diagnosed with data, restored with a rollback, protected the node from the leak and fixed the probes so the next dependency failure does not become a cascade of restarts.'
+          score: 1
+      final_fragil:
+        text: End of the shift.
+        ending:
+          title: Solved, but fragile
+          text: 'The service came back, but the liveness probe tied to the database will cause cascading restarts at the next PostgreSQL outage.'
+          score: 0.6
+      final_caos:
+        text: End of the shift.
+        ending:
+          title: More noise, same cause
+          text: 'Restarting nodes affected every service in the cluster and did not touch the cause: a misreferenced Secret. Diagnosing first would have solved the incident in minutes.'
+          score: 0.1

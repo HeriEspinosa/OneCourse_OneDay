@@ -1,0 +1,114 @@
+type: SIMULATION
+content:
+  es:
+    title: El modelo de cancelaciones
+    intro: 'Una empresa de telefonía quiere predecir qué clientes cancelarán el mes siguiente para ofrecerles una promoción. Tienes datos de enero de 2024 a octubre de 2026; cancela el 6 % de los clientes cada mes.'
+    competencies:
+      - { id: rigor, label: Rigor metodológico }
+      - { id: negocio, label: Utilidad para el negocio }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'El primer modelo obtiene un AUC de 0,99. La variable más importante es `llamadas_al_departamento_de_bajas`, que se registra cuando el cliente ya pidió la baja. ¿Qué haces?'
+        choices:
+          - text: 'Eliminar esa variable y revisar todas las demás con la pregunta «¿la conoceré en el momento de predecir?».'
+            next: particion
+            effects: { rigor: 2 }
+            feedback: Era una fuga del objetivo; el AUC real será más bajo, pero honesto.
+          - text: 'Celebrarlo y presentar el modelo a dirección.'
+            next: final_fuga
+            effects: { rigor: -2 }
+      particion:
+        text: 'Sin la fuga, el AUC baja a 0,81. Para validar, ¿cómo divides los datos?'
+        choices:
+          - text: 'Entrenar con enero de 2024 a junio de 2026 y validar con julio a octubre de 2026, sin repetir clientes entre ambos lados en el mismo mes.'
+            next: metrica
+            effects: { rigor: 2 }
+            feedback: La partición temporal reproduce cómo se usará el modelo en producción.
+          - text: 'Mezclar todos los meses y tomar un 20 % al azar para validar.'
+            next: metrica
+            effects: { rigor: -1 }
+            feedback: Con datos temporales, una partición aleatoria deja ver el futuro y sobreestima el rendimiento.
+      metrica:
+        text: 'Marketing puede llamar a 2 000 clientes al mes con una promoción que cuesta 15 USD; perder un cliente cuesta 400 USD. ¿Cómo decides el umbral y la métrica?'
+        choices:
+          - text: 'Ordenar por probabilidad, medir la precisión y el recall en los 2 000 primeros y elegir el umbral con el coste real de cada error.'
+            next: final_ideal
+            effects: { negocio: 2, rigor: 1 }
+          - text: 'Usar el umbral 0,5 por defecto y reportar la exactitud.'
+            next: final_exactitud
+            effects: { negocio: -2 }
+      final_ideal:
+        text: Fin del proyecto.
+        ending:
+          title: Un modelo que se puede usar
+          text: 'Sin fugas, validado como se usará y con un umbral decidido por el coste real. El rendimiento estimado será el que verás en producción y la campaña se dimensiona con números.'
+          score: 1
+      final_exactitud:
+        text: Fin del proyecto.
+        ending:
+          title: Métricas que no responden a la pregunta
+          text: 'Con un 94 % de clientes que no cancelan, la exactitud apenas informa y el umbral 0,5 no tiene en cuenta que solo se puede llamar a 2 000 clientes. La métrica debe reflejar la decisión de negocio.'
+          score: 0.5
+      final_fuga:
+        text: Fin del proyecto.
+        ending:
+          title: Fuga del objetivo en producción
+          text: 'En producción esa variable no existe hasta que el cliente ya se fue: el modelo no avisa a tiempo de nada. Un AUC de 0,99 en el primer intento casi siempre es una fuga.'
+          score: 0.1
+  en:
+    title: The churn model
+    intro: 'A telecom company wants to predict which customers will cancel next month to offer them a promotion. You have data from January 2024 to October 2026; 6% of customers cancel each month.'
+    competencies:
+      - { id: rigor, label: Methodological rigor }
+      - { id: negocio, label: Business usefulness }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'The first model gets an AUC of 0.99. The most important feature is `calls_to_cancellation_department`, recorded once the customer has already asked to cancel. What do you do?'
+        choices:
+          - text: 'Remove that feature and review all the others with the question "will I know it at prediction time?".'
+            next: particion
+            effects: { rigor: 2 }
+            feedback: It was target leakage; the real AUC will be lower, but honest.
+          - text: 'Celebrate and present the model to management.'
+            next: final_fuga
+            effects: { rigor: -2 }
+      particion:
+        text: 'Without the leak, AUC drops to 0.81. To validate, how do you split the data?'
+        choices:
+          - text: 'Train on January 2024 to June 2026 and validate on July to October 2026, without repeating customers on both sides in the same month.'
+            next: metrica
+            effects: { rigor: 2 }
+            feedback: A temporal split reproduces how the model will be used in production.
+          - text: 'Shuffle all months and take a random 20% for validation.'
+            next: metrica
+            effects: { rigor: -1 }
+            feedback: With temporal data, a random split lets the model see the future and overestimates performance.
+      metrica:
+        text: 'Marketing can call 2,000 customers a month with a promotion costing 15 USD; losing a customer costs 400 USD. How do you choose the threshold and the metric?'
+        choices:
+          - text: 'Rank by probability, measure precision and recall in the top 2,000 and choose the threshold with the real cost of each error.'
+            next: final_ideal
+            effects: { negocio: 2, rigor: 1 }
+          - text: 'Use the default 0.5 threshold and report accuracy.'
+            next: final_exactitud
+            effects: { negocio: -2 }
+      final_ideal:
+        text: End of the project.
+        ending:
+          title: A model that can be used
+          text: 'No leakage, validated the way it will be used and with a threshold chosen by real cost. The estimated performance is what you will see in production and the campaign is sized with numbers.'
+          score: 1
+      final_exactitud:
+        text: End of the project.
+        ending:
+          title: Metrics that do not answer the question
+          text: 'With 94% of customers not cancelling, accuracy says little and a 0.5 threshold ignores that only 2,000 customers can be called. The metric must reflect the business decision.'
+          score: 0.5
+      final_fuga:
+        text: End of the project.
+        ending:
+          title: Target leakage in production
+          text: 'In production that feature does not exist until the customer is already gone: the model warns about nothing in time. A 0.99 AUC on the first try is almost always leakage.'
+          score: 0.1

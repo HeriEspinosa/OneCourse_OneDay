@@ -1,0 +1,148 @@
+type: SIMULATION
+content:
+  es:
+    title: La noche de la preventa
+    intro: 'Eres responsable del backend de una ticketera. Esta noche salen a la venta 5 000 entradas de un festival y esperas 80 000 personas intentando comprar a la vez.'
+    competencies:
+      - { id: integridad, label: Integridad de los datos }
+      - { id: rendimiento, label: Rendimiento bajo carga }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'En la prueba de carga se vendieron 5 041 entradas. El código hace `SELECT stock`, comprueba en la aplicación que es mayor que cero y después `UPDATE eventos SET stock = <valor calculado>`. ¿Qué cambias?'
+        choices:
+          - text: 'Sustituirlo por `UPDATE eventos SET stock = stock - 1 WHERE id = $1 AND stock > 0 RETURNING stock` y tratar «sin filas» como agotado. Añadir además `CHECK (stock >= 0)`.'
+            next: pago
+            effects: { integridad: 2, rendimiento: 1 }
+            feedback: La base de datos resuelve la carrera en una sola sentencia y la restricción es la red de seguridad.
+          - text: 'Poner un `if (stock > 0)` más estricto en el código.'
+            next: final_sobreventa
+            effects: { integridad: -2 }
+          - text: 'Bloquear toda la tabla `eventos` durante cada compra.'
+            next: bloqueo
+            effects: { integridad: 1, rendimiento: -2 }
+      bloqueo:
+        text: 'Ya no hay sobreventa, pero cada compra espera a la anterior en todos los eventos: la cola de peticiones crece y el sitio empieza a dar tiempos de espera agotados.'
+        choices:
+          - text: 'Cambiar el bloqueo de tabla por la actualización atómica condicionada sobre la fila del evento.'
+            next: pago
+            effects: { rendimiento: 2 }
+            feedback: Bloquear una fila (o no bloquear y condicionar el UPDATE) permite comprar a la vez en eventos distintos.
+          - text: 'Añadir más servidores de aplicación.'
+            next: final_lento
+            effects: { rendimiento: -1 }
+      pago:
+        text: 'Ahora el flujo es: abrir transacción, descontar stock, llamar a la pasarela de pago (tarda hasta 8 segundos) y hacer `COMMIT`. Con la carga, se agotan las conexiones a la base de datos.'
+        choices:
+          - text: 'Separar los pasos: reservar la entrada con estado «reservada» y caducidad de 10 minutos en una transacción corta, cobrar fuera de la transacción y confirmar o liberar la reserva después.'
+            next: deadlock
+            effects: { rendimiento: 2, integridad: 1 }
+          - text: 'Aumentar el máximo de conexiones de PostgreSQL a 5 000.'
+            next: final_lento
+            effects: { rendimiento: -2 }
+      deadlock:
+        text: 'Las compras de varias entradas de distintas zonas a veces fallan con «deadlock detected»: una transacción bloquea A y luego B, y otra B y luego A.'
+        choices:
+          - text: 'Bloquear siempre las filas en el mismo orden (por id) y reintentar automáticamente la transacción ante un deadlock o un error de serialización.'
+            next: final_ideal
+            effects: { integridad: 2 }
+          - text: 'Ignorar el error y mostrar «inténtalo de nuevo» a la persona.'
+            next: final_parcial
+            effects: { integridad: -1 }
+      final_ideal:
+        text: Fin de la preventa.
+        ending:
+          title: 5 000 entradas, ni una más
+          text: 'Actualizaciones atómicas, transacciones cortas, reservas con caducidad y un orden de bloqueo consistente. La base de datos garantiza la integridad y aguanta la carga.'
+          score: 1
+      final_parcial:
+        text: Fin de la preventa.
+        ending:
+          title: Correcto, pero con fricción
+          text: 'No hubo sobreventa, pero los deadlocks evitables frustraron compras legítimas. Ordenar los bloqueos y reintentar lo habría resuelto sin que nadie lo notara.'
+          score: 0.7
+      final_lento:
+        text: Fin de la preventa.
+        ending:
+          title: Sin sobreventa, sin ventas
+          text: 'Más servidores o más conexiones no arreglan transacciones largas ni bloqueos de tabla: la base de datos se satura y la mayoría no pudo comprar.'
+          score: 0.4
+      final_sobreventa:
+        text: Fin de la preventa.
+        ending:
+          title: Sobreventa
+          text: 'La comprobación en la aplicación deja una ventana entre leer y escribir: se vendieron más entradas de las que había. La garantía debe darla la base de datos.'
+          score: 0.1
+  en:
+    title: Presale night
+    intro: 'You own the backend of a ticketing platform. Tonight 5,000 tickets for a festival go on sale and you expect 80,000 people trying to buy at once.'
+    competencies:
+      - { id: integridad, label: Data integrity }
+      - { id: rendimiento, label: Performance under load }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'In the load test 5,041 tickets were sold. The code runs `SELECT stock`, checks in the application that it is above zero and then `UPDATE events SET stock = <computed value>`. What do you change?'
+        choices:
+          - text: 'Replace it with `UPDATE events SET stock = stock - 1 WHERE id = $1 AND stock > 0 RETURNING stock` and treat "no rows" as sold out. Also add `CHECK (stock >= 0)`.'
+            next: pago
+            effects: { integridad: 2, rendimiento: 1 }
+            feedback: The database resolves the race in a single statement and the constraint is the safety net.
+          - text: 'Add a stricter `if (stock > 0)` in the code.'
+            next: final_sobreventa
+            effects: { integridad: -2 }
+          - text: 'Lock the whole `events` table during each purchase.'
+            next: bloqueo
+            effects: { integridad: 1, rendimiento: -2 }
+      bloqueo:
+        text: 'Overselling is gone, but every purchase waits for the previous one across all events: the request queue grows and the site starts timing out.'
+        choices:
+          - text: 'Replace the table lock with the conditional atomic update on the event''s row.'
+            next: pago
+            effects: { rendimiento: 2 }
+            feedback: Locking a row (or not locking and conditioning the UPDATE) lets people buy different events at the same time.
+          - text: 'Add more application servers.'
+            next: final_lento
+            effects: { rendimiento: -1 }
+      pago:
+        text: 'Now the flow is: open a transaction, decrement stock, call the payment gateway (up to 8 seconds) and `COMMIT`. Under load, database connections run out.'
+        choices:
+          - text: 'Split the steps: reserve the ticket with a "reserved" status and a 10-minute expiry in a short transaction, charge outside the transaction and then confirm or release the reservation.'
+            next: deadlock
+            effects: { rendimiento: 2, integridad: 1 }
+          - text: 'Raise PostgreSQL''s maximum connections to 5,000.'
+            next: final_lento
+            effects: { rendimiento: -2 }
+      deadlock:
+        text: 'Purchases of several tickets across zones sometimes fail with "deadlock detected": one transaction locks A then B, another B then A.'
+        choices:
+          - text: 'Always lock rows in the same order (by id) and automatically retry the transaction on a deadlock or serialization error.'
+            next: final_ideal
+            effects: { integridad: 2 }
+          - text: 'Ignore the error and show "try again" to the person.'
+            next: final_parcial
+            effects: { integridad: -1 }
+      final_ideal:
+        text: End of the presale.
+        ending:
+          title: 5,000 tickets, not one more
+          text: 'Atomic updates, short transactions, expiring reservations and a consistent lock order. The database guarantees integrity and withstands the load.'
+          score: 1
+      final_parcial:
+        text: End of the presale.
+        ending:
+          title: Correct, but with friction
+          text: 'There was no overselling, but avoidable deadlocks frustrated legitimate purchases. Ordering locks and retrying would have fixed it without anyone noticing.'
+          score: 0.7
+      final_lento:
+        text: End of the presale.
+        ending:
+          title: No overselling, no sales
+          text: 'More servers or connections do not fix long transactions or table locks: the database saturates and most people could not buy.'
+          score: 0.4
+      final_sobreventa:
+        text: End of the presale.
+        ending:
+          title: Overselling
+          text: 'Checking in the application leaves a window between reading and writing: more tickets were sold than existed. The guarantee must come from the database.'
+          score: 0.1

@@ -1,0 +1,122 @@
+type: CODE
+shared:
+  language: javascript
+  entry: runAgent
+  visibleTests:
+    - name: Usa una herramienta y responde
+      args:
+        - - { type: tool, name: add, args: [2, 3] }
+          - { type: final, answer: 'La suma es 5' }
+        - 5
+      expected: { status: done, answer: 'La suma es 5', results: [{ name: add, value: 5 }] }
+    - name: Herramienta fuera de la lista blanca
+      args:
+        - - { type: tool, name: delete_database, args: [] }
+          - { type: final, answer: 'No puedo hacerlo' }
+        - 5
+      expected: { status: done, answer: 'No puedo hacerlo', results: [{ name: delete_database, error: unknown_tool }] }
+    - name: Argumentos inválidos
+      args:
+        - - { type: tool, name: multiply, args: ['4', 2] }
+        - 5
+      expected: { status: no_answer, results: [{ name: multiply, error: invalid_args }] }
+    - name: Presupuesto de pasos agotado
+      args:
+        - - { type: tool, name: add, args: [1, 1] }
+          - { type: tool, name: add, args: [2, 2] }
+          - { type: final, answer: '4' }
+        - 2
+      expected: { status: max_steps, results: [{ name: add, value: 2 }, { name: add, value: 4 }] }
+  hidden:
+    count: 16
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 6
+        of:
+          type: pick
+          values:
+            - { type: tool, name: add, args: [2, 3] }
+            - { type: tool, name: multiply, args: [4, 2.5] }
+            - { type: tool, name: multiply, args: [-3, 3] }
+            - { type: tool, name: delete_database, args: [] }
+            - { type: tool, name: send_email, args: [1, 2] }
+            - { type: tool, name: add, args: ['2', 3] }
+            - { type: tool, name: add, args: [1] }
+            - { type: tool, name: add, args: [1, 2, 3] }
+            - { type: final, answer: listo }
+            - { type: final, answer: '42' }
+      - type: pick
+        values: [1, 2, 3, 5, 10]
+    edgeCases:
+      - args: [[], 3]
+      - args: [[{ type: final, answer: directo }], 1]
+      - args: [[{ type: tool, name: add, args: [1, 1] }], 0]
+    reference: |
+      function runAgent(turns, maxSteps) {
+        const tools = { add: (a, b) => a + b, multiply: (a, b) => a * b };
+        const results = [];
+        for (let step = 0; step < turns.length; step++) {
+          if (step >= maxSteps) return { status: 'max_steps', results };
+          const turn = turns[step];
+          if (turn.type === 'final') return { status: 'done', answer: turn.answer, results };
+          const tool = Object.hasOwn(tools, turn.name) ? tools[turn.name] : undefined;
+          if (!tool) {
+            results.push({ name: turn.name, error: 'unknown_tool' });
+            continue;
+          }
+          const args = turn.args;
+          const valid = Array.isArray(args) && args.length === 2 && args.every((n) => typeof n === 'number' && Number.isFinite(n));
+          if (!valid) {
+            results.push({ name: turn.name, error: 'invalid_args' });
+            continue;
+          }
+          results.push({ name: turn.name, value: tool(args[0], args[1]) });
+        }
+        return { status: 'no_answer', results };
+      }
+content:
+  es:
+    title: Un bucle de agente seguro
+    instructions: |
+      Escribe `runAgent(turns, maxSteps)`. `turns` son las decisiones que va tomando el modelo, en orden:
+
+      - `{ type: 'tool', name, args }`: pide ejecutar una herramienta.
+      - `{ type: 'final', answer }`: da la respuesta final.
+
+      Reglas:
+
+      1. **Lista blanca:** solo existen `add(a, b)` (suma) y `multiply(a, b)` (multiplica). Otro nombre → añade `{ name, error: 'unknown_tool' }` a `results`.
+      2. **Validación:** `args` debe ser un array de **exactamente 2 números finitos**. Si no → `{ name, error: 'invalid_args' }`.
+      3. Si todo es válido → `{ name, value }` con el resultado. Los errores **no detienen** el bucle: el modelo los «observa» y sigue.
+      4. **Presupuesto:** se procesan como máximo `maxSteps` turnos (la respuesta final también cuenta). Si queda algún turno sin procesar al agotarlo → `{ status: 'max_steps', results }`.
+      5. Al llegar a un turno `final` → `{ status: 'done', answer, results }`.
+      6. Si se acaban los turnos sin respuesta final → `{ status: 'no_answer', results }`.
+    starter: |
+      function runAgent(turns, maxSteps) {
+        const tools = { add: (a, b) => a + b, multiply: (a, b) => a * b };
+        const results = [];
+        // Recorre los turnos respetando el presupuesto, la lista blanca y la validación
+      }
+  en:
+    title: A safe agent loop
+    instructions: |
+      Write `runAgent(turns, maxSteps)`. `turns` are the decisions the model makes, in order:
+
+      - `{ type: 'tool', name, args }`: asks to run a tool.
+      - `{ type: 'final', answer }`: gives the final answer.
+
+      Rules:
+
+      1. **Allowlist:** only `add(a, b)` (sum) and `multiply(a, b)` (product) exist. Any other name → push `{ name, error: 'unknown_tool' }` to `results`.
+      2. **Validation:** `args` must be an array of **exactly 2 finite numbers**. Otherwise → `{ name, error: 'invalid_args' }`.
+      3. If everything is valid → `{ name, value }` with the result. Errors **do not stop** the loop: the model "observes" them and continues.
+      4. **Budget:** at most `maxSteps` turns are processed (the final answer counts too). If any turn is left unprocessed when it runs out → `{ status: 'max_steps', results }`.
+      5. On reaching a `final` turn → `{ status: 'done', answer, results }`.
+      6. If the turns run out without a final answer → `{ status: 'no_answer', results }`.
+    starter: |
+      function runAgent(turns, maxSteps) {
+        const tools = { add: (a, b) => a + b, multiply: (a, b) => a * b };
+        const results = [];
+        // Walk the turns respecting the budget, the allowlist and validation
+      }

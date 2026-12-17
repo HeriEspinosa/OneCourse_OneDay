@@ -36,13 +36,16 @@ Un certificado ONE se gana con **evidencia**: solo cuentan intentos calificados 
 
 ## Catálogo
 
-Todo el contenido vive en `content/` y se publica con `pnpm content:import`, pasando el ONE Check (22 cursos en español e inglés, 3 conceptos y entre 100 y 145 minutos cada uno). Los datos que cambian con el tiempo (Next.js 16, React 19.2, OWASP Top 10:2025, OWASP Top 10 para LLM 2025, NIST SP 800-63B-4, WCAG 2.2, Scrum Guide 2020, Compose Specification, guía de uso seguro de GitHub Actions) se contrastaron con la fuente oficial en diciembre de 2026.
+Todo el contenido vive en `content/` y se publica con `pnpm content:import`, pasando el ONE Check: 30 cursos en español e inglés, 3 conceptos cada uno y entre 100 y 145 minutos. Están organizados en 18 rutas y 10 especializaciones.
+
+Los datos que cambian con el tiempo se contrastaron con la fuente oficial en diciembre de 2026: Next.js 16, React 19.2, pandas 3.0, PostgreSQL 18, Vitest 4, el retiro de ingress-nginx y Gateway API, MCP bajo la Agentic AI Foundation, el AI Act con el Digital Omnibus, OWASP Top 10:2025, OWASP Top 10 para LLM 2025, NIST SP 800-63B-4, WCAG 2.2, Scrum Guide 2020, Compose Specification y la guía de uso seguro de GitHub Actions.
 
 | Área | Cursos |
 |---|---|
-| Desarrollo web | `html-css-esencial`, `javascript-esencial`, `typescript-esencial`, `accesibilidad-web`, `react-esencial`, `nextjs-app-router` |
-| Backend, datos y seguridad | `sql-esencial`, `sql-intermedio`, `python-esencial`, `apis-rest-http`, `seguridad-web-owasp` |
-| DevOps e IA | `git-en-un-dia`, `linux-terminal`, `docker-y-ci-cd`, `ia-generativa` |
+| Desarrollo web y calidad | `html-css-esencial`, `javascript-esencial`, `typescript-esencial`, `accesibilidad-web`, `react-esencial`, `nextjs-app-router`, `testing-automatizado` |
+| Backend, datos y seguridad | `sql-esencial`, `sql-intermedio`, `postgresql-avanzado`, `python-esencial`, `pandas-para-analisis`, `apis-rest-http`, `seguridad-web-owasp` |
+| DevOps | `git-en-un-dia`, `linux-terminal`, `docker-y-ci-cd`, `kubernetes-esencial` |
+| Inteligencia artificial (de los fundamentos a producción) | `machine-learning-esencial` → `deep-learning-y-transformers` → `ia-generativa` → `agentes-de-ia` → `ia-en-produccion` |
 | Negocios | `descubrimiento-de-clientes`, `objeciones-de-precio`, `negociacion-b2b`, `finanzas-para-emprendedores`, `scrum-esencial`, `excel-para-analisis`, `metricas-de-marketing` |
 
 | Especialización (`specializations.yaml`) | Rutas (`paths.yaml`) |
@@ -54,6 +57,9 @@ Todo el contenido vive en `content/` y se publica con `pnpm content:import`, pas
 | Emprendimiento y gestión | `emprendedor-en-accion` · `ventas-consultivas` |
 | Ingeniería de software moderna | `frontend-moderno` · `devops-esencial` · `ia-para-desarrolladores` |
 | Crecimiento basado en datos | `analisis-de-negocio` · `ventas-consultivas` |
+| Inteligencia artificial de principio a fin | `fundamentos-de-ia` · `ia-para-desarrolladores` · `agentes-y-ia-en-produccion` |
+| Ciencia de datos | `datos-con-python` · `bases-de-datos-profesional` · `fundamentos-de-ia` |
+| Ingeniería de plataforma y calidad | `calidad-de-software` · `kubernetes-en-produccion` |
 
 Las claves (`key`) de cursos, rutas y especializaciones son estables: los certificados emitidos las referencian, así que no se renombran una vez publicadas.
 
@@ -180,11 +186,22 @@ Nunca se envían correos, IPs, cookies ni query strings. Sin las variables no se
 
 > `CODE_RUNNER=local-unsafe` es solo para desarrollo y CI: ejecuta el código del estudiante en un proceso local **sin aislamiento**. En producción la plataforma no arranca con ese valor.
 
+## Documentación
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): capas, flujos y diagramas.
+- [docs/TECHNICAL.md](docs/TECHNICAL.md): decisiones técnicas, modelo de datos y guía de escalabilidad.
+- [docs/USER_MANUAL.md](docs/USER_MANUAL.md): guía para estudiantes, editores y administradores, y solución de problemas.
+
 ## Calidad verificada
 
-- 99 pruebas unitarias y de integración, y 26 e2e (errores del navegador hacia MCLog; privacidad: exportar y borrar la cuenta; presupuestos de rendimiento: sin petición de sesión para visitantes anónimos y CSS cacheable; incluidas prácticas SQL y HTML/CSS, editores visuales de práctica, flujo editorial de revisión, autoría con arrastrar y menú `/`, e importación de PDF de punta a punta). En local, los e2e usan 3 workers contra `pnpm dev`.
+- Pruebas unitarias y de integración con Vitest, y 30 e2e con Playwright (certificados: 404 real para códigos inexistentes, verificación, imagen Open Graph y revocación; errores del navegador hacia MCLog; privacidad: exportar y borrar la cuenta; presupuestos de rendimiento: sin petición de sesión para visitantes anónimos y CSS cacheable; incluidas prácticas SQL y HTML/CSS, editores visuales de práctica, flujo editorial de revisión, autoría con arrastrar y menú `/`, e importación de PDF de punta a punta). En local, los e2e usan 3 workers contra `pnpm dev`.
 - Lighthouse en escritorio: rendimiento 99–100 (LCP 0,74–0,80 s, TBT < 50 ms), accesibilidad 100, buenas prácticas 100, SEO 100.
 - Lighthouse en móvil (simulado, medido en local, mediana de 3): rendimiento 73–82, SEO y accesibilidad 100. El resto es el costo base de React y Next (≈125 KB de JS de framework de un total de 150 KB) bajo la CPU 4× más lenta que simula Lighthouse. En un Chromium real, el primer pintado y el LCP llegan a ~0,3 s. Conviene confirmarlo con PageSpeed Insights y los datos de campo una vez desplegado.
 - Payload por página: HTML 17–26 KB gzip, CSS 11 KB gzip (un archivo cacheado para todo el sitio) y JS 150–156 KB gzip. La búsqueda usa índices GIN (texto completo y trigramas): con 20 000 documentos responde en ~54 ms (antes, ~3,1 s).
 - El pipeline de CI (`.github/workflows/ci.yml`) ejecuta lint, tipos, pruebas, build, e2e y Lighthouse CI.
+
+---
+
+Autor: **Ing. Heri Espinosa**
+
 # Next.js_onecourse_oneday

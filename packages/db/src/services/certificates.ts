@@ -622,6 +622,16 @@ export function createCertificates(db: Db) {
       });
     },
 
+    /**
+     * Comprobación ligera para el Proxy: ¿existe un certificado (vigente o revocado) con este código?
+     * Solo consulta la clave única, para decidir el estado HTTP (200 o 404) antes de que empiece el streaming.
+     */
+    async exists(rawCode: string): Promise<boolean> {
+      const code = normalizeCertificateCode(rawCode);
+      if (!code) return false;
+      return (await db.certificate.count({ where: { code } })) > 0;
+    },
+
     /** Revocación (fraude comprobado, error de emisión). La verificación pública lo mostrará. */
     async revoke(rawCode: string, reason: string) {
       const code = normalizeCertificateCode(rawCode);
