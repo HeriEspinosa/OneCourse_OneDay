@@ -1,0 +1,126 @@
+type: CODE
+shared:
+  language: javascript
+  entry: cartReducer
+  visibleTests:
+    - name: 'added en un carrito vacío → qty 1'
+      args:
+        - { items: [] }
+        - { type: added, product: { id: 1, name: Mate, price: 12 } }
+      expected: { items: [{ id: 1, name: Mate, price: 12, qty: 1 }] }
+    - name: 'added de un producto que ya está → suma 1'
+      args:
+        - { items: [{ id: 1, name: Mate, price: 12, qty: 2 }] }
+        - { type: added, product: { id: 1, name: Mate, price: 12 } }
+      expected: { items: [{ id: 1, name: Mate, price: 12, qty: 3 }] }
+    - name: 'quantityChanged a 0 → quita el producto'
+      args:
+        - { items: [{ id: 1, name: Mate, price: 12, qty: 2 }, { id: 2, name: Yerba, price: 8, qty: 1 }] }
+        - { type: quantityChanged, id: 1, qty: 0 }
+      expected: { items: [{ id: 2, name: Yerba, price: 8, qty: 1 }] }
+    - name: 'Acción desconocida → mismo estado'
+      args:
+        - { items: [{ id: 1, name: Mate, price: 12, qty: 1 }] }
+        - { type: checkout }
+      expected: { items: [{ id: 1, name: Mate, price: 12, qty: 1 }] }
+  hidden:
+    count: 16
+    args:
+      - type: object
+        fields:
+          items:
+            type: array
+            minLength: 0
+            maxLength: 3
+            of:
+              type: object
+              fields:
+                id: { type: index, offset: 1 }
+                name: { type: pick, values: [Mate, Yerba, Té] }
+                price: { type: pick, values: [5, 8, 12] }
+                qty: { type: pick, values: [1, 2, 3] }
+      - type: pick
+        values:
+          - { type: added, product: { id: 1, name: Mate, price: 12 } }
+          - { type: added, product: { id: 4, name: Cacao, price: 15 } }
+          - { type: removed, id: 2 }
+          - { type: removed, id: 9 }
+          - { type: quantityChanged, id: 1, qty: 5 }
+          - { type: quantityChanged, id: 2, qty: 0 }
+          - { type: quantityChanged, id: 3, qty: -1 }
+          - { type: quantityChanged, id: 7, qty: 4 }
+          - { type: cleared }
+          - { type: checkout }
+    edgeCases:
+      - args: [{ items: [] }, { type: removed, id: 1 }]
+      - args: [{ items: [] }, { type: cleared }]
+      - args: [{ items: [{ id: 1, name: Mate, price: 12, qty: 1 }] }, { type: quantityChanged, id: 1, qty: 1 }]
+    reference: |
+      function cartReducer(state, action) {
+        switch (action.type) {
+          case 'added': {
+            const exists = state.items.some((it) => it.id === action.product.id);
+            if (exists) {
+              return {
+                ...state,
+                items: state.items.map((it) => (it.id === action.product.id ? { ...it, qty: it.qty + 1 } : it)),
+              };
+            }
+            return { ...state, items: [...state.items, { ...action.product, qty: 1 }] };
+          }
+          case 'removed':
+            return { ...state, items: state.items.filter((it) => it.id !== action.id) };
+          case 'quantityChanged':
+            if (action.qty <= 0) return { ...state, items: state.items.filter((it) => it.id !== action.id) };
+            return { ...state, items: state.items.map((it) => (it.id === action.id ? { ...it, qty: action.qty } : it)) };
+          case 'cleared':
+            return { ...state, items: [] };
+          default:
+            return state;
+        }
+      }
+content:
+  es:
+    title: El reducer del carrito
+    instructions: |
+      Escribe `cartReducer(state, action)`. El estado es `{ items }`, donde cada item es `{ id, name, price, qty }`. Devuelve el **estado siguiente** sin mutar `state` ni sus items:
+
+      | Acción | Resultado |
+      |---|---|
+      | `{ type: 'added', product: { id, name, price } }` | Si el producto ya está, suma 1 a su `qty`; si no, lo añade **al final** con `qty: 1` |
+      | `{ type: 'removed', id }` | Quita el item con ese `id` (si no existe, la lista queda igual) |
+      | `{ type: 'quantityChanged', id, qty }` | Si `qty <= 0`, quita el item; si no, fija su `qty` |
+      | `{ type: 'cleared' }` | `items` vacío |
+      | Cualquier otra | Devuelve `state` tal cual |
+
+      Mantén el orden de los items. Usa `map`, `filter` y el operador de propagación (`...`).
+    starter: |
+      function cartReducer(state, action) {
+        switch (action.type) {
+          // case 'added': ...
+          default:
+            return state;
+        }
+      }
+  en:
+    title: The cart reducer
+    instructions: |
+      Write `cartReducer(state, action)`. The state is `{ items }`, where each item is `{ id, name, price, qty }`. Return the **next state** without mutating `state` or its items:
+
+      | Action | Result |
+      |---|---|
+      | `{ type: 'added', product: { id, name, price } }` | If the product is already there, add 1 to its `qty`; otherwise append it **at the end** with `qty: 1` |
+      | `{ type: 'removed', id }` | Remove the item with that `id` (if it does not exist, the list stays the same) |
+      | `{ type: 'quantityChanged', id, qty }` | If `qty <= 0`, remove the item; otherwise set its `qty` |
+      | `{ type: 'cleared' }` | Empty `items` |
+      | Anything else | Return `state` as is |
+
+      Keep the items in order. Use `map`, `filter` and the spread operator (`...`).
+    starter: |
+      function cartReducer(state, action) {
+        switch (action.type) {
+          // case 'added': ...
+          default:
+            return state;
+        }
+      }

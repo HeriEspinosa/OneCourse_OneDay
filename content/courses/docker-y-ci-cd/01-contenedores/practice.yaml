@@ -1,0 +1,118 @@
+type: QUIZ
+settings:
+  minTimeSec: 30
+content:
+  es:
+    title: Revisa el Dockerfile
+    intro: Un compañero te pide revisión de la imagen de una API en Node.js.
+    itemsPerAttempt: 5
+    items:
+      - id: image-vs-container
+        kind: truefalse
+        prompt: De una misma imagen se pueden ejecutar varios contenedores a la vez.
+        answer: true
+        explanation: La imagen es la plantilla de solo lectura; cada contenedor añade su propia capa escribible.
+      - id: layer-order
+        kind: order
+        prompt: Ordena las instrucciones para aprovechar al máximo la caché de capas.
+        steps:
+          - FROM node:24-alpine AS build
+          - COPY package.json pnpm-lock.yaml ./
+          - RUN pnpm install --frozen-lockfile
+          - COPY . .
+          - RUN pnpm build
+        explanation: Si solo cambia el código, Docker reutiliza la capa de dependencias y el build es mucho más rápido.
+      - id: secret
+        kind: single
+        prompt: 'El Dockerfile tiene `COPY .env .` y la siguiente línea `RUN rm .env`. ¿Qué dices en la revisión?'
+        options:
+          - { text: 'El secreto sigue en la capa del COPY: hay que quitarlo, reconstruir y rotar la credencial', correct: true }
+          - { text: 'Está bien, porque el rm lo elimina' }
+          - { text: 'Basta con hacer la imagen privada' }
+          - { text: 'Basta con usar `ADD` en vez de `COPY`' }
+        explanation: Las capas son inmutables; cualquiera con la imagen puede extraer la capa que contiene el .env.
+      - id: root
+        kind: single
+        prompt: '¿Qué instrucción evita que el proceso corra como root dentro del contenedor?'
+        options:
+          - { text: '`USER node`', correct: true }
+          - { text: '`EXPOSE 3000`' }
+          - { text: '`WORKDIR /app`' }
+          - { text: '`ENV NODE_ENV=production`' }
+        explanation: USER cambia el usuario con el que se ejecutan las instrucciones siguientes y el proceso final.
+      - id: multistage
+        kind: multiple
+        prompt: ¿Qué ventajas aporta un build multietapa?
+        options:
+          - { text: 'Una imagen final más pequeña', correct: true }
+          - { text: 'Menos superficie de ataque (sin compiladores ni dependencias de desarrollo)', correct: true }
+          - { text: 'Cifra automáticamente los secretos' }
+          - { text: 'Hace innecesario el `.dockerignore`' }
+        explanation: Solo se copia a la etapa final lo necesario para ejecutar.
+      - id: latest
+        kind: truefalse
+        prompt: Usar `FROM node:latest` es buena práctica porque siempre tendrás la última versión con parches.
+        answer: false
+        explanation: latest hace los builds irreproducibles y puede romper la app sin cambios en tu código; fija la versión y actualízala a propósito.
+      - id: ignore
+        kind: fill
+        prompt: 'El archivo que excluye `node_modules`, `.git` y `.env` del contexto de build se llama `_____________`.'
+        accept: [.dockerignore, dockerignore]
+        explanation: Reduce el tamaño del contexto y evita copiar secretos por accidente.
+  en:
+    title: Review the Dockerfile
+    intro: A teammate asks you to review the image of a Node.js API.
+    itemsPerAttempt: 5
+    items:
+      - id: image-vs-container
+        kind: truefalse
+        prompt: Several containers can run at the same time from the same image.
+        answer: true
+        explanation: The image is the read-only template; each container adds its own writable layer.
+      - id: layer-order
+        kind: order
+        prompt: Order the instructions to make the most of the layer cache.
+        steps:
+          - FROM node:24-alpine AS build
+          - COPY package.json pnpm-lock.yaml ./
+          - RUN pnpm install --frozen-lockfile
+          - COPY . .
+          - RUN pnpm build
+        explanation: If only the code changes, Docker reuses the dependency layer and the build is much faster.
+      - id: secret
+        kind: single
+        prompt: 'The Dockerfile has `COPY .env .` and on the next line `RUN rm .env`. What do you say in the review?'
+        options:
+          - { text: 'The secret is still in the COPY layer: remove it, rebuild and rotate the credential', correct: true }
+          - { text: 'It is fine, because rm deletes it' }
+          - { text: 'Making the image private is enough' }
+          - { text: 'Using `ADD` instead of `COPY` is enough' }
+        explanation: Layers are immutable; anyone with the image can extract the layer containing the .env.
+      - id: root
+        kind: single
+        prompt: 'Which instruction keeps the process from running as root inside the container?'
+        options:
+          - { text: '`USER node`', correct: true }
+          - { text: '`EXPOSE 3000`' }
+          - { text: '`WORKDIR /app`' }
+          - { text: '`ENV NODE_ENV=production`' }
+        explanation: USER changes the user that runs the following instructions and the final process.
+      - id: multistage
+        kind: multiple
+        prompt: What advantages does a multi-stage build bring?
+        options:
+          - { text: 'A smaller final image', correct: true }
+          - { text: 'Less attack surface (no compilers or development dependencies)', correct: true }
+          - { text: 'It encrypts secrets automatically' }
+          - { text: 'It makes `.dockerignore` unnecessary' }
+        explanation: Only what is needed to run is copied into the final stage.
+      - id: latest
+        kind: truefalse
+        prompt: Using `FROM node:latest` is good practice because you always get the latest patched version.
+        answer: false
+        explanation: latest makes builds irreproducible and can break the app without any change in your code; pin the version and upgrade on purpose.
+      - id: ignore
+        kind: fill
+        prompt: 'The file that excludes `node_modules`, `.git` and `.env` from the build context is called `_____________`.'
+        accept: [.dockerignore, dockerignore]
+        explanation: It shrinks the context and prevents copying secrets by accident.

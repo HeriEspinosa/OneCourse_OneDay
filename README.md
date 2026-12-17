@@ -34,6 +34,29 @@ Un certificado ONE se gana con **evidencia**: solo cuentan intentos calificados 
 - Verificación pública en `/es/certificados/<código>` (`/en/certificates/<código>`), con JSON-LD `EducationalOccupationalCredential`, impresión a PDF y botón «Añadir a LinkedIn». Las páginas no se indexan (llevan el nombre de una persona).
 - Revocar (fraude comprobado o error de emisión): `pnpm cert:revoke <código> <motivo>`. La verificación lo muestra como revocado.
 
+## Catálogo
+
+Todo el contenido vive en `content/` y se publica con `pnpm content:import`, pasando el ONE Check (22 cursos en español e inglés, 3 conceptos y entre 100 y 145 minutos cada uno). Los datos que cambian con el tiempo (Next.js 16, React 19.2, OWASP Top 10:2025, OWASP Top 10 para LLM 2025, NIST SP 800-63B-4, WCAG 2.2, Scrum Guide 2020, Compose Specification, guía de uso seguro de GitHub Actions) se contrastaron con la fuente oficial en diciembre de 2026.
+
+| Área | Cursos |
+|---|---|
+| Desarrollo web | `html-css-esencial`, `javascript-esencial`, `typescript-esencial`, `accesibilidad-web`, `react-esencial`, `nextjs-app-router` |
+| Backend, datos y seguridad | `sql-esencial`, `sql-intermedio`, `python-esencial`, `apis-rest-http`, `seguridad-web-owasp` |
+| DevOps e IA | `git-en-un-dia`, `linux-terminal`, `docker-y-ci-cd`, `ia-generativa` |
+| Negocios | `descubrimiento-de-clientes`, `objeciones-de-precio`, `negociacion-b2b`, `finanzas-para-emprendedores`, `scrum-esencial`, `excel-para-analisis`, `metricas-de-marketing` |
+
+| Especialización (`specializations.yaml`) | Rutas (`paths.yaml`) |
+|---|---|
+| Fundamentos de desarrollo de software | `desarrollador-web-junior` · `backend-y-apis` |
+| Desarrollo web full stack | `desarrollador-web-junior` · `frontend-profesional` · `backend-y-apis` |
+| Análisis de datos | `analista-de-datos-junior` · `analisis-de-datos-intermedio` |
+| Ventas de alto valor | `ventas-consultivas` · `negociacion-rentable` |
+| Emprendimiento y gestión | `emprendedor-en-accion` · `ventas-consultivas` |
+| Ingeniería de software moderna | `frontend-moderno` · `devops-esencial` · `ia-para-desarrolladores` |
+| Crecimiento basado en datos | `analisis-de-negocio` · `ventas-consultivas` |
+
+Las claves (`key`) de cursos, rutas y especializaciones son estables: los certificados emitidos las referencian, así que no se renombran una vez publicadas.
+
 ## Arquitectura
 
 ```
@@ -45,7 +68,7 @@ packages/db       Prisma 7 + PostgreSQL: borrador ↔ modelo publicado, publicac
 packages/contracts Esquemas Zod compartidos por la API (OpenAPI) y el MCP
 packages/ui       Tokens de diseño (amanecer O·N·E), logo
 tools/cli         Contenido como código: importar, publicar, roles, API keys
-content/          5 cursos semilla (HTML/CSS, JavaScript, Git, SQL, ventas), bilingües
+content/          Catálogo como código: 22 cursos bilingües, 12 rutas y 7 especializaciones (ver «Catálogo»)
 ```
 
 **Principio de seguridad:** el navegador nunca recibe respuestas. Lo secreto (respuestas, tests ocultos, grafos de simulación) vive solo en `PracticeDraft` y `PracticeKey`, y lo lee únicamente el calificador. Hay pruebas automáticas que lo verifican en el HTML, la API, el MCP y el modelo publicado.
@@ -59,7 +82,7 @@ pnpm install
 cp .env.example .env            # genera BETTER_AUTH_SECRET y REVALIDATE_SECRET
 pnpm db:up                      # Postgres :5440, Redis + REST de Upstash :8079, Mailpit :8026
 pnpm db:deploy                  # migraciones
-pnpm content:import             # importa los cursos semilla y los publica pasando el ONE Check
+pnpm content:import             # importa el catálogo y lo publica pasando el ONE Check
 pnpm dev                        # http://localhost:3000
 ```
 

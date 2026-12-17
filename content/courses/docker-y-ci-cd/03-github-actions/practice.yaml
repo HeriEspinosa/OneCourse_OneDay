@@ -1,0 +1,172 @@
+type: SIMULATION
+content:
+  es:
+    title: Endurece el pipeline
+    intro: 'Te encargan el pipeline de un proyecto de código abierto de una fintech: recibe PRs de desconocidos y despliega a producción desde `main`.'
+    competencies:
+      - { id: seguridad, label: Seguridad de la cadena de suministro }
+      - { id: entrega, label: Entrega continua }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'El workflow usa `uses: acme/setup-cloud@v3`, una acción de terceros. ¿Cómo la referencias?'
+        choices:
+          - text: 'Fijarla por el SHA completo del commit, con un comentario `# v3.2.1`, y activar Dependabot para github-actions.'
+            next: permisos
+            effects: { seguridad: 2 }
+            feedback: El SHA es inmutable y Dependabot te avisa de las versiones nuevas.
+          - text: 'Dejar `@v3`: es la versión estable.'
+            next: incidente
+            effects: { seguridad: -1 }
+          - text: 'Usar `@main` para tener siempre lo último.'
+            next: final_cadena
+            effects: { seguridad: -2 }
+      incidente:
+        text: 'Un mes después se descubre que la etiqueta `v3` de esa acción fue repuntada a un commit que envía variables de entorno a un servidor externo. Tu pipeline la ejecutó dos veces.'
+        choices:
+          - text: 'Rotar de inmediato todos los secretos expuestos, revisar los logs, fijar la acción por un SHA verificado y activar Dependabot.'
+            next: permisos
+            effects: { seguridad: 1 }
+            feedback: Respuesta correcta a un incidente de cadena de suministro; tarde, pero completa.
+          - text: 'Cambiar a `@v3.0.1` y seguir.'
+            next: final_cadena
+            effects: { seguridad: -2 }
+      permisos:
+        text: 'El workflow no declara `permissions`. Un job publica un release y necesita escribir en el repositorio; el resto solo lee.'
+        choices:
+          - text: 'Declarar `permissions: contents: read` en el workflow y `contents: write` solo en el job de release.'
+            next: forks
+            effects: { seguridad: 2 }
+          - text: 'Poner `permissions: write-all` para que nada falle.'
+            next: final_token
+            effects: { seguridad: -2 }
+          - text: 'No declarar nada: la configuración por defecto bastará.'
+            next: final_token
+            effects: { seguridad: -1 }
+      forks:
+        text: 'Los PRs de forks deben pasar las pruebas. Alguien propone `on: pull_request_target` con checkout del código del PR para que las pruebas de integración tengan acceso a los secretos.'
+        choices:
+          - text: 'Usar `pull_request` para pruebas (sin secretos en forks) y desplegar solo en push a `main` con el environment `production`, revisores obligatorios y OIDC.'
+            next: final_ideal
+            effects: { seguridad: 2, entrega: 2 }
+          - text: 'Aceptar `pull_request_target` con checkout del PR.'
+            next: final_pwn
+            effects: { seguridad: -2 }
+          - text: 'Desactivar la CI para PRs de forks.'
+            next: final_lento
+            effects: { entrega: -2 }
+      final_ideal:
+        text: Fin del diseño.
+        ending:
+          title: Pipeline robusto
+          text: 'Acciones fijadas e inmutables, token con mínimo privilegio, código externo sin acceso a secretos y despliegue con aprobación y credenciales de corta duración. Así trabajan los equipos que cuidan su cadena de suministro.'
+          score: 1
+      final_lento:
+        text: Fin del diseño.
+        ending:
+          title: Seguro, pero sin integración continua
+          text: 'Sin CI para contribuciones externas, los errores llegan a la revisión humana o a main. pull_request ejecuta las pruebas de los forks sin exponer secretos.'
+          score: 0.5
+      final_token:
+        text: Fin del diseño.
+        ending:
+          title: Token con demasiado poder
+          text: 'Cualquier paso comprometido puede escribir en el repositorio, crear releases o modificar código. Declara permisos mínimos y amplíalos solo por job.'
+          score: 0.3
+      final_pwn:
+        text: Fin del diseño.
+        ending:
+          title: Pwn request
+          text: 'Un fork modificó el script de pruebas y exfiltró los secretos de producción. pull_request_target con checkout del código del PR ejecuta código ajeno con tus credenciales.'
+          score: 0.1
+      final_cadena:
+        text: Fin del diseño.
+        ending:
+          title: Cadena de suministro comprometida
+          text: 'Una referencia mutable (rama o etiqueta) permitió ejecutar código malicioso en tu pipeline. Solo un SHA completo garantiza que ejecutas lo que revisaste.'
+          score: 0.1
+  en:
+    title: Harden the pipeline
+    intro: 'You are in charge of the pipeline of a fintech''s open source project: it receives PRs from strangers and deploys to production from `main`.'
+    competencies:
+      - { id: seguridad, label: Supply chain security }
+      - { id: entrega, label: Continuous delivery }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'The workflow uses `uses: acme/setup-cloud@v3`, a third-party action. How do you reference it?'
+        choices:
+          - text: 'Pin it by the full commit SHA, with a `# v3.2.1` comment, and enable Dependabot for github-actions.'
+            next: permisos
+            effects: { seguridad: 2 }
+            feedback: A SHA is immutable and Dependabot tells you about new versions.
+          - text: 'Keep `@v3`: it is the stable version.'
+            next: incidente
+            effects: { seguridad: -1 }
+          - text: 'Use `@main` to always get the latest.'
+            next: final_cadena
+            effects: { seguridad: -2 }
+      incidente:
+        text: 'A month later it turns out that the action''s `v3` tag was repointed to a commit that sends environment variables to an external server. Your pipeline ran it twice.'
+        choices:
+          - text: 'Immediately rotate every exposed secret, review the logs, pin the action to a verified SHA and enable Dependabot.'
+            next: permisos
+            effects: { seguridad: 1 }
+            feedback: The right response to a supply chain incident; late, but complete.
+          - text: 'Switch to `@v3.0.1` and move on.'
+            next: final_cadena
+            effects: { seguridad: -2 }
+      permisos:
+        text: 'The workflow declares no `permissions`. One job publishes a release and needs to write to the repository; the rest only read.'
+        choices:
+          - text: 'Declare `permissions: contents: read` on the workflow and `contents: write` only on the release job.'
+            next: forks
+            effects: { seguridad: 2 }
+          - text: 'Set `permissions: write-all` so nothing fails.'
+            next: final_token
+            effects: { seguridad: -2 }
+          - text: 'Declare nothing: the default configuration will do.'
+            next: final_token
+            effects: { seguridad: -1 }
+      forks:
+        text: 'PRs from forks must pass the tests. Someone proposes `on: pull_request_target` with a checkout of the PR code so integration tests can access the secrets.'
+        choices:
+          - text: 'Use `pull_request` for tests (no secrets on forks) and deploy only on push to `main` with the `production` environment, required reviewers and OIDC.'
+            next: final_ideal
+            effects: { seguridad: 2, entrega: 2 }
+          - text: 'Accept `pull_request_target` with a checkout of the PR.'
+            next: final_pwn
+            effects: { seguridad: -2 }
+          - text: 'Disable CI for PRs from forks.'
+            next: final_lento
+            effects: { entrega: -2 }
+      final_ideal:
+        text: End of the design.
+        ending:
+          title: A robust pipeline
+          text: 'Pinned, immutable actions, a least-privilege token, external code without access to secrets and deployment with approval and short-lived credentials. That is how teams that care for their supply chain work.'
+          score: 1
+      final_lento:
+        text: End of the design.
+        ending:
+          title: Secure, but without continuous integration
+          text: 'Without CI for external contributions, bugs reach human review or main. pull_request runs fork tests without exposing secrets.'
+          score: 0.5
+      final_token:
+        text: End of the design.
+        ending:
+          title: A token with too much power
+          text: 'Any compromised step can write to the repository, create releases or modify code. Declare minimal permissions and widen them only per job.'
+          score: 0.3
+      final_pwn:
+        text: End of the design.
+        ending:
+          title: Pwn request
+          text: 'A fork modified the test script and exfiltrated the production secrets. pull_request_target with a checkout of the PR code runs someone else''s code with your credentials.'
+          score: 0.1
+      final_cadena:
+        text: End of the design.
+        ending:
+          title: Compromised supply chain
+          text: 'A mutable reference (branch or tag) let malicious code run in your pipeline. Only a full SHA guarantees you run what you reviewed.'
+          score: 0.1

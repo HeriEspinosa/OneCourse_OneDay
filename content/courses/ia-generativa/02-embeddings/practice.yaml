@@ -1,0 +1,112 @@
+type: CODE
+shared:
+  language: python
+  entry: top_k
+  visibleTests:
+    - name: El documento con la misma dirección va primero
+      args:
+        - [1, 0, 1]
+        - - { id: 1, vector: [0, 1, 0] }
+          - { id: 2, vector: [2, 0, 2] }
+          - { id: 3, vector: [1, 1, 0] }
+        - 2
+      expected: [2, 3]
+    - name: Empate de similitud, gana el id menor
+      args:
+        - [1, 2, 0]
+        - - { id: 7, vector: [2, 4, 0] }
+          - { id: 4, vector: [1, 2, 0] }
+          - { id: 5, vector: [0, 0, 3] }
+        - 3
+      expected: [4, 7, 5]
+    - name: Un vector de ceros tiene similitud 0
+      args:
+        - [0, 1, 0]
+        - - { id: 1, vector: [0, 0, 0] }
+          - { id: 2, vector: [0, -1, 0] }
+        - 2
+      expected: [1, 2]
+  hidden:
+    count: 14
+    args:
+      - type: array
+        minLength: 3
+        maxLength: 3
+        of: { type: pick, values: [-1, 0, 1, 2, 3] }
+      - type: array
+        minLength: 1
+        maxLength: 6
+        of:
+          type: object
+          fields:
+            id: { type: index, offset: 1 }
+            vector:
+              type: array
+              minLength: 3
+              maxLength: 3
+              of: { type: pick, values: [-2, -1, 0, 1, 2, 3] }
+      - type: pick
+        values: [1, 2, 3, 10]
+    edgeCases:
+      - args: [[0, 0, 0], [{ id: 2, vector: [1, 0, 0] }, { id: 1, vector: [0, 1, 0] }], 2]
+      - args: [[1, 1, 1], [], 3]
+    reference: |
+      def top_k(query, docs, k):
+          def norm(v):
+              return sum(x * x for x in v) ** 0.5
+
+          query_norm = norm(query)
+          scored = []
+          for doc in docs:
+              doc_norm = norm(doc["vector"])
+              if query_norm == 0 or doc_norm == 0:
+                  similarity = 0.0
+              else:
+                  dot = sum(a * b for a, b in zip(query, doc["vector"]))
+                  similarity = dot / (query_norm * doc_norm)
+              scored.append((round(similarity, 6), doc["id"]))
+          scored.sort(key=lambda item: (-item[0], item[1]))
+          return [doc_id for _, doc_id in scored[:k]]
+content:
+  es:
+    title: El buscador semántico
+    instructions: |
+      Escribe `top_k(query, docs, k)`:
+
+      - `query` es una lista de números (el embedding de la consulta).
+      - `docs` es una lista de diccionarios `{'id': int, 'vector': list}`, todos con la misma dimensión que `query`.
+      - Devuelve una **lista con los `id`** de los `k` documentos más similares por **similitud de coseno**, de mayor a menor.
+
+      Reglas:
+
+      1. Si `query` o el vector de un documento es todo ceros, su similitud es `0`.
+      2. Redondea cada similitud a **6 decimales** con `round(sim, 6)` antes de ordenar.
+      3. Empates: primero el `id` **menor**.
+      4. Si `k` es mayor que el número de documentos, devuelve todos.
+    starter: |
+      def top_k(query, docs, k):
+          # 1. Calcula la similitud de coseno de cada documento con la consulta
+          # 2. Ordena por similitud descendente y, en empate, por id ascendente
+          # 3. Devuelve los ids de los k primeros
+          pass
+  en:
+    title: The semantic search engine
+    instructions: |
+      Write `top_k(query, docs, k)`:
+
+      - `query` is a list of numbers (the query's embedding).
+      - `docs` is a list of dictionaries `{'id': int, 'vector': list}`, all with the same dimension as `query`.
+      - Return a **list of the `id`s** of the `k` most similar documents by **cosine similarity**, from highest to lowest.
+
+      Rules:
+
+      1. If `query` or a document's vector is all zeros, its similarity is `0`.
+      2. Round each similarity to **6 decimals** with `round(sim, 6)` before sorting.
+      3. Ties: the **lower** `id` first.
+      4. If `k` is larger than the number of documents, return them all.
+    starter: |
+      def top_k(query, docs, k):
+          # 1. Compute each document's cosine similarity with the query
+          # 2. Sort by similarity descending and, on ties, by id ascending
+          # 3. Return the ids of the first k
+          pass

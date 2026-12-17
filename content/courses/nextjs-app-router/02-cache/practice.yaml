@@ -1,0 +1,124 @@
+type: QUIZ
+settings:
+  minTimeSec: 30
+content:
+  es:
+    title: Cachea con intención
+    intro: Tu tienda usa Next.js 16 con Cache Components activado.
+    itemsPerAttempt: 5
+    items:
+      - id: default-off
+        kind: truefalse
+        prompt: Con Cache Components activado, una consulta a la base de datos dentro de un Server Component se cachea automáticamente.
+        answer: false
+        explanation: En este modelo nada se cachea sin `'use cache'`; el acceso a datos es dinámico por defecto.
+      - id: own-change
+        kind: single
+        prompt: Un usuario edita el nombre de su tienda con una Server Action y vuelve a la página. Debe ver el cambio ya. ¿Qué usas?
+        options:
+          - { text: '`updateTag(''store'')`', correct: true }
+          - { text: '`revalidateTag(''store'', ''max'')`' }
+          - { text: '`cacheLife(''max'')`' }
+          - { text: 'Esperar a que expire la caché' }
+        explanation: updateTag expira al instante para leer tus propias escrituras; revalidateTag serviría primero el valor viejo.
+      - id: catalog
+        kind: single
+        prompt: Un webhook del ERP avisa (en un Route Handler) que cambiaron precios del catálogo. Unos segundos de datos viejos son aceptables. ¿Qué usas?
+        options:
+          - { text: '`revalidateTag(''products'', ''max'')`', correct: true }
+          - { text: '`updateTag(''products'')`' }
+          - { text: 'Desactivar la caché de toda la app' }
+          - { text: 'Reiniciar el servidor' }
+        explanation: updateTag solo funciona en Server Actions; revalidateTag con stale-while-revalidate es ideal aquí.
+      - id: cache-key
+        kind: truefalse
+        prompt: '`getProducts(''mate'')` y `getProducts(''yerba'')`, ambas con `''use cache''`, comparten la misma entrada de caché.'
+        answer: false
+        explanation: Los argumentos serializados forman parte de la clave; cada categoría tiene su propia entrada.
+      - id: cookies
+        kind: single
+        prompt: 'Una función cacheada necesita el idioma que guarda una cookie. ¿Cuál es el patrón recomendado?'
+        options:
+          - { text: 'Leer la cookie fuera y pasar el idioma como argumento', correct: true }
+          - { text: 'Llamar a `cookies()` dentro del ámbito `''use cache''`' }
+          - { text: 'Guardar el idioma en una variable global' }
+          - { text: 'Cachear con `cacheLife(''max'')` para todos' }
+        explanation: Los datos de la petición se leen fuera de la caché y entran como argumento, así forman parte de la clave.
+      - id: suspense
+        kind: single
+        prompt: Un componente lee `cookies()` para mostrar las preferencias del usuario. ¿Qué hace falta para no bloquear la página?
+        options:
+          - { text: 'Envolverlo en `<Suspense>` con un fallback', correct: true }
+          - { text: 'Marcar toda la página con `''use client''`' }
+          - { text: 'Añadir `cacheTag` al componente' }
+          - { text: 'Nada; Next.js lo resuelve solo' }
+        explanation: El fallback se incluye en el HTML prerenderizado y la parte dinámica llega en streaming.
+      - id: profiles
+        kind: multiple
+        prompt: ¿Cuáles son perfiles incluidos de `cacheLife`?
+        options:
+          - { text: '`hours`', correct: true }
+          - { text: '`days`', correct: true }
+          - { text: '`max`', correct: true }
+          - { text: '`forever`' }
+        explanation: 'Perfiles incluidos: default, seconds, minutes, hours, days, weeks y max.'
+  en:
+    title: Cache on purpose
+    intro: Your store runs Next.js 16 with Cache Components enabled.
+    itemsPerAttempt: 5
+    items:
+      - id: default-off
+        kind: truefalse
+        prompt: With Cache Components enabled, a database query inside a Server Component is cached automatically.
+        answer: false
+        explanation: In this model nothing is cached without `'use cache'`; data access is dynamic by default.
+      - id: own-change
+        kind: single
+        prompt: A user edits their store name with a Server Action and returns to the page. They must see the change right away. What do you use?
+        options:
+          - { text: '`updateTag(''store'')`', correct: true }
+          - { text: '`revalidateTag(''store'', ''max'')`' }
+          - { text: '`cacheLife(''max'')`' }
+          - { text: 'Wait for the cache to expire' }
+        explanation: updateTag expires instantly for read-your-own-writes; revalidateTag would serve the old value first.
+      - id: catalog
+        kind: single
+        prompt: An ERP webhook (in a Route Handler) reports that catalog prices changed. A few seconds of stale data are acceptable. What do you use?
+        options:
+          - { text: '`revalidateTag(''products'', ''max'')`', correct: true }
+          - { text: '`updateTag(''products'')`' }
+          - { text: 'Disable caching for the whole app' }
+          - { text: 'Restart the server' }
+        explanation: updateTag only works in Server Actions; revalidateTag with stale-while-revalidate fits here.
+      - id: cache-key
+        kind: truefalse
+        prompt: '`getProducts(''mate'')` and `getProducts(''tea'')`, both with `''use cache''`, share the same cache entry.'
+        answer: false
+        explanation: Serialized arguments are part of the key; each category gets its own entry.
+      - id: cookies
+        kind: single
+        prompt: 'A cached function needs the language stored in a cookie. What is the recommended pattern?'
+        options:
+          - { text: 'Read the cookie outside and pass the language as an argument', correct: true }
+          - { text: 'Call `cookies()` inside the `''use cache''` scope' }
+          - { text: 'Store the language in a global variable' }
+          - { text: 'Cache with `cacheLife(''max'')` for everyone' }
+        explanation: Request data is read outside the cache and passed in as an argument, so it becomes part of the key.
+      - id: suspense
+        kind: single
+        prompt: A component reads `cookies()` to show the user's preferences. What is needed so it does not block the page?
+        options:
+          - { text: 'Wrap it in `<Suspense>` with a fallback', correct: true }
+          - { text: 'Mark the whole page with `''use client''`' }
+          - { text: 'Add `cacheTag` to the component' }
+          - { text: 'Nothing; Next.js handles it' }
+        explanation: The fallback ships in the prerendered HTML and the dynamic part streams in.
+      - id: profiles
+        kind: multiple
+        prompt: Which are built-in `cacheLife` profiles?
+        options:
+          - { text: '`hours`', correct: true }
+          - { text: '`days`', correct: true }
+          - { text: '`max`', correct: true }
+          - { text: '`forever`' }
+        explanation: 'Built-in profiles: default, seconds, minutes, hours, days, weeks and max.'

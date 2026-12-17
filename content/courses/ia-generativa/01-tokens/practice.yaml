@@ -1,0 +1,128 @@
+type: QUIZ
+settings:
+  minTimeSec: 40
+content:
+  es:
+    title: Presupuesta la funcionalidad
+    intro: Los precios de estos ejercicios son hipotéticos y cambian en cada intento.
+    itemsPerAttempt: 5
+    items:
+      - id: cost-request
+        kind: numeric
+        prompt: 'Una petición usa **{entrada}** tokens de entrada y **{salida}** de salida. El modelo cobra **{pe} USD** por millón de tokens de entrada y **{ps} USD** por millón de salida. ¿Cuánto cuesta la petición? (4 decimales)'
+        vars:
+          entrada: { min: 500, max: 8000, step: 500 }
+          salida: { min: 100, max: 2000, step: 100 }
+          pe: { min: 1, max: 5 }
+          ps: { min: 5, max: 25, step: 5 }
+        answer: round((entrada * pe + salida * ps) / 1000000, 4)
+        tolerance: 0.0001
+        unit: USD
+        explanation: 'Coste = (entrada × precio de entrada + salida × precio de salida) ÷ 1 000 000.'
+      - id: cost-month
+        kind: numeric
+        prompt: 'Cada petición cuesta **{centimos}** centavos de dólar y recibes **{diarias}** peticiones al día. ¿Cuánto gastas en un mes de 30 días? (USD, 2 decimales)'
+        vars:
+          centimos: { min: 0.2, max: 3, step: 0.1 }
+          diarias: { min: 1000, max: 50000, step: 1000 }
+        answer: round(centimos / 100 * diarias * 30, 2)
+        tolerance: 0.5
+        unit: USD
+        explanation: 'Mensual = coste unitario × peticiones diarias × 30.'
+      - id: budget
+        kind: numeric
+        prompt: 'La ventana de contexto es de **{ventana}** tokens. Las instrucciones ocupan **{sistema}**, el historial **{historial}** y los documentos recuperados **{docs}**. ¿Cuántos tokens quedan como máximo para la respuesta?'
+        vars:
+          ventana: { min: 128000, max: 200000, step: 8000 }
+          sistema: { min: 1000, max: 4000, step: 500 }
+          historial: { min: 5000, max: 40000, step: 1000 }
+          docs: { min: 10000, max: 60000, step: 2000 }
+        answer: ventana - sistema - historial - docs
+        tolerance: 0
+        unit: tokens
+        explanation: La ventana incluye entrada y salida; lo que no ocupa la entrada es el máximo para la respuesta.
+      - id: stateless
+        kind: truefalse
+        prompt: Las APIs de LLM recuerdan la conversación entre peticiones, así que no hace falta reenviar el historial.
+        answer: false
+        explanation: Son sin estado; el historial se reenvía en cada turno y cuenta como tokens de entrada.
+      - id: levers
+        kind: multiple
+        prompt: '¿Qué medidas reducen el coste sin cambiar de proveedor?'
+        options:
+          - { text: 'Limitar la respuesta con `max_tokens`', correct: true }
+          - { text: 'Enviar solo los fragmentos relevantes en lugar del manual completo', correct: true }
+          - { text: 'Aprovechar la caché de prompts para el prefijo repetido', correct: true }
+          - { text: 'Subir la temperatura' }
+        explanation: La temperatura cambia la variedad de la respuesta, no su coste.
+      - id: extraction
+        kind: single
+        prompt: 'Extraes el importe y la fecha de miles de facturas para guardarlos en la base de datos. ¿Qué configuración eliges?'
+        options:
+          - { text: 'Temperatura baja y salida estructurada con JSON Schema, validada en tu código', correct: true }
+          - { text: 'Temperatura alta para que sea creativo' }
+          - { text: 'Texto libre y una expresión regular sobre la respuesta' }
+          - { text: 'Confiar en la respuesta sin validar' }
+        explanation: La salida estructurada y la validación hacen la integración fiable; la baja temperatura reduce la variación.
+  en:
+    title: Budget the feature
+    intro: Prices in these exercises are hypothetical and change on each attempt.
+    itemsPerAttempt: 5
+    items:
+      - id: cost-request
+        kind: numeric
+        prompt: 'A request uses **{entrada}** input tokens and **{salida}** output tokens. The model charges **{pe} USD** per million input tokens and **{ps} USD** per million output tokens. How much does the request cost? (4 decimals)'
+        vars:
+          entrada: { min: 500, max: 8000, step: 500 }
+          salida: { min: 100, max: 2000, step: 100 }
+          pe: { min: 1, max: 5 }
+          ps: { min: 5, max: 25, step: 5 }
+        answer: round((entrada * pe + salida * ps) / 1000000, 4)
+        tolerance: 0.0001
+        unit: USD
+        explanation: 'Cost = (input × input price + output × output price) ÷ 1,000,000.'
+      - id: cost-month
+        kind: numeric
+        prompt: 'Each request costs **{centimos}** US cents and you receive **{diarias}** requests a day. How much do you spend in a 30-day month? (USD, 2 decimals)'
+        vars:
+          centimos: { min: 0.2, max: 3, step: 0.1 }
+          diarias: { min: 1000, max: 50000, step: 1000 }
+        answer: round(centimos / 100 * diarias * 30, 2)
+        tolerance: 0.5
+        unit: USD
+        explanation: 'Monthly = unit cost × daily requests × 30.'
+      - id: budget
+        kind: numeric
+        prompt: 'The context window is **{ventana}** tokens. Instructions take **{sistema}**, history **{historial}** and retrieved documents **{docs}**. How many tokens are left at most for the answer?'
+        vars:
+          ventana: { min: 128000, max: 200000, step: 8000 }
+          sistema: { min: 1000, max: 4000, step: 500 }
+          historial: { min: 5000, max: 40000, step: 1000 }
+          docs: { min: 10000, max: 60000, step: 2000 }
+        answer: ventana - sistema - historial - docs
+        tolerance: 0
+        unit: tokens
+        explanation: The window covers input and output; whatever the input does not use is the maximum for the answer.
+      - id: stateless
+        kind: truefalse
+        prompt: LLM APIs remember the conversation between requests, so there is no need to resend the history.
+        answer: false
+        explanation: They are stateless; the history is resent each turn and counts as input tokens.
+      - id: levers
+        kind: multiple
+        prompt: 'Which measures cut cost without switching providers?'
+        options:
+          - { text: 'Limit the answer with `max_tokens`', correct: true }
+          - { text: 'Send only the relevant chunks instead of the whole manual', correct: true }
+          - { text: 'Use prompt caching for the repeated prefix', correct: true }
+          - { text: 'Raise the temperature' }
+        explanation: Temperature changes the answer's variety, not its cost.
+      - id: extraction
+        kind: single
+        prompt: 'You extract the amount and date from thousands of invoices to store them in the database. Which setup do you choose?'
+        options:
+          - { text: 'Low temperature and structured output with JSON Schema, validated in your code', correct: true }
+          - { text: 'High temperature so it is creative' }
+          - { text: 'Free text and a regular expression over the answer' }
+          - { text: 'Trust the answer without validating' }
+        explanation: Structured output and validation make the integration reliable; low temperature reduces variation.

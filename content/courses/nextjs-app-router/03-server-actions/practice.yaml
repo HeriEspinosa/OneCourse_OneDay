@@ -1,0 +1,176 @@
+type: SIMULATION
+content:
+  es:
+    title: Revisión de un Pull Request
+    intro: 'Eres la persona que revisa el código de un SaaS de gestión de proyectos en Next.js 16. Hoy llegan tres cambios con Server Actions.'
+    competencies:
+      - { id: seguridad, label: Seguridad }
+      - { id: correccion, label: Corrección funcional }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'PR 1: `deleteProject(projectId)` lee el id y ejecuta `db.project.delete`. El autor explica: «El botón de borrar solo se muestra a los dueños del proyecto».'
+        choices:
+          - text: 'Pedir cambios: dentro de la acción hay que obtener la sesión y comprobar que el usuario es dueño de ese proyecto antes de borrar.'
+            next: validacion
+            effects: { seguridad: 2 }
+            feedback: Correcto. Las Server Functions se pueden invocar con un POST directo; la interfaz no es una barrera.
+          - text: 'Pedir solo que compruebe que hay sesión iniciada.'
+            next: aviso
+            effects: { seguridad: 0 }
+            feedback: Autenticar no es autorizar.
+          - text: 'Aprobar: si el botón no se ve, nadie más puede llamarla.'
+            next: final_idor
+            effects: { seguridad: -2 }
+      aviso:
+        text: 'Una semana después, soporte reporta que un cliente perdió un proyecto: otro usuario envió el POST de la acción con un id ajeno. ¿Qué propones?'
+        choices:
+          - text: 'Añadir en la acción la comprobación de propiedad del proyecto, una prueba automatizada que la cubra y un registro de auditoría de borrados.'
+            next: validacion
+            effects: { seguridad: 1 }
+            feedback: Tarde, pero corriges la causa y dejas una prueba que impide que vuelva.
+          - text: 'Cambiar los ids numéricos por UUID para que no se puedan adivinar.'
+            next: final_idor
+            effects: { seguridad: -1 }
+      validacion:
+        text: 'PR 2: `updateProfile` hace `db.user.update({ data: Object.fromEntries(formData) })`. El formulario tiene `required` y `maxLength` en los inputs.'
+        choices:
+          - text: 'Pedir un esquema Zod con campos explícitos y `safeParse`, devolviendo errores por campo al formulario.'
+            next: revalidar
+            effects: { seguridad: 2, correccion: 1 }
+            feedback: Limitas qué campos entran y cómo, y el usuario recibe errores útiles.
+          - text: 'Pedir que envuelva el update en `try/catch`.'
+            next: final_masiva
+            effects: { correccion: 1 }
+          - text: 'Aprobar: los atributos HTML ya validan.'
+            next: final_masiva
+            effects: { seguridad: -2 }
+      revalidar:
+        text: 'PR 3: tras renombrar un proyecto, el usuario vuelve al tablero y sigue viendo el nombre viejo. El dato se lee con `''use cache''` y `cacheTag(''project:'' + id)`.'
+        choices:
+          - text: 'Llamar a `updateTag(''project:'' + id)` en la Server Action y luego `redirect` al tablero.'
+            next: final_ideal
+            effects: { correccion: 2 }
+          - text: 'Usar `revalidateTag(''project:'' + id, ''max'')`.'
+            next: final_bueno
+            effects: { correccion: 1 }
+          - text: 'Quitar `''use cache''` de toda la aplicación.'
+            next: final_lento
+            effects: { correccion: -1 }
+      final_ideal:
+        text: Fin de la revisión.
+        ending:
+          title: Server Actions de nivel profesional
+          text: 'Defendiste las cuatro reglas: autenticar, autorizar el recurso concreto, validar con un esquema y revalidar con updateTag para que cada usuario vea su cambio al instante.'
+          score: 1
+      final_bueno:
+        text: Fin de la revisión.
+        ending:
+          title: Seguro, con un detalle de experiencia
+          text: 'Las acciones son seguras. Con revalidateTag el usuario puede ver una vez el nombre viejo: para leer tus propias escrituras, updateTag es la herramienta exacta.'
+          score: 0.8
+      final_lento:
+        text: Fin de la revisión.
+        ending:
+          title: Seguro, pero más lento
+          text: 'Quitar la caché de toda la aplicación oculta el problema y castiga el rendimiento de cada página. La solución era invalidar solo la etiqueta afectada.'
+          score: 0.5
+      final_masiva:
+        text: Fin de la revisión.
+        ending:
+          title: Asignación masiva en producción
+          text: 'Un usuario envió `role=admin` en el formulario y la base de datos lo aceptó. Los atributos HTML y un try/catch no validan lo que llega al servidor; un esquema con campos explícitos sí.'
+          score: 0.2
+      final_idor:
+        text: Fin de la revisión.
+        ending:
+          title: Control de acceso roto
+          text: 'Ocultar botones o usar ids difíciles de adivinar no es autorización. Cada acción debe comprobar, en el servidor, que este usuario puede tocar este recurso.'
+          score: 0.1
+  en:
+    title: Reviewing a Pull Request
+    intro: 'You review code for a project management SaaS built with Next.js 16. Three changes with Server Actions arrive today.'
+    competencies:
+      - { id: seguridad, label: Security }
+      - { id: correccion, label: Functional correctness }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'PR 1: `deleteProject(projectId)` reads the id and runs `db.project.delete`. The author explains: "The delete button is only shown to project owners".'
+        choices:
+          - text: 'Request changes: inside the action, get the session and check that the user owns that project before deleting.'
+            next: validacion
+            effects: { seguridad: 2 }
+            feedback: Right. Server Functions can be invoked with a direct POST; the interface is not a barrier.
+          - text: 'Only ask it to check that someone is signed in.'
+            next: aviso
+            effects: { seguridad: 0 }
+            feedback: Authenticating is not authorizing.
+          - text: 'Approve: if the button is hidden, nobody else can call it.'
+            next: final_idor
+            effects: { seguridad: -2 }
+      aviso:
+        text: 'A week later, support reports that a customer lost a project: another user sent the action''s POST with someone else''s id. What do you propose?'
+        choices:
+          - text: 'Add a project ownership check to the action, an automated test covering it and an audit log of deletions.'
+            next: validacion
+            effects: { seguridad: 1 }
+            feedback: Late, but you fix the cause and leave a test that keeps it from coming back.
+          - text: 'Switch numeric ids to UUIDs so they cannot be guessed.'
+            next: final_idor
+            effects: { seguridad: -1 }
+      validacion:
+        text: 'PR 2: `updateProfile` runs `db.user.update({ data: Object.fromEntries(formData) })`. The form has `required` and `maxLength` on its inputs.'
+        choices:
+          - text: 'Ask for a Zod schema with explicit fields and `safeParse`, returning per-field errors to the form.'
+            next: revalidar
+            effects: { seguridad: 2, correccion: 1 }
+            feedback: You limit which fields get in and how, and the user gets useful errors.
+          - text: 'Ask to wrap the update in `try/catch`.'
+            next: final_masiva
+            effects: { correccion: 1 }
+          - text: 'Approve: the HTML attributes already validate.'
+            next: final_masiva
+            effects: { seguridad: -2 }
+      revalidar:
+        text: 'PR 3: after renaming a project, the user returns to the board and still sees the old name. The data is read with `''use cache''` and `cacheTag(''project:'' + id)`.'
+        choices:
+          - text: 'Call `updateTag(''project:'' + id)` in the Server Action and then `redirect` to the board.'
+            next: final_ideal
+            effects: { correccion: 2 }
+          - text: 'Use `revalidateTag(''project:'' + id, ''max'')`.'
+            next: final_bueno
+            effects: { correccion: 1 }
+          - text: 'Remove `''use cache''` from the whole application.'
+            next: final_lento
+            effects: { correccion: -1 }
+      final_ideal:
+        text: End of the review.
+        ending:
+          title: Professional-grade Server Actions
+          text: 'You defended the four rules: authenticate, authorize the specific resource, validate with a schema and revalidate with updateTag so every user sees their change instantly.'
+          score: 1
+      final_bueno:
+        text: End of the review.
+        ending:
+          title: Secure, with an experience detail
+          text: 'The actions are secure. With revalidateTag the user may see the old name once: for read-your-own-writes, updateTag is the exact tool.'
+          score: 0.8
+      final_lento:
+        text: End of the review.
+        ending:
+          title: Secure, but slower
+          text: 'Removing caching from the whole application hides the problem and penalizes every page. The fix was to invalidate only the affected tag.'
+          score: 0.5
+      final_masiva:
+        text: End of the review.
+        ending:
+          title: Mass assignment in production
+          text: 'A user sent `role=admin` in the form and the database accepted it. HTML attributes and a try/catch do not validate what reaches the server; a schema with explicit fields does.'
+          score: 0.2
+      final_idor:
+        text: End of the review.
+        ending:
+          title: Broken access control
+          text: 'Hiding buttons or using hard-to-guess ids is not authorization. Every action must check, on the server, that this user may touch this resource.'
+          score: 0.1

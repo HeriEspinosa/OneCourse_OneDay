@@ -1,0 +1,89 @@
+type: CODE
+shared:
+  language: python
+  entry: pivot_sum
+  visibleTests:
+    - name: Suma por región y mes
+      args:
+        - - { region: Norte, channel: Web, month: Ene, amount: 100, units: 2 }
+          - { region: Norte, channel: Tienda, month: Ene, amount: 50.5, units: 1 }
+          - { region: Sur, channel: Web, month: Feb, amount: 20, units: 1 }
+        - region
+        - month
+        - amount
+      expected: { Norte: { Ene: 150.5 }, Sur: { Feb: 20 } }
+    - name: Sin filas, tabla vacía
+      args: [[], region, month, amount]
+      expected: {}
+    - name: Redondeo a 2 decimales
+      args:
+        - - { region: Centro, channel: Web, month: Mar, amount: 0.1, units: 1 }
+          - { region: Centro, channel: Web, month: Mar, amount: 0.2, units: 1 }
+        - channel
+        - month
+        - amount
+      expected: { Web: { Mar: 0.3 } }
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 15
+        of:
+          type: object
+          fields:
+            region: { type: pick, values: [Norte, Sur, Centro] }
+            channel: { type: pick, values: [Web, Tienda] }
+            month: { type: pick, values: [Ene, Feb, Mar] }
+            amount: { type: pick, values: [10, 19.99, 25.5, 100, 250.75] }
+            units: { type: pick, values: [1, 2, 3, 5] }
+      - type: pick
+        values: [region, channel]
+      - type: pick
+        values: [month]
+      - type: pick
+        values: [amount, units]
+    edgeCases:
+      - args: [[{ region: Sur, channel: Web, month: Ene, amount: 19.99, units: 3 }], region, month, units]
+    reference: |
+      def pivot_sum(rows, row_field, col_field, value_field):
+          table = {}
+          for row in rows:
+              group = table.setdefault(row[row_field], {})
+              key = row[col_field]
+              group[key] = group.get(key, 0) + row[value_field]
+          return {
+              row_key: {col_key: round(total, 2) for col_key, total in cols.items()}
+              for row_key, cols in table.items()
+          }
+content:
+  es:
+    title: Tu propia tabla dinámica
+    instructions: |
+      Escribe `pivot_sum(rows, row_field, col_field, value_field)`, que hace lo mismo que una tabla dinámica con un campo en **Filas**, otro en **Columnas** y **Suma** en **Valores**.
+
+      - `rows` es una lista de diccionarios (las filas de la tabla de ventas).
+      - Devuelve un diccionario anidado `{valor_fila: {valor_columna: suma}}`.
+      - Redondea cada suma a **2 decimales**.
+      - Las combinaciones sin datos **no aparecen** (no pongas ceros).
+
+      Ejemplo: con `row_field='region'`, `col_field='month'` y `value_field='amount'`, dos ventas de Norte en Ene de 100 y 50.5 dan `{'Norte': {'Ene': 150.5}}`.
+    starter: |
+      def pivot_sum(rows, row_field, col_field, value_field):
+          # Recorre las filas y acumula value_field en table[fila][columna]
+          pass
+  en:
+    title: Your own PivotTable
+    instructions: |
+      Write `pivot_sum(rows, row_field, col_field, value_field)`, which does the same as a PivotTable with one field in **Rows**, another in **Columns** and **Sum** in **Values**.
+
+      - `rows` is a list of dictionaries (the rows of the sales table).
+      - Return a nested dictionary `{row_value: {column_value: sum}}`.
+      - Round each sum to **2 decimals**.
+      - Combinations with no data **do not appear** (do not add zeros).
+
+      Example: with `row_field='region'`, `col_field='month'` and `value_field='amount'`, two North sales in Ene of 100 and 50.5 give `{'Norte': {'Ene': 150.5}}`.
+    starter: |
+      def pivot_sum(rows, row_field, col_field, value_field):
+          # Walk the rows and accumulate value_field into table[row][column]
+          pass
