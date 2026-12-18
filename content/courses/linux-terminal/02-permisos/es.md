@@ -53,4 +53,15 @@ sudo chown deploy:www-data app/  # cambia dueño y grupo
 `chmod 777` da escritura a **cualquier** usuario o proceso del sistema. Si algo falla por permisos, averigua qué usuario lo ejecuta y dale solo lo que necesita: el principio de **mínimo privilegio**. SSH, de hecho, rechaza una clave privada con permisos demasiado abiertos.
 :::
 
+## Diagnosticar un «Permission denied», paso a paso
+
+Tu script de despliegue falla con `bash: ./deploy.sh: Permission denied`. En lugar de probar comandos al azar:
+
+1. **¿Quién soy?** `whoami` y `id` muestran tu usuario y tus grupos.
+2. **¿Qué permisos tiene?** `ls -l deploy.sh` → `-rw-r--r-- deploy deploy`: nadie tiene `x`.
+3. **¿Qué falta exactamente?** Ejecutar un archivo exige `x`; como eres su dueño, basta con `chmod u+x deploy.sh`.
+4. **¿Y la carpeta?** Para llegar a un archivo necesitas `x` en **cada directorio** de la ruta. `namei -l /srv/app/deploy.sh` muestra los permisos de cada tramo.
+
+Si el archivo es de otro usuario, no lo «arregles» con `sudo` para todo: añade tu usuario al grupo adecuado (`sudo usermod -aG www-data $USER`, y vuelve a iniciar sesión) o pide que te den el permiso concreto.
+
 En la práctica escribirás la función que convierte la salida de `ls -l` a octal.

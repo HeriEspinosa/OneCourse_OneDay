@@ -1,0 +1,106 @@
+type: CODE
+shared:
+  language: python
+  entry: revenue_by_product
+  visibleTests:
+    - name: "['Huila,2,149.50', 'Cusco,1,99', 'Huila,1,149.50']"
+      args: [['Huila,2,149.50', 'Cusco,1,99', 'Huila,1,149.50']]
+      expected: { Huila: 448.5, Cusco: 99 }
+    - name: "['\"Huila, 1kg\",1,320', ' Antigua ,3,110.25']"
+      args: [['"Huila, 1kg",1,320', ' Antigua ,3,110.25']]
+      expected: { 'Huila, 1kg': 320, Antigua: 330.75 }
+    - name: "['Cusco,dos,99', 'Huila,2', 'Antigua,0,110.25', ''] → {}"
+      args: [['Cusco,dos,99', 'Huila,2', 'Antigua,0,110.25', '']]
+      expected: {}
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 14
+        of:
+          type: pick
+          values:
+            - 'Huila,2,149.50'
+            - 'Huila,1,149.50'
+            - 'Cusco,1,99'
+            - 'Cusco,3,99.90'
+            - '"Huila, 1kg",1,320'
+            - ' Antigua ,3,110.25'
+            - 'Antigua,2,110.25'
+            - 'Yungas,4,75.5'
+            - 'Cusco,dos,99'
+            - 'Huila,2'
+            - 'Antigua,0,110.25'
+            - 'Cusco,-1,99'
+            - 'Huila,1,abc'
+            - ',2,50'
+            - ''
+    edgeCases:
+      - args: [[]]
+      - args: [[',2,50', 'Yungas,4,75.5', 'Cusco,-1,99']]
+      - args: [['"Huila, 1kg",1,320', '"Huila, 1kg",2,320', 'Huila,1,149.50']]
+    reference: |
+      import csv
+
+      def revenue_by_product(lines):
+          totals = {}
+          for row in csv.reader(lines):
+              if len(row) != 3:
+                  continue
+              product, quantity, price = row
+              name = product.strip()
+              if not name:
+                  continue
+              try:
+                  qty = int(quantity)
+                  unit = float(price)
+              except ValueError:
+                  continue
+              if qty <= 0:
+                  continue
+              totals[name] = totals.get(name, 0) + qty * unit
+          return {name: round(total, 2) for name, total in totals.items()}
+content:
+  es:
+    title: Ingresos por producto
+    instructions: |
+      Recibes las filas de una exportación de ventas **sin encabezado**: cada elemento de `lines` es una línea CSV con `producto,cantidad,precio`.
+
+      Escribe `revenue_by_product(lines)` que devuelva un diccionario `{producto: ingresos}`, donde los ingresos son la suma de `cantidad × precio`, **redondeada a 2 decimales**.
+
+      Reglas de limpieza (la fila se descarta, el programa sigue):
+      - El nombre puede venir **entre comillas y con comas** (`"Huila, 1kg"`): usa el módulo `csv`.
+      - Quita los espacios del nombre (`' Antigua '` → `'Antigua'`); si queda vacío, descarta la fila.
+      - Descarta filas que no tengan exactamente 3 columnas.
+      - Descarta cantidades o precios que no sean números (`'dos'`, `'abc'`) y cantidades **menores o iguales a 0**.
+
+      Se probará con exportaciones aleatorias que mezclan filas válidas y sucias.
+    starter: |
+      import csv
+
+      def revenue_by_product(lines):
+          totals = {}
+          # Recorre csv.reader(lines) y aplica las reglas
+          return totals
+  en:
+    title: Revenue per product
+    instructions: |
+      You receive the rows of a sales export **without a header**: each element of `lines` is a CSV line with `product,quantity,price`.
+
+      Write `revenue_by_product(lines)` that returns a dictionary `{product: revenue}`, where revenue is the sum of `quantity × price`, **rounded to 2 decimals**.
+
+      Cleaning rules (the row is skipped, the program keeps going):
+      - The name may come **in quotes and with commas** (`"Huila, 1kg"`): use the `csv` module.
+      - Strip spaces from the name (`' Antigua '` → `'Antigua'`); if it ends up empty, skip the row.
+      - Skip rows that do not have exactly 3 columns.
+      - Skip quantities or prices that are not numbers (`'dos'`, `'abc'`) and quantities **less than or equal to 0**.
+
+      It will be tested with random exports that mix valid and dirty rows.
+    starter: |
+      import csv
+
+      def revenue_by_product(lines):
+          totals = {}
+          # Loop over csv.reader(lines) and apply the rules
+          return totals

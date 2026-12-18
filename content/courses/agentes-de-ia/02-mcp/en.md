@@ -14,10 +14,21 @@ Without a standard, every AI application would need a custom integration with ev
 | Role | What it is | Example |
 |---|---|---|
 | **Host** | The AI application the person works with | A desktop assistant, a code editor |
-| **Client** | The connector, inside the host, that keeps a session with one server | One per connected server |
+| **Client** | The connector, inside the host, that talks to one server | One per connected server |
 | **Server** | The program that exposes capabilities | A GitHub server, your database's, your CRM's |
 
 Messages travel as **JSON-RPC 2.0** over two transports: **stdio** (a local server, run as a child process) and **Streamable HTTP** (a remote server). For remote servers, authorization is based on **OAuth 2.1**.
+
+## What changed in the 2026-07-28 specification
+
+The current protocol revision (July 28, 2026) made it **stateless**, so a remote server scales like any HTTP API:
+
+- **No handshake and no sessions:** `initialize` and the `Mcp-Session-Id` header are gone. **Every request** carries its protocol version and the client's capabilities, so any server replica can handle it. If you need to remember something between calls, the tool returns an explicit handle and the model passes it in the next call.
+- **Multi round-trip requests:** if the server needs input from the person mid-call (for example, to confirm an amount), it replies `input_required` and the client retries the request with the answer.
+- **Hardened authorization:** the client must validate the issuer (`iss`) of the authorization response and must not reuse credentials with a different authorization server.
+- **Extensions:** optional capabilities (long-running tasks, apps) are advertised as extensions; *sampling* and *roots* are deprecated.
+
+If you maintain a server, update the SDK: the previous revision (2025-11-25) keeps working during the transition, but new features only land in the new one.
 
 ## The server's three primitives
 

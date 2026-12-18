@@ -54,7 +54,37 @@ valores([{ id: 1, nombre: 'Ana' }], 'email');   // ✗ "email" no es una clave
 
 ## Tipos utilitarios
 
-TypeScript incluye genéricos listos para transformar tipos: `Partial<T>` (todo opcional), `Required<T>`, `Pick<T, 'id' | 'nombre'>`, `Omit<T, 'password'>`, `Readonly<T>` y `Record<K, V>` para diccionarios.
+TypeScript incluye genéricos listos para **derivar** tipos nuevos de uno existente, en lugar de copiarlos a mano:
+
+| Utilitario | Resultado | Uso típico |
+|---|---|---|
+| `Partial<T>` | Todas las propiedades opcionales | Datos de un formulario de edición |
+| `Pick<T, 'id' \| 'nombre'>` | Solo esas propiedades | Una vista resumida |
+| `Omit<T, 'password'>` | Todas menos esas | Lo que devuelve tu API |
+| `Readonly<T>` | Nada se puede reasignar | Configuración |
+| `Record<K, V>` | Diccionario de claves `K` a valores `V` | Totales por categoría |
+
+Un ejemplo real con un solo tipo de origen:
+
+```ts
+interface Usuario { id: number; nombre: string; email: string; password: string }
+
+type UsuarioPublico = Omit<Usuario, 'password'>;          // nunca sale de la API
+type CambiosUsuario = Partial<Pick<Usuario, 'nombre' | 'email'>>;
+type ConteoPorRol = Record<'admin' | 'editor' | 'lector', number>;
+
+function actualizar(id: number, cambios: CambiosUsuario) { /* … */ }
+actualizar(7, { email: 'ana@correo.mx' });   // ✓ solo lo que cambia
+actualizar(7, { password: '1234' });         // ✗ no está permitido
+```
+
+Si mañana `Usuario` gana un campo, los tipos derivados se actualizan solos.
+
+:::callout[Errores típicos]{type="warning"}
+- Volver a `any` cuando un genérico «se complica»: pierdes justo la protección que buscabas.
+- Escribir `<T>` y usar `T` solo en el resultado: el llamador puede elegir cualquier tipo y TypeScript no lo comprueba.
+- Copiar interfaces casi iguales en lugar de derivarlas con `Pick` u `Omit`: se desincronizan.
+:::
 
 :::callout[Genéricos con medida]{type="tip"}
 Si un parámetro de tipo aparece una sola vez en la firma, probablemente no lo necesitas. Un genérico vale la pena cuando **conecta** la entrada con la salida.

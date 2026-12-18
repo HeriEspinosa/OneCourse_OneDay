@@ -49,4 +49,23 @@ ORDER BY total DESC, cliente;
 Poner `COUNT(*) >= 2` en el `WHERE` no funciona: cuando se evalúa el `WHERE`, los grupos todavía no existen. Las condiciones sobre agregaciones van siempre en `HAVING`.
 :::
 
+## Contar bien: tres formas de COUNT
+
+Con esta tabla de pedidos:
+
+| id | cliente | cupon |
+|---|---|---|
+| 1 | Ana | VERANO |
+| 2 | Ana | NULL |
+| 3 | Luis | VERANO |
+| 4 | Ana | VERANO |
+
+| Expresión | Resultado | Qué cuenta |
+|---|---|---|
+| `COUNT(*)` | 4 | Filas |
+| `COUNT(cupon)` | 3 | Filas donde `cupon` **no es NULL** |
+| `COUNT(DISTINCT cliente)` | 2 | Valores distintos (Ana y Luis) |
+
+Elegir mal cambia la respuesta de negocio: «¿cuántos **clientes** compraron?» es `COUNT(DISTINCT cliente)`, no `COUNT(*)`. Lo mismo pasa con `AVG`: ignora los `NULL`, así que el promedio se calcula solo sobre las filas con valor.
+
 En la práctica resumirás los pedidos pagados por cliente. Los datos de prueba cambian en cada envío e incluyen clientes con un solo pedido y pedidos de otros estados.

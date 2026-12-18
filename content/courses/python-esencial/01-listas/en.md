@@ -58,4 +58,21 @@ A shorter way is `list(dict.fromkeys(clean))`: since Python 3.7, dictionaries ke
 `"Ana@Mail.com "` and `"ana@mail.com"` are the same email to a person, but not to Python. Clean before looking for duplicates or you will count the same customer twice.
 :::
 
+## Sorting and searching
+
+```python
+prices = [120, 45, 300, 80]
+sorted(prices)                  # [45, 80, 120, 300] — a NEW list
+prices.sort(reverse=True)       # sorts the SAME list, highest first
+'ana@mail.com' in emails        # True/False: is it in the list?
+
+names = ['marta', 'Ana', 'luis']
+sorted(names, key=str.lower)    # ['Ana', 'luis', 'marta'] regardless of case
+
+for position, name in enumerate(names, start=1):
+    print(position, name)       # 1 marta, 2 Ana, 3 luis
+```
+
+`sorted()` returns a copy and leaves the original untouched; `.sort()` changes the list and returns `None` (a frequent mistake is writing `items = items.sort()` and ending up with no data). The `key` parameter takes a function that says **what** to sort by.
+
 In the practice you will clean a list of emails with spaces, uppercase letters, repeats and invalid values.

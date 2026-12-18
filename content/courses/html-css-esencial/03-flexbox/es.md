@@ -45,6 +45,21 @@ Tres tarjetas en fila no caben en un teléfono. Una **media query** aplica regla
 
 En pantallas de hasta 600 px las tarjetas se apilan; en las demás siguen en fila.
 
+## Tres recetas que usarás cada semana
+
+```css
+/* 1. Centrar algo en ambos ejes (un aviso, un spinner) */
+.centro { display: flex; justify-content: center; align-items: center; min-height: 50vh; }
+
+/* 2. Etiquetas que saltan de línea cuando no caben */
+.etiquetas { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* 3. Un elemento empujado al final (el botón «Salir» del menú) */
+.menu .salir { margin-left: auto; }
+```
+
+Sin `flex-wrap: wrap`, los hijos se encogen hasta no caber y se desbordan del contenedor: es la causa más habitual de «en el móvil se sale de la pantalla». Y usa `gap` en lugar de márgenes entre hijos: separa solo **entre** ellos, nunca en los bordes.
+
 :::callout[Piensa en ejes, no en píxeles]{type="key"}
 Flexbox no coloca cosas en coordenadas: reparte el espacio sobrante a lo largo de un eje. Si algo no se alinea como esperas, pregúntate primero: ¿cuál es el eje principal ahora?
 :::

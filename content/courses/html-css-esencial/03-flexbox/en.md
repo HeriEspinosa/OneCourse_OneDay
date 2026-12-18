@@ -45,6 +45,21 @@ Three cards in a row do not fit on a phone. A **media query** applies rules only
 
 On screens up to 600 px the cards stack; on the rest they stay in a row.
 
+## Three recipes you will use every week
+
+```css
+/* 1. Center something on both axes (a notice, a spinner) */
+.center { display: flex; justify-content: center; align-items: center; min-height: 50vh; }
+
+/* 2. Tags that wrap to the next line when they do not fit */
+.tags { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+/* 3. One item pushed to the end (the menu's "Sign out" button) */
+.menu .sign-out { margin-left: auto; }
+```
+
+Without `flex-wrap: wrap`, children shrink until they no longer fit and overflow the container: it is the most common cause of "it spills off the screen on mobile". And use `gap` instead of margins between children: it spaces only **between** them, never at the edges.
+
 :::callout[Think in axes, not pixels]{type="key"}
 Flexbox does not place things at coordinates: it shares out the leftover space along an axis. If something does not line up as expected, first ask: which is the main axis right now?
 :::

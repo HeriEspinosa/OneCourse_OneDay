@@ -50,8 +50,12 @@ dato.toUpperCase();                 // ✗ 'dato' is of type 'unknown'.
 if (typeof dato === 'string') dato.toUpperCase();  // ✓
 ```
 
-:::callout[Activa el modo estricto]{type="key"}
-`"strict": true` en `tsconfig.json` activa, entre otras, `strictNullChecks` (no puedes usar algo que podría ser `null` sin comprobarlo) y `noImplicitAny`. Es la configuración recomendada para cualquier proyecto nuevo.
+:::callout[El modo estricto viene activado]{type="key"}
+`"strict": true` activa, entre otras, `strictNullChecks` (no puedes usar algo que podría ser `null` sin comprobarlo) y `noImplicitAny`. Desde **TypeScript 6.0** (marzo de 2026) es el valor por defecto; en un proyecto antiguo, revisa que nadie lo haya desactivado en `tsconfig.json`.
+:::
+
+:::callout[TypeScript 7: el mismo lenguaje, otro compilador]{type="info"}
+**TypeScript 7.0** (julio de 2026) reescribió el compilador en Go: verifica tipos unas 10 veces más rápido y se instala igual (`npm install -D typescript`, comando `tsc`). Las reglas de tipos son las mismas de la versión 6.0, así que todo lo que aprendes aquí aplica sin cambios.
 :::
 
 En la práctica decidirás qué fragmentos compilan y qué tipo infiere TypeScript. Las preguntas cambian en cada intento.

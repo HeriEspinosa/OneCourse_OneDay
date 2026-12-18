@@ -1,0 +1,186 @@
+type: SIMULATION
+content:
+  es:
+    title: Push rechazado a las 6 p. m.
+    intro: Lucía y tú trabajan en la misma rama del checkout. La demo con el cliente es mañana a primera hora.
+    competencies:
+      - { id: equipo, label: Cuidado del trabajo ajeno }
+      - { id: rigor, label: Rigor técnico }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'Terminas el cálculo de impuestos en `feature/checkout` y ejecutas `git push`. Git responde: «rejected (non-fast-forward)». ¿Qué haces?'
+        choices:
+          - text: '`git fetch` y reviso con `git log` qué subió Lucía antes de integrar.'
+            next: revisado
+            effects: { equipo: 2, rigor: 1 }
+            feedback: Ahora sabes que Lucía también tocó `impuestos.js`.
+          - text: '`git pull --rebase` para poner mis commits encima de los suyos.'
+            next: conflicto
+            effects: { equipo: 1 }
+            feedback: Correcto, aunque entras sin saber qué cambió.
+          - text: '`git push --force`: mi versión es la buena y hay prisa.'
+            next: final_borrado
+            effects: { equipo: -3 }
+            feedback: El remoto ahora tiene solo tu versión.
+      revisado:
+        text: Lucía subió dos commits, uno de ellos en `impuestos.js`. ¿Cómo sigues?
+        choices:
+          - text: '`git pull --rebase` sabiendo que probablemente habrá conflicto.'
+            next: conflicto
+            effects: { rigor: 1 }
+            feedback: Vas preparado.
+          - text: Copio mis archivos encima de los suyos a mano y hago un commit nuevo.
+            next: final_pisado
+            effects: { equipo: -2, rigor: -1 }
+            feedback: Sin un conflicto visible, sobrescribiste en silencio el cambio de Lucía.
+      conflicto:
+        text: |
+          El rebase se detiene con un conflicto en `impuestos.js`:
+          `<<<<<<< tu versión: const IVA = 0.16; ======= Lucía: const IVA = { MX: 0.16, CO: 0.19 }; >>>>>>>`
+          ¿Cómo lo resuelves?
+        choices:
+          - text: Le pregunto a Lucía; me explica que ahora el checkout vende también en Colombia. Uso su tabla por país y adapto mi cálculo a ella.
+            next: resuelto
+            effects: { equipo: 2, rigor: 2 }
+            feedback: Combinaste ambas intenciones en lugar de elegir un lado a ciegas.
+          - text: Me quedo con mi línea y borro la suya; la mía es la que conozco.
+            next: final_pisado
+            effects: { equipo: -2 }
+            feedback: Los clientes de Colombia pagarán el IVA de México.
+          - text: Acepto la versión de Lucía tal cual, sin mirar cómo la usa mi código.
+            next: final_roto
+            effects: { rigor: -2 }
+            feedback: Tu cálculo esperaba un número y ahora recibe un objeto.
+      resuelto:
+        text: Quitaste los marcadores y el código combina ambos cambios. ¿Qué haces antes de subir?
+        choices:
+          - text: Ejecuto las pruebas, `git add impuestos.js`, `git rebase --continue` y `git push`.
+            next: final_ideal
+            effects: { rigor: 2 }
+          - text: '`git add .`, `git rebase --continue` y `git push`: ya es tarde.'
+            next: final_secreto
+            effects: { rigor: -2 }
+            feedback: '`git add .` incluyó tu archivo `.env` con la clave de la pasarela de pago, que no estaba en `.gitignore`.'
+      final_ideal:
+        text: Fin del escenario.
+        ending:
+          title: Integración limpia y verificada
+          text: Revisaste qué llegaba, entendiste el conflicto con quien lo causó, combinaste ambos cambios y probaste antes de subir. La demo sale bien.
+          score: 1
+      final_roto:
+        text: Fin del escenario.
+        ending:
+          title: Conflicto resuelto, checkout roto
+          text: Elegir un lado sin entender cómo lo usa tu código deja el cálculo fallando. Resolver un conflicto es decidir el resultado correcto, no borrar marcadores.
+          score: 0.4
+      final_pisado:
+        text: Fin del escenario.
+        ending:
+          title: El trabajo de Lucía desapareció
+          text: Tu versión ganó sin que nadie lo decidiera. Ante cambios ajenos en tus mismas líneas, pregunta y combina.
+          score: 0.3
+      final_secreto:
+        text: Fin del escenario.
+        ending:
+          title: Secreto filtrado
+          text: La clave quedó en la historia del remoto. Hay que revocarla y generar otra ya, y añadir `.env` a `.gitignore`. Agrega archivos por nombre y revisa `git status` antes de cada commit.
+          score: 0.2
+      final_borrado:
+        text: Fin del escenario.
+        ending:
+          title: Commits de Lucía borrados
+          text: '`--force` reemplazó el remoto con tu versión y eliminó su trabajo. Un push rechazado se resuelve integrando, nunca forzando.'
+          score: 0
+  en:
+    title: Push rejected at 6 p.m.
+    intro: Lucía and you are working on the same checkout branch. The client demo is first thing tomorrow.
+    competencies:
+      - { id: equipo, label: Care for others' work }
+      - { id: rigor, label: Technical rigor }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'You finish the tax calculation on `feature/checkout` and run `git push`. Git replies: "rejected (non-fast-forward)". What do you do?'
+        choices:
+          - text: '`git fetch` and check with `git log` what Lucía pushed before integrating.'
+            next: revisado
+            effects: { equipo: 2, rigor: 1 }
+            feedback: Now you know Lucía also touched `taxes.js`.
+          - text: '`git pull --rebase` to put my commits on top of hers.'
+            next: conflicto
+            effects: { equipo: 1 }
+            feedback: Correct, although you go in without knowing what changed.
+          - text: '`git push --force`: my version is the right one and we are in a hurry.'
+            next: final_borrado
+            effects: { equipo: -3 }
+            feedback: The remote now only has your version.
+      revisado:
+        text: Lucía pushed two commits, one of them in `taxes.js`. How do you continue?
+        choices:
+          - text: '`git pull --rebase` knowing there will probably be a conflict.'
+            next: conflicto
+            effects: { rigor: 1 }
+            feedback: You go in prepared.
+          - text: I copy my files over hers by hand and make a new commit.
+            next: final_pisado
+            effects: { equipo: -2, rigor: -1 }
+            feedback: With no visible conflict, you silently overwrote Lucía's change.
+      conflicto:
+        text: |
+          The rebase stops with a conflict in `taxes.js`:
+          `<<<<<<< your version: const VAT = 0.16; ======= Lucía: const VAT = { MX: 0.16, CO: 0.19 }; >>>>>>>`
+          How do you resolve it?
+        choices:
+          - text: I ask Lucía; she explains the checkout now also sells in Colombia. I use her per-country table and adapt my calculation to it.
+            next: resuelto
+            effects: { equipo: 2, rigor: 2 }
+            feedback: You combined both intentions instead of picking a side blindly.
+          - text: I keep my line and delete hers; mine is the one I know.
+            next: final_pisado
+            effects: { equipo: -2 }
+            feedback: Customers in Colombia will pay Mexico's VAT.
+          - text: I accept Lucía's version as is, without checking how my code uses it.
+            next: final_roto
+            effects: { rigor: -2 }
+            feedback: Your calculation expected a number and now gets an object.
+      resuelto:
+        text: You removed the markers and the code combines both changes. What do you do before pushing?
+        choices:
+          - text: I run the tests, `git add taxes.js`, `git rebase --continue` and `git push`.
+            next: final_ideal
+            effects: { rigor: 2 }
+          - text: '`git add .`, `git rebase --continue` and `git push`: it is late already.'
+            next: final_secreto
+            effects: { rigor: -2 }
+            feedback: '`git add .` included your `.env` file with the payment gateway key, which was not in `.gitignore`.'
+      final_ideal:
+        text: End of the scenario.
+        ending:
+          title: Clean, verified integration
+          text: You checked what was coming, understood the conflict with the person who caused it, combined both changes and tested before pushing. The demo goes well.
+          score: 1
+      final_roto:
+        text: End of the scenario.
+        ending:
+          title: Conflict resolved, checkout broken
+          text: Picking a side without understanding how your code uses it leaves the calculation failing. Resolving a conflict means deciding the correct result, not deleting markers.
+          score: 0.4
+      final_pisado:
+        text: End of the scenario.
+        ending:
+          title: Lucía's work disappeared
+          text: Your version won without anyone deciding it. When someone else changed your same lines, ask and combine.
+          score: 0.3
+      final_secreto:
+        text: End of the scenario.
+        ending:
+          title: Leaked secret
+          text: The key is now in the remote's history. It must be revoked and replaced right away, and `.env` added to `.gitignore`. Add files by name and check `git status` before every commit.
+          score: 0.2
+      final_borrado:
+        text: End of the scenario.
+        ending:
+          title: Lucía's commits deleted
+          text: '`--force` replaced the remote with your version and removed her work. A rejected push is solved by integrating, never by forcing.'
+          score: 0

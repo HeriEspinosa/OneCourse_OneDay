@@ -65,4 +65,19 @@ const updated = { ...order, paid: false };
 
 `Object.keys`, `Object.values` and `Object.entries` turn an object into arrays, and from there you already know how to use `map`, `filter` and `reduce`.
 
+## Nested data and safe reads
+
+Real data comes nested: an order has a customer, who has an address. If any level is missing, `order.customer.address.city` throws *TypeError: Cannot read properties of undefined*. Two operators prevent it:
+
+```js
+const city = order.customer?.address?.city ?? 'No city';
+```
+
+- `?.` (optional chaining) stops and returns `undefined` if the value on its left is `null` or `undefined`.
+- `??` gives a default **only** if the left side is `null` or `undefined`. Unlike `||`, it respects `0` and the empty string: `stock ?? 10` keeps `0` as `0`, while `stock || 10` would turn it into `10`.
+
+## JSON: objects on the move
+
+APIs send objects as **JSON** text. `JSON.stringify(order)` turns it into text and `JSON.parse(text)` turns it back into an object. JSON only carries data: functions and `undefined` values disappear, and dates arrive as text, so convert them with `new Date(...)` when you receive them.
+
 In the practice you will answer questions about real objects. Every attempt generates different questions and values, so what counts is understanding the concept, not memorizing answers.

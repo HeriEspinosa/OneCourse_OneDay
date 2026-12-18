@@ -14,10 +14,21 @@ Sin un estándar, cada aplicación de IA necesitaría una integración a medida 
 | Rol | Qué es | Ejemplo |
 |---|---|---|
 | **Host** | La aplicación de IA con la que trabaja la persona | Un asistente de escritorio, un editor de código |
-| **Cliente** | El conector, dentro del host, que mantiene una sesión con un servidor | Uno por cada servidor conectado |
+| **Cliente** | El conector, dentro del host, que habla con un servidor | Uno por cada servidor conectado |
 | **Servidor** | El programa que expone capacidades | Un servidor de GitHub, de tu base de datos, de tu CRM |
 
 Los mensajes viajan en **JSON-RPC 2.0** sobre dos transportes: **stdio** (servidor local, como un proceso hijo) y **Streamable HTTP** (servidor remoto). Para servidores remotos, la autorización se basa en **OAuth 2.1**.
+
+## Lo que cambió en la especificación 2026-07-28
+
+La revisión vigente del protocolo (28 de julio de 2026) lo hizo **sin estado**, para que un servidor remoto escale como cualquier API HTTP:
+
+- **Sin apretón de manos ni sesiones:** desaparecen `initialize` y la cabecera `Mcp-Session-Id`. **Cada petición** lleva su versión del protocolo y las capacidades del cliente, así que cualquier réplica del servidor puede atenderla. Si necesitas recordar algo entre llamadas, la herramienta devuelve un identificador explícito y el modelo lo pasa en la siguiente llamada.
+- **Peticiones de varias vueltas:** si a mitad de una llamada el servidor necesita un dato de la persona (por ejemplo, confirmar un importe), responde `input_required` y el cliente repite la petición con la respuesta.
+- **Autorización reforzada:** el cliente debe validar el emisor (`iss`) de la respuesta de autorización y no reutilizar credenciales con otro servidor de autorización.
+- **Extensiones:** las capacidades opcionales (tareas de larga duración, apps) se anuncian como extensiones; *sampling* y *roots* quedan obsoletas.
+
+Si mantienes un servidor, actualiza el SDK: la versión anterior (2025-11-25) sigue funcionando durante la transición, pero las novedades solo llegan a la nueva.
 
 ## Las tres primitivas del servidor
 

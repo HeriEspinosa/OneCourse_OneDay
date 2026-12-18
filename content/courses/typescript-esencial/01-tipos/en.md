@@ -50,8 +50,12 @@ data.toUpperCase();                 // ✗ 'data' is of type 'unknown'.
 if (typeof data === 'string') data.toUpperCase();  // ✓
 ```
 
-:::callout[Turn on strict mode]{type="key"}
-`"strict": true` in `tsconfig.json` enables, among others, `strictNullChecks` (you cannot use something that might be `null` without checking) and `noImplicitAny`. It is the recommended setting for any new project.
+:::callout[Strict mode is on by default]{type="key"}
+`"strict": true` enables, among others, `strictNullChecks` (you cannot use something that might be `null` without checking) and `noImplicitAny`. Since **TypeScript 6.0** (March 2026) it is the default; in an older project, check that nobody turned it off in `tsconfig.json`.
+:::
+
+:::callout[TypeScript 7: same language, new compiler]{type="info"}
+**TypeScript 7.0** (July 2026) rewrote the compiler in Go: it type-checks about 10 times faster and installs the same way (`npm install -D typescript`, command `tsc`). The type rules are the same as in 6.0, so everything you learn here applies unchanged.
 :::
 
 In the practice you will decide which snippets compile and which type TypeScript infers. Questions change on every attempt.

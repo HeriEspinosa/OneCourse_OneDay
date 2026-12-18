@@ -59,6 +59,27 @@ default: {
 }
 ```
 
+## The everyday case: the state of a request
+
+A screen that loads data is often modeled with loose flags: `loading: boolean`, `error?: string`, `data?: Order[]`. That allows absurd combinations, like `loading: true` **and** an error at the same time. With a discriminated union only the real states exist:
+
+```ts
+type Load<T> =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; data: T };
+
+function heading(l: Load<Order[]>): string {
+  switch (l.status) {
+    case 'loading': return 'Loading…';
+    case 'error':   return `Could not load: ${l.message}`;
+    case 'ready':   return `${l.data.length} orders`;   // data only exists here
+  }
+}
+```
+
+You cannot read `data` without first checking that the status is `'ready'`: the slip that causes "Cannot read properties of undefined" in JavaScript is a compile error here.
+
 :::callout[Make impossible states unrepresentable]{type="key"}
 Instead of one object with many optional properties (`radius?`, `width?`, `side?`…), model each variant separately. The compiler will do the rest.
 :::

@@ -53,4 +53,15 @@ sudo chown deploy:www-data app/  # changes owner and group
 `chmod 777` gives write access to **any** user or process on the system. If something fails because of permissions, find out which user runs it and give it only what it needs: the principle of **least privilege**. SSH, in fact, refuses a private key whose permissions are too open.
 :::
 
+## Diagnosing a "Permission denied", step by step
+
+Your deploy script fails with `bash: ./deploy.sh: Permission denied`. Instead of trying commands at random:
+
+1. **Who am I?** `whoami` and `id` show your user and your groups.
+2. **What permissions does it have?** `ls -l deploy.sh` → `-rw-r--r-- deploy deploy`: nobody has `x`.
+3. **What exactly is missing?** Running a file requires `x`; since you own it, `chmod u+x deploy.sh` is enough.
+4. **What about the folder?** To reach a file you need `x` on **every directory** in the path. `namei -l /srv/app/deploy.sh` shows the permissions of each step.
+
+If the file belongs to another user, do not "fix" it by using `sudo` for everything: add your user to the right group (`sudo usermod -aG www-data $USER`, then log in again) or ask for that specific permission.
+
 In the practice you will write the function that converts `ls -l` output to octal.

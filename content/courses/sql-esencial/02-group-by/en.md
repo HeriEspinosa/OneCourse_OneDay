@@ -49,4 +49,23 @@ ORDER BY total DESC, customer;
 Putting `COUNT(*) >= 2` in the `WHERE` does not work: when the `WHERE` runs, the groups do not exist yet. Conditions on aggregates always go in `HAVING`.
 :::
 
+## Counting right: three kinds of COUNT
+
+With this orders table:
+
+| id | customer | coupon |
+|---|---|---|
+| 1 | Ana | SUMMER |
+| 2 | Ana | NULL |
+| 3 | Luis | SUMMER |
+| 4 | Ana | SUMMER |
+
+| Expression | Result | What it counts |
+|---|---|---|
+| `COUNT(*)` | 4 | Rows |
+| `COUNT(coupon)` | 3 | Rows where `coupon` **is not NULL** |
+| `COUNT(DISTINCT customer)` | 2 | Distinct values (Ana and Luis) |
+
+Picking the wrong one changes the business answer: "how many **customers** bought?" is `COUNT(DISTINCT customer)`, not `COUNT(*)`. The same goes for `AVG`: it ignores `NULL`s, so the average is computed only over rows with a value.
+
 In the practice you will summarize paid orders per customer. The test data changes on every submission and includes customers with a single order and orders with other statuses.

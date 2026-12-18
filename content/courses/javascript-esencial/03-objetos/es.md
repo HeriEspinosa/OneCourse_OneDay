@@ -65,4 +65,19 @@ const actualizado = { ...pedido, pagado: false };
 
 `Object.keys`, `Object.values` y `Object.entries` convierten un objeto en arrays, y ahí ya sabes usar `map`, `filter` y `reduce`.
 
+## Datos anidados y lectura segura
+
+Los datos reales vienen anidados: un pedido tiene un cliente, que tiene una dirección. Si algún nivel falta, `pedido.cliente.direccion.ciudad` lanza *TypeError: Cannot read properties of undefined*. Dos operadores lo evitan:
+
+```js
+const ciudad = pedido.cliente?.direccion?.ciudad ?? 'Sin ciudad';
+```
+
+- `?.` (encadenamiento opcional) se detiene y devuelve `undefined` si el valor de la izquierda es `null` o `undefined`.
+- `??` da un valor por defecto **solo** si lo de la izquierda es `null` o `undefined`. A diferencia de `||`, respeta el `0` y la cadena vacía: `stock ?? 10` deja `0` como `0`, mientras que `stock || 10` lo convertiría en `10`.
+
+## JSON: objetos que viajan
+
+Las APIs envían objetos como texto **JSON**. `JSON.stringify(pedido)` lo convierte en texto y `JSON.parse(texto)` lo devuelve a objeto. JSON solo admite datos: las funciones y los `undefined` desaparecen, y las fechas llegan como texto, así que conviértelas con `new Date(...)` al recibirlas.
+
 En la práctica responderás preguntas sobre objetos reales. Cada intento genera preguntas y valores distintos, así que lo que cuenta es entender el concepto, no memorizar respuestas.

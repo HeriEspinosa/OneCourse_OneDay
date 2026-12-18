@@ -58,4 +58,21 @@ Otra forma corta es `list(dict.fromkeys(limpios))`: desde Python 3.7 los diccion
 `"Ana@Mail.com "` y `"ana@mail.com"` son el mismo correo para una persona, pero no para Python. Limpia antes de buscar duplicados o contarás dos veces al mismo cliente.
 :::
 
+## Ordenar y buscar
+
+```python
+precios = [120, 45, 300, 80]
+sorted(precios)                 # [45, 80, 120, 300] — lista NUEVA
+precios.sort(reverse=True)      # ordena la MISMA lista, de mayor a menor
+'ana@mail.com' in correos       # True/False: ¿está en la lista?
+
+nombres = ['marta', 'Ana', 'luis']
+sorted(nombres, key=str.lower)  # ['Ana', 'luis', 'marta'] sin importar mayúsculas
+
+for posicion, nombre in enumerate(nombres, start=1):
+    print(posicion, nombre)     # 1 marta, 2 Ana, 3 luis
+```
+
+`sorted()` devuelve una copia y deja intacta la original; `.sort()` modifica la lista y devuelve `None` (un error frecuente es escribir `lista = lista.sort()` y quedarse sin datos). El parámetro `key` recibe una función que dice **por qué** ordenar.
+
 En la práctica limpiarás una lista de correos con espacios, mayúsculas, repetidos y valores inválidos.

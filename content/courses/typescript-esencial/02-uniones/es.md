@@ -59,6 +59,27 @@ default: {
 }
 ```
 
+## El caso de todos los días: el estado de una petición
+
+Una pantalla que carga datos suele modelarse con banderas sueltas: `cargando: boolean`, `error?: string`, `datos?: Pedido[]`. Eso permite combinaciones absurdas, como `cargando: true` **y** un error a la vez. Con una unión discriminada solo existen los estados reales:
+
+```ts
+type Carga<T> =
+  | { estado: 'cargando' }
+  | { estado: 'error'; mensaje: string }
+  | { estado: 'listo'; datos: T };
+
+function titulo(c: Carga<Pedido[]>): string {
+  switch (c.estado) {
+    case 'cargando': return 'Cargando…';
+    case 'error':    return `No se pudo cargar: ${c.mensaje}`;
+    case 'listo':    return `${c.datos.length} pedidos`;   // datos solo existe aquí
+  }
+}
+```
+
+No puedes leer `datos` sin haber comprobado antes que el estado es `'listo'`: el olvido que en JavaScript provoca «Cannot read properties of undefined» aquí es un error de compilación.
+
 :::callout[Haz que los estados imposibles sean irrepresentables]{type="key"}
 En lugar de un objeto con muchas propiedades opcionales (`radius?`, `width?`, `side?`…), modela cada variante por separado. El compilador hará el resto.
 :::

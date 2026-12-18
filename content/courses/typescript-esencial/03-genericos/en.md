@@ -54,7 +54,37 @@ values([{ id: 1, name: 'Ana' }], 'email');  // ✗ "email" is not a key
 
 ## Utility types
 
-TypeScript ships ready-made generics to transform types: `Partial<T>` (everything optional), `Required<T>`, `Pick<T, 'id' | 'name'>`, `Omit<T, 'password'>`, `Readonly<T>` and `Record<K, V>` for dictionaries.
+TypeScript ships ready-made generics to **derive** new types from an existing one, instead of copying them by hand:
+
+| Utility | Result | Typical use |
+|---|---|---|
+| `Partial<T>` | Every property optional | Data from an edit form |
+| `Pick<T, 'id' \| 'name'>` | Only those properties | A summary view |
+| `Omit<T, 'password'>` | Everything except those | What your API returns |
+| `Readonly<T>` | Nothing can be reassigned | Configuration |
+| `Record<K, V>` | Dictionary from keys `K` to values `V` | Totals per category |
+
+A real example from a single source type:
+
+```ts
+interface User { id: number; name: string; email: string; password: string }
+
+type PublicUser = Omit<User, 'password'>;                // never leaves the API
+type UserChanges = Partial<Pick<User, 'name' | 'email'>>;
+type CountByRole = Record<'admin' | 'editor' | 'reader', number>;
+
+function update(id: number, changes: UserChanges) { /* … */ }
+update(7, { email: 'ana@mail.com' });   // ✓ only what changes
+update(7, { password: '1234' });        // ✗ not allowed
+```
+
+If `User` gains a field tomorrow, the derived types update themselves.
+
+:::callout[Typical mistakes]{type="warning"}
+- Falling back to `any` when a generic "gets complicated": you lose exactly the protection you wanted.
+- Writing `<T>` and using `T` only in the result: the caller can pick any type and TypeScript does not check it.
+- Copying nearly identical interfaces instead of deriving them with `Pick` or `Omit`: they drift apart.
+:::
 
 :::callout[Generics in moderation]{type="tip"}
 If a type parameter appears only once in the signature, you probably do not need it. A generic is worth it when it **connects** the input with the output.
