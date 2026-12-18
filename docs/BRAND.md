@@ -87,6 +87,8 @@ Cargada mediante `next/font/google` en `apps/web/src/app/[locale]/layout.tsx` co
 - **Interfaz y lectura (`--font-sans`):** `Inter` (cuerpo general y contenido de la Noción).
 - **Código y certificados (`--font-mono`):** `JetBrains Mono` (editores CodeMirror, bloques Shiki y códigos `ONE-R-…` / `ONE-E-…`).
 
+Las tres familias se **precargan** (`preload`, valor por defecto de `next/font`). Todas aparecen sobre el pliegue en cada página: titulares, cuerpo, el atajo «Ctrl K» de la cabecera y el código en línea de las nociones. Si una fuente llegara después del primer pintado, el cambio de fuente (`swap`) volvería a partir las líneas y desplazaría la maquetación (CLS). El presupuesto de Lighthouse CI es CLS ≤ 0.05. No desactives la precarga de una fuente que se pinte sobre el pliegue.
+
 ---
 
 ## 5. Estrategia de modo claro / oscuro
