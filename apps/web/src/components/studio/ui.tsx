@@ -1,4 +1,5 @@
 import { cn } from '@one/ui';
+import type { Messages } from '@/i18n';
 
 export function Field({ label, hint, children, className }: { label: string; hint?: string; children: React.ReactNode; className?: string }) {
   return (
@@ -28,8 +29,9 @@ const STATUS: Record<string, string> = {
   PUBLISHED: 'bg-sprout-soft text-sprout-strong',
   ARCHIVED: 'bg-danger-soft text-danger',
 };
-const STATUS_LABEL: Record<string, string> = { DRAFT: 'Borrador', REVIEW: 'En revisión', PUBLISHED: 'Publicado', ARCHIVED: 'Archivado' };
 
-export function StatusBadge({ status }: { status: string }) {
-  return <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold', STATUS[status])}>{STATUS_LABEL[status] ?? status}</span>;
+/** Insignia del estado editorial; las etiquetas llegan del diccionario del idioma de la interfaz. */
+export function StatusBadge({ status, labels }: { status: string; labels: Messages['studio']['status'] }) {
+  const label = status in labels ? labels[status as keyof typeof labels] : status;
+  return <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold', STATUS[status])}>{label}</span>;
 }

@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, CircleAlert, FileUp, History, Save, Wand2 } from 'lucide-react';
 import { checkObjective, createVideoUpload, importHtml, previewNotion, saveConcept } from '@/app/actions/studio';
+import { fmt, type Messages } from '@/i18n';
 import { PracticeEditor } from './practice/practice-editor';
 import { DIRECTIVE_SNIPPETS, SLASH_COMMANDS } from './practice-templates';
 import { RevisionHistory } from './revision-history';
@@ -14,10 +15,14 @@ const SourceEditor = dynamic(() => import('./source-editor'), { ssr: false, load
 type Locale = 'es' | 'en';
 type Translation = { title: string; slug: string; objective: string; source: string };
 
+/** Grupos de textos de Studio que usa el editor del concepto y sus piezas (historial, práctica). */
+export type ConceptEditorLabels = Pick<Messages['studio'], 'concept' | 'history' | 'practice' | 'quiz' | 'sim'>;
+
 interface Props {
   conceptId: string;
   uiLocale: Locale;
   initial: { minutes: number; translations: Record<Locale, Translation>; practiceYaml: string };
+  labels: ConceptEditorLabels;
 }
 
 function useDebounced<T>(value: T, ms: number) {
@@ -29,7 +34,8 @@ function useDebounced<T>(value: T, ms: number) {
   return v;
 }
 
-export function ConceptEditor({ conceptId, uiLocale, initial }: Props) {
+export function ConceptEditor({ conceptId, uiLocale, initial, labels }: Props) {
+  const t = labels.concept;
   const [tab, setTab] = useState<Locale>(uiLocale);
   const [minutes, setMinutes] = useState(initial.minutes);
   const [translations, setTranslations] = useState(initial.translations);
@@ -69,40 +75,40 @@ export function ConceptEditor({ conceptId, uiLocale, initial }: Props) {
     setSaving(true);
     const res = await saveConcept(conceptId, { minutes, translations, practiceYaml });
     setSaving(false);
-    setStatus(res.ok ? 'Guardado ✓' : res.error, res.ok ? 3000 : undefined);
+    setStatus(res.ok ? t.saved : res.error, res.ok ? 3000 : undefined);
   };
 
   const upload = async (file: File) => {
-    const alt = file.type.startsWith('image/') ? prompt('Texto alternativo (accesibilidad):') ?? '' : '';
+    const alt = file.type.startsWith('image/') ? prompt(t.altPrompt) ?? '' : '';
     const form = new FormData();
     form.set('file', file);
     form.set('alt', alt);
-    setStatus('Subiendo…');
+    setStatus(t.uploading);
     const res = await fetch('/api/studio/upload', { method: 'POST', body: form });
     const data = (await res.json()) as { directive?: string; markdown?: string; error?: string };
-    if (!res.ok || !data.directive) return setStatus(`No se pudo subir: ${data.error ?? res.status}`);
+    if (!res.ok || !data.directive) return setStatus(fmt(t.uploadFailed, { error: data.error ?? res.status }));
     editor.current?.insert(`\n${data.directive}\n`);
-    if (data.markdown && confirm('¿Añadir también el texto extraído del PDF como borrador?')) editor.current?.insert(`\n${data.markdown}`);
-    setStatus('Recurso añadido ✓');
+    if (data.markdown && confirm(t.addPdfText)) editor.current?.insert(`\n${data.markdown}`);
+    setStatus(t.resourceAdded);
   };
 
   const uploadVideo = async (file: File) => {
-    setStatus('Preparando subida a Stream…');
+    setStatus(t.preparingVideo);
     const res = await createVideoUpload(file.name);
-    if ('error' in res) return setStatus('Cloudflare Stream no está configurado: usa ::video{youtube="…"} o una URL.');
+    if ('error' in res) return setStatus(t.streamMissing);
     const form = new FormData();
     form.set('file', file);
-    setStatus('Subiendo video…');
+    setStatus(t.uploadingVideo);
     const up = await fetch(res.uploadURL, { method: 'POST', body: form });
-    if (!up.ok) return setStatus('Falló la subida del video');
+    if (!up.ok) return setStatus(t.videoFailed);
     editor.current?.insert(`\n::video[${file.name}]{asset="${res.assetId}"}\n`);
-    setStatus('Video añadido ✓ (Stream lo procesa en segundo plano)');
+    setStatus(t.videoAdded);
   };
 
   return (
     <div className="space-y-6">
       <div className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-3 bg-paper/90 px-1 py-3 backdrop-blur">
-        <div className="flex rounded-full border border-line bg-card p-1" role="tablist">
+        <div className="flex rounded-full border border-line bg-card p-1" role="tablist" aria-label={t.contentLanguage}>
           {(['es', 'en'] as const).map((l) => (
             <button key={l} role="tab" aria-selected={tab === l} type="button" onClick={() => setTab(l)} className={`rounded-full px-4 py-1.5 text-sm font-bold uppercase ${tab === l ? 'bg-ink text-paper' : 'text-muted'}`}>
               {l}
@@ -110,14 +116,14 @@ export function ConceptEditor({ conceptId, uiLocale, initial }: Props) {
           ))}
         </div>
         <label className="flex items-center gap-2 text-sm">
-          Duración
+          {t.duration}
           <input type="number" min={1} max={60} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="input !w-20 !py-1.5" /> min
         </label>
         <button type="button" onClick={() => setHistoryOpen((v) => !v)} className="btn btn-ghost ml-auto" aria-expanded={historyOpen}>
-          <History className="size-4" aria-hidden /> Historial
+          <History className="size-4" aria-hidden /> {t.history}
         </button>
         <button type="button" onClick={save} className="btn btn-primary" disabled={saving}>
-          <Save className="size-4" aria-hidden /> {saving ? 'Guardando…' : 'Guardar'}
+          <Save className="size-4" aria-hidden /> {saving ? t.saving : t.save}
         </button>
         {status ? <span className="basis-full text-sm font-medium sm:basis-auto">{status}</span> : null}
       </div>
@@ -126,44 +132,46 @@ export function ConceptEditor({ conceptId, uiLocale, initial }: Props) {
         <RevisionHistory
           conceptId={conceptId}
           locale={tab}
+          uiLocale={uiLocale}
+          labels={labels.history}
           current={{ objective: current.objective, source: current.source }}
           onClose={() => setHistoryOpen(false)}
           onRestore={(revision) => {
             set(revision);
             setRestored((v) => v + 1);
-            setStatus('Versión restaurada en el editor: guarda para confirmarla.');
+            setStatus(t.restored);
           }}
         />
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
-          <span className="text-sm font-semibold">Título del concepto</span>
+          <span className="text-sm font-semibold">{t.title}</span>
           <input value={current.title} onChange={(e) => set({ title: e.target.value })} className="input mt-1.5" />
         </label>
         <label className="block">
-          <span className="text-sm font-semibold">Slug</span>
-          <input value={current.slug} onChange={(e) => set({ slug: e.target.value })} className="input mt-1.5 font-mono text-sm" placeholder="se genera del título" />
+          <span className="text-sm font-semibold">{t.slug}</span>
+          <input value={current.slug} onChange={(e) => set({ slug: e.target.value })} className="input mt-1.5 font-mono text-sm" placeholder={t.slugPlaceholder} />
         </label>
       </div>
 
       {/* O */}
       <section className="rounded-2xl border border-sun/40 bg-sun-soft p-5">
         <label className="block">
-          <span className="font-display font-bold">O · Objetivo</span>
-          <span className="ml-2 text-xs text-muted">Una frase verificable con verbo de acción: qué podrá HACER el estudiante.</span>
-          <input value={current.objective} onChange={(e) => set({ objective: e.target.value })} className="input mt-2" placeholder="Calcular… · Crear… · Resolver…" />
+          <span className="font-display font-bold">{t.objective}</span>
+          <span className="ml-2 text-xs text-muted">{t.objectiveHint}</span>
+          <input value={current.objective} onChange={(e) => set({ objective: e.target.value })} className="input mt-2" placeholder={t.objectivePlaceholder} />
         </label>
         {current.objective && objectiveCheck ? (
           <p className={`mt-2 flex items-center gap-1.5 text-sm ${objectiveCheck.ok ? 'text-sprout-strong' : 'text-danger'}`}>
             {objectiveCheck.ok ? <CheckCircle2 className="size-4" /> : <CircleAlert className="size-4" />}
             {objectiveCheck.ok
-              ? `Verbo de acción: «${objectiveCheck.verb}»`
+              ? fmt(t.objectiveOk, { verb: objectiveCheck.verb ?? '' })
               : objectiveCheck.reason === 'vague-verb'
-                ? `«${objectiveCheck.verb}» no es observable: usa un verbo de acción.`
+                ? fmt(t.objectiveVague, { verb: objectiveCheck.verb ?? '' })
                 : objectiveCheck.reason === 'too-long'
-                  ? 'Demasiado largo: una sola frase.'
-                  : 'Empieza con un verbo de acción en infinitivo.'}
+                  ? t.objectiveTooLong
+                  : t.objectiveNoVerb}
           </p>
         ) : null}
       </section>
@@ -171,36 +179,36 @@ export function ConceptEditor({ conceptId, uiLocale, initial }: Props) {
       {/* N */}
       <section className="rounded-2xl border border-sky/40 bg-sky-soft/40 p-5">
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="font-display font-bold">N · Noción</span>
+          <span className="font-display font-bold">{t.notion}</span>
           <span className="text-xs text-muted">
-            Markdown + directivas: escribe <kbd className="rounded border border-line bg-card px-1 font-mono">/</kbd> para insertar. Mínimo 40 palabras (200+ recomendado para SEO).
+            {t.notionHintBefore} <kbd className="rounded border border-line bg-card px-1 font-mono">/</kbd> {t.notionHintAfter}
           </span>
         </div>
         <div className="mb-3 flex flex-wrap gap-1.5">
-          {DIRECTIVE_SNIPPETS.map((s) => (
+          {DIRECTIVE_SNIPPETS[tab].map((s) => (
             <button key={s.label} type="button" className="chip hover:border-ink" onClick={() => editor.current?.insert(s.text)}>
               + {s.label}
             </button>
           ))}
           <label className="chip cursor-pointer hover:border-ink">
-            <FileUp className="size-3.5" /> Imagen / PDF / Lottie / Rive
+            <FileUp className="size-3.5" /> {t.uploadMedia}
             <input type="file" accept="image/*,application/pdf,.json,.lottie,.riv" className="sr-only" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
           </label>
           <label className="chip cursor-pointer hover:border-ink">
-            <FileUp className="size-3.5" /> Video
+            <FileUp className="size-3.5" /> {t.uploadVideo}
             <input type="file" accept="video/*" className="sr-only" onChange={(e) => e.target.files?.[0] && uploadVideo(e.target.files[0])} />
           </label>
           <button
             type="button"
             className="chip hover:border-ink"
             onClick={async () => {
-              const html = prompt('Pega el HTML a importar:');
+              const html = prompt(t.importHtmlPrompt);
               if (!html) return;
               const md = await importHtml(html);
               editor.current?.insert(`\n${md}\n`);
             }}
           >
-            <Wand2 className="size-3.5" /> Importar HTML
+            <Wand2 className="size-3.5" /> {t.importHtml}
           </button>
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
@@ -208,16 +216,16 @@ export function ConceptEditor({ conceptId, uiLocale, initial }: Props) {
             key={`md-${tab}-${restored}`}
             value={current.source}
             language="markdown"
-            label="Noción (Markdown)"
+            label={t.notionEditor}
             onChange={(v) => set({ source: v })}
             handleRef={editor}
-            slashCommands={SLASH_COMMANDS}
+            slashCommands={SLASH_COMMANDS[tab]}
           />
           <div className="max-h-[640px] overflow-y-auto rounded-xl border border-line bg-card p-5">
             {preview ? (
               <>
                 <p className="mb-3 text-xs text-muted">
-                  {preview.wordCount} palabras · {preview.readingMinutes} min de lectura
+                  {fmt(t.previewStats, { words: preview.wordCount, minutes: preview.readingMinutes })}
                 </p>
                 {preview.issues.length ? (
                   <ul className="mb-4 space-y-1 text-sm">
@@ -232,7 +240,7 @@ export function ConceptEditor({ conceptId, uiLocale, initial }: Props) {
                 <div className="notion" dangerouslySetInnerHTML={{ __html: preview.html }} />
               </>
             ) : (
-              <p className="text-sm text-muted">La vista previa aparece mientras escribes.</p>
+              <p className="text-sm text-muted">{t.previewEmpty}</p>
             )}
           </div>
         </div>
@@ -241,10 +249,10 @@ export function ConceptEditor({ conceptId, uiLocale, initial }: Props) {
       {/* E */}
       <section className="rounded-2xl border border-sprout/40 bg-sprout-soft/40 p-5">
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="font-display font-bold">E · Ejecución</span>
-          <span className="text-xs text-muted">Edita en visual o en YAML. Las respuestas se guardan aparte y nunca llegan al estudiante.</span>
+          <span className="font-display font-bold">{t.execution}</span>
+          <span className="text-xs text-muted">{t.executionHint}</span>
         </div>
-        <PracticeEditor yaml={practiceYaml} locale={tab} onChange={setPracticeYaml} />
+        <PracticeEditor yaml={practiceYaml} locale={tab} labels={labels} onChange={setPracticeYaml} />
       </section>
     </div>
   );

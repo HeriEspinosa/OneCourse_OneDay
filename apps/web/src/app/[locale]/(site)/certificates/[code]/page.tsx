@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { BadgeCheck, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { BRAND, LOCALES, LOCALE_META, type Locale } from '@one/core';
-import { LogoMark } from '@one/ui';
+import { CertificateSeal } from '@one/ui';
 import { PrintButton } from '@/components/certification/print-button';
 import { JsonLd } from '@/components/seo/json-ld';
 import { fmt, formatMinutes, getMessages } from '@/i18n';
@@ -117,8 +117,11 @@ async function Certificate({
         <article
           className={`card relative mx-auto max-w-4xl overflow-hidden p-8 text-center sm:p-14 print:border-2 print:shadow-none ${revoked ? 'opacity-70' : ''}`}
         >
-          <div className="sunrise absolute inset-x-0 top-0 h-2" aria-hidden />
-          <LogoMark className="mx-auto size-14" />
+          <div
+            className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-sun via-sky to-sprout"
+            aria-hidden
+          />
+          <CertificateSeal title={BRAND.name} />
           <p className="eyebrow mt-5">{kindLabel}</p>
           <p className="mt-8 text-sm uppercase tracking-widest text-muted">{p.awardedTo}</p>
           <h1 className="mt-2 font-display text-4xl font-extrabold sm:text-5xl">

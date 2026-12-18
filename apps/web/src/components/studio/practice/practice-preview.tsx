@@ -27,7 +27,7 @@ import type { Locale } from './model';
  * Vista previa del autor: la práctica tal como la verá el estudiante, con una variante aleatoria.
  * Califica en el navegador porque son los datos del propio autor (el estudiante nunca recibe la key).
  */
-export function PracticePreview({ entry, locale }: { entry: { spec: unknown; key: unknown }; locale: Locale }) {
+export function PracticePreview({ entry, locale, title, anotherVariant }: { entry: { spec: unknown; key: unknown }; locale: Locale; title: string; anotherVariant: string }) {
   const [seed, setSeed] = useState(() => Math.random().toString(36).slice(2));
   const spec = entry.spec as QuizSpec | SimulationSpec;
   const labels = getMessages(locale).practice;
@@ -35,9 +35,9 @@ export function PracticePreview({ entry, locale }: { entry: { spec: unknown; key
   return (
     <div className="rounded-2xl border border-dashed border-sprout bg-card p-4">
       <div className="mb-3 flex items-center gap-2">
-        <span className="text-xs font-bold uppercase tracking-wider text-sprout-strong">Vista del estudiante · {locale.toUpperCase()}</span>
+        <span className="text-xs font-bold uppercase tracking-wider text-sprout-strong">{title}</span>
         <button type="button" className="chip ml-auto hover:border-ink" onClick={() => setSeed(Math.random().toString(36).slice(2))}>
-          <Shuffle className="size-3.5" /> Otra variante
+          <Shuffle className="size-3.5" /> {anotherVariant}
         </button>
       </div>
       {spec.kind === 'QUIZ' ? (

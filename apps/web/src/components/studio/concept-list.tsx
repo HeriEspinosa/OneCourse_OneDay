@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, GripVertical, Trash2 } from 'lucide-react';
 import { deleteConcept, reorderConcepts } from '@/app/actions/studio';
+import { fmt, type Messages } from '@/i18n';
 
 export interface ConceptRow {
   id: string;
@@ -20,7 +21,7 @@ export interface ConceptRow {
  * Conceptos del curso: se reordenan arrastrando (ratón) o con las flechas (teclado y pantallas táctiles).
  * El orden se guarda al soltar; si el servidor lo rechaza, se vuelve al orden anterior.
  */
-export function ConceptList({ courseId, initial }: { courseId: string; initial: ConceptRow[] }) {
+export function ConceptList({ courseId, initial, labels: t }: { courseId: string; initial: ConceptRow[]; labels: Messages['studio']['conceptList'] }) {
   const [rows, setRows] = useState(initial);
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<number | null>(null);
@@ -29,15 +30,15 @@ export function ConceptList({ courseId, initial }: { courseId: string; initial: 
   const commit = async (next: ConceptRow[], moved: ConceptRow) => {
     const previous = rows;
     setRows(next);
-    setAnnounce('Guardando el orden…');
+    setAnnounce(t.saving);
     const res = await reorderConcepts(courseId, next.map((r) => r.id));
     if (!res.ok) {
       setRows(previous);
-      setAnnounce('No se pudo guardar el orden: recarga la página.');
+      setAnnounce(t.saveFailed);
       return;
     }
     // Se anuncia al confirmar el servidor: así nadie sale de la página creyendo guardado lo que no lo está.
-    setAnnounce(`«${moved.title}» ahora es el concepto ${next.indexOf(moved) + 1} de ${next.length}.`);
+    setAnnounce(fmt(t.moved, { title: moved.title, position: next.indexOf(moved) + 1, total: next.length }));
   };
 
   const moveTo = (id: string, target: number) => {
@@ -97,13 +98,13 @@ export function ConceptList({ courseId, initial }: { courseId: string; initial: 
                 <span>{row.locales.join(' · ')}</span>
               </p>
             </div>
-            <button type="button" className="grid size-8 place-items-center rounded-lg hover:bg-paper disabled:opacity-30" aria-label={`Subir «${row.title}»`} disabled={i === 0} onClick={() => moveTo(row.id, i - 1)}>
+            <button type="button" className="grid size-8 place-items-center rounded-lg hover:bg-paper disabled:opacity-30" aria-label={fmt(t.moveUp, { title: row.title })} disabled={i === 0} onClick={() => moveTo(row.id, i - 1)}>
               <ArrowUp className="size-4" />
             </button>
             <button
               type="button"
               className="grid size-8 place-items-center rounded-lg hover:bg-paper disabled:opacity-30"
-              aria-label={`Bajar «${row.title}»`}
+              aria-label={fmt(t.moveDown, { title: row.title })}
               disabled={i === rows.length - 1}
               onClick={() => moveTo(row.id, i + 2)}
             >
@@ -112,9 +113,9 @@ export function ConceptList({ courseId, initial }: { courseId: string; initial: 
             <button
               type="button"
               className="grid size-8 place-items-center rounded-lg text-danger hover:bg-danger-soft"
-              aria-label={`Eliminar «${row.title}»`}
+              aria-label={fmt(t.remove, { title: row.title })}
               onClick={async () => {
-                if (!confirm(`¿Eliminar «${row.title}»? Se borran su Noción, su práctica y su historial.`)) return;
+                if (!confirm(fmt(t.confirmRemove, { title: row.title }))) return;
                 setRows((all) => all.filter((r) => r.id !== row.id));
                 await deleteConcept(row.id);
               }}
@@ -125,7 +126,7 @@ export function ConceptList({ courseId, initial }: { courseId: string; initial: 
         ))}
       </ol>
       <p id="concept-order-help" className="mt-2 text-xs text-muted">
-        Arrastra para reordenar, o usa las flechas.
+        {t.help}
       </p>
       <p role="status" aria-live="polite" className="sr-only">
         {announce}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import type { Messages } from '@/i18n';
 import type { SimContent } from './model';
 
 const W = 168;
@@ -61,13 +62,26 @@ function endingColor(score: number, threshold: number) {
   return { stroke: 'var(--danger)', fill: 'var(--danger-soft)' };
 }
 
-export function SimGraph({ sim, selected, threshold, onSelect }: { sim: SimContent; selected?: string; threshold: number; onSelect: (id: string) => void }) {
+export function SimGraph({
+  sim,
+  selected,
+  threshold,
+  labels: t,
+  onSelect,
+}: {
+  sim: SimContent;
+  selected?: string;
+  threshold: number;
+  /** Textos del grafo y su leyenda (se reutilizan los del constructor de simulaciones). */
+  labels: Pick<Messages['studio']['sim'], 'graph' | 'legendStart' | 'legendDecision' | 'legendPass' | 'legendPartial' | 'legendFail'>;
+  onSelect: (id: string) => void;
+}) {
   const g = useMemo(() => layout(sim), [sim]);
   const letters = 'ABCDEFGHIJ';
 
   return (
     <div className="overflow-x-auto rounded-xl border border-line bg-paper">
-      <svg width={g.width} height={g.height} role="img" aria-label="Grafo de la simulación" className="block">
+      <svg width={g.width} height={g.height} role="img" aria-label={t.graph} className="block">
         <defs>
           <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M0,0 L10,5 L0,10 z" fill="var(--muted)" />
@@ -114,11 +128,11 @@ export function SimGraph({ sim, selected, threshold, onSelect }: { sim: SimConte
         })}
       </svg>
       <p className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line px-3 py-2 text-xs text-muted">
-        <span>▶ inicio</span>
-        <span className="text-sky-strong">■ decisión</span>
-        <span className="text-sprout-strong">■ final aprobado</span>
-        <span className="text-warn">■ final parcial</span>
-        <span className="text-danger">■ final no aprobado · - - ciclo o nodo inalcanzable</span>
+        <span>{t.legendStart}</span>
+        <span className="text-sky-strong">{t.legendDecision}</span>
+        <span className="text-sprout-strong">{t.legendPass}</span>
+        <span className="text-warn">{t.legendPartial}</span>
+        <span className="text-danger">{t.legendFail}</span>
       </p>
     </div>
   );

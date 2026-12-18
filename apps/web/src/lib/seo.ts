@@ -61,7 +61,12 @@ export function organizationLd(): WithContext<Organization> {
     '@id': `${SITE_URL}/#organization`,
     name: BRAND.name,
     url: SITE_URL,
-    logo: absolute('/icon.svg'),
+    logo: {
+      '@type': 'ImageObject',
+      url: absolute('/icon-512.png'),
+      width: '512',
+      height: '512',
+    },
     founder: { '@type': 'Person', name: BRAND.founder },
     slogan: BRAND.tagline.es,
   };

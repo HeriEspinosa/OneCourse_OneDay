@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { History, RotateCcw, X } from 'lucide-react';
 import { diffLines, diffStats, type DiffLine } from '@one/core';
 import { getRevision, listRevisions } from '@/app/actions/studio';
+import { fmt, type Messages } from '@/i18n';
 
 type Locale = 'es' | 'en';
 type Revision = Awaited<ReturnType<typeof getRevision>>;
@@ -11,13 +12,16 @@ type Entry = Awaited<ReturnType<typeof listRevisions>>[number];
 
 interface Props {
   conceptId: string;
+  /** Idioma del contenido cuyas versiones se listan (pestaña ES/EN del editor). */
   locale: Locale;
+  /** Idioma de la interfaz: textos y formato de fechas. */
+  uiLocale: Locale;
+  labels: Messages['studio']['history'];
   current: { objective: string; source: string };
   onRestore: (revision: { objective: string; source: string }) => void;
   onClose: () => void;
 }
 
-const when = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' });
 const CONTEXT = 2;
 
 /** Colapsa los tramos largos sin cambios, dejando contexto alrededor de cada cambio. */
@@ -43,7 +47,8 @@ function withContext(diff: DiffLine[]): Array<DiffLine | { op: 'skip'; count: nu
  * Historial de la Noción (N) y el Objetivo (O): cada guardado con cambios es una revisión.
  * Se compara con lo que hay ahora en el editor y se puede restaurar (hay que guardar para confirmarlo).
  */
-export function RevisionHistory({ conceptId, locale, current, onRestore, onClose }: Props) {
+export function RevisionHistory({ conceptId, locale, uiLocale, labels: t, current, onRestore, onClose }: Props) {
+  const when = new Intl.DateTimeFormat(uiLocale, { dateStyle: 'medium', timeStyle: 'short' });
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [selected, setSelected] = useState<Revision | null>(null);
 
@@ -68,21 +73,21 @@ export function RevisionHistory({ conceptId, locale, current, onRestore, onClose
       <div className="mb-4 flex items-center gap-2">
         <History className="size-5" aria-hidden />
         <h2 id="history-title" className="font-display font-bold">
-          Historial · {locale.toUpperCase()}
+          {fmt(t.title, { locale: locale.toUpperCase() })}
         </h2>
-        <span className="text-xs text-muted">Una versión por cada guardado con cambios en el Objetivo o la Noción.</span>
-        <button type="button" onClick={onClose} className="ml-auto grid size-8 place-items-center rounded-lg hover:bg-paper" aria-label="Cerrar historial">
+        <span className="text-xs text-muted">{t.lead}</span>
+        <button type="button" onClick={onClose} className="ml-auto grid size-8 place-items-center rounded-lg hover:bg-paper" aria-label={t.close}>
           <X className="size-4" />
         </button>
       </div>
 
       {!entries ? (
-        <p className="text-sm text-muted">Cargando…</p>
+        <p className="text-sm text-muted">{t.loading}</p>
       ) : !entries.length ? (
-        <p className="text-sm text-muted">Aún no hay versiones guardadas en este idioma.</p>
+        <p className="text-sm text-muted">{t.empty}</p>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
-          <ol className="max-h-[480px] space-y-1 overflow-y-auto" aria-label="Versiones">
+          <ol className="max-h-[480px] space-y-1 overflow-y-auto" aria-label={t.versions}>
             {entries.map((entry, i) => (
               <li key={entry.id}>
                 <button
@@ -93,8 +98,8 @@ export function RevisionHistory({ conceptId, locale, current, onRestore, onClose
                 >
                   <span className="block font-semibold">{when.format(new Date(entry.createdAt))}</span>
                   <span className={`block text-xs ${selected?.id === entry.id ? 'text-paper/70' : 'text-muted'}`}>
-                    {entry.author ?? 'Importación'}
-                    {i === 0 ? ' · última guardada' : ''}
+                    {entry.author ?? t.import}
+                    {i === 0 ? t.latest : ''}
                   </span>
                 </button>
               </li>
@@ -103,26 +108,26 @@ export function RevisionHistory({ conceptId, locale, current, onRestore, onClose
 
           <div className="min-w-0">
             {!selected || !diff ? (
-              <p className="text-sm text-muted">Elige una versión para compararla con lo que tienes ahora en el editor.</p>
+              <p className="text-sm text-muted">{t.pick}</p>
             ) : (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                   {same ? (
-                    <span className="font-semibold text-sprout-strong">Igual que lo que tienes ahora.</span>
+                    <span className="font-semibold text-sprout-strong">{t.same}</span>
                   ) : (
                     <>
                       <span>
                         {stats!.added || stats!.removed ? (
                           <>
-                            <span className="font-mono text-sprout-strong">+{stats!.added}</span> líneas de esta versión ·{' '}
-                            <span className="font-mono text-danger">−{stats!.removed}</span> líneas que solo están ahora
+                            <span className="font-mono text-sprout-strong">+{stats!.added}</span> {t.added} ·{' '}
+                            <span className="font-mono text-danger">−{stats!.removed}</span> {t.removed}
                           </>
                         ) : (
-                          'La Noción es igual; cambia el Objetivo.'
+                          t.objectiveOnly
                         )}
                       </span>
                       <button type="button" className="btn btn-primary ml-auto !py-1.5 text-sm" onClick={() => onRestore({ objective: selected.objective, source: selected.source })}>
-                        <RotateCcw className="size-4" aria-hidden /> Restaurar en el editor
+                        <RotateCcw className="size-4" aria-hidden /> {t.restore}
                       </button>
                     </>
                   )}
@@ -130,17 +135,17 @@ export function RevisionHistory({ conceptId, locale, current, onRestore, onClose
 
                 {selected.objective !== current.objective ? (
                   <div className="rounded-lg border border-line p-3 text-sm">
-                    <p className="mb-1 text-xs font-bold uppercase text-muted">Objetivo</p>
+                    <p className="mb-1 text-xs font-bold uppercase text-muted">{t.objective}</p>
                     <p className="text-danger line-through">{current.objective || '—'}</p>
                     <p className="text-sprout-strong">{selected.objective || '—'}</p>
                   </div>
                 ) : null}
 
-                <pre className="max-h-[420px] overflow-auto rounded-lg border border-line bg-paper py-2 font-mono text-xs leading-relaxed" aria-label="Diferencias en la Noción">
+                <pre className="max-h-[420px] overflow-auto rounded-lg border border-line bg-paper py-2 font-mono text-xs leading-relaxed" aria-label={t.diff}>
                   {withContext(diff).map((line, i) =>
                     line.op === 'skip' ? (
                       <div key={i} className="px-3 py-0.5 text-muted">
-                        ··· {line.count} líneas sin cambios
+                        {fmt(t.unchanged, { n: line.count })}
                       </div>
                     ) : (
                       <div

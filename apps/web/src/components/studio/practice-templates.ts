@@ -1,3 +1,5 @@
+import type { SlashCommand } from './source-editor';
+
 /** Plantillas de práctica (E) listas para editar. Formato: settings + shared + contenido por idioma. */
 export const PRACTICE_TEMPLATES = {
   QUIZ: `type: QUIZ
@@ -123,6 +125,9 @@ content:
   es:
     title: Tu consulta
     instructions: Lista los pedidos de más de 100 (id, cliente, total), del mayor al menor total.
+  en:
+    title: Your query
+    instructions: List the orders in \`pedidos\` over 100 (id, cliente, total), from the highest to the lowest total.
 `,
   HTML: `type: CODE
 shared:
@@ -177,6 +182,31 @@ content:
         - name: Los enlaces tienen destino
           selector: nav a:not([href])
           count: { eq: 0 }
+  en:
+    title: Your page
+    instructions: |
+      Build a header with a navigation menu of **two links** in a row (use flexbox on \`nav ul\`)
+      and a \`<main>\` with a single \`<h1>\` heading. Declare the document language.
+    html:
+      checks:
+        - name: There is a <nav> inside <header>
+          selector: header nav
+        - name: The menu has two links
+          selector: nav a
+          count: { eq: 2 }
+        - name: The menu uses flexbox
+          css: { selector: nav ul, property: display, value: flex }
+    hidden:
+      checks:
+        - name: A single <h1> inside <main>
+          selector: main h1
+          count: { eq: 1 }
+        - name: The document declares its language
+          selector: html
+          attr: { name: lang }
+        - name: Links have a destination
+          selector: nav a:not([href])
+          count: { eq: 0 }
 `,
   SIMULATION: `type: SIMULATION
 settings:
@@ -221,31 +251,69 @@ content:
 `,
 } as const;
 
-export const DIRECTIVE_SNIPPETS = [
-  { label: 'Nota', text: '\n:::callout[Título]{type="tip"}\nTexto de la nota.\n:::\n' },
-  { label: 'Clave', text: '\n:::callout[Recuerda]{type="key"}\nIdea clave.\n:::\n' },
-  { label: 'Aviso', text: '\n:::callout[Cuidado]{type="warning"}\nAdvertencia.\n:::\n' },
-  { label: 'YouTube', text: '\n::video[Título del video]{youtube="ID_DEL_VIDEO"}\n' },
-  { label: 'Tecla', text: ':kbd[Ctrl+S]' },
-  { label: 'Código', text: '\n```js\n// código\n```\n' },
-];
+type ContentLocale = 'es' | 'en';
+
+export interface DirectiveSnippet {
+  label: string;
+  text: string;
+}
 
 /**
- * Comandos «/» del editor de la Noción. Plantillas con campos (`${…}`) que se recorren con Tab.
- * Cubren todas las directivas que entiende el pipeline de contenido (`@one/content`).
+ * Atajos de la barra de la Noción. Van por idioma del CONTENIDO (la pestaña ES/EN que se edita),
+ * porque insertan texto de ejemplo que termina dentro de la Noción de ese idioma.
  */
-export const SLASH_COMMANDS = [
-  { label: '/nota', detail: 'Nota destacada', snippet: ':::callout[${Título}]{type="tip"}\n${Texto de la nota.}\n:::\n' },
-  { label: '/clave', detail: 'Idea clave', snippet: ':::callout[${Recuerda}]{type="key"}\n${La idea que no se puede olvidar.}\n:::\n' },
-  { label: '/info', detail: 'Información', snippet: ':::callout[${Dato}]{type="info"}\n${Contexto útil.}\n:::\n' },
-  { label: '/aviso', detail: 'Advertencia', snippet: ':::callout[${Cuidado}]{type="warning"}\n${El error típico.}\n:::\n' },
-  { label: '/video', detail: 'Video de YouTube', snippet: '::video[${Título del video}]{youtube="${ID_DEL_VIDEO}"}\n' },
-  { label: '/pdf', detail: 'Visor de PDF (recurso subido)', snippet: '::pdf[${Título}]{asset="${ID_DEL_RECURSO}" pages="${1-3}"}\n' },
-  { label: '/lottie', detail: 'Animación Lottie', snippet: '::lottie[${Descripción}]{asset="${ID_DEL_RECURSO}" loop}\n' },
-  { label: '/rive', detail: 'Animación interactiva Rive', snippet: '::rive[${Descripción}]{asset="${ID_DEL_RECURSO}"}\n' },
-  { label: '/imagen', detail: 'Imagen con texto alternativo', snippet: '![${Texto alternativo}](${https://…})\n' },
-  { label: '/codigo', detail: 'Bloque de código', snippet: '```${js}\n${// código}\n```\n' },
-  { label: '/tabla', detail: 'Tabla', snippet: '| ${Columna} | ${Columna} |\n|---|---|\n| ${valor} | ${valor} |\n' },
-  { label: '/titulo', detail: 'Encabezado de sección', snippet: '## ${Título}\n' },
-  { label: '/tecla', detail: 'Atajo de teclado', snippet: ':kbd[${Ctrl+S}]' },
-] as const;
+export const DIRECTIVE_SNIPPETS: Record<ContentLocale, readonly DirectiveSnippet[]> = {
+  es: [
+    { label: 'Nota', text: '\n:::callout[Título]{type="tip"}\nTexto de la nota.\n:::\n' },
+    { label: 'Clave', text: '\n:::callout[Recuerda]{type="key"}\nIdea clave.\n:::\n' },
+    { label: 'Aviso', text: '\n:::callout[Cuidado]{type="warning"}\nAdvertencia.\n:::\n' },
+    { label: 'YouTube', text: '\n::video[Título del video]{youtube="ID_DEL_VIDEO"}\n' },
+    { label: 'Tecla', text: ':kbd[Ctrl+S]' },
+    { label: 'Código', text: '\n```js\n// código\n```\n' },
+  ],
+  en: [
+    { label: 'Note', text: '\n:::callout[Title]{type="tip"}\nNote text.\n:::\n' },
+    { label: 'Key idea', text: '\n:::callout[Remember]{type="key"}\nKey idea.\n:::\n' },
+    { label: 'Warning', text: '\n:::callout[Careful]{type="warning"}\nWarning.\n:::\n' },
+    { label: 'YouTube', text: '\n::video[Video title]{youtube="VIDEO_ID"}\n' },
+    { label: 'Shortcut', text: ':kbd[Ctrl+S]' },
+    { label: 'Code', text: '\n```js\n// code\n```\n' },
+  ],
+};
+
+/**
+ * Comandos «/» del editor de la Noción, por idioma del contenido. Plantillas con campos (`${…}`)
+ * que se recorren con Tab. Cubren todas las directivas que entiende el pipeline de contenido (`@one/content`).
+ */
+export const SLASH_COMMANDS: Record<ContentLocale, readonly SlashCommand[]> = {
+  es: [
+    { label: '/nota', detail: 'Nota destacada', snippet: ':::callout[${Título}]{type="tip"}\n${Texto de la nota.}\n:::\n' },
+    { label: '/clave', detail: 'Idea clave', snippet: ':::callout[${Recuerda}]{type="key"}\n${La idea que no se puede olvidar.}\n:::\n' },
+    { label: '/info', detail: 'Información', snippet: ':::callout[${Dato}]{type="info"}\n${Contexto útil.}\n:::\n' },
+    { label: '/aviso', detail: 'Advertencia', snippet: ':::callout[${Cuidado}]{type="warning"}\n${El error típico.}\n:::\n' },
+    { label: '/video', detail: 'Video de YouTube', snippet: '::video[${Título del video}]{youtube="${ID_DEL_VIDEO}"}\n' },
+    { label: '/pdf', detail: 'Visor de PDF (recurso subido)', snippet: '::pdf[${Título}]{asset="${ID_DEL_RECURSO}" pages="${1-3}"}\n' },
+    { label: '/lottie', detail: 'Animación Lottie', snippet: '::lottie[${Descripción}]{asset="${ID_DEL_RECURSO}" loop}\n' },
+    { label: '/rive', detail: 'Animación interactiva Rive', snippet: '::rive[${Descripción}]{asset="${ID_DEL_RECURSO}"}\n' },
+    { label: '/imagen', detail: 'Imagen con texto alternativo', snippet: '![${Texto alternativo}](${https://…})\n' },
+    { label: '/codigo', detail: 'Bloque de código', snippet: '```${js}\n${// código}\n```\n' },
+    { label: '/tabla', detail: 'Tabla', snippet: '| ${Columna} | ${Columna} |\n|---|---|\n| ${valor} | ${valor} |\n' },
+    { label: '/titulo', detail: 'Encabezado de sección', snippet: '## ${Título}\n' },
+    { label: '/tecla', detail: 'Atajo de teclado', snippet: ':kbd[${Ctrl+S}]' },
+  ],
+  en: [
+    { label: '/note', detail: 'Highlighted note', snippet: ':::callout[${Title}]{type="tip"}\n${Note text.}\n:::\n' },
+    { label: '/key', detail: 'Key idea', snippet: ':::callout[${Remember}]{type="key"}\n${The idea not to forget.}\n:::\n' },
+    { label: '/info', detail: 'Information', snippet: ':::callout[${Fact}]{type="info"}\n${Useful context.}\n:::\n' },
+    { label: '/warning', detail: 'Warning', snippet: ':::callout[${Careful}]{type="warning"}\n${The typical mistake.}\n:::\n' },
+    { label: '/video', detail: 'YouTube video', snippet: '::video[${Video title}]{youtube="${VIDEO_ID}"}\n' },
+    { label: '/pdf', detail: 'PDF viewer (uploaded asset)', snippet: '::pdf[${Title}]{asset="${ASSET_ID}" pages="${1-3}"}\n' },
+    { label: '/lottie', detail: 'Lottie animation', snippet: '::lottie[${Description}]{asset="${ASSET_ID}" loop}\n' },
+    { label: '/rive', detail: 'Interactive Rive animation', snippet: '::rive[${Description}]{asset="${ASSET_ID}"}\n' },
+    { label: '/image', detail: 'Image with alternative text', snippet: '![${Alternative text}](${https://…})\n' },
+    { label: '/code', detail: 'Code block', snippet: '```${js}\n${// code}\n```\n' },
+    { label: '/table', detail: 'Table', snippet: '| ${Column} | ${Column} |\n|---|---|\n| ${value} | ${value} |\n' },
+    { label: '/heading', detail: 'Section heading', snippet: '## ${Title}\n' },
+    { label: '/kbd', detail: 'Keyboard shortcut', snippet: ':kbd[${Ctrl+S}]' },
+  ],
+};

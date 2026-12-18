@@ -25,15 +25,6 @@ export interface PracticeDraft {
 export const ITEM_KINDS = ['single', 'multiple', 'truefalse', 'order', 'fill', 'numeric'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
-export const ITEM_KIND_LABEL: Record<ItemKind, string> = {
-  single: 'Opción única',
-  multiple: 'Opción múltiple',
-  truefalse: 'Verdadero / falso',
-  order: 'Ordenar pasos',
-  fill: 'Completar',
-  numeric: 'Numérica con variables',
-};
-
 export interface QuizItem {
   id: string;
   kind: ItemKind;

@@ -1,12 +1,14 @@
 import type { Locale } from './locales';
 
 /**
- * Identidad de marca: el ÚNICO lugar donde se define el nombre del producto.
+ * Identidad de marca: el ÚNICO lugar donde se define el nombre, la firma y la paleta canónica.
  * Cambiar la marca o el dominio empieza y termina aquí.
  */
 export const BRAND = {
   name: 'OneCourse OneDay',
   shortName: 'OneCourse',
+  compactName: 'ONE',
+  markName: 'Impulso O·1',
   method: 'ONE',
   legalName: 'OneCourse OneDay',
   founder: 'Ing. Heri Espinosa',
@@ -30,8 +32,18 @@ export const BRAND = {
   },
   colors: {
     sun: '#FF5B14',
+    sunStrong: '#C93B04',
+    sunDark: '#FF7A3D',
+    sky: '#2F5BFF',
+    skyDark: '#7B98FF',
+    sprout: '#0F8F47',
+    sproutDark: '#3CCF7F',
     ink: '#0E0E10',
+    inkDark: '#F3F2EE',
     paper: '#FAF9F6',
+    paperDark: '#0C0C0E',
+    muted: '#5C5C66',
+    line: '#E6E3DC',
   },
 } as const satisfies {
   tagline: Record<Locale, string>;

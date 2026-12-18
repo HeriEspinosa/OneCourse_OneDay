@@ -31,7 +31,15 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: t.meta.homeTitle, template: `%s · ${BRAND.name}` },
     description: t.meta.homeDescription,
     applicationName: BRAND.name,
-    icons: { icon: '/icon.svg' },
+    icons: {
+      icon: [
+        { url: '/icon.svg', type: 'image/svg+xml' },
+        { url: '/favicon.ico', sizes: '32x32' },
+        { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      ],
+      shortcut: '/favicon.ico',
+      apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+    },
     authors: [{ name: BRAND.founder }],
     creator: BRAND.founder,
     openGraph: {
@@ -56,7 +64,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: BRAND.colors.paper },
-    { media: '(prefers-color-scheme: dark)', color: '#0c0c0e' },
+    { media: '(prefers-color-scheme: dark)', color: BRAND.colors.paperDark },
   ],
 };
 

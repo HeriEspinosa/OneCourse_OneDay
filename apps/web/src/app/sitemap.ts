@@ -56,7 +56,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             videos: videos.map((video) => ({
               title: video.title ?? versions[0]!.data.title,
               description: versions[0]!.data.objective,
-              thumbnail_loc: video.youtube ? `https://i.ytimg.com/vi/${video.youtube}/hqdefault.jpg` : absolute('/icon.svg'),
+              thumbnail_loc: video.youtube ? `https://i.ytimg.com/vi/${video.youtube}/hqdefault.jpg` : absolute('/icon-512.png'),
               ...(video.youtube ? { player_loc: `https://www.youtube-nocookie.com/embed/${video.youtube}` } : { content_loc: video.src }),
             })),
           }

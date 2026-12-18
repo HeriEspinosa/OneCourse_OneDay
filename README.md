@@ -72,7 +72,7 @@ packages/practice Motor anti-trampa: quiz parametrizado, código y SQL con tests
 packages/content  Markdown + directivas → HTML saneado, importadores de HTML y PDF
 packages/db       Prisma 7 + PostgreSQL: borrador ↔ modelo publicado, publicación, intentos
 packages/contracts Esquemas Zod compartidos por la API (OpenAPI) y el MCP
-packages/ui       Tokens de diseño (amanecer O·N·E), logo
+packages/ui       Tokens DTCG (paleta WCAG AA), identidad «Impulso O·1» y sello de certificados
 tools/cli         Contenido como código: importar, publicar, roles, API keys
 content/          Catálogo como código: 22 cursos bilingües, 12 rutas y 7 especializaciones (ver «Catálogo»)
 ```
@@ -109,6 +109,7 @@ pnpm dev                        # http://localhost:3000
 | `pnpm content:import [carpeta] [--only=curso] [--no-publish]` | Contenido como código |
 | `pnpm db:migrate` · `pnpm db:studio` | Migraciones en desarrollo · Prisma Studio |
 | `pnpm cert:revoke <código> <motivo>` | Revoca un certificado ONE |
+| `pnpm brand:assets` | Regenera los SVGs del brand kit, `favicon.ico` e iconos PWA/iOS desde la geometría «Impulso O·1» |
 
 ## Crear cursos
 
@@ -191,6 +192,7 @@ Nunca se envían correos, IPs, cookies ni query strings. Sin las variables no se
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): capas, flujos y diagramas.
 - [docs/TECHNICAL.md](docs/TECHNICAL.md): decisiones técnicas, modelo de datos y guía de escalabilidad.
 - [docs/USER_MANUAL.md](docs/USER_MANUAL.md): guía para estudiantes, editores y administradores, y solución de problemas.
+- [docs/BRAND.md](docs/BRAND.md): identidad visual «Impulso O·1», tokens DTCG, auditoría WCAG AA y assets PWA.
 
 ## Calidad verificada
 

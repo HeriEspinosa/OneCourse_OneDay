@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { CheckCircle2, CircleAlert, Copy, Eye, EyeOff } from 'lucide-react';
 import { compilePractice, DEFAULT_SETTINGS } from '@one/practice';
 import { validatePractice } from '@/app/actions/studio';
+import { fmt, type Messages } from '@/i18n';
 import { PRACTICE_TEMPLATES } from '../practice-templates';
 import { parseDraft, stringifyDraft, type Locale, type PracticeDraft, type QuizContent, type Settings, type SimContent } from './model';
 import { PracticePreview } from './practice-preview';
@@ -13,11 +14,14 @@ import { SimulationBuilder } from './simulation-builder';
 
 const SourceEditor = dynamic(() => import('../source-editor'), { ssr: false, loading: () => <div className="h-[280px] animate-pulse rounded-xl bg-paper" /> });
 
-const TEMPLATE_LABEL: Record<keyof typeof PRACTICE_TEMPLATES, string> = { QUIZ: 'Quiz', CODE: 'Código', SQL: 'SQL', HTML: 'HTML/CSS', SIMULATION: 'Simulación' };
+/** Textos de Studio que usan el editor de práctica y sus constructores visuales. */
+export type PracticeEditorLabels = Pick<Messages['studio'], 'practice' | 'quiz' | 'sim'>;
 
 interface Props {
   yaml: string;
+  /** Idioma del contenido que se edita (pestaña ES/EN). */
   locale: Locale;
+  labels: PracticeEditorLabels;
   onChange: (yaml: string) => void;
 }
 
@@ -25,7 +29,8 @@ interface Props {
  * Editor de la Ejecución (E): modo visual para quiz y simulación, YAML para todo.
  * La fuente de verdad es el YAML; el modo visual lo lee y lo reescribe.
  */
-export function PracticeEditor({ yaml, locale, onChange }: Props) {
+export function PracticeEditor({ yaml, locale, labels, onChange }: Props) {
+  const t = labels.practice;
   const [mode, setMode] = useState<'visual' | 'yaml'>('visual');
   const [yamlVersion, setYamlVersion] = useState(0);
   const [showPreview, setShowPreview] = useState(false);
@@ -55,10 +60,10 @@ export function PracticeEditor({ yaml, locale, onChange }: Props) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-full border border-line bg-card p-1 text-sm" role="tablist" aria-label="Modo de edición">
+        <div className="flex rounded-full border border-line bg-card p-1 text-sm" role="tablist" aria-label={t.mode}>
           {(['visual', 'yaml'] as const).map((m) => (
             <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => switchMode(m)} className={`rounded-full px-3 py-1 font-semibold ${mode === m ? 'bg-ink text-paper' : 'text-muted'}`}>
-              {m === 'visual' ? 'Visual' : 'YAML'}
+              {m === 'visual' ? t.visual : t.yaml}
             </button>
           ))}
         </div>
@@ -69,13 +74,13 @@ export function PracticeEditor({ yaml, locale, onChange }: Props) {
               type="button"
               className="chip hover:border-ink"
               onClick={() => {
-                if (!yaml.trim() || confirm('¿Reemplazar la práctica actual por la plantilla?')) {
+                if (!yaml.trim() || confirm(t.confirmTemplate)) {
                   onChange(PRACTICE_TEMPLATES[type]);
                   setYamlVersion((v) => v + 1);
                 }
               }}
             >
-              Plantilla {TEMPLATE_LABEL[type]}
+              {fmt(t.template, { name: t.templates[type] })}
             </button>
           ))}
         </div>
@@ -84,12 +89,12 @@ export function PracticeEditor({ yaml, locale, onChange }: Props) {
       {mode === 'visual' && !visualSupported ? (
         <p className="rounded-xl bg-paper px-3 py-2 text-sm text-muted">
           {!draft
-            ? 'Elige una plantilla para empezar o escribe la práctica en YAML.'
+            ? t.pickTemplate
             : draft.type === 'CODE'
-              ? 'Los ejercicios de código, SQL y HTML/CSS se editan en YAML (comprobaciones visibles, ocultas y solución de referencia).'
+              ? t.codeInYaml
               : parsed.ok
                 ? ''
-                : `YAML inválido: ${parsed.error}`}
+                : fmt(t.invalidYaml, { error: parsed.error })}
         </p>
       ) : null}
 
@@ -97,19 +102,19 @@ export function PracticeEditor({ yaml, locale, onChange }: Props) {
         <div className="space-y-4">
           <div className="grid gap-3 rounded-xl border border-line bg-card p-3 text-sm sm:grid-cols-4">
             <label className="block">
-              <span className="font-semibold">Para aprobar: {Math.round(settings.passThreshold * 100)} %</span>
+              <span className="font-semibold">{fmt(t.passThreshold, { n: Math.round(settings.passThreshold * 100) })}</span>
               <input type="range" min={0.5} max={1} step={0.05} value={settings.passThreshold} onChange={(e) => setSettings({ passThreshold: Number(e.target.value) })} className="mt-2 w-full accent-[var(--sprout)]" />
             </label>
             <label className="block">
-              <span className="font-semibold">Intentos por día</span>
+              <span className="font-semibold">{t.attemptsPerDay}</span>
               <input type="number" min={1} max={50} className="input mt-1 !py-1.5" value={settings.maxAttemptsPerDay} onChange={(e) => setSettings({ maxAttemptsPerDay: Number(e.target.value) })} />
             </label>
             <label className="block">
-              <span className="font-semibold">Espera tras fallar (s)</span>
+              <span className="font-semibold">{t.cooldown}</span>
               <input type="number" min={0} max={3600} className="input mt-1 !py-1.5" value={settings.cooldownSec} onChange={(e) => setSettings({ cooldownSec: Number(e.target.value) })} />
             </label>
             <label className="block">
-              <span className="font-semibold">Tiempo mínimo (s)</span>
+              <span className="font-semibold">{t.minTime}</span>
               <input type="number" min={0} max={3600} className="input mt-1 !py-1.5" value={settings.minTimeSec} onChange={(e) => setSettings({ minTimeSec: Number(e.target.value) })} />
             </label>
           </div>
@@ -119,25 +124,26 @@ export function PracticeEditor({ yaml, locale, onChange }: Props) {
               type="button"
               className="btn btn-ghost"
               onClick={() => setContent(structuredClone(draft.content[other]!))}
-              title="Copia preguntas, variables y respuestas; luego traduce los textos"
+              title={t.copyFromHint}
             >
-              <Copy className="size-4" /> Copiar desde {other.toUpperCase()} para traducir
+              <Copy className="size-4" /> {fmt(t.copyFrom, { locale: other.toUpperCase() })}
             </button>
           ) : null}
 
           {draft.type === 'QUIZ' ? (
-            <QuizBuilder content={(draft.content[locale] ?? { items: [] }) as unknown as QuizContent} locale={locale} onChange={(c) => setContent(c as unknown as Record<string, unknown>)} />
+            <QuizBuilder content={(draft.content[locale] ?? { items: [] }) as unknown as QuizContent} locale={locale} labels={labels.quiz} onChange={(c) => setContent(c as unknown as Record<string, unknown>)} />
           ) : (
             <SimulationBuilder
               content={(draft.content[locale] ?? { start: '', nodes: {} }) as unknown as SimContent}
               threshold={settings.passThreshold}
+              labels={labels.sim}
               onChange={(c) => setContent(c as unknown as Record<string, unknown>)}
             />
           )}
         </div>
       ) : null}
 
-      {mode === 'yaml' ? <SourceEditor key={`yaml-${yamlVersion}`} value={yaml} language="yaml" label="Práctica (YAML)" onChange={onChange} minHeight="280px" /> : null}
+      {mode === 'yaml' ? <SourceEditor key={`yaml-${yamlVersion}`} value={yaml} language="yaml" label={t.yamlEditor} onChange={onChange} minHeight="280px" /> : null}
 
       {/* Validación en vivo + vista del estudiante */}
       {draft ? (
@@ -152,14 +158,14 @@ export function PracticeEditor({ yaml, locale, onChange }: Props) {
             </ul>
           ) : compiled ? (
             <p className="flex items-center gap-1.5 text-sm text-sprout-strong">
-              <CheckCircle2 className="size-4" /> Práctica válida · idiomas: {Object.keys(compiled.locales).join(', ') || '—'}
+              <CheckCircle2 className="size-4" /> {fmt(t.valid, { locales: Object.keys(compiled.locales).join(', ') || '—' })}
             </p>
           ) : null}
 
           <div className="flex flex-wrap gap-2">
             {(draft.type === 'QUIZ' || draft.type === 'SIMULATION') && localeEntry ? (
               <button type="button" className="btn btn-ghost" onClick={() => setShowPreview((v) => !v)}>
-                {showPreview ? <EyeOff className="size-4" /> : <Eye className="size-4" />} {showPreview ? 'Ocultar vista del estudiante' : 'Probar como estudiante'}
+                {showPreview ? <EyeOff className="size-4" /> : <Eye className="size-4" />} {showPreview ? t.hidePreview : t.showPreview}
               </button>
             ) : null}
             {draft.type === 'CODE' ? (
@@ -173,17 +179,17 @@ export function PracticeEditor({ yaml, locale, onChange }: Props) {
                   setValidating(false);
                 }}
               >
-                {validating ? 'Ejecutando la solución de referencia…' : 'Verificar solución de referencia'}
+                {validating ? t.runningReference : t.checkReference}
               </button>
             ) : null}
             {serverCheck ? (
               <span className={`self-center text-sm ${serverCheck.ok ? 'text-sprout-strong' : 'text-danger'}`}>
-                {serverCheck.ok ? 'La referencia pasa todos sus tests.' : serverCheck.issues.join(' · ')}
+                {serverCheck.ok ? t.referenceOk : serverCheck.issues.join(' · ')}
               </span>
             ) : null}
           </div>
 
-          {showPreview && localeEntry && (draft.type === 'QUIZ' || draft.type === 'SIMULATION') ? <PracticePreview key={yaml.length} entry={localeEntry} locale={locale} /> : null}
+          {showPreview && localeEntry && (draft.type === 'QUIZ' || draft.type === 'SIMULATION') ? <PracticePreview key={yaml.length} entry={localeEntry} locale={locale} title={fmt(t.studentView, { locale: locale.toUpperCase() })} anotherVariant={t.anotherVariant} /> : null}
         </div>
       ) : null}
     </div>

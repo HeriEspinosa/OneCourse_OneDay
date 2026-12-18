@@ -1,6 +1,7 @@
 import 'server-only';
 import type { Transporter } from 'nodemailer';
 import { BRAND } from '@one/core';
+import { absolute } from './site';
 
 let transport: Promise<Transporter> | undefined;
 
@@ -40,35 +41,61 @@ export async function sendEmail(params: { to: string; subject: string; html: str
   console.info(`[email] ${params.to} · ${params.subject}\n${params.text}`);
 }
 
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** Cabecera de marca compartida por los correos transaccionales (compatible con Gmail/Outlook). */
+function emailShell(params: { maxWidth: number; body: string }) {
+  const iconUrl = escapeHtml(absolute('/icon-192.png'));
+  return `<!doctype html><html><body style="margin:0;padding:24px 16px;background:${BRAND.colors.paper};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:${BRAND.colors.ink}">
+  <div style="max-width:${params.maxWidth}px;margin:16px auto;background:#ffffff;border:1px solid ${BRAND.colors.line};border-radius:18px;overflow:hidden">
+    <div style="height:4px;background:linear-gradient(90deg,${BRAND.colors.sun} 0%,${BRAND.colors.sky} 52%,${BRAND.colors.sprout} 100%)"></div>
+    <div style="padding:32px">
+      <table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:24px">
+        <tr>
+          <td style="vertical-align:middle;padding-right:10px">
+            <img src="${iconUrl}" width="32" height="32" alt="${escapeHtml(BRAND.name)}" style="display:block;border-radius:8px" />
+          </td>
+          <td style="vertical-align:middle;font-size:17px;letter-spacing:-0.02em">
+            <strong style="color:${BRAND.colors.ink}">OneCourse</strong> <span style="color:${BRAND.colors.muted};font-weight:500">OneDay</span>
+          </td>
+        </tr>
+      </table>
+      ${params.body}
+    </div>
+  </div></body></html>`;
+}
+
 export function magicLinkEmail(url: string, locale: 'es' | 'en') {
   const copy =
     locale === 'en'
       ? { subject: 'Your sign-in link', title: 'Sign in to OneCourse OneDay', cta: 'Sign in', note: 'The link expires in 5 minutes. If you did not request it, ignore this email.' }
       : { subject: 'Tu enlace para entrar', title: 'Entra a OneCourse OneDay', cta: 'Entrar', note: 'El enlace caduca en 5 minutos. Si no lo pediste, ignora este correo.' };
-  const html = `<!doctype html><html><body style="margin:0;background:#faf9f6;font-family:system-ui,sans-serif;color:#0e0e10">
-  <div style="max-width:480px;margin:40px auto;padding:32px;background:#fff;border:1px solid #e6e3dc;border-radius:16px">
-    <div style="width:36px;height:36px;border-radius:50%;background:#ff5b14"></div>
-    <h1 style="font-size:22px;margin:20px 0 8px">${copy.title}</h1>
-    <p style="color:#5c5c66;margin:0 0 24px">${BRAND.tagline[locale]}</p>
-    <a href="${url}" style="display:inline-block;background:#0e0e10;color:#faf9f6;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600">${copy.cta}</a>
-    <p style="color:#5c5c66;font-size:13px;margin-top:24px">${copy.note}</p>
-  </div></body></html>`;
+  const html = emailShell({
+    maxWidth: 480,
+    body: `
+      <h1 style="font-size:22px;line-height:1.2;margin:0 0 8px">${copy.title}</h1>
+      <p style="color:${BRAND.colors.muted};margin:0 0 24px;font-size:15px">${BRAND.tagline[locale]}</p>
+      <a href="${escapeHtml(url)}" style="display:inline-block;background:${BRAND.colors.ink};color:${BRAND.colors.paper};padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:600;font-size:15px">${copy.cta}</a>
+      <p style="color:${BRAND.colors.muted};font-size:13px;margin:24px 0 0">${copy.note}</p>
+    `,
+  });
   return { subject: copy.subject, html, text: `${copy.title}\n\n${url}\n\n${copy.note}` };
 }
 
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
 /** Aviso transaccional genérico (flujo editorial de Studio). */
 export function noticeEmail(params: { title: string; body: string; note?: string | null; cta: string; url: string }) {
-  const note = params.note ? `<blockquote style="margin:0 0 24px;padding:12px 16px;background:#faf9f6;border-left:3px solid #ff5b14;border-radius:8px;white-space:pre-wrap">${escapeHtml(params.note)}</blockquote>` : '';
-  const html = `<!doctype html><html><body style="margin:0;background:#faf9f6;font-family:system-ui,sans-serif;color:#0e0e10">
-  <div style="max-width:520px;margin:40px auto;padding:32px;background:#fff;border:1px solid #e6e3dc;border-radius:16px">
-    <div style="width:36px;height:36px;border-radius:50%;background:#ff5b14"></div>
-    <h1 style="font-size:20px;margin:20px 0 8px">${escapeHtml(params.title)}</h1>
-    <p style="color:#5c5c66;margin:0 0 20px">${escapeHtml(params.body)}</p>
-    ${note}
-    <a href="${params.url}" style="display:inline-block;background:#0e0e10;color:#faf9f6;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600">${escapeHtml(params.cta)}</a>
-  </div></body></html>`;
+  const note = params.note
+    ? `<blockquote style="margin:0 0 24px;padding:12px 16px;background:${BRAND.colors.paper};border-left:3px solid ${BRAND.colors.sun};border-radius:8px;white-space:pre-wrap">${escapeHtml(params.note)}</blockquote>`
+    : '';
+  const html = emailShell({
+    maxWidth: 520,
+    body: `
+      <h1 style="font-size:20px;line-height:1.25;margin:0 0 8px">${escapeHtml(params.title)}</h1>
+      <p style="color:${BRAND.colors.muted};margin:0 0 20px;font-size:15px">${escapeHtml(params.body)}</p>
+      ${note}
+      <a href="${escapeHtml(params.url)}" style="display:inline-block;background:${BRAND.colors.ink};color:${BRAND.colors.paper};padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:600;font-size:15px">${escapeHtml(params.cta)}</a>
+    `,
+  });
   const text = [params.title, params.body, params.note ? `«${params.note}»` : '', params.url].filter(Boolean).join('\n\n');
   return { subject: params.title, html, text };
 }

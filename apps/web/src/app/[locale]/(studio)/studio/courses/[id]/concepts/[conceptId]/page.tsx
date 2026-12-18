@@ -3,13 +3,14 @@ import { notFound } from 'next/navigation';
 import { stringify } from 'yaml';
 import { getDb } from '@one/db';
 import { ConceptEditor } from '@/components/studio/concept-editor';
-import { getLocale } from '@/i18n/server';
+import { getT } from '@/i18n/server';
 import { routes } from '@/lib/routes';
 
 export const instant = false;
 
 export default async function ConceptEditorPage({ params }: PageProps<'/[locale]/studio/courses/[id]/concepts/[conceptId]'>) {
-  const locale = await getLocale();
+  const { locale, t: messages } = await getT();
+  const { concept: conceptLabels, history, practice, quiz, sim } = messages.studio;
   const { id, conceptId } = await params;
   const concept = await getDb().concept.findFirst({
     where: { id: conceptId, courseId: id },
@@ -34,6 +35,7 @@ export default async function ConceptEditorPage({ params }: PageProps<'/[locale]
       <ConceptEditor
         conceptId={concept.id}
         uiLocale={locale}
+        labels={{ concept: conceptLabels, history, practice, quiz, sim }}
         initial={{ minutes: concept.estimatedMinutes, translations: { es: pick('es'), en: pick('en') }, practiceYaml: draft ? (draft.source ?? stringify(draft.authoring, { lineWidth: 0 })) : '' }}
       />
     </div>

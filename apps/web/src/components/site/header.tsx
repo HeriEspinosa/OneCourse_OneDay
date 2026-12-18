@@ -28,8 +28,8 @@ export async function Header() {
         {t.nav.skip}
       </a>
       <div className="container-one flex h-16 items-center gap-3">
-        <Link href={routes.home(locale)} aria-label={BRAND.name} className="mr-2">
-          <Logo name={BRAND.name} />
+        <Link href={routes.home(locale)} aria-label={BRAND.name} className="mr-2 shrink-0">
+          <Logo name={BRAND.name} compactName={BRAND.compactName} responsive />
         </Link>
 
         <nav aria-label={t.nav.explore} className="hidden items-center gap-1 text-[0.95rem] font-medium lg:flex">
