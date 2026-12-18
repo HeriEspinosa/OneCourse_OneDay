@@ -1,8 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { parse } from 'yaml';
 import { signIn, uniqueEmail } from './helpers';
+
+const contentDir = path.resolve(import.meta.dirname, '../../../content/courses');
+
+/** Conceptos del curso según `content/` (carpetas `01-…`, `02-…`): el total crece al ampliar un curso. */
+const conceptCount = (course: string) => readdirSync(path.join(contentDir, course)).filter((entry) => /^\d{2}-/.test(entry)).length;
 
 test.describe('Ejecución (E) con sesión', () => {
   test('simulación: camino ideal aprueba y el progreso persiste', async ({ page }) => {
@@ -18,7 +23,7 @@ test.describe('Ejecución (E) con sesión', () => {
     await expect(page.getByText('¡Aprobado!')).toBeVisible();
 
     await page.goto('/es/cursos/git-en-un-dia');
-    await expect(page.getByText('1 de 3 conceptos aprobados')).toBeVisible();
+    await expect(page.getByText(`1 de ${conceptCount('git-en-un-dia')} conceptos aprobados`)).toBeVisible();
   });
 
   test('quiz: cada intento es distinto y un fallo impone espera', async ({ page }) => {

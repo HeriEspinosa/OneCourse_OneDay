@@ -12,6 +12,19 @@ import { SESSION_HINT_COOKIE } from './session-hint';
 
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
 
+/**
+ * Límites de Better Auth: activos en producción.
+ *
+ * Los e2e del CI arrancan la app con `pnpm start` (producción) y entran decenas de veces desde 127.0.0.1,
+ * así que agotan los 5 enlaces mágicos por minuto. El CI los apaga con `AUTH_RATE_LIMIT=off`.
+ * En Vercel esa variable se ignora: el despliegue real no puede quedar sin límites por un error de configuración.
+ */
+function isAuthRateLimitEnabled(): boolean {
+  if (process.env.NODE_ENV !== 'production') return false;
+  if (process.env.VERCEL_ENV) return true;
+  return process.env.AUTH_RATE_LIMIT !== 'off';
+}
+
 const google =
   process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
     ? { google: { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET } }
@@ -59,8 +72,8 @@ export const auth = betterAuth({
       else if (ctx.path === '/sign-out') ctx.setCookie(SESSION_HINT_COOKIE, '', { path: '/', sameSite: 'lax', httpOnly: false, secure, maxAge: 0 });
     }),
   },
-  // Límite por IP (incluye 5 magic links/min). Activo en producción; local y CI no se bloquean.
-  rateLimit: { enabled: process.env.NODE_ENV === 'production', window: 60, max: 100 },
+  // Límite por IP (el plugin de enlace mágico suma 5 peticiones/min entre envío y verificación).
+  rateLimit: { enabled: isAuthRateLimitEnabled(), window: 60, max: 100 },
   plugins: [
     magicLink({
       expiresIn: 300,

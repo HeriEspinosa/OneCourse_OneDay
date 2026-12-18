@@ -39,7 +39,9 @@ function safeDecode(segment: string): string {
  * Con Cache Components la página envía primero el shell (estado 200), así que un `notFound()` dentro de ella
  * no puede cambiar el estado. La guía de Next.js 16 indica comprobarlo aquí, antes de que empiece el streaming:
  * 1. Código con formato válido pero escrito distinto (minúsculas, O por 0…) → 308 a la forma canónica.
- * 2. Código con formato inválido o inexistente → se reescribe al verificador con estado 404 y el aviso «no encontrado».
+ * 2. Código con formato inválido o inexistente → se reescribe a `certificates/missing`, una ruta que llama a
+ *    `notFound()` durante el prerender: la respuesta sale con 404 real y la interfaz del verificador con el aviso.
+ *    (Un `rewrite(url, { status: 404 })` no basta: en producción gana el 200 de la página destino.)
  * 3. Si la base de datos falla, se deja pasar: la página sigue mostrando la interfaz de no encontrado.
  */
 async function certificateGate(request: NextRequest, locale: ProxyLocale, segment: string) {
@@ -60,11 +62,12 @@ async function certificateGate(request: NextRequest, locale: ProxyLocale, segmen
     }
   }
 
-  // Ruta interna del verificador (la carpeta de la app usa el segmento en inglés).
+  // Ruta interna (la carpeta de la app usa el segmento en inglés). La URL visible no cambia:
+  // la página de no encontrado lee de ella el código para mostrarlo en el formulario.
   const url = request.nextUrl.clone();
-  url.pathname = `/${locale}/certificates`;
-  url.search = `?missing=${encodeURIComponent(raw.slice(0, 64))}`;
-  return NextResponse.rewrite(url, { status: 404 });
+  url.pathname = `/${locale}/certificates/missing`;
+  url.search = '';
+  return NextResponse.rewrite(url);
 }
 
 /**

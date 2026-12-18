@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { LOCALES, normalizeCertificateCode, type Locale } from '@one/core';
 import { PageHero } from '@/components/catalog/bits';
 import { CertificationRules } from '@/components/certification/certification-rules';
+import { VerifyForm } from '@/components/certification/verify-form';
 import { getMessages } from '@/i18n';
 import { getLocale } from '@/i18n/server';
 import { routes } from '@/lib/routes';
@@ -20,14 +21,8 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-const firstParam = (value: string | string[] | undefined) =>
-  (Array.isArray(value) ? value[0] : value)?.trim() ?? '';
-
-/**
- * - `?code=…`: valida el formato y lleva a la página del certificado.
- * - `?missing=…`: lo pone el Proxy al reescribir aquí, con estado 404, un código que no existe.
- */
-async function VerifyForm({
+/** `?code=…`: si el formato es válido, lleva a la página del certificado (allí el Proxy decide 200 o 404). */
+async function CodeRedirect({
   locale,
   searchParams,
 }: {
@@ -35,39 +30,12 @@ async function VerifyForm({
   searchParams: PageProps<'/[locale]/certificates'>['searchParams'];
 }) {
   const t = getMessages(locale).certification.page;
-  const params = await searchParams;
-  const missing = firstParam(params.missing).slice(0, 64);
-  const input = missing || firstParam(params.code);
-  const code = !missing && input ? normalizeCertificateCode(input) : null;
+  const { code: param } = await searchParams;
+  const input = (Array.isArray(param) ? param[0] : param)?.trim() ?? '';
+  const code = input ? normalizeCertificateCode(input) : null;
   if (code) redirect(routes.certificate(locale, code));
-
-  return (
-    <form action={routes.certificates(locale)} method="get" className="card mt-8 max-w-xl p-5">
-      <label htmlFor="code" className="font-semibold">
-        {t.verifyLabel}
-      </label>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <input
-          id="code"
-          name="code"
-          defaultValue={input}
-          required
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="ONE-R-XXXX-XXXX-XXXX"
-          className="min-w-0 flex-1 rounded-xl border border-line bg-paper px-4 py-2.5 font-mono uppercase"
-        />
-        <button type="submit" className="btn btn-primary">
-          {t.verifyButton}
-        </button>
-      </div>
-      {input ? (
-        <p role="alert" className="mt-3 text-sm text-danger">
-          {t.notFound}
-        </p>
-      ) : null}
-    </form>
-  );
+  // Formato inválido: se queda aquí con lo escrito y el aviso.
+  return <VerifyForm action={routes.certificates(locale)} labels={t} defaultValue={input} notFound={Boolean(input)} />;
 }
 
 export default async function CertificatesPage({
@@ -81,7 +49,7 @@ export default async function CertificatesPage({
         <h2 className="mt-8 text-xl font-bold">{t.page.verifyTitle}</h2>
         <p className="mt-1 text-muted">{t.page.verifyLead}</p>
         <Suspense fallback={<div className="card mt-8 h-32 max-w-xl animate-pulse" />}>
-          <VerifyForm locale={locale} searchParams={searchParams} />
+          <CodeRedirect locale={locale} searchParams={searchParams} />
         </Suspense>
       </PageHero>
       <div className="container-one py-12">
