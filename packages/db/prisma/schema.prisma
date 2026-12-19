@@ -115,6 +115,9 @@ model User {
   revisions     ContentRevision[]
   courseEvents  CourseEvent[]
   certificates  Certificate[]
+  siteSettings  SiteSetting[]     @relation("SiteSettingAuthor")
+  legalOverrides LegalOverride[]  @relation("LegalAuthor")
+  auditLogs     AuditLog[]
 
   @@map("user")
 }
@@ -666,4 +669,49 @@ model ApiKey {
   createdAt       DateTime     @default(now())
 
   @@index([organizationId])
+}
+
+// ─── Sitio y administración (Studio) ────────────────────────────────────
+
+enum LegalKind {
+  PRIVACY
+  TERMS
+}
+
+/// Ajustes editables del sitio (banner de anuncios, etc.). El valor se valida con Zod en la app.
+model SiteSetting {
+  key         String   @id
+  value       Json
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+  updatedBy   User?    @relation("SiteSettingAuthor", fields: [updatedById], references: [id], onDelete: SetNull)
+}
+
+/// Texto legal editado desde Studio; si no existe, se usa el texto por defecto del código.
+model LegalOverride {
+  kind        LegalKind
+  locale      Locale
+  title       String
+  lead        String    @default("")
+  body        String
+  updatedAt   DateTime  @updatedAt
+  updatedById String?
+  updatedBy   User?     @relation("LegalAuthor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@id([kind, locale])
+}
+
+/// Bitácora de acciones administrativas (roles, certificados, ajustes, borrados).
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  targetType String
+  targetId   String?
+  summary    String
+  meta       Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
 }

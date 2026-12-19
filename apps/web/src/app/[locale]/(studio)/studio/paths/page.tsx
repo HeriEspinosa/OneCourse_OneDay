@@ -1,85 +1,128 @@
-import { LOCALES } from '@one/core';
+import type { Locale } from '@one/core';
 import { getDb } from '@one/db';
-import { saveSequence } from '@/app/actions/studio';
-import { Field, Panel } from '@/components/studio/ui';
-import { fmt, type Messages } from '@/i18n';
+import { PathsManager, type SequenceRecord } from '@/components/studio/paths-manager';
+import type { SequenceOption } from '@/components/studio/sequence-builder';
+import { PageHeader } from '@/components/studio/ui';
 import { getT } from '@/i18n/server';
+import { routes } from '@/lib/routes';
 
 export const instant = false;
 
-function SequenceForm({ kind, itemsHint, items, t }: { kind: 'path' | 'specialization'; itemsHint: string; items: string[]; t: Messages['studio']['paths'] }) {
-  return (
-    <form action={saveSequence.bind(null, kind)} className="space-y-3">
-      <Field label={t.key} hint={t.keyHint}>
-        <input name="key" className="input font-mono text-sm" />
-      </Field>
-      {LOCALES.map((l) => (
-        <fieldset key={l} className="space-y-2 rounded-xl border border-line p-3">
-          <legend className="px-1 text-xs font-bold uppercase">{l}</legend>
-          <input name={`title.${l}`} className="input" placeholder={t.titlePlaceholder} required={l === 'es'} />
-          <input name={`slug.${l}`} className="input font-mono text-sm" placeholder={t.slugPlaceholder} />
-          <textarea name={`summary.${l}`} className="input" rows={2} placeholder={t.summaryPlaceholder} />
-          {kind === 'specialization' ? <textarea name={`outcomes.${l}`} className="input" rows={2} placeholder={t.outcomesPlaceholder} /> : null}
-        </fieldset>
-      ))}
-      <Field label={itemsHint} hint={t.itemsHint}>
-        <input name="items" className="input font-mono text-sm" list={`${kind}-items`} required />
-        <datalist id={`${kind}-items`}>
-          {items.map((i) => (
-            <option key={i} value={i} />
-          ))}
-        </datalist>
-      </Field>
-      <button className="btn btn-primary w-full">{t.save}</button>
-    </form>
-  );
-}
-
-export default async function PathsStudio() {
+export default async function PathsStudio({ searchParams }: PageProps<'/[locale]/studio/paths'>) {
   const { locale, t: messages } = await getT();
   const t = messages.studio.paths;
+  const query = await searchParams;
+  const editingParam = typeof query.edit === 'string' ? query.edit : undefined;
+
   const db = getDb();
   const [paths, specs, courses] = await Promise.all([
-    db.path.findMany({ orderBy: { order: 'asc' }, include: { translations: true, courses: { orderBy: { order: 'asc' }, include: { course: { select: { key: true } } } } } }),
-    db.specialization.findMany({ orderBy: { order: 'asc' }, include: { translations: true, paths: { orderBy: { order: 'asc' }, include: { path: { select: { key: true } } } } } }),
-    db.course.findMany({ select: { key: true } }),
+    db.path.findMany({
+      orderBy: { order: 'asc' },
+      include: {
+        translations: true,
+        _count: { select: { certificates: true } },
+        courses: {
+          orderBy: { order: 'asc' },
+          include: { course: { select: { key: true, concepts: { select: { estimatedMinutes: true } } } } },
+        },
+      },
+    }),
+    db.specialization.findMany({
+      orderBy: { order: 'asc' },
+      include: {
+        translations: true,
+        _count: { select: { certificates: true } },
+        paths: { orderBy: { order: 'asc' }, include: { path: { select: { key: true } } } },
+      },
+    }),
+    db.course.findMany({
+      orderBy: { updatedAt: 'desc' },
+      select: {
+        key: true,
+        status: true,
+        translations: { select: { locale: true, title: true } },
+        concepts: { select: { estimatedMinutes: true } },
+      },
+    }),
   ]);
-  const title = (translations: Array<{ locale: string; title: string }>) => (translations.find((t) => t.locale === locale) ?? translations[0])?.title;
+
+  const titleOf = (translations: Array<{ locale: string; title: string }>, fallback: string) =>
+    (translations.find((tr) => tr.locale === locale) ?? translations[0])?.title ?? fallback;
+
+  const pickPathTr = (rows: (typeof paths)[number]['translations'], l: Locale) => {
+    const tr = rows.find((x) => x.locale === l);
+    return {
+      title: tr?.title ?? '',
+      slug: tr?.slug ?? '',
+      summary: tr?.summary ?? '',
+      outcomes: '',
+      seoTitle: tr?.seoTitle ?? '',
+      seoDescription: tr?.seoDescription ?? '',
+    };
+  };
+
+  const pickSpecTr = (rows: (typeof specs)[number]['translations'], l: Locale) => {
+    const tr = rows.find((x) => x.locale === l);
+    return {
+      title: tr?.title ?? '',
+      slug: tr?.slug ?? '',
+      summary: tr?.summary ?? '',
+      outcomes: tr?.outcomes.join('\n') ?? '',
+      seoTitle: tr?.seoTitle ?? '',
+      seoDescription: tr?.seoDescription ?? '',
+    };
+  };
+
+  const pathRecords: SequenceRecord[] = paths.map((p) => ({
+    id: p.id,
+    key: p.key,
+    order: p.order,
+    title: titleOf(p.translations, p.key),
+    items: p.courses.map((c) => c.course.key),
+    certificatesCount: p._count.certificates,
+    translations: { es: pickPathTr(p.translations, 'es'), en: pickPathTr(p.translations, 'en') },
+  }));
+
+  const specRecords: SequenceRecord[] = specs.map((s) => ({
+    id: s.id,
+    key: s.key,
+    order: s.order,
+    title: titleOf(s.translations, s.key),
+    items: s.paths.map((p) => p.path.key),
+    certificatesCount: s._count.certificates,
+    translations: { es: pickSpecTr(s.translations, 'es'), en: pickSpecTr(s.translations, 'en') },
+  }));
+
+  const courseOptions: SequenceOption[] = courses.map((c) => ({
+    key: c.key,
+    title: titleOf(c.translations, c.key),
+    minutes: c.concepts.reduce((sum, x) => sum + Math.max(0, x.estimatedMinutes), 0),
+    meta: messages.studio.status[c.status],
+  }));
+
+  const pathOptions: SequenceOption[] = paths.map((p) => ({
+    key: p.key,
+    title: titleOf(p.translations, p.key),
+    minutes: p.courses.reduce(
+      (sum, c) => sum + c.course.concepts.reduce((s, x) => s + Math.max(0, x.estimatedMinutes), 0),
+      0,
+    ),
+    meta: `${p.courses.length} d`,
+  }));
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-extrabold">{t.title}</h1>
-        <p className="mt-1 text-muted">{t.lead}</p>
-      </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title={t.paths}>
-          <ul className="mb-6 space-y-2 text-sm">
-            {paths.map((p) => (
-              <li key={p.id} className="rounded-xl border border-line p-3">
-                <p className="font-semibold">{title(p.translations)}</p>
-                <p className="font-mono text-xs text-muted">
-                  {p.key}: {p.courses.map((c, i) => `${fmt(t.day, { n: i + 1 })} ${c.course.key}`).join(' → ')}
-                </p>
-              </li>
-            ))}
-          </ul>
-          <SequenceForm kind="path" itemsHint={t.courses} items={courses.map((c) => c.key)} t={t} />
-        </Panel>
-        <Panel title={t.specializations}>
-          <ul className="mb-6 space-y-2 text-sm">
-            {specs.map((s) => (
-              <li key={s.id} className="rounded-xl border border-line p-3">
-                <p className="font-semibold">{title(s.translations)}</p>
-                <p className="font-mono text-xs text-muted">
-                  {s.key}: {s.paths.map((p) => p.path.key).join(' → ')}
-                </p>
-              </li>
-            ))}
-          </ul>
-          <SequenceForm kind="specialization" itemsHint={t.paths} items={paths.map((p) => p.key)} t={t} />
-        </Panel>
-      </div>
+      <PageHeader eyebrow={messages.studio.home.eyebrow} title={t.title} lead={t.lead} />
+      <PathsManager
+        baseHref={routes.studio(locale, 'paths')}
+        paths={pathRecords}
+        specializations={specRecords}
+        courseOptions={courseOptions}
+        pathOptions={pathOptions}
+        editingParam={editingParam}
+        labels={t}
+        common={messages.studio.common}
+      />
     </div>
   );
 }

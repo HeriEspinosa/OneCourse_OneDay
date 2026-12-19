@@ -90,8 +90,9 @@ export async function publishCourse(db: Db, courseId: string, options: PublishOp
   const course = await db.course.findUniqueOrThrow({ where: { id: courseId }, include: courseInclude() });
   const locales = (options.locales ?? course.translations.map((t) => t.locale)).filter((l) => LOCALES.includes(l));
 
-  // Recursos referenciados en las Nociones
+  // Recursos referenciados en las Nociones y portada del curso
   const assetIds = new Set<string>();
+  if (course.coverAssetId) assetIds.add(course.coverAssetId);
   for (const concept of course.concepts) {
     for (const t of concept.translations) for (const m of t.source.matchAll(ASSET_REF)) assetIds.add(m[1]!);
   }
@@ -224,6 +225,10 @@ export async function publishCourse(db: Db, courseId: string, options: PublishOp
           minutes,
           version,
           publishedAt: publishedAt.toISOString(),
+          cover:
+            course.coverAssetId && assets[course.coverAssetId]
+              ? { url: assets[course.coverAssetId]!.url, alt: assets[course.coverAssetId]!.alt ?? null }
+              : null,
           terms,
           alternates: slugs,
           concepts: course.concepts.map((concept) => {

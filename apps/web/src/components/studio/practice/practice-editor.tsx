@@ -7,6 +7,7 @@ import { compilePractice, DEFAULT_SETTINGS } from '@one/practice';
 import { validatePractice } from '@/app/actions/studio';
 import { fmt, type Messages } from '@/i18n';
 import { PRACTICE_TEMPLATES } from '../practice-templates';
+import { CodeSettingsBar } from './code-settings-bar';
 import { parseDraft, stringifyDraft, type Locale, type PracticeDraft, type QuizContent, type Settings, type SimContent } from './model';
 import { PracticePreview } from './practice-preview';
 import { QuizBuilder } from './quiz-builder';
@@ -141,6 +142,18 @@ export function PracticeEditor({ yaml, locale, labels, onChange }: Props) {
             />
           )}
         </div>
+      ) : null}
+
+      {draft?.type === 'CODE' ? (
+        <CodeSettingsBar
+          draft={draft}
+          locale={locale}
+          labels={t}
+          onChange={(next) => {
+            write(next);
+            setYamlVersion((v) => v + 1);
+          }}
+        />
       ) : null}
 
       {mode === 'yaml' ? <SourceEditor key={`yaml-${yamlVersion}`} value={yaml} language="yaml" label={t.yamlEditor} onChange={onChange} minHeight="280px" /> : null}

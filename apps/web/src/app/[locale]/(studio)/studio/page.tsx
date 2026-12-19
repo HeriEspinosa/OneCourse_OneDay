@@ -1,8 +1,10 @@
 import Link from 'next/link';
-import { Layers, Send } from 'lucide-react';
-import { getDb } from '@one/db';
+import { connection } from 'next/server';
+import { Award, BookCheck, FileUp, Image as ImageIcon, Plus, Send, Users } from 'lucide-react';
+import { getDb, getStudioOverview } from '@one/db';
+import { CourseDirectory, type CourseDirectoryRow } from '@/components/studio/course-directory';
 import { NewCourseForm } from '@/components/studio/new-course-form';
-import { Panel, StatusBadge } from '@/components/studio/ui';
+import { PageHeader, Panel, StatCard } from '@/components/studio/ui';
 import { fmt } from '@/i18n';
 import { getT } from '@/i18n/server';
 import { routes } from '@/lib/routes';
@@ -10,33 +12,109 @@ import { routes } from '@/lib/routes';
 export const instant = false;
 
 export default async function StudioHome() {
+  await connection();
   const { locale, t: messages } = await getT();
   const t = messages.studio;
-  const courses = await getDb().course.findMany({
-    orderBy: { updatedAt: 'desc' },
-    include: {
-      translations: true,
-      _count: { select: { concepts: true } },
-      published: { select: { locale: true } },
-      events: {
-        where: { kind: 'SUBMITTED' },
-        orderBy: { createdAt: 'desc' },
-        take: 1,
-        select: { createdAt: true, note: true, actor: { select: { name: true, email: true } } },
+  const db = getDb();
+  const [overview, courses] = await Promise.all([
+    getStudioOverview(db),
+    db.course.findMany({
+      orderBy: { updatedAt: 'desc' },
+      include: {
+        translations: true,
+        concepts: { select: { estimatedMinutes: true } },
+        _count: { select: { concepts: true, enrollments: true } },
+        published: { select: { locale: true, slug: true } },
+        events: {
+          where: { kind: 'SUBMITTED' },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { createdAt: true, note: true, actor: { select: { name: true, email: true } } },
+        },
       },
-    },
-  });
-  const title = (course: (typeof courses)[number]) =>
+    }),
+  ]);
+
+  const titleOf = (course: (typeof courses)[number]) =>
     (course.translations.find((tr) => tr.locale === locale) ?? course.translations[0])?.title ??
     course.key;
   const pending = courses.filter((c) => c.status === 'REVIEW');
 
+  const directoryRows: CourseDirectoryRow[] = courses.map((course) => {
+    const pub = course.published.find((p) => p.locale === locale) ?? course.published[0];
+    return {
+      id: course.id,
+      key: course.key,
+      title: titleOf(course),
+      href: routes.studio(locale, 'courses', course.id),
+      publicUrl: pub ? routes.course(pub.locale, pub.slug) : undefined,
+      status: course.status,
+      level: course.level,
+      version: course.version,
+      updatedAt: course.updatedAt.toISOString(),
+      updatedLabel: course.updatedAt.toLocaleDateString(locale),
+      conceptCount: course._count.concepts,
+      totalMinutes: course.concepts.reduce((sum, c) => sum + Math.max(0, c.estimatedMinutes), 0),
+      enrollments: course._count.enrollments,
+      locales: course.translations.map((tr) => tr.locale),
+    };
+  });
+
+  const kpis = t.home.kpis;
+
   return (
-    <div className="space-y-8">
-      <div>
-        <p className="eyebrow">{t.home.eyebrow}</p>
-        <h1 className="mt-1 text-3xl font-extrabold">{t.home.title}</h1>
-        <p className="mt-1 text-muted">{t.home.lead}</p>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow={t.home.eyebrow}
+        title={t.home.title}
+        lead={t.home.lead}
+        actions={
+          <>
+            <Link href={routes.studio(locale, 'import')} className="btn btn-ghost">
+              <FileUp className="size-4" aria-hidden /> {t.home.uploadCourse}
+            </Link>
+            <a href="#new-course-panel" className="btn btn-sun">
+              <Plus className="size-4" aria-hidden /> {t.home.newCourse}
+            </a>
+          </>
+        }
+      />
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <StatCard
+          label={kpis.published}
+          value={overview.courses.published}
+          hint={fmt(kpis.ofTotal, { total: overview.courses.total })}
+          icon={<BookCheck className="size-5" />}
+          tone="sprout"
+        />
+        <StatCard
+          label={kpis.inReview}
+          value={overview.courses.review}
+          hint={kpis.inReviewHint}
+          icon={<Send className="size-5" />}
+          tone="sky"
+        />
+        <StatCard
+          label={kpis.enrollments}
+          value={overview.enrollments.total}
+          hint={fmt(kpis.last30d, { n: overview.enrollments.last30Days })}
+          icon={<Users className="size-5" />}
+          tone="sun"
+        />
+        <StatCard
+          label={kpis.certificates}
+          value={overview.certificates.active}
+          hint={kpis.activeCerts}
+          icon={<Award className="size-5" />}
+          tone="sprout"
+        />
+        <StatCard
+          label={kpis.media}
+          value={overview.assets}
+          hint={kpis.mediaHint}
+          icon={<ImageIcon className="size-5" />}
+        />
       </div>
 
       {pending.length ? (
@@ -52,7 +130,7 @@ export default async function StudioHome() {
                   >
                     <Send className="mt-1 size-4 shrink-0 text-sky-strong" aria-hidden />
                     <span className="min-w-0">
-                      <span className="block font-semibold">{title(course)}</span>
+                      <span className="block font-semibold">{titleOf(course)}</span>
                       <span className="block text-xs text-muted">
                         {sent
                           ? `${sent.actor ? sent.actor.name || sent.actor.email : t.someone} · ${sent.createdAt.toLocaleDateString(locale)}`
@@ -68,7 +146,7 @@ export default async function StudioHome() {
         </Panel>
       ) : null}
 
-      <Panel title={t.home.newCourse}>
+      <Panel id="new-course-panel" title={t.home.newCourse}>
         <NewCourseForm
           locale={locale}
           editorBase={routes.studio(locale, 'courses')}
@@ -77,38 +155,15 @@ export default async function StudioHome() {
         />
       </Panel>
 
-      <div className="card divide-y divide-line">
-        {courses.map((course) => {
-          return (
-            <Link
-              key={course.id}
-              href={routes.studio(locale, 'courses', course.id)}
-              className="flex flex-wrap items-center gap-4 p-4 hover:bg-paper"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{title(course)}</p>
-                <p className="text-xs text-muted">
-                  {course.key} · v{course.version} · {t.home.edited}{' '}
-                  {course.updatedAt.toLocaleDateString(locale)}
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-1 text-sm text-muted">
-                <Layers className="size-4" aria-hidden /> {course._count.concepts}
-              </span>
-              <span className="text-xs font-semibold uppercase text-muted">
-                {course.translations.map((tr) => tr.locale).join(' · ')}
-              </span>
-              <StatusBadge status={course.status} labels={t.status} />
-            </Link>
-          );
-        })}
-        {!courses.length ? (
-          <p className="p-6 text-center text-muted">
-            {t.home.empty}{' '}
-            <code>pnpm content:import</code>.
-          </p>
-        ) : null}
-      </div>
+      <CourseDirectory
+        rows={directoryRows}
+        editedLabel={t.home.edited}
+        emptyLabel={t.home.empty}
+        statusLabels={t.status}
+        levelLabels={messages.course.level}
+        labels={t.home.directory}
+        common={t.common}
+      />
     </div>
   );
 }

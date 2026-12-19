@@ -100,6 +100,38 @@ Next.js 16 con App Router y **Cache Components** activado:
 - Las mutaciones son **Server Actions** validadas con Zod, que comprueban sesión y permisos dentro de cada acción.
 - El **Proxy** (`src/proxy.ts`) tiene dos tareas: redirigir las rutas sin idioma a `/es` o `/en`, y fijar el estado HTTP real (200, 308 o 404) de las páginas de certificado antes de que empiece el streaming.
 
+### 3.5 Módulo Studio y Administración
+
+Studio agrupa los flujos de autoría y operación en dos niveles de autorización verificados en el servidor (`apps/web/src/lib/studio-auth.ts`):
+
+```mermaid
+flowchart LR
+  subgraph Editorial["Editorial · EDITOR / ADMIN"]
+    S1["/studio · Panel y directorio"]
+    S2["/studio/import · Subida (carpeta, paquete, docs)"]
+    S3["/studio/courses/[id] · Editor curso + Salud ONE"]
+    S4["/studio/courses/[id]/concepts/[cid] · Editor O·N·E"]
+    S5["/studio/media · Biblioteca de recursos"]
+    S6["/studio/taxonomy · Grafo"]
+    S7["/studio/paths · Rutas y especializaciones"]
+    S8["/studio/analytics · Analítica"]
+  end
+  subgraph Admin["Administración · solo ADMIN"]
+    A1["/studio/users · Usuarios y roles"]
+    A2["/studio/certificates · Certificados"]
+    A3["/studio/api-keys · Organizaciones, API y MCP"]
+    A4["/studio/site · Banner y textos legales"]
+    A5["/studio/system · Caché, mantenimiento y auditoría"]
+  end
+  S1 --> S3 --> S4
+  S2 --> S1
+  S5 -. "MediaPicker" .-> S3
+  S5 -. "Directivas" .-> S4
+  A4 -. "site:announcement · site:legal" .-> Sitio["Sitio público"]
+```
+
+La gestión administrativa persiste ajustes dinámicos y trazabilidad mediante tres modelos adicionales en `@one/db`: `SiteSetting` (banner global validado con Zod), `LegalOverride` (versiones Markdown personalizadas de Privacidad y Términos) y `AuditLog` (bitácora de operaciones administrativas).
+
 ## 4. Flujos principales
 
 ### 4.1 Un estudiante aprueba una práctica
@@ -143,6 +175,13 @@ sequenceDiagram
 1. Abre `/es/certificados/<código>`.
 2. El **Proxy** normaliza el código: si está en minúsculas redirige con 308 a la forma canónica; si no existe, reescribe al verificador con estado **404**.
 3. Si existe, la página muestra el certificado (vigente o revocado), su JSON-LD `EducationalOccupationalCredential` y una imagen Open Graph para compartirlo.
+
+### 4.4 Importación web de un curso desde Studio
+
+1. El editor sube una carpeta nativa (`course.yaml` + subcarpetas `01-concepto/`), un paquete YAML/JSON o documentos `.md`/`.pdf` en `/es/studio/import`.
+2. El parser puro (`@one/content` → `readCourseFiles` / `parseCoursePackageText`) construye los objetos y `@one/contracts` (`CoursePackageSchema`) los valida con Zod.
+3. En modo **previsualización**, el servidor comprueba conflictos de clave y términos de taxonomía existentes sin escribir nada.
+4. En modo **importación**, `importCourseBundle` (`@one/db`) guarda el borrador con `upsertCourseDraft` y `setCourseRelations`. Si el autor activó la publicación automática, se ejecuta `publishWithAudit` pasando el ONE Check, se reindexa el grafo y se registra la operación en `AuditLog`.
 
 ## 5. Canales de distribución
 

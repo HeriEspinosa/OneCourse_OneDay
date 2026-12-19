@@ -66,6 +66,40 @@ export function getSocialProviders(env: NodeJS.ProcessEnv = process.env): Social
   return providers;
 }
 
+export interface ServicesStatus {
+  emailTransport: EmailTransport | null;
+  socialProviders: SocialProvider[];
+  r2: boolean;
+  stream: boolean;
+  redis: boolean;
+  mclog: boolean;
+  indexNow: boolean;
+  codeRunner: 'vercel-sandbox' | 'local-unsafe' | 'default';
+}
+
+/**
+ * Resumen seguro de qué integraciones están configuradas en el entorno actual.
+ * Devuelve únicamente booleanos y nombres de modo; nunca expone valores de secretos.
+ */
+export function getServicesStatus(env: NodeJS.ProcessEnv = process.env): ServicesStatus {
+  const runner = env.CODE_RUNNER?.trim();
+  return {
+    emailTransport: getEmailTransport(env),
+    socialProviders: getSocialProviders(env),
+    r2: isConfigured(env, 'R2_ACCOUNT_ID') && isConfigured(env, 'R2_BUCKET') && isConfigured(env, 'R2_PUBLIC_URL'),
+    stream: isConfigured(env, 'CF_STREAM_ACCOUNT_ID') && isConfigured(env, 'CF_STREAM_API_TOKEN'),
+    redis: isConfigured(env, 'UPSTASH_REDIS_REST_URL') && isConfigured(env, 'UPSTASH_REDIS_REST_TOKEN'),
+    mclog: isConfigured(env, 'MCLOG_URL') && isConfigured(env, 'MCLOG_API_KEY'),
+    indexNow: isConfigured(env, 'INDEXNOW_KEY'),
+    codeRunner:
+      runner === 'vercel-sandbox'
+        ? 'vercel-sandbox'
+        : runner === 'local-unsafe'
+          ? 'local-unsafe'
+          : 'default',
+  };
+}
+
 export function checkProductionEnv(env: NodeJS.ProcessEnv = process.env): EnvReport {
   const errors: string[] = [];
   const warnings: string[] = [];

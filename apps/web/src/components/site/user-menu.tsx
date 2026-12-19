@@ -4,8 +4,15 @@ import Link from 'next/link';
 import { signOut, useSession } from '@/lib/use-session';
 
 interface Props {
-  labels: { signIn: string; signOut: string; myLearning: string; studio: string };
-  routes: { signIn: string; learning: string; studio: string };
+  labels: {
+    signIn: string;
+    signOut: string;
+    myLearning: string;
+    studio: string;
+    admin: string;
+    roles: { LEARNER: string; EDITOR: string; ADMIN: string };
+  };
+  routes: { signIn: string; learning: string; studio: string; admin: string };
 }
 
 /** Se resuelve en el cliente para que todas las páginas públicas sigan siendo 100 % estáticas. */
@@ -24,7 +31,9 @@ export function UserMenu({ labels, routes }: Props) {
 
   const user = data.user;
   const initials = (user.name || user.email).slice(0, 1).toUpperCase();
-  const canEdit = user.role === 'EDITOR' || user.role === 'ADMIN';
+  const role = (user.role as 'LEARNER' | 'EDITOR' | 'ADMIN' | undefined) ?? 'LEARNER';
+  const canEdit = role === 'EDITOR' || role === 'ADMIN';
+  const isAdmin = role === 'ADMIN';
 
   return (
     <details className="group relative">
@@ -34,14 +43,32 @@ export function UserMenu({ labels, routes }: Props) {
       >
         {initials}
       </summary>
-      <div className="card absolute right-0 top-12 grid w-56 gap-1 p-2 text-sm shadow-one">
-        <p className="truncate px-3 py-2 text-muted">{user.email}</p>
+      <div className="card absolute right-0 top-12 grid w-60 gap-1 p-2 text-sm shadow-one">
+        <div className="flex items-center justify-between gap-2 px-3 py-2">
+          <p className="truncate text-muted">{user.email}</p>
+          {canEdit ? (
+            <span
+              className={
+                isAdmin
+                  ? 'shrink-0 rounded-full bg-sun-soft px-2 py-0.5 text-[0.7rem] font-bold text-sun-strong'
+                  : 'shrink-0 rounded-full bg-sky-soft px-2 py-0.5 text-[0.7rem] font-bold text-sky-strong'
+              }
+            >
+              {labels.roles[role]}
+            </span>
+          ) : null}
+        </div>
         <Link href={routes.learning} className="rounded-lg px-3 py-2 hover:bg-paper">
           {labels.myLearning}
         </Link>
         {canEdit ? (
           <Link href={routes.studio} className="rounded-lg px-3 py-2 hover:bg-paper">
             {labels.studio}
+          </Link>
+        ) : null}
+        {isAdmin ? (
+          <Link href={routes.admin} className="rounded-lg px-3 py-2 hover:bg-paper">
+            {labels.admin}
           </Link>
         ) : null}
         <button

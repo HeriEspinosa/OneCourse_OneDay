@@ -96,8 +96,20 @@ erDiagram
 | Certificación | `Certificate` | Código único, instantánea JSON, versión de reglas, revocación |
 | Empresas | `Organization`, `ApiKey` | Acceso a la API REST y al MCP |
 | Archivos | `Asset` | Imágenes, PDF, Lottie, Rive y video (R2 y Cloudflare Stream) |
+| Sitio y auditoría | `SiteSetting`, `LegalOverride`, `AuditLog` | Banner global, personalizaciones legales en Markdown y bitácora administrativa (migración `20261219170000_studio_admin`) |
 
 Las migraciones están en `packages/db/prisma/migrations` y se aplican con `pnpm db:deploy`. Nunca se edita una migración ya aplicada.
+
+### Etiquetas de caché del sitio (`site:*`)
+
+Además de las etiquetas del catálogo (`catalog`, `course:<id>`, `graph`, `search`), las lecturas cacheadas de `apps/web/src/lib/site-content.ts` utilizan:
+
+- `site:announcement` (`cacheLife('minutes')`): configuración del banner global en `SiteSetting` (`key = 'announcement'`). Se invalida al guardar desde Studio → **Sitio**.
+- `site:legal` (`cacheLife('max')`): personalizaciones de `LegalOverride` (`PRIVACY` / `TERMS` × `es` / `en`). Al guardar o restaurar, se compilan con `compileNotion` (HTML saneado) y se invalida la etiqueta.
+
+### Formato del paquete portable de curso
+
+El esquema canónico vive en `packages/contracts/src/course-package.ts` (`CoursePackageSchema`) y es idéntico para exportación (`/api/studio/courses/[id]/export?format=yaml|json`) e importación (`/api/studio/import`): `key`, `level`, `terms[]`, `relations[]`, `translations.{es,en}` y `concepts[]` (cada uno con `key`, `minutes`, `translations.{es,en}`, `practice` y `practiceSource`). La plantilla de ejemplo descargable vive en `packages/content/src/course-package.ts` (`COURSE_PACKAGE_TEMPLATE_YAML`).
 
 ## 4. Convenciones del contenido
 

@@ -65,31 +65,55 @@ Desde tu cuenta puedes **descargar todos tus datos** (incluidos intentos y certi
 
 ## 3. Para editores (Studio)
 
-Necesitas el rol `EDITOR` o `ADMIN` (ver sección 4).
+Necesitas el rol `EDITOR` o `ADMIN` (ver sección 4). Al entrar en **Studio** (`/es/studio`) verás una barra lateral fija con dos áreas: **Editorial** (Cursos, Subir curso, Recursos, Grafo, Rutas y Analítica) y **Administración** (solo para `ADMIN`). En cualquier pantalla puedes pulsar `Ctrl+K` (o `⌘+K`) para abrir el acceso rápido y saltar directo a cualquier sección o curso.
 
-### 3.1 Crear un curso
-1. Abre **Studio** (`/es/studio`) y crea un curso.
-2. Añade de 3 a 8 conceptos. Cada concepto necesita objetivo, noción y práctica en **los dos idiomas**.
-3. Escribe la noción en Markdown con vista previa en vivo. Con `/` se abre el menú para insertar notas, video, PDF, animaciones, código o tablas.
-4. Configura la práctica con el editor visual o en YAML.
-5. Pulsa **Publicar**. El **ONE Check** revisa el método, el SEO, la accesibilidad y los idiomas; si algo falla, te dice qué y dónde.
+### 3.1 Panel de cursos y creación rápida
+1. Abre **Studio** (`/es/studio`). En la parte superior verás los indicadores principales: cursos publicados, pendientes de revisión, inscripciones (total y últimos 30 días), certificados vigentes y recursos cargados.
+2. Si necesitas crear un curso desde cero, escribe el título, elige el nivel y pulsa **Crear curso**.
+3. En el directorio inferior puedes buscar por título o clave, filtrar por estado, nivel o traducciones completas (`ES + EN`) y ordenar por fecha, título, conceptos o duración.
+4. Desde cada fila puedes abrir el editor, ver la versión publicada, **exportar el curso en YAML**, **duplicarlo como borrador** o **eliminarlo** confirmando su clave exacta.
 
-### 3.2 Revisión opcional
-- **Enviar a revisión** avisa al equipo. Otra persona puede aprobar y publicar, o pedir cambios con una nota.
-- Mientras se revisa, la versión publicada sigue en línea.
-- Cada concepto guarda su historial de versiones: puedes compararlas y restaurar una anterior.
+### 3.2 Subir e importar cursos desde el navegador
+Abre **Subir curso** (`/es/studio/import`) y elige uno de los tres modos disponibles:
 
-### 3.3 Contenido como código
+- **Carpeta (`content/`):** selecciona una carpeta de tu equipo con `course.yaml` y las subcarpetas de concepto (`01-tema/es.md`, `en.md`, `practice.yaml`). Admite uno o varios cursos a la vez.
+- **Paquete YAML / JSON:** sube o pega un único archivo portable. Puedes descargar la **Plantilla YAML** o **Plantilla JSON** comentada como punto de partida.
+- **Desde Markdown / PDF:** sube de 1 a 8 archivos `.md` o `.pdf` para generar automáticamente un borrador de curso con un concepto por documento (en los PDF se guarda el archivo como recurso y se extrae el borrador de texto).
+
+Antes de confirmar una carpeta o paquete, pulsa **Previsualizar** para comprobar idiomas, duración, conflictos de clave y términos de taxonomía. Elige la política de conflicto (bloquear, sobrescribir o crear copia) y marca la casilla de publicación automática si quieres que pase el ONE Check al instante.
+
+### 3.3 Editar un curso y sus conceptos O·N·E
+1. En el editor del curso verás la barra de **Salud ONE** (3–8 conceptos, máximo 360 minutos, al menos 1 nodo en el grafo, traducciones ES/EN y prácticas configuradas).
+2. Edita los metadatos en pestañas `ES` / `EN`, elige una **portada** desde la Biblioteca de Recursos, revisa los contadores y la **vista previa en buscadores (SERP)**, y filtra los nodos del grafo y cursos relacionados con el buscador integrado.
+3. Añade, duplica, reordena (arrastrando o con flechas) o elimina conceptos, y entra a cualquiera para editar su ciclo **O·N·E**:
+   - Usa la cabecera para saltar entre conceptos hermanos (**Anterior**, **Siguiente** o selector desplegable).
+   - Pulsa `Ctrl+S` (o `⌘+S`) para guardar en cualquier momento; verás el aviso «Sin guardar» si hay cambios pendientes.
+   - En la **Noción**, escribe `/` para insertar bloques, arrastra imágenes/PDF/animaciones/videos directamente sobre el editor, abre la **Biblioteca** para reutilizar recursos ya subidos o pega HTML limpio. La casilla «Añadir texto del PDF» extrae el contenido automáticamente.
+   - En la **Ejecución**, usa el constructor visual de Quiz o Simulación, o la barra de ajustes rápidos junto al YAML para ejercicios de Código, SQL y HTML/CSS.
+4. Pulsa **Publicar** (o **Enviar a revisión** para pedir una segunda mirada). El **ONE Check** valida el método, SEO, accesibilidad e idiomas y muestra exactamente qué corregir si algo falta.
+
+### 3.4 Biblioteca de recursos, Grafo, Rutas y Analítica
+- **Recursos (`/es/studio/media`):** sube múltiples archivos arrastrándolos, filtra por tipo, edita título y texto alternativo (`alt`), copia la directiva en un clic o elimina recursos sin uso (si un curso los referencia, el borrado queda bloqueado para evitar enlaces rotos).
+- **Grafo (`/es/studio/taxonomy`):** busca nodos por nombre o clave, haz clic en cualquier chip para editarlo (incluidos orden, icono y SEO) o elimínalo con confirmación.
+- **Rutas (`/es/studio/paths`):** haz clic en cualquier ruta o especialización para editarla y arma la secuencia de días con el selector visual buscable (añadir, subir, bajar y quitar sin escribir claves a mano).
+- **Analítica (`/es/studio/analytics`):** consulta inscripciones, finalización, tasa de aprobación por curso y el listado de conceptos con mayor dificultad (5 o más intentos) con acceso directo al editor.
+
+### 3.5 Contenido como código
 El equipo técnico también puede editar `content/` en el repositorio y publicar con `pnpm content:import` (ver [TECHNICAL.md](TECHNICAL.md), sección 4).
 
 ## 4. Para administradores
 
-| Tarea | Cómo |
-|---|---|
-| Dar acceso al Studio | `pnpm admin:grant persona@correo.com EDITOR` (o `ADMIN`) |
-| Crear una API key para una empresa | Studio → **API keys**, o `pnpm api:key <organización> <nombre>` |
-| Revocar un certificado (fraude o error) | `pnpm cert:revoke <código> <motivo>` |
-| Gestionar rutas y taxonomía | Studio → **Rutas** y **Taxonomía**, o `content/paths.yaml`, `specializations.yaml` y `taxonomy.yaml` |
+Todas las operaciones administrativas viven en la sección **Administración** de Studio (exclusiva para el rol `ADMIN`) y quedan registradas automáticamente en la bitácora de auditoría:
+
+| Sección | Ruta | Qué puedes gestionar |
+|---|---|---|
+| **Usuarios y roles** | `/es/studio/users` | Buscar usuarios, filtrar por rol, ver última sesión y actividad, y cambiar entre `LEARNER`, `EDITOR` y `ADMIN` (el super administrador está protegido y no permite auto-degradación) |
+| **Certificados** | `/es/studio/certificates` | Buscar por código, titular o ruta, abrir la página pública de verificación, revocar con motivo obligatorio o restaurar una revocación errónea |
+| **API y MCP** | `/es/studio/api-keys` | Crear, editar y eliminar organizaciones y dominios de embed; emitir API keys con *scopes* y *rate-limit* propios, copiarlas en un clic y copiar ejemplos de `cURL`, `iframe` y MCP |
+| **Sitio (banner y legales)** | `/es/studio/site` | Activar y programar el banner global de anuncios (bilingüe, tono visual, enlace y ventana de fechas) y editar Política de privacidad y Términos de uso en Markdown con vista previa y restauración al texto por defecto |
+| **Sistema y auditoría** | `/es/studio/system` | Invalidar la caché pública, reindexar el grafo de búsqueda, ejecutar la limpieza de mantenimiento, revisar el estado de integraciones (sin exponer secretos) y consultar la actividad editorial y la bitácora administrativa |
+
+> Como respaldo de terminal siguen disponibles los comandos `pnpm admin:grant`, `pnpm api:key` y `pnpm cert:revoke`.
 
 ## 5. Instalación local (equipo técnico)
 
@@ -118,4 +142,7 @@ Los enlaces de acceso llegan a Mailpit: http://localhost:8026. El detalle de pro
 | Cambié el código de la plataforma y `content:import` dice «sin cambios» | La importación solo compara el contenido | Ejecuta `pnpm content:import --force` para republicar todo |
 | Al final aparece «caché del sitio no invalidada (401)» | `REVALIDATE_SECRET` del `.env` local distinto al configurado en Vercel | Copia el mismo valor en ambos lados; los cursos sí quedaron publicados, solo falta refrescar la caché |
 | Tras migrar la base, `next dev` da errores raros | El servidor conserva el cliente Prisma anterior | Detén y vuelve a arrancar `pnpm dev` |
+| La importación web se bloquea por términos faltantes | El curso referencia claves de taxonomía que aún no existen en el grafo | Créalas primero en Studio → **Grafo** (`/es/studio/taxonomy`) y vuelve a importar |
+| No puedo eliminar un recurso en la Biblioteca | El archivo sigue referenciado en la Noción o portada de algún curso | El aviso indica en qué curso se usa; quita la referencia en ese curso y vuelve a intentar |
+| Activé el banner de anuncios pero no aparece en el sitio | La fecha actual está fuera de la ventana inicio/fin o ya lo cerraste en este navegador | Revisa las fechas en Studio → **Sitio** y pulsa **Guardar banner** (cada guardado renueva la versión y vuelve a mostrarlo) |
 | La página se recarga en bucle tras editar `next.config.ts` | Reinicio automático de Next.js 16.4 | Detén y vuelve a arrancar `pnpm dev` |

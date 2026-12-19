@@ -644,6 +644,19 @@ export function createCertificates(db: Db) {
         })
         .catch(() => null);
     },
+
+    /** Restaura un certificado revocado por error (vuelve a verificarse como vigente). */
+    async restore(rawCode: string) {
+      const code = normalizeCertificateCode(rawCode);
+      if (!code) return null;
+      return db.certificate
+        .update({
+          where: { code },
+          data: { revokedAt: null, revokedReason: null },
+          select: { code: true },
+        })
+        .catch(() => null);
+    },
   };
 }
 

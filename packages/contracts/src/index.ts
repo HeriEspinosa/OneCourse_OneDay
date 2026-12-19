@@ -149,3 +149,9 @@ export type SpecializationSummaryDto = z.infer<typeof SpecializationSummaryDto>;
 export type SpecializationDto = z.infer<typeof SpecializationDto>;
 export type SearchHitDto = z.infer<typeof SearchHitDto>;
 export type RecommendationDto = z.infer<typeof RecommendationDto>;
+export {
+  CoursePackageSchema,
+  CoursePackageConceptSchema,
+  CoursePackageRelationSchema,
+  type CoursePackage,
+} from './course-package';

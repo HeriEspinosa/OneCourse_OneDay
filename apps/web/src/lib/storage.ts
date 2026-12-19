@@ -1,6 +1,6 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { AwsClient } from 'aws4fetch';
 
@@ -34,6 +34,31 @@ export async function putObject(key: string, body: Uint8Array, contentType: stri
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, body);
   return `/uploads/${key}`;
+}
+
+/**
+ * Elimina un objeto del almacenamiento (Cloudflare R2 o carpeta local `public/uploads`).
+ * Los videos de Cloudflare Stream solo se desvinculan en la base de datos (no se invoca borrado remoto en Stream).
+ */
+export async function deleteObject(url: string, key?: string | null): Promise<void> {
+  if (r2) {
+    const publicBase = process.env.R2_PUBLIC_URL?.replace(/\/$/, '');
+    const objectKey =
+      key ||
+      (publicBase && url.startsWith(`${publicBase}/`) ? url.slice(publicBase.length + 1) : null);
+    if (!objectKey) return;
+    const endpoint = `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${process.env.R2_BUCKET}/${objectKey}`;
+    await r2.fetch(endpoint, { method: 'DELETE' }).catch(() => undefined);
+    return;
+  }
+
+  // En desarrollo local solo se borran archivos contenidos estrictamente dentro de `public/uploads`.
+  const relKey = key || (url.startsWith('/uploads/') ? url.slice('/uploads/'.length) : null);
+  if (!relKey) return;
+  const uploadsRoot = path.resolve(process.cwd(), 'public', 'uploads');
+  const resolved = path.resolve(uploadsRoot, relKey);
+  if (!resolved.startsWith(`${uploadsRoot}${path.sep}`)) return;
+  await unlink(resolved).catch(() => undefined);
 }
 
 /** Cloudflare Stream: URL de subida directa (el navegador sube el video sin pasar por nuestro servidor). */

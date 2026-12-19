@@ -3,7 +3,8 @@
 import { refresh } from 'next/cache';
 import { after } from 'next/server';
 import { parse as parseYaml } from 'yaml';
-import { describeIssue, evaluateObjective, isLocale, LOCALES, ONE_LAWS, slugify, type Locale, type OneCheckReport } from '@one/core';
+import { z } from 'zod';
+import { COURSE_LEVELS, describeIssue, evaluateObjective, isLocale, LOCALES, ONE_LAWS, slugify, TAXONOMY_KINDS, type Locale, type OneCheckReport } from '@one/core';
 import { compileNotion, htmlToMarkdown } from '@one/content';
 import {
   createApiKeys,
@@ -12,6 +13,7 @@ import {
   lastSubmitter,
   publishCourse,
   publishWithAudit,
+  recordAudit,
   reindexGraph,
   requestChanges,
   savePracticeDraft,
@@ -28,23 +30,12 @@ import { reportError } from '@/lib/mclog';
 import { pingIndexNow, revalidateCatalog } from '@/lib/publishing';
 import { routes } from '@/lib/routes';
 import { getCodeRunner } from '@/lib/services';
-import { getSessionUser, type SessionUser } from '@/lib/session';
+import type { SessionUser } from '@/lib/session';
 import { absolute } from '@/lib/site';
 import { createStreamUpload, streamUrls } from '@/lib/storage';
+import { requireAdmin, requireEditor } from '@/lib/studio-auth';
 
 /** Autoría: solo EDITOR/ADMIN. Todo se valida en el servidor. */
-
-async function requireEditor(): Promise<SessionUser> {
-  const user = await getSessionUser({ fresh: true });
-  if (!user || (user.role !== 'EDITOR' && user.role !== 'ADMIN')) throw new Error('forbidden');
-  return user;
-}
-
-async function requireAdmin(): Promise<SessionUser> {
-  const user = await requireEditor();
-  if (user.role !== 'ADMIN') throw new Error('forbidden');
-  return user;
-}
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? '').trim();
 const loc = (value: unknown): Locale => (isLocale(value) ? value : 'es');
@@ -84,36 +75,77 @@ export async function createCourse(form: FormData): Promise<{ id: string } | { e
   return { id: course.id };
 }
 
-export async function updateCourse(courseId: string, form: FormData) {
+const updateCourseSchema = z.object({
+  courseId: z.string().min(1).max(128),
+  level: z.enum(COURSE_LEVELS),
+  coverAssetId: z.string().trim().max(128).optional(),
+});
+
+export async function updateCourse(
+  courseId: string,
+  form: FormData,
+): Promise<{ ok: true } | { ok: false; error: string }> {
   await requireEditor();
+  const parsed = updateCourseSchema.safeParse({
+    courseId,
+    level: str(form, 'level'),
+    coverAssetId: str(form, 'coverAssetId') || undefined,
+  });
+  if (!parsed.success) return { ok: false, error: 'invalid-input' };
+
   const db = getDb();
-  const level = str(form, 'level') as 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
-  await db.course.update({ where: { id: courseId }, data: { level } });
+  let coverAssetId: string | null = null;
+  if (parsed.data.coverAssetId) {
+    const asset = await db.asset.findFirst({
+      where: { id: parsed.data.coverAssetId, kind: 'IMAGE' },
+      select: { id: true },
+    });
+    if (!asset) return { ok: false, error: 'invalid-cover' };
+    coverAssetId = asset.id;
+  }
+
+  await db.course.update({
+    where: { id: courseId },
+    data: { level: parsed.data.level, coverAssetId },
+  });
 
   for (const locale of LOCALES) {
     const title = str(form, `title.${locale}`);
     if (!title) continue;
     const data = {
-      title,
+      title: title.slice(0, 160),
       slug: slugify(str(form, `slug.${locale}`) || title),
-      summary: str(form, `summary.${locale}`),
-      outcomes: str(form, `outcomes.${locale}`).split('\n').map((l) => l.trim()).filter(Boolean),
-      seoTitle: str(form, `seoTitle.${locale}`) || null,
-      seoDescription: str(form, `seoDescription.${locale}`) || null,
+      summary: str(form, `summary.${locale}`).slice(0, 600),
+      outcomes: str(form, `outcomes.${locale}`)
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .slice(0, 20),
+      seoTitle: str(form, `seoTitle.${locale}`).slice(0, 120) || null,
+      seoDescription: str(form, `seoDescription.${locale}`).slice(0, 300) || null,
     };
-    await db.courseTranslation.upsert({ where: { courseId_locale: { courseId, locale } }, create: { courseId, locale, ...data }, update: data });
+    await db.courseTranslation.upsert({
+      where: { courseId_locale: { courseId, locale } },
+      create: { courseId, locale, ...data },
+      update: data,
+    });
   }
 
-  const termIds = form.getAll('terms').map(String);
+  const termIds = form.getAll('terms').map(String).filter(Boolean);
   await db.courseTerm.deleteMany({ where: { courseId } });
   if (termIds.length) await db.courseTerm.createMany({ data: termIds.map((termId) => ({ courseId, termId })) });
 
   await db.courseRelation.deleteMany({ where: { fromId: courseId } });
   const relations = (['NEXT', 'PREREQUISITE', 'RELATED'] as const).flatMap((type) =>
-    form.getAll(`rel.${type}`).map(String).filter((toId) => toId && toId !== courseId).map((toId) => ({ fromId: courseId, toId, type })),
+    form
+      .getAll(`rel.${type}`)
+      .map(String)
+      .filter((toId) => toId && toId !== courseId)
+      .map((toId) => ({ fromId: courseId, toId, type })),
   );
   if (relations.length) await db.courseRelation.createMany({ data: relations, skipDuplicates: true });
   refresh();
+  return { ok: true };
 }
 
 export async function addConcept(courseId: string, form: FormData) {
@@ -381,43 +413,198 @@ export async function createVideoUpload(title: string) {
 
 // ─── Grafo: taxonomías, rutas, especializaciones ─────────────────────────
 
-export async function saveTerm(form: FormData) {
-  await requireEditor();
-  const kind = str(form, 'kind') as TermInput['kind'];
+const termSchema = z.object({
+  kind: z.enum(TAXONOMY_KINDS),
+  key: z.string().trim().max(120).optional(),
+  parent: z.string().trim().max(120).optional(),
+  order: z.coerce.number().int().min(0).max(9999).default(0),
+  icon: z.string().trim().max(60).optional(),
+});
+
+export async function saveTerm(form: FormData): Promise<{ ok: true; key: string } | { ok: false; error: string }> {
+  const user = await requireEditor();
+  const parsed = termSchema.safeParse({
+    kind: str(form, 'kind'),
+    key: str(form, 'key') || undefined,
+    parent: str(form, 'parent') || undefined,
+    order: str(form, 'order') || '0',
+    icon: str(form, 'icon') || undefined,
+  });
+  if (!parsed.success) return { ok: false, error: 'invalid-input' };
+
   const translations: TermInput['translations'] = {};
   for (const locale of LOCALES) {
     const name = str(form, `name.${locale}`);
-    if (name) translations[locale] = { name, slug: slugify(str(form, `slug.${locale}`) || name), description: str(form, `description.${locale}`) };
+    if (name) {
+      translations[locale] = {
+        name: name.slice(0, 120),
+        slug: slugify(str(form, `slug.${locale}`) || name),
+        description: str(form, `description.${locale}`).slice(0, 600),
+        seoTitle: str(form, `seoTitle.${locale}`).slice(0, 120) || undefined,
+        seoDescription: str(form, `seoDescription.${locale}`).slice(0, 300) || undefined,
+      };
+    }
   }
-  const key = str(form, 'key') || `${kind.toLowerCase()}/${slugify(translations.es?.name ?? translations.en?.name ?? 'term')}`;
-  await upsertTerms(getDb(), [{ key, kind, parent: str(form, 'parent') || undefined, translations }]);
-  await reindexGraph(getDb());
+  if (!translations.es && !translations.en) return { ok: false, error: 'name-required' };
+
+  const key =
+    parsed.data.key ||
+    `${parsed.data.kind.toLowerCase()}/${slugify(translations.es?.name ?? translations.en?.name ?? 'term')}`;
+  const db = getDb();
+  await upsertTerms(db, [
+    {
+      key,
+      kind: parsed.data.kind,
+      parent: parsed.data.parent,
+      order: parsed.data.order,
+      icon: parsed.data.icon,
+      translations,
+    },
+  ]);
+  await reindexGraph(db);
   revalidateCatalog(['graph', 'catalog', 'search']);
+  await recordAudit(db, {
+    actorId: user.id,
+    action: 'taxonomy.save',
+    targetType: 'TaxonomyTerm',
+    targetId: key,
+    summary: `Guardó nodo de taxonomía ${key}`,
+  });
   refresh();
+  return { ok: true, key };
 }
 
-export async function saveSequence(kind: 'path' | 'specialization', form: FormData) {
-  await requireEditor();
-  const translations: Record<string, { title: string; slug: string; summary: string; outcomes?: string[] }> = {};
+export async function deleteTerm(termId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await requireEditor();
+  if (!termId || termId.length > 128) return { ok: false, error: 'invalid-id' };
+  const db = getDb();
+  const term = await db.taxonomyTerm.findUnique({ where: { id: termId }, select: { id: true, key: true } });
+  if (!term) return { ok: false, error: 'not-found' };
+
+  await db.$transaction([
+    db.searchDocument.deleteMany({ where: { type: 'TERM', refId: term.id } }),
+    db.taxonomyTerm.delete({ where: { id: term.id } }),
+  ]);
+  await reindexGraph(db);
+  revalidateCatalog(['graph', 'catalog', 'search']);
+  await recordAudit(db, {
+    actorId: user.id,
+    action: 'taxonomy.delete',
+    targetType: 'TaxonomyTerm',
+    targetId: term.id,
+    summary: `Eliminó nodo de taxonomía ${term.key}`,
+  });
+  refresh();
+  return { ok: true };
+}
+
+const sequenceMetaSchema = z.object({
+  kind: z.enum(['path', 'specialization']),
+  key: z.string().trim().max(120).optional(),
+  order: z.coerce.number().int().min(0).max(9999).default(0),
+});
+
+export async function saveSequence(
+  kind: 'path' | 'specialization',
+  form: FormData,
+): Promise<{ ok: true; key: string } | { ok: false; error: string }> {
+  const user = await requireEditor();
+  const parsed = sequenceMetaSchema.safeParse({
+    kind,
+    key: str(form, 'key') || undefined,
+    order: str(form, 'order') || '0',
+  });
+  if (!parsed.success) return { ok: false, error: 'invalid-input' };
+
+  const translations: Record<
+    string,
+    { title: string; slug: string; summary: string; outcomes?: string[]; seoTitle?: string; seoDescription?: string }
+  > = {};
   for (const locale of LOCALES) {
     const title = str(form, `title.${locale}`);
     if (title) {
       translations[locale] = {
-        title,
+        title: title.slice(0, 160),
         slug: slugify(str(form, `slug.${locale}`) || title),
-        summary: str(form, `summary.${locale}`),
-        outcomes: str(form, `outcomes.${locale}`).split('\n').map((l) => l.trim()).filter(Boolean),
+        summary: str(form, `summary.${locale}`).slice(0, 600),
+        outcomes: str(form, `outcomes.${locale}`)
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean),
+        seoTitle: str(form, `seoTitle.${locale}`).slice(0, 120) || undefined,
+        seoDescription: str(form, `seoDescription.${locale}`).slice(0, 300) || undefined,
       };
     }
   }
+  if (!translations.es && !translations.en) return { ok: false, error: 'title-required' };
+
   const items = str(form, 'items').split(/[\s,]+/).filter(Boolean);
-  const key = str(form, 'key') || slugify(translations.es?.title ?? translations.en?.title ?? 'ruta');
-  const input = { key, items, translations };
-  if (kind === 'path') await upsertPaths(getDb(), [input]);
-  else await upsertSpecializations(getDb(), [input]);
-  await reindexGraph(getDb());
+  if (!items.length) return { ok: false, error: 'items-required' };
+
+  const key = parsed.data.key || slugify(translations.es?.title ?? translations.en?.title ?? 'ruta');
+  const input = { key, order: parsed.data.order, items, translations };
+  const db = getDb();
+  if (kind === 'path') await upsertPaths(db, [input]);
+  else await upsertSpecializations(db, [input]);
+  await reindexGraph(db);
   revalidateCatalog(['graph', 'catalog', 'search']);
+  await recordAudit(db, {
+    actorId: user.id,
+    action: `${kind}.save`,
+    targetType: kind === 'path' ? 'Path' : 'Specialization',
+    targetId: key,
+    summary: `Guardó ${kind === 'path' ? 'ruta' : 'especialización'} ${key}`,
+  });
   refresh();
+  return { ok: true, key };
+}
+
+export async function deletePath(pathId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await requireEditor();
+  if (!pathId || pathId.length > 128) return { ok: false, error: 'invalid-id' };
+  const db = getDb();
+  const row = await db.path.findUnique({ where: { id: pathId }, select: { id: true, key: true } });
+  if (!row) return { ok: false, error: 'not-found' };
+
+  await db.$transaction([
+    db.searchDocument.deleteMany({ where: { type: 'PATH', refId: row.id } }),
+    db.path.delete({ where: { id: row.id } }),
+  ]);
+  await reindexGraph(db);
+  revalidateCatalog(['graph', 'catalog', 'search']);
+  await recordAudit(db, {
+    actorId: user.id,
+    action: 'path.delete',
+    targetType: 'Path',
+    targetId: row.id,
+    summary: `Eliminó ruta ${row.key}`,
+  });
+  refresh();
+  return { ok: true };
+}
+
+export async function deleteSpecialization(specId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await requireEditor();
+  if (!specId || specId.length > 128) return { ok: false, error: 'invalid-id' };
+  const db = getDb();
+  const row = await db.specialization.findUnique({ where: { id: specId }, select: { id: true, key: true } });
+  if (!row) return { ok: false, error: 'not-found' };
+
+  await db.$transaction([
+    db.searchDocument.deleteMany({ where: { type: 'SPECIALIZATION', refId: row.id } }),
+    db.specialization.delete({ where: { id: row.id } }),
+  ]);
+  await reindexGraph(db);
+  revalidateCatalog(['graph', 'catalog', 'search']);
+  await recordAudit(db, {
+    actorId: user.id,
+    action: 'specialization.delete',
+    targetType: 'Specialization',
+    targetId: row.id,
+    summary: `Eliminó especialización ${row.key}`,
+  });
+  refresh();
+  return { ok: true };
 }
 
 // ─── Distribución: organizaciones y API keys (solo ADMIN) ────────────────

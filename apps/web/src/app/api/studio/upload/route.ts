@@ -1,4 +1,5 @@
 import { getDb } from '@one/db';
+import { assetDirective } from '@/lib/asset-directive';
 import { getSessionUser } from '@/lib/session';
 import { MAX_UPLOAD_BYTES, putObject, storageKey } from '@/lib/storage';
 
@@ -27,9 +28,12 @@ export async function POST(request: Request) {
   if (!kind) return Response.json({ error: 'unsupported-type' }, { status: 415 });
 
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const url = await putObject(storageKey(file.name), bytes, file.type || 'application/octet-stream');
+  const key = storageKey(file.name);
+  const url = await putObject(key, bytes, file.type || 'application/octet-stream');
   const title = file.name.replace(/\.[^.]+$/, '');
-  const asset = await getDb().asset.create({ data: { kind, url, mime: file.type, size: file.size, alt: alt || null, title } });
+  const asset = await getDb().asset.create({
+    data: { kind, url, storageKey: key, mime: file.type, size: file.size, alt: alt || null, title },
+  });
 
   let markdown: string | undefined;
   if (kind === 'PDF') {
@@ -37,14 +41,7 @@ export async function POST(request: Request) {
     markdown = (await pdfToMarkdownDraft(bytes)).markdown;
   }
 
-  const directive =
-    kind === 'IMAGE'
-      ? `![${alt || title}](asset:${asset.id})`
-      : kind === 'PDF'
-        ? `::pdf[${title}]{asset="${asset.id}"}`
-        : kind === 'LOTTIE'
-          ? `::lottie[${alt || title}]{asset="${asset.id}" loop}`
-          : `::rive[${alt || title}]{asset="${asset.id}"}`;
+  const directive = assetDirective({ id: asset.id, kind, title, alt: alt || null });
 
-  return Response.json({ asset: { id: asset.id, kind, url }, directive, markdown });
+  return Response.json({ asset: { id: asset.id, kind, url, title, alt: alt || null }, directive, markdown });
 }

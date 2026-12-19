@@ -19,8 +19,20 @@ export async function Header() {
     ...TAXONOMY_KINDS.map((kind) => ({ href: routes.terms(locale, kind), label: t.terms.plural[kind] })),
   ];
 
-  const userLabels = { signIn: t.nav.signIn, signOut: t.nav.signOut, myLearning: t.nav.myLearning, studio: t.nav.studio };
-  const userRoutes = { signIn: routes.signIn(locale), learning: routes.learning(locale), studio: routes.studio(locale) };
+  const userLabels = {
+    signIn: t.nav.signIn,
+    signOut: t.nav.signOut,
+    myLearning: t.nav.myLearning,
+    studio: t.nav.studio,
+    admin: t.nav.admin,
+    roles: t.nav.roles,
+  };
+  const userRoutes = {
+    signIn: routes.signIn(locale),
+    learning: routes.learning(locale),
+    studio: routes.studio(locale),
+    admin: routes.studio(locale, 'system'),
+  };
 
   return (
     <header className="sticky top-0 z-40 border-b border-line/80 bg-paper print:hidden">

@@ -39,6 +39,8 @@ export interface CourseReadModel {
   minutes: number;
   version: number;
   publishedAt: string;
+  /** Portada editorial del curso (opcional). */
+  cover?: { url: string; alt: string | null } | null;
   concepts: ConceptSummary[];
   terms: TermRef[];
   /** Slug del curso en cada idioma publicado (hreflang / selector de idioma). */
