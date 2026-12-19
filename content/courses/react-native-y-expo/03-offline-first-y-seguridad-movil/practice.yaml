@@ -1,0 +1,372 @@
+type: CODE
+shared:
+  language: typescript
+  entry: flushOfflineQueue
+  visibleTests:
+    - name: Deduplica al encolar y trata already_applied como éxito idempotente
+      args:
+        - - { idempotencyKey: k-1, action: CREATE_ORDER, payload: ord-1, attempts: 1, nextAttemptAtMs: 10000 }
+        - - { idempotencyKey: k-1, action: CREATE_ORDER, payload: ord-1 }
+          - { idempotencyKey: k-2, action: ADD_ITEM, payload: sku-9 }
+          - { idempotencyKey: k-2, action: ADD_ITEM, payload: sku-9 }
+        - { k-1: already_applied, k-2: ok }
+        - { nowMs: 10000, maxAttempts: 3, baseBackoffMs: 1000, maxBackoffMs: 8000 }
+      expected:
+        appliedKeys: [k-1, k-2]
+        pending: []
+        deadLetter: []
+        ignoredDuplicates: 2
+    - name: Aplica backoff exponencial con tope y respeta elementos aún no vencidos
+      args:
+        - - { idempotencyKey: k-1, action: SYNC_NOTE, payload: n-1, attempts: 0, nextAttemptAtMs: 9000 }
+          - { idempotencyKey: k-2, action: SYNC_NOTE, payload: n-2, attempts: 2, nextAttemptAtMs: 10000 }
+          - { idempotencyKey: k-3, action: SYNC_NOTE, payload: n-3, attempts: 1, nextAttemptAtMs: 15000 }
+        - []
+        - { k-1: retryable_error, k-2: retryable_error, k-3: ok }
+        - { nowMs: 10000, maxAttempts: 4, baseBackoffMs: 1000, maxBackoffMs: 3000 }
+      expected:
+        appliedKeys: []
+        pending:
+          - { idempotencyKey: k-1, action: SYNC_NOTE, payload: n-1, attempts: 1, nextAttemptAtMs: 11000 }
+          - { idempotencyKey: k-2, action: SYNC_NOTE, payload: n-2, attempts: 3, nextAttemptAtMs: 13000 }
+          - { idempotencyKey: k-3, action: SYNC_NOTE, payload: n-3, attempts: 1, nextAttemptAtMs: 15000 }
+        deadLetter: []
+        ignoredDuplicates: 0
+    - name: Envía a deadLetter los errores fatales y las mutaciones que alcanzan maxAttempts
+      args:
+        - - { idempotencyKey: k-1, action: APPLY_COUPON, payload: BAD, attempts: 0, nextAttemptAtMs: 10000 }
+          - { idempotencyKey: k-2, action: CHECKOUT, payload: c-2, attempts: 2, nextAttemptAtMs: 10000 }
+        - []
+        - { k-1: fatal_error, k-2: retryable_error }
+        - { nowMs: 10000, maxAttempts: 3, baseBackoffMs: 1000, maxBackoffMs: 8000 }
+      expected:
+        appliedKeys: []
+        pending: []
+        deadLetter:
+          - { idempotencyKey: k-1, action: APPLY_COUPON, payload: BAD, attempts: 1, reason: fatal_error }
+          - { idempotencyKey: k-2, action: CHECKOUT, payload: c-2, attempts: 3, reason: max_attempts_exceeded }
+        ignoredDuplicates: 0
+    - name: Respuesta ausente del servidor se trata como error transitorio reintentable
+      args:
+        - []
+        - - { idempotencyKey: k-missing, action: SAVE_DRAFT, payload: d-1 }
+        - {}
+        - { nowMs: 20000, maxAttempts: 2, baseBackoffMs: 500, maxBackoffMs: 4000 }
+      expected:
+        appliedKeys: []
+        pending:
+          - { idempotencyKey: k-missing, action: SAVE_DRAFT, payload: d-1, attempts: 1, nextAttemptAtMs: 20500 }
+        deadLetter: []
+        ignoredDuplicates: 0
+  hidden:
+    count: 14
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 5
+        of:
+          type: object
+          fields:
+            idempotencyKey: { type: pick, values: [k-1, k-2, k-3, k-4, k-5] }
+            action: { type: pick, values: [CREATE_ORDER, UPDATE_CART, SYNC_NOTE] }
+            payload: { type: pick, values: [p-a, p-b, p-c] }
+            attempts: { type: int, min: 0, max: 3 }
+            nextAttemptAtMs: { type: pick, values: [8000, 10000, 12000, 20000, 25000] }
+      - type: array
+        minLength: 0
+        maxLength: 4
+        of:
+          type: object
+          fields:
+            idempotencyKey: { type: pick, values: [k-1, k-2, k-3, k-4, k-5, k-6] }
+            action: { type: pick, values: [CREATE_ORDER, UPDATE_CART, SYNC_NOTE] }
+            payload: { type: pick, values: [p-a, p-b, p-c] }
+      - type: object
+        fields:
+          k-1: { type: pick, values: [ok, already_applied, retryable_error, fatal_error] }
+          k-2: { type: pick, values: [ok, already_applied, retryable_error, fatal_error] }
+          k-3: { type: pick, values: [ok, already_applied, retryable_error, fatal_error] }
+          k-4: { type: pick, values: [ok, already_applied, retryable_error, fatal_error] }
+          k-5: { type: pick, values: [ok, already_applied, retryable_error, fatal_error] }
+      - type: object
+        fields:
+          nowMs: { type: pick, values: [10000, 20000] }
+          maxAttempts: { type: int, min: 1, max: 5 }
+          baseBackoffMs: { type: pick, values: [500, 1000] }
+          maxBackoffMs: { type: pick, values: [2000, 4000, 8000] }
+    edgeCases:
+      - args:
+          - - { idempotencyKey: k-1, action: CREATE_ORDER, payload: p-a, attempts: 0, nextAttemptAtMs: 10000 }
+            - { idempotencyKey: k-1, action: CREATE_ORDER, payload: p-b, attempts: 2, nextAttemptAtMs: 10000 }
+          - - { idempotencyKey: k-1, action: CREATE_ORDER, payload: p-c }
+          - { k-1: retryable_error }
+          - { nowMs: 10000, maxAttempts: 1, baseBackoffMs: 1000, maxBackoffMs: 4000 }
+      - args:
+          - - { idempotencyKey: k-2, action: UPDATE_CART, payload: p-a, attempts: 5, nextAttemptAtMs: 50000 }
+          - []
+          - { k-2: fatal_error }
+          - { nowMs: 10000, maxAttempts: 2, baseBackoffMs: 1000, maxBackoffMs: 2000 }
+      - args:
+          - []
+          - []
+          - {}
+          - { nowMs: 10000, maxAttempts: 3, baseBackoffMs: 1000, maxBackoffMs: 4000 }
+    reference: |
+      type ServerOutcome = 'ok' | 'already_applied' | 'retryable_error' | 'fatal_error';
+
+      interface OfflineMutation {
+        idempotencyKey: string;
+        action: string;
+        payload: string;
+        attempts: number;
+        nextAttemptAtMs: number;
+      }
+
+      interface IncomingMutation {
+        idempotencyKey: string;
+        action: string;
+        payload: string;
+      }
+
+      interface FlushConfig {
+        nowMs: number;
+        maxAttempts: number;
+        baseBackoffMs: number;
+        maxBackoffMs: number;
+      }
+
+      interface DeadLetterItem {
+        idempotencyKey: string;
+        action: string;
+        payload: string;
+        attempts: number;
+        reason: 'fatal_error' | 'max_attempts_exceeded';
+      }
+
+      interface FlushResult {
+        appliedKeys: string[];
+        pending: OfflineMutation[];
+        deadLetter: DeadLetterItem[];
+        ignoredDuplicates: number;
+      }
+
+      function flushOfflineQueue(
+        existingQueue: OfflineMutation[],
+        incoming: IncomingMutation[],
+        responses: Record<string, ServerOutcome>,
+        config: FlushConfig,
+      ): FlushResult {
+        const seenKeys = new Set<string>();
+        const merged: OfflineMutation[] = [];
+        let ignoredDuplicates = 0;
+
+        for (const item of existingQueue) {
+          if (seenKeys.has(item.idempotencyKey)) {
+            ignoredDuplicates += 1;
+            continue;
+          }
+          seenKeys.add(item.idempotencyKey);
+          merged.push({ ...item });
+        }
+
+        for (const item of incoming) {
+          if (seenKeys.has(item.idempotencyKey)) {
+            ignoredDuplicates += 1;
+            continue;
+          }
+          seenKeys.add(item.idempotencyKey);
+          merged.push({
+            idempotencyKey: item.idempotencyKey,
+            action: item.action,
+            payload: item.payload,
+            attempts: 0,
+            nextAttemptAtMs: config.nowMs,
+          });
+        }
+
+        const appliedKeys: string[] = [];
+        const pending: OfflineMutation[] = [];
+        const deadLetter: DeadLetterItem[] = [];
+
+        for (const item of merged) {
+          if (item.nextAttemptAtMs > config.nowMs) {
+            pending.push(item);
+            continue;
+          }
+
+          const nextAttempts = item.attempts + 1;
+          const outcome: ServerOutcome = Object.hasOwn(responses, item.idempotencyKey)
+            ? responses[item.idempotencyKey]
+            : 'retryable_error';
+
+          if (outcome === 'ok' || outcome === 'already_applied') {
+            appliedKeys.push(item.idempotencyKey);
+          } else if (outcome === 'fatal_error') {
+            deadLetter.push({
+              idempotencyKey: item.idempotencyKey,
+              action: item.action,
+              payload: item.payload,
+              attempts: nextAttempts,
+              reason: 'fatal_error',
+            });
+          } else if (nextAttempts >= config.maxAttempts) {
+            deadLetter.push({
+              idempotencyKey: item.idempotencyKey,
+              action: item.action,
+              payload: item.payload,
+              attempts: nextAttempts,
+              reason: 'max_attempts_exceeded',
+            });
+          } else {
+            const delay = Math.min(
+              config.baseBackoffMs * 2 ** (nextAttempts - 1),
+              config.maxBackoffMs,
+            );
+            pending.push({
+              ...item,
+              attempts: nextAttempts,
+              nextAttemptAtMs: config.nowMs + delay,
+            });
+          }
+        }
+
+        return {
+          appliedKeys,
+          pending,
+          deadLetter,
+          ignoredDuplicates,
+        };
+      }
+content:
+  es:
+    title: Cola de mutaciones offline idempotente con backoff
+    instructions: |
+      Implementa la función pura `flushOfflineQueue(existingQueue, incoming, responses, config)` que sincroniza una cola persistente de mutaciones offline cuando el dispositivo recupera conectividad, garantizando idempotencia, backoff exponencial con tope y cuarentena (*dead-letter*).
+
+      Reglas exactas (en orden y sin mutar las entradas):
+
+      1. **Fusión y deduplicación por `idempotencyKey`:** recorre primero `existingQueue` y después `incoming`. Mantén la primera aparición de cada `idempotencyKey` y cuenta cada aparición repetida en `ignoredDuplicates`. Cada elemento nuevo de `incoming` entra con `attempts: 0` y `nextAttemptAtMs: config.nowMs`.
+      2. **Ventana de reintento:** recorre la cola fusionada en orden FIFO. Si `item.nextAttemptAtMs > config.nowMs`, el elemento aún no toca reintentarlo: pásalo sin cambios a `pending` (sin incrementar `attempts`).
+      3. **Entrega y clasificación:** para los elementos vencidos (`nextAttemptAtMs <= config.nowMs`), calcula `nextAttempts = item.attempts + 1` y consulta `responses[item.idempotencyKey]` (si la clave no existe en `responses`, trátala como `'retryable_error'`):
+         - `'ok'` o `'already_applied'`: añade `item.idempotencyKey` a `appliedKeys`.
+         - `'fatal_error'`: muévelo a `deadLetter` con `attempts: nextAttempts` y `reason: 'fatal_error'`.
+         - `'retryable_error'`: si `nextAttempts >= config.maxAttempts`, muévelo a `deadLetter` con `reason: 'max_attempts_exceeded'`; en caso contrario calcula `delay = Math.min(config.baseBackoffMs * 2 ** (nextAttempts - 1), config.maxBackoffMs)` y añádelo a `pending` con `attempts: nextAttempts` y `nextAttemptAtMs: config.nowMs + delay`.
+    starter: |
+      type ServerOutcome = 'ok' | 'already_applied' | 'retryable_error' | 'fatal_error';
+
+      interface OfflineMutation {
+        idempotencyKey: string;
+        action: string;
+        payload: string;
+        attempts: number;
+        nextAttemptAtMs: number;
+      }
+
+      interface IncomingMutation {
+        idempotencyKey: string;
+        action: string;
+        payload: string;
+      }
+
+      interface FlushConfig {
+        nowMs: number;
+        maxAttempts: number;
+        baseBackoffMs: number;
+        maxBackoffMs: number;
+      }
+
+      interface DeadLetterItem {
+        idempotencyKey: string;
+        action: string;
+        payload: string;
+        attempts: number;
+        reason: 'fatal_error' | 'max_attempts_exceeded';
+      }
+
+      interface FlushResult {
+        appliedKeys: string[];
+        pending: OfflineMutation[];
+        deadLetter: DeadLetterItem[];
+        ignoredDuplicates: number;
+      }
+
+      function flushOfflineQueue(
+        existingQueue: OfflineMutation[],
+        incoming: IncomingMutation[],
+        responses: Record<string, ServerOutcome>,
+        config: FlushConfig,
+      ): FlushResult {
+        // Implementa deduplicación idempotente, ventana de reintento, backoff y dead-letter
+        return {
+          appliedKeys: [],
+          pending: [],
+          deadLetter: [],
+          ignoredDuplicates: 0,
+        };
+      }
+  en:
+    title: Idempotent offline mutation queue with backoff
+    instructions: |
+      Implement the pure function `flushOfflineQueue(existingQueue, incoming, responses, config)` to flush a persisted offline mutation queue once connectivity returns, enforcing idempotency, capped exponential backoff, and dead-letter quarantine.
+
+      Exact rules (in order, without mutating inputs):
+
+      1. **Merge and deduplicate by `idempotencyKey`:** iterate through `existingQueue` first, then `incoming`. Keep the first occurrence of each `idempotencyKey` and count every repeated occurrence in `ignoredDuplicates`. Each accepted item from `incoming` enters with `attempts: 0` and `nextAttemptAtMs: config.nowMs`.
+      2. **Retry window:** iterate through the merged queue in FIFO order. If `item.nextAttemptAtMs > config.nowMs`, the mutation is not due yet—keep it unchanged in `pending` without incrementing `attempts`.
+      3. **Delivery and classification:** for due items (`nextAttemptAtMs <= config.nowMs`), compute `nextAttempts = item.attempts + 1` and read `responses[item.idempotencyKey]` (if the key is missing from `responses`, treat it as `'retryable_error'`):
+         - `'ok'` or `'already_applied'`: push `item.idempotencyKey` to `appliedKeys`.
+         - `'fatal_error'`: move to `deadLetter` with `attempts: nextAttempts` and `reason: 'fatal_error'`.
+         - `'retryable_error'`: if `nextAttempts >= config.maxAttempts`, move to `deadLetter` with `reason: 'max_attempts_exceeded'`; otherwise compute `delay = Math.min(config.baseBackoffMs * 2 ** (nextAttempts - 1), config.maxBackoffMs)` and push to `pending` with `attempts: nextAttempts` and `nextAttemptAtMs: config.nowMs + delay`.
+    starter: |
+      type ServerOutcome = 'ok' | 'already_applied' | 'retryable_error' | 'fatal_error';
+
+      interface OfflineMutation {
+        idempotencyKey: string;
+        action: string;
+        payload: string;
+        attempts: number;
+        nextAttemptAtMs: number;
+      }
+
+      interface IncomingMutation {
+        idempotencyKey: string;
+        action: string;
+        payload: string;
+      }
+
+      interface FlushConfig {
+        nowMs: number;
+        maxAttempts: number;
+        baseBackoffMs: number;
+        maxBackoffMs: number;
+      }
+
+      interface DeadLetterItem {
+        idempotencyKey: string;
+        action: string;
+        payload: string;
+        attempts: number;
+        reason: 'fatal_error' | 'max_attempts_exceeded';
+      }
+
+      interface FlushResult {
+        appliedKeys: string[];
+        pending: OfflineMutation[];
+        deadLetter: DeadLetterItem[];
+        ignoredDuplicates: number;
+      }
+
+      function flushOfflineQueue(
+        existingQueue: OfflineMutation[],
+        incoming: IncomingMutation[],
+        responses: Record<string, ServerOutcome>,
+        config: FlushConfig,
+      ): FlushResult {
+        // Implement idempotent deduplication, retry scheduling, capped backoff, and dead-letter handling
+        return {
+          appliedKeys: [],
+          pending: [],
+          deadLetter: [],
+          ignoredDuplicates: 0,
+        };
+      }

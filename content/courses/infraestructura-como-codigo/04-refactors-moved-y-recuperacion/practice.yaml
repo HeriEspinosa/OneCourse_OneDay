@@ -1,0 +1,206 @@
+type: SIMULATION
+content:
+  es:
+    title: Refactoriza la base de datos de producción sin cortes
+    intro: 'Gestionas el estado de producción de un SaaS de pagos en AWS. Debes modularizar `aws_db_instance.orders`, absorber una réplica creada en consola y mover la base de datos a un estado `data/` aislado sin tiempo de inactividad.'
+    competencies:
+      - { id: integridad, label: Integridad de datos }
+      - { id: declarativo, label: Gestión declarativa del estado }
+      - { id: gobernanza, label: Gobernanza y auditoría }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'Mueves `aws_db_instance.orders[0]` dentro de `module.database.aws_db_instance.this["orders"]` para reemplazar `count` por `for_each`. Al abrir el PR, el plan muestra `1 to add, 0 to change, 1 to destroy`. ¿Qué haces?'
+        choices:
+          - text: 'Añadir un bloque declarativo `moved {}` entre ambas direcciones, confirmar `lifecycle { prevent_destroy = true }` y relanzar el plan para verificar `has moved` con `0 to destroy`.'
+            next: replica_manual
+            effects: { integridad: 2, declarativo: 2, gobernanza: 2 }
+            feedback: 'Correcto: `moved {}` actualiza la dirección en el estado vía PR sin tocar la instancia real y es repetible en `dev`, `staging` y `prod`.'
+          - text: 'Ejecutar `tofu state mv` directamente desde tu portátil contra producción para ahorrar tiempo y luego volver a correr CI.'
+            next: atajo_cli
+            effects: { declarativo: -1, gobernanza: -2 }
+            feedback: 'Modificaste el estado de producción fuera de Git y sin revisión; el cambio queda desincronizado respecto a `staging` y rompe la trazabilidad.'
+          - text: 'Aprobar y ejecutar `apply` confiando en que el snapshot nocturno permitirá restaurar los datos después.'
+            next: final_destruccion
+            effects: { integridad: -3 }
+      atajo_cli:
+        text: 'Tras ejecutar `state mv` en local, auditoría señala una escritura de estado sin PR y `staging` falla al aplicar la misma rama porque allí la dirección no cambió. ¿Cómo corriges el rumbo?'
+        choices:
+          - text: 'Añadir el bloque `moved {}` al repositorio para que los entornos restantes migren solos y acordar continuar toda la refactorización de forma declarativa vía PR.'
+            next: replica_manual
+            effects: { declarativo: 1, gobernanza: 1 }
+            feedback: 'Buena recuperación: en producción el bloque `moved` será un no-op limpio y en `staging` aplicará la migración sin comandos manuales.'
+          - text: 'Ejecutar `state rm` en `app/` y `import` manual en `data/` desde el portátil sin eliminar primero la definición HCL en `app/`.'
+            next: final_doble_dueno
+            effects: { integridad: -2, declarativo: -2, gobernanza: -2 }
+      replica_manual:
+        text: 'Antes de separar estados, descubres una réplica de lectura (`orders-prod-ro-01`) creada manualmente en la consola de AWS durante un pico de tráfico la semana pasada. Recibe el 40 % de las consultas y no existe en el estado.'
+        choices:
+          - text: 'Declarar un bloque `import { to = ... id = "orders-prod-ro-01" }` junto a su HCL (o `-generate-config-out`), revisar en `plan` que marque `1 to import, 0 to destroy` y fusionar vía PR.'
+            next: separar_estado
+            effects: { integridad: 2, declarativo: 2, gobernanza: 1 }
+            feedback: 'Exacto: `import {}` incorpora el recurso vivo con vista previa del plan antes de modificar el estado.'
+          - text: 'Borrar `orders-prod-ro-01` desde la consola de AWS para eliminar el drift de inmediato y dejar la cuenta igual que Git.'
+            next: final_caida_lecturas
+            effects: { integridad: -3 }
+          - text: 'Dejarla fuera de IaC para siempre para no complicar el refactor.'
+            next: separar_estado
+            effects: { gobernanza: -2 }
+            feedback: 'La réplica sigue viva, pero sin gestión declarativa queda expuesta a drift de seguridad y configuración.'
+      separar_estado:
+        text: 'Ahora debes mover la base de datos desde el estado monolítico `app/` hacia un nuevo estado aislado `data/` sin causar corte. `moved` no cruza archivos de estado distintos. ¿Qué secuencia ejecutas?'
+        choices:
+          - text: 'Validar en seco el HCL y el bloque `import` en `data/` (sin `apply`), aplicar `removed { lifecycle { destroy = false } }` en `app/` verificando `will be forgotten`, y por último aplicar `import` en `data/`.'
+            next: verificacion_plan
+            effects: { integridad: 2, declarativo: 2, gobernanza: 2 }
+            feedback: 'Secuencia impecable: validas el destino antes de soltar el origen y nunca dejas dos estados gobernando el mismo RDS a la vez.'
+          - text: 'Importar el RDS en `data/` y dejar también el recurso en `app/` «por seguridad» durante un mes.'
+            next: final_doble_dueno
+            effects: { integridad: -2, declarativo: -2 }
+          - text: 'Eliminar el bloque `resource` en `app/` sin bloque `removed` y aplicar para liberar el recurso antes de importarlo en `data/`.'
+            next: final_destruccion
+            effects: { integridad: -3 }
+      verificacion_plan:
+        text: 'Ya desvinculaste `app/` con `will be forgotten`. Al ejecutar `plan` del `import` en `data/`, el resumen indica: `1 to import, 1 to add, 0 to change, 1 to destroy` porque `identifier` dice `"orders-prod-v2"` frente al real `"orders-prod"` (`# forces replacement`). ¿Cuál es tu decisión?'
+        choices:
+          - text: 'Frenar el despliegue, corregir `identifier` y los atributos inmutables en `data/` hasta obtener `1 to import, 0 to add, 0 to change, 0 to destroy`, aplicar y retirar el bloque `import` en un PR de limpieza.'
+            next: final_ideal
+            effects: { integridad: 2, declarativo: 2, gobernanza: 2 }
+          - text: 'Ejecutar `apply` igual: al tratarse de un bloque `import`, el motor nunca destruye el recurso importado.'
+            next: final_destruccion
+            effects: { integridad: -3 }
+          - text: 'Añadir `lifecycle { ignore_changes = all }` al RDS en `data/` para silenciar cualquier diferencia de forma permanente.'
+            next: final_ciego
+            effects: { gobernanza: -2, declarativo: -1 }
+      final_ideal:
+        text: Fin de la migración.
+        ending:
+          title: Refactor cero cortes y 100 % auditable
+          text: 'Combinaste `moved`, `import` y `removed` con `destroy = false`, verificaste `0 to destroy` en cada plan y aislaste el estado de datos sin perder una sola transacción.'
+          score: 1
+      final_ciego:
+        text: Fin de la migración.
+        ending:
+          title: Datos a salvo, pero infraestructura a ciegas
+          text: 'Evitaste el reemplazo inmediato, pero `ignore_changes = all` desactiva la gestión real del recurso y oculta futuros cambios críticos de seguridad o capacidad. Lo correcto es alinear el HCL con el recurso real.'
+          score: 0.6
+      final_doble_dueno:
+        text: Fin de la migración.
+        ending:
+          title: Doble propiedad y conflicto entre estados
+          text: 'Mantener el mismo RDS gestionado por dos estados provoca que los despliegues de `app/` y `data/` se sobrescriban mutuamente y puedan disparar un `destroy` inesperado.'
+          score: 0.4
+      final_caida_lecturas:
+        text: Fin de la migración.
+        ending:
+          title: Caída de lecturas en producción
+          text: 'Borrar un recurso creado manualmente sin comprobar su tráfico saturó la instancia primaria. Antes de eliminar drift vivo, se audita su uso y se incorpora con `import {}`.'
+          score: 0.3
+      final_destruccion:
+        text: Fin de la migración.
+        ending:
+          title: Destrucción de la base de datos de producción
+          text: 'Aplicar un plan con `1 to destroy` (o borrar un recurso sin `removed { lifecycle { destroy = false } }`) destruyó la instancia en producción. Un `import` con un atributo `forces replacement` reemplaza el recurso en el mismo `apply`.'
+          score: 0.1
+  en:
+    title: Refactor the production database with zero downtime
+    intro: 'You own production IaC for a payments SaaS on AWS. You must move `aws_db_instance.orders` into a module, adopt a console-created read replica, and migrate the database to an isolated `data/` state with zero downtime.'
+    competencies:
+      - { id: integridad, label: Data integrity }
+      - { id: declarativo, label: Declarative state management }
+      - { id: gobernanza, label: Governance and auditability }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'You move `aws_db_instance.orders[0]` into `module.database.aws_db_instance.this["orders"]` to migrate from `count` to `for_each`. On the PR, `plan` prints `1 to add, 0 to change, 1 to destroy`. What do you do?'
+        choices:
+          - text: 'Add a declarative `moved {}` block between the old and new addresses, confirm `lifecycle { prevent_destroy = true }`, and re-run `plan` to verify `has moved` with `0 to destroy`.'
+            next: replica_manual
+            effects: { integridad: 2, declarativo: 2, gobernanza: 2 }
+            feedback: 'Spot on: `moved {}` updates state through PR review without touching the live RDS instance and replays cleanly across `dev`, `staging`, and `prod`.'
+          - text: 'Run `tofu state mv` directly from your laptop against production to save time, then re-run CI.'
+            next: atajo_cli
+            effects: { declarativo: -1, gobernanza: -2 }
+            feedback: 'You mutated production state out of band without review; `staging` is now out of sync and the audit trail is broken.'
+          - text: 'Approve and run `apply`, trusting the nightly snapshot to restore data afterward.'
+            next: final_destruccion
+            effects: { integridad: -3 }
+      atajo_cli:
+        text: 'After running `state mv` locally, security audit flags an unreviewed state write and `staging` fails on the same branch because its address never changed. How do you recover?'
+        choices:
+          - text: 'Commit the `moved {}` block so remaining environments migrate cleanly and continue the rest of the refactor declaratively via PR.'
+            next: replica_manual
+            effects: { declarativo: 1, gobernanza: 1 }
+            feedback: 'Good recovery: in production the `moved` block is a harmless no-op while `staging` migrates automatically without manual CLI commands.'
+          - text: 'Run manual `state rm` in `app/` and manual `import` in `data/` from your laptop without removing the HCL resource block in `app/` first.'
+            next: final_doble_dueno
+            effects: { integridad: -2, declarativo: -2, gobernanza: -2 }
+      replica_manual:
+        text: 'Before splitting states, you find a read replica (`orders-prod-ro-01`) created manually in the AWS Console during last week''s traffic spike. It serves 40% of read traffic and is absent from state.'
+        choices:
+          - text: 'Declare an `import { to = ... id = "orders-prod-ro-01" }` block with matching HCL (or `-generate-config-out`), verify `1 to import, 0 to destroy` in `plan`, and merge via PR.'
+            next: separar_estado
+            effects: { integridad: 2, declarativo: 2, gobernanza: 1 }
+            feedback: 'Right choice: `import {}` adopts the live replica with a full plan preview before mutating state.'
+          - text: 'Delete `orders-prod-ro-01` in the AWS Console right away so live AWS matches Git.'
+            next: final_caida_lecturas
+            effects: { integridad: -3 }
+          - text: 'Leave it unmanaged forever so it does not slow down the refactor.'
+            next: separar_estado
+            effects: { gobernanza: -2 }
+            feedback: 'The replica keeps serving traffic, but leaving it unmanaged invites security and configuration drift.'
+      separar_estado:
+        text: 'Now you must move the database out of the monolithic `app/` state into an isolated `data/` state with zero downtime. `moved` cannot cross state boundaries. Which sequence do you follow?'
+        choices:
+          - text: 'Dry-run the matching HCL and `import` plan in `data/` (no apply), apply `removed { lifecycle { destroy = false } }` in `app/` confirming `will be forgotten`, then apply `import` in `data/`.'
+            next: verificacion_plan
+            effects: { integridad: 2, declarativo: 2, gobernanza: 2 }
+            feedback: 'Textbook cross-state migration: you validate the target before detaching the source and never let two states own the same RDS instance.'
+          - text: 'Import the RDS into `data/` while keeping the resource in `app/` "just in case" for a month.'
+            next: final_doble_dueno
+            effects: { integridad: -2, declarativo: -2 }
+          - text: 'Delete the `resource` block in `app/` without a `removed` block and apply so `data/` can import it next.'
+            next: final_destruccion
+            effects: { integridad: -3 }
+      verificacion_plan:
+        text: '`app/` has cleanly forgotten the instance. When you run `plan` for the `import` in `data/`, the summary prints `1 to import, 1 to add, 0 to change, 1 to destroy` because `identifier` is set to `"orders-prod-v2"` instead of live `"orders-prod"` (`# forces replacement`). What do you do?'
+        choices:
+          - text: 'Halt the apply, align `identifier` and immutable attributes in `data/` until `plan` prints `1 to import, 0 to add, 0 to change, 0 to destroy`, apply, and remove the `import` block in a follow-up PR.'
+            next: final_ideal
+            effects: { integridad: 2, declarativo: 2, gobernanza: 2 }
+          - text: 'Run `apply` anyway: because it uses an `import` block, the engine will never replace the imported resource.'
+            next: final_destruccion
+            effects: { integridad: -3 }
+          - text: 'Add `lifecycle { ignore_changes = all }` to the RDS resource in `data/` to silence diffs permanently.'
+            next: final_ciego
+            effects: { gobernanza: -2, declarativo: -1 }
+      final_ideal:
+        text: End of the migration.
+        ending:
+          title: Zero-downtime, fully auditable refactor
+          text: 'You combined `moved`, `import`, and `removed` with `destroy = false`, verified `0 to destroy` on every plan, and isolated the data state without dropping a single transaction.'
+          score: 1
+      final_ciego:
+        text: End of the migration.
+        ending:
+          title: Data survived, but IaC is now blind
+          text: 'You avoided immediate replacement, yet `ignore_changes = all` disables real lifecycle management and hides future security or capacity drift. Always align HCL to the live resource instead.'
+          score: 0.6
+      final_doble_dueno:
+        text: End of the migration.
+        ending:
+          title: Split-brain ownership across two states
+          text: 'Having both `app/` and `data/` manage the same RDS instance causes competing writes and risks an unexpected destroy during routine deploys.'
+          score: 0.4
+      final_caida_lecturas:
+        text: End of the migration.
+        ending:
+          title: Production read outage
+          text: 'Deleting a console-created resource without checking traffic overloaded the primary database. Always inspect live usage and adopt needed resources with `import {}`.'
+          score: 0.3
+      final_destruccion:
+        text: End of the migration.
+        ending:
+          title: Production database destroyed
+          text: 'Applying a plan with `1 to destroy`—or deleting a resource block without `removed { lifecycle { destroy = false } }`—destroyed the production instance. An `import` combined with a `forces replacement` diff replaces the resource in the very same `apply`.'
+          score: 0.1

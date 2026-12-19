@@ -1,0 +1,144 @@
+type: CODE
+shared:
+  language: javascript
+  entry: buildCachePolicy
+  hidden:
+    count: 15
+    args:
+      - type: object
+        fields:
+          kind:
+            type: pick
+            values: [asset, html, api, image]
+          hashed:
+            type: bool
+          personalized:
+            type: bool
+          ttlSec:
+            type: int
+            min: -10
+            max: 3600
+          staleSec:
+            type: int
+            min: -5
+            max: 600
+    edgeCases:
+      - args: [{ kind: html, hashed: true, personalized: false, ttlSec: 120, staleSec: 0 }]
+      - args: [{ kind: asset, hashed: true, personalized: true, ttlSec: 86400, staleSec: 60 }]
+      - args: [{ kind: image, hashed: false, personalized: false, ttlSec: 0, staleSec: 300 }]
+    reference: |
+      function buildCachePolicy(resource) {
+        const { kind, hashed, personalized, ttlSec, staleSec } = resource;
+        if (personalized) {
+          return {
+            cacheControl: 'private, no-store',
+            cdnCacheable: false,
+            requiresRevalidation: true,
+          };
+        }
+        if ((kind === 'asset' || kind === 'image') && hashed) {
+          return {
+            cacheControl: 'public, max-age=31536000, immutable',
+            cdnCacheable: true,
+            requiresRevalidation: false,
+          };
+        }
+        const ttl = typeof ttlSec === 'number' && Number.isFinite(ttlSec) && ttlSec > 0 ? Math.floor(ttlSec) : 0;
+        const stale = typeof staleSec === 'number' && Number.isFinite(staleSec) && staleSec > 0 ? Math.floor(staleSec) : 0;
+        if (ttl === 0) {
+          return {
+            cacheControl: 'public, no-cache',
+            cdnCacheable: false,
+            requiresRevalidation: true,
+          };
+        }
+        if (kind === 'html') {
+          const cacheControl = stale > 0
+            ? `public, max-age=0, s-maxage=${ttl}, stale-while-revalidate=${stale}`
+            : `public, max-age=0, s-maxage=${ttl}`;
+          return {
+            cacheControl,
+            cdnCacheable: true,
+            requiresRevalidation: true,
+          };
+        }
+        const cacheControl = stale > 0
+          ? `public, max-age=${ttl}, stale-while-revalidate=${stale}`
+          : `public, max-age=${ttl}`;
+        return {
+          cacheControl,
+          cdnCacheable: true,
+          requiresRevalidation: false,
+        };
+      }
+content:
+  es:
+    title: Planificador de cabeceras Cache-Control
+    instructions: |
+      Implementa `buildCachePolicy(resource)` para generar la política de caché HTTP de cada respuesta en tu CDN y navegador.
+
+      `resource` tiene la forma `{ kind, hashed, personalized, ttlSec, staleSec }`, donde `kind` es `'asset'`, `'html'`, `'api'` o `'image'`. Devuelve `{ cacheControl, cdnCacheable, requiresRevalidation }` siguiendo estas reglas **en orden de prioridad**:
+
+      1. **Contenido personalizado (`personalized === true`):** siempre prevalece la privacidad. Devuelve `{ cacheControl: 'private, no-store', cdnCacheable: false, requiresRevalidation: true }`.
+      2. **Recurso versionado por hash (`(kind === 'asset' || kind === 'image') && hashed === true`):** devuelve `{ cacheControl: 'public, max-age=31536000, immutable', cdnCacheable: true, requiresRevalidation: false }`. (Nota: `'html'` nunca debe marcarse `immutable`.)
+      3. **Normalización de tiempos:** toma la parte entera hacia abajo (`Math.floor`) de `ttlSec` y `staleSec`; si un valor no es finito o es `<= 0`, trátalo como `0`.
+      4. **Sin TTL útil (`ttl === 0`):** exige revalidación sin almacenar en CDN: `{ cacheControl: 'public, no-cache', cdnCacheable: false, requiresRevalidation: true }`.
+      5. **HTML público (`kind === 'html'`):** el navegador revalida (`max-age=0`) mientras el CDN cachea `s-maxage=<ttl>` (y añade `, stale-while-revalidate=<stale>` solo si `stale > 0`). Devuelve `cdnCacheable: true` y `requiresRevalidation: true`.
+      6. **Resto de recursos públicos (`api`, o `asset`/`image` sin hash):** `public, max-age=<ttl>` (y añade `, stale-while-revalidate=<stale>` solo si `stale > 0`). Devuelve `cdnCacheable: true` y `requiresRevalidation: false`.
+    starter: |
+      function buildCachePolicy(resource) {
+        // Implementa las reglas de prioridad de Cache-Control
+        return {
+          cacheControl: '',
+          cdnCacheable: false,
+          requiresRevalidation: true,
+        };
+      }
+    visibleTests:
+      - name: Activo con hash de contenido es inmutable por 1 año
+        args: [{ kind: asset, hashed: true, personalized: false, ttlSec: 3600, staleSec: 0 }]
+        expected: { cacheControl: 'public, max-age=31536000, immutable', cdnCacheable: true, requiresRevalidation: false }
+      - name: HTML público usa s-maxage en CDN y stale-while-revalidate
+        args: [{ kind: html, hashed: false, personalized: false, ttlSec: 60, staleSec: 300 }]
+        expected: { cacheControl: 'public, max-age=0, s-maxage=60, stale-while-revalidate=300', cdnCacheable: true, requiresRevalidation: true }
+      - name: Respuesta personalizada fuerza private, no-store
+        args: [{ kind: api, hashed: false, personalized: true, ttlSec: 300, staleSec: 60 }]
+        expected: { cacheControl: 'private, no-store', cdnCacheable: false, requiresRevalidation: true }
+      - name: API pública con TTL y stale-while-revalidate
+        args: [{ kind: api, hashed: false, personalized: false, ttlSec: 30, staleSec: 120 }]
+        expected: { cacheControl: 'public, max-age=30, stale-while-revalidate=120', cdnCacheable: true, requiresRevalidation: false }
+  en:
+    title: Cache-Control header planner
+    instructions: |
+      Implement `buildCachePolicy(resource)` to generate the HTTP caching policy for each response across your CDN and browser.
+
+      `resource` has the shape `{ kind, hashed, personalized, ttlSec, staleSec }`, where `kind` is `'asset'`, `'html'`, `'api'`, or `'image'`. Return `{ cacheControl, cdnCacheable, requiresRevalidation }` following these rules **in priority order**:
+
+      1. **Personalized content (`personalized === true`):** privacy always wins. Return `{ cacheControl: 'private, no-store', cdnCacheable: false, requiresRevalidation: true }`.
+      2. **Content-hashed asset (`(kind === 'asset' || kind === 'image') && hashed === true`):** return `{ cacheControl: 'public, max-age=31536000, immutable', cdnCacheable: true, requiresRevalidation: false }`. (Note: `'html'` must never be marked `immutable`.)
+      3. **Time normalization:** floor (`Math.floor`) `ttlSec` and `staleSec`; if a value is not finite or is `<= 0`, treat it as `0`.
+      4. **No usable TTL (`ttl === 0`):** require revalidation without CDN storage: `{ cacheControl: 'public, no-cache', cdnCacheable: false, requiresRevalidation: true }`.
+      5. **Public HTML (`kind === 'html'`):** browsers revalidate (`max-age=0`) while the CDN caches `s-maxage=<ttl>` (appending `, stale-while-revalidate=<stale>` only when `stale > 0`). Return `cdnCacheable: true` and `requiresRevalidation: true`.
+      6. **All other public resources (`api`, or unhashed `asset`/`image`):** `public, max-age=<ttl>` (appending `, stale-while-revalidate=<stale>` only when `stale > 0`). Return `cdnCacheable: true` and `requiresRevalidation: false`.
+    starter: |
+      function buildCachePolicy(resource) {
+        // Implement the Cache-Control priority rules
+        return {
+          cacheControl: '',
+          cdnCacheable: false,
+          requiresRevalidation: true,
+        };
+      }
+    visibleTests:
+      - name: Content-hashed asset is immutable for 1 year
+        args: [{ kind: asset, hashed: true, personalized: false, ttlSec: 3600, staleSec: 0 }]
+        expected: { cacheControl: 'public, max-age=31536000, immutable', cdnCacheable: true, requiresRevalidation: false }
+      - name: Public HTML uses CDN s-maxage and stale-while-revalidate
+        args: [{ kind: html, hashed: false, personalized: false, ttlSec: 60, staleSec: 300 }]
+        expected: { cacheControl: 'public, max-age=0, s-maxage=60, stale-while-revalidate=300', cdnCacheable: true, requiresRevalidation: true }
+      - name: Personalized response enforces private, no-store
+        args: [{ kind: api, hashed: false, personalized: true, ttlSec: 300, staleSec: 60 }]
+        expected: { cacheControl: 'private, no-store', cdnCacheable: false, requiresRevalidation: true }
+      - name: Public API with TTL and stale-while-revalidate
+        args: [{ kind: api, hashed: false, personalized: false, ttlSec: 30, staleSec: 120 }]
+        expected: { cacheControl: 'public, max-age=30, stale-while-revalidate=120', cdnCacheable: true, requiresRevalidation: false }

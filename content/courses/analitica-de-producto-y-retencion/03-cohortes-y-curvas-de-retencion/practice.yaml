@@ -1,0 +1,282 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 6
+content:
+  es:
+    title: Retención por cohorte mensual en PostgreSQL
+    instructions: |
+      Tienes dos tablas: `usuarios` (con su `fecha_registro`) y `actividad` (con las fechas en que cada usuario usó el producto).
+
+      Calcula la **retención por cohorte mensual** devolviendo una fila por cada combinación `(cohorte, mes_offset)` que tenga al menos un usuario activo con `actividad.fecha >= usuarios.fecha_registro`.
+
+      Devuelve exactamente estas columnas en orden:
+
+      - `cohorte`: mes de registro en formato `'YYYY-MM'` (por ejemplo `'2026-01'`)
+      - `mes_offset`: meses calendario transcurridos entre el mes de la actividad y el mes de registro (entero `>= 0`; funciona también al cruzar cambio de año)
+      - `tamano_cohorte`: total de usuarios registrados en esa cohorte (incluye a quienes no tienen ninguna fila en `actividad`)
+      - `usuarios_activos`: usuarios distintos de esa cohorte activos en ese `mes_offset`
+      - `retencion_pct`: `ROUND(100.0 * usuarios_activos / tamano_cohorte, 1)`
+
+      Ordena el resultado por `cohorte` ascendente y luego por `mes_offset` ascendente.
+    starter: |
+      SELECT
+        TO_CHAR(DATE_TRUNC('month', u.fecha_registro), 'YYYY-MM') AS cohorte,
+        0 AS mes_offset,
+        COUNT(DISTINCT u.usuario_id) AS tamano_cohorte,
+        COUNT(DISTINCT a.usuario_id) AS usuarios_activos,
+        100.0 AS retencion_pct
+      FROM usuarios u
+      JOIN actividad a ON a.usuario_id = u.usuario_id
+      GROUP BY 1
+      ORDER BY 1
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE usuarios (
+          usuario_id     int PRIMARY KEY,
+          fecha_registro date NOT NULL
+        );
+        CREATE TABLE actividad (
+          id         int PRIMARY KEY,
+          usuario_id int NOT NULL,
+          fecha      date NOT NULL
+        );
+    visibleTests:
+      - name: Dos cohortes con usuario sin actividad, actividad repetida y registro previo anómalo
+        data:
+          usuarios:
+            - { usuario_id: 1, fecha_registro: '2026-01-05' }
+            - { usuario_id: 2, fecha_registro: '2026-01-12' }
+            - { usuario_id: 3, fecha_registro: '2026-01-20' }
+            - { usuario_id: 4, fecha_registro: '2026-01-25' }
+            - { usuario_id: 5, fecha_registro: '2026-02-03' }
+            - { usuario_id: 6, fecha_registro: '2026-02-14' }
+          actividad:
+            - { id: 1, usuario_id: 1, fecha: '2026-01-05' }
+            - { id: 2, usuario_id: 1, fecha: '2026-01-18' }
+            - { id: 3, usuario_id: 1, fecha: '2026-02-02' }
+            - { id: 4, usuario_id: 1, fecha: '2026-03-10' }
+            - { id: 5, usuario_id: 2, fecha: '2026-01-15' }
+            - { id: 6, usuario_id: 2, fecha: '2026-02-20' }
+            - { id: 7, usuario_id: 3, fecha: '2026-01-10' }
+            - { id: 8, usuario_id: 3, fecha: '2026-01-22' }
+            - { id: 9, usuario_id: 5, fecha: '2026-02-03' }
+            - { id: 10, usuario_id: 5, fecha: '2026-03-04' }
+            - { id: 11, usuario_id: 6, fecha: '2026-02-14' }
+        expected:
+          - ['2026-01', 0, 4, 3, 75]
+          - ['2026-01', 1, 4, 2, 50]
+          - ['2026-01', 2, 4, 1, 25]
+          - ['2026-02', 0, 2, 2, 100]
+          - ['2026-02', 1, 2, 1, 50]
+    hidden:
+      data:
+        type: object
+        fields:
+          usuarios:
+            type: const
+            value:
+              - { usuario_id: 1, fecha_registro: '2025-11-04' }
+              - { usuario_id: 2, fecha_registro: '2025-11-19' }
+              - { usuario_id: 3, fecha_registro: '2025-12-08' }
+              - { usuario_id: 4, fecha_registro: '2025-12-21' }
+              - { usuario_id: 5, fecha_registro: '2026-01-06' }
+              - { usuario_id: 6, fecha_registro: '2026-01-17' }
+          actividad:
+            type: array
+            minLength: 6
+            maxLength: 24
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                usuario_id: { type: pick, values: [1, 2, 3, 4, 5, 6] }
+                fecha: { type: date, from: '2025-11-01', to: '2026-04-30' }
+      edgeCases:
+        - data:
+            usuarios:
+              - { usuario_id: 1, fecha_registro: '2025-11-10' }
+              - { usuario_id: 2, fecha_registro: '2025-11-22' }
+            actividad:
+              - { id: 1, usuario_id: 1, fecha: '2025-11-12' }
+              - { id: 2, usuario_id: 1, fecha: '2025-12-05' }
+              - { id: 3, usuario_id: 1, fecha: '2026-01-14' }
+              - { id: 4, usuario_id: 2, fecha: '2026-02-01' }
+        - data:
+            usuarios:
+              - { usuario_id: 1, fecha_registro: '2026-01-03' }
+              - { usuario_id: 2, fecha_registro: '2026-01-11' }
+              - { usuario_id: 3, fecha_registro: '2026-01-28' }
+            actividad:
+              - { id: 1, usuario_id: 2, fecha: '2026-03-09' }
+      reference: |
+        WITH cohortes AS (
+          SELECT
+            TO_CHAR(DATE_TRUNC('month', fecha_registro), 'YYYY-MM') AS cohorte,
+            COUNT(*) AS tamano_cohorte
+          FROM usuarios
+          GROUP BY 1
+        ),
+        activos AS (
+          SELECT
+            TO_CHAR(DATE_TRUNC('month', u.fecha_registro), 'YYYY-MM') AS cohorte,
+            (
+              (EXTRACT(YEAR FROM a.fecha) - EXTRACT(YEAR FROM u.fecha_registro)) * 12
+              + (EXTRACT(MONTH FROM a.fecha) - EXTRACT(MONTH FROM u.fecha_registro))
+            )::int AS mes_offset,
+            COUNT(DISTINCT a.usuario_id) AS usuarios_activos
+          FROM usuarios u
+          JOIN actividad a
+            ON a.usuario_id = u.usuario_id
+           AND a.fecha >= u.fecha_registro
+          GROUP BY 1, 2
+        )
+        SELECT
+          a.cohorte,
+          a.mes_offset,
+          c.tamano_cohorte,
+          a.usuarios_activos,
+          ROUND(100.0 * a.usuarios_activos / c.tamano_cohorte, 1) AS retencion_pct
+        FROM activos a
+        JOIN cohortes c ON c.cohorte = a.cohorte
+        ORDER BY a.cohorte, a.mes_offset
+  en:
+    title: Monthly cohort retention in PostgreSQL
+    instructions: |
+      You have two tables: `users` (with each user's `signup_date`) and `activity` (with dates when users used the product).
+
+      Compute **monthly cohort retention**, returning one row per `(cohort_month, month_offset)` pair that has at least one active user with `activity.activity_date >= users.signup_date`.
+
+      Return these exact columns in order:
+
+      - `cohort_month`: signup month formatted as `'YYYY-MM'` (e.g., `'2026-01'`)
+      - `month_offset`: elapsed calendar months between the activity month and the signup month (integer `>= 0`; must work across year boundaries)
+      - `cohort_size`: total users who signed up in that cohort (including users with zero rows in `activity`)
+      - `active_users`: distinct users from that cohort active in that `month_offset`
+      - `retention_pct`: `ROUND(100.0 * active_users / cohort_size, 1)`
+
+      Sort the result by `cohort_month` ascending, then `month_offset` ascending.
+    starter: |
+      SELECT
+        TO_CHAR(DATE_TRUNC('month', u.signup_date), 'YYYY-MM') AS cohort_month,
+        0 AS month_offset,
+        COUNT(DISTINCT u.user_id) AS cohort_size,
+        COUNT(DISTINCT a.user_id) AS active_users,
+        100.0 AS retention_pct
+      FROM users u
+      JOIN activity a ON a.user_id = u.user_id
+      GROUP BY 1
+      ORDER BY 1
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE users (
+          user_id     int PRIMARY KEY,
+          signup_date date NOT NULL
+        );
+        CREATE TABLE activity (
+          id            int PRIMARY KEY,
+          user_id       int NOT NULL,
+          activity_date date NOT NULL
+        );
+    visibleTests:
+      - name: Two cohorts with an inactive user, duplicate monthly activity, and pre-signup anomaly
+        data:
+          users:
+            - { user_id: 1, signup_date: '2026-01-05' }
+            - { user_id: 2, signup_date: '2026-01-12' }
+            - { user_id: 3, signup_date: '2026-01-20' }
+            - { user_id: 4, signup_date: '2026-01-25' }
+            - { user_id: 5, signup_date: '2026-02-03' }
+            - { user_id: 6, signup_date: '2026-02-14' }
+          activity:
+            - { id: 1, user_id: 1, activity_date: '2026-01-05' }
+            - { id: 2, user_id: 1, activity_date: '2026-01-18' }
+            - { id: 3, user_id: 1, activity_date: '2026-02-02' }
+            - { id: 4, user_id: 1, activity_date: '2026-03-10' }
+            - { id: 5, user_id: 2, activity_date: '2026-01-15' }
+            - { id: 6, user_id: 2, activity_date: '2026-02-20' }
+            - { id: 7, user_id: 3, activity_date: '2026-01-10' }
+            - { id: 8, user_id: 3, activity_date: '2026-01-22' }
+            - { id: 9, user_id: 5, activity_date: '2026-02-03' }
+            - { id: 10, user_id: 5, activity_date: '2026-03-04' }
+            - { id: 11, user_id: 6, activity_date: '2026-02-14' }
+        expected:
+          - ['2026-01', 0, 4, 3, 75]
+          - ['2026-01', 1, 4, 2, 50]
+          - ['2026-01', 2, 4, 1, 25]
+          - ['2026-02', 0, 2, 2, 100]
+          - ['2026-02', 1, 2, 1, 50]
+    hidden:
+      data:
+        type: object
+        fields:
+          users:
+            type: const
+            value:
+              - { user_id: 1, signup_date: '2025-11-04' }
+              - { user_id: 2, signup_date: '2025-11-19' }
+              - { user_id: 3, signup_date: '2025-12-08' }
+              - { user_id: 4, signup_date: '2025-12-21' }
+              - { user_id: 5, signup_date: '2026-01-06' }
+              - { user_id: 6, signup_date: '2026-01-17' }
+          activity:
+            type: array
+            minLength: 6
+            maxLength: 24
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                user_id: { type: pick, values: [1, 2, 3, 4, 5, 6] }
+                activity_date: { type: date, from: '2025-11-01', to: '2026-04-30' }
+      edgeCases:
+        - data:
+            users:
+              - { user_id: 1, signup_date: '2025-11-10' }
+              - { user_id: 2, signup_date: '2025-11-22' }
+            activity:
+              - { id: 1, user_id: 1, activity_date: '2025-11-12' }
+              - { id: 2, user_id: 1, activity_date: '2025-12-05' }
+              - { id: 3, user_id: 1, activity_date: '2026-01-14' }
+              - { id: 4, user_id: 2, activity_date: '2026-02-01' }
+        - data:
+            users:
+              - { user_id: 1, signup_date: '2026-01-03' }
+              - { user_id: 2, signup_date: '2026-01-11' }
+              - { user_id: 3, signup_date: '2026-01-28' }
+            activity:
+              - { id: 1, user_id: 2, activity_date: '2026-03-09' }
+      reference: |
+        WITH cohorts AS (
+          SELECT
+            TO_CHAR(DATE_TRUNC('month', signup_date), 'YYYY-MM') AS cohort_month,
+            COUNT(*) AS cohort_size
+          FROM users
+          GROUP BY 1
+        ),
+        active AS (
+          SELECT
+            TO_CHAR(DATE_TRUNC('month', u.signup_date), 'YYYY-MM') AS cohort_month,
+            (
+              (EXTRACT(YEAR FROM a.activity_date) - EXTRACT(YEAR FROM u.signup_date)) * 12
+              + (EXTRACT(MONTH FROM a.activity_date) - EXTRACT(MONTH FROM u.signup_date))
+            )::int AS month_offset,
+            COUNT(DISTINCT a.user_id) AS active_users
+          FROM users u
+          JOIN activity a
+            ON a.user_id = u.user_id
+           AND a.activity_date >= u.signup_date
+          GROUP BY 1, 2
+        )
+        SELECT
+          a.cohort_month,
+          a.month_offset,
+          c.cohort_size,
+          a.active_users,
+          ROUND(100.0 * a.active_users / c.cohort_size, 1) AS retention_pct
+        FROM active a
+        JOIN cohorts c ON c.cohort_month = a.cohort_month
+        ORDER BY a.cohort_month, a.month_offset

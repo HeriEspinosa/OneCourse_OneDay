@@ -1,0 +1,132 @@
+type: QUIZ
+settings:
+  minTimeSec: 35
+content:
+  es:
+    title: Diagnóstico con Core Web Vitals y RUM
+    intro: Aplica los umbrales en p75, distingue datos de campo frente a laboratorio y analiza el desglose de LCP.
+    itemsPerAttempt: 5
+    items:
+      - id: cwv-thresholds
+        kind: single
+        prompt: ¿Qué combinación cumple el umbral «Bueno» de los tres Core Web Vitals al percentil 75 en CrUX?
+        options:
+          - { text: 'LCP ≤ 2,5 s, INP ≤ 200 ms y CLS ≤ 0,1', correct: true }
+          - { text: 'LCP ≤ 4,0 s, INP ≤ 500 ms y CLS ≤ 0,25' }
+          - { text: 'LCP ≤ 1,5 s, FID ≤ 100 ms y CLS ≤ 0,2' }
+          - { text: 'TTFB ≤ 800 ms, TBT ≤ 300 ms y CLS ≤ 0,1' }
+        explanation: Los umbrales «Bueno» vigentes al p75 son LCP ≤ 2,5 s, INP ≤ 200 ms y CLS ≤ 0,1. Las tres métricas deben aprobar en conjunto.
+      - id: lcp-total-calc
+        kind: numeric
+        prompt: 'En el p75 móvil de una ficha de producto, la imagen LCP registra TTFB = **{ttfb} ms**, resource load delay = **{loadDelay} ms**, resource load duration = **{loadDur} ms** y element render delay = **{renderDelay} ms**. ¿Cuál es el LCP total en segundos? (redondea a 2 decimales)'
+        vars:
+          ttfb: { min: 400, max: 900, step: 50 }
+          loadDelay: { min: 200, max: 600, step: 50 }
+          loadDur: { min: 500, max: 1000, step: 50 }
+          renderDelay: { min: 100, max: 500, step: 50 }
+        answer: round((ttfb + loadDelay + loadDur + renderDelay) / 1000, 2)
+        tolerance: 0.01
+        unit: s
+        explanation: El LCP total de una imagen es la suma exacta de sus cuatro subfases consecutivas dividida entre 1 000 para pasar de milisegundos a segundos.
+      - id: lcp-subparts-order
+        kind: order
+        prompt: Ordena cronológicamente las cuatro subfases que componen el LCP de una imagen desde la petición inicial hasta su pintado.
+        steps:
+          - TTFB (Time to First Byte)
+          - Resource load delay (retraso hasta iniciar la descarga)
+          - Resource load duration (descarga de los bytes del recurso)
+          - Element render delay (espera hasta pintar el píxel en pantalla)
+        explanation: Primero llega el primer byte del documento (TTFB), luego el navegador descubre y solicita la imagen (load delay), descarga sus bytes (load duration) y finalmente la pinta (render delay).
+      - id: lcp-load-delay-cause
+        kind: single
+        prompt: 'El desglose RUM de una landing muestra: TTFB = 350 ms, resource load delay = 1 450 ms, resource load duration = 420 ms y element render delay = 180 ms. ¿Qué acción ataca la causa raíz?'
+        options:
+          - { text: 'Hacer descubrible la imagen LCP directamente en el HTML inicial en lugar de inyectarla tras cargar CSS o JS', correct: true }
+          - { text: 'Reemplazar el servidor por instancias con más CPU para bajar TTFB' }
+          - { text: 'Recomprimir la imagen de WebP a AVIF para ahorrar 30 KB' }
+          - { text: 'Añadir loading="lazy" a la imagen hero para acelerar el resto de la página' }
+        explanation: El 60 % del tiempo está en resource load delay (1 450 ms). Eso indica que el navegador descubre la imagen demasiado tarde, no un fallo de servidor ni de peso de archivo.
+      - id: lab-inp-myth
+        kind: truefalse
+        prompt: Una auditoría estándar de carga inicial en Lighthouse mide INP real de usuarios y reemplaza la necesidad de recolectar datos RUM en producción.
+        answer: false
+        explanation: Lighthouse es sintético y sin interacciones reales solo reporta TBT (Total Blocking Time) como aproximación. INP requiere observar interacciones reales en campo.
+      - id: rum-vs-crux
+        kind: multiple
+        prompt: ¿Qué afirmaciones distinguen correctamente el RUM propio frente a CrUX y al laboratorio?
+        options:
+          - { text: 'El RUM propio refleja el efecto de un despliegue en minutos en lugar de esperar la ventana móvil de 28 días de CrUX', correct: true }
+          - { text: 'CrUX evalúa p75 móvil y escritorio por separado usando sesiones reales de usuarios de Chrome', correct: true }
+          - { text: 'Con web-vitals/attribution puedes capturar las subfases de LCP y el objetivo de la interacción en INP', correct: true }
+          - { text: 'Un 100 en Lighthouse escritorio garantiza aprobar Core Web Vitals en CrUX móvil' }
+        explanation: El RUM propio da granularidad inmediata por release y atribución; CrUX es la referencia de 28 días de Google; Lighthouse no predice resultados de campo móviles.
+      - id: inp-acronym
+        kind: fill
+        prompt: 'La métrica Core Web Vital que reemplazó a FID para medir la capacidad de respuesta durante toda la sesión se abrevia con las siglas ________.'
+        accept: [INP, Interaction to Next Paint]
+        caseSensitive: false
+        explanation: Interaction to Next Paint (INP) sustituyó a First Input Delay (FID) para evaluar todas las interacciones de la visita, no solo la primera.
+  en:
+    title: Diagnosing with Core Web Vitals and RUM
+    intro: Apply p75 thresholds, distinguish field data from lab runs, and analyze LCP sub-parts.
+    itemsPerAttempt: 5
+    items:
+      - id: cwv-thresholds
+        kind: single
+        prompt: Which combination meets the "Good" threshold for all three Core Web Vitals at p75 in CrUX?
+        options:
+          - { text: 'LCP ≤ 2.5 s, INP ≤ 200 ms, and CLS ≤ 0.1', correct: true }
+          - { text: 'LCP ≤ 4.0 s, INP ≤ 500 ms, and CLS ≤ 0.25' }
+          - { text: 'LCP ≤ 1.5 s, FID ≤ 100 ms, and CLS ≤ 0.2' }
+          - { text: 'TTFB ≤ 800 ms, TBT ≤ 300 ms, and CLS ≤ 0.1' }
+        explanation: The current "Good" thresholds at p75 are LCP ≤ 2.5 s, INP ≤ 200 ms, and CLS ≤ 0.1. All three metrics must pass together.
+      - id: lcp-total-calc
+        kind: numeric
+        prompt: 'At mobile p75 on a product page, the LCP image records TTFB = **{ttfb} ms**, resource load delay = **{loadDelay} ms**, resource load duration = **{loadDur} ms**, and element render delay = **{renderDelay} ms**. What is the total LCP in seconds? (round to 2 decimals)'
+        vars:
+          ttfb: { min: 400, max: 900, step: 50 }
+          loadDelay: { min: 200, max: 600, step: 50 }
+          loadDur: { min: 500, max: 1000, step: 50 }
+          renderDelay: { min: 100, max: 500, step: 50 }
+        answer: round((ttfb + loadDelay + loadDur + renderDelay) / 1000, 2)
+        tolerance: 0.01
+        unit: s
+        explanation: Total image LCP is the exact sum of its four sequential sub-parts divided by 1,000 to convert milliseconds to seconds.
+      - id: lcp-subparts-order
+        kind: order
+        prompt: Put the four sub-parts of an image LCP in chronological order from the initial request to pixel paint.
+        steps:
+          - TTFB (Time to First Byte)
+          - Resource load delay (wait until the fetch starts)
+          - Resource load duration (downloading the asset bytes)
+          - Element render delay (wait until pixels are painted on screen)
+        explanation: First the initial document byte arrives (TTFB), then the browser discovers and requests the image (load delay), downloads its bytes (load duration), and finally paints it (render delay).
+      - id: lcp-load-delay-cause
+        kind: single
+        prompt: 'A landing page RUM breakdown shows TTFB = 350 ms, resource load delay = 1,450 ms, resource load duration = 420 ms, and element render delay = 180 ms. Which action targets the root cause?'
+        options:
+          - { text: 'Make the LCP image discoverable directly in the initial HTML instead of injecting it after CSS or JS loads', correct: true }
+          - { text: 'Upgrade server CPU instances to shave TTFB' }
+          - { text: 'Recompress the image from WebP to AVIF to save 30 KB' }
+          - { text: 'Add loading="lazy" to the hero image to speed up the rest of the page' }
+        explanation: 60% of the time sits in resource load delay (1,450 ms). That points to late discovery of the image, not server speed or file weight.
+      - id: lab-inp-myth
+        kind: truefalse
+        prompt: A standard initial-load Lighthouse audit measures real user INP and eliminates the need to collect RUM data in production.
+        answer: false
+        explanation: Lighthouse is synthetic and without real user interactions only reports TBT (Total Blocking Time) as a proxy. INP requires observing real interactions in the field.
+      - id: rum-vs-crux
+        kind: multiple
+        prompt: Which statements accurately distinguish first-party RUM from CrUX and lab testing?
+        options:
+          - { text: 'First-party RUM shows the impact of a release within minutes instead of waiting for CrUX''s 28-day rolling window', correct: true }
+          - { text: 'CrUX evaluates mobile and desktop p75 separately using real Chrome user sessions', correct: true }
+          - { text: 'Using web-vitals/attribution lets you capture LCP sub-parts and the interaction target behind INP', correct: true }
+          - { text: 'A 100 desktop Lighthouse score guarantees passing Core Web Vitals in mobile CrUX' }
+        explanation: First-party RUM gives fast release-level attribution; CrUX is Google's 28-day reference; desktop Lighthouse cannot guarantee mobile field scores.
+      - id: inp-acronym
+        kind: fill
+        prompt: 'The Core Web Vital that replaced FID to measure responsiveness across the whole session is abbreviated as ________.'
+        accept: [INP, Interaction to Next Paint]
+        caseSensitive: false
+        explanation: Interaction to Next Paint (INP) replaced First Input Delay (FID) to capture responsiveness across all interactions during a visit, not just the first one.

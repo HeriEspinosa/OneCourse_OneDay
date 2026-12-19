@@ -1,0 +1,394 @@
+type: CODE
+shared:
+  language: html
+content:
+  es:
+    title: Retícula responsiva, objetivos táctiles y estados de UI
+    instructions: |
+      Completa el `<style>` y la semántica de los estados reales de interfaz (sin añadir estilos en línea `style="..."`):
+
+      1. En `.reticula`, define una retícula móvil de una columna con `display: grid`, `grid-template-columns: 1fr` y `gap: 16px` (`1rem`). Dentro de `@media (min-width: 768px)`, cambia `.reticula` a `grid-template-columns: repeat(3, 1fr)` y `gap: 24px` (`1.5rem`).
+      2. Cumple objetivos táctiles WCAG 2.2:
+         - `.btn-icono`: define al menos `min-width: 24px` y `min-height: 24px` (o `44px` / `2.75rem`).
+         - `.btn-accion`: define altura ergonómica `min-height: 44px` (o `2.75rem`) y añade `:focus-visible` con `outline: 2px solid #1d4ed8` y `outline-offset: 2px`.
+      3. Completa el **estado de carga** (`.estado-carga`): añade el atributo `aria-busy="true"` a la sección y reserva altura en `.esqueleto` con `min-height: 120px` (o `7.5rem`) para evitar saltos de layout (CLS).
+      4. Completa el **estado vacío** (`.estado-vacio`): incluye un botón primario `<button type="button" class="btn-accion">` para crear el primer proyecto.
+      5. Completa el **estado de error** (`.estado-error`): añade `role="alert"` a la sección e incluye un botón de recuperación `<button type="button" class="btn-accion">` para reintentar.
+    starter: |
+      <!doctype html>
+      <html lang="es">
+      <head>
+        <meta charset="utf-8">
+        <title>Proyectos · Panel UI</title>
+        <style>
+          * { box-sizing: border-box; }
+          body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background-color: #f8fafc; color: #0f172a; }
+          .tarjeta, .estado-vacio, .estado-carga, .estado-error { background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 16px; }
+          .btn-icono { width: 16px; height: 16px; border: 1px solid #94a3b8; background: transparent; border-radius: 6px; cursor: pointer; }
+          .btn-accion { padding: 4px 8px; background-color: #1d4ed8; color: #ffffff; border: none; border-radius: 8px; cursor: pointer; }
+          .esqueleto { background-color: #e2e8f0; border-radius: 8px; }
+
+          /* Añade aquí .reticula, @media (min-width: 768px), objetivos táctiles, :focus-visible y altura de .esqueleto */
+        </style>
+      </head>
+      <body>
+        <main class="tablero">
+          <section class="reticula" aria-label="Proyectos recientes">
+            <article class="tarjeta">
+              <div class="cabecera">
+                <h2>Rediseño checkout</h2>
+                <button class="btn-icono" type="button" aria-label="Opciones">⋯</button>
+              </div>
+              <p>Estado parcial: solo dos proyectos activos en el espacio.</p>
+              <button class="btn-accion" type="button">Abrir</button>
+            </article>
+            <article class="tarjeta">
+              <div class="cabecera">
+                <h2>Guía tipográfica</h2>
+                <button class="btn-icono" type="button" aria-label="Opciones">⋯</button>
+              </div>
+              <p>Revisión de contraste AA completada.</p>
+              <button class="btn-accion" type="button">Abrir</button>
+            </article>
+          </section>
+
+          <section class="estado-vacio">
+            <h2>Aún no hay proyectos archivados</h2>
+            <p>Crea tu primer espacio para organizar pantallas y estados.</p>
+          </section>
+
+          <section class="estado-carga">
+            <div class="esqueleto"></div>
+          </section>
+
+          <section class="estado-error">
+            <p>Error 500</p>
+          </section>
+        </main>
+      </body>
+      </html>
+    html:
+      checks:
+        - name: '.reticula usa CSS Grid con 1 columna en móvil'
+          css: { selector: '.reticula', property: grid-template-columns, value: 1fr }
+        - name: '.reticula cambia a 3 columnas en escritorio (@media min-width)'
+          css: { selector: '.reticula', property: grid-template-columns, value: 'repeat(3, 1fr)', media: min-width }
+        - name: '.btn-icono cumple el mínimo táctil WCAG 2.2 de 24px de alto'
+          css: { selector: '.btn-icono', property: [min-height, min-block-size, height], value: [24px, 1.5rem, 32px, 2rem, 44px, 2.75rem, 48px, 3rem] }
+        - name: '.btn-accion ofrece área táctil cómoda de 44px'
+          css: { selector: '.btn-accion', property: [min-height, min-block-size], value: [44px, 2.75rem, 48px, 3rem] }
+        - name: '.estado-carga declara aria-busy="true"'
+          selector: '.estado-carga[aria-busy="true"]'
+          count: { eq: 1 }
+        - name: '.estado-vacio incluye una acción principal (CTA)'
+          selector: '.estado-vacio button.btn-accion'
+          count: { min: 1 }
+        - name: '.estado-error declara role="alert" para lectores de pantalla'
+          selector: '.estado-error[role="alert"]'
+          count: { eq: 1 }
+    hidden:
+      reference: |
+        <!doctype html>
+        <html lang="es">
+        <head>
+          <meta charset="utf-8">
+          <title>Proyectos · Panel UI</title>
+          <style>
+            * { box-sizing: border-box; }
+            body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background-color: #f8fafc; color: #0f172a; }
+            .tablero { display: grid; gap: 24px; }
+            .reticula {
+              display: grid;
+              grid-template-columns: 1fr;
+              gap: 16px;
+            }
+            @media (min-width: 768px) {
+              .reticula {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 24px;
+              }
+            }
+            .tarjeta, .estado-vacio, .estado-carga, .estado-error { background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 16px; }
+            .btn-icono {
+              min-width: 24px;
+              min-height: 24px;
+              border: 1px solid #94a3b8;
+              background: transparent;
+              border-radius: 6px;
+              cursor: pointer;
+            }
+            .btn-accion {
+              min-height: 44px;
+              padding: 8px 16px;
+              background-color: #1d4ed8;
+              color: #ffffff;
+              border: none;
+              border-radius: 8px;
+              cursor: pointer;
+            }
+            .btn-accion:focus-visible,
+            .btn-icono:focus-visible {
+              outline: 2px solid #1d4ed8;
+              outline-offset: 2px;
+            }
+            .esqueleto {
+              min-height: 120px;
+              background-color: #e2e8f0;
+              border-radius: 8px;
+            }
+          </style>
+        </head>
+        <body>
+          <main class="tablero">
+            <section class="reticula" aria-label="Proyectos recientes">
+              <article class="tarjeta">
+                <div class="cabecera">
+                  <h2>Rediseño checkout</h2>
+                  <button class="btn-icono" type="button" aria-label="Opciones">⋯</button>
+                </div>
+                <p>Estado parcial: solo dos proyectos activos en el espacio.</p>
+                <button class="btn-accion" type="button">Abrir</button>
+              </article>
+              <article class="tarjeta">
+                <div class="cabecera">
+                  <h2>Guía tipográfica</h2>
+                  <button class="btn-icono" type="button" aria-label="Opciones">⋯</button>
+                </div>
+                <p>Revisión de contraste AA completada.</p>
+                <button class="btn-accion" type="button">Abrir</button>
+              </article>
+            </section>
+
+            <section class="estado-vacio">
+              <h2>Aún no hay proyectos archivados</h2>
+              <p>Crea tu primer espacio para organizar pantallas y estados.</p>
+              <button class="btn-accion" type="button">Crear proyecto</button>
+            </section>
+
+            <section class="estado-carga" aria-busy="true">
+              <div class="esqueleto"></div>
+            </section>
+
+            <section class="estado-error" role="alert">
+              <p>No pudimos cargar tus proyectos. Revisa tu conexión e inténtalo de nuevo.</p>
+              <button class="btn-accion" type="button">Reintentar</button>
+            </section>
+          </main>
+        </body>
+        </html>
+      checks:
+        - name: '.reticula declara display: grid'
+          css: { selector: '.reticula', property: display, value: grid }
+        - name: '.reticula aplica gap de 16px en móvil'
+          css: { selector: '.reticula', property: gap, value: [16px, 1rem] }
+        - name: '.reticula amplía el canalón a 24px en escritorio'
+          css: { selector: '.reticula', property: gap, value: [24px, 1.5rem], media: min-width }
+        - name: '.btn-icono cumple el mínimo táctil WCAG 2.2 de 24px de ancho'
+          css: { selector: '.btn-icono', property: [min-width, min-inline-size, width], value: [24px, 1.5rem, 32px, 2rem, 44px, 2.75rem, 48px, 3rem] }
+        - name: '.btn-accion mantiene foco visible con outline en :focus-visible'
+          css: { selector: '.btn-accion', property: outline, valueIncludes: solid, state: focus-visible }
+        - name: '.btn-accion separa el anillo de foco con outline-offset de 2px'
+          css: { selector: '.btn-accion', property: outline-offset, value: 2px, state: focus-visible }
+        - name: '.esqueleto reserva 120px de altura para evitar CLS'
+          css: { selector: '.esqueleto', property: [min-height, min-block-size, height], value: [120px, 7.5rem] }
+        - name: '.estado-error incluye un botón de recuperación'
+          selector: '.estado-error button.btn-accion'
+          count: { min: 1 }
+        - name: 'Sin atributos style en línea'
+          selector: '[style]'
+          count: { eq: 0 }
+  en:
+    title: Responsive grid, touch targets and UI states
+    instructions: |
+      Complete `<style>` and the accessible HTML semantics for all real interface states (without adding inline `style="..."` attributes):
+
+      1. On `.grid`, define a mobile single-column grid with `display: grid`, `grid-template-columns: 1fr` and `gap: 16px` (`1rem`). Inside `@media (min-width: 768px)`, switch `.grid` to `grid-template-columns: repeat(3, 1fr)` and `gap: 24px` (`1.5rem`).
+      2. Enforce WCAG 2.2 touch targets:
+         - `.icon-btn`: set at least `min-width: 24px` and `min-height: 24px` (or `44px` / `2.75rem`).
+         - `.action-btn`: set an ergonomic `min-height: 44px` (or `2.75rem`) and add `:focus-visible` with `outline: 2px solid #1d4ed8` and `outline-offset: 2px`.
+      3. Complete the **loading state** (`.loading-state`): add `aria-busy="true"` on the section and reserve geometry on `.skeleton` with `min-height: 120px` (or `7.5rem`) to prevent layout shifts (CLS).
+      4. Complete the **empty state** (`.empty-state`): add a primary `<button type="button" class="action-btn">` CTA to create the first project.
+      5. Complete the **error state** (`.error-state`): add `role="alert"` on the section and include a recovery `<button type="button" class="action-btn">` to retry.
+    starter: |
+      <!doctype html>
+      <html lang="en">
+      <head>
+        <meta charset="utf-8">
+        <title>Projects · UI Dashboard</title>
+        <style>
+          * { box-sizing: border-box; }
+          body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background-color: #f8fafc; color: #0f172a; }
+          .card, .empty-state, .loading-state, .error-state { background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 16px; }
+          .icon-btn { width: 16px; height: 16px; border: 1px solid #94a3b8; background: transparent; border-radius: 6px; cursor: pointer; }
+          .action-btn { padding: 4px 8px; background-color: #1d4ed8; color: #ffffff; border: none; border-radius: 8px; cursor: pointer; }
+          .skeleton { background-color: #e2e8f0; border-radius: 8px; }
+
+          /* Add .grid, @media (min-width: 768px), touch targets, :focus-visible and .skeleton height here */
+        </style>
+      </head>
+      <body>
+        <main class="board">
+          <section class="grid" aria-label="Recent projects">
+            <article class="card">
+              <div class="header">
+                <h2>Checkout redesign</h2>
+                <button class="icon-btn" type="button" aria-label="Options">⋯</button>
+              </div>
+              <p>Partial state: only two active projects in this workspace.</p>
+              <button class="action-btn" type="button">Open</button>
+            </article>
+            <article class="card">
+              <div class="header">
+                <h2>Typography guide</h2>
+                <button class="icon-btn" type="button" aria-label="Options">⋯</button>
+              </div>
+              <p>WCAG AA contrast audit completed.</p>
+              <button class="action-btn" type="button">Open</button>
+            </article>
+          </section>
+
+          <section class="empty-state">
+            <h2>No archived projects yet</h2>
+            <p>Create your first space to organize screens and states.</p>
+          </section>
+
+          <section class="loading-state">
+            <div class="skeleton"></div>
+          </section>
+
+          <section class="error-state">
+            <p>Error 500</p>
+          </section>
+        </main>
+      </body>
+      </html>
+    html:
+      checks:
+        - name: '.grid uses a single-column mobile CSS Grid'
+          css: { selector: '.grid', property: grid-template-columns, value: 1fr }
+        - name: '.grid expands to 3 columns at desktop (@media min-width)'
+          css: { selector: '.grid', property: grid-template-columns, value: 'repeat(3, 1fr)', media: min-width }
+        - name: '.icon-btn meets the WCAG 2.2 24px minimum target height'
+          css: { selector: '.icon-btn', property: [min-height, min-block-size, height], value: [24px, 1.5rem, 32px, 2rem, 44px, 2.75rem, 48px, 3rem] }
+        - name: '.action-btn provides an ergonomic 44px touch height'
+          css: { selector: '.action-btn', property: [min-height, min-block-size], value: [44px, 2.75rem, 48px, 3rem] }
+        - name: '.loading-state declares aria-busy="true"'
+          selector: '.loading-state[aria-busy="true"]'
+          count: { eq: 1 }
+        - name: '.empty-state includes a primary CTA button'
+          selector: '.empty-state button.action-btn'
+          count: { min: 1 }
+        - name: '.error-state declares role="alert" for assistive tech'
+          selector: '.error-state[role="alert"]'
+          count: { eq: 1 }
+    hidden:
+      reference: |
+        <!doctype html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8">
+          <title>Projects · UI Dashboard</title>
+          <style>
+            * { box-sizing: border-box; }
+            body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background-color: #f8fafc; color: #0f172a; }
+            .board { display: grid; gap: 24px; }
+            .grid {
+              display: grid;
+              grid-template-columns: 1fr;
+              gap: 16px;
+            }
+            @media (min-width: 768px) {
+              .grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 24px;
+              }
+            }
+            .card, .empty-state, .loading-state, .error-state { background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 16px; }
+            .icon-btn {
+              min-width: 24px;
+              min-height: 24px;
+              border: 1px solid #94a3b8;
+              background: transparent;
+              border-radius: 6px;
+              cursor: pointer;
+            }
+            .action-btn {
+              min-height: 44px;
+              padding: 8px 16px;
+              background-color: #1d4ed8;
+              color: #ffffff;
+              border: none;
+              border-radius: 8px;
+              cursor: pointer;
+            }
+            .action-btn:focus-visible,
+            .icon-btn:focus-visible {
+              outline: 2px solid #1d4ed8;
+              outline-offset: 2px;
+            }
+            .skeleton {
+              min-height: 120px;
+              background-color: #e2e8f0;
+              border-radius: 8px;
+            }
+          </style>
+        </head>
+        <body>
+          <main class="board">
+            <section class="grid" aria-label="Recent projects">
+              <article class="card">
+                <div class="header">
+                  <h2>Checkout redesign</h2>
+                  <button class="icon-btn" type="button" aria-label="Options">⋯</button>
+                </div>
+                <p>Partial state: only two active projects in this workspace.</p>
+                <button class="action-btn" type="button">Open</button>
+              </article>
+              <article class="card">
+                <div class="header">
+                  <h2>Typography guide</h2>
+                  <button class="icon-btn" type="button" aria-label="Options">⋯</button>
+                </div>
+                <p>WCAG AA contrast audit completed.</p>
+                <button class="action-btn" type="button">Open</button>
+              </article>
+            </section>
+
+            <section class="empty-state">
+              <h2>No archived projects yet</h2>
+              <p>Create your first space to organize screens and states.</p>
+              <button class="action-btn" type="button">Create project</button>
+            </section>
+
+            <section class="loading-state" aria-busy="true">
+              <div class="skeleton"></div>
+            </section>
+
+            <section class="error-state" role="alert">
+              <p>We could not load your projects. Check your connection and try again.</p>
+              <button class="action-btn" type="button">Retry</button>
+            </section>
+          </main>
+        </body>
+        </html>
+      checks:
+        - name: '.grid declares display: grid'
+          css: { selector: '.grid', property: display, value: grid }
+        - name: '.grid applies 16px mobile gutter'
+          css: { selector: '.grid', property: gap, value: [16px, 1rem] }
+        - name: '.grid widens gutter to 24px on desktop'
+          css: { selector: '.grid', property: gap, value: [24px, 1.5rem], media: min-width }
+        - name: '.icon-btn meets the WCAG 2.2 24px minimum target width'
+          css: { selector: '.icon-btn', property: [min-width, min-inline-size, width], value: [24px, 1.5rem, 32px, 2rem, 44px, 2.75rem, 48px, 3rem] }
+        - name: '.action-btn preserves visible focus via outline on :focus-visible'
+          css: { selector: '.action-btn', property: outline, valueIncludes: solid, state: focus-visible }
+        - name: '.action-btn offsets focus ring by 2px'
+          css: { selector: '.action-btn', property: outline-offset, value: 2px, state: focus-visible }
+        - name: '.skeleton reserves 120px height to prevent CLS'
+          css: { selector: '.skeleton', property: [min-height, min-block-size, height], value: [120px, 7.5rem] }
+        - name: '.error-state provides a recovery button'
+          selector: '.error-state button.action-btn'
+          count: { min: 1 }
+        - name: 'No inline style attributes added'
+          selector: '[style]'
+          count: { eq: 0 }

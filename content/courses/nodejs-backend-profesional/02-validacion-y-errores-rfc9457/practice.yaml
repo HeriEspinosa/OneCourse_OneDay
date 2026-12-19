@@ -1,0 +1,232 @@
+type: CODE
+shared:
+  language: javascript
+  entry: validateOrderRequest
+  visibleTests:
+    - name: Valid payload normalized cleanly
+      args:
+        - { customerEmail: '  Ana@Example.COM ', currency: ' usd ', amountCents: 2500 }
+        - '/v1/orders'
+      expected:
+        ok: true
+        status: 200
+        data: { customerEmail: 'ana@example.com', currency: 'USD', amountCents: 2500 }
+    - name: Non-object root payload returns 400 Problem Details
+      args:
+        - ['not', 'an', 'object']
+        - '/v1/orders'
+      expected:
+        ok: false
+        status: 400
+        contentType: 'application/problem+json'
+        body:
+          type: 'https://api.example.com/problems/invalid-payload'
+          title: 'Invalid request payload'
+          status: 400
+          detail: 'Payload must be a JSON object'
+          instance: '/v1/orders'
+          errors:
+            - { field: '$', code: 'invalid_type' }
+    - name: Unknown keys and invalid fields return 422 in deterministic order
+      args:
+        - { customerEmail: 'bad-email', currency: 'JPY', amountCents: 50, role: 'admin', discount: 99 }
+        - '/v1/orders/req-42'
+      expected:
+        ok: false
+        status: 422
+        contentType: 'application/problem+json'
+        body:
+          type: 'https://api.example.com/problems/validation-error'
+          title: 'Validation failed'
+          status: 422
+          detail: '5 validation issue(s) found'
+          instance: '/v1/orders/req-42'
+          errors:
+            - { field: 'discount', code: 'unrecognized_key' }
+            - { field: 'role', code: 'unrecognized_key' }
+            - { field: 'customerEmail', code: 'invalid_email' }
+            - { field: 'currency', code: 'invalid_currency' }
+            - { field: 'amountCents', code: 'invalid_amount' }
+    - name: Missing required fields return required codes
+      args:
+        - {}
+        - '/v1/orders'
+      expected:
+        ok: false
+        status: 422
+        contentType: 'application/problem+json'
+        body:
+          type: 'https://api.example.com/problems/validation-error'
+          title: 'Validation failed'
+          status: 422
+          detail: '3 validation issue(s) found'
+          instance: '/v1/orders'
+          errors:
+            - { field: 'customerEmail', code: 'required' }
+            - { field: 'currency', code: 'required' }
+            - { field: 'amountCents', code: 'required' }
+  hidden:
+    count: 14
+    args:
+      - type: pick
+        values:
+          - { customerEmail: 'dev@acme.io', currency: 'EUR', amountCents: 100 }
+          - { customerEmail: '  OPS@ACME.MX  ', currency: 'mxn', amountCents: 10000000 }
+          - { customerEmail: 'user@domain.com', currency: 'USD', amountCents: 99 }
+          - { customerEmail: 'user@domain.com', currency: 'USD', amountCents: 10000001 }
+          - { customerEmail: 'user@domain.com', currency: 'USD', amountCents: 150.5 }
+          - { customerEmail: 'user@domain.com', currency: 'USD', amountCents: '500' }
+          - { customerEmail: 'no-domain@', currency: 'EUR', amountCents: 500 }
+          - { customerEmail: 'a b@domain.com', currency: 'EUR', amountCents: 500 }
+          - { customerEmail: 12345, currency: 'MXN', amountCents: 500 }
+          - { customerEmail: 'ok@acme.io', currency: 'GBP', amountCents: 500 }
+          - { customerEmail: 'ok@acme.io', currency: 'USD', amountCents: 500, extraZ: 1, extraA: 2 }
+          - { currency: 'USD', amountCents: 500 }
+          - { customerEmail: 'ok@acme.io', amountCents: 500 }
+          - { customerEmail: 'ok@acme.io', currency: 'USD' }
+          - null
+          - 'raw string'
+          - [1, 2, 3]
+      - type: pick
+        values: ['/v1/orders', '/v1/orders/req-101', '/v1/orders/req-999']
+    edgeCases:
+      - args: [null, '/v1/orders/null-body']
+      - args: [{ customerEmail: 'ok@test.dev', currency: 'eur', amountCents: 100, zKey: true, aKey: false }, '/v1/orders/strict']
+      - args: [{ customerEmail: 'ok@test.dev', currency: 'USD', amountCents: 10000000 }, '/v1/orders/max']
+    reference: |
+      function validateOrderRequest(payload, instance) {
+        if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+          return {
+            ok: false,
+            status: 400,
+            contentType: 'application/problem+json',
+            body: {
+              type: 'https://api.example.com/problems/invalid-payload',
+              title: 'Invalid request payload',
+              status: 400,
+              detail: 'Payload must be a JSON object',
+              instance,
+              errors: [{ field: '$', code: 'invalid_type' }],
+            },
+          };
+        }
+
+        const allowed = new Set(['customerEmail', 'currency', 'amountCents']);
+        const validCurrencies = new Set(['USD', 'EUR', 'MXN']);
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        const errors = [];
+
+        const unknownKeys = Object.keys(payload)
+          .filter((key) => !allowed.has(key))
+          .sort();
+        for (const key of unknownKeys) {
+          errors.push({ field: key, code: 'unrecognized_key' });
+        }
+
+        const rawEmail = payload.customerEmail;
+        if (rawEmail === undefined) {
+          errors.push({ field: 'customerEmail', code: 'required' });
+        } else if (typeof rawEmail !== 'string' || !emailRegex.test(rawEmail.trim())) {
+          errors.push({ field: 'customerEmail', code: 'invalid_email' });
+        }
+
+        const rawCurrency = payload.currency;
+        if (rawCurrency === undefined) {
+          errors.push({ field: 'currency', code: 'required' });
+        } else if (typeof rawCurrency !== 'string' || !validCurrencies.has(rawCurrency.trim().toUpperCase())) {
+          errors.push({ field: 'currency', code: 'invalid_currency' });
+        }
+
+        const rawAmount = payload.amountCents;
+        if (rawAmount === undefined) {
+          errors.push({ field: 'amountCents', code: 'required' });
+        } else if (
+          typeof rawAmount !== 'number' ||
+          !Number.isInteger(rawAmount) ||
+          rawAmount < 100 ||
+          rawAmount > 10000000
+        ) {
+          errors.push({ field: 'amountCents', code: 'invalid_amount' });
+        }
+
+        if (errors.length > 0) {
+          return {
+            ok: false,
+            status: 422,
+            contentType: 'application/problem+json',
+            body: {
+              type: 'https://api.example.com/problems/validation-error',
+              title: 'Validation failed',
+              status: 422,
+              detail: `${errors.length} validation issue(s) found`,
+              instance,
+              errors,
+            },
+          };
+        }
+
+        return {
+          ok: true,
+          status: 200,
+          data: {
+            customerEmail: rawEmail.trim().toLowerCase(),
+            currency: rawCurrency.trim().toUpperCase(),
+            amountCents: rawAmount,
+          },
+        };
+      }
+content:
+  es:
+    title: Validador estricto de frontera con errores RFC 9457
+    instructions: |
+      Implementa `validateOrderRequest(payload, instance)` aplicando validación estricta al estilo de `z.strictObject()` y devolviendo respuestas de error conforme a **RFC 9457** (`application/problem+json`).
+
+      Reglas:
+
+      1. **Tipo raíz:** si `payload` es `null`, no es un objeto o es un array, devuelve inmediatamente `status: 400` con `ok: false`, `contentType: 'application/problem+json'` y:
+         - `body`: `{ type: 'https://api.example.com/problems/invalid-payload', title: 'Invalid request payload', status: 400, detail: 'Payload must be a JSON object', instance, errors: [{ field: '$', code: 'invalid_type' }] }`.
+      2. **Claves estrictas:** solo se permiten `customerEmail`, `currency` y `amountCents`. Por cada clave extra (en orden alfabético) añade `{ field: key, code: 'unrecognized_key' }`.
+      3. **Validación por campo (en este orden):**
+         - `customerEmail`: obligatorio (`code: 'required'`); debe ser string que tras `.trim()` cumpla `/^[^\s@]+@[^\s@]+\.[^\s@]+$/` (si no, `code: 'invalid_email'`).
+         - `currency`: obligatorio (`code: 'required'`); debe ser string que tras `.trim().toUpperCase()` esté en `['USD', 'EUR', 'MXN']` (si no, `code: 'invalid_currency'`).
+         - `amountCents`: obligatorio (`code: 'required'`); debe ser entero entre `100` y `10000000` inclusive (si no, `code: 'invalid_amount'`).
+      4. **Errores de esquema (`errors.length > 0`):** devuelve `{ ok: false, status: 422, contentType: 'application/problem+json', body }` donde `body` tiene:
+         - `type: 'https://api.example.com/problems/validation-error'`
+         - `title: 'Validation failed'`
+         - `status: 422`
+         - `detail`: `` `${errors.length} validation issue(s) found` ``
+         - `instance` y `errors`.
+      5. **Éxito:** devuelve `{ ok: true, status: 200, data }` con `customerEmail` normalizado (`.trim().toLowerCase()`), `currency` en mayúsculas (`.trim().toUpperCase()`) y `amountCents`.
+    starter: |
+      function validateOrderRequest(payload, instance) {
+        // 1. Verifica que payload sea un objeto plano (si no, devuelve 400 RFC 9457)
+        // 2. Recolecta claves no permitidas (ordenadas) y errores de cada campo
+        // 3. Devuelve 422 application/problem+json o 200 con data normalizada
+      }
+  en:
+    title: Strict boundary validator with RFC 9457 errors
+    instructions: |
+      Implement `validateOrderRequest(payload, instance)` using strict validation in the style of `z.strictObject()` and returning **RFC 9457** (`application/problem+json`) error payloads.
+
+      Rules:
+
+      1. **Root type:** if `payload` is `null`, not an object, or an array, return immediately `status: 400` with `ok: false`, `contentType: 'application/problem+json'`, and:
+         - `body`: `{ type: 'https://api.example.com/problems/invalid-payload', title: 'Invalid request payload', status: 400, detail: 'Payload must be a JSON object', instance, errors: [{ field: '$', code: 'invalid_type' }] }`.
+      2. **Strict keys:** only `customerEmail`, `currency`, and `amountCents` are allowed. For every extra key (sorted alphabetically), append `{ field: key, code: 'unrecognized_key' }`.
+      3. **Field checks (in this order):**
+         - `customerEmail`: required (`code: 'required'`); must be a string whose `.trim()` matches `/^[^\s@]+@[^\s@]+\.[^\s@]+$/` (otherwise `code: 'invalid_email'`).
+         - `currency`: required (`code: 'required'`); must be a string whose `.trim().toUpperCase()` is in `['USD', 'EUR', 'MXN']` (otherwise `code: 'invalid_currency'`).
+         - `amountCents`: required (`code: 'required'`); must be an integer between `100` and `10000000` inclusive (otherwise `code: 'invalid_amount'`).
+      4. **Schema errors (`errors.length > 0`):** return `{ ok: false, status: 422, contentType: 'application/problem+json', body }` where `body` contains:
+         - `type: 'https://api.example.com/problems/validation-error'`
+         - `title: 'Validation failed'`
+         - `status: 422`
+         - `detail`: `` `${errors.length} validation issue(s) found` ``
+         - `instance` and `errors`.
+      5. **Success:** return `{ ok: true, status: 200, data }` with `customerEmail` trimmed & lowercased, `currency` trimmed & uppercased, and `amountCents`.
+    starter: |
+      function validateOrderRequest(payload, instance) {
+        // 1. Check that payload is a plain object (otherwise return 400 RFC 9457)
+        // 2. Collect unknown keys (sorted) and per-field errors
+        // 3. Return 422 application/problem+json or 200 with normalized data
+      }

@@ -1,0 +1,192 @@
+type: SIMULATION
+content:
+  es:
+    title: Triage del checkout de MercadoNube antes del lanzamiento
+    intro: 'Faltan 6 días para lanzar el nuevo checkout de MercadoNube en temporada alta. Acabas de probar el prototipo con 6 compradores reales y te reúnes 30 minutos con Mateo (Product Manager) y Sofía (Tech Lead) para decidir qué iterar antes de salir a producción.'
+    competencies:
+      - { id: evidencia, label: Rigor en evidencia y validación }
+      - { id: priorizacion, label: Priorización impacto-esfuerzo }
+      - { id: negociacion, label: Negociación con producto e ingeniería }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'Resumen de las 6 sesiones: 5 de 6 compradores dudaron más de 40 segundos o abandonaron al ver el coste de envío recién en el paso 3; 4 de 6 fallaron al introducir la fecha de caducidad por un mensaje genérico («Datos inválidos»); 1 participante opinó que el botón verde «parecía anticuado» y pidió pagar por transferencia bancaria. ¿Cómo abres la sesión de triage?'
+        choices:
+          - text: 'Presentas una tabla por observación conductual, frecuencia y severidad con dos clips de 30 s, separando bloqueantes validados de comentarios aislados.'
+            next: triage_apertura
+            effects: { evidencia: 2, negociacion: 1 }
+            feedback: Arrancas con evidencia conductual breve y accionable en lugar de opiniones sueltas.
+          - text: 'Envías un documento de 18 páginas con todas las citas literales sin filtrar y pides posponer el lanzamiento dos semanas para rediseñar todo el checkout.'
+            next: triage_defensivo
+            effects: { evidencia: -2, negociacion: -1 }
+            feedback: Sin priorización ni opciones concretas, bloqueas la conversación con producto e ingeniería.
+      triage_defensivo:
+        text: 'Mateo advierte que retrasar dos semanas hace perder la campaña pico y Sofía dice que no distingue qué es crítico entre 25 comentarios. ¿Cómo reconduces el triage?'
+        choices:
+          - text: 'Reconoces el objetivo comercial, filtras la mesa a los dos fallos con mayor tasa de bloqueo (envío oculto y error de tarjeta) y pides a Sofía estimar su esfuerzo real.'
+            next: matriz_esfuerzo
+            effects: { priorizacion: 1, negociacion: 1 }
+            feedback: Recuperaste el enfoque en evidencia, impacto y esfuerzo compartido.
+          - text: 'Insistes en que los 25 comentarios son «P0 de experiencia» y rechazas aprobar la entrega hasta resolverlos todos.'
+            next: final_bloqueado
+            effects: { negociacion: -2, priorizacion: -2 }
+      triage_apertura:
+        text: 'Tras ver los clips, Mateo y Sofía coinciden en los dos bloqueantes. Sofía aclara: «Calcular el envío exacto por código postal en el carrito exige tocar un servicio logístico heredado (8 días). Mostrar una tarifa estimada por región en el carrito toma 1 día de frontend y corregir el error específico de caducidad toma medio día». ¿Qué propones?'
+        choices:
+          - text: 'Aplicar antes de lanzar el estimador por región en carrito más la validación específica de tarjeta, y mover el cálculo postal exacto a una épica del próximo sprint con métrica de abandono.'
+            next: matriz_esfuerzo
+            effects: { priorizacion: 2, negociacion: 2 }
+            feedback: Combinaste mitigación inmediata de alto impacto con evolución planificada en el backlog.
+          - text: 'Exigir que ingeniería asuma los 8 días del servicio logístico aunque haya que recortar pruebas de casos borde de pago y permisos.'
+            next: corte_alcance
+            effects: { priorizacion: -1, negociacion: -1 }
+            feedback: Forzar una solución de alto esfuerzo antes de la fecha compromete la estabilidad del lanzamiento.
+      matriz_esfuerzo:
+        text: 'Quedan tres puntos pendientes: el comentario aislado sobre el color del botón, la petición de transferencia bancaria (requiere 2 semanas de conciliación manual) y un hallazgo técnico que aporta Sofía (si el pago falla por timeout, el foco no vuelve al error y el botón «Pagar» queda habilitado permitiendo doble cobro). ¿Cómo clasificas esto?'
+        choices:
+          - text: 'Subes la prevención de doble envío y el retorno de foco como bloqueantes pre-lanzamiento (alto impacto, bajo esfuerzo), y aparcas el cambio de color y la transferencia bancaria por falta de evidencia y alto coste.'
+            next: cierre_backlog
+            effects: { priorizacion: 2, evidencia: 2 }
+            feedback: Priorizaste riesgo real de cobro y accesibilidad sobre preferencias aisladas sin evidencia conductual.
+          - text: 'Apruebas cambiar el color del botón para «satisfacer al cliente» y dejas la prevención de doble cobro para un parche posterior al lanzamiento.'
+            next: corte_alcance
+            effects: { priorizacion: -2, evidencia: -1 }
+            feedback: Cambiaste un detalle cosmético sin evidencia mientras dejaste vivo un riesgo crítico de doble cobro.
+      corte_alcance:
+        text: 'A dos días del lanzamiento el equipo va al límite. Mateo propone salir a producción sin redactar criterios de aceptación de error/carga ni revalidar los ajustes con usuarios. ¿Cómo respondes?'
+        choices:
+          - text: 'Recortas el alcance cosmético no crítico, documentas los casos borde de error y carga lenta en las historias activas y agendas 4 pruebas rápidas de 15 minutos en staging mañana.'
+            next: cierre_backlog
+            effects: { evidencia: 1, negociacion: 1 }
+            feedback: Protegiste la calidad del lanzamiento negociando alcance real en vez de sacrificar validación.
+          - text: 'Aceptas lanzar sin criterios de casos borde ni revalidación para no tocar el calendario.'
+            next: final_riesgo
+            effects: { evidencia: -2, priorizacion: -1 }
+      cierre_backlog:
+        text: 'Acordaron resolver antes del lanzamiento los tres bloqueantes (estimador de envío en carrito, validación específica de tarjeta y prevención de doble envío con foco accesible) y dejar el cálculo postal exacto para el siguiente sprint. ¿Cómo cierras la traducción a backlog?'
+        choices:
+          - text: 'Creas historias con clip de evidencia, criterios de aceptación incluyendo timeout y textos largos, agendas revalidación con 4 usuarios en staging y defines métricas post-lanzamiento (tasa de finalización y errores por campo).'
+            next: final_excelente
+            effects: { evidencia: 2, priorizacion: 1, negociacion: 1 }
+          - text: 'Abres tickets breves («Arreglar envío», «Mejorar tarjeta») sin criterios de aceptación ni revalidación previa para ahorrar tiempo.'
+            next: final_parcial
+            effects: { evidencia: -1, negociacion: 1 }
+      final_excelente:
+        text: Cierre de la sesión de triage.
+        ending:
+          title: Lanzamiento validado y backlog accionable
+          text: 'Resolviste los bloqueantes reales a tiempo con mitigación inteligente, blindaste casos borde y doble cobro, revalidaste en staging y dejaste épicas medibles para el siguiente sprint.'
+          score: 1
+      final_parcial:
+        text: Cierre de la sesión de triage.
+        ending:
+          title: Buena priorización, handoff incompleto
+          text: 'Negociaste bien qué arreglar antes de lanzar, pero pasar tickets vagos sin criterios de aceptación ni revalidación devuelve la ambigüedad a ingeniería y eleva el riesgo de regresiones.'
+          score: 0.65
+      final_riesgo:
+        text: Cierre de la sesión de triage.
+        ending:
+          title: Lanzamiento a tiempo con deuda crítica
+          text: 'Cumpliste la fecha, pero saliste a producción con casos borde sin especificar y sin revalidar cambios críticos en el checkout, disparando incidencias de soporte y pérdida de conversión.'
+          score: 0.4
+      final_bloqueado:
+        text: Cierre de la sesión de triage.
+        ending:
+          title: Triage estancado sin iteración
+          text: 'Al tratar opiniones aisladas y fallos críticos como si todo fuera P0, producto e ingeniería descartaron el informe y el checkout salió sin corregir siquiera los bloqueantes sencillos.'
+          score: 0.15
+  en:
+    title: CloudMart pre-launch checkout triage
+    intro: 'CloudMart launches its redesigned checkout in 6 days for peak season. You just ran moderated tests with 6 real shoppers and have a 30-minute triage meeting with Mateo (Product Manager) and Sofia (Tech Lead) to decide what to iterate before launch.'
+    competencies:
+      - { id: evidencia, label: Evidence and validation rigor }
+      - { id: priorizacion, label: Impact-effort prioritization }
+      - { id: negociacion, label: Product and engineering negotiation }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'Summary from 6 sessions: 5 of 6 buyers hesitated over 40 seconds or dropped off when shipping costs first appeared on step 3; 4 of 6 failed card expiry entry after seeing a generic "Invalid data" message; 1 participant felt the green button looked "dated" and suggested adding bank-transfer payments. How do you open the triage?'
+        choices:
+          - text: 'Present a concise table of behavioral observations, frequency, and severity with two 30-second clips, separating validated blockers from isolated preferences.'
+            next: triage_apertura
+            effects: { evidencia: 2, negociacion: 1 }
+            feedback: You open with crisp behavioral evidence instead of raw opinions.
+          - text: 'Send an 18-page document with every unfiltered quote and ask to slip the launch by two weeks to redesign the entire checkout.'
+            next: triage_defensivo
+            effects: { evidencia: -2, negociacion: -1 }
+            feedback: Without prioritization or scoped options, you stall alignment with product and engineering.
+      triage_defensivo:
+        text: 'Mateo warns that a two-week delay misses peak demand, and Sofia says she cannot tell what is urgent across 25 comments. How do you recover the meeting?'
+        choices:
+          - text: 'Acknowledge the launch goal, narrow the table to the two highest-blocking defects (hidden shipping and card validation), and ask Sofia for real effort estimates.'
+            next: matriz_esfuerzo
+            effects: { priorizacion: 1, negociacion: 1 }
+            feedback: You refocused the room on evidence, impact, and joint effort estimation.
+          - text: 'Insist that all 25 comments are "P0 experience blockers" and refuse design sign-off until every single one is built.'
+            next: final_bloqueado
+            effects: { negociacion: -2, priorizacion: -2 }
+      triage_apertura:
+        text: 'After watching the clips, Mateo and Sofia agree on both blockers. Sofia explains: "Live ZIP-code shipping calculation in the cart requires changing a legacy logistics service (8 days). Showing a regional shipping estimate in the cart takes 1 frontend day, and specific card-expiry inline errors take half a day." What do you propose?'
+        choices:
+          - text: 'Ship the regional cart estimator plus specific card validation before launch, and move live ZIP-code calculation to a next-sprint epic tied to drop-off metrics.'
+            next: matriz_esfuerzo
+            effects: { priorizacion: 2, negociacion: 2 }
+            feedback: You paired high-impact pre-launch mitigation with a measurable follow-up epic.
+          - text: 'Push engineering to absorb the 8-day legacy logistics change even if it cuts payment edge-case QA and permission checks.'
+            next: corte_alcance
+            effects: { priorizacion: -1, negociacion: -1 }
+            feedback: Forcing a high-effort architectural change before launch endangers release reliability.
+      matriz_esfuerzo:
+        text: 'Three items remain: the isolated green-button comment, the bank-transfer request (2 weeks of manual reconciliation), and a technical flaw Sofia spotted (on payment timeout, keyboard focus does not move to the error summary and the "Pay" button stays active, risking duplicate charges). How do you classify them?'
+        choices:
+          - text: 'Promote duplicate-submit prevention and error focus management to pre-launch blockers (high impact, low effort), and park the button color and bank transfer due to weak evidence and high cost.'
+            next: cierre_backlog
+            effects: { priorizacion: 2, evidencia: 2 }
+            feedback: You prioritized real billing and accessibility risks over unvalidated requests.
+          - text: 'Approve changing the button palette to "keep customers happy" and defer duplicate-charge prevention to a post-launch patch.'
+            next: corte_alcance
+            effects: { priorizacion: -2, evidencia: -1 }
+            feedback: You spent capacity on cosmetic taste while leaving a severe double-charge defect live.
+      corte_alcance:
+        text: 'Two days before launch the team is stretched thin. Mateo suggests shipping without writing error/slow-load acceptance criteria or re-testing the checkout fixes with users. How do you respond?'
+        choices:
+          - text: 'Cut non-critical cosmetic scope to buy back time, add error and slow-load edge cases to the active tickets, and schedule four quick 15-minute staging re-tests tomorrow.'
+            next: cierre_backlog
+            effects: { evidencia: 1, negociacion: 1 }
+            feedback: You protected launch quality by trading low-value scope instead of skipping verification.
+          - text: 'Agree to ship without edge-case acceptance criteria or re-testing to keep the calendar untouched.'
+            next: final_riesgo
+            effects: { evidencia: -2, priorizacion: -1 }
+      cierre_backlog:
+        text: 'The team aligned on fixing all three pre-launch blockers (cart shipping estimator, specific card validation, and duplicate-submit prevention with accessible focus) plus next sprint''s live ZIP-code epic. How do you hand this into the backlog?'
+        choices:
+          - text: 'Write stories linking evidence clips, acceptance criteria covering timeouts and long copy, schedule a 4-user staging re-test, and define post-launch metrics (completion rate and field error rate).'
+            next: final_excelente
+            effects: { evidencia: 2, priorizacion: 1, negociacion: 1 }
+          - text: 'Create short tickets ("Fix shipping", "Improve card error") with no acceptance criteria or re-test to save time.'
+            next: final_parcial
+            effects: { evidencia: -1, negociacion: 1 }
+      final_excelente:
+        text: End of the triage session.
+        ending:
+          title: Validated launch and actionable backlog
+          text: 'You fixed real blockers on time via smart mitigation, protected error and duplicate-charge edge cases, re-tested on staging, and left measurable epics for next sprint.'
+          score: 1
+      final_parcial:
+        text: End of the triage session.
+        ending:
+          title: Solid prioritization, incomplete handoff
+          text: 'You negotiated the right pre-launch scope, but vague tickets without acceptance criteria or re-testing hand ambiguity back to engineering and raise regression risk.'
+          score: 0.65
+      final_riesgo:
+        text: End of the triage session.
+        ending:
+          title: On-time launch with critical UX debt
+          text: 'You hit the launch date, but shipped unspecified edge cases and unverified checkout changes, triggering support spikes and avoidable conversion loss.'
+          score: 0.4
+      final_bloqueado:
+        text: End of the triage session.
+        ending:
+          title: Stalled triage with no iteration
+          text: 'By treating isolated opinions and severe defects as equally P0, product and engineering dismissed the report and shipped without fixing even the low-effort blockers.'
+          score: 0.15

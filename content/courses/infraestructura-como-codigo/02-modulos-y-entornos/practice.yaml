@@ -1,0 +1,128 @@
+type: QUIZ
+settings:
+  minTimeSec: 35
+content:
+  es:
+    title: Diseña módulos y aísla entornos
+    intro: Estandarizas la arquitectura de módulos de una plataforma SaaS multi-entorno en AWS.
+    itemsPerAttempt: 5
+    items:
+      - id: child-provider
+        kind: single
+        prompt: 'Un compañero añade un bloque `provider "aws" { region = var.region }` dentro de `modules/rds-postgres`. ¿Qué problema introduce?'
+        options:
+          - { text: 'Rompe la composición con `for_each`/`count` en el módulo y acopla la autenticación al hijo; los providers deben declararse en el módulo raíz y pasarse vía `providers = {}`', correct: true }
+          - { text: 'Impide usar bloques `validation` dentro de `variables.tf`' }
+          - { text: 'Desactiva automáticamente el bloqueo nativo `use_lockfile = true`' }
+          - { text: 'Obliga a usar únicamente CLI workspaces para desplegar en varias regiones' }
+        explanation: Los módulos hijos reutilizables solo declaran `required_providers` en `versions.tf`; los bloques `provider` pertenecen al módulo raíz y se inyectan si el hijo necesita alias.
+      - id: lockfile-commit
+        kind: truefalse
+        prompt: 'El archivo `.terraform.lock.hcl` debe añadirse a `.gitignore` porque contiene secretos de la cuenta de AWS.'
+        answer: false
+        explanation: '`.terraform.lock.hcl` no almacena secretos; guarda versiones exactas y hashes criptográficos (SHA-256) de los proveedores para garantizar builds reproducibles entre equipos y CI.'
+      - id: env-isolation
+        kind: single
+        prompt: 'Necesitas promover la versión `v2.1.0` de tu módulo `vpc` primero en `dev`, validarla una semana y luego actualizar `prod` en otra cuenta AWS con un rol IAM distinto. ¿Qué estrategia encaja?'
+        options:
+          - { text: 'Directorios raíz y archivos de estado separados (`envs/dev`, `envs/prod`) con versión del módulo fijada en cada entorno', correct: true }
+          - { text: 'CLI workspaces (`workspace select dev` / `prod`) compartiendo el mismo código raíz' }
+          - { text: 'Una única rama `main` donde `dev` y `prod` comparten el mismo archivo `terraform.tfstate`' }
+          - { text: 'Usar `?ref=main` en el módulo externo para que ambos entornos se actualicen solos' }
+        explanation: Con directorios y estados separados cada entorno fija su propia versión del módulo y usa su propio backend y rol IAM; los workspaces comparten código y no permiten promocionar versiones de forma escalonada.
+      - id: cross-platform-lock
+        kind: fill
+        prompt: 'El archivo de bloqueo de dependencias de proveedores que debe commitearse en Git en el módulo raíz se llama ________.'
+        accept: ['.terraform.lock.hcl', 'terraform.lock.hcl']
+        caseSensitive: false
+        explanation: '`.terraform.lock.hcl` fija las versiones y checksums de los proveedores (incluyendo plataformas como `linux_amd64` y `darwin_arm64` generadas con `providers lock`).'
+      - id: state-count-numeric
+        kind: numeric
+        prompt: 'Aíslas tu infraestructura en {{envs}} entornos independientes (`dev`, `staging`, `prod`…) y divides cada entorno en {{layers}} capas con estado propio (`network`, `data`, `app`…). ¿Cuántos archivos de estado independientes gestionarás en total?'
+        vars:
+          envs: { min: 2, max: 5, step: 1 }
+          layers: { min: 2, max: 4, step: 1 }
+        answer: 'envs * layers'
+        tolerance: 0.01
+        unit: estados
+        explanation: Cada combinación entorno × capa tiene su propio archivo de estado y bloqueo independiente, acotando el radio de impacto a una sola capa de un único entorno.
+      - id: module-practices
+        kind: multiple
+        prompt: '¿Qué prácticas corresponden a un diseño sólido de módulos reutilizables en 2026?'
+        options:
+          - { text: 'Agrupar recursos que comparten el mismo ciclo de vida (por ejemplo, RDS + subnet group + KMS)', correct: true }
+          - { text: 'Añadir bloques `validation` (incluso cruzando variables en 1.9+) para fallar en `plan`', correct: true }
+          - { text: 'Fijar módulos externos por etiqueta inmutable o SHA de commit en lugar de `?ref=main`', correct: true }
+          - { text: 'Declarar `backend "s3"` dentro de cada módulo hijo para que sea autónomo' }
+        explanation: Los módulos hijos nunca declaran `backend` ni `provider`; su fuerza está en agrupar recursos cohesivos, validar contratos en `plan` y fijar dependencias inmutables.
+      - id: promotion-order
+        kind: order
+        prompt: 'Ordena el flujo seguro para actualizar un módulo compartido `modules/rds` con un cambio nuevo y llevarlo hasta producción.'
+        steps:
+          - 'Implementar el cambio y sus bloques `validation` en `modules/rds` y publicar una etiqueta inmutable `v1.5.0`'
+          - 'Actualizar la referencia a `v1.5.0` únicamente en `envs/dev/data` y verificar `plan` y `apply`'
+          - 'Promover la referencia a `v1.5.0` en `envs/staging/data` y ejecutar pruebas de integración'
+          - 'Abrir el PR que fija `v1.5.0` en `envs/prod/data` y revisar el `plan` antes de fusionar'
+        explanation: Fijar versiones inmutables y separar directorios permite probar cada cambio progresivamente (`dev` → `staging` → `prod`) sin exponer producción a sorpresas.
+  en:
+    title: Design modules and isolate environments
+    intro: You are standardizing module architecture for a multi-environment SaaS platform on AWS.
+    itemsPerAttempt: 5
+    items:
+      - id: child-provider
+        kind: single
+        prompt: 'A teammate adds a `provider "aws" { region = var.region }` block inside `modules/rds-postgres`. What problem does this introduce?'
+        options:
+          - { text: 'It breaks `for_each`/`count` on the module and couples auth to the child; providers belong in the root module and are passed via `providers = {}`', correct: true }
+          - { text: 'It disables `validation` blocks inside `variables.tf`' }
+          - { text: 'It automatically turns off native `use_lockfile = true` locking' }
+          - { text: 'It forces the team to use CLI workspaces for multi-region deployments' }
+        explanation: Reusable child modules only declare `required_providers` in `versions.tf`; `provider` blocks belong in the root module and are passed down when aliases are needed.
+      - id: lockfile-commit
+        kind: truefalse
+        prompt: 'The `.terraform.lock.hcl` file should be added to `.gitignore` because it stores AWS account secrets.'
+        answer: false
+        explanation: '`.terraform.lock.hcl` holds no secrets; it pins exact provider versions and SHA-256 checksums so laptops and CI download identical binaries.'
+      - id: env-isolation
+        kind: single
+        prompt: 'You need to roll out `v2.1.0` of your `vpc` module to `dev` first, observe it for a week, and then promote `prod` in a separate AWS account with its own IAM role. Which layout fits?'
+        options:
+          - { text: 'Separate root directories and states (`envs/dev`, `envs/prod`) with each environment pinning its own module version', correct: true }
+          - { text: 'CLI workspaces (`workspace select dev` / `prod`) sharing the exact same root code' }
+          - { text: 'A single `main` directory where `dev` and `prod` share one `terraform.tfstate` file' }
+          - { text: 'Referencing `?ref=main` on the external module so both environments stay updated automatically' }
+        explanation: Separate root directories and states let each environment pin its own module version, backend bucket, and IAM role; CLI workspaces share root code and prevent staged version rollouts.
+      - id: cross-platform-lock
+        kind: fill
+        prompt: 'The provider dependency lock file that must be committed to Git in the root module is named ________.'
+        accept: ['.terraform.lock.hcl', 'terraform.lock.hcl']
+        caseSensitive: false
+        explanation: '`.terraform.lock.hcl` records provider versions and platform checksums (such as `linux_amd64` and `darwin_arm64` populated via `providers lock`).'
+      - id: state-count-numeric
+        kind: numeric
+        prompt: 'You isolate your infrastructure into {{envs}} independent environments (`dev`, `staging`, `prod`…) and split each environment into {{layers}} separate state layers (`network`, `data`, `app`…). How many independent state files will you manage in total?'
+        vars:
+          envs: { min: 2, max: 5, step: 1 }
+          layers: { min: 2, max: 4, step: 1 }
+        answer: 'envs * layers'
+        tolerance: 0.01
+        unit: states
+        explanation: Every environment × layer combination gets its own state file and lock, bounding blast radius to a single tier of one environment.
+      - id: module-practices
+        kind: multiple
+        prompt: 'Which practices reflect solid reusable module design in 2026?'
+        options:
+          - { text: 'Grouping resources that share a lifecycle (for example, RDS + subnet group + KMS key)', correct: true }
+          - { text: 'Adding `validation` blocks (including cross-variable checks in 1.9+) to fail fast during `plan`', correct: true }
+          - { text: 'Pinning external modules to an immutable tag or commit SHA instead of `?ref=main`', correct: true }
+          - { text: 'Declaring `backend "s3"` inside every child module so it manages its own state' }
+        explanation: Child modules never declare `backend` or `provider` blocks; cohesive lifecycles, plan-time validations, and immutable version pinning keep them composable and predictable.
+      - id: promotion-order
+        kind: order
+        prompt: 'Order the safe promotion flow for rolling out a change to a shared `modules/rds` module up to production.'
+        steps:
+          - 'Implement the change with `validation` checks in `modules/rds` and tag an immutable release `v1.5.0`'
+          - 'Bump the module pin to `v1.5.0` in `envs/dev/data` only and verify `plan` and `apply`'
+          - 'Promote the `v1.5.0` pin to `envs/staging/data` and run integration checks'
+          - 'Open a PR pinning `v1.5.0` in `envs/prod/data` and review the `plan` before merging'
+        explanation: Immutable module tags paired with separate environment directories let you validate changes progressively (`dev` → `staging` → `prod`) without exposing production prematurely.

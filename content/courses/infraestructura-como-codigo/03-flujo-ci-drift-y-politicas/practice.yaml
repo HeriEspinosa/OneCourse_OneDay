@@ -1,0 +1,126 @@
+type: QUIZ
+settings:
+  minTimeSec: 35
+content:
+  es:
+    title: Endurece tu pipeline de IaC
+    intro: Diseñas el flujo automatizado de OpenTofu/Terraform en GitHub Actions para la cuenta de producción en AWS.
+    itemsPerAttempt: 5
+    items:
+      - id: drift-exitcode
+        kind: single
+        prompt: 'Tu cron nocturno ejecuta `tofu plan -detailed-exitcode` para detectar drift en producción. ¿Qué código de salida indica que hay diferencias reales entre el código y AWS sin errores de ejecución?'
+        options:
+          - { text: 'Código `2`', correct: true }
+          - { text: 'Código `0`' }
+          - { text: 'Código `1`' }
+          - { text: 'Código `127`' }
+        explanation: Con `-detailed-exitcode`, `0` significa sin cambios, `1` indica error de ejecución/autenticación y `2` señala que el plan contiene cambios pendientes (drift).
+      - id: oidc-trust
+        kind: single
+        prompt: 'Usas OIDC para autenticar GitHub Actions contra AWS. ¿Cómo evitas que una rama de desarrollo arbitraria asuma el rol IAM de `apply` en producción?'
+        options:
+          - { text: 'Separar un rol de `plan` (solo lectura) y restringir el claim `sub` del rol de `apply` en AWS a `refs/heads/main` o `environment:production`', correct: true }
+          - { text: 'Compartir el mismo rol administrador en PR y `main`, pero ocultando su ARN como secreto' }
+          - { text: 'Rotar `AWS_ACCESS_KEY_ID` una vez al mes mediante un cron' }
+          - { text: 'Añadir un paso `if: github.ref == "refs/heads/main"` únicamente en el YAML sin restringir la política de confianza en AWS' }
+        explanation: La seguridad debe aplicarse en la política de confianza (trust policy) de AWS verificando el claim `sub`; un simple `if` en el workflow puede modificarse desde una rama no protegida.
+      - id: concurrency-cancel
+        kind: truefalse
+        prompt: 'En el job de `apply` de IaC conviene configurar `cancel-in-progress: true` para que un nuevo merge cancele el despliegue anterior y ahorre minutos de CI.'
+        answer: false
+        explanation: 'Cancelar un `apply` en ejecución puede dejar recursos parcialmente creados y un archivo `.tflock` huérfano; en despliegues de IaC debes usar `cancel-in-progress: false` para encolar ejecuciones de forma segura.'
+      - id: pac-plan-json
+        kind: single
+        prompt: '¿Por qué evaluar reglas de OPA/Conftest sobre `tofu show -json tfplan.bin` detecta riesgos que un escáner estático de archivos `.tf` no siempre ve?'
+        options:
+          - { text: 'Porque el plan JSON contiene valores finales ya resueltos (variables, módulos, defaults) y el tipo exacto de acción (`create`, `update`, `delete`)', correct: true }
+          - { text: 'Porque el escáner estático no puede leer archivos escritos en HCL' }
+          - { text: 'Porque OPA ejecuta automáticamente `tofu apply` tras validar las reglas' }
+          - { text: 'Porque `tfplan.json` elimina todos los secretos y atributos de los recursos' }
+        explanation: Los valores derivados de módulos, `tfvars` o expresiones dinámicas solo se conocen con certeza al generar el plan; además el plan JSON revela destrucciones inesperadas (`delete`).
+      - id: drift-response
+        kind: multiple
+        prompt: 'El job nocturno de detección de drift devuelve código `2` porque un grupo de seguridad de producción tiene una regla añadida manualmente en la consola. ¿Qué pasos son correctos?'
+        options:
+          - { text: 'Notificar al equipo de guardia para confirmar si corresponde a una mitigación activa de un incidente', correct: true }
+          - { text: 'Codificar el cambio en Git si es legítimo o revertirlo mediante un PR revisado si no está autorizado', correct: true }
+          - { text: 'Ejecutar `apply -auto-approve` automáticamente desde el cron de drift cada madrugada' }
+          - { text: 'Desactivar la comprobación de drift en grupos de seguridad para evitar alertas' }
+        explanation: Nunca debes sobrescribir drift a ciegas con `apply -auto-approve`, porque podrías revertir una contención de emergencia; hay que verificar y reconciliar siempre vía PR.
+      - id: fill-oidc
+        kind: fill
+        prompt: 'El estándar de federación de identidad que permite a GitHub Actions obtener credenciales temporales de AWS STS sin guardar claves estáticas se abrevia ________.'
+        accept: [OIDC, OpenID Connect]
+        caseSensitive: false
+        explanation: OpenID Connect (OIDC) intercambia un token firmado de corta duración del runner de CI por credenciales efímeras de AWS STS (`AssumeRoleWithWebIdentity`).
+      - id: ci-sequence
+        kind: order
+        prompt: 'Ordena las etapas de un flujo seguro de cambios de infraestructura desde la apertura del PR hasta producción.'
+        steps:
+          - 'Ejecutar `fmt -check`, `validate` y análisis estático HCL sobre la rama del PR'
+          - 'Asumir el rol OIDC de solo lectura para generar `tfplan.bin` y exportarlo a `tfplan.json`'
+          - 'Evaluar reglas de Policy-as-Code sobre `tfplan.json` y publicar el resumen del diff en el PR'
+          - 'Tras aprobación y merge a `main`, asumir el rol OIDC restringido a producción y ejecutar `apply` sin `cancel-in-progress`'
+        explanation: Primero se valida sintaxis y código estático, luego se planifica con privilegios mínimos, se aplica Policy-as-Code antes de aprobar y solo en `main` protegido se ejecuta `apply`.
+  en:
+    title: Harden your IaC pipeline
+    intro: You are designing an automated OpenTofu/Terraform workflow in GitHub Actions for a production AWS account.
+    itemsPerAttempt: 5
+    items:
+      - id: drift-exitcode
+        kind: single
+        prompt: 'Your nightly cron runs `tofu plan -detailed-exitcode` to check production for drift. Which exit code signals real infrastructure differences with no runtime errors?'
+        options:
+          - { text: 'Exit code `2`', correct: true }
+          - { text: 'Exit code `0`' }
+          - { text: 'Exit code `1`' }
+          - { text: 'Exit code `127`' }
+        explanation: With `-detailed-exitcode`, `0` means no diff, `1` indicates an execution or auth error, and `2` means pending changes (drift) were detected.
+      - id: oidc-trust
+        kind: single
+        prompt: 'You authenticate GitHub Actions to AWS via OIDC. How do you prevent an arbitrary feature branch from assuming the production `apply` IAM role?'
+        options:
+          - { text: 'Split a read-only `plan` role and restrict the AWS trust policy `sub` claim on the `apply` role to `refs/heads/main` or `environment:production`', correct: true }
+          - { text: 'Share one admin role for PRs and `main`, hiding its ARN inside a repository secret' }
+          - { text: 'Rotate static `AWS_ACCESS_KEY_ID` keys monthly via a scheduled job' }
+          - { text: 'Add an `if: github.ref == "refs/heads/main"` check only in the workflow YAML without restricting the AWS trust policy' }
+        explanation: Enforcement must live in the AWS IAM trust policy via the `sub` claim; a workflow-level `if` can be altered on an unprotected branch.
+      - id: concurrency-cancel
+        kind: truefalse
+        prompt: 'On an IaC `apply` job, you should enable `cancel-in-progress: true` so a newer merge cancels the previous apply and saves CI minutes.'
+        answer: false
+        explanation: 'Cancelling an in-flight `apply` can leave half-created resources and a stranded `.tflock` file; always use `cancel-in-progress: false` so applies serialize cleanly.'
+      - id: pac-plan-json
+        kind: single
+        prompt: 'Why does evaluating OPA/Conftest policies against `tofu show -json tfplan.bin` catch risks that static `.tf` scanners can miss?'
+        options:
+          - { text: 'Plan JSON contains fully resolved values (variables, module outputs, defaults) and exact planned actions (`create`, `update`, `delete`)', correct: true }
+          - { text: 'Static scanners cannot parse HCL syntax' }
+          - { text: 'OPA automatically runs `tofu apply` right after passing policies' }
+          - { text: 'Plan JSON automatically strips every secret and resource attribute' }
+        explanation: Values composed across modules, variable files, and expressions are only fully resolved in the plan, which also exposes unexpected `delete` operations.
+      - id: drift-response
+        kind: multiple
+        prompt: 'Your scheduled drift job returns exit code `2` because a production security group has a rule added manually in the AWS Console. Which responses are appropriate?'
+        options:
+          - { text: 'Alert the on-call team to confirm whether it was an active emergency mitigation', correct: true }
+          - { text: 'Codify the rule in Git if intentional, or revert it via a reviewed PR if unauthorized', correct: true }
+          - { text: 'Automatically run `apply -auto-approve` from the nightly drift cron' }
+          - { text: 'Exclude security groups from drift checks to quiet alerts' }
+        explanation: Blindly auto-applying on drift can undo an active incident fix; always verify the change and reconcile through a reviewed PR.
+      - id: fill-oidc
+        kind: fill
+        prompt: 'The identity federation standard that lets GitHub Actions obtain short-lived AWS STS credentials without static keys is abbreviated ________.'
+        accept: [OIDC, OpenID Connect]
+        caseSensitive: false
+        explanation: OpenID Connect (OIDC) exchanges a short-lived signed token from the CI runner for temporary AWS STS credentials via `AssumeRoleWithWebIdentity`.
+      - id: ci-sequence
+        kind: order
+        prompt: 'Order the stages of a secure IaC delivery workflow from opening a PR to deploying in production.'
+        steps:
+          - 'Run `fmt -check`, `validate` and static HCL scanning on the PR branch'
+          - 'Assume the read-only OIDC role to build `tfplan.bin` and export `tfplan.json`'
+          - 'Evaluate Policy-as-Code rules against `tfplan.json` and post a plan summary on the PR'
+          - 'After approval and merge to `main`, assume the production-scoped OIDC role and run `apply` with `cancel-in-progress: false`'
+        explanation: Validate syntax first, plan under least privilege, enforce Policy-as-Code before human approval, and run serialized `apply` only from protected `main`.

@@ -1,0 +1,270 @@
+type: CODE
+shared:
+  language: typescript
+  entry: buildFeedRows
+  visibleTests:
+    - name: Agrupa dos páginas por día descendente y calcula stickyHeaderIndices y cursor
+      args:
+        - - { id: p-1, day: '2026-12-18', createdAtMs: 2000, updatedAtMs: 2000, title: Lanzamiento SDK 55 }
+          - { id: p-2, day: '2026-12-17', createdAtMs: 1000, updatedAtMs: 1000, title: Nota de ayer }
+        - - { id: p-3, day: '2026-12-18', createdAtMs: 1500, updatedAtMs: 1500, title: Guía de FlashList v2 }
+          - { id: p-4, day: '2026-12-17', createdAtMs: 900, updatedAtMs: 900, title: Resumen técnico }
+      expected:
+        rows:
+          - { kind: header, key: 'header:2026-12-18', day: '2026-12-18', count: 2 }
+          - { kind: post, key: 'post:p-1', post: { id: p-1, day: '2026-12-18', createdAtMs: 2000, updatedAtMs: 2000, title: Lanzamiento SDK 55 } }
+          - { kind: post, key: 'post:p-3', post: { id: p-3, day: '2026-12-18', createdAtMs: 1500, updatedAtMs: 1500, title: Guía de FlashList v2 } }
+          - { kind: header, key: 'header:2026-12-17', day: '2026-12-17', count: 2 }
+          - { kind: post, key: 'post:p-2', post: { id: p-2, day: '2026-12-17', createdAtMs: 1000, updatedAtMs: 1000, title: Nota de ayer } }
+          - { kind: post, key: 'post:p-4', post: { id: p-4, day: '2026-12-17', createdAtMs: 900, updatedAtMs: 900, title: Resumen técnico } }
+        stickyHeaderIndices: [0, 3]
+        duplicateCount: 0
+        nextCursor: '2026-12-17:900:p-4'
+    - name: Deduplica páginas solapadas preservando la versión con updatedAtMs más reciente
+      args:
+        - - { id: p-1, day: '2026-12-18', createdAtMs: 3000, updatedAtMs: 5000, title: Edición optimista local }
+          - { id: p-2, day: '2026-12-18', createdAtMs: 2000, updatedAtMs: 2000, title: Título anterior }
+        - - { id: p-1, day: '2026-12-18', createdAtMs: 3000, updatedAtMs: 4000, title: Copia vieja del servidor }
+          - { id: p-2, day: '2026-12-18', createdAtMs: 2000, updatedAtMs: 2500, title: Copia actualizada del servidor }
+          - { id: p-3, day: '2026-12-16', createdAtMs: 1000, updatedAtMs: 1000, title: Publicación previa }
+      expected:
+        rows:
+          - { kind: header, key: 'header:2026-12-18', day: '2026-12-18', count: 2 }
+          - { kind: post, key: 'post:p-1', post: { id: p-1, day: '2026-12-18', createdAtMs: 3000, updatedAtMs: 5000, title: Edición optimista local } }
+          - { kind: post, key: 'post:p-2', post: { id: p-2, day: '2026-12-18', createdAtMs: 2000, updatedAtMs: 2500, title: Copia actualizada del servidor } }
+          - { kind: header, key: 'header:2026-12-16', day: '2026-12-16', count: 1 }
+          - { kind: post, key: 'post:p-3', post: { id: p-3, day: '2026-12-16', createdAtMs: 1000, updatedAtMs: 1000, title: Publicación previa } }
+        stickyHeaderIndices: [0, 3]
+        duplicateCount: 2
+        nextCursor: '2026-12-16:1000:p-3'
+    - name: Desempata mismo día y timestamp por id ascendente y reemplaza si updatedAtMs empata
+      args:
+        - - { id: p-b, day: '2026-12-18', createdAtMs: 4000, updatedAtMs: 4000, title: Primera copia B }
+        - - { id: p-b, day: '2026-12-18', createdAtMs: 4000, updatedAtMs: 4000, title: Nueva copia B }
+          - { id: p-a, day: '2026-12-18', createdAtMs: 4000, updatedAtMs: 4000, title: Copia A }
+      expected:
+        rows:
+          - { kind: header, key: 'header:2026-12-18', day: '2026-12-18', count: 2 }
+          - { kind: post, key: 'post:p-a', post: { id: p-a, day: '2026-12-18', createdAtMs: 4000, updatedAtMs: 4000, title: Copia A } }
+          - { kind: post, key: 'post:p-b', post: { id: p-b, day: '2026-12-18', createdAtMs: 4000, updatedAtMs: 4000, title: Nueva copia B } }
+        stickyHeaderIndices: [0]
+        duplicateCount: 1
+        nextCursor: '2026-12-18:4000:p-b'
+    - name: Feed vacío devuelve lista vacía y cursor nulo
+      args:
+        - []
+        - []
+      expected:
+        rows: []
+        stickyHeaderIndices: []
+        duplicateCount: 0
+        nextCursor: null
+  hidden:
+    count: 14
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 5
+        of:
+          type: object
+          fields:
+            id: { type: pick, values: [p-1, p-2, p-3, p-4, p-5, p-6] }
+            day: { type: pick, values: ['2026-12-16', '2026-12-17', '2026-12-18'] }
+            createdAtMs: { type: int, min: 1000, max: 5000 }
+            updatedAtMs: { type: int, min: 1000, max: 6000 }
+            title: { type: pick, values: [Alpha, Beta, Gamma, Delta] }
+      - type: array
+        minLength: 0
+        maxLength: 5
+        of:
+          type: object
+          fields:
+            id: { type: pick, values: [p-1, p-2, p-3, p-4, p-5, p-6] }
+            day: { type: pick, values: ['2026-12-16', '2026-12-17', '2026-12-18'] }
+            createdAtMs: { type: int, min: 1000, max: 5000 }
+            updatedAtMs: { type: int, min: 1000, max: 6000 }
+            title: { type: pick, values: [Alpha, Beta, Gamma, Delta] }
+    edgeCases:
+      - args:
+          - - { id: p-9, day: '2026-12-18', createdAtMs: 1000, updatedAtMs: 3000, title: Solo existente }
+            - { id: p-9, day: '2026-12-18', createdAtMs: 1000, updatedAtMs: 2000, title: Duplicado viejo }
+            - { id: p-9, day: '2026-12-18', createdAtMs: 1000, updatedAtMs: 3500, title: Duplicado nuevo }
+          - []
+      - args:
+          - []
+          - - { id: p-1, day: '2026-12-15', createdAtMs: 500, updatedAtMs: 500, title: Primer lote }
+            - { id: p-2, day: '2026-12-19', createdAtMs: 500, updatedAtMs: 500, title: Más reciente }
+      - args:
+          - - { id: p-1, day: '2026-12-17', createdAtMs: 2000, updatedAtMs: 2000, title: Antes de mover }
+          - - { id: p-1, day: '2026-12-18', createdAtMs: 2500, updatedAtMs: 2600, title: Movido a día más nuevo }
+    reference: |
+      interface FeedPost {
+        id: string;
+        day: string;
+        createdAtMs: number;
+        updatedAtMs: number;
+        title: string;
+      }
+
+      type FeedRow =
+        | { kind: 'header'; key: string; day: string; count: number }
+        | { kind: 'post'; key: string; post: FeedPost };
+
+      interface FeedListResult {
+        rows: FeedRow[];
+        stickyHeaderIndices: number[];
+        duplicateCount: number;
+        nextCursor: string | null;
+      }
+
+      function buildFeedRows(
+        existing: FeedPost[],
+        incomingPage: FeedPost[],
+      ): FeedListResult {
+        const byId = new Map<string, FeedPost>();
+        let duplicateCount = 0;
+
+        for (const candidate of [...existing, ...incomingPage]) {
+          const current = byId.get(candidate.id);
+          if (!current) {
+            byId.set(candidate.id, { ...candidate });
+          } else {
+            duplicateCount += 1;
+            if (candidate.updatedAtMs >= current.updatedAtMs) {
+              byId.set(candidate.id, { ...candidate });
+            }
+          }
+        }
+
+        const uniquePosts = Array.from(byId.values()).sort((a, b) => {
+          if (a.day !== b.day) return a.day < b.day ? 1 : -1;
+          if (a.createdAtMs !== b.createdAtMs) return b.createdAtMs - a.createdAtMs;
+          return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+        });
+
+        const countsByDay = new Map<string, number>();
+        for (const post of uniquePosts) {
+          countsByDay.set(post.day, (countsByDay.get(post.day) ?? 0) + 1);
+        }
+
+        const rows: FeedRow[] = [];
+        const stickyHeaderIndices: number[] = [];
+        let activeDay: string | null = null;
+
+        for (const post of uniquePosts) {
+          if (post.day !== activeDay) {
+            activeDay = post.day;
+            stickyHeaderIndices.push(rows.length);
+            rows.push({
+              kind: 'header',
+              key: `header:${post.day}`,
+              day: post.day,
+              count: countsByDay.get(post.day) ?? 0,
+            });
+          }
+          rows.push({
+            kind: 'post',
+            key: `post:${post.id}`,
+            post,
+          });
+        }
+
+        const lastPost = uniquePosts.length > 0 ? uniquePosts[uniquePosts.length - 1] : null;
+        const nextCursor = lastPost
+          ? `${lastPost.day}:${lastPost.createdAtMs}:${lastPost.id}`
+          : null;
+
+        return {
+          rows,
+          stickyHeaderIndices,
+          duplicateCount,
+          nextCursor,
+        };
+      }
+content:
+  es:
+    title: Agrupación y paginación sin duplicados para FlashList
+    instructions: |
+      Implementa la función pura `buildFeedRows(existing, incomingPage)` para preparar los datos de un feed virtualizado en **FlashList v2** con cabeceras pegajosas (`stickyHeaderIndices`), claves estables y paginación por cursor sin duplicados.
+
+      Reglas exactas (sin mutar los arrays de entrada):
+
+      1. **Deduplicación por `id`:** recorre `existing` seguido de `incomingPage`. Si un `id` ya apareció antes, incrementa `duplicateCount` en `1` por cada aparición extra y conserva el registro con mayor `updatedAtMs` (en caso de empate `candidate.updatedAtMs >= current.updatedAtMs`, conserva la aparición más tardía).
+      2. **Ordenación determinista:** ordena los posts únicos por `day` descendente (`YYYY-MM-DD`, comparación lexicográfica estándar), luego por `createdAtMs` descendente y finalmente por `id` ascendente como desempate.
+      3. **Aplanado para FlashList:** construye `rows` insertando antes de cada grupo de `day` una cabecera `{ kind: 'header', key: 'header:' + day, day, count }` (donde `count` es el total de posts únicos de ese día) y registrando su índice en `stickyHeaderIndices`. A continuación añade cada post del día como `{ kind: 'post', key: 'post:' + post.id, post }`.
+      4. **Cursor siguiente:** si no hay posts únicos devuelve `nextCursor: null`; en caso contrario devuelve `` `${last.day}:${last.createdAtMs}:${last.id}` `` usando el último post ya ordenado.
+    starter: |
+      interface FeedPost {
+        id: string;
+        day: string;
+        createdAtMs: number;
+        updatedAtMs: number;
+        title: string;
+      }
+
+      type FeedRow =
+        | { kind: 'header'; key: string; day: string; count: number }
+        | { kind: 'post'; key: string; post: FeedPost };
+
+      interface FeedListResult {
+        rows: FeedRow[];
+        stickyHeaderIndices: number[];
+        duplicateCount: number;
+        nextCursor: string | null;
+      }
+
+      function buildFeedRows(
+        existing: FeedPost[],
+        incomingPage: FeedPost[],
+      ): FeedListResult {
+        // Deduplica por id, ordena, agrupa por día y calcula stickyHeaderIndices + nextCursor
+        return {
+          rows: [],
+          stickyHeaderIndices: [],
+          duplicateCount: 0,
+          nextCursor: null,
+        };
+      }
+  en:
+    title: Deduplicated grouping and pagination for FlashList
+    instructions: |
+      Implement the pure function `buildFeedRows(existing, incomingPage)` to prepare feed data for **FlashList v2** with `stickyHeaderIndices`, stable domain keys, and deduplicated cursor pagination.
+
+      Exact rules (without mutating the input arrays):
+
+      1. **Deduplicate by `id`:** iterate through `existing` followed by `incomingPage`. Whenever an `id` has already been seen, increment `duplicateCount` by `1` for each extra occurrence and keep the record with the higher `updatedAtMs` (on a tie, `candidate.updatedAtMs >= current.updatedAtMs`, keep the later occurrence).
+      2. **Deterministic sort:** sort unique posts by `day` descending (`YYYY-MM-DD`, standard lexicographical comparison), then `createdAtMs` descending, and finally `id` ascending as a tie-breaker.
+      3. **Flatten for FlashList:** build `rows` by pushing a header `{ kind: 'header', key: 'header:' + day, day, count }` before each day group (where `count` is the number of unique posts in that day) and recording its index in `stickyHeaderIndices`. Then append each post in that day as `{ kind: 'post', key: 'post:' + post.id, post }`.
+      4. **Next cursor:** return `nextCursor: null` when there are no unique posts; otherwise return `` `${last.day}:${last.createdAtMs}:${last.id}` `` from the last sorted post.
+    starter: |
+      interface FeedPost {
+        id: string;
+        day: string;
+        createdAtMs: number;
+        updatedAtMs: number;
+        title: string;
+      }
+
+      type FeedRow =
+        | { kind: 'header'; key: string; day: string; count: number }
+        | { kind: 'post'; key: string; post: FeedPost };
+
+      interface FeedListResult {
+        rows: FeedRow[];
+        stickyHeaderIndices: number[];
+        duplicateCount: number;
+        nextCursor: string | null;
+      }
+
+      function buildFeedRows(
+        existing: FeedPost[],
+        incomingPage: FeedPost[],
+      ): FeedListResult {
+        // Deduplicate by id, sort, group by day, and compute stickyHeaderIndices + nextCursor
+        return {
+          rows: [],
+          stickyHeaderIndices: [],
+          duplicateCount: 0,
+          nextCursor: null,
+        };
+      }

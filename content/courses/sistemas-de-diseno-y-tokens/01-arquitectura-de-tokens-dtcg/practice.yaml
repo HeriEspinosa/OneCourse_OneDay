@@ -1,0 +1,247 @@
+type: CODE
+shared:
+  language: javascript
+  entry: resolveTokensToCss
+  visibleTests:
+    - name: Resuelve tres niveles con metadatos DTCG
+      args:
+        - color:
+            $type: color
+            brand:
+              '500': { $value: '#1d4ed8', $description: 'Azul de marca' }
+            action:
+              primary: { $value: '{color.brand.500}' }
+          button:
+            primary:
+              bg: { $type: color, $value: '{color.action.primary}' }
+      expected:
+        cssVars:
+          '--button-primary-bg': '#1d4ed8'
+          '--color-action-primary': '#1d4ed8'
+          '--color-brand-500': '#1d4ed8'
+        errors: []
+    - name: Detecta referencia inexistente en cadena
+      args:
+        - color:
+            action:
+              primary: { $value: '{color.brand.900}' }
+          button:
+            bg: { $value: '{color.action.primary}' }
+      expected:
+        cssVars: {}
+        errors:
+          - { path: 'button.bg', error: 'missing_ref', ref: 'color.brand.900' }
+          - { path: 'color.action.primary', error: 'missing_ref', ref: 'color.brand.900' }
+    - name: Detecta ciclo entre dos tokens y conserva tokens sanos
+      args:
+        - space:
+            $type: dimension
+            md: { $value: '16px' }
+          theme:
+            a: { $value: '{theme.b}' }
+            b: { $value: '{theme.a}' }
+      expected:
+        cssVars:
+          '--space-md': '16px'
+        errors:
+          - { path: 'theme.a', error: 'circular_ref' }
+          - { path: 'theme.b', error: 'circular_ref' }
+    - name: Convierte valores numéricos a texto e ignora claves $
+      args:
+        - font:
+            $description: 'Escala tipográfica'
+            weight:
+              bold: { $type: number, $value: 700 }
+            heading:
+              weight: { $value: '{font.weight.bold}' }
+      expected:
+        cssVars:
+          '--font-heading-weight': '700'
+          '--font-weight-bold': '700'
+        errors: []
+  hidden:
+    count: 14
+    args:
+      - type: object
+        fields:
+          color:
+            type: object
+            fields:
+              $type:
+                type: const
+                value: color
+              brand:
+                type: object
+                fields:
+                  '500':
+                    type: object
+                    fields:
+                      $value:
+                        type: pick
+                        values: ['#1d4ed8', '#0f766e', '#7c3aed', 'oklch(0.55 0.2 255)']
+                      $description:
+                        type: const
+                        value: 'Base brand color'
+              surface:
+                type: object
+                fields:
+                  page:
+                    type: object
+                    fields:
+                      $value:
+                        type: pick
+                        values: ['#ffffff', '#0f172a', '{color.brand.500}', '{color.missing.100}']
+          semantic:
+            type: object
+            fields:
+              action:
+                type: object
+                fields:
+                  bg:
+                    type: object
+                    fields:
+                      $value:
+                        type: pick
+                        values: ['{color.brand.500}', '{color.surface.page}', '{semantic.loopA}', '{color.ghost.400}']
+              loopA:
+                type: object
+                fields:
+                  $value:
+                    type: pick
+                    values: ['{semantic.loopB}', '{color.brand.500}', '#334155']
+              loopB:
+                type: object
+                fields:
+                  $value:
+                    type: pick
+                    values: ['{semantic.loopA}', '{color.surface.page}']
+          button:
+            type: object
+            fields:
+              $description:
+                type: const
+                value: 'Button component tokens'
+              bg:
+                type: object
+                fields:
+                  $value:
+                    type: pick
+                    values: ['{semantic.action.bg}', '{color.brand.500}', '{button.bg}']
+          space:
+            type: object
+            fields:
+              $type:
+                type: const
+                value: dimension
+              md:
+                type: object
+                fields:
+                  $value:
+                    type: pick
+                    values: ['16px', '1rem', 16]
+    edgeCases:
+      - args: [{}]
+      - args:
+          - self:
+              $value: '{self}'
+      - args:
+          - $description: 'Root metadata only'
+            radius:
+              $type: dimension
+              sm: { $value: '4px' }
+              card: { $value: '{radius.sm}' }
+              modal: { $value: '{radius.card}' }
+    reference: |
+      function resolveTokensToCss(tokens) {
+        const flat = new Map();
+
+        function collect(node, prefix) {
+          if (!node || typeof node !== 'object' || Array.isArray(node)) return;
+          if (Object.hasOwn(node, '$value')) {
+            if (prefix.length > 0) flat.set(prefix.join('.'), node.$value);
+            return;
+          }
+          for (const key of Object.keys(node)) {
+            if (key.startsWith('$')) continue;
+            collect(node[key], [...prefix, key]);
+          }
+        }
+
+        collect(tokens, []);
+
+        const aliasRe = /^\{([a-zA-Z0-9_.-]+)\}$/;
+        const cssVars = {};
+        const errors = [];
+        const sortedPaths = [...flat.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+
+        function resolvePath(path, visiting) {
+          if (visiting.has(path)) return { ok: false, error: 'circular_ref' };
+          if (!flat.has(path)) return { ok: false, error: 'missing_ref', ref: path };
+
+          const raw = flat.get(path);
+          if (typeof raw === 'string') {
+            const match = aliasRe.exec(raw.trim());
+            if (match) {
+              visiting.add(path);
+              const next = resolvePath(match[1], visiting);
+              visiting.delete(path);
+              return next;
+            }
+          }
+          return { ok: true, value: String(raw) };
+        }
+
+        for (const path of sortedPaths) {
+          const res = resolvePath(path, new Set());
+          if (res.ok) {
+            cssVars['--' + path.replaceAll('.', '-')] = res.value;
+          } else if (res.error === 'missing_ref') {
+            errors.push({ path, error: 'missing_ref', ref: res.ref });
+          } else {
+            errors.push({ path, error: 'circular_ref' });
+          }
+        }
+
+        return { cssVars, errors };
+      }
+content:
+  es:
+    title: Resolutor de Design Tokens DTCG a variables CSS
+    instructions: |
+      Implementa `resolveTokensToCss(tokens)` para transformar un árbol JSON en formato **W3C DTCG 2025.10** en variables CSS listas para producción y detectar referencias rotas o circulares.
+
+      Reglas del contrato:
+
+      1. **Detección de tokens y grupos:** cualquier objeto que contenga la propiedad propia `$value` es un token hoja cuya ruta se forma uniendo sus claves con puntos (por ejemplo, `color.brand.500`). Cualquier otro objeto plano es un grupo; ignora todas las claves de metadatos que empiezan por `$` (`$type`, `$description`, etc.).
+      2. **Resolución de alias:** si `$value` es una cadena con el formato exacto `{ruta.del.token}` (coincidiendo con `/^\{([a-zA-Z0-9_.-]+)\}$/` tras `.trim()`), sigue la cadena de alias hasta obtener un valor final no-alias y conviértelo a `String`.
+      3. **Variables CSS:** cada token resuelto correctamente se guarda en `cssVars` con clave `'--' + path.replaceAll('.', '-')` y valor en cadena.
+      4. **Errores sin abortar:** los tokens con error no aparecen en `cssVars`, sino en `errors` ordenados alfabéticamente por `path`:
+         - Si algún salto apunta a una ruta inexistente: `{ path, error: 'missing_ref', ref }` (donde `ref` es la ruta faltante).
+         - Si la cadena entra en un ciclo (incluida autorreferencia `{a}`): `{ path, error: 'circular_ref' }`.
+      5. Devuelve `{ cssVars, errors }`.
+    starter: |
+      function resolveTokensToCss(tokens) {
+        // Recolecta los tokens DTCG ignorando metadatos '$*'
+        // Resuelve alias '{ruta.token}' detectando referencias faltantes y ciclos
+        // Devuelve { cssVars, errors } ordenando errors por path
+      }
+  en:
+    title: W3C DTCG Design Token resolver to CSS variables
+    instructions: |
+      Implement `resolveTokensToCss(tokens)` to compile a **W3C DTCG 2025.10** JSON tree into production-ready CSS custom properties while catching broken and circular aliases.
+
+      Contract rules:
+
+      1. **Tokens vs groups:** any object with its own `$value` property is a leaf token whose dot-path joins its ancestor keys (for example, `color.brand.500`). Any other plain object is a group; ignore all `$`-prefixed metadata keys (`$type`, `$description`, etc.).
+      2. **Alias resolution:** when `$value` is a string matching exact alias syntax `/^\{([a-zA-Z0-9_.-]+)\}$/` (after `.trim()`), follow the alias chain transitively until reaching a literal value and convert it with `String(...)`.
+      3. **CSS variables:** store every valid resolved token in `cssVars` under `'--' + path.replaceAll('.', '-')` with its resolved string value.
+      4. **Non-fatal errors:** omit failing tokens from `cssVars` and record them in `errors` sorted lexicographically by `path`:
+         - Missing target at any hop: `{ path, error: 'missing_ref', ref }` (`ref` is the missing path).
+         - Circular chain (including self-reference `{a}`): `{ path, error: 'circular_ref' }`.
+      5. Return `{ cssVars, errors }`.
+    starter: |
+      function resolveTokensToCss(tokens) {
+        // Collect leaf DTCG tokens while skipping '$*' metadata keys
+        // Resolve '{token.path}' aliases while catching missing refs and cycles
+        // Return { cssVars, errors } with errors sorted by path
+      }

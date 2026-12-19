@@ -1,0 +1,128 @@
+type: QUIZ
+settings:
+  minTimeSec: 35
+content:
+  es:
+    title: Outbox, consistencia eventual y diseño de sagas
+    intro: Un sistema de comercio electrónico sufre pedidos cobrados sin envío y envíos creados para pedidos fallidos tras desplegar microservicios.
+    itemsPerAttempt: 5
+    items:
+      - id: dual-write-symptom
+        kind: single
+        prompt: 'El servicio de pedidos publica `order.created` en Kafka primero y después ejecuta `INSERT INTO orders`. Cuando una restricción de base de datos hace `ROLLBACK`, el servicio de facturación cobra al cliente igualmente. ¿Qué fallo estás observando?'
+        options:
+          - { text: 'Un evento fantasma causado por el problema de doble escritura (dual-write)', correct: true }
+          - { text: 'Una estampida de caché sobre la tabla de pedidos' }
+          - { text: 'Un deadlock provocado por Transactional Outbox' }
+          - { text: 'Un fallo de entrega at-most-once en el consumidor' }
+        explanation: Publicar al broker antes de confirmar la transacción en BD permite emitir eventos de cambios que nunca se confirmaron, generando eventos fantasma.
+      - id: outbox-lifecycle
+        kind: order
+        prompt: 'Ordena el ciclo de vida completo de un evento usando Transactional Outbox con un relay por polling y consumidor idempotente.'
+        steps:
+          - 'Insertar el registro de dominio y la fila en outbox_events dentro de la misma transacción ACID'
+          - 'Confirmar el COMMIT local en la base de datos del productor'
+          - 'Leer filas pendientes desde el Message Relay y publicar el evento en el broker'
+          - 'Marcar la fila del outbox como publicada y procesar el evento de forma idempotente en el consumidor'
+        explanation: La atomicidad reside en escribir dominio y outbox en la misma transacción local; el relay publica después (at-least-once) y el consumidor deduplica.
+      - id: effectively-once
+        kind: multiple
+        prompt: '¿Qué dos piezas combinadas logran procesamiento «effectively-once» en producción sin usar 2PC distribuido?'
+        options:
+          - { text: 'Patrón Transactional Outbox en el productor (entrega at-least-once fiable)', correct: true }
+          - { text: 'Consumidor idempotente con claves de deduplicación persistentes en el receptor', correct: true }
+          - { text: 'Publicar al broker dentro de un bloque try/catch después del COMMIT sin tabla outbox', correct: false }
+          - { text: 'Desactivar los reintentos del relay para evitar duplicados', correct: false }
+        explanation: Outbox evita perder eventos y garantiza at-least-once; el consumidor idempotente neutraliza cualquier duplicado cuando el relay reintenta tras una caída.
+      - id: cdc-vs-polling
+        kind: truefalse
+        prompt: 'Un relay basado en CDC (por ejemplo, Debezium leyendo el WAL de PostgreSQL) elimina las consultas periódicas de polling sobre la tabla de outbox, a cambio de operar un componente de infraestructura adicional.'
+        answer: true
+        explanation: El log tailing captura inserciones directamente del registro de transacciones con baja latencia y sin sondear la BD, pero añade un servicio más que desplegar y monitorizar.
+      - id: saga-choice
+        kind: single
+        prompt: 'Un flujo de alta financiera coordina 6 microservicios con reglas de timeout, reintentos y compensaciones condicionales si falla la validación antifraude. ¿Qué estilo de saga facilita más el control y la trazabilidad?'
+        options:
+          - { text: 'Orquestación mediante un coordinador explícito de estado (p. ej. servicio orquestador o Temporal)', correct: true }
+          - { text: 'Coreografía pura con eventos encadenados entre los 6 servicios sin estado central' }
+          - { text: 'Una transacción 2PC distribuida entre todas las bases de datos y el broker' }
+          - { text: 'Cache-aside con TTL corto en Redis' }
+        explanation: En sagas largas con múltiples ramas, timeouts y compensaciones, la orquestación centraliza el estado del flujo y evita dependencias cíclicas difíciles de depurar.
+      - id: pivot-term
+        kind: fill
+        prompt: 'En una saga, el paso de no retorno que separa las transacciones previas compensables de las posteriores reintentables se llama transacción ________.'
+        accept: [pivote, pivot]
+        caseSensitive: false
+        explanation: 'La transacción pivote marca el punto de compromiso de la saga: antes se compensa hacia atrás si algo falla; después se reintenta hacia delante hasta completar.'
+      - id: relay-throughput
+        kind: numeric
+        prompt: 'Un relay de Outbox por polling consulta la tabla cada {{intervalSec}} s y publica lotes de {{batchSize}} eventos por ciclo. ¿Cuál es su capacidad máxima teórica de publicación en eventos por segundo?'
+        vars:
+          batchSize: { min: 120, max: 600, step: 60 }
+          intervalSec: { min: 1, max: 5, step: 1 }
+        answer: 'batchSize / intervalSec'
+        tolerance: 0.1
+        unit: eventos/s
+        explanation: El caudal máximo de un relay por polling de un solo trabajador es batchSize / intervalSec. Si el ritmo de escritura sostenido lo supera, la tabla outbox crecerá sin límite.
+  en:
+    title: Outbox, eventual consistency and saga design
+    intro: An e-commerce platform sees orders charged without shipping and shipments created for rolled-back orders after splitting into microservices.
+    itemsPerAttempt: 5
+    items:
+      - id: dual-write-symptom
+        kind: single
+        prompt: 'The orders service publishes `order.created` to Kafka first and then runs `INSERT INTO orders`. When a database constraint triggers `ROLLBACK`, billing still charges the customer. What failure is this?'
+        options:
+          - { text: 'A phantom event caused by the dual-write bug', correct: true }
+          - { text: 'A cache stampede against the orders table' }
+          - { text: 'A deadlock introduced by Transactional Outbox' }
+          - { text: 'An at-most-once delivery failure in the consumer' }
+        explanation: Publishing to the broker before the database commits allows events to escape for writes that later roll back, producing phantom events downstream.
+      - id: outbox-lifecycle
+        kind: order
+        prompt: 'Order the complete lifecycle of an event using Transactional Outbox with a polling relay and an idempotent consumer.'
+        steps:
+          - 'Insert the domain row and the outbox_events row inside the same ACID transaction'
+          - 'Commit the local transaction in the producer database'
+          - 'Read unpublished rows from the Message Relay and publish the event to the broker'
+          - 'Mark the outbox row as published and process the event idempotently in the consumer'
+        explanation: Atomicity comes from writing domain state and outbox rows in one local transaction; the relay publishes at-least-once and the consumer deduplicates.
+      - id: effectively-once
+        kind: multiple
+        prompt: 'Which two building blocks combine to achieve "effectively-once" processing in production without distributed 2PC?'
+        options:
+          - { text: 'Transactional Outbox on the producer (reliable at-least-once publishing)', correct: true }
+          - { text: 'An idempotent consumer with durable deduplication keys on the receiver', correct: true }
+          - { text: 'Publishing to the broker inside a try/catch right after COMMIT with no outbox table', correct: false }
+          - { text: 'Disabling relay retries so duplicates can never occur', correct: false }
+        explanation: Outbox prevents lost events via at-least-once delivery, while an idempotent consumer safely neutralizes duplicate deliveries after relay crashes.
+      - id: cdc-vs-polling
+        kind: truefalse
+        prompt: 'A CDC-based relay (such as Debezium tailing the PostgreSQL WAL) removes periodic polling queries against the outbox table, at the cost of operating an extra infrastructure component.'
+        answer: true
+        explanation: Transaction log tailing streams inserts with low latency and no polling load, but adds another runtime component to deploy, upgrade and monitor.
+      - id: saga-choice
+        kind: single
+        prompt: 'A financial onboarding workflow spans 6 microservices with timeout rules, retries and conditional compensations if fraud checks fail. Which saga style makes state tracking and control clearest?'
+        options:
+          - { text: 'Orchestration via an explicit state coordinator (e.g. a dedicated orchestrator service or Temporal)', correct: true }
+          - { text: 'Pure choreography chaining events across all 6 services with no central state' }
+          - { text: 'A distributed 2PC transaction spanning every database and the message broker' }
+          - { text: 'Cache-aside with a short TTL in Redis' }
+        explanation: For multi-step sagas with branches, timeouts and compensations, orchestration keeps workflow state explicit and avoids hard-to-debug cyclic event chains.
+      - id: pivot-term
+        kind: fill
+        prompt: 'In a saga, the point-of-no-return step that separates earlier compensatable transactions from later retriable transactions is called the ________ transaction.'
+        accept: [pivot, Pivot]
+        caseSensitive: false
+        explanation: 'The pivot transaction commits the saga forward: failures before it trigger backward compensations, while steps after it are retried forward until complete.'
+      - id: relay-throughput
+        kind: numeric
+        prompt: 'A polling Outbox relay queries the table every {{intervalSec}} s and publishes batches of {{batchSize}} events per cycle. What is its theoretical maximum publishing throughput in events per second?'
+        vars:
+          batchSize: { min: 120, max: 600, step: 60 }
+          intervalSec: { min: 1, max: 5, step: 1 }
+        answer: 'batchSize / intervalSec'
+        tolerance: 0.1
+        unit: events/s
+        explanation: A single-worker polling relay peaks at batchSize / intervalSec. If sustained write rate exceeds that ceiling, the outbox table grows without bound.

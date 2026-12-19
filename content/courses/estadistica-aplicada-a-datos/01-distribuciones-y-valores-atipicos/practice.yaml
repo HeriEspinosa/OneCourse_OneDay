@@ -1,0 +1,111 @@
+type: CODE
+shared:
+  language: python
+  entry: detect_outliers
+  visibleTests:
+    - name: Latencias con un pico extremo en orden desordenado
+      args: [[4500, 42, 50, 48, 55, 45, 60, 52, 58]]
+      expected:
+        median: 52.0
+        q1: 48.0
+        q3: 58.0
+        iqr: 10.0
+        lower_fence: 33.0
+        upper_fence: 73.0
+        outliers: [4500]
+    - name: Valores atípicos en ambos extremos
+      args: [[10, -25, 12, 13, 14, 15, 16, 40]]
+      expected:
+        median: 13.5
+        q1: 11.5
+        q3: 15.25
+        iqr: 3.75
+        lower_fence: 5.875
+        upper_fence: 20.875
+        outliers: [-25, 40]
+    - name: Distribución limpia sin valores atípicos
+      args: [[10, 12, 14, 16, 18, 20]]
+      expected:
+        median: 15.0
+        q1: 12.5
+        q3: 17.5
+        iqr: 5.0
+        lower_fence: 5.0
+        upper_fence: 25.0
+        outliers: []
+    - name: Valor exactamente sobre la valla superior no es atípico
+      args: [[10, 12, 14, 16, 22]]
+      expected:
+        median: 14.0
+        q1: 12.0
+        q3: 16.0
+        iqr: 4.0
+        lower_fence: 6.0
+        upper_fence: 22.0
+        outliers: []
+  hidden:
+    count: 14
+    args:
+      - type: array
+        minLength: 6
+        maxLength: 16
+        of:
+          type: pick
+          values: [-120, -15, 0, 10, 12, 14, 15, 16, 18, 20, 22, 24, 25, 28, 30, 32, 35, 180, 450]
+    edgeCases:
+      - args: [[50, 50, 50, 50, 50]]
+      - args: [[50, 50, 120, 50, 50, 50]]
+      - args: [[1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 12.5]]
+    reference: |
+      import statistics
+
+      def detect_outliers(values):
+          q1, median, q3 = statistics.quantiles(values, n=4, method="inclusive")
+          iqr = q3 - q1
+          lower_fence = q1 - 1.5 * iqr
+          upper_fence = q3 + 1.5 * iqr
+          outliers = [x for x in values if x < lower_fence or x > upper_fence]
+          return {
+              "median": round(median, 4) + 0.0,
+              "q1": round(q1, 4) + 0.0,
+              "q3": round(q3, 4) + 0.0,
+              "iqr": round(iqr, 4) + 0.0,
+              "lower_fence": round(lower_fence, 4) + 0.0,
+              "upper_fence": round(upper_fence, 4) + 0.0,
+              "outliers": outliers,
+          }
+content:
+  es:
+    title: Detector de valores atípicos con 1,5×IQR
+    instructions: |
+      Escribe `detect_outliers(values)` usando solo la biblioteca estándar de Python (`statistics` u operaciones básicas):
+
+      - `values`: lista no vacía de números (al menos 4 elementos, no necesariamente ordenada).
+      - Calcula `q1` (p25), `median` (p50) y `q3` (p75) mediante interpolación lineal en la posición `p × (n − 1)` (equivalente a `statistics.quantiles(values, n=4, method="inclusive")`).
+      - Calcula `iqr = q3 - q1`, `lower_fence = q1 - 1.5 * iqr` y `upper_fence = q3 + 1.5 * iqr`.
+      - Identifica `outliers`: los elementos de `values` **estrictamente menores** que `lower_fence` o **estrictamente mayores** que `upper_fence`, conservando su **orden original** y sin modificar la lista recibida.
+
+      Devuelve un diccionario con las claves `median`, `q1`, `q3`, `iqr`, `lower_fence`, `upper_fence` (redondeados a 4 decimales) y `outliers`.
+    starter: |
+      import statistics
+
+      def detect_outliers(values):
+          # Calcula Q1, mediana, Q3 (method="inclusive"), IQR, vallas y outliers
+          pass
+  en:
+    title: Outlier detector with 1.5×IQR
+    instructions: |
+      Write `detect_outliers(values)` using only the Python standard library (`statistics` or basic operations):
+
+      - `values`: a non-empty list of numbers (at least 4 items, not necessarily sorted).
+      - Compute `q1` (p25), `median` (p50) and `q3` (p75) using linear interpolation at position `p × (n − 1)` (equivalent to `statistics.quantiles(values, n=4, method="inclusive")`).
+      - Compute `iqr = q3 - q1`, `lower_fence = q1 - 1.5 * iqr` and `upper_fence = q3 + 1.5 * iqr`.
+      - Collect `outliers`: elements of `values` **strictly less** than `lower_fence` or **strictly greater** than `upper_fence`, preserving their **original order** without mutating the input list.
+
+      Return a dictionary with keys `median`, `q1`, `q3`, `iqr`, `lower_fence`, `upper_fence` (rounded to 4 decimals) and `outliers`.
+    starter: |
+      import statistics
+
+      def detect_outliers(values):
+          # Compute Q1, median, Q3 (method="inclusive"), IQR, fences and outliers
+          pass

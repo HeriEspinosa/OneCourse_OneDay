@@ -1,0 +1,200 @@
+type: SIMULATION
+content:
+  es:
+    title: Auditoría estadística de un informe comercial
+    intro: 'La dirección comercial presenta el informe del Q3 con dos propuestas urgentes: retirar el nuevo Guion Consultivo B (20 % de cierre frente al 32 % del Guion Clásico A) y recortar el presupuesto de onboarding (94 % de satisfacción y talleres con +34 pp de retención). Tienes una tarde para auditar los datos antes del comité.'
+    competencies:
+      - { id: diagnostico_causal, label: Diagnóstico causal }
+      - { id: auditoria_datos, label: Auditoría de datos y sesgos }
+      - { id: decision_negocio, label: Decisión basada en evidencia }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'El informe muestra 1 200 prospectos por guion: Guion B convierte el 20 % y Guion A el 32 %. El vicepresidente pide tu visto bueno hoy para cancelar el Guion B. ¿Cuál es tu primer paso?'
+        choices:
+          - text: 'Pedir la tabla cruda por oportunidad y desglosar la conversión por variables previas al contacto (segmento de empresa, canal de entrada y territorio) antes de opinar.'
+            next: simpson_segmento
+            effects: { diagnostico_causal: 2, auditoria_datos: 1 }
+            feedback: Buen arranque. Auditar la mezcla previa al tratamiento es obligatorio antes de comparar tasas agregadas en datos observacionales.
+          - text: 'Calcular solo el p-valor de la diferencia agregada (20 % frente a 32 %) para confirmar si el resultado es estadísticamente significativo.'
+            next: trampa_agregado
+            effects: { diagnostico_causal: -2, decision_negocio: -1 }
+            feedback: 'Cuidado: una prueba de significancia sobre datos sesgados solo certifica que el sesgo es preciso, no que el Guion B sea peor.'
+          - text: 'Respaldar el informe completo hoy mismo para no retrasar las decisiones presupuestarias del comité.'
+            next: final_desastre
+            effects: { diagnostico_causal: -3, auditoria_datos: -2, decision_negocio: -3 }
+            feedback: Validar cifras agregadas sin auditar confusores ni criterios de inclusión expone al negocio a cancelar lo que sí funciona.
+      trampa_agregado:
+        text: 'El test sobre el total arroja `p < 0,0001`, pero la jefa de ventas te comenta de paso que el Guion B se asignó casi solo a cuentas Enterprise mientras el Guion A tomó Pymes entrantes. ¿Cómo reaccionas?'
+        choices:
+          - text: 'Frenar la recomendación y estratificar la conversión por segmento (Pyme frente a Enterprise) para comprobar si existe confusión por mezcla.'
+            next: simpson_segmento
+            effects: { diagnostico_causal: 1, auditoria_datos: 1 }
+            feedback: Rectificación clave. Un p-valor diminuto en datos observacionales nunca descarta variables de confusión.
+          - text: 'Mantener la recomendación de cancelar el Guion B porque `p < 0,0001` demuestra que la diferencia de 12 puntos es real.'
+            next: final_decision_erronea
+            effects: { diagnostico_causal: -2, decision_negocio: -2 }
+      simpson_segmento:
+        text: 'Al estratificar aparece una paradoja de Simpson de libro: en Pyme el Guion B cierra 40 % (80/200) frente a 36 % del A (360/1 000); en Enterprise el B cierra 16 % (160/1 000) frente a 12 % del A (24/200). El B gana +4 pp en ambos segmentos. Un gerente propone estratificar también por «si el cliente pidió descuento tras la llamada». ¿Qué decides?'
+        choices:
+          - text: 'Quedarte con el ajuste por segmento (confusor previo), rechazar estratificar por descuentos posteriores a la llamada (posible mediador/colisionador) y pasar a auditar el bloque de onboarding.'
+            next: sesgo_supervivencia
+            effects: { diagnostico_causal: 3, decision_negocio: 1 }
+            feedback: Excelente criterio causal. Ajustas por el confusor previo al tratamiento y evitas introducir sesgo post-tratamiento.
+          - text: 'Estratificar además por las solicitudes de descuento posteriores para «controlar todas las columnas disponibles» antes de seguir.'
+            next: sesgo_supervivencia
+            effects: { diagnostico_causal: -1, auditoria_datos: 1 }
+            feedback: Controlar variables que ocurren después del tratamiento (mediadores o colisionadores) distorsiona el efecto causal que quieres medir.
+          - text: 'Descartar el desglose y dejar la cifra agregada (20 % frente a 32 %) porque al comité le confunden las tablas segmentadas.'
+            next: final_decision_erronea
+            effects: { diagnostico_causal: -2, decision_negocio: -2 }
+      sesgo_supervivencia:
+        text: 'Ahora revisas la segunda propuesta: «94 % de satisfacción en onboarding, podemos recortar ese equipo». Al inspeccionar el SQL descubres que la encuesta solo se envió a cuentas activas tras el mes 6; el 38 % de los clientes nuevos canceló en los primeros 90 días y nunca recibió la encuesta. ¿Cómo procedes?'
+        choices:
+          - text: 'Señalar el sesgo de supervivencia, reconstruir la retención sobre toda la cohorte (incluyendo bajas tempranas y motivos de salida) y auditar la afirmación sobre los talleres.'
+            next: confusor_talleres
+            effects: { auditoria_datos: 3, diagnostico_causal: 1 }
+            feedback: Diagnóstico impecable. Los clientes que abandonaron por un mal onboarding desaparecieron de la muestra encuestada.
+          - text: 'Mantener el titular del 94 % de satisfacción en la presentación y añadir solo una nota al pie indicando «clientes activos».'
+            next: confusor_talleres
+            effects: { auditoria_datos: -1, decision_negocio: -1 }
+            feedback: Una nota al pie no corrige un titular sesgado que empuja al comité a recortar un equipo crítico.
+          - text: 'Aprobar el recorte de onboarding porque un 94 % entre clientes consolidados demuestra que el producto se adopta solo.'
+            next: final_desastre
+            effects: { auditoria_datos: -3, decision_negocio: -2 }
+            feedback: Ignorar el 38 % de bajas tempranas convierte el sesgo de supervivencia en una pérdida acelerada de ingresos.
+      confusor_talleres:
+        text: 'Por último, el informe afirma: «Quienes asisten a talleres voluntarios retienen un 88 % frente al 54 % de quienes no asisten; hacerlos obligatorios subirá la retención +34 pp». En los registros ves que los asistentes ya tenían el triple de uso semanal antes de inscribirse. ¿Qué recomiendas al comité?'
+        choices:
+          - text: 'Exponer la autoselección (el compromiso previo confunde asistencia y retención), mantener el Guion B validándolo con un experimento aleatorizado por segmento, frenar el recorte de onboarding y probar invitaciones aleatorizadas a talleres en lugar de asumir +34 pp.'
+            next: final_ideal
+            effects: { diagnostico_causal: 2, auditoria_datos: 2, decision_negocio: 3 }
+          - text: 'Salvar el Guion B y frenar el recorte de onboarding, pero aprobar los talleres obligatorios para capturar cuanto antes la mejora prometida de +34 pp.'
+            next: final_parcial
+            effects: { diagnostico_causal: -1, decision_negocio: 1 }
+          - text: 'Reportar solo los fallos estadísticos encontrados sin proponer un plan de acción ni experimentos de validación para el comité.'
+            next: final_parcial
+            effects: { auditoria_datos: 1, decision_negocio: 0 }
+      final_ideal:
+        text: Fin de la auditoría.
+        ending:
+          title: Auditoría causal completa y decisión protegida
+          text: Desenmascaraste la paradoja de Simpson sin caer en ajustes post-tratamiento, frenaste un recorte basado en sesgo de supervivencia y desactivaste una falsa causalidad por autoselección proponiendo experimentos controlados.
+          score: 1
+      final_parcial:
+        text: Fin de la auditoría.
+        ending:
+          title: Diagnóstico útil pero incompleto
+          text: Evitaste cancelar el Guion B y recortar el onboarding, pero dejaste pasar una confusión por autoselección o cerraste sin dar al comité un diseño experimental accionable.
+          score: 0.6
+      final_decision_erronea:
+        text: Fin de la auditoría.
+        ending:
+          title: Atrapado por la paradoja de Simpson
+          text: Confiaste en la tasa agregada (o en su p-valor) sin controlar la mezcla de segmentos Pyme y Enterprise, y recomendaste eliminar el guion que ganaba en todos los segmentos.
+          score: 0.35
+      final_desastre:
+        text: Fin de la auditoría.
+        ending:
+          title: Decisiones destructivas sobre datos sesgados
+          text: Aprobaste recortes y cancelaciones sobre métricas con confusión de mezcla y sesgo de supervivencia severo. Auditar quién falta y cómo se asignó cada grupo siempre precede a decidir.
+          score: 0.15
+  en:
+    title: Statistical audit of a commercial report
+    intro: 'Sales leadership submits the Q3 report with two urgent proposals: kill the new Consultative Playbook B (20% close rate vs. 32% for Legacy Script A) and cut onboarding budget (94% satisfaction plus workshops linked to +34 pp retention). You have one afternoon to audit the numbers before the board vote.'
+    competencies:
+      - { id: diagnostico_causal, label: Causal diagnosis }
+      - { id: auditoria_datos, label: Data and bias auditing }
+      - { id: decision_negocio, label: Evidence-based decision }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'The report covers 1,200 leads per playbook: Playbook B converts 20% and Script A converts 32%. The VP asks for your sign-off today to shut down Playbook B. What is your first move?'
+        choices:
+          - text: 'Pull the raw deal-level table and slice conversion by pre-treatment lead variables (company segment, inbound channel and territory) before taking a stance.'
+            next: simpson_segmento
+            effects: { diagnostico_causal: 2, auditoria_datos: 1 }
+            feedback: Strong start. Checking pre-treatment mix is mandatory before comparing pooled rates in observational data.
+          - text: 'Run only a significance test on the pooled gap (20% vs. 32%) to confirm whether the difference is statistically significant.'
+            next: trampa_agregado
+            effects: { diagnostico_causal: -2, decision_negocio: -1 }
+            feedback: 'Watch out: a p-value on biased data only certifies that the bias is precise, not that Playbook B performs worse.'
+          - text: 'Endorse the full report today so the VP gets clean budget alignment before the board meeting.'
+            next: final_desastre
+            effects: { diagnostico_causal: -3, auditoria_datos: -2, decision_negocio: -3 }
+            feedback: Signing off on pooled metrics without checking confounders or inclusion rules risks killing what works.
+      trampa_agregado:
+        text: 'The pooled test returns `p < 0.0001`, yet the sales manager mentions offhand that Playbook B handled mostly Enterprise accounts while Script A took SMB inbound leads. How do you respond?'
+        choices:
+          - text: 'Pause the recommendation and stratify conversion by segment (SMB vs. Enterprise) to check for mix confounding.'
+            next: simpson_segmento
+            effects: { diagnostico_causal: 1, auditoria_datos: 1 }
+            feedback: Crucial recovery. A tiny p-value in observational data never rules out confounding variables.
+          - text: 'Stand by killing Playbook B because `p < 0.0001` proves the 12-point gap is real.'
+            next: final_decision_erronea
+            effects: { diagnostico_causal: -2, decision_negocio: -2 }
+      simpson_segmento:
+        text: 'Stratifying reveals a textbook Simpson''s paradox: in SMB, Playbook B closes 40% (80/200) vs. Script A''s 36% (360/1,000); in Enterprise, B closes 16% (160/1,000) vs. A''s 12% (24/200). Playbook B wins by +4 pp in both segments. A manager then suggests also stratifying by "whether the buyer requested a discount after the pitch." What do you do?'
+        choices:
+          - text: 'Rely on segment stratification (pre-treatment confounder), reject stratifying on post-pitch discount requests (mediator/collider risk), and move on to audit the onboarding claims.'
+            next: sesgo_supervivencia
+            effects: { diagnostico_causal: 3, decision_negocio: 1 }
+            feedback: Sharp causal judgment. You adjust for the pre-treatment confounder and avoid introducing post-treatment bias.
+          - text: 'Stratify by post-pitch discount requests as well so you "control for every available column" before moving on.'
+            next: sesgo_supervivencia
+            effects: { diagnostico_causal: -1, auditoria_datos: 1 }
+            feedback: Conditioning on post-treatment variables (mediators or colliders) distorts the causal effect you are trying to estimate.
+          - text: 'Drop the breakdown and keep the pooled 20% vs. 32% figure because segmented tables confuse the board.'
+            next: final_decision_erronea
+            effects: { diagnostico_causal: -2, decision_negocio: -2 }
+      sesgo_supervivencia:
+        text: 'Next you inspect the second claim: "94% onboarding satisfaction proves we can trim the onboarding team." Reading the SQL query, you find the survey went only to accounts still active after month 6; 38% of new signups churned within 90 days and never saw the survey. How do you proceed?'
+        choices:
+          - text: 'Flag survivorship bias, rebuild cohort retention including early churn and exit reasons, and proceed to audit the workshop retention claim.'
+            next: confusor_talleres
+            effects: { auditoria_datos: 3, diagnostico_causal: 1 }
+            feedback: Spot-on audit. Customers who left because of poor onboarding vanished from the surveyed sample.
+          - text: 'Keep the 94% satisfaction headline on the slide and add a small footnote reading "active accounts only."'
+            next: confusor_talleres
+            effects: { auditoria_datos: -1, decision_negocio: -1 }
+            feedback: A footnote does not fix a biased headline pushing leadership to cut a critical team.
+          - text: 'Approve the onboarding budget cut because 94% satisfaction among retained accounts proves the product self-onboards.'
+            next: final_desastre
+            effects: { auditoria_datos: -3, decision_negocio: -2 }
+            feedback: Ignoring 38% early churn turns survivorship bias into accelerating revenue loss.
+      confusor_talleres:
+        text: 'Finally, the report argues: "Accounts attending optional workshops show 88% retention vs. 54% for non-attendees, so making workshops mandatory will add +34 pp retention." Usage logs show attendees already had 3× higher weekly activity before registering. What do you recommend to the board?'
+        choices:
+          - text: 'Expose self-selection (prior engagement confounds attendance and retention), retain Playbook B and validate it with a stratified randomized test, block the onboarding cut pending full-cohort churn data, and test randomized workshop invitations instead of assuming +34 pp.'
+            next: final_ideal
+            effects: { diagnostico_causal: 2, auditoria_datos: 2, decision_negocio: 3 }
+          - text: 'Save Playbook B and block the onboarding cut, but approve mandatory workshops right away to capture the promised +34 pp retention lift.'
+            next: final_parcial
+            effects: { diagnostico_causal: -1, decision_negocio: 1 }
+          - text: 'Present only the statistical flaws you found without giving the board an actionable decision or experimental validation plan.'
+            next: final_parcial
+            effects: { auditoria_datos: 1, decision_negocio: 0 }
+      final_ideal:
+        text: End of the audit.
+        ending:
+          title: Complete causal audit and sound decision
+          text: You uncovered Simpson's paradox without falling for post-treatment conditioning, halted a budget cut driven by survivorship bias, and defused a self-selection claim with concrete randomized tests.
+          score: 1
+      final_parcial:
+        text: End of the audit.
+        ending:
+          title: Useful diagnosis with open loose ends
+          text: You rescued Playbook B and protected onboarding, yet either let a self-selection fallacy slip through or left the board without a concrete validation plan.
+          score: 0.6
+      final_decision_erronea:
+        text: End of the audit.
+        ending:
+          title: Trapped by Simpson's paradox
+          text: You trusted the pooled rate (or its p-value) without accounting for the SMB vs. Enterprise mix, recommending leadership kill the playbook that won in every segment.
+          score: 0.35
+      final_desastre:
+        text: End of the audit.
+        ending:
+          title: Destructive decisions driven by biased data
+          text: You endorsed cuts and cancellations built on confounded aggregates and severe survivorship bias. Auditing who is missing and how groups were assigned always precedes action.
+          score: 0.15

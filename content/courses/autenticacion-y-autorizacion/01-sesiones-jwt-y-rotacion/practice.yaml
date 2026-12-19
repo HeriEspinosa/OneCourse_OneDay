@@ -1,0 +1,128 @@
+type: QUIZ
+settings:
+  minTimeSec: 35
+content:
+  es:
+    title: Decisiones de sesión, JWT y rotación en producción
+    intro: Evalúa almacenamiento en navegador, validación de firmas JWT y detección de reuso de refresh tokens.
+    itemsPerAttempt: 5
+    items:
+      - id: storage-xss
+        kind: single
+        prompt: 'Una SPA financiera almacena el refresh token en `localStorage` y sufre un ataque XSS en un script de analítica. ¿Qué alternativa elimina la lectura directa del token desde JavaScript?'
+        options:
+          - { text: 'Guardar la credencial en una cookie `__Host-` con `HttpOnly`, `Secure` y `SameSite=Lax`', correct: true }
+          - { text: 'Mover el token de `localStorage` a `sessionStorage` para que expire al cerrar la pestaña' }
+          - { text: 'Codificar el JWT en Base64 adicional antes de escribirlo en `localStorage`' }
+          - { text: 'Firmar el JWT con `HS256` en lugar de `ES256`' }
+        explanation: '`HttpOnly` impide que JavaScript lea la cookie incluso si hay XSS; `sessionStorage` y Base64 siguen siendo legibles desde cualquier script.'
+      - id: jwt-confidentiality
+        kind: truefalse
+        prompt: 'Un JWT estándar firmado con `ES256` (JWS) cifra su *payload*, por lo que es seguro incluir el número de tarjeta o secretos internos en sus *claims*.'
+        answer: false
+        explanation: 'Un JWS garantiza integridad y autenticidad mediante firma, pero su *payload* solo está codificado en Base64URL y cualquier receptor puede decodificarlo.'
+      - id: reuse-detection
+        kind: single
+        prompt: 'Un atacante copia el refresh token `RT1` de un usuario. Antes de que lo use, el cliente legítimo renueva sesión y rota `RT1` → `RT2`. Minutos después el atacante envía `RT1` a `/token/refresh`. ¿Qué debe hacer el servidor?'
+        options:
+          - { text: 'Rechazar `RT1`, revocar toda la familia de tokens (incluido `RT2`), cerrar la sesión y emitir una alerta', correct: true }
+          - { text: 'Devolver `401` para `RT1` pero mantener `RT2` activo para no molestar al usuario legítimo' }
+          - { text: 'Emitir un `RT3` nuevo si la dirección IP coincide con el país del usuario' }
+          - { text: 'Reenviar el último access token válido asociado a `RT1`' }
+        explanation: 'El reuso de un refresh token ya rotado indica compromiso cierto de la familia. Revocar toda la familia corta el acceso del atacante y obliga a reautenticarse.'
+      - id: cookie-flags
+        kind: multiple
+        prompt: '¿Qué atributos o reglas forman parte de una cookie de sesión endurecida con el prefijo `__Host-`?'
+        options:
+          - { text: '`HttpOnly` para bloquear la lectura desde `document.cookie`', correct: true }
+          - { text: '`Secure` para transmitirla únicamente sobre HTTPS', correct: true }
+          - { text: '`Path=/` y omitir el atributo `Domain` para acotarla exactamente al host emisor', correct: true }
+          - { text: '`Domain=.empresa.com` para compartir la sesión automáticamente con cualquier subdominio' }
+        explanation: 'El prefijo `__Host-` impone `Secure`, `Path=/` y la ausencia de `Domain` a nivel de navegador; `HttpOnly` añade aislamiento frente a JavaScript.'
+      - id: rotation-order
+        kind: order
+        prompt: 'Ordena los pasos de una renovación segura con rotación de refresh tokens y detección de reuso:'
+        steps:
+          - 'El servidor recibe el refresh token desde la cookie `HttpOnly` y calcula su hash SHA-256.'
+          - 'Comprueba en el almacén si el hash existe y si ya fue marcado como consumido.'
+          - 'Si ya fue consumido, revoca toda la familia de tokens y registra una alerta de seguridad.'
+          - 'Si está vigente, lo marca como consumido, emite un nuevo par access/refresh en la misma familia y actualiza la cookie.'
+        explanation: 'Primero se identifica el token mediante su hash, se verifica reuso antes de emitir credenciales nuevas y solo si está intacto se rota de forma atómica.'
+      - id: cookie-prefix
+        kind: fill
+        prompt: '¿Qué prefijo de nombre de cookie obliga al navegador a exigir `Secure`, `Path=/` y la ausencia del atributo `Domain`? Escribe el prefijo exacto (con guiones bajos y guion final).'
+        accept: ['__Host-', '__Host']
+        caseSensitive: false
+        explanation: 'El prefijo `__Host-` garantiza vinculación estricta al host exacto y transporte TLS, bloqueando ataques de *cookie tossing* desde subdominios comprometidos.'
+      - id: token-windows
+        kind: numeric
+        prompt: 'Una sesión tiene un límite absoluto de {hours} horas y cada access token JWT expira cada {ttl} minutos. ¿Cuántas ventanas completas de access token caben exactamente dentro de esa sesión absoluta?'
+        vars:
+          hours: { min: 4, max: 24, step: 2 }
+          ttl: { min: 5, max: 15, step: 5 }
+        answer: '(hours * 60) / ttl'
+        tolerance: 0.01
+        unit: ventanas
+        explanation: 'Multiplica las horas absolutas por 60 minutos y divide por la duración `ttl` del access token: `(hours * 60) / ttl`.'
+  en:
+    title: Production session, JWT, and rotation decisions
+    intro: Evaluate browser credential storage, JWT signature validation, and refresh token reuse detection.
+    itemsPerAttempt: 5
+    items:
+      - id: storage-xss
+        kind: single
+        prompt: 'A financial SPA stores its refresh token in `localStorage` and suffers an XSS flaw via an analytics script. Which alternative prevents JavaScript from reading the token directly?'
+        options:
+          - { text: 'Store the credential in a `__Host-` cookie with `HttpOnly`, `Secure`, and `SameSite=Lax`', correct: true }
+          - { text: 'Move the token from `localStorage` to `sessionStorage` so it clears when the tab closes' }
+          - { text: 'Apply an extra Base64 encoding pass before writing the JWT to `localStorage`' }
+          - { text: 'Sign the JWT with `HS256` instead of `ES256`' }
+        explanation: '`HttpOnly` blocks JavaScript from reading the cookie even under XSS; `sessionStorage` and extra Base64 remain directly readable by injected scripts.'
+      - id: jwt-confidentiality
+        kind: truefalse
+        prompt: 'A standard JWT signed with `ES256` (JWS) encrypts its payload, making it safe to embed card numbers or internal secrets in its claims.'
+        answer: false
+        explanation: 'A JWS provides integrity and authenticity via signature, but its payload is merely Base64URL-encoded and readable by anyone holding the token.'
+      - id: reuse-detection
+        kind: single
+        prompt: 'An attacker copies a user''s refresh token `RT1`. Before they redeem it, the legitimate client rotates `RT1` → `RT2`. Minutes later the attacker submits `RT1` to `/token/refresh`. What must the server do?'
+        options:
+          - { text: 'Reject `RT1`, revoke the entire token family (including `RT2`), terminate the session, and raise a security alert', correct: true }
+          - { text: 'Return `401` for `RT1` while leaving `RT2` active to avoid disrupting the legitimate user' }
+          - { text: 'Issue a fresh `RT3` if the IP address matches the user''s usual country' }
+          - { text: 'Return the most recent valid access token linked to `RT1`' }
+        explanation: 'Reuse of an already-rotated refresh token proves the family is compromised. Revoking the whole family cuts off attacker persistence and forces re-authentication.'
+      - id: cookie-flags
+        kind: multiple
+        prompt: 'Which attributes or rules belong to a hardened session cookie using the `__Host-` prefix?'
+        options:
+          - { text: '`HttpOnly` to block access from `document.cookie`', correct: true }
+          - { text: '`Secure` to ensure transmission over HTTPS only', correct: true }
+          - { text: '`Path=/` and omitting `Domain` to lock the cookie strictly to the issuing host', correct: true }
+          - { text: '`Domain=.company.com` to automatically share the session across all subdomains' }
+        explanation: 'The `__Host-` prefix enforces `Secure`, `Path=/`, and omission of `Domain` in the browser; `HttpOnly` isolates it from JavaScript.'
+      - id: rotation-order
+        kind: order
+        prompt: 'Order the steps of a secure refresh token rotation flow with reuse detection:'
+        steps:
+          - 'The server reads the refresh token from the `HttpOnly` cookie and computes its SHA-256 hash.'
+          - 'It checks the store to verify whether the hash exists and whether it was already marked as spent.'
+          - 'If already spent, it revokes the entire token family and logs a security alert.'
+          - 'If still valid, it marks it spent, issues a fresh access/refresh pair in the same family, and updates the cookie.'
+        explanation: 'First look up the hashed token, check for reuse before minting new credentials, and rotate atomically only when the token is unspent.'
+      - id: cookie-prefix
+        kind: fill
+        prompt: 'Which cookie name prefix forces browsers to require `Secure`, `Path=/`, and no `Domain` attribute? Enter the exact prefix (including underscores and trailing hyphen).'
+        accept: ['__Host-', '__Host']
+        caseSensitive: false
+        explanation: 'The `__Host-` prefix enforces strict host-only binding and TLS delivery, defeating cookie tossing from compromised sibling subdomains.'
+      - id: token-windows
+        kind: numeric
+        prompt: 'A session has a hard absolute lifetime of {hours} hours and each JWT access token expires every {ttl} minutes. How many full access token windows fit inside that absolute session?'
+        vars:
+          hours: { min: 4, max: 24, step: 2 }
+          ttl: { min: 5, max: 15, step: 5 }
+        answer: '(hours * 60) / ttl'
+        tolerance: 0.01
+        unit: windows
+        explanation: 'Multiply the absolute hours by 60 minutes and divide by the access token `ttl`: `(hours * 60) / ttl`.'

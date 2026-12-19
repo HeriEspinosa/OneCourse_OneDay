@@ -1,0 +1,140 @@
+type: QUIZ
+settings:
+  minTimeSec: 40
+content:
+  es:
+    title: Control de flujo Kanban, Ley de Little y cuellos de botella
+    intro: Aplica la Ley de Little con datos cambiantes en cada intento y resuelve decisiones de límites WIP y Teoría de Restricciones.
+    itemsPerAttempt: 6
+    items:
+      - id: littles-law-leadtime
+        kind: numeric
+        prompt: 'Un laboratorio clínico opera en estado estacionario con un WIP promedio de **{wip} muestras** en proceso y un throughput constante de **{throughput} muestras por día**. Según la Ley de Little, ¿cuál es el lead time promedio en días? (1 decimal)'
+        vars:
+          wip: { min: 24, max: 120, step: 12 }
+          throughput: { min: 4, max: 16, step: 2 }
+        answer: round(wip / throughput, 1)
+        tolerance: 0.1
+        unit: 'días'
+        explanation: 'Despejando la Ley de Little: Lead Time = WIP ÷ Throughput. Reducir el WIP a la mitad, manteniendo el mismo throughput, recorta el lead time exactamente a la mitad.'
+      - id: littles-law-wip-cap
+        kind: numeric
+        prompt: 'Una célula de preparación logística entrega un throughput estable de **{throughput} pedidos por semana**. Para cumplir el SLA comercial, el lead time promedio no puede superar **{target_lt} semanas**. ¿Cuál es el WIP promedio máximo (en pedidos) que permite la Ley de Little? (entero)'
+        vars:
+          throughput: { min: 15, max: 60, step: 5 }
+          target_lt: { min: 2, max: 6, step: 1 }
+        answer: round(throughput * target_lt, 0)
+        tolerance: 0
+        unit: 'pedidos'
+        explanation: 'WIP = Throughput × Lead Time. Superar ese límite WIP con el mismo throughput hace matemáticamente imposible sostener el SLA promedio.'
+      - id: littles-law-throughput
+        kind: numeric
+        prompt: 'Un taller de mantenimiento industrial sostiene un límite WIP estable promedio de **{wip} órdenes** y completa cada orden con un lead time medio de **{lead_time} días**. ¿Cuál es su throughput promedio en órdenes por día? (2 decimales)'
+        vars:
+          wip: { min: 18, max: 90, step: 6 }
+          lead_time: { min: 3, max: 15, step: 3 }
+        answer: round(wip / lead_time, 2)
+        tolerance: 0.02
+        unit: 'órdenes/día'
+        explanation: 'Throughput = WIP ÷ Lead Time en condiciones de flujo estacionario con unidades coherentes.'
+      - id: wip-limit-breach
+        kind: single
+        prompt: 'En el tablero Kanban de despacho hospitalario, la columna «Validación farmacéutica» tiene límite WIP = 4 y ya está llena, mientras el equipo de «Recepción» acaba de liberar espacio. ¿Qué exige un sistema pull bien operado?'
+        options:
+          - { text: 'No empujar nuevas órdenes a Validación; apoyar al equipo aguas abajo para desbloquear o terminar casos abiertos (swarming) sin subir el WIP.', correct: true }
+          - { text: 'Subir temporalmente el límite WIP de Validación a 10 para que Recepción no se quede sin empujar trabajo.' }
+          - { text: 'Crear una columna oculta «Listo para validar» sin límite WIP y acumular ahí las órdenes.' }
+          - { text: 'Pedir a Recepción que trabaje más rápido para mejorar su métrica individual de productividad.' }
+        explanation: En un sistema pull, el límite WIP frena la entrada cuando aguas abajo está lleno; crear colas ocultas o subir el tope destruye la señal de congestión y alarga el lead time.
+      - id: toc-five-steps-order
+        kind: order
+        prompt: Ordena los cinco pasos de enfoque de la Teoría de Restricciones (Eliyahu Goldratt) para gestionar un cuello de botella operativo.
+        steps:
+          - Identificar el cuello de botella real observando dónde se forma la cola persistente del sistema.
+          - Explotar la restricción eliminando tiempos muertos, defectos de entrada y tareas ajenas al cuello de botella.
+          - Subordinar todas las demás etapas al ritmo del cuello de botella mediante límites WIP aguas arriba.
+          - Elevar la capacidad del cuello de botella con inversión solo después de agotarlo al máximo.
+          - Repetir el ciclo desde el inicio para evitar la inercia cuando la restricción cambia de etapa.
+        explanation: Invertir dinero (elevar) antes de explotar y subordinar malgasta capital y a menudo traslada el cuello de botella sin resolver la variabilidad del flujo.
+      - id: littles-law-assumptions
+        kind: multiple
+        prompt: '¿Qué condiciones deben cumplirse para aplicar con rigor la Ley de Little (WIP = Throughput × Lead Time) al pronosticar flujo operativo?'
+        options:
+          - { text: 'La tasa promedio de llegada y la tasa promedio de salida deben ser aproximadamente iguales en el periodo analizado (estado estacionario).', correct: true }
+          - { text: 'WIP, Throughput y Lead Time deben expresarse en unidades coherentes (por ejemplo, pedidos, pedidos/día y días).', correct: true }
+          - { text: 'Los elementos que entran al sistema deben contabilizarse consistentemente hasta salir sin abandonarse silenciosamente a mitad del flujo.', correct: true }
+          - { text: 'Cada pedido individual debe tener exactamente el mismo tiempo de ciclo sin ninguna variabilidad.' }
+        explanation: La Ley de Little funciona para cualquier distribución estadística de tiempos (no exige tiempos idénticos), pero sí requiere estacionariedad, conservación de ítems y unidades coherentes.
+      - id: non-bottleneck-optimization-tf
+        kind: truefalse
+        prompt: 'Comprar una máquina el doble de rápida para una estación aguas arriba que NO es el cuello de botella aumenta proporcionalmente el throughput total de la planta.'
+        answer: false
+        explanation: Acelerar una etapa que no es restricción solo acumula inventario intermedio frente al cuello de botella real, disparando el WIP y el lead time sin mejorar la salida final.
+  en:
+    title: Kanban flow control, Little's Law, and bottlenecks
+    intro: Apply Little's Law with dynamic numbers on every attempt and resolve WIP-limit and Theory of Constraints scenarios.
+    itemsPerAttempt: 6
+    items:
+      - id: littles-law-leadtime
+        kind: numeric
+        prompt: 'A clinical lab operates in steady state with an average WIP of **{wip} samples** in process and a stable throughput of **{throughput} samples per day**. Using Little''s Law, what is the average lead time in days? (1 decimal)'
+        vars:
+          wip: { min: 24, max: 120, step: 12 }
+          throughput: { min: 4, max: 16, step: 2 }
+        answer: round(wip / throughput, 1)
+        tolerance: 0.1
+        unit: 'days'
+        explanation: 'Rearranging Little''s Law gives Lead Time = WIP ÷ Throughput. Cutting WIP in half at constant throughput cuts average lead time exactly in half.'
+      - id: littles-law-wip-cap
+        kind: numeric
+        prompt: 'A fulfillment cell maintains a steady throughput of **{throughput} orders per week**. To hit a customer SLA, average lead time must stay at or below **{target_lt} weeks**. What is the maximum average WIP (in orders) allowed by Little''s Law? (integer)'
+        vars:
+          throughput: { min: 15, max: 60, step: 5 }
+          target_lt: { min: 2, max: 6, step: 1 }
+        answer: round(throughput * target_lt, 0)
+        tolerance: 0
+        unit: 'orders'
+        explanation: 'WIP = Throughput × Lead Time. Exceeding that WIP cap without raising throughput makes it mathematically impossible to sustain the target average SLA.'
+      - id: littles-law-throughput
+        kind: numeric
+        prompt: 'An industrial maintenance shop holds a steady average WIP of **{wip} work orders** and finishes each order in an average lead time of **{lead_time} days**. What is its steady-state throughput in orders per day? (2 decimals)'
+        vars:
+          wip: { min: 18, max: 90, step: 6 }
+          lead_time: { min: 3, max: 15, step: 3 }
+        answer: round(wip / lead_time, 2)
+        tolerance: 0.02
+        unit: 'orders/day'
+        explanation: 'Throughput = WIP ÷ Lead Time under steady-state flow using consistent time and work-item units.'
+      - id: wip-limit-breach
+        kind: single
+        prompt: 'On a hospital dispensing Kanban board, the "Pharmacy Verification" column has a WIP limit of 4 and is currently full, while the upstream "Intake" team just freed up. What does a disciplined pull system require?'
+        options:
+          - { text: 'Do not push new orders into Verification; help unblock or finish open items downstream (swarming) without raising the WIP limit.', correct: true }
+          - { text: 'Temporarily raise Verification''s WIP limit to 10 so Intake stays busy pushing tickets.' }
+          - { text: 'Add an uncapped "Ready for Verification" buffer column to park incoming orders.' }
+          - { text: 'Push Intake staff to process even faster to protect their local utilization metric.' }
+        explanation: In a pull system, a full WIP cap freezes upstream pushing; creating hidden queues or lifting the limit masks congestion and inflates lead time.
+      - id: toc-five-steps-order
+        kind: order
+        prompt: Arrange Eliyahu Goldratt's Five Focusing Steps of the Theory of Constraints in exact operational sequence.
+        steps:
+          - Identify the system's true bottleneck by locating where persistent queues accumulate.
+          - Exploit the constraint by eliminating idle time, defective inputs, and non-essential tasks at the bottleneck.
+          - Subordinate all non-bottleneck stages to the bottleneck's pace via upstream WIP limits.
+          - Elevate bottleneck capacity through targeted investment only after full exploitation.
+          - Repeat the cycle from step one to prevent inertia whenever the constraint shifts.
+        explanation: Spending capital (elevate) before exploiting and subordinating wastes investment and often shifts the bottleneck without stabilizing end-to-end flow.
+      - id: littles-law-assumptions
+        kind: multiple
+        prompt: 'Which conditions must hold to apply Little''s Law (WIP = Throughput × Lead Time) reliably when forecasting operational flow?'
+        options:
+          - { text: 'Average arrival rate and average departure rate must roughly match over the observation window (stationarity).', correct: true }
+          - { text: 'WIP, Throughput, and Lead Time must use consistent units (such as orders, orders/day, and days).', correct: true }
+          - { text: 'Items entering the system must be tracked consistently until exit without silently abandoning unfinished work.', correct: true }
+          - { text: 'Every individual work item must finish in an identical deterministic cycle time with zero variance.' }
+        explanation: Little's Law is distribution-free for averages (identical cycle times are not required), but it depends on stationarity, item conservation, and consistent units.
+      - id: non-bottleneck-optimization-tf
+        kind: truefalse
+        prompt: 'Purchasing a machine twice as fast for an upstream stage that is NOT the bottleneck increases total plant throughput proportionally.'
+        answer: false
+        explanation: Speeding up a non-bottleneck only builds up work-in-process inventory in front of the real constraint, inflating WIP and lead time without raising final output.

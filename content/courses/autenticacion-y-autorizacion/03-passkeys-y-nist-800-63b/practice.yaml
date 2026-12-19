@@ -1,0 +1,194 @@
+type: SIMULATION
+content:
+  es:
+    title: Modernización de identidad en FinLedger (NIST SP 800-63B-4)
+    intro: Eres arquitecto de seguridad en FinLedger, una plataforma financiera que sufrió robos de cuentas por credential stuffing y un proxy AiTM de phishing. Debes modernizar la autenticación sin bloquear la operación.
+    competencies:
+      - { id: seguridad, label: Resistencia a ataques }
+      - { id: cumplimiento, label: Alineación NIST 800-63B-4 }
+      - { id: adopcion, label: Usabilidad y adopción }
+    start: politica_password
+    nodes:
+      politica_password:
+        text: 'Hoy la política exige 8 caracteres, mayúscula, símbolo, cambio obligatorio cada 90 días y bloquea el pegado. ¿Cómo la actualizas para usuarios que aún migran a MFA?'
+        choices:
+          - text: 'Aplicar NIST SP 800-63B-4: mínimo 15 caracteres sin MFA (8 con MFA), aceptar 64+ caracteres y pegado, bloquear contraseñas filtradas y eliminar composición y rotación forzada.'
+            next: factor_mfa
+            effects: { seguridad: 2, cumplimiento: 2, adopcion: 2 }
+            feedback: Alineación exacta con NIST SP 800-63B-4 (julio 2025). Reduces fatiga de contraseñas y cortas de raíz el credential stuffing.
+          - text: Endurecer a 12 caracteres con 2 símbolos y rotar cada 60 días para aparentar mayor rigor en auditoría.
+            next: factor_mfa
+            effects: { seguridad: -2, cumplimiento: -2, adopcion: -2 }
+            feedback: Contradice directamente NIST SP 800-63B-4 y empuja a patrones predecibles como `FinLedger2026!!`.
+          - text: Eliminar rotación y composición, pero mantener 8 caracteres sin MFA y omitir la verificación contra listas filtradas para ahorrar latencia.
+            next: factor_mfa
+            effects: { seguridad: -1, cumplimiento: -1, adopcion: 1 }
+            feedback: Sin mínimo de 15 caracteres en factor único ni bloqueo de brechas, las cuentas siguen expuestas a relleno de credenciales.
+      factor_mfa:
+        text: 'Un proxy AiTM acaba de interceptar contraseñas y códigos OTP de dos operadores de tesorería. ¿Qué factor principal despliegas?'
+        choices:
+          - text: Desplegar Passkeys (WebAuthn/FIDO2) resistentes a phishing para todos y llaves hardware FIDO2 (AAL3) obligatorias para tesorería y administración.
+            next: ceremonia_webauthn
+            effects: { seguridad: 3, cumplimiento: 2, adopcion: 2 }
+            feedback: Las credenciales ligadas criptográficamente al origen anulan los proxies AiTM y cumplen AAL2/AAL3 resistente a phishing.
+          - text: Migrar de SMS a aplicaciones TOTP de 6 dígitos para todos y posponer Passkeys al año próximo.
+            next: recuperacion_legacy
+            effects: { seguridad: 1, cumplimiento: 0, adopcion: 0 }
+            feedback: TOTP mejora frente a SIM swapping, pero un proxy AiTM sigue capturando y reenviando códigos de 6 dígitos en tiempo real.
+          - text: Mantener SMS OTP añadiendo alertas por correo cuando cambie el país de la IP.
+            next: recuperacion_legacy
+            effects: { seguridad: -2, cumplimiento: -2, adopcion: 0 }
+            feedback: El atacante ya completó la transferencia antes de que el usuario lea la alerta; SMS sigue expuesto a phishing y secuestro de línea.
+      ceremonia_webauthn:
+        text: 'En la revisión de `/webauthn/login/verify`, un desarrollador pregunta qué debe validar el servidor al recibir la aserción de la Passkey.'
+        choices:
+          - text: Validar un `challenge` aleatorio de un solo uso generado en servidor, coincidencia exacta de `origin` y `rpIdHash`, firma con la clave pública almacenada y bandera `UV` verificada.
+            next: recuperacion_passkey
+            effects: { seguridad: 2, cumplimiento: 2, adopcion: 1 }
+            feedback: Validación criptográfica completa en servidor; ningún dominio falsificado ni aserción repetida supera la ceremonia.
+          - text: Verificar el `challenge` en JavaScript del navegador y aceptar cualquier subdominio `*.finledger.com` para evitar soporte técnico.
+            next: final_vulnerable
+            effects: { seguridad: -3, cumplimiento: -3, adopcion: 0 }
+            feedback: Validar en cliente o relajar `origin` destruye las garantías de WebAuthn y abre la puerta a ataques de repetición y suplantación.
+      recuperacion_passkey:
+        text: 'Soporte pregunta cómo recuperará acceso un cliente que pierda su teléfono sin abrir un atajo para atacantes.'
+        choices:
+          - text: Incentivar el registro de 2+ Passkeys (sincronizada + llave de respaldo) y emitir códigos de recuperación de un solo uso de alta entropía hasheados, retirando preguntas de seguridad y SMS.
+            next: final_modernizado
+            effects: { seguridad: 2, cumplimiento: 2, adopcion: 2 }
+            feedback: Cierras el ataque de degradación (*downgrade*) manteniendo una recuperación autónoma y auditable.
+          - text: Conservar SMS OTP y tres preguntas secretas («nombre de tu primera mascota») como recuperación rápida para reducir tickets.
+            next: final_downgrade
+            effects: { seguridad: -2, cumplimiento: -2, adopcion: 1 }
+            feedback: Los atacantes ignoran la Passkey y toman la cuenta por el flujo de recuperación débil; además NIST SP 800-63B-4 prohíbe preguntas de conocimiento.
+      recuperacion_legacy:
+        text: 'Al trimestre siguiente un cliente bancario audita FinLedger y exige resistencia a phishing (AAL2/AAL3) por contrato. ¿Cuál es tu siguiente movimiento?'
+        choices:
+          - text: Habilitar Passkeys WebAuthn en paralelo con inscripción guiada, exigirlas en operaciones críticas de tesorería y retirar preguntas secretas.
+            next: final_transicion
+            effects: { seguridad: 1, cumplimiento: 1, adopcion: 1 }
+            feedback: Corriges el rumbo con una transición ordenada hacia factores resistentes a phishing, aunque arrastraste exposición temporal.
+          - text: Bloquear el pegado en el formulario de login y añadir un CAPTCHA más difícil para frenar bots.
+            next: final_vulnerable
+            effects: { seguridad: -2, cumplimiento: -3, adopcion: -2 }
+            feedback: Bloquear el pegado sabotea los gestores de contraseñas, incumple NIST SP 800-63B-4 y no detiene el phishing AiTM.
+      final_modernizado:
+        text: Fin de la modernización.
+        ending:
+          title: Autenticación moderna y resistente a phishing
+          text: Política alineada con NIST SP 800-63B-4, Passkeys validadas con rigor en servidor, llaves hardware AAL3 para tesorería y recuperación sin degradación.
+          score: 1
+      final_transicion:
+        text: Fin de la modernización.
+        ending:
+          title: Transición encaminada con exposición previa
+          text: Lograste activar Passkeys y encauzar el cumplimiento, pero depender inicialmente de OTP dejó expuesta a tesorería frente a proxies AiTM.
+          score: 0.7
+      final_downgrade:
+        text: Fin de la modernización.
+        ending:
+          title: Passkeys neutralizadas por recuperación débil
+          text: La ceremonia WebAuthn era sólida, pero conservar SMS y preguntas de seguridad permitió ataques de degradación y violó NIST SP 800-63B-4.
+          score: 0.45
+      final_vulnerable:
+        text: Fin de la modernización.
+        ending:
+          title: Brecha abierta por controles rotos u obsoletos
+          text: Relajar la verificación WebAuthn en servidor o insistir en controles prohibidos por NIST dejó a FinLedger vulnerable a suplantación y robo de cuentas.
+          score: 0.15
+  en:
+    title: Identity modernization at FinLedger (NIST SP 800-63B-4)
+    intro: You are the security architect at FinLedger, a financial platform hit by credential stuffing and an AiTM phishing proxy. Modernize authentication without stalling operations.
+    competencies:
+      - { id: seguridad, label: Attack resistance }
+      - { id: cumplimiento, label: NIST 800-63B-4 alignment }
+      - { id: adopcion, label: Usability and adoption }
+    start: politica_password
+    nodes:
+      politica_password:
+        text: 'Today the policy enforces 8 characters, an uppercase letter, a symbol, 90-day forced rotation, and blocks pasting. How do you update it for users still migrating to MFA?'
+        choices:
+          - text: 'Adopt NIST SP 800-63B-4: 15-character minimum without MFA (8 with MFA), allow 64+ characters and pasting, block breached passwords, and drop composition and forced rotation.'
+            next: factor_mfa
+            effects: { seguridad: 2, cumplimiento: 2, adopcion: 2 }
+            feedback: Full alignment with NIST SP 800-63B-4 (July 2025). You cut password fatigue and stop credential stuffing at the door.
+          - text: Tighten rules to 12 characters with 2 symbols and 60-day rotation to look strict during audits.
+            next: factor_mfa
+            effects: { seguridad: -2, cumplimiento: -2, adopcion: -2 }
+            feedback: Directly contradicts NIST SP 800-63B-4 and drives predictable patterns like `FinLedger2026!!`.
+          - text: Drop rotation and composition, but keep an 8-character minimum without MFA and skip breached-password checks to save latency.
+            next: factor_mfa
+            effects: { seguridad: -1, cumplimiento: -1, adopcion: 1 }
+            feedback: Without a 15-character single-factor minimum or breach screening, accounts remain exposed to credential stuffing.
+      factor_mfa:
+        text: 'An AiTM reverse proxy just captured passwords and OTP codes from two treasury operators. Which primary factor do you roll out?'
+        choices:
+          - text: Roll out phishing-resistant WebAuthn/FIDO2 Passkeys for all users and require hardware FIDO2 keys (AAL3) for treasury and admin accounts.
+            next: ceremonia_webauthn
+            effects: { seguridad: 3, cumplimiento: 2, adopcion: 2 }
+            feedback: Origin-bound cryptographic credentials defeat AiTM proxies outright and satisfy phishing-resistant AAL2/AAL3 requirements.
+          - text: Move everyone from SMS to 6-digit TOTP authenticator apps and defer Passkeys until next year.
+            next: recuperacion_legacy
+            effects: { seguridad: 1, cumplimiento: 0, adopcion: 0 }
+            feedback: TOTP reduces SIM swapping risk, but an AiTM proxy still relays 6-digit codes in real time.
+          - text: Keep SMS OTP and add email alerts whenever the login IP country changes.
+            next: recuperacion_legacy
+            effects: { seguridad: -2, cumplimiento: -2, adopcion: 0 }
+            feedback: The attacker completes the wire transfer before the email is read; SMS stays vulnerable to phishing and telecom hijacking.
+      ceremonia_webauthn:
+        text: 'During the review of `/webauthn/login/verify`, a developer asks what the server must verify on an incoming Passkey assertion.'
+        choices:
+          - text: Verify a single-use server-generated random `challenge`, exact `origin` and `rpIdHash`, cryptographic signature against the stored public key, and the `UV` flag.
+            next: recuperacion_passkey
+            effects: { seguridad: 2, cumplimiento: 2, adopcion: 1 }
+            feedback: Complete server-side cryptographic validation; neither forged domains nor replayed assertions can pass the ceremony.
+          - text: Validate the `challenge` in browser JavaScript and accept any `*.finledger.com` subdomain to avoid support tickets.
+            next: final_vulnerable
+            effects: { seguridad: -3, cumplimiento: -3, adopcion: 0 }
+            feedback: Client-side validation and loose origin checks void WebAuthn guarantees and invite replay and impersonation attacks.
+      recuperacion_passkey:
+        text: 'Support asks how a customer who loses their phone will regain access without creating a shortcut for attackers.'
+        choices:
+          - text: Encourage registering 2+ Passkeys (synced plus backup key) and issue high-entropy single-use hashed recovery codes while retiring security questions and SMS fallback.
+            next: final_modernizado
+            effects: { seguridad: 2, cumplimiento: 2, adopcion: 2 }
+            feedback: You close downgrade attacks while keeping recovery self-service and auditable.
+          - text: Keep SMS OTP and three security questions ("first pet''s name") as instant fallback to keep support volume low.
+            next: final_downgrade
+            effects: { seguridad: -2, cumplimiento: -2, adopcion: 1 }
+            feedback: Attackers ignore the Passkey and hijack accounts via the weak fallback, and NIST SP 800-63B-4 prohibits knowledge-based questions.
+      recuperacion_legacy:
+        text: 'Next quarter a major bank client audits FinLedger and contractually requires phishing-resistant authentication (AAL2/AAL3). What is your next move?'
+        choices:
+          - text: Enable WebAuthn Passkeys in parallel with guided enrollment, require them for high-risk treasury actions, and retire security questions.
+            next: final_transicion
+            effects: { seguridad: 1, cumplimiento: 1, adopcion: 1 }
+            feedback: You steer the platform onto phishing-resistant factors cleanly, though the earlier delay left an exposure window.
+          - text: Block pasting in the login form and add a harder CAPTCHA to slow down bots.
+            next: final_vulnerable
+            effects: { seguridad: -2, cumplimiento: -3, adopcion: -2 }
+            feedback: Blocking paste breaks password managers, violates NIST SP 800-63B-4, and does nothing against AiTM phishing.
+      final_modernizado:
+        text: End of the modernization.
+        ending:
+          title: Modern, phishing-resistant authentication
+          text: Policy aligned with NIST SP 800-63B-4, strict server-side WebAuthn validation, hardware AAL3 keys for treasury, and downgrade-proof recovery.
+          score: 1
+      final_transicion:
+        text: End of the modernization.
+        ending:
+          title: Transition on track after an exposure window
+          text: You activated Passkeys and met compliance, though relying on OTP first left treasury vulnerable to AiTM proxies in the meantime.
+          score: 0.7
+      final_downgrade:
+        text: End of the modernization.
+        ending:
+          title: Passkeys undermined by weak recovery
+          text: The WebAuthn ceremony was solid, yet keeping SMS and security questions enabled downgrade attacks and broke NIST SP 800-63B-4.
+          score: 0.45
+      final_vulnerable:
+        text: End of the modernization.
+        ending:
+          title: Open breach from broken or legacy controls
+          text: Weakening server-side WebAuthn verification or clinging to controls prohibited by NIST left FinLedger open to account takeover.
+          score: 0.15

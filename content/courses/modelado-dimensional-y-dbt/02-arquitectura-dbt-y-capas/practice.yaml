@@ -1,0 +1,126 @@
+type: QUIZ
+settings:
+  minTimeSec: 35
+content:
+  es:
+    title: Diseña las capas de tu proyecto dbt v2/Fusion
+    intro: Tu equipo de ingeniería de datos migra las transformaciones SQL de retail a dbt Core v2.0 con motor Fusion. Toma las decisiones de arquitectura correctas.
+    itemsPerAttempt: 6
+    items:
+      - id: staging-role
+        kind: single
+        prompt: 'Necesitas renombrar columnas del ERP, convertir importes de centavos a moneda y normalizar zonas horarias para la tabla cruda `raw.orders`, sin cruzar todavía con otras tablas. ¿En qué capa y con qué prefijo va este modelo?'
+        options:
+          - { text: 'Staging (`stg_erp__orders`)', correct: true }
+          - { text: 'Intermediate (`int_erp__orders`)' }
+          - { text: 'Marts (`fct_orders`)' }
+          - { text: 'Directamente en el dashboard de BI' }
+        explanation: Staging mantiene una relación 1:1 con cada tabla cruda para limpieza, renombrado y casteo de tipos, sin joins de negocio.
+      - id: ref-benefits
+        kind: single
+        prompt: '¿Por qué un modelo en `marts` debe referenciar un modelo upstream con `{{ ref(...) }}` en lugar de escribir `FROM prod_analytics.stg_erp__orders`?'
+        options:
+          - { text: 'Porque construye el DAG de ejecución y resuelve el esquema dinámicamente según el entorno (dev, ci, prod)', correct: true }
+          - { text: 'Porque `ref()` ejecuta la consulta en Python en lugar de enviarla al warehouse' }
+          - { text: 'Porque `ref()` habilita automáticamente la materialización incremental' }
+          - { text: 'Porque SQL estándar prohíbe escribir nombres de esquemas en la cláusula FROM' }
+        explanation: '`ref()` declara dependencias en el DAG para ejecutar modelos en orden y aísla cada entorno (desarrollo, CI y producción).'
+      - id: dag-order
+        kind: order
+        prompt: 'Ordena el flujo de datos de izquierda a derecha en un proyecto dbt bien estructurado, desde la tabla ingerida hasta el consumo en BI.'
+        steps:
+          - 'Tabla cruda ingerida en el warehouse (`raw.orders`)'
+          - 'Modelo staging (`stg_erp__orders`) leyendo con `source()`'
+          - 'Modelo intermediate (`int_orders_with_payments`) combinando con `ref()`'
+          - 'Modelo mart (`fct_orders`) listo para BI consumiendo con `ref()`'
+        explanation: Las capas fluyen siempre de raw → staging (`source()`) → intermediate (`ref()`) → marts (`ref()`), sin saltar capas.
+      - id: fusion-static
+        kind: truefalse
+        prompt: 'En dbt Core v2.0, el motor Fusion en Rust incorpora análisis estático de SQL sensible al dialecto capaz de detectar columnas inexistentes y tipos incompatibles antes de ejecutar la consulta en el warehouse.'
+        answer: true
+        explanation: Fusion parsea y valida el SQL compilado localmente en milisegundos, evitando gastar cómputo en la nube por errores de esquema o tipos.
+      - id: materializations
+        kind: multiple
+        prompt: '¿Qué criterios son correctos al elegir la materialización de un modelo dbt?'
+        options:
+          - { text: 'Usar `view` en `staging` para evitar duplicar almacenamiento en limpiezas ligeras 1:1', correct: true }
+          - { text: 'Usar `incremental` en tablas de hechos de cientos de millones de filas que solo crecen por fecha', correct: true }
+          - { text: 'Usar `ephemeral` en `marts` para que los analistas puedan consultar la tabla desde BI' }
+          - { text: 'Usar `table` porque nunca necesita reconstruirse cuando cambian los datos upstream' }
+        explanation: '`view` encaja en staging ligero e `incremental` en hechos masivos; `ephemeral` no crea objeto consultable en BI y `table` se reconstruye en cada ejecución.'
+      - id: source-macro
+        kind: fill
+        prompt: 'Para declarar la dependencia hacia una tabla cruda definida en YAML y habilitar chequeos de frescura, un modelo staging usa la macro ________().'
+        accept: [source, source()]
+        caseSensitive: false
+        explanation: 'La macro `source()` desacopla la ubicación física de los datos crudos y permite ejecutar `dbt source freshness`.'
+      - id: dry-refactor
+        kind: single
+        prompt: 'Tres modelos de `marts` consultan `source(''erp'', ''orders'')` directamente y repiten la misma lógica `CASE` para traducir códigos de estado. ¿Cuál es la refactorización correcta?'
+        options:
+          - { text: 'Centralizar la limpieza y el mapeo una sola vez en `stg_erp__orders` y referenciarlo con `ref()` desde los tres marts', correct: true }
+          - { text: 'Copiar la lógica en un cuarto mart y programar un cron adicional' }
+          - { text: 'Reemplazar `source()` por nombres físicos de esquema para acelerar la lectura' }
+          - { text: 'Mover los tres marts a materialización `ephemeral`' }
+        explanation: Una única fuente de verdad en staging evita divergencias de reglas de negocio entre marts y mantiene limpio el linaje del DAG.
+  en:
+    title: Design your dbt v2/Fusion project layers
+    intro: Your data engineering team is migrating retail SQL transformations to dbt Core v2.0 with the Fusion engine. Make the right architecture choices.
+    itemsPerAttempt: 6
+    items:
+      - id: staging-role
+        kind: single
+        prompt: 'You need to rename ERP columns, convert amounts from cents to currency, and standardize timezones for raw table `raw.orders`, without joining other tables yet. Which layer and prefix fit this model?'
+        options:
+          - { text: 'Staging (`stg_erp__orders`)', correct: true }
+          - { text: 'Intermediate (`int_erp__orders`)' }
+          - { text: 'Marts (`fct_orders`)' }
+          - { text: 'Directly inside the BI dashboard' }
+        explanation: Staging preserves a 1:1 relationship with each raw table for renaming, casting, and light cleanup without business joins.
+      - id: ref-benefits
+        kind: single
+        prompt: 'Why should a `marts` model reference an upstream model with `{{ ref(...) }}` instead of hardcoding `FROM prod_analytics.stg_erp__orders`?'
+        options:
+          - { text: 'It builds the execution DAG and resolves target schemas dynamically across environments (dev, ci, prod)', correct: true }
+          - { text: 'Because `ref()` runs the query in Python instead of sending it to the warehouse' }
+          - { text: 'Because `ref()` automatically turns the model into an incremental table' }
+          - { text: 'Because standard SQL forbids schema-qualified table names in FROM clauses' }
+        explanation: '`ref()` registers dependencies in the DAG for topological execution and keeps dev, CI, and production schemas isolated.'
+      - id: dag-order
+        kind: order
+        prompt: 'Order the data flow from left to right in a well-structured dbt project, from raw ingestion to BI consumption.'
+        steps:
+          - 'Raw ingested table in the warehouse (`raw.orders`)'
+          - 'Staging model (`stg_erp__orders`) reading via `source()`'
+          - 'Intermediate model (`int_orders_with_payments`) joining via `ref()`'
+          - 'Mart model (`fct_orders`) ready for BI reading via `ref()`'
+        explanation: Clean dbt projects flow strictly from raw → staging (`source()`) → intermediate (`ref()`) → marts (`ref()`), without skipping layers.
+      - id: fusion-static
+        kind: truefalse
+        prompt: 'In dbt Core v2.0, the Rust-based Fusion engine provides dialect-aware static SQL analysis that catches missing columns and type mismatches before running queries on the warehouse.'
+        answer: true
+        explanation: Fusion parses and type-checks compiled SQL locally in milliseconds, avoiding wasted cloud compute on schema and type bugs.
+      - id: materializations
+        kind: multiple
+        prompt: 'Which guidelines are correct when choosing a dbt materialization?'
+        options:
+          - { text: 'Use `view` in `staging` to avoid duplicating storage for lightweight 1:1 cleanup', correct: true }
+          - { text: 'Use `incremental` on hundred-million-row fact tables that grow by event date', correct: true }
+          - { text: 'Use `ephemeral` in `marts` so BI analysts can query the table directly' }
+          - { text: 'Use `table` because it never needs to be rebuilt when upstream data changes' }
+        explanation: '`view` fits lightweight staging and `incremental` fits massive fact tables; `ephemeral` creates no queryable BI object and `table` rebuilds on every run.'
+      - id: source-macro
+        kind: fill
+        prompt: 'To declare a dependency on a raw table defined in YAML and enable freshness checks, a staging model calls the ________() macro.'
+        accept: [source, source()]
+        caseSensitive: false
+        explanation: 'The `source()` macro decouples physical raw locations and powers `dbt source freshness` checks.'
+      - id: dry-refactor
+        kind: single
+        prompt: 'Three `marts` models query `source(''erp'', ''orders'')` directly and duplicate the same `CASE` logic to map status codes. What is the right refactor?'
+        options:
+          - { text: 'Centralize cleanup and status mapping once in `stg_erp__orders` and reference it via `ref()` from all three marts', correct: true }
+          - { text: 'Copy the mapping into a fourth mart and schedule an extra cron job' }
+          - { text: 'Replace `source()` with hardcoded schema names to speed up reads' }
+          - { text: 'Switch all three marts to the `ephemeral` materialization' }
+        explanation: A single source of truth in staging prevents diverging business definitions across marts and keeps DAG lineage clean.

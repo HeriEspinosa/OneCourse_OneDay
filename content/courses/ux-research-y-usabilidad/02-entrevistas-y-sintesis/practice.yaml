@@ -1,0 +1,216 @@
+type: SIMULATION
+content:
+  es:
+    title: Entrevista exploratoria y síntesis en NovaOps
+    intro: Eres investigador UX en NovaOps (SaaS B2B de operaciones). Tu product manager quiere construir un panel con IA para aprobar proveedores. Tienes una entrevista de 45 minutos con Elena, responsable de operaciones de una empresa de 60 personas, y luego presentarás la síntesis al equipo.
+    competencies:
+      - { id: neutralidad, label: Moderación sin sesgos }
+      - { id: evidencia, label: Evidencia de hechos pasados }
+      - { id: sintesis, label: Síntesis accionable }
+    start: apertura
+    nodes:
+      apertura:
+        text: 'Tras el encuadre inicial y el consentimiento de grabación, entras en el tema central con Elena. ¿Cómo abres la conversación?'
+        choices:
+          - text: '«Cuéntame la última vez que tuviste que aprobar un nuevo proveedor o factura. ¿Cómo empezó y qué hiciste paso a paso?»'
+            next: profundizar
+            effects: { neutralidad: 2, evidencia: 2 }
+            feedback: Anclaste la entrevista en un incidente reciente concreto en lugar de opiniones abstractas.
+          - text: '«Si lanzáramos un panel con alertas de IA para aprobar proveedores, ¿lo usarías cada semana?»'
+            next: recuperar_sesgo
+            effects: { neutralidad: -2, evidencia: -2 }
+            feedback: Introdujiste una solución hipotética y una pregunta inductiva que invita a responder «sí» por cortesía.
+          - text: '«En general, ¿qué es lo que menos te gusta de los programas de gestión de proveedores?»'
+            next: recuperar_sesgo
+            effects: { neutralidad: 0, evidencia: -1 }
+            feedback: Una pregunta demasiado genérica suele producir opiniones vagas en lugar de hechos verificables.
+      recuperar_sesgo:
+        text: 'Elena responde con amabilidad: «Sí, suena muy práctico, aunque en general nos organizamos bastante bien». Tienes una respuesta de cortesía sin hechos concretos. ¿Cómo reconduces?'
+        choices:
+          - text: 'Apartar la propuesta y preguntar por un caso real de la semana pasada, pidiéndole si puede mostrar el correo o archivo que utilizó.'
+            next: profundizar
+            effects: { neutralidad: 1, evidencia: 2 }
+            feedback: Recuperaste el control llevando la sesión a un episodio concreto y a artefactos reales.
+          - text: 'Preguntarle cuánto pagaría por asiento por ese panel con IA y qué gráficas pondría arriba.'
+            next: final_sesgado
+            effects: { neutralidad: -2, evidencia: -2 }
+            feedback: Insistir en precios y funciones hipotéticas acumula ruido sin validar que exista un problema real.
+      profundizar:
+        text: 'Elena comparte su pantalla y muestra una hoja de cálculo con 40 filas marcadas en amarillo. Dice: «Nuestro proceso actual es demasiado lento», y guarda silencio. ¿Qué haces?'
+        choices:
+          - text: 'Sostener 4 segundos de silencio y preguntar en neutro: «¿Qué ocurrió en esa fila amarilla desde que llegó la solicitud hasta que se aprobó?»'
+            next: peticion_funcion
+            effects: { neutralidad: 2, evidencia: 2 }
+            feedback: El silencio y la repregunta neutral desempaquetan el adjetivo «lento» con hechos observables.
+          - text: 'Sugerir: «¿Es lento porque finanzas tarda en responder correos o porque no tienen aplicación móvil?»'
+            next: peticion_funcion
+            effects: { neutralidad: -2, evidencia: -1 }
+            feedback: Le diste dos explicaciones prefabricadas que sesgan su recuerdo hacia tus propias hipótesis.
+          - text: 'Explicarle que NovaOps ya tiene recordatorios automáticos para eliminar esas hojas de cálculo.'
+            next: final_sesgado
+            effects: { neutralidad: -3, evidencia: -1 }
+            feedback: Pasaste a modo venta en plena entrevista exploratoria; desde aquí la participante solo validará tu discurso.
+      peticion_funcion:
+        text: 'Elena explica que tres compras se atascaron la semana pasada porque finanzas no sabía si legal ya había revisado el contrato, así que copia estados a mano en Excel. Remata: «Solo necesito un botón para exportar todo a CSV cada mañana». ¿Qué respondes?'
+        choices:
+          - text: '«Cuando exportaras ese CSV por la mañana, ¿qué harías con él paso a paso y a quién se lo enviarías?»'
+            next: sintesis_equipo
+            effects: { neutralidad: 2, evidencia: 2, sintesis: 1 }
+            feedback: Trataste la petición de función como una pista y exploraste el trabajo subyacente.
+          - text: 'Anotar «Botón de exportación a CSV» como requisito prioritario y pasar al siguiente tema del guion.'
+            next: sintesis_superficial
+            effects: { evidencia: -1, sintesis: -2 }
+            feedback: Aceptaste la solución pedida sin entender por qué necesita sacar los datos de la herramienta.
+      sintesis_equipo:
+        text: 'Tras 6 entrevistas, 5 responsables mantienen hojas paralelas porque finanzas y legal no comparten visibilidad del estado de aprobación; además, 2 mencionaron exportar a CSV. Mañana presentas al equipo de producto e ingeniería. ¿Qué entregas?'
+        choices:
+          - text: 'Un hallazgo respaldado por evidencia (5/6 hojas paralelas, causa raíz en el traspaso invisible legal-finanzas, impacto en retrasos y citas), explicando que el CSV es un síntoma.'
+            next: final_ejemplar
+            effects: { sintesis: 3, evidencia: 1 }
+            feedback: Convertiste observaciones repetidas en un hallazgo verificable que orienta decisiones de producto sin dictar soluciones prematuras.
+          - text: 'Un ranking de peticiones de funciones ordenado por menciones («CSV», «alertas de IA», «modo oscuro») para priorizar el sprint.'
+            next: final_lista_deseos
+            effects: { sintesis: -2 }
+            feedback: Contar menciones de botones sin causa raíz ni contexto de uso confunde síntomas con problemas prioritarios.
+      sintesis_superficial:
+        text: 'Al revisar tus 6 grabaciones tienes muchas peticiones sueltas («CSV», «resumen PDF»), pero poca claridad sobre los traspasos entre áreas. El product manager pregunta qué construir en el próximo sprint. ¿Qué haces?'
+        choices:
+          - text: 'Extraer los incidentes concretos que sí aparecieron, transparentar las lagunas de evidencia y agendar 2 sesiones enfocadas en los traspasos antes de diseñar UI.'
+            next: final_parcial
+            effects: { sintesis: 2, evidencia: 1 }
+            feedback: Evitaste fabricar certezas falsas y propusiste cerrar el hueco con evidencia dirigida.
+          - text: 'Recomendar desarrollar la exportación a CSV de inmediato porque dos participantes la pidieron explícitamente.'
+            next: final_lista_deseos
+            effects: { sintesis: -2, evidencia: -1 }
+            feedback: Construir el síntoma sin resolver la falta de visibilidad mantiene el trabajo manual fuera del producto.
+      final_ejemplar:
+        text: Fin de la investigación.
+        ending:
+          title: Entrevista neutral y síntesis basada en evidencia
+          text: Obtuviste hechos concretos, indagaste detrás de la petición de CSV y entregaste un hallazgo accionable que evita construir funciones innecesarias.
+          score: 1
+      final_parcial:
+        text: Fin de la investigación.
+        ending:
+          title: Rumbo corregido con ronda complementaria
+          text: Perdiste profundidad durante la entrevista al no explorar el propósito del CSV, pero tu honestidad al sintetizar evitó comprometer un sprint a ciegas.
+          score: 0.65
+      final_lista_deseos:
+        text: Fin de la investigación.
+        ending:
+          title: Lista de deseos en lugar de hallazgos
+          text: Entregaste peticiones de funciones como si fueran requisitos validados; el equipo construirá un parche sin resolver el cuello de botella entre legal y finanzas.
+          score: 0.35
+      final_sesgado:
+        text: Fin de la investigación.
+        ending:
+          title: Entrevista contaminada por sesgo y venta
+          text: Las preguntas hipotéticas o el tono comercial generaron respuestas de cortesía inutilizables para decidir qué construir.
+          score: 0.15
+  en:
+    title: Exploratory interview and synthesis at NovaOps
+    intro: You are a UX researcher at NovaOps (a B2B operations SaaS). Your product manager wants to build an AI vendor-approval dashboard. You have a 45-minute interview with Elena, ops lead at a 60-person company, followed by a team synthesis readout.
+    competencies:
+      - { id: neutralidad, label: Bias-free moderation }
+      - { id: evidencia, label: Past-behavior evidence }
+      - { id: sintesis, label: Actionable synthesis }
+    start: apertura
+    nodes:
+      apertura:
+        text: 'After framing the session and confirming recording consent, you transition into the core topic with Elena. How do you open?'
+        choices:
+          - text: '"Walk me through the last time you had to approve a new vendor or invoice. How did it start and what did you do step by step?"'
+            next: profundizar
+            effects: { neutralidad: 2, evidencia: 2 }
+            feedback: You anchored the interview in a specific recent incident rather than abstract opinions.
+          - text: '"If we launched an AI dashboard with vendor-approval alerts, would you use it every week?"'
+            next: recuperar_sesgo
+            effects: { neutralidad: -2, evidencia: -2 }
+            feedback: You pitched a hypothetical solution with a leading question that invites a polite "yes".
+          - text: '"In general, what do you dislike most about vendor-management software?"'
+            next: recuperar_sesgo
+            effects: { neutralidad: 0, evidencia: -1 }
+            feedback: Overly broad questions tend to trigger vague generalizations instead of verifiable facts.
+      recuperar_sesgo:
+        text: 'Elena answers politely: "Sure, that sounds handy, though overall we manage fine." You got a courtesy answer with zero concrete detail. How do you recover?'
+        choices:
+          - text: 'Set the idea aside and ask about one specific case from last week, inviting her to show the email thread or file she actually used.'
+            next: profundizar
+            effects: { neutralidad: 1, evidencia: 2 }
+            feedback: You recovered the session by steering back to a real past event and concrete artifacts.
+          - text: 'Ask how much she would pay per seat for that AI dashboard and which charts she wants on top.'
+            next: final_sesgado
+            effects: { neutralidad: -2, evidencia: -2 }
+            feedback: Drilling into hypothetical pricing and widgets creates noise without confirming a real problem exists.
+      profundizar:
+        text: 'Elena shares her screen and opens a spreadsheet with 40 rows highlighted in yellow. She says, "Our current process is way too slow," and stops talking. What do you do?'
+        choices:
+          - text: 'Hold 4 seconds of silence, then ask neutrally: "What happened on that yellow row between the request arriving and final approval?"'
+            next: peticion_funcion
+            effects: { neutralidad: 2, evidencia: 2 }
+            feedback: Silence and a neutral probe unpack the vague label "slow" into observable events.
+          - text: 'Suggest: "Is it slow because finance takes too long to reply to emails, or because you lack mobile approvals?"'
+            next: peticion_funcion
+            effects: { neutralidad: -2, evidencia: -1 }
+            feedback: Offering pre-baked explanations steers her memory toward your own assumptions.
+          - text: 'Explain that NovaOps already includes automated reminders so she will not need spreadsheets anymore.'
+            next: final_sesgado
+            effects: { neutralidad: -3, evidencia: -1 }
+            feedback: Switching into sales mode ends discovery on the spot; from here on she will simply agree politely.
+      peticion_funcion:
+        text: 'Elena explains that three purchases stalled last week because finance could not tell if legal had already reviewed the contract, so she copies status updates manually into Excel. She adds: "I just need a button to export everything to CSV every morning." How do you respond?'
+        choices:
+          - text: '"Once you exported that CSV in the morning, what would you do with it step by step and who would you share it with?"'
+            next: sintesis_equipo
+            effects: { neutralidad: 2, evidencia: 2, sintesis: 1 }
+            feedback: You treated the feature request as a clue and uncovered the underlying workflow goal.
+          - text: 'Log "Add CSV export button" as the top requirement and move on to the next topic in your guide.'
+            next: sintesis_superficial
+            effects: { evidencia: -1, sintesis: -2 }
+            feedback: You accepted the requested workaround at face value without learning why she needs to pull data out of the tool.
+      sintesis_equipo:
+        text: 'Across 6 interviews, 5 ops leads maintain shadow spreadsheets because finance and legal lack shared visibility into approval status; 2 also mentioned CSV export. Tomorrow you brief product and engineering. What do you deliver?'
+        choices:
+          - text: 'An evidence-backed insight (5/6 shadow sheets, root cause in invisible legal-to-finance handoffs, delay impact, and real artifacts), framing CSV export as a symptom.'
+            next: final_ejemplar
+            effects: { sintesis: 3, evidencia: 1 }
+            feedback: You turned recurring behavioral evidence into an actionable insight that guides product decisions without rubber-stamping premature UI.
+          - text: 'A ranked feature wishlist ordered by mention count ("CSV export", "AI alerts", "dark mode") to prioritize next sprint.'
+            next: final_lista_deseos
+            effects: { sintesis: -2 }
+            feedback: Counting button requests without root cause or behavioral context mistakes symptoms for high-impact opportunities.
+      sintesis_superficial:
+        text: 'Reviewing your 6 recordings, you have plenty of feature requests ("CSV export", "PDF summary") but thin evidence on cross-team handoffs. The PM asks what to build next sprint. What do you do?'
+        choices:
+          - text: 'Extract the concrete incidents that did surface, call out the evidence gaps transparently, and run 2 targeted follow-up sessions on handoffs before scoping UI.'
+            next: final_parcial
+            effects: { sintesis: 2, evidencia: 1 }
+            feedback: You refused to manufacture false certainty and proposed filling the gap with targeted evidence.
+          - text: 'Recommend shipping CSV export right away because two participants explicitly asked for it.'
+            next: final_lista_deseos
+            effects: { sintesis: -2, evidencia: -1 }
+            feedback: Shipping the symptom leaves manual cross-team workarounds untouched outside the product.
+      final_ejemplar:
+        text: End of the research study.
+        ending:
+          title: Neutral interviewing and evidence-backed synthesis
+          text: You gathered concrete past facts, probed behind the CSV request, and delivered an actionable insight that prevents building the wrong feature.
+          score: 1
+      final_parcial:
+        text: End of the research study.
+        ending:
+          title: Course corrected with targeted follow-up
+          text: You missed depth during the interview by skipping the goal behind the CSV request, yet honest synthesis stopped the team from committing a sprint blindly.
+          score: 0.65
+      final_lista_deseos:
+        text: End of the research study.
+        ending:
+          title: Feature wishlist instead of insights
+          text: Presenting raw requests as validated requirements leads the team to ship a patch while the legal-to-finance visibility bottleneck remains broken.
+          score: 0.35
+      final_sesgado:
+        text: End of the research study.
+        ending:
+          title: Interview compromised by bias and pitching
+          text: Hypothetical prompts or pitching mid-session produced polite answers that cannot reliably guide product decisions.
+          score: 0.15

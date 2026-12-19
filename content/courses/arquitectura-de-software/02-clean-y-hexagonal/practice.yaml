@@ -1,0 +1,497 @@
+type: CODE
+shared:
+  language: typescript
+  entry: runCheckoutScenario
+  visibleTests:
+    - name: Pedido válido cobra, reserva stock y guarda con fecha del reloj
+      args:
+        - stock: { skuA: 5, skuB: 2 }
+          paymentOk: true
+          declineReason: insufficient_funds
+          nowIso: '2026-10-01T12:00:00Z'
+          command: { orderId: ord-1, customerId: cust-1, sku: skuA, quantity: 2, unitPriceCents: 1500 }
+      expected:
+        result:
+          ok: true
+          order:
+            id: ord-1
+            customerId: cust-1
+            sku: skuA
+            quantity: 2
+            totalCents: 3000
+            txId: tx-1
+            createdAt: '2026-10-01T12:00:00Z'
+        savedOrders:
+          - id: ord-1
+            customerId: cust-1
+            sku: skuA
+            quantity: 2
+            totalCents: 3000
+            txId: tx-1
+            createdAt: '2026-10-01T12:00:00Z'
+        remainingStock: { skuA: 3, skuB: 2 }
+        charges: [{ customerId: cust-1, amountCents: 3000, ok: true }]
+    - name: Sin stock suficiente rechaza antes de cobrar ni guardar
+      args:
+        - stock: { skuA: 1, skuB: 2 }
+          paymentOk: true
+          declineReason: insufficient_funds
+          nowIso: '2026-10-01T12:00:00Z'
+          command: { orderId: ord-2, customerId: cust-1, sku: skuA, quantity: 3, unitPriceCents: 1500 }
+      expected:
+        result: { ok: false, code: OUT_OF_STOCK }
+        savedOrders: []
+        remainingStock: { skuA: 1, skuB: 2 }
+        charges: []
+    - name: Pago rechazado no reserva stock ni guarda el pedido
+      args:
+        - stock: { skuA: 4, skuB: 2 }
+          paymentOk: false
+          declineReason: card_expired
+          nowIso: '2026-10-01T12:00:00Z'
+          command: { orderId: ord-3, customerId: cust-2, sku: skuB, quantity: 2, unitPriceCents: 2000 }
+      expected:
+        result: { ok: false, code: PAYMENT_DECLINED, reason: card_expired }
+        savedOrders: []
+        remainingStock: { skuA: 4, skuB: 2 }
+        charges: [{ customerId: cust-2, amountCents: 4000, ok: false }]
+    - name: Cantidad inválida falla antes de invocar puertos con efectos
+      args:
+        - stock: { skuA: 4, skuB: 2 }
+          paymentOk: true
+          declineReason: card_expired
+          nowIso: '2026-10-01T12:00:00Z'
+          command: { orderId: ord-4, customerId: cust-2, sku: skuA, quantity: 0, unitPriceCents: 2000 }
+      expected:
+        result: { ok: false, code: INVALID_ORDER }
+        savedOrders: []
+        remainingStock: { skuA: 4, skuB: 2 }
+        charges: []
+  hidden:
+    count: 14
+    args:
+      - type: object
+        fields:
+          stock:
+            type: object
+            fields:
+              skuA: { type: int, min: 0, max: 10 }
+              skuB: { type: int, min: 0, max: 10 }
+          paymentOk: { type: bool }
+          declineReason: { type: pick, values: [insufficient_funds, card_expired, fraud_check] }
+          nowIso: { type: pick, values: ['2026-05-10T10:00:00Z', '2026-11-22T18:30:00Z', '2026-12-01T08:15:00Z'] }
+          command:
+            type: object
+            fields:
+              orderId: { type: pick, values: [ord-10, ord-20, ord-30] }
+              customerId: { type: pick, values: [cust-10, cust-20] }
+              sku: { type: pick, values: [skuA, skuB, skuC] }
+              quantity: { type: int, min: -1, max: 8 }
+              unitPriceCents: { type: pick, values: [-500, 0, 1200, 2500, 4990] }
+    edgeCases:
+      - args:
+          - stock: { skuA: 3, skuB: 0 }
+            paymentOk: true
+            declineReason: fraud_check
+            nowIso: '2026-12-15T00:00:00Z'
+            command: { orderId: ord-edge-1, customerId: cust-9, sku: skuA, quantity: 3, unitPriceCents: 1000 }
+      - args:
+          - stock: { skuA: 5, skuB: 5 }
+            paymentOk: true
+            declineReason: fraud_check
+            nowIso: '2026-12-15T00:00:00Z'
+            command: { orderId: ord-edge-2, customerId: cust-9, sku: skuZ, quantity: 1, unitPriceCents: 1000 }
+      - args:
+          - stock: { skuA: 0, skuB: 0 }
+            paymentOk: false
+            declineReason: card_expired
+            nowIso: '2026-12-15T00:00:00Z'
+            command: { orderId: ord-edge-3, customerId: cust-9, sku: skuA, quantity: 0, unitPriceCents: -100 }
+    reference: |
+      interface PlaceOrderCommand {
+        orderId: string;
+        customerId: string;
+        sku: string;
+        quantity: number;
+        unitPriceCents: number;
+      }
+
+      interface OrderRecord {
+        id: string;
+        customerId: string;
+        sku: string;
+        quantity: number;
+        totalCents: number;
+        txId: string;
+        createdAt: string;
+      }
+
+      type PlaceOrderResult =
+        | { ok: true; order: OrderRecord }
+        | { ok: false; code: 'INVALID_ORDER' | 'OUT_OF_STOCK' }
+        | { ok: false; code: 'PAYMENT_DECLINED'; reason: string };
+
+      interface InventoryPort {
+        getStock(sku: string): number;
+        reserve(sku: string, quantity: number): void;
+      }
+
+      interface PaymentPort {
+        charge(
+          customerId: string,
+          amountCents: number,
+        ): { ok: true; txId: string } | { ok: false; reason: string };
+      }
+
+      interface OrderRepositoryPort {
+        save(order: OrderRecord): void;
+      }
+
+      interface ClockPort {
+        nowIso(): string;
+      }
+
+      interface CheckoutPorts {
+        inventory: InventoryPort;
+        payment: PaymentPort;
+        orders: OrderRepositoryPort;
+        clock: ClockPort;
+      }
+
+      interface CheckoutScenario {
+        stock: { skuA: number; skuB: number };
+        paymentOk: boolean;
+        declineReason: string;
+        nowIso: string;
+        command: PlaceOrderCommand;
+      }
+
+      interface CheckoutOutcome {
+        result: PlaceOrderResult;
+        savedOrders: OrderRecord[];
+        remainingStock: Record<string, number>;
+        charges: Array<{ customerId: string; amountCents: number; ok: boolean }>;
+      }
+
+      function placeOrder(command: PlaceOrderCommand, ports: CheckoutPorts): PlaceOrderResult {
+        if (
+          !Number.isInteger(command.quantity) ||
+          command.quantity <= 0 ||
+          !Number.isInteger(command.unitPriceCents) ||
+          command.unitPriceCents <= 0
+        ) {
+          return { ok: false, code: 'INVALID_ORDER' };
+        }
+
+        if (ports.inventory.getStock(command.sku) < command.quantity) {
+          return { ok: false, code: 'OUT_OF_STOCK' };
+        }
+
+        const totalCents = command.quantity * command.unitPriceCents;
+        const payment = ports.payment.charge(command.customerId, totalCents);
+        if (!payment.ok) {
+          return { ok: false, code: 'PAYMENT_DECLINED', reason: payment.reason };
+        }
+
+        ports.inventory.reserve(command.sku, command.quantity);
+        const order: OrderRecord = {
+          id: command.orderId,
+          customerId: command.customerId,
+          sku: command.sku,
+          quantity: command.quantity,
+          totalCents,
+          txId: payment.txId,
+          createdAt: ports.clock.nowIso(),
+        };
+        ports.orders.save(order);
+        return { ok: true, order };
+      }
+
+      function runCheckoutScenario(scenario: CheckoutScenario): CheckoutOutcome {
+        const remainingStock: Record<string, number> = {
+          skuA: scenario.stock.skuA,
+          skuB: scenario.stock.skuB,
+        };
+        const savedOrders: OrderRecord[] = [];
+        const charges: Array<{ customerId: string; amountCents: number; ok: boolean }> = [];
+
+        const ports: CheckoutPorts = {
+          inventory: {
+            getStock(sku: string): number {
+              return Object.hasOwn(remainingStock, sku) ? remainingStock[sku] : 0;
+            },
+            reserve(sku: string, quantity: number): void {
+              remainingStock[sku] = (remainingStock[sku] ?? 0) - quantity;
+            },
+          },
+          payment: {
+            charge(customerId: string, amountCents: number) {
+              charges.push({ customerId, amountCents, ok: scenario.paymentOk });
+              if (!scenario.paymentOk) {
+                return { ok: false, reason: scenario.declineReason };
+              }
+              return { ok: true, txId: `tx-${charges.length}` };
+            },
+          },
+          orders: {
+            save(order: OrderRecord): void {
+              savedOrders.push(order);
+            },
+          },
+          clock: {
+            nowIso(): string {
+              return scenario.nowIso;
+            },
+          },
+        };
+
+        const result = placeOrder(scenario.command, ports);
+        return { result, savedOrders, remainingStock, charges };
+      }
+content:
+  es:
+    title: Caso de uso hexagonal con puertos inyectados
+    instructions: |
+      Completa el caso de uso puro `placeOrder(command, ports)` usando **exclusivamente** los puertos inyectados (`inventory`, `payment`, `orders`, `clock`). La raíz de composición `runCheckoutScenario` ya está conectada con adaptadores en memoria para verificar tanto el resultado como los efectos secundarios.
+
+      Reglas del caso de uso (en orden estricto):
+
+      1. **Validación:** si `quantity` o `unitPriceCents` no son enteros mayores que `0`, devuelve `{ ok: false, code: 'INVALID_ORDER' }` sin invocar `payment`, `reserve` ni `save`.
+      2. **Stock:** consulta `ports.inventory.getStock(command.sku)`. Si es menor que `command.quantity`, devuelve `{ ok: false, code: 'OUT_OF_STOCK' }` sin cobrar ni guardar.
+      3. **Cobro:** calcula `totalCents = command.quantity * command.unitPriceCents` e invoca `ports.payment.charge(command.customerId, totalCents)`. Si `!payment.ok`, devuelve `{ ok: false, code: 'PAYMENT_DECLINED', reason: payment.reason }` sin reservar stock ni guardar el pedido.
+      4. **Reserva y persistencia:** solo tras un cobro exitoso, llama a `ports.inventory.reserve(command.sku, command.quantity)`, crea el `OrderRecord` usando `ports.clock.nowIso()` (nunca `new Date()`), guárdalo con `ports.orders.save(order)` y devuelve `{ ok: true, order }`.
+    starter: |
+      interface PlaceOrderCommand {
+        orderId: string;
+        customerId: string;
+        sku: string;
+        quantity: number;
+        unitPriceCents: number;
+      }
+
+      interface OrderRecord {
+        id: string;
+        customerId: string;
+        sku: string;
+        quantity: number;
+        totalCents: number;
+        txId: string;
+        createdAt: string;
+      }
+
+      type PlaceOrderResult =
+        | { ok: true; order: OrderRecord }
+        | { ok: false; code: 'INVALID_ORDER' | 'OUT_OF_STOCK' }
+        | { ok: false; code: 'PAYMENT_DECLINED'; reason: string };
+
+      interface InventoryPort {
+        getStock(sku: string): number;
+        reserve(sku: string, quantity: number): void;
+      }
+
+      interface PaymentPort {
+        charge(
+          customerId: string,
+          amountCents: number,
+        ): { ok: true; txId: string } | { ok: false; reason: string };
+      }
+
+      interface OrderRepositoryPort {
+        save(order: OrderRecord): void;
+      }
+
+      interface ClockPort {
+        nowIso(): string;
+      }
+
+      interface CheckoutPorts {
+        inventory: InventoryPort;
+        payment: PaymentPort;
+        orders: OrderRepositoryPort;
+        clock: ClockPort;
+      }
+
+      interface CheckoutScenario {
+        stock: { skuA: number; skuB: number };
+        paymentOk: boolean;
+        declineReason: string;
+        nowIso: string;
+        command: PlaceOrderCommand;
+      }
+
+      interface CheckoutOutcome {
+        result: PlaceOrderResult;
+        savedOrders: OrderRecord[];
+        remainingStock: Record<string, number>;
+        charges: Array<{ customerId: string; amountCents: number; ok: boolean }>;
+      }
+
+      function placeOrder(command: PlaceOrderCommand, ports: CheckoutPorts): PlaceOrderResult {
+        // Implementa el caso de uso puro utilizando solo `ports`
+        return { ok: false, code: 'INVALID_ORDER' };
+      }
+
+      function runCheckoutScenario(scenario: CheckoutScenario): CheckoutOutcome {
+        const remainingStock: Record<string, number> = {
+          skuA: scenario.stock.skuA,
+          skuB: scenario.stock.skuB,
+        };
+        const savedOrders: OrderRecord[] = [];
+        const charges: Array<{ customerId: string; amountCents: number; ok: boolean }> = [];
+
+        const ports: CheckoutPorts = {
+          inventory: {
+            getStock(sku: string): number {
+              return Object.hasOwn(remainingStock, sku) ? remainingStock[sku] : 0;
+            },
+            reserve(sku: string, quantity: number): void {
+              remainingStock[sku] = (remainingStock[sku] ?? 0) - quantity;
+            },
+          },
+          payment: {
+            charge(customerId: string, amountCents: number) {
+              charges.push({ customerId, amountCents, ok: scenario.paymentOk });
+              if (!scenario.paymentOk) {
+                return { ok: false, reason: scenario.declineReason };
+              }
+              return { ok: true, txId: `tx-${charges.length}` };
+            },
+          },
+          orders: {
+            save(order: OrderRecord): void {
+              savedOrders.push(order);
+            },
+          },
+          clock: {
+            nowIso(): string {
+              return scenario.nowIso;
+            },
+          },
+        };
+
+        const result = placeOrder(scenario.command, ports);
+        return { result, savedOrders, remainingStock, charges };
+      }
+  en:
+    title: Hexagonal use case with injected ports
+    instructions: |
+      Implement the pure use case `placeOrder(command, ports)` using **only** the injected ports (`inventory`, `payment`, `orders`, `clock`). The composition root `runCheckoutScenario` is already wired with in-memory adapters to verify both the return value and side effects.
+
+      Use case rules (in strict order):
+
+      1. **Validation:** if `quantity` or `unitPriceCents` are not integers greater than `0`, return `{ ok: false, code: 'INVALID_ORDER' }` without calling `payment`, `reserve`, or `save`.
+      2. **Stock:** query `ports.inventory.getStock(command.sku)`. If it is lower than `command.quantity`, return `{ ok: false, code: 'OUT_OF_STOCK' }` without charging or saving.
+      3. **Charge:** compute `totalCents = command.quantity * command.unitPriceCents` and call `ports.payment.charge(command.customerId, totalCents)`. If `!payment.ok`, return `{ ok: false, code: 'PAYMENT_DECLINED', reason: payment.reason }` without reserving stock or saving the order.
+      4. **Reserve and persist:** only after payment succeeds, call `ports.inventory.reserve(command.sku, command.quantity)`, build the `OrderRecord` using `ports.clock.nowIso()` (never `new Date()`), persist it with `ports.orders.save(order)`, and return `{ ok: true, order }`.
+    starter: |
+      interface PlaceOrderCommand {
+        orderId: string;
+        customerId: string;
+        sku: string;
+        quantity: number;
+        unitPriceCents: number;
+      }
+
+      interface OrderRecord {
+        id: string;
+        customerId: string;
+        sku: string;
+        quantity: number;
+        totalCents: number;
+        txId: string;
+        createdAt: string;
+      }
+
+      type PlaceOrderResult =
+        | { ok: true; order: OrderRecord }
+        | { ok: false; code: 'INVALID_ORDER' | 'OUT_OF_STOCK' }
+        | { ok: false; code: 'PAYMENT_DECLINED'; reason: string };
+
+      interface InventoryPort {
+        getStock(sku: string): number;
+        reserve(sku: string, quantity: number): void;
+      }
+
+      interface PaymentPort {
+        charge(
+          customerId: string,
+          amountCents: number,
+        ): { ok: true; txId: string } | { ok: false; reason: string };
+      }
+
+      interface OrderRepositoryPort {
+        save(order: OrderRecord): void;
+      }
+
+      interface ClockPort {
+        nowIso(): string;
+      }
+
+      interface CheckoutPorts {
+        inventory: InventoryPort;
+        payment: PaymentPort;
+        orders: OrderRepositoryPort;
+        clock: ClockPort;
+      }
+
+      interface CheckoutScenario {
+        stock: { skuA: number; skuB: number };
+        paymentOk: boolean;
+        declineReason: string;
+        nowIso: string;
+        command: PlaceOrderCommand;
+      }
+
+      interface CheckoutOutcome {
+        result: PlaceOrderResult;
+        savedOrders: OrderRecord[];
+        remainingStock: Record<string, number>;
+        charges: Array<{ customerId: string; amountCents: number; ok: boolean }>;
+      }
+
+      function placeOrder(command: PlaceOrderCommand, ports: CheckoutPorts): PlaceOrderResult {
+        // Implement the pure use case using only `ports`
+        return { ok: false, code: 'INVALID_ORDER' };
+      }
+
+      function runCheckoutScenario(scenario: CheckoutScenario): CheckoutOutcome {
+        const remainingStock: Record<string, number> = {
+          skuA: scenario.stock.skuA,
+          skuB: scenario.stock.skuB,
+        };
+        const savedOrders: OrderRecord[] = [];
+        const charges: Array<{ customerId: string; amountCents: number; ok: boolean }> = [];
+
+        const ports: CheckoutPorts = {
+          inventory: {
+            getStock(sku: string): number {
+              return Object.hasOwn(remainingStock, sku) ? remainingStock[sku] : 0;
+            },
+            reserve(sku: string, quantity: number): void {
+              remainingStock[sku] = (remainingStock[sku] ?? 0) - quantity;
+            },
+          },
+          payment: {
+            charge(customerId: string, amountCents: number) {
+              charges.push({ customerId, amountCents, ok: scenario.paymentOk });
+              if (!scenario.paymentOk) {
+                return { ok: false, reason: scenario.declineReason };
+              }
+              return { ok: true, txId: `tx-${charges.length}` };
+            },
+          },
+          orders: {
+            save(order: OrderRecord): void {
+              savedOrders.push(order);
+            },
+          },
+          clock: {
+            nowIso(): string {
+              return scenario.nowIso;
+            },
+          },
+        };
+
+        const result = placeOrder(scenario.command, ports);
+        return { result, savedOrders, remainingStock, charges };
+      }

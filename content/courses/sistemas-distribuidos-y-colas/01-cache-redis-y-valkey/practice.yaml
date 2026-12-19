@@ -1,0 +1,128 @@
+type: QUIZ
+settings:
+  minTimeSec: 35
+content:
+  es:
+    title: Diagnóstico de caché distribuida con Redis 8 y Valkey
+    intro: Un servicio de catálogo sufre picos de carga en PostgreSQL cada hora en punto y el equipo evalúa migrar su clúster de caché.
+    itemsPerAttempt: 5
+    items:
+      - id: stampede-fix
+        kind: single
+        prompt: 'Cada hora en punto la CPU de PostgreSQL salta al 100 % durante 20 segundos porque 40 000 claves precargadas comparten exactamente `TTL = 3600`. ¿Cuál es la primera corrección más efectiva?'
+        options:
+          - { text: 'Añadir jitter aleatorio (±10–20 %) al TTL al escribir cada clave y coalescer recálculos en claves calientes', correct: true }
+          - { text: 'Cambiar el patrón a write-behind sin persistencia en disco' }
+          - { text: 'Aumentar `TTL = 7200` fijo para que todas las claves duren el doble' }
+          - { text: 'Desactivar el TTL y usar `noeviction` en la caché' }
+        explanation: Un TTL fijo mayor solo pospone la estampida; el jitter reparte las expiraciones en el tiempo y el coalescing (singleflight o bloqueo corto) evita recálculos simultáneos en hot keys.
+      - id: invalidation-order
+        kind: order
+        prompt: 'Ordena los pasos seguros para actualizar un producto con cache-aside minimizando el riesgo de dejar datos obsoletos en caché.'
+        steps:
+          - 'Abrir la transacción y actualizar el registro en la base de datos primaria'
+          - 'Confirmar el COMMIT en la base de datos primaria'
+          - 'Eliminar la clave afectada en la caché distribuida'
+          - 'Dejar que la siguiente lectura repueble la caché desde la base de datos con el valor nuevo'
+        explanation: Invalidar antes del COMMIT permite que un lector concurrente lea el valor antiguo y lo reescriba en caché justo antes de confirmarse el cambio.
+      - id: eviction-policy
+        kind: single
+        prompt: 'Una instancia de Valkey almacena exclusivamente el estado de rate limiting y colas de trabajos de BullMQ. ¿Qué `maxmemory-policy` debes configurar?'
+        options:
+          - { text: 'noeviction', correct: true }
+          - { text: 'allkeys-lru' }
+          - { text: 'allkeys-lfu' }
+          - { text: 'volatile-ttl' }
+        explanation: En colas o contadores de estado, expulsar claves en silencio corrompe la lógica de negocio; es preferible recibir un error explícito y alertar antes que perder trabajos.
+      - id: licensing-2026
+        kind: multiple
+        prompt: '¿Qué afirmaciones sobre el licenciamiento de Redis 8 y Valkey son correctas en 2026?'
+        options:
+          - { text: 'Valkey está gobernado por la Linux Foundation bajo la licencia permisiva BSD-3-Clause', correct: true }
+          - { text: 'Redis 8 usa un modelo tri-licencia que incluye AGPLv3 (OSI open source con copyleft de red), RSALv2 y SSPLv1', correct: true }
+          - { text: 'Valkey rompió la compatibilidad con el protocolo RESP y requiere reescribir todos los clientes', correct: false }
+          - { text: 'Redis 8 volvió exclusivamente a BSD-3-Clause sin condiciones de copyleft', correct: false }
+        explanation: Valkey conserva BSD-3-Clause y compatibilidad RESP2/RESP3; Redis 8 reintrodujo una licencia OSI (AGPLv3), pero con copyleft de red junto a RSALv2 y SSPLv1.
+      - id: penetration-term
+        kind: fill
+        prompt: 'Guardar temporalmente un marcador de «no encontrado» con TTL corto para frenar ataques de IDs inexistentes hacia la base de datos se conoce en inglés como ________ caching.'
+        accept: [negative, Negative]
+        caseSensitive: false
+        explanation: El negative caching absorbe consultas repetidas a registros inexistentes con un TTL breve (15–60 s) para impedir la penetración de caché.
+      - id: write-behind-risk
+        kind: truefalse
+        prompt: 'Con el patrón write-behind, un reinicio brusco del nodo de caché antes de volcar el lote asíncrono a la base de datos puede provocar pérdida de escrituras confirmadas al cliente.'
+        answer: true
+        explanation: Write-behind responde al cliente tras escribir en memoria y persiste después en segundo plano, por lo que una caída antes del flush pierde esos cambios.
+      - id: backend-qps
+        kind: numeric
+        prompt: 'Tu API recibe {{qps}} peticiones/s de lectura y la caché mantiene una tasa de aciertos (*hit ratio*) del {{hitPct}} %. ¿Cuántas peticiones/s llegan a la base de datos primaria por fallos de caché?'
+        vars:
+          qps: { min: 1000, max: 10000, step: 500 }
+          hitPct: { min: 80, max: 98, step: 2 }
+        answer: 'qps * (100 - hitPct) / 100'
+        tolerance: 0.5
+        unit: req/s
+        explanation: La fracción de fallos es (100 - hitPct) / 100. Incluso una caída pequeña del hit ratio multiplica drásticamente la carga que atraviesa hacia la base de datos.
+  en:
+    title: Distributed caching diagnostics with Redis 8 and Valkey
+    intro: A catalog service suffers PostgreSQL CPU spikes every hour on the hour while the team evaluates its cache cluster strategy.
+    itemsPerAttempt: 5
+    items:
+      - id: stampede-fix
+        kind: single
+        prompt: 'Every hour on the hour PostgreSQL CPU hits 100% for 20 seconds because 40,000 preloaded keys share an exact `TTL = 3600`. What is the most effective first fix?'
+        options:
+          - { text: 'Add random jitter (±10–20%) to each key TTL on write and coalesce rebuilds on hot keys', correct: true }
+          - { text: 'Switch to write-behind without disk persistence' }
+          - { text: 'Raise the fixed TTL to 7200 so keys last twice as long' }
+          - { text: 'Remove all TTLs and set `noeviction` on the cache' }
+        explanation: A larger fixed TTL only delays the stampede; jitter spreads expirations across time and singleflight or a short lease prevents simultaneous hot-key recomputations.
+      - id: invalidation-order
+        kind: order
+        prompt: 'Order the safe steps to update a product under cache-aside while minimizing stale cache values.'
+        steps:
+          - 'Open the transaction and update the row in the primary database'
+          - 'Commit the transaction in the primary database'
+          - 'Delete the affected key from the distributed cache'
+          - 'Let the next read repopulate the cache from the database with the fresh value'
+        explanation: Deleting the key before COMMIT lets a concurrent reader load the old value and repopulate the cache right before the write commits.
+      - id: eviction-policy
+        kind: single
+        prompt: 'A dedicated Valkey instance stores only rate-limiting counters and BullMQ job queues. Which `maxmemory-policy` should you configure?'
+        options:
+          - { text: 'noeviction', correct: true }
+          - { text: 'allkeys-lru' }
+          - { text: 'allkeys-lfu' }
+          - { text: 'volatile-ttl' }
+        explanation: For queues or correctness-critical state, silent eviction corrupts application behavior; failing writes explicitly and alerting is safer than silently dropping jobs.
+      - id: licensing-2026
+        kind: multiple
+        prompt: 'Which statements about Redis 8 and Valkey licensing are accurate in 2026?'
+        options:
+          - { text: 'Valkey is governed by the Linux Foundation under the permissive BSD-3-Clause license', correct: true }
+          - { text: 'Redis 8 uses a tri-license model including AGPLv3 (OSI open source with network copyleft), RSALv2 and SSPLv1', correct: true }
+          - { text: 'Valkey dropped RESP compatibility and requires rewriting existing clients', correct: false }
+          - { text: 'Redis 8 returned exclusively to BSD-3-Clause with no copyleft terms', correct: false }
+        explanation: Valkey preserves BSD-3-Clause and RESP2/RESP3 compatibility; Redis 8 re-added an OSI license (AGPLv3) with network copyleft alongside RSALv2 and SSPLv1.
+      - id: penetration-term
+        kind: fill
+        prompt: 'Caching a short-lived "not found" marker to block repeated lookups for nonexistent IDs from hammering the database is called ________ caching.'
+        accept: [negative, Negative]
+        caseSensitive: false
+        explanation: Negative caching absorbs repeated misses for nonexistent keys with a short TTL (15–60 s) to stop cache penetration.
+      - id: write-behind-risk
+        kind: truefalse
+        prompt: 'Under the write-behind pattern, a sudden cache node crash before the asynchronous flush completes can lose writes already acknowledged to the client.'
+        answer: true
+        explanation: Write-behind acknowledges clients once data lands in memory and persists asynchronously later, so a crash before flushing drops those writes.
+      - id: backend-qps
+        kind: numeric
+        prompt: 'Your API serves {{qps}} read req/s and the cache sustains a {{hitPct}}% hit ratio. How many req/s miss the cache and hit the primary database?'
+        vars:
+          qps: { min: 1000, max: 10000, step: 500 }
+          hitPct: { min: 80, max: 98, step: 2 }
+        answer: 'qps * (100 - hitPct) / 100'
+        tolerance: 0.5
+        unit: req/s
+        explanation: The miss fraction is (100 - hitPct) / 100. Even a modest drop in hit ratio multiplies the read load reaching the primary database.

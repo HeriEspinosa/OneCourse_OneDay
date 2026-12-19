@@ -1,0 +1,204 @@
+type: SIMULATION
+content:
+  es:
+    title: Rentable en papel, al borde de quedarse sin caja
+    intro: 'Eres controller financiero de MedSupply, una distribuidora B2B de insumos médicos. En 12 meses las ventas saltaron de 1,8 M a 3,6 M USD, el EBITDA alcanzó 640 000 USD y la utilidad neta cerró en 420 000 USD. Sin embargo, el saldo bancario cayó de 310 000 a 55 000 USD y en 18 días vencen 140 000 USD de nómina y renta. Los hospitales pagan a 90 días y tus proveedores extranjeros exigen pago al contado.'
+    competencies:
+      - { id: diagnostico, label: Diagnóstico financiero }
+      - { id: liquidez, label: Gestión de liquidez y capital de trabajo }
+      - { id: gobernanza, label: Disciplina de financiamiento }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'El director general celebra la utilidad neta de 420 000 USD y pregunta por qué solo hay 55 000 USD en el banco antes de la nómina. ¿Cuál es tu primer paso?'
+        choices:
+          - text: 'Conciliar la utilidad neta con el flujo de efectivo operativo (+D&A, −ΔCxC, −ΔInventario, +ΔCxP) para aislar exactamente dónde quedó atrapada la caja.'
+            next: conciliacion
+            effects: { diagnostico: 2, liquidez: 1 }
+            feedback: 'Diagnóstico preciso: sin conciliar el Estado de Resultados con el Balance, cualquier recorte sería a ciegas.'
+          - text: 'Congelar de inmediato 35 000 USD en mantenimiento de equipos y gastos administrativos sin auditar cuentas por cobrar ni inventario.'
+            next: ajuste_superficial
+            effects: { diagnostico: -2, liquidez: -1 }
+            feedback: 'Atacas gastos menores sin entender la magnitud real del desfase de capital de trabajo.'
+          - text: 'Detener de golpe todos los pedidos de hospitales nuevos hasta cobrar todas las facturas pendientes.'
+            next: final_estancamiento
+            effects: { diagnostico: 0, liquidez: -1, gobernanza: -1 }
+            feedback: 'Frenar ventas en seco mantiene los gastos fijos corriendo mientras pierdes cuentas hospitalarias clave.'
+      conciliacion:
+        text: 'Tu conciliación expone la causa: Utilidad neta (+420 000) + D&A (+180 000) − ΔCxC (−680 000) − ΔInventario (−260 000) + ΔCxP (+40 000) = CFO de −300 000 USD. Crecer con cobros a 90 días e inventario al contado secó la tesorería. Faltan 18 días para la nómina de 140 000 USD. ¿Qué plan ejecutas?'
+        choices:
+          - text: 'Negociar 45–50 días con 1,5 % de descuento por pronto pago en hospitales clave, pedir 30 días a proveedores mostrando estados auditados y usar una línea revolvente respaldada por facturas solo como puente para la nómina.'
+            next: gobernanza_caja
+            effects: { diagnostico: 1, liquidez: 2, gobernanza: 2 }
+            feedback: 'Excelente calce financiero: atacas el ciclo de conversión de efectivo (DSO y DPO) y usas crédito de corto plazo solo para el puente.'
+          - text: 'Contratar un préstamo caro a 5 años para rellenar la cuenta bancaria sin tocar los 90 días de crédito a hospitales ni las compras al contado.'
+            next: deuda_cara
+            effects: { liquidez: -1, gobernanza: -2 }
+            feedback: 'Financias un problema estructural de capital de trabajo con deuda permanente y costosa.'
+          - text: 'Retrasar 45 días la nómina y las retenciones fiscales hasta que maduren las facturas de los hospitales.'
+            next: final_insolvencia
+            effects: { liquidez: -3, gobernanza: -3 }
+            feedback: 'Incumplir nómina y obligaciones fiscales destruye la operación y activa sanciones inmediatas.'
+      ajuste_superficial:
+        text: 'El recorte de 35 000 USD no alcanza frente a un CFO de −300 000 USD. Diez días después quedan 25 000 USD en caja, la nómina vence la próxima semana y finalmente descubres que CxC (+680 000) e inventario (+260 000) drenaron el banco. Con el reloj encima, ¿qué decides?'
+        choices:
+          - text: 'Activar factoraje sin recurso de urgencia sobre 250 000 USD en facturas hospitalarias (comisión alta del 3,5 %) para cumplir nómina e iniciar de inmediato renegociación de plazos.'
+            next: final_parcial
+            effects: { diagnostico: 1, liquidez: 1, gobernanza: 0 }
+            feedback: 'Evitaste el impago de nómina, aunque el retraso inicial encareció el rescate.'
+          - text: 'Tomar un crédito rápido de muy alto costo sin renegociar los 90 días de cobro ni las compras al contado.'
+            next: deuda_cara
+            effects: { liquidez: -1, gobernanza: -2 }
+            feedback: 'Compras unas semanas de oxígeno pero dejas intacta la fuga estructural de caja.'
+          - text: 'Posponer la nómina y pagos críticos sin acuerdo previo esperando que entren cobros.'
+            next: final_insolvencia
+            effects: { liquidez: -3, gobernanza: -3 }
+      gobernanza_caja:
+        text: 'Dos cadenas hospitalarias aceptan pagar a 50 días con 1,5 % de descuento, tu proveedor principal concede 30 días tras revisar tus estados y la línea revolvente cubre sin sobresaltos el puente de nómina. ¿Qué control estableces para que el próximo salto de ventas no repita la crisis?'
+        choices:
+          - text: 'Implantar un pronóstico móvil de flujo de efectivo a 13 semanas, fijar límites de DSO y DIO por contrato y vincular parte de las comisiones comerciales al cobro efectivo.'
+            next: final_excelente
+            effects: { diagnostico: 2, liquidez: 2, gobernanza: 2 }
+          - text: 'Volver al reporte mensual de EBITDA y dejar abierta la línea revolvente para cubrir futuros huecos.'
+            next: final_parcial
+            effects: { diagnostico: -1, gobernanza: -1 }
+      deuda_cara:
+        text: 'El préstamo cubrió la nómina de este mes, pero el trimestre siguiente el crecimiento con DSO de 90 días e inventario al contado absorbe otros 320 000 USD en capital de trabajo, ahora agravado por intereses mensuales elevados. ¿Qué decides?'
+        choices:
+          - text: 'Frenar el endeudamiento, reestructurar plazos con hospitales y proveedores y sujetar el crecimiento a un presupuesto de capital de trabajo ligado al CFO.'
+            next: final_dependencia
+            effects: { liquidez: 1, gobernanza: 1 }
+          - text: 'Solicitar una segunda línea de emergencia para financiar otro lote de inventario al contado.'
+            next: final_insolvencia
+            effects: { liquidez: -2, gobernanza: -3 }
+      final_excelente:
+        text: Fin.
+        ending:
+          title: Liquidez restaurada y crecimiento autosostenible
+          text: 'Conciliaste utilidad con efectivo, acortaste el DSO, conseguiste crédito de proveedores, usaste financiamiento de corto plazo solo como puente e instalaste disciplina de caja a 13 semanas. MedSupply sigue creciendo sin riesgo de insolvencia.'
+          score: 1
+      final_parcial:
+        text: Fin.
+        ending:
+          title: Crisis contenida, pero con fricción evitable
+          text: 'Lograste salvar la nómina y mantener operativa la empresa, pero pagaste comisiones más altas o dejaste controles débiles frente al próximo ciclo de crecimiento. La vigilancia continua del CFO y el CCE evita repetir rescates costosos.'
+          score: 0.6
+      final_dependencia:
+        text: Fin.
+        ending:
+          title: Margen erosionado por financiamiento reactivo
+          text: 'Corregiste los plazos comerciales demasiado tarde: la deuda cara contratada antes del diagnóstico seguirá consumiendo buena parte de tu EBIT durante los próximos años.'
+          score: 0.4
+      final_estancamiento:
+        text: Fin.
+        ending:
+          title: Caja protegida a costa del mercado
+          text: 'Rechazar pedidos en seco evitó comprar más inventario, pero los gastos fijos siguieron drenando efectivo mientras los hospitales migraron a competidores. El problema eran las condiciones de cobro y pago, no vender.'
+          score: 0.35
+      final_insolvencia:
+        text: Fin.
+        ending:
+          title: Rentable en el Estado de Resultados, insolvente en el banco
+          text: 'La utilidad neta de 420 000 USD no pagó la nómina ni los impuestos. Sin corregir el desfase de 90 días de cobro frente a compras al contado, el crecimiento acelerado terminó ahogando la empresa.'
+          score: 0.15
+  en:
+    title: Profitable on paper, running out of cash
+    intro: 'You are the financial controller at MedSupply, a B2B medical supplies distributor. Over 12 months revenue doubled from 1.8M to 3.6M USD, EBITDA reached 640,000 USD and net income hit 420,000 USD. Yet cash dropped from 310,000 to 55,000 USD, and 140,000 USD in payroll and rent is due in 18 days. Hospital chains pay at 90 days while overseas suppliers demand cash upfront.'
+    competencies:
+      - { id: diagnostico, label: Financial diagnostics }
+      - { id: liquidez, label: Liquidity & working capital management }
+      - { id: gobernanza, label: Financing discipline }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'The CEO celebrates the 420,000 USD net income and asks why only 55,000 USD sits in the bank ahead of payroll. What is your first move?'
+        choices:
+          - text: 'Reconcile net income to operating cash flow (+D&A, −ΔAR, −ΔInventory, +ΔAP) to pinpoint exactly where cash is trapped.'
+            next: conciliacion
+            effects: { diagnostico: 2, liquidez: 1 }
+            feedback: 'Sharp diagnosis: without reconciling the Income Statement to the Balance Sheet, any cost cut is guesswork.'
+          - text: 'Immediately freeze 35,000 USD in equipment maintenance and overhead without auditing receivables or inventory.'
+            next: ajuste_superficial
+            effects: { diagnostico: -2, liquidez: -1 }
+            feedback: 'You trimmed minor overhead without measuring the true size of the working-capital drain.'
+          - text: 'Halt all new hospital orders immediately until every overdue invoice is collected.'
+            next: final_estancamiento
+            effects: { diagnostico: 0, liquidez: -1, gobernanza: -1 }
+            feedback: 'Freezing sales abruptly leaves fixed overhead burning cash while key hospital accounts switch to rivals.'
+      conciliacion:
+        text: 'Your reconciliation reveals the culprit: Net income (+420,000) + D&A (+180,000) − ΔAR (−680,000) − ΔInventory (−260,000) + ΔAP (+40,000) = CFO of −300,000 USD. Growing with 90-day collections and cash-upfront inventory drained treasury. Payroll of 140,000 USD is due in 18 days. What plan do you execute?'
+        choices:
+          - text: 'Negotiate 45–50 day terms with a 1.5% prompt-pay discount for top hospitals, secure 30-day supplier credit using audited statements, and use a receivables-backed revolving line strictly to bridge payroll.'
+            next: gobernanza_caja
+            effects: { diagnostico: 1, liquidez: 2, gobernanza: 2 }
+            feedback: 'Strong financial matching: you fix the cash conversion cycle (DSO and DPO) and use short-term credit strictly as a bridge.'
+          - text: 'Take out an expensive 5-year term loan to refill the bank account while leaving 90-day hospital terms and upfront inventory purchases unchanged.'
+            next: deuda_cara
+            effects: { liquidez: -1, gobernanza: -2 }
+            feedback: 'You are funding a structural working-capital leak with costly long-term debt.'
+          - text: 'Delay payroll and payroll tax remittances by 45 days until hospital invoices mature.'
+            next: final_insolvencia
+            effects: { liquidez: -3, gobernanza: -3 }
+            feedback: 'Missing payroll and tax obligations damages staff trust and triggers immediate legal penalties.'
+      ajuste_superficial:
+        text: 'Cutting 35,000 USD barely dents a −300,000 USD operating cash deficit. Ten days later cash hits 25,000 USD, payroll is due next week, and you finally uncover that AR (+680,000) and inventory (+260,000) drained the bank. Under severe time pressure, what do you do?'
+        choices:
+          - text: 'Trigger emergency non-recourse factoring on 250,000 USD of hospital invoices (high 3.5% fee) to meet payroll and immediately start renegotiating customer and supplier terms.'
+            next: final_parcial
+            effects: { diagnostico: 1, liquidez: 1, gobernanza: 0 }
+            feedback: 'You avoided missing payroll, though losing ten days made the rescue far more expensive.'
+          - text: 'Take a high-rate emergency loan without renegotiating 90-day receivables or upfront supplier payments.'
+            next: deuda_cara
+            effects: { liquidez: -1, gobernanza: -2 }
+            feedback: 'You bought a few weeks of breathing room while leaving the underlying cash leak untouched.'
+          - text: 'Postpone payroll and critical supplier bills without prior agreement and hope collections arrive.'
+            next: final_insolvencia
+            effects: { liquidez: -3, gobernanza: -3 }
+      gobernanza_caja:
+        text: 'Two hospital groups agree to 50-day terms with a 1.5% discount, your main supplier grants 30-day open credit after reviewing audited statements, and the revolving line bridges payroll smoothly. Which control do you institutionalize so the next growth wave never triggers another crunch?'
+        choices:
+          - text: 'Roll out a weekly 13-week cash flow forecast, enforce contract caps on DSO and DIO, and tie part of sales commissions to cash collected.'
+            next: final_excelente
+            effects: { diagnostico: 2, liquidez: 2, gobernanza: 2 }
+          - text: 'Return to monthly EBITDA reporting and leave the revolving credit line open to absorb future gaps.'
+            next: final_parcial
+            effects: { diagnostico: -1, gobernanza: -1 }
+      deuda_cara:
+        text: 'The loan covered this month''s payroll, but next quarter growth under 90-day DSO and prepaid inventory absorbs another 320,000 USD in working capital—now compounded by steep monthly interest. What do you decide?'
+        choices:
+          - text: 'Halt further borrowing, renegotiate hospital and supplier terms, and cap growth inside a working-capital budget tied to CFO.'
+            next: final_dependencia
+            effects: { liquidez: 1, gobernanza: 1 }
+          - text: 'Request a second emergency credit line to fund another batch of prepaid inventory.'
+            next: final_insolvencia
+            effects: { liquidez: -2, gobernanza: -3 }
+      final_excelente:
+        text: End.
+        ending:
+          title: Liquidity restored and self-funding growth
+          text: 'You reconciled profit to cash, shortened DSO, earned supplier credit, used short-term debt strictly as a bridge and instituted 13-week cash governance. MedSupply keeps scaling without liquidity risk.'
+          score: 1
+      final_parcial:
+        text: End.
+        ending:
+          title: Crisis contained, with avoidable friction
+          text: 'You protected payroll and kept the business running, but paid higher financing fees or left weak controls ahead of the next growth wave. Continuous CFO and CCC tracking prevents costly rescues.'
+          score: 0.6
+      final_dependencia:
+        text: End.
+        ending:
+          title: Margin eroded by reactive financing
+          text: 'You restructured commercial terms too late: expensive debt taken before diagnosing the cash cycle will keep eating a hefty share of EBIT for years.'
+          score: 0.4
+      final_estancamiento:
+        text: End.
+        ending:
+          title: Cash protected at the cost of market share
+          text: 'Halting sales abruptly stopped new inventory purchases, yet fixed overhead kept draining cash while hospitals moved to rivals. The root issue was payment terms, not demand.'
+          score: 0.35
+      final_insolvencia:
+        text: End.
+        ending:
+          title: Profitable on the Income Statement, insolvent at the bank
+          text: '420,000 USD in net income could not pay payroll or taxes. Without fixing the mismatch between 90-day collections and upfront inventory purchases, rapid growth choked the company.'
+          score: 0.15

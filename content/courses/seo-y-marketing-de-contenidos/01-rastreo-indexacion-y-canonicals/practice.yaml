@@ -1,0 +1,180 @@
+type: CODE
+shared:
+  language: html
+content:
+  es:
+    title: Corregir el head SEO de una página internacional
+    instructions: |
+      Esta página de precios en español salió a producción con errores arrastrados de staging. Corrige el documento sin alterar el texto visible del `<h1>`:
+
+      - Declara el idioma español en `<html>` (`lang="es"`).
+      - Cambia el `<title>` para que describa claramente los **Planes y precios de AcmeCloud**.
+      - Añade una `<meta name="description">` no vacía describiendo la oferta.
+      - Cambia `<meta name="robots">` de `noindex, nofollow` a `index, follow`.
+      - Corrige `<link rel="canonical">` a la URL absoluta sin parámetros: `https://acmecloud.example/es/precios`.
+      - Añade los tres enlaces `hreflang` recíprocos en `<head>`:
+        - `es` → `https://acmecloud.example/es/precios`
+        - `en` → `https://acmecloud.example/en/pricing`
+        - `x-default` → `https://acmecloud.example/en/pricing`
+    starter: |
+      <!doctype html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <title>Staging - precios</title>
+        <meta name="robots" content="noindex, nofollow">
+        <link rel="canonical" href="/es/precios?utm_source=ads">
+      </head>
+      <body>
+        <main>
+          <h1>Planes y precios de AcmeCloud</h1>
+          <p>Elige un plan mensual o anual con SLA garantizado del 99,9 % y soporte técnico.</p>
+        </main>
+      </body>
+      </html>
+    html:
+      checks:
+        - name: El <title> describe los planes y precios de AcmeCloud
+          selector: head title
+          textIncludes: planes y precios
+        - name: Existe una meta description con contenido
+          selector: head meta[name="description"][content]:not([content=""])
+          count: { eq: 1 }
+        - name: La directiva meta robots permite indexar y seguir enlaces
+          selector: head meta[name="robots"]
+          attr: { name: content, equals: 'index, follow' }
+        - name: El canonical apunta a la URL absoluta en español sin parámetros
+          selector: head link[rel="canonical"]
+          attr: { name: href, equals: 'https://acmecloud.example/es/precios' }
+        - name: Existe hreflang autorreferenciado para español (es)
+          selector: head link[rel="alternate"][hreflang="es"]
+          attr: { name: href, equals: 'https://acmecloud.example/es/precios' }
+        - name: Existe hreflang recíproco para inglés (en)
+          selector: head link[rel="alternate"][hreflang="en"]
+          attr: { name: href, equals: 'https://acmecloud.example/en/pricing' }
+    hidden:
+      reference: |
+        <!doctype html>
+        <html lang="es">
+        <head>
+          <meta charset="utf-8">
+          <title>Planes y precios de AcmeCloud</title>
+          <meta name="description" content="Compara los planes mensuales y anuales de AcmeCloud con SLA del 99,9 % y soporte técnico.">
+          <meta name="robots" content="index, follow">
+          <link rel="canonical" href="https://acmecloud.example/es/precios">
+          <link rel="alternate" hreflang="es" href="https://acmecloud.example/es/precios">
+          <link rel="alternate" hreflang="en" href="https://acmecloud.example/en/pricing">
+          <link rel="alternate" hreflang="x-default" href="https://acmecloud.example/en/pricing">
+        </head>
+        <body>
+          <main>
+            <h1>Planes y precios de AcmeCloud</h1>
+            <p>Elige un plan mensual o anual con SLA garantizado del 99,9 % y soporte técnico.</p>
+          </main>
+        </body>
+        </html>
+      checks:
+        - name: El documento declara idioma español en <html>
+          selector: 'html[lang|="es"]'
+          count: { eq: 1 }
+        - name: Incluye el enlace hreflang x-default hacia la versión global
+          selector: head link[rel="alternate"][hreflang="x-default"]
+          attr: { name: href, equals: 'https://acmecloud.example/en/pricing' }
+        - name: Solo existe una etiqueta canonical en el documento
+          selector: link[rel="canonical"]
+          count: { eq: 1 }
+        - name: Solo existe una meta robots sin directivas contradictorias
+          selector: meta[name="robots"]
+          count: { eq: 1 }
+        - name: Se conserva exactamente un <h1> con el título visible
+          selector: main h1
+          count: { eq: 1 }
+          text: Planes y precios de AcmeCloud
+  en:
+    title: Fix the SEO head of an international landing page
+    instructions: |
+      This English pricing page shipped to production with leftover staging errors. Fix the document without changing the visible `<h1>` text:
+
+      - Declare English on `<html>` (`lang="en"`).
+      - Update `<title>` so it clearly describes **AcmeCloud plans and pricing**.
+      - Add a non-empty `<meta name="description">` summarizing the offer.
+      - Change `<meta name="robots">` from `noindex, nofollow` to `index, follow`.
+      - Fix `<link rel="canonical">` to the clean absolute URL: `https://acmecloud.example/en/pricing`.
+      - Add the three reciprocal `hreflang` links inside `<head>`:
+        - `en` → `https://acmecloud.example/en/pricing`
+        - `es` → `https://acmecloud.example/es/precios`
+        - `x-default` → `https://acmecloud.example/en/pricing`
+    starter: |
+      <!doctype html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <title>Staging - pricing</title>
+        <meta name="robots" content="noindex, nofollow">
+        <link rel="canonical" href="/en/pricing?utm_source=ads">
+      </head>
+      <body>
+        <main>
+          <h1>AcmeCloud plans and pricing</h1>
+          <p>Choose a monthly or annual plan with a 99.9% uptime SLA and technical support.</p>
+        </main>
+      </body>
+      </html>
+    html:
+      checks:
+        - name: The <title> describes AcmeCloud plans and pricing
+          selector: head title
+          textIncludes: plans and pricing
+        - name: A non-empty meta description is present
+          selector: head meta[name="description"][content]:not([content=""])
+          count: { eq: 1 }
+        - name: The meta robots directive allows indexing and following links
+          selector: head meta[name="robots"]
+          attr: { name: content, equals: 'index, follow' }
+        - name: The canonical points to the clean absolute English URL
+          selector: head link[rel="canonical"]
+          attr: { name: href, equals: 'https://acmecloud.example/en/pricing' }
+        - name: A self-referencing hreflang exists for English (en)
+          selector: head link[rel="alternate"][hreflang="en"]
+          attr: { name: href, equals: 'https://acmecloud.example/en/pricing' }
+        - name: A reciprocal hreflang exists for Spanish (es)
+          selector: head link[rel="alternate"][hreflang="es"]
+          attr: { name: href, equals: 'https://acmecloud.example/es/precios' }
+    hidden:
+      reference: |
+        <!doctype html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8">
+          <title>AcmeCloud plans and pricing</title>
+          <meta name="description" content="Compare monthly and annual AcmeCloud plans with a 99.9% uptime SLA and technical support.">
+          <meta name="robots" content="index, follow">
+          <link rel="canonical" href="https://acmecloud.example/en/pricing">
+          <link rel="alternate" hreflang="en" href="https://acmecloud.example/en/pricing">
+          <link rel="alternate" hreflang="es" href="https://acmecloud.example/es/precios">
+          <link rel="alternate" hreflang="x-default" href="https://acmecloud.example/en/pricing">
+        </head>
+        <body>
+          <main>
+            <h1>AcmeCloud plans and pricing</h1>
+            <p>Choose a monthly or annual plan with a 99.9% uptime SLA and technical support.</p>
+          </main>
+        </body>
+        </html>
+      checks:
+        - name: The document declares English on <html>
+          selector: 'html[lang|="en"]'
+          count: { eq: 1 }
+        - name: Includes the x-default hreflang link pointing to the fallback URL
+          selector: head link[rel="alternate"][hreflang="x-default"]
+          attr: { name: href, equals: 'https://acmecloud.example/en/pricing' }
+        - name: Only one canonical link exists in the document
+          selector: link[rel="canonical"]
+          count: { eq: 1 }
+        - name: Only one meta robots tag exists without conflicting directives
+          selector: meta[name="robots"]
+          count: { eq: 1 }
+        - name: Preserves a single <h1> with the visible heading
+          selector: main h1
+          count: { eq: 1 }
+          text: AcmeCloud plans and pricing

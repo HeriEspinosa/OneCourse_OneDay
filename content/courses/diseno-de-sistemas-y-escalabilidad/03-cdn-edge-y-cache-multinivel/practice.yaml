@@ -1,0 +1,128 @@
+type: QUIZ
+settings:
+  minTimeSec: 35
+content:
+  es:
+    title: Protege tu origen con L4/L7, CDN y caché
+    intro: Evalúa decisiones de balanceo, ahorro de tráfico con Origin Shield, invalidación segura y cabeceras HTTP en el borde.
+    itemsPerAttempt: 6
+    items:
+      - id: l4-vs-l7
+        kind: single
+        prompt: 'Necesitas enrutar `/api/v2/*` a un nuevo clúster, aplicar reglas WAF contra inyecciones y desviar el 10 % del tráfico a un canario según una cookie. ¿Qué balanceador requieres?'
+        options:
+          - { text: 'Un balanceador L7 porque necesita terminar TLS e inspeccionar rutas, cabeceras y cookies HTTP', correct: true }
+          - { text: 'Un balanceador L4 puro en TCP passthrough porque nunca descifra el tráfico' }
+          - { text: 'Únicamente DNS Round-Robin con TTL de 60 segundos' }
+          - { text: 'Un Origin Shield sin reglas de enrutado HTTP' }
+        explanation: El enrutado por ruta URL, cookie o inspección WAF ocurre en la capa de aplicación (L7). Un balanceador L4 solo ve direcciones IP y puertos TCP/UDP.
+      - id: origin-shield-savings
+        kind: numeric
+        prompt: 'Tu CDN opera en **{pops} PoPs** globales y un JSON del catálogo expira cada **{ttl} segundos** en todos los nodos a la vez. Sin Origin Shield, todos los PoPs consultan al origen en cada ciclo; con Origin Shield y request collapsing solo pasa 1 petición por ciclo. ¿Cuántas peticiones al origen ahorras **por hora** (`3 600 s`)?'
+        vars:
+          pops: { min: 60, max: 240, step: 30 }
+          ttl: { min: 60, max: 300, step: 60 }
+        answer: round((pops - 1) * (3600 / ttl), 0)
+        tolerance: 1
+        unit: req/h
+        explanation: 'Cada hora hay 3 600 ÷ ttl ciclos de expiración. En cada ciclo el Origin Shield evita (pops − 1) consultas redundantes, ahorrando (pops − 1) × (3 600 ÷ ttl) peticiones al origen.'
+      - id: swr-behavior
+        kind: single
+        prompt: 'Una respuesta lleva `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`. Un usuario solicita el recurso en el segundo 90 tras almacenarse en caché. ¿Qué hace la CDN?'
+        options:
+          - { text: 'Devuelve al instante la copia en caché sin bloquear al usuario y dispara una revalidación asíncrona en segundo plano hacia el origen', correct: true }
+          - { text: 'Bloquea la petición del usuario hasta descargar la copia nueva del origen y luego responde' }
+          - { text: 'Devuelve HTTP 504 porque se superó s-maxage' }
+          - { text: 'Borra toda la caché de la CDN y desactiva el cacheo durante 300 segundos' }
+        explanation: Durante la ventana stale-while-revalidate (entre 60 s y 360 s en este ejemplo), el borde entrega el objeto en caché con latencia mínima mientras refresca una sola copia en segundo plano.
+      - id: cache-tier-order
+        kind: order
+        prompt: 'Ordena las capas de caché multinivel desde la más cercana al usuario (menor latencia) hasta la más cercana a la base de datos.'
+        steps:
+          - 'Caché del navegador (client cache)'
+          - 'CDN Edge PoP'
+          - 'Origin Shield (caché regional consolidada)'
+          - 'Caché de aplicación (L1 memoria / L2 Valkey o Redis)'
+        explanation: Cada capa filtra el tráfico antes de alcanzar la siguiente, minimizando latencia para el cliente y reduciendo peticiones y egress hacia la infraestructura de origen.
+      - id: invalidation-practices
+        kind: multiple
+        prompt: '¿Qué prácticas mantienen una alta tasa de aciertos en CDN sin servir activos rotos ni filtrar datos privados?'
+        options:
+          - { text: 'Publicar bundles JS/CSS con hash en el nombre de archivo y `Cache-Control: public, max-age=31536000, immutable`', correct: true }
+          - { text: 'Etiquetar respuestas con `Surrogate-Key` (cache tags) para purgar solo los recursos ligados a un producto actualizado', correct: true }
+          - { text: 'Marcar respuestas con datos personales autenticados como `Cache-Control: private, no-store`', correct: true }
+          - { text: 'Añadir `Vary: User-Agent` en todas las rutas públicas para aumentar la tasa de aciertos del borde' }
+        explanation: 'Los hashes inmutables evitan purgas de estáticos, las surrogate keys purgan con precisión y `private, no-store` evita fugas; `Vary: User-Agent` fragmenta la caché y desploma el hit ratio.'
+      - id: s-maxage-fill
+        kind: fill
+        prompt: 'En HTTP `Cache-Control`, la directiva ________ fija el tiempo máximo de vigencia exclusivo para cachés compartidas como una CDN, sin modificar el `max-age` del navegador.'
+        accept: [s-maxage]
+        caseSensitive: false
+        explanation: La directiva `s-maxage` sobrescribe `max-age` únicamente en cachés compartidas (CDN o proxies inversos), permitiendo TTL largos en el borde y cortos en navegadores.
+      - id: vary-cookie-trap
+        kind: truefalse
+        prompt: 'Configurar `Vary: Cookie` en la CDN para un catálogo público de productos mejora la tasa de aciertos en el borde porque cada visitante obtiene una clave de caché propia.'
+        answer: false
+        explanation: Si cada cookie de sesión genera una clave distinta, dos usuarios casi nunca comparten caché en el borde, el hit ratio cae cerca de 0 % y casi todo el tráfico golpea el origen.
+  en:
+    title: Protect your origin with L4/L7, CDN and caching
+    intro: Evaluate load-balancing choices, Origin Shield request savings, safe invalidation and HTTP caching headers at the edge.
+    itemsPerAttempt: 6
+    items:
+      - id: l4-vs-l7
+        kind: single
+        prompt: 'You must route `/api/v2/*` to a new cluster, enforce WAF rules against injections and steer 10% canary traffic by cookie. Which load balancer do you need?'
+        options:
+          - { text: 'An L7 load balancer because it terminates TLS and inspects HTTP paths, headers and cookies', correct: true }
+          - { text: 'A pure L4 TCP pass-through load balancer because it never decrypts traffic' }
+          - { text: 'DNS Round-Robin alone with a 60-second TTL' }
+          - { text: 'An Origin Shield without HTTP routing rules' }
+        explanation: Routing by URL path, cookie inspection and WAF evaluation all live at the application layer (L7). An L4 load balancer only inspects IP addresses and TCP/UDP ports.
+      - id: origin-shield-savings
+        kind: numeric
+        prompt: 'Your CDN runs across **{pops} global PoPs** and a catalog JSON expires simultaneously across all PoPs every **{ttl} seconds**. Without an Origin Shield, all PoPs fetch from origin every cycle; with an Origin Shield using request collapsing, only 1 origin fetch occurs per cycle. How many origin requests are saved **per hour** (`3,600 s`)?'
+        vars:
+          pops: { min: 60, max: 240, step: 30 }
+          ttl: { min: 60, max: 300, step: 60 }
+        answer: round((pops - 1) * (3600 / ttl), 0)
+        tolerance: 1
+        unit: req/h
+        explanation: 'There are 3,600 ÷ ttl expiration cycles per hour. Each cycle saves (pops − 1) redundant misses, yielding (pops − 1) × (3,600 ÷ ttl) saved origin requests per hour.'
+      - id: swr-behavior
+        kind: single
+        prompt: 'A response sends `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`. A user requests the asset 90 seconds after it was cached. What does the CDN do?'
+        options:
+          - { text: 'Returns the cached copy immediately without blocking the user and triggers an asynchronous background refresh to the origin', correct: true }
+          - { text: 'Blocks the user request until a fresh copy downloads from the origin and then replies' }
+          - { text: 'Returns HTTP 504 because s-maxage has elapsed' }
+          - { text: 'Flushes the entire CDN cache and disables caching for 300 seconds' }
+        explanation: Inside the stale-while-revalidate window (between 60 s and 360 s here), the edge serves the cached object with minimal latency while refreshing one copy asynchronously.
+      - id: cache-tier-order
+        kind: order
+        prompt: 'Order the multi-tier caching layers from closest to the user (lowest latency) to closest to the database.'
+        steps:
+          - 'Browser cache (client cache)'
+          - 'CDN Edge PoP'
+          - 'Origin Shield (consolidated regional cache)'
+          - 'Application cache (L1 memory / L2 Valkey or Redis)'
+        explanation: Each tier filters traffic before hitting the next, cutting user latency while reducing origin load and cloud egress costs.
+      - id: invalidation-practices
+        kind: multiple
+        prompt: 'Which practices maintain high CDN cache hit ratios without serving broken assets or leaking private data?'
+        options:
+          - { text: 'Publish JS/CSS bundles with content hashes in filenames and `Cache-Control: public, max-age=31536000, immutable`', correct: true }
+          - { text: 'Tag responses with `Surrogate-Key` (cache tags) to purge only objects tied to an updated product', correct: true }
+          - { text: 'Mark authenticated user endpoints with `Cache-Control: private, no-store`', correct: true }
+          - { text: 'Add `Vary: User-Agent` on every public route to raise edge cache hit ratios' }
+        explanation: 'Immutable hashed URLs remove static purging, surrogate keys purge surgically and `private, no-store` prevents leaks; `Vary: User-Agent` explodes cache cardinality and wrecks hit ratios.'
+      - id: s-maxage-fill
+        kind: fill
+        prompt: 'In HTTP `Cache-Control`, the ________ directive sets a maximum lifetime exclusively for shared caches like a CDN without changing browser `max-age`.'
+        accept: [s-maxage]
+        caseSensitive: false
+        explanation: The `s-maxage` directive overrides `max-age` strictly in shared caches (CDNs and reverse proxies), enabling longer edge TTLs alongside shorter browser TTLs.
+      - id: vary-cookie-trap
+        kind: truefalse
+        prompt: 'Configuring `Vary: Cookie` on a CDN for a public product catalog boosts edge hit ratios because every visitor receives a dedicated cache entry.'
+        answer: false
+        explanation: When every session cookie creates a separate cache key, visitors stop sharing cached responses, pushing edge hit ratios toward 0% and flooding the origin.

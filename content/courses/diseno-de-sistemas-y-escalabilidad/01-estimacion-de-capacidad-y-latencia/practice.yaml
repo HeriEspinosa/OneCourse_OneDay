@@ -1,0 +1,142 @@
+type: QUIZ
+settings:
+  minTimeSec: 35
+content:
+  es:
+    title: Dimensiona capacidad y latencia de cola
+    intro: Los parámetros cambian en cada intento. Aplica las fórmulas con 86 400 s/día, unidades decimales (1 GB = 1 000 000 KB, 1 byte = 8 bits) y probabilidad de fan-out.
+    itemsPerAttempt: 6
+    items:
+      - id: peak-qps
+        kind: numeric
+        prompt: 'Una plataforma tiene **{dau} millones** de DAU, cada usuario envía **{req}** peticiones al día y el factor de pico es **{peak}×**. Usando `86 400` s/día, ¿cuántos **QPS pico** debe soportar el sistema? (redondea a 1 decimal)'
+        vars:
+          dau: { min: 1, max: 5, step: 0.5 }
+          req: { min: 10, max: 30, step: 5 }
+          peak: { min: 2, max: 5, step: 1 }
+        answer: round((dau * 1000000 * req / 86400) * peak, 1)
+        tolerance: 1
+        unit: QPS
+        explanation: 'Primero calcula los QPS promedio: (DAU × peticiones/día) ÷ 86 400. Luego multiplica el resultado por el factor de pico.'
+      - id: egress-bandwidth
+        kind: numeric
+        prompt: 'Tu API atiende **{qps} QPS** en pico con respuestas de **{kb} KB** en promedio (`1 byte = 8 bits`, `1 Mbps = 1 000 kbps`). ¿Cuántos **Mbps** de ancho de banda de salida requiere? (redondea a 1 decimal)'
+        vars:
+          qps: { min: 500, max: 3000, step: 250 }
+          kb: { min: 20, max: 100, step: 10 }
+        answer: round(qps * kb * 8 / 1000, 1)
+        tolerance: 0.5
+        unit: Mbps
+        explanation: 'Ancho de banda en Mbps = QPS × KB × 8 ÷ 1 000. Recuerda multiplicar por 8 para convertir bytes en bits.'
+      - id: annual-storage
+        kind: numeric
+        prompt: 'Un servicio registra **{writes} millones** de eventos al día de **{kb} KB** cada uno con factor de replicación **{rf}×**. Usando GB decimales (`1 GB = 1 000 000 KB`) y `365` días/año, ¿cuántos **GB** brutos necesita al año? (redondea a 1 decimal)'
+        vars:
+          writes: { min: 2, max: 10, step: 2 }
+          kb: { min: 2, max: 8, step: 2 }
+          rf: { min: 2, max: 3, step: 1 }
+        answer: round(writes * kb * 365 * rf, 1)
+        tolerance: 1
+        unit: GB
+        explanation: 'Con escrituras en millones y 1 GB = 1 000 000 KB, cada millón de registros de K kilobytes equivale a K GB/día. Luego multiplica por 365 días y por el factor de replicación.'
+      - id: fanout-tail
+        kind: numeric
+        prompt: 'Un agregador consulta en paralelo **{n}** servicios independientes; cada uno tiene un `1 %` (`0,01`) de probabilidad de superar su latencia P99. ¿Qué porcentaje de peticiones globales sufrirá al menos una rama lenta? (redondea a 1 decimal)'
+        vars:
+          n: { min: 10, max: 80, step: 10 }
+        answer: round((1 - (0.99 ^ n)) * 100, 1)
+        tolerance: 0.2
+        unit: '%'
+        explanation: 'Todas las ramas son rápidas con probabilidad 0,99^N. Por complemento, al menos una cae en P99 con probabilidad (1 − 0,99^N) × 100.'
+      - id: percentile-aggregation
+        kind: single
+        prompt: 'Tu API corre en 12 pods y cada pod reporta su P99 local en Prometheus. Un compañero propone promediar esos 12 valores para obtener el P99 del servicio. ¿Qué debes responder?'
+        options:
+          - { text: 'Es matemáticamente inválido; hay que agregar los histogramas de latencia de todos los pods antes de calcular el percentil global', correct: true }
+          - { text: 'Es exacto siempre que el balanceador reparta peticiones con round-robin' }
+          - { text: 'Basta con usar la mediana de los 12 P99 para eliminar valores atípicos' }
+          - { text: 'Conviene multiplicar el promedio de los 12 P99 por el número de zonas de disponibilidad' }
+        explanation: Los percentiles no son linealmente agregables. Para conocer el P99 de la flota se fusionan los buckets de histogramas (o trazas crudas) y se calcula el percentil sobre la distribución combinada.
+      - id: hedged-requests
+        kind: multiple
+        prompt: '¿Qué prácticas controlan la latencia de cola P99 sin provocar tormentas de tráfico en el sistema?'
+        options:
+          - { text: 'Aplicar hedged requests únicamente en lecturas idempotentes tras superar el P95 y con un presupuesto máximo de carga extra', correct: true }
+          - { text: 'Propagar deadlines por petición y cancelar trabajo huérfano cuando el presupuesto de tiempo expire', correct: true }
+          - { text: 'Enviar hedged requests en mutaciones de cobro sin clave de idempotencia para acelerar el checkout' }
+          - { text: 'Reducir el número de llamadas síncronas en fan-out agrupando peticiones por lote', correct: true }
+        explanation: Las hedged requests duplican lecturas solo cuando son idempotentes y bajo un límite de tráfico extra; combinarlas con deadlines y menos fan-out controla la cola sin amplificar fallos.
+      - id: mean-latency-myth
+        kind: truefalse
+        prompt: 'Si cada uno de los 50 shards consultados en paralelo mantiene una latencia media de 12 ms, el endpoint agregador casi nunca superará los 25 ms para los usuarios.'
+        answer: false
+        explanation: La latencia media ignora la cola. Con 50 llamadas paralelas independientes, casi el 40 % de las peticiones globales experimentará la latencia P99 de al menos un shard.
+  en:
+    title: Size capacity and tail latency
+    intro: Parameters change on every attempt. Apply the formulas using 86,400 s/day, decimal units (1 GB = 1,000,000 KB, 1 byte = 8 bits) and fan-out probability.
+    itemsPerAttempt: 6
+    items:
+      - id: peak-qps
+        kind: numeric
+        prompt: 'A platform has **{dau} million** DAU, each user sends **{req}** requests per day and the peak multiplier is **{peak}×**. Using `86,400` s/day, how many **peak QPS** must the system sustain? (round to 1 decimal)'
+        vars:
+          dau: { min: 1, max: 5, step: 0.5 }
+          req: { min: 10, max: 30, step: 5 }
+          peak: { min: 2, max: 5, step: 1 }
+        answer: round((dau * 1000000 * req / 86400) * peak, 1)
+        tolerance: 1
+        unit: QPS
+        explanation: 'First compute average QPS: (DAU × requests/day) ÷ 86,400. Then multiply by the peak factor.'
+      - id: egress-bandwidth
+        kind: numeric
+        prompt: 'Your API serves **{qps} peak QPS** with an average payload of **{kb} KB** (`1 byte = 8 bits`, `1 Mbps = 1,000 kbps`). How many **Mbps** of egress bandwidth are required? (round to 1 decimal)'
+        vars:
+          qps: { min: 500, max: 3000, step: 250 }
+          kb: { min: 20, max: 100, step: 10 }
+        answer: round(qps * kb * 8 / 1000, 1)
+        tolerance: 0.5
+        unit: Mbps
+        explanation: 'Bandwidth in Mbps = QPS × KB × 8 ÷ 1,000. Remember to multiply by 8 to convert bytes into bits.'
+      - id: annual-storage
+        kind: numeric
+        prompt: 'An ingestion service writes **{writes} million** events per day at **{kb} KB** each with a **{rf}×** replication factor. Using decimal GB (`1 GB = 1,000,000 KB`) and `365` days/year, how many raw **GB** are needed per year? (round to 1 decimal)'
+        vars:
+          writes: { min: 2, max: 10, step: 2 }
+          kb: { min: 2, max: 8, step: 2 }
+          rf: { min: 2, max: 3, step: 1 }
+        answer: round(writes * kb * 365 * rf, 1)
+        tolerance: 1
+        unit: GB
+        explanation: 'With writes in millions and 1 GB = 1,000,000 KB, each million records of K kilobytes equals K GB/day. Multiply by 365 days and the replication factor.'
+      - id: fanout-tail
+        kind: numeric
+        prompt: 'An aggregator fans out in parallel to **{n}** independent services; each has a `1%` (`0.01`) chance of exceeding its P99 latency target. What percentage of overall requests will hit at least one slow branch? (round to 1 decimal)'
+        vars:
+          n: { min: 10, max: 80, step: 10 }
+        answer: round((1 - (0.99 ^ n)) * 100, 1)
+        tolerance: 0.2
+        unit: '%'
+        explanation: 'All branches finish fast with probability 0.99^N. Taking the complement, at least one branch hits P99 with probability (1 − 0.99^N) × 100.'
+      - id: percentile-aggregation
+        kind: single
+        prompt: 'Your API runs across 12 pods and each pod reports its local P99 in Prometheus. A teammate suggests averaging those 12 values for the service-wide P99. How should you respond?'
+        options:
+          - { text: 'That is mathematically invalid; merge the latency histograms across all pods before computing the fleet percentile', correct: true }
+          - { text: 'It is exact as long as the load balancer uses round-robin routing' }
+          - { text: 'Taking the median of the 12 P99 values removes outliers accurately' }
+          - { text: 'Multiply the average of the 12 P99s by the number of Availability Zones' }
+        explanation: Percentiles are not linearly aggregable. To compute the true fleet P99, merge histogram buckets (or raw traces) across pods and evaluate the percentile on the combined distribution.
+      - id: hedged-requests
+        kind: multiple
+        prompt: 'Which practices curb P99 tail latency without triggering traffic amplification storms?'
+        options:
+          - { text: 'Use hedged requests only on idempotent reads after passing P95 and under a strict extra-load budget', correct: true }
+          - { text: 'Propagate per-request deadlines and cancel downstream work once the time budget expires', correct: true }
+          - { text: 'Issue hedged requests on payment charges without idempotency keys to speed up checkout' }
+          - { text: 'Shrink synchronous fan-out by batching downstream reads', correct: true }
+        explanation: Hedged requests duplicate reads only when idempotent and load-capped; pairing them with propagated deadlines and smaller fan-out tames tail latency safely.
+      - id: mean-latency-myth
+        kind: truefalse
+        prompt: 'If each of 50 parallel downstream shards maintains a 12 ms average latency, the aggregator endpoint will almost never exceed 25 ms for users.'
+        answer: false
+        explanation: Mean latency hides the tail. Across 50 independent parallel calls, nearly 40% of end-user requests will hit the P99 latency of at least one shard.

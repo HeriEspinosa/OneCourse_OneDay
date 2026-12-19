@@ -1,0 +1,134 @@
+type: QUIZ
+settings:
+  minTimeSec: 40
+content:
+  es:
+    title: Calcula disponibilidad, SLA y estrategia DR
+    intro: Los valores numéricos cambian en cada intento. Aplica las fórmulas de serie, paralelo y presupuesto de caída.
+    itemsPerAttempt: 6
+    items:
+      - id: series-availability
+        kind: numeric
+        prompt: 'Una petición de checkout depende en serie de la API (disponibilidad **{a} %**) y de la base de datos (disponibilidad **{b} %**). ¿Cuál es la disponibilidad compuesta del sistema en porcentaje? (redondea a 2 decimales)'
+        vars:
+          a: { min: 98, max: 99.8, step: 0.2 }
+          b: { min: 98, max: 99.8, step: 0.2 }
+        answer: round((a * b) / 100, 2)
+        tolerance: 0.02
+        unit: '%'
+        explanation: 'En serie se multiplican las disponibilidades en proporción: (a ÷ 100) × (b ÷ 100) × 100 = (a × b) ÷ 100. Cada dependencia síncrona reduce el total.'
+      - id: parallel-availability
+        kind: numeric
+        prompt: 'Despliegas dos nodos independientes en paralelo (uno en cada Zona de Disponibilidad detrás de un ALB). Cada nodo tiene una disponibilidad individual de **{a} %**. ¿Cuál es la disponibilidad combinada en porcentaje? (redondea a 2 decimales)'
+        vars:
+          a: { min: 95, max: 99, step: 1 }
+        answer: round((1 - (1 - a / 100) ^ 2) * 100, 2)
+        tolerance: 0.02
+        unit: '%'
+        explanation: 'En paralelo el sistema solo cae si fallan ambos nodos a la vez: A = 1 − (1 − a/100)². Al multiplicarlo por 100 obtienes el porcentaje.'
+      - id: sla-downtime
+        kind: numeric
+        prompt: 'Tu plataforma firma un SLA mensual de **{sla} %** sobre un mes estándar de 30 días (43 200 minutos). ¿Cuántos minutos máximos de indisponibilidad permite ese SLA al mes? (redondea a 1 decimal)'
+        vars:
+          sla: { min: 99, max: 99.9, step: 0.1 }
+        answer: round((100 - sla) / 100 * 43200, 1)
+        tolerance: 0.5
+        unit: min
+        explanation: 'Indisponibilidad permitida = ((100 − SLA) ÷ 100) × 43 200 minutos. Por ejemplo, 99,9 % equivale a 43,2 minutos al mes.'
+      - id: rpo-vs-rto
+        kind: single
+        prompt: 'El contrato con clientes exige no perder más de 5 minutos de transacciones ante un desastre y restaurar la plataforma en menos de 30 minutos. ¿Cómo se clasifican ambos requisitos?'
+        options:
+          - { text: 'RPO = 5 minutos y RTO = 30 minutos', correct: true }
+          - { text: 'RTO = 5 minutos y RPO = 30 minutos' }
+          - { text: 'Ambos definen el SLA de disponibilidad anual' }
+          - { text: 'RPO = 30 minutos y MTTR = 5 minutos' }
+        explanation: RPO (Recovery Point Objective) mide la pérdida máxima tolerable de datos en el tiempo; RTO (Recovery Time Objective) mide el tiempo máximo para restablecer el servicio.
+      - id: dr-order
+        kind: order
+        prompt: 'Ordena las cuatro estrategias de recuperación ante desastres en AWS desde el menor coste continuo (mayor RTO) hasta el mayor coste continuo (RTO cercano a cero).'
+        steps:
+          - 'Backup & Restore'
+          - 'Pilot Light'
+          - 'Warm Standby'
+          - 'Multi-Site Active-Active'
+        explanation: A medida que reduces el RTO necesitas más infraestructura pre-aprovisionada en la región secundaria, subiendo en ese orden exacto desde copias frías hasta operación activa simultánea.
+      - id: multi-az-vs-region
+        kind: multiple
+        prompt: '¿Qué afirmaciones diferencian correctamente Multi-AZ de Multi-Región en AWS?'
+        options:
+          - { text: 'Multi-AZ aprovecha latencias de 1–2 ms para replicación síncrona de bases de datos con RPO cercano a cero', correct: true }
+          - { text: 'Multi-Región protege ante un fallo regional completo y suele emplear replicación asíncrona por la latencia entre regiones', correct: true }
+          - { text: 'Multi-AZ protege por sí solo contra la caída total de una Región de AWS' }
+          - { text: 'Multi-AZ debe considerarse el mínimo estándar para cargas críticas en producción', correct: true }
+        explanation: Multi-AZ cubre fallos de centro de datos dentro de una misma Región con replicación síncrona; para sobrevivir a una caída regional completa se necesita arquitectura Multi-Región.
+      - id: aws-sla-myth
+        kind: truefalse
+        prompt: 'Contratar Amazon RDS Multi-AZ con un SLA del 99,95 % garantiza automáticamente que toda tu aplicación web alcance al menos ese 99,95 % de disponibilidad.'
+        answer: false
+        explanation: El SLA de un servicio gestionado cubre su infraestructura, pero no fallos de tu código, despliegues defectuosos, dependencias síncronas adicionales ni componentes desplegados en una sola AZ.
+  en:
+    title: Calculate availability, SLAs and DR strategy
+    intro: Numeric values change on every attempt. Apply the series, parallel and downtime budget formulas.
+    itemsPerAttempt: 6
+    items:
+      - id: series-availability
+        kind: numeric
+        prompt: 'A checkout request depends in series on the API (**{a}%** availability) and the database (**{b}%** availability). What is the composite availability in percent? (round to 2 decimals)'
+        vars:
+          a: { min: 98, max: 99.8, step: 0.2 }
+          b: { min: 98, max: 99.8, step: 0.2 }
+        answer: round((a * b) / 100, 2)
+        tolerance: 0.02
+        unit: '%'
+        explanation: 'In series, multiply the proportional availabilities: (a ÷ 100) × (b ÷ 100) × 100 = (a × b) ÷ 100. Every synchronous dependency reduces total availability.'
+      - id: parallel-availability
+        kind: numeric
+        prompt: 'You deploy two independent nodes in parallel (one per Availability Zone behind an ALB). Each node has an individual availability of **{a}%**. What is the combined availability in percent? (round to 2 decimals)'
+        vars:
+          a: { min: 95, max: 99, step: 1 }
+        answer: round((1 - (1 - a / 100) ^ 2) * 100, 2)
+        tolerance: 0.02
+        unit: '%'
+        explanation: 'In parallel, the system only fails if both nodes fail at once: A = 1 − (1 − a/100)². Multiply by 100 to express the percentage.'
+      - id: sla-downtime
+        kind: numeric
+        prompt: 'Your platform commits to a **{sla}%** monthly SLA over a standard 30-day month (43,200 minutes). How many maximum minutes of downtime does that SLA allow per month? (round to 1 decimal)'
+        vars:
+          sla: { min: 99, max: 99.9, step: 0.1 }
+        answer: round((100 - sla) / 100 * 43200, 1)
+        tolerance: 0.5
+        unit: min
+        explanation: 'Allowed downtime = ((100 − SLA) ÷ 100) × 43,200 minutes. For example, 99.9% equals 43.2 minutes per month.'
+      - id: rpo-vs-rto
+        kind: single
+        prompt: 'Customer contracts require losing no more than 5 minutes of transactions in a disaster and restoring the platform within 30 minutes. How are these two targets classified?'
+        options:
+          - { text: 'RPO = 5 minutes and RTO = 30 minutes', correct: true }
+          - { text: 'RTO = 5 minutes and RPO = 30 minutes' }
+          - { text: 'Both define the annual availability SLA' }
+          - { text: 'RPO = 30 minutes and MTTR = 5 minutes' }
+        explanation: RPO (Recovery Point Objective) sets maximum acceptable data loss measured in time; RTO (Recovery Time Objective) sets maximum acceptable time to restore service.
+      - id: dr-order
+        kind: order
+        prompt: 'Order the four AWS disaster recovery strategies from lowest ongoing cost (highest RTO) to highest ongoing cost (near-zero RTO).'
+        steps:
+          - 'Backup & Restore'
+          - 'Pilot Light'
+          - 'Warm Standby'
+          - 'Multi-Site Active-Active'
+        explanation: Lowering RTO requires keeping progressively more infrastructure running in the secondary region, climbing in that exact order from cold backups to active-active operation.
+      - id: multi-az-vs-region
+        kind: multiple
+        prompt: 'Which statements accurately contrast Multi-AZ and Multi-Region architectures in AWS?'
+        options:
+          - { text: 'Multi-AZ uses 1–2 ms latency for synchronous database replication with near-zero RPO', correct: true }
+          - { text: 'Multi-Region protects against a full regional outage and typically relies on asynchronous replication due to cross-region latency', correct: true }
+          - { text: 'Multi-AZ alone protects against an entire AWS Region going offline' }
+          - { text: 'Multi-AZ should be treated as the baseline for critical production workloads', correct: true }
+        explanation: Multi-AZ survives facility outages inside one Region via synchronous replication; surviving an entire regional failure requires a Multi-Region architecture.
+      - id: aws-sla-myth
+        kind: truefalse
+        prompt: 'Running Amazon RDS Multi-AZ with a 99.95% SLA automatically guarantees that your entire web application achieves at least 99.95% availability.'
+        answer: false
+        explanation: A managed service SLA covers its underlying infrastructure, not application bugs, faulty deployments, additional synchronous dependencies or single-AZ compute tiers.

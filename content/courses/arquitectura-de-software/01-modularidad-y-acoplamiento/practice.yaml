@@ -1,0 +1,128 @@
+type: QUIZ
+settings:
+  minTimeSec: 35
+content:
+  es:
+    title: Diagnóstico de módulos y fronteras
+    intro: Evalúa una base de código TypeScript que ha crecido rápido y decide cómo reforzar sus fronteras sin sobreingeniería.
+    itemsPerAttempt: 5
+    items:
+      - id: shotgun-surgery
+        kind: single
+        prompt: 'Añadir un nuevo campo de retención fiscal obliga a editar archivos en 6 carpetas de primer nivel (`/controllers`, `/services`, `/repositories`, `/dtos`, `/mappers`, `/validators`). ¿Qué problema estructural describe mejor esta situación?'
+        options:
+          - { text: 'Baja cohesión por corte horizontal en capas técnicas (cirugía de escopeta); conviene agrupar por capacidad de negocio con una fachada pública', correct: true }
+          - { text: 'Exceso de encapsulación; la solución es fusionar todo en un único archivo global' }
+          - { text: 'Falta de microservicios; solo desplegar seis servidores independientes lo corrige' }
+          - { text: 'Un límite de TypeScript; basta con desactivar el modo estricto del compilador' }
+        explanation: Agrupar la raíz por capas técnicas dispersa cada cambio de negocio. Cortar por capacidad (como `billing` o `catalog`) devuelve cohesión y propiedad clara.
+      - id: connascence-weaken
+        kind: single
+        prompt: 'El módulo `checkout` llama al módulo `billing` con `charge(id, 4900, true, false, 2)`, donde `2` significa «tarjeta rechazada». ¿Qué tipos de connascence cruzan la frontera y cómo debilitarlos?'
+        options:
+          - { text: 'Connascence de Posición y de Significado; pasar un objeto tipado con propiedades con nombre y una unión discriminada reduce el acoplamiento a Nombre y Tipo', correct: true }
+          - { text: 'Connascence de Tiempo y de Identidad; basta con añadir un `setTimeout` antes de la llamada' }
+          - { text: 'Connascence de Nombre; hay que renombrar los parámetros a `a, b, c, d, e` para desacoplar' }
+          - { text: 'No existe connascence porque ambos módulos compilan en el mismo repositorio' }
+        explanation: Depender del orden de cinco argumentos es Connascence de Posición (CoP) y usar el número mágico `2` es Connascence de Significado (CoM). Un objeto tipado y etiquetas explícitas los degradan a CoN y CoT.
+      - id: connascence-locality
+        kind: truefalse
+        prompt: 'Según el eje de localidad de la connascence, un acoplamiento fuerte es igual de riesgoso dentro de una función privada pequeña que entre dos módulos de negocio independientes.'
+        answer: false
+        explanation: La localidad establece que una connascence más fuerte es manejable dentro de un módulo cohesivo y pequeño, pero peligrosa cuando cruza fronteras entre módulos distantes.
+      - id: instability-calc
+        kind: numeric
+        prompt: 'El módulo `pricing` tiene {ca} módulos entrantes que dependen de él ($C_a$) y depende de {ce} módulos externos ($C_e$). Calcula su métrica de inestabilidad $I = C_e / (C_a + C_e)$ redondeada a 2 decimales.'
+        vars:
+          ca: { min: 1, max: 12, step: 1 }
+          ce: { min: 1, max: 12, step: 1 }
+        answer: 'round(ce / (ca + ce), 2)'
+        tolerance: 0.01
+        unit: 'I'
+        explanation: 'La inestabilidad se calcula como I = Ce / (Ca + Ce). Valores cercanos a 0 indican módulos estables con muchos dependientes; valores cercanos a 1 indican módulos volátiles.'
+      - id: boundary-enforcement
+        kind: multiple
+        prompt: '¿Qué prácticas mantienen sanas las fronteras entre módulos en un proyecto TypeScript / Node.js 26?'
+        options:
+          - { text: 'Exponer una fachada pública explícita (`index.ts` o `exports` en `package.json`) y ocultar la carpeta `internal/`', correct: true }
+          - { text: 'Ejecutar en CI reglas automatizadas (`dependency-cruiser` o `eslint-plugin-boundaries`) que bloqueen ciclos e importaciones internas', correct: true }
+          - { text: 'Asegurar que módulos volátiles (controladores HTTP) dependan de módulos estables (políticas de dominio)', correct: true }
+          - { text: 'Permitir que cualquier módulo importe entidades ORM internas de otro para evitar mapear datos' }
+        explanation: Las fronteras solo sobreviven cuando son explícitas, siguen la regla de dependencias hacia lo estable y se verifican automáticamente en CI.
+      - id: break-cycle
+        kind: order
+        prompt: 'Ordena los pasos para romper de forma limpia una dependencia circular entre los módulos `orders` y `billing`.'
+        steps:
+          - 'Identificar el concepto o contrato compartido que origina el ciclo entre ambos módulos'
+          - 'Invertir una de las dependencias extrayendo una interfaz estable o un evento en el lado adecuado'
+          - 'Actualizar las importaciones para que ambos módulos solo dependan de contratos públicos acíclicos'
+          - 'Añadir una regla automatizada en CI para rechazar futuros ciclos en el grafo de dependencias'
+        explanation: Primero se diagnostica la causa del ciclo, luego se invierte o extrae el contrato, se limpian las importaciones y finalmente se automatiza la prevención en CI.
+      - id: connascence-term
+        kind: fill
+        prompt: 'La taxonomía propuesta por Meilir Page-Jones para clasificar el acoplamiento por fuerza, localidad y grado se llama ________.'
+        accept: [connascence, conascencia]
+        caseSensitive: false
+        explanation: Connascence ofrece un vocabulario concreto para comparar tipos de acoplamiento y priorizar qué refactorizar en las fronteras del sistema.
+  en:
+    title: Diagnosing modules and boundaries
+    intro: Evaluate a fast-growing TypeScript codebase and decide how to harden its boundaries without over-engineering.
+    itemsPerAttempt: 5
+    items:
+      - id: shotgun-surgery
+        kind: single
+        prompt: 'Adding a new tax withholding field forces edits across 6 top-level folders (`/controllers`, `/services`, `/repositories`, `/dtos`, `/mappers`, `/validators`). Which structural issue best explains this?'
+        options:
+          - { text: 'Low cohesion from horizontal slicing by technical layer (shotgun surgery); group by business capability behind a public facade', correct: true }
+          - { text: 'Too much encapsulation; merging everything into one global file solves it' }
+          - { text: 'Missing microservices; only deploying six separate servers fixes it' }
+          - { text: 'A TypeScript compiler limitation; turning off strict mode resolves it' }
+        explanation: Slicing the root by technical layers scatters every business change. Slicing by capability (such as `billing` or `catalog`) restores cohesion and clear ownership.
+      - id: connascence-weaken
+        kind: single
+        prompt: 'Module `checkout` calls module `billing` with `charge(id, 4900, true, false, 2)`, where `2` means "card declined". Which forms of connascence cross the boundary and how do you weaken them?'
+        options:
+          - { text: 'Connascence of Position and Meaning; passing a typed object with named fields and a discriminated union reduces coupling to Name and Type', correct: true }
+          - { text: 'Connascence of Timing and Identity; adding a `setTimeout` before the call fixes it' }
+          - { text: 'Connascence of Name; renaming parameters to `a, b, c, d, e` decouples them' }
+          - { text: 'No connascence exists because both modules live in the same repository' }
+        explanation: Depending on the position of five arguments is Connascence of Position (CoP) and magic code `2` is Connascence of Meaning (CoM). Named option objects and explicit unions degrade them to CoN and CoT.
+      - id: connascence-locality
+        kind: truefalse
+        prompt: 'According to the locality axis of connascence, strong coupling is equally risky inside a small private function as it is across two independent business modules.'
+        answer: false
+        explanation: Locality states that stronger connascence is manageable inside a small cohesive boundary, but dangerous when it crosses distant module boundaries.
+      - id: instability-calc
+        kind: numeric
+        prompt: 'Module `pricing` has {ca} incoming modules depending on it ($C_a$) and depends on {ce} external modules ($C_e$). Compute its instability metric $I = C_e / (C_a + C_e)$ rounded to 2 decimal places.'
+        vars:
+          ca: { min: 1, max: 12, step: 1 }
+          ce: { min: 1, max: 12, step: 1 }
+        answer: 'round(ce / (ca + ce), 2)'
+        tolerance: 0.01
+        unit: 'I'
+        explanation: 'Instability is computed as I = Ce / (Ca + Ce). Values near 0 indicate stable modules with many dependents; values near 1 indicate volatile modules.'
+      - id: boundary-enforcement
+        kind: multiple
+        prompt: 'Which practices keep module boundaries healthy in a TypeScript / Node.js 26 codebase?'
+        options:
+          - { text: 'Expose an explicit public facade (`index.ts` or `package.json` `exports`) and keep `internal/` private', correct: true }
+          - { text: 'Run automated CI checks (`dependency-cruiser` or `eslint-plugin-boundaries`) that fail on cycles and deep imports', correct: true }
+          - { text: 'Ensure volatile modules (HTTP controllers) depend on stable modules (domain policies)', correct: true }
+          - { text: 'Allow any module to import internal ORM entities from another module to skip mapping' }
+        explanation: Boundaries only survive when they are explicit, point dependencies toward stability, and are enforced automatically in CI.
+      - id: break-cycle
+        kind: order
+        prompt: 'Order the steps to cleanly break a circular dependency between the `orders` and `billing` modules.'
+        steps:
+          - 'Identify the shared concept or contract causing the cycle between both modules'
+          - 'Invert one dependency by extracting a stable interface or event on the proper side'
+          - 'Update imports so both modules depend only on acyclic public contracts'
+          - 'Add an automated CI rule to reject future cycles in the dependency graph'
+        explanation: First diagnose the cycle root cause, then invert or extract the contract, clean up imports, and finally automate prevention in CI.
+      - id: connascence-term
+        kind: fill
+        prompt: 'The coupling taxonomy introduced by Meilir Page-Jones that classifies dependencies by strength, locality and degree is called ________.'
+        accept: [connascence]
+        caseSensitive: false
+        explanation: Connascence gives engineers a concrete vocabulary to compare coupling forms and decide what to refactor across system boundaries.

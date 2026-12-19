@@ -1,0 +1,298 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 6
+content:
+  es:
+    title: Embudo secuencial de activación en PostgreSQL
+    instructions: |
+      Tienes la tabla `eventos` con las acciones de los usuarios de un SaaS. Construye un **embudo secuencial estricto** de 3 etapas:
+
+      1. `registro` (`orden = 1`)
+      2. `proyecto_creado` (`orden = 2`)
+      3. `primer_informe` (`orden = 3`)
+
+      Reglas de progresión por usuario:
+
+      - Un usuario entra en la etapa 1 si tiene al menos un evento `'registro'`; su fecha de referencia es su primera fecha de registro (`t1 = MIN(fecha)`).
+      - Avanza a la etapa 2 si entró en la etapa 1 y tiene al menos un evento `'proyecto_creado'` con `fecha >= t1`; su fecha de referencia es la primera fecha válida (`t2`).
+      - Avanza a la etapa 3 si entró en la etapa 2 y tiene al menos un evento `'primer_informe'` con `fecha >= t2`.
+
+      Devuelve exactamente las 3 filas (aunque alguna tenga 0 usuarios) con estas columnas en orden:
+
+      - `orden`: `1`, `2` o `3`
+      - `etapa`: nombre de la etapa
+      - `usuarios`: usuarios distintos que califican en esa etapa
+      - `conv_total_pct`: porcentaje respecto a la etapa 1, redondeado a 1 decimal (`0` si la etapa 1 tiene 0 usuarios)
+      - `conv_paso_pct`: porcentaje respecto a la etapa anterior, redondeado a 1 decimal (`100` en la etapa 1 si hay usuarios; `0` si el denominador es 0)
+
+      Ordena por `orden` ascendente.
+    starter: |
+      SELECT
+        1 AS orden,
+        evento AS etapa,
+        COUNT(*) AS usuarios,
+        100.0 AS conv_total_pct,
+        100.0 AS conv_paso_pct
+      FROM eventos
+      GROUP BY evento
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE eventos (
+          id         int PRIMARY KEY,
+          usuario_id int NOT NULL,
+          evento     text NOT NULL, -- 'registro', 'proyecto_creado', 'primer_informe'
+          fecha      date NOT NULL
+        );
+    visibleTests:
+      - name: Progresión secuencial con duplicados, mismo día y eventos fuera de orden
+        data:
+          eventos:
+            - { id: 1, usuario_id: 1, evento: registro, fecha: '2026-03-01' }
+            - { id: 2, usuario_id: 1, evento: proyecto_creado, fecha: '2026-03-01' }
+            - { id: 3, usuario_id: 1, evento: proyecto_creado, fecha: '2026-03-02' }
+            - { id: 4, usuario_id: 1, evento: primer_informe, fecha: '2026-03-03' }
+            - { id: 5, usuario_id: 2, evento: registro, fecha: '2026-03-01' }
+            - { id: 6, usuario_id: 2, evento: proyecto_creado, fecha: '2026-03-04' }
+            - { id: 7, usuario_id: 3, evento: registro, fecha: '2026-03-02' }
+            - { id: 8, usuario_id: 3, evento: primer_informe, fecha: '2026-03-05' }
+            - { id: 9, usuario_id: 4, evento: proyecto_creado, fecha: '2026-03-01' }
+            - { id: 10, usuario_id: 4, evento: registro, fecha: '2026-03-03' }
+            - { id: 11, usuario_id: 5, evento: registro, fecha: '2026-03-02' }
+            - { id: 12, usuario_id: 5, evento: proyecto_creado, fecha: '2026-03-05' }
+            - { id: 13, usuario_id: 5, evento: primer_informe, fecha: '2026-03-04' }
+        expected:
+          - [1, registro, 5, 100, 100]
+          - [2, proyecto_creado, 3, 60, 60]
+          - [3, primer_informe, 1, 20, 33.3]
+      - name: Etapas posteriores vacías sin división por cero
+        data:
+          eventos:
+            - { id: 1, usuario_id: 10, evento: registro, fecha: '2026-04-01' }
+            - { id: 2, usuario_id: 11, evento: registro, fecha: '2026-04-02' }
+        expected:
+          - [1, registro, 2, 100, 100]
+          - [2, proyecto_creado, 0, 0, 0]
+          - [3, primer_informe, 0, 0, 0]
+    hidden:
+      data:
+        type: object
+        fields:
+          eventos:
+            type: array
+            minLength: 6
+            maxLength: 24
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                usuario_id: { type: pick, values: [1, 2, 3, 4, 5, 6] }
+                evento: { type: pick, values: [registro, registro, proyecto_creado, proyecto_creado, primer_informe] }
+                fecha: { type: date, from: '2026-01-01', to: '2026-01-20' }
+      edgeCases:
+        - data:
+            eventos:
+              - { id: 1, usuario_id: 1, evento: proyecto_creado, fecha: '2026-02-01' }
+              - { id: 2, usuario_id: 1, evento: registro, fecha: '2026-02-05' }
+              - { id: 3, usuario_id: 1, evento: proyecto_creado, fecha: '2026-02-07' }
+              - { id: 4, usuario_id: 1, evento: primer_informe, fecha: '2026-02-07' }
+        - data:
+            eventos:
+              - { id: 1, usuario_id: 9, evento: proyecto_creado, fecha: '2026-02-03' }
+              - { id: 2, usuario_id: 9, evento: primer_informe, fecha: '2026-02-04' }
+      reference: |
+        WITH paso1 AS (
+          SELECT usuario_id, MIN(fecha) AS t1
+          FROM eventos
+          WHERE evento = 'registro'
+          GROUP BY usuario_id
+        ),
+        paso2 AS (
+          SELECT p1.usuario_id, MIN(e.fecha) AS t2
+          FROM paso1 p1
+          JOIN eventos e
+            ON e.usuario_id = p1.usuario_id
+           AND e.evento = 'proyecto_creado'
+           AND e.fecha >= p1.t1
+          GROUP BY p1.usuario_id
+        ),
+        paso3 AS (
+          SELECT DISTINCT p2.usuario_id
+          FROM paso2 p2
+          JOIN eventos e
+            ON e.usuario_id = p2.usuario_id
+           AND e.evento = 'primer_informe'
+           AND e.fecha >= p2.t2
+        ),
+        conteos AS (
+          SELECT 1 AS orden, 'registro' AS etapa, (SELECT COUNT(*) FROM paso1) AS usuarios
+          UNION ALL
+          SELECT 2, 'proyecto_creado', (SELECT COUNT(*) FROM paso2)
+          UNION ALL
+          SELECT 3, 'primer_informe', (SELECT COUNT(*) FROM paso3)
+        ),
+        tasas AS (
+          SELECT
+            orden,
+            etapa,
+            usuarios,
+            FIRST_VALUE(usuarios) OVER (ORDER BY orden) AS base_usuarios,
+            LAG(usuarios) OVER (ORDER BY orden) AS prev_usuarios
+          FROM conteos
+        )
+        SELECT
+          orden,
+          etapa,
+          usuarios,
+          COALESCE(ROUND(100.0 * usuarios / NULLIF(base_usuarios, 0), 1), 0) AS conv_total_pct,
+          COALESCE(ROUND(100.0 * usuarios / NULLIF(COALESCE(prev_usuarios, usuarios), 0), 1), 0) AS conv_paso_pct
+        FROM tasas
+        ORDER BY orden
+  en:
+    title: Sequential activation funnel in PostgreSQL
+    instructions: |
+      You have the `events` table containing SaaS user actions. Build a **strict sequential 3-step funnel**:
+
+      1. `signup` (`step_order = 1`)
+      2. `project_created` (`step_order = 2`)
+      3. `first_report` (`step_order = 3`)
+
+      Per-user progression rules:
+
+      - A user enters step 1 if they have at least one `'signup'` event; their anchor date is their earliest signup date (`t1 = MIN(event_date)`).
+      - They advance to step 2 if they entered step 1 and have at least one `'project_created'` event with `event_date >= t1`; their anchor date is the earliest qualifying date (`t2`).
+      - They advance to step 3 if they entered step 2 and have at least one `'first_report'` event with `event_date >= t2`.
+
+      Return all 3 rows (even if a stage has 0 users) with these exact columns in order:
+
+      - `step_order`: `1`, `2`, or `3`
+      - `stage`: stage name
+      - `users`: distinct users qualifying for that stage
+      - `overall_conv_pct`: percentage of step-1 users rounded to 1 decimal (`0` when step 1 has 0 users)
+      - `step_conv_pct`: percentage of previous-stage users rounded to 1 decimal (`100` on step 1 when users > 0; `0` when the denominator is 0)
+
+      Order by `step_order` ascending.
+    starter: |
+      SELECT
+        1 AS step_order,
+        event_name AS stage,
+        COUNT(*) AS users,
+        100.0 AS overall_conv_pct,
+        100.0 AS step_conv_pct
+      FROM events
+      GROUP BY event_name
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE events (
+          id         int PRIMARY KEY,
+          user_id    int NOT NULL,
+          event_name text NOT NULL, -- 'signup', 'project_created', 'first_report'
+          event_date date NOT NULL
+        );
+    visibleTests:
+      - name: Sequential progression with duplicates, same-day events, and out-of-order dates
+        data:
+          events:
+            - { id: 1, user_id: 1, event_name: signup, event_date: '2026-03-01' }
+            - { id: 2, user_id: 1, event_name: project_created, event_date: '2026-03-01' }
+            - { id: 3, user_id: 1, event_name: project_created, event_date: '2026-03-02' }
+            - { id: 4, user_id: 1, event_name: first_report, event_date: '2026-03-03' }
+            - { id: 5, user_id: 2, event_name: signup, event_date: '2026-03-01' }
+            - { id: 6, user_id: 2, event_name: project_created, event_date: '2026-03-04' }
+            - { id: 7, user_id: 3, event_name: signup, event_date: '2026-03-02' }
+            - { id: 8, user_id: 3, event_name: first_report, event_date: '2026-03-05' }
+            - { id: 9, user_id: 4, event_name: project_created, event_date: '2026-03-01' }
+            - { id: 10, user_id: 4, event_name: signup, event_date: '2026-03-03' }
+            - { id: 11, user_id: 5, event_name: signup, event_date: '2026-03-02' }
+            - { id: 12, user_id: 5, event_name: project_created, event_date: '2026-03-05' }
+            - { id: 13, user_id: 5, event_name: first_report, event_date: '2026-03-04' }
+        expected:
+          - [1, signup, 5, 100, 100]
+          - [2, project_created, 3, 60, 60]
+          - [3, first_report, 1, 20, 33.3]
+      - name: Empty downstream stages without division by zero
+        data:
+          events:
+            - { id: 1, user_id: 10, event_name: signup, event_date: '2026-04-01' }
+            - { id: 2, user_id: 11, event_name: signup, event_date: '2026-04-02' }
+        expected:
+          - [1, signup, 2, 100, 100]
+          - [2, project_created, 0, 0, 0]
+          - [3, first_report, 0, 0, 0]
+    hidden:
+      data:
+        type: object
+        fields:
+          events:
+            type: array
+            minLength: 6
+            maxLength: 24
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                user_id: { type: pick, values: [1, 2, 3, 4, 5, 6] }
+                event_name: { type: pick, values: [signup, signup, project_created, project_created, first_report] }
+                event_date: { type: date, from: '2026-01-01', to: '2026-01-20' }
+      edgeCases:
+        - data:
+            events:
+              - { id: 1, user_id: 1, event_name: project_created, event_date: '2026-02-01' }
+              - { id: 2, user_id: 1, event_name: signup, event_date: '2026-02-05' }
+              - { id: 3, user_id: 1, event_name: project_created, event_date: '2026-02-07' }
+              - { id: 4, user_id: 1, event_name: first_report, event_date: '2026-02-07' }
+        - data:
+            events:
+              - { id: 1, user_id: 9, event_name: project_created, event_date: '2026-02-03' }
+              - { id: 2, user_id: 9, event_name: first_report, event_date: '2026-02-04' }
+      reference: |
+        WITH step1 AS (
+          SELECT user_id, MIN(event_date) AS t1
+          FROM events
+          WHERE event_name = 'signup'
+          GROUP BY user_id
+        ),
+        step2 AS (
+          SELECT s1.user_id, MIN(e.event_date) AS t2
+          FROM step1 s1
+          JOIN events e
+            ON e.user_id = s1.user_id
+           AND e.event_name = 'project_created'
+           AND e.event_date >= s1.t1
+          GROUP BY s1.user_id
+        ),
+        step3 AS (
+          SELECT DISTINCT s2.user_id
+          FROM step2 s2
+          JOIN events e
+            ON e.user_id = s2.user_id
+           AND e.event_name = 'first_report'
+           AND e.event_date >= s2.t2
+        ),
+        counts AS (
+          SELECT 1 AS step_order, 'signup' AS stage, (SELECT COUNT(*) FROM step1) AS users
+          UNION ALL
+          SELECT 2, 'project_created', (SELECT COUNT(*) FROM step2)
+          UNION ALL
+          SELECT 3, 'first_report', (SELECT COUNT(*) FROM step3)
+        ),
+        rates AS (
+          SELECT
+            step_order,
+            stage,
+            users,
+            FIRST_VALUE(users) OVER (ORDER BY step_order) AS base_users,
+            LAG(users) OVER (ORDER BY step_order) AS prev_users
+          FROM counts
+        )
+        SELECT
+          step_order,
+          stage,
+          users,
+          COALESCE(ROUND(100.0 * users / NULLIF(base_users, 0), 1), 0) AS overall_conv_pct,
+          COALESCE(ROUND(100.0 * users / NULLIF(COALESCE(prev_users, users), 0), 1), 0) AS step_conv_pct
+        FROM rates
+        ORDER BY step_order

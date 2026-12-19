@@ -1,0 +1,253 @@
+type: CODE
+shared:
+  language: javascript
+  entry: simulateServerLifecycle
+  visibleTests:
+    - name: Fail-fast on invalid startup env without leaking values
+      args:
+        - { PORT: '80', DATABASE_URL: 'mysql://localhost/app', SHUTDOWN_TIMEOUT_MS: '500' }
+        - - { type: probe, kind: liveness }
+      expected:
+        state: failed_startup
+        exitCode: 1
+        invalidVars: [PORT, DATABASE_URL, SHUTDOWN_TIMEOUT_MS]
+        inFlight: 0
+        responses: []
+    - name: Graceful drain on SIGTERM with readiness 503 and liveness 200
+      args:
+        - { PORT: '3000', DATABASE_URL: 'postgresql://db:5432/orders' }
+        - - { type: probe, kind: readiness }
+          - { type: request_start, id: r1 }
+          - { type: signal, name: SIGTERM, atMs: 1000 }
+          - { type: probe, kind: liveness }
+          - { type: probe, kind: readiness }
+          - { type: request_start, id: r2 }
+          - { type: request_end }
+      expected:
+        state: stopped
+        exitCode: 0
+        invalidVars: []
+        inFlight: 0
+        responses:
+          - { type: probe, kind: readiness, status: 200 }
+          - { type: request, id: r1, status: 202 }
+          - { type: probe, kind: liveness, status: 200 }
+          - { type: probe, kind: readiness, status: 503 }
+          - { type: request, id: r2, status: 503 }
+    - name: Duplicate SIGTERM is idempotent and timeout forces exit
+      args:
+        - { PORT: '8080', DATABASE_URL: 'postgres://db:5432/app', SHUTDOWN_TIMEOUT_MS: '5000' }
+        - - { type: request_start, id: r1 }
+          - { type: signal, name: SIGTERM, atMs: 1000 }
+          - { type: signal, name: SIGTERM, atMs: 4000 }
+          - { type: tick, atMs: 6000 }
+          - { type: request_end }
+      expected:
+        state: forced
+        exitCode: 1
+        invalidVars: []
+        inFlight: 1
+        responses:
+          - { type: request, id: r1, status: 202 }
+    - name: Immediate stop when SIGTERM arrives with zero in-flight requests
+      args:
+        - { PORT: '4000', DATABASE_URL: 'postgres://db:5432/app' }
+        - - { type: signal, name: SIGTERM, atMs: 250 }
+          - { type: probe, kind: readiness }
+      expected:
+        state: stopped
+        exitCode: 0
+        invalidVars: []
+        inFlight: 0
+        responses: []
+  hidden:
+    count: 14
+    args:
+      - type: pick
+        values:
+          - { PORT: '3000', DATABASE_URL: 'postgres://db:5432/app', SHUTDOWN_TIMEOUT_MS: '5000' }
+          - { PORT: '8080', DATABASE_URL: 'postgresql://db:5432/billing' }
+          - { PORT: '65535', DATABASE_URL: 'postgres://127.0.0.1/test', SHUTDOWN_TIMEOUT_MS: '1000' }
+          - { PORT: '1023', DATABASE_URL: 'postgres://db:5432/app' }
+          - { PORT: '3000.5', DATABASE_URL: 'postgres://db:5432/app' }
+          - { PORT: '3000', DATABASE_URL: 'postgres://' }
+          - { PORT: '3000', DATABASE_URL: 'postgres://db/app', SHUTDOWN_TIMEOUT_MS: '200000' }
+      - type: array
+        minLength: 1
+        maxLength: 8
+        of:
+          type: pick
+          values:
+            - { type: probe, kind: liveness }
+            - { type: probe, kind: readiness }
+            - { type: request_start, id: req-a }
+            - { type: request_start, id: req-b }
+            - { type: request_end }
+            - { type: signal, name: SIGTERM, atMs: 1000 }
+            - { type: signal, name: SIGINT, atMs: 2000 }
+            - { type: tick, atMs: 3000 }
+            - { type: tick, atMs: 6500 }
+            - { type: tick, atMs: 35000 }
+    edgeCases:
+      - args: [{}, [{ type: probe, kind: liveness }]]
+      - args:
+          - { PORT: '1024', DATABASE_URL: 'postgres://db/main', SHUTDOWN_TIMEOUT_MS: '2000' }
+          - - { type: request_start, id: a }
+            - { type: request_start, id: b }
+            - { type: signal, name: SIGINT, atMs: 100 }
+            - { type: tick, atMs: 2099 }
+            - { type: request_end }
+            - { type: request_end }
+      - args:
+          - { PORT: '3000', DATABASE_URL: 'postgresql://db/main', SHUTDOWN_TIMEOUT_MS: '1000' }
+          - - { type: request_end }
+            - { type: signal, name: SIGTERM, atMs: 500 }
+    reference: |
+      function simulateServerLifecycle(env, events) {
+        const safeEnv = env && typeof env === 'object' ? env : {};
+        const invalidVars = [];
+
+        const portRaw = safeEnv.PORT;
+        const portValid =
+          typeof portRaw === 'string' &&
+          /^\d+$/.test(portRaw) &&
+          Number(portRaw) >= 1024 &&
+          Number(portRaw) <= 65535;
+        if (!portValid) invalidVars.push('PORT');
+
+        const dbRaw = safeEnv.DATABASE_URL;
+        const dbValid = typeof dbRaw === 'string' && /^postgres(ql)?:\/\/\S+$/.test(dbRaw);
+        if (!dbValid) invalidVars.push('DATABASE_URL');
+
+        let shutdownTimeoutMs = 30000;
+        const timeoutRaw = safeEnv.SHUTDOWN_TIMEOUT_MS;
+        if (timeoutRaw !== undefined) {
+          const timeoutValid =
+            typeof timeoutRaw === 'string' &&
+            /^\d+$/.test(timeoutRaw) &&
+            Number(timeoutRaw) >= 1000 &&
+            Number(timeoutRaw) <= 120000;
+          if (!timeoutValid) {
+            invalidVars.push('SHUTDOWN_TIMEOUT_MS');
+          } else {
+            shutdownTimeoutMs = Number(timeoutRaw);
+          }
+        }
+
+        if (invalidVars.length > 0) {
+          return {
+            state: 'failed_startup',
+            exitCode: 1,
+            invalidVars,
+            inFlight: 0,
+            responses: [],
+          };
+        }
+
+        let state = 'ready';
+        let exitCode = null;
+        let inFlight = 0;
+        let drainingSince = null;
+        const responses = [];
+
+        for (const event of events) {
+          if (state === 'stopped' || state === 'forced') break;
+
+          if (event.type === 'probe') {
+            if (event.kind === 'liveness') {
+              responses.push({ type: 'probe', kind: 'liveness', status: 200 });
+            } else if (event.kind === 'readiness') {
+              responses.push({ type: 'probe', kind: 'readiness', status: state === 'ready' ? 200 : 503 });
+            }
+          } else if (event.type === 'request_start') {
+            if (state === 'ready') {
+              inFlight += 1;
+              responses.push({ type: 'request', id: event.id, status: 202 });
+            } else {
+              responses.push({ type: 'request', id: event.id, status: 503 });
+            }
+          } else if (event.type === 'request_end') {
+            if (inFlight > 0) inFlight -= 1;
+            if (state === 'draining' && inFlight === 0) {
+              state = 'stopped';
+              exitCode = 0;
+            }
+          } else if (event.type === 'signal' && (event.name === 'SIGTERM' || event.name === 'SIGINT')) {
+            if (state === 'ready') {
+              if (inFlight === 0) {
+                state = 'stopped';
+                exitCode = 0;
+              } else {
+                state = 'draining';
+                drainingSince = event.atMs;
+              }
+            }
+          } else if (event.type === 'tick') {
+            if (state === 'draining' && event.atMs - drainingSince >= shutdownTimeoutMs) {
+              state = 'forced';
+              exitCode = 1;
+            }
+          }
+        }
+
+        return {
+          state,
+          exitCode,
+          invalidVars: [],
+          inFlight,
+          responses,
+        };
+      }
+content:
+  es:
+    title: Arranque fail-fast, probes y máquina de estados de graceful shutdown
+    instructions: |
+      Implementa `simulateServerLifecycle(env, events)` para validar la configuración al arrancar y simular el ciclo de vida de un servidor Node.js.
+
+      **1. Validación fail-fast de `env` (en este orden):**
+      - `PORT`: obligatorio; string solo dígitos (`/^\d+$/`) entre `1024` y `65535`.
+      - `DATABASE_URL`: obligatorio; string que cumpla `/^postgres(ql)?:\/\/\S+$/`.
+      - `SHUTDOWN_TIMEOUT_MS`: opcional (por defecto `30000`); si no es `undefined`, string solo dígitos entre `1000` y `120000`.
+      - Si falla alguna variable, devuelve inmediatamente `{ state: 'failed_startup', exitCode: 1, invalidVars, inFlight: 0, responses: [] }` sin procesar `events`.
+
+      **2. Máquina de estados (`state` arranca en `'ready'`, `exitCode: null`, `inFlight: 0`):**
+      Recorre `events` en orden y detente si `state` pasa a `'stopped'` o `'forced'`:
+      - `{ type: 'probe', kind: 'liveness' }`: añade `{ type: 'probe', kind: 'liveness', status: 200 }` (tanto en `'ready'` como en `'draining'`).
+      - `{ type: 'probe', kind: 'readiness' }`: añade `{ type: 'probe', kind: 'readiness', status: 200 }` en `'ready'`, o `503` en `'draining'`.
+      - `{ type: 'request_start', id }`: en `'ready'` incrementa `inFlight` y añade `{ type: 'request', id, status: 202 }`; en `'draining'` no incrementa `inFlight` y añade `{ type: 'request', id, status: 503 }`.
+      - `{ type: 'request_end' }`: si `inFlight > 0`, decrementa `inFlight`; si `state === 'draining'` y llega a `0`, pasa a `state = 'stopped'`, `exitCode = 0`.
+      - `{ type: 'signal', name, atMs }` (`'SIGTERM'` o `'SIGINT'`): idempotente si ya está en `'draining'`. En `'ready'`: si `inFlight === 0` pasa a `state = 'stopped'`, `exitCode = 0`; si `inFlight > 0` pasa a `state = 'draining'` guardando `drainingSince = atMs`.
+      - `{ type: 'tick', atMs }`: si `state === 'draining'` y `atMs - drainingSince >= shutdownTimeoutMs`, pasa a `state = 'forced'`, `exitCode = 1`.
+
+      Devuelve `{ state, exitCode, invalidVars: [], inFlight, responses }`.
+    starter: |
+      function simulateServerLifecycle(env, events) {
+        // 1. Valida PORT, DATABASE_URL y SHUTDOWN_TIMEOUT_MS en modo fail-fast
+        // 2. Procesa probes, requests, señales SIGTERM/SIGINT y ticks de timeout
+      }
+  en:
+    title: Fail-fast startup, probes, and graceful shutdown state machine
+    instructions: |
+      Implement `simulateServerLifecycle(env, events)` to validate startup configuration and simulate a Node.js server lifecycle.
+
+      **1. Fail-fast `env` validation (in this order):**
+      - `PORT`: required; digits-only string (`/^\d+$/`) between `1024` and `65535`.
+      - `DATABASE_URL`: required; string matching `/^postgres(ql)?:\/\/\S+$/`.
+      - `SHUTDOWN_TIMEOUT_MS`: optional (defaults to `30000`); when not `undefined`, digits-only string between `1000` and `120000`.
+      - If any variable is invalid, immediately return `{ state: 'failed_startup', exitCode: 1, invalidVars, inFlight: 0, responses: [] }` without processing `events`.
+
+      **2. State machine (`state` starts at `'ready'`, `exitCode: null`, `inFlight: 0`):**
+      Walk `events` in order and stop once `state` becomes `'stopped'` or `'forced'`:
+      - `{ type: 'probe', kind: 'liveness' }`: push `{ type: 'probe', kind: 'liveness', status: 200 }` (in both `'ready'` and `'draining'`).
+      - `{ type: 'probe', kind: 'readiness' }`: push `{ type: 'probe', kind: 'readiness', status: 200 }` in `'ready'`, or `503` in `'draining'`.
+      - `{ type: 'request_start', id }`: in `'ready'`, increment `inFlight` and push `{ type: 'request', id, status: 202 }`; in `'draining'`, keep `inFlight` unchanged and push `{ type: 'request', id, status: 503 }`.
+      - `{ type: 'request_end' }`: if `inFlight > 0`, decrement `inFlight`; if `state === 'draining'` and `inFlight` reaches `0`, set `state = 'stopped'`, `exitCode = 0`.
+      - `{ type: 'signal', name, atMs }` (`'SIGTERM'` or `'SIGINT'`): idempotent if already `'draining'`. In `'ready'`: if `inFlight === 0`, set `state = 'stopped'`, `exitCode = 0`; if `inFlight > 0`, set `state = 'draining'` and record `drainingSince = atMs`.
+      - `{ type: 'tick', atMs }`: if `state === 'draining'` and `atMs - drainingSince >= shutdownTimeoutMs`, set `state = 'forced'`, `exitCode = 1`.
+
+      Return `{ state, exitCode, invalidVars: [], inFlight, responses }`.
+    starter: |
+      function simulateServerLifecycle(env, events) {
+        // 1. Validate PORT, DATABASE_URL, and SHUTDOWN_TIMEOUT_MS fail-fast
+        // 2. Process probes, requests, SIGTERM/SIGINT signals, and timeout ticks
+      }

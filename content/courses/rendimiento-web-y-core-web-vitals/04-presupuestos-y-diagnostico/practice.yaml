@@ -1,0 +1,188 @@
+type: SIMULATION
+content:
+  es:
+    title: Caída de conversión móvil en ModaSur
+    intro: 'La directora de e-commerce de ModaSur reporta una caída del 14 % en la conversión móvil durante los últimos 10 días tras lanzar la campaña de otoño. En tu portátil de oficina la tienda parece ir bien. Lideras la investigación técnica.'
+    competencies:
+      - { id: diagnostico, label: Rigor de diagnóstico }
+      - { id: remediacion, label: Remediación técnica }
+      - { id: gobernanza, label: Gobernanza y presupuestos }
+    start: alerta
+    nodes:
+      alerta:
+        text: 'El equipo comercial sospecha de un problema técnico en las fichas de producto móviles, pero no hay errores 500 en el backend. ¿Cuál es tu primer paso?'
+        choices:
+          - text: 'Abrir el panel de RUM móvil en p75 segmentado por fecha, plantilla y atribución de Core Web Vitals para correlacionar el cambio con despliegues y Tag Manager.'
+            next: segmentar_rum
+            effects: { diagnostico: 2 }
+            feedback: Empiezas por datos de campo móviles con atribución en lugar de suposiciones locales.
+          - text: 'Ejecutar Lighthouse en modo escritorio desde tu portátil de oficina para comprobar si la nota global sigue por encima de 90.'
+            next: trampa_lab
+            effects: { diagnostico: -2 }
+            feedback: El laboratorio de escritorio en tu máquina oculta la CPU real móvil y no mide INP de sesión.
+      trampa_lab:
+        text: 'Lighthouse escritorio devuelve 94/100 y no alerta de ningún problema grave, pero las quejas móviles persisten: «el botón de añadir al carrito tarda y la página salta». ¿Cómo rectificas?'
+        choices:
+          - text: 'Cambiar al panel de RUM móvil en p75 con atribución de INP y CLS, y cruzar la fecha exacta con cambios recientes de código y Tag Manager.'
+            next: segmentar_rum
+            effects: { diagnostico: 1 }
+            feedback: Rectificas a tiempo hacia datos de campo móviles y atribución real.
+          - text: 'Responder a negocio que la tienda tiene 94/100 en Lighthouse y cerrar el ticket técnico sugiriendo revisar precios o inventario.'
+            next: final_ciego
+            effects: { diagnostico: -2, gobernanza: -1 }
+      segmentar_rum:
+        text: 'El RUM móvil p75 revela el corte exacto el martes pasado: LCP sigue estable en 2,1 s, pero INP saltó de 150 ms a 480 ms al pulsar tallas y «Añadir al carrito», y CLS subió de 0,04 a 0,29. La atribución señala un banner promocional inyectado sobre el titular sin altura reservada y dos etiquetas nuevas de Tag Manager (un widget de chat y un grabador de sesiones) causando Long Animation Frames de 260–320 ms. ¿Qué plan ejecutas?'
+        choices:
+          - text: 'Reproducir con CPU 4× throttling en DevTools, reservar la altura del banner con min-height en HTML/CSS, convertir el chat en una fachada ligera que carga al pulsar y acordar con marketing diferir/muestrear el grabador fuera del flujo crítico.'
+            next: validar_y_gobernar
+            effects: { diagnostico: 1, remediacion: 2, gobernanza: 1 }
+            feedback: Atacas ambas causas raíz (INP y CLS) preservando las necesidades comerciales con una arquitectura sostenible.
+          - text: 'Eliminar inmediatamente el contenedor de Tag Manager y el banner promocional en producción sin avisar a marketing para bajar INP hoy mismo.'
+            next: conflicto_negocio
+            effects: { remediacion: 1, gobernanza: -2 }
+            feedback: Recuperaste el rendimiento al instante, pero dejaste a marketing sin atribución ni aviso de campaña.
+          - text: 'Añadir solo min-height al banner porque es un arreglo rápido de CSS y dejar intactos los scripts de terceros porque dependen de marketing.'
+            next: final_parcial
+            effects: { remediacion: -1, gobernanza: -1 }
+      conflicto_negocio:
+        text: 'En 24 horas el INP móvil bajó a 165 ms y el CLS a 0,04, pero dirección de marketing escala una incidencia crítica: se perdió la atribución de campañas pagadas y el aviso promocional desapareció. ¿Cómo resuelves la situación?'
+        choices:
+          - text: 'Restaurar el banner con espacio reservado en CSS, implementar carga en fachada para el chat y carga diferida acordada para medición, y proponer un presupuesto compartido.'
+            next: validar_y_gobernar
+            effects: { remediacion: 1, gobernanza: 1 }
+            feedback: Reconduces el incidente combinando solución técnica sólida y colaboración con negocio.
+          - text: 'Mantener bloqueado Tag Manager de forma indefinida alegando que ningún script externo es aceptable.'
+            next: final_conflicto
+            effects: { gobernanza: -2 }
+      validar_y_gobernar:
+        text: 'Tras 48 horas en producción, el RUM móvil p75 confirma INP en 165 ms y CLS en 0,04, y la conversión móvil vuelve a su tendencia habitual. ¿Cómo cierras el incidente?'
+        choices:
+          - text: 'Añadir presupuestos en CI (peso de JS y TBT en Lighthouse CI), alertas automáticas de RUM móvil p75 por plantilla y una revisión técnica con cuota de hilo principal antes de publicar nuevos tags.'
+            next: final_ideal
+            effects: { gobernanza: 2, remediacion: 1 }
+          - text: 'Comunicar que las métricas volvieron a verde y cerrar el incidente sin añadir controles automatizados ni reglas para futuros tags.'
+            next: final_sin_presupuesto
+            effects: { gobernanza: -1 }
+      final_ideal:
+        text: Fin de la investigación.
+        ending:
+          title: Regresión resuelta y tienda blindada
+          text: 'Aislaste INP (480 ms) y CLS (0,29) con datos RUM móviles, corregiste el banner y los scripts de terceros sin dañar al negocio, y dejaste presupuestos activos en CI, alertas RUM y gobernanza de Tag Manager.'
+          score: 1
+      final_sin_presupuesto:
+        text: Fin de la investigación.
+        ending:
+          title: Incendio apagado, puerta abierta
+          text: 'Corregiste las causas raíz de INP y CLS, pero sin presupuestos en CI ni revisión de Tag Manager la próxima campaña repetirá la misma caída de conversión.'
+          score: 0.6
+      final_conflicto:
+        text: Fin de la investigación.
+        ending:
+          title: Métricas verdes, negocio bloqueado
+          text: 'El rendimiento existe para impulsar el producto, no para enfrentarse a él. Bloquear toda medición sin ofrecer fachadas ni carga diferida termina en soluciones paralelas fuera de control.'
+          score: 0.4
+      final_parcial:
+        text: Fin de la investigación.
+        ending:
+          title: Parche incompleto sobre el síntoma fácil
+          text: 'Estabilizaste el banner (CLS), pero el botón «Añadir al carrito» sigue atrapado en 480 ms de INP por los Long Animation Frames de terceros y la conversión móvil continúa cayendo.'
+          score: 0.35
+      final_ciego:
+        text: Fin de la investigación.
+        ending:
+          title: Falso positivo de laboratorio
+          text: 'Un 94/100 en Lighthouse escritorio no detecta INP móvil real ni saltos tras interacción. La tienda siguió perdiendo ventas por ignorar el RUM de campo.'
+          score: 0.15
+  en:
+    title: Mobile conversion drop at ModaSur
+    intro: 'ModaSur''s head of e-commerce reports a 14% drop in mobile conversion over the last 10 days following the autumn campaign launch. On your office laptop the store feels snappy. You are leading the technical investigation.'
+    competencies:
+      - { id: diagnostico, label: Diagnostic rigor }
+      - { id: remediacion, label: Technical remediation }
+      - { id: gobernanza, label: Performance governance }
+    start: alerta
+    nodes:
+      alerta:
+        text: 'The commercial team suspects a technical issue on mobile product pages, yet backend logs show zero 500 errors. What is your first move?'
+        choices:
+          - text: 'Open the mobile p75 RUM dashboard segmented by date, template, and Core Web Vitals attribution to correlate the drop with releases and Tag Manager changes.'
+            next: segmentar_rum
+            effects: { diagnostico: 2 }
+            feedback: You start with mobile field data and attribution instead of local guesses.
+          - text: 'Run desktop Lighthouse on your office laptop to verify whether the overall score is still above 90.'
+            next: trampa_lab
+            effects: { diagnostico: -2 }
+            feedback: A desktop lab run on fast hardware hides mid-tier mobile CPU constraints and cannot measure session INP.
+      trampa_lab:
+        text: 'Desktop Lighthouse returns 94/100 with no critical red flags, yet mobile shoppers keep complaining that the "Add to cart" button lags and the page jumps. How do you course-correct?'
+        choices:
+          - text: 'Switch to the mobile p75 RUM dashboard with INP and CLS attribution and cross-check the exact start date against recent code and Tag Manager changes.'
+            next: segmentar_rum
+            effects: { diagnostico: 1 }
+            feedback: You pivot in time to real mobile field metrics and attribution.
+          - text: 'Reply to stakeholders that the store scores 94/100 in Lighthouse and close the engineering ticket, suggesting they review pricing or inventory.'
+            next: final_ciego
+            effects: { diagnostico: -2, gobernanza: -1 }
+      segmentar_rum:
+        text: 'Mobile p75 RUM pinpoints the exact shift last Tuesday: LCP stayed steady at 2.1 s, but INP jumped from 150 ms to 480 ms on size selectors and "Add to cart", while CLS rose from 0.04 to 0.29. Attribution points to a promo banner injected above the title with no reserved height and two new Tag Manager scripts (a live chat widget and a session replay recorder) causing 260–320 ms Long Animation Frames. What plan do you execute?'
+        choices:
+          - text: 'Reproduce under 4× CPU throttling in DevTools, reserve the banner slot with min-height in HTML/CSS, turn the chat into a click-to-load facade, and align with marketing to defer/sample replay outside the critical checkout flow.'
+            next: validar_y_gobernar
+            effects: { diagnostico: 1, remediacion: 2, gobernanza: 1 }
+            feedback: You fix both root causes (INP and CLS) while preserving business needs through a sustainable architecture.
+          - text: 'Delete the Tag Manager container and promo banner directly in production without telling marketing so INP drops today.'
+            next: conflicto_negocio
+            effects: { remediacion: 1, gobernanza: -2 }
+            feedback: Performance recovered immediately, but marketing lost campaign attribution and promo visibility without warning.
+          - text: 'Add min-height to the banner as a quick CSS fix and leave the third-party scripts untouched because they belong to marketing.'
+            next: final_parcial
+            effects: { remediacion: -1, gobernanza: -1 }
+      conflicto_negocio:
+        text: 'Within 24 hours mobile INP drops to 165 ms and CLS to 0.04, but marketing escalates an urgent incident: paid campaign attribution went dark and the promotional shipping notice vanished. How do you handle it?'
+        choices:
+          - text: 'Restore the banner inside a reserved-height slot, ship a facade for chat plus agreed deferred loading for measurement, and propose a shared performance budget.'
+            next: validar_y_gobernar
+            effects: { remediacion: 1, gobernanza: 1 }
+            feedback: You recover trust by pairing a solid technical fix with cross-team alignment.
+          - text: 'Keep Tag Manager blocked indefinitely, insisting that no third-party script is acceptable.'
+            next: final_conflicto
+            effects: { gobernanza: -2 }
+      validar_y_gobernar:
+        text: 'After 48 hours in production, mobile p75 RUM confirms INP at 165 ms and CLS at 0.04, and mobile conversion returns to baseline. How do you close the incident?'
+        choices:
+          - text: 'Set CI budgets (JS payload and Lighthouse CI TBT), add automated mobile p75 RUM alerts per template, and establish a main-thread review gate for new tags.'
+            next: final_ideal
+            effects: { gobernanza: 2, remediacion: 1 }
+          - text: 'Report that metrics are back in the green and close the incident without automated budgets or tag rules.'
+            next: final_sin_presupuesto
+            effects: { gobernanza: -1 }
+      final_ideal:
+        text: End of the investigation.
+        ending:
+          title: Regression fixed and storefront protected
+          text: 'You isolated INP (480 ms) and CLS (0.29) with mobile RUM attribution, fixed both the banner and third-party scripts without breaking business goals, and instituted CI budgets, RUM alerts, and Tag Manager governance.'
+          score: 1
+      final_sin_presupuesto:
+        text: End of the investigation.
+        ending:
+          title: Fire extinguished, door left open
+          text: 'You fixed the root causes behind INP and CLS, but without CI budgets or Tag Manager review gates the next campaign will trigger the same conversion drop.'
+          score: 0.6
+      final_conflicto:
+        text: End of the investigation.
+        ending:
+          title: Green metrics, stalled business
+          text: 'Performance exists to serve the product, not fight it. Blocking all analytics without offering facades or deferred loading pushes teams toward ungoverned workarounds.'
+          score: 0.4
+      final_parcial:
+        text: End of the investigation.
+        ending:
+          title: Incomplete fix on the easiest symptom
+          text: 'You stabilized the banner (CLS), yet "Add to cart" remains stuck at 480 ms INP from third-party Long Animation Frames and mobile conversion keeps sliding.'
+          score: 0.35
+      final_ciego:
+        text: End of the investigation.
+        ending:
+          title: Lab false positive
+          text: 'A 94/100 desktop Lighthouse score misses real mobile INP and post-load layout shifts. The store kept losing sales because field RUM went unchecked.'
+          score: 0.15

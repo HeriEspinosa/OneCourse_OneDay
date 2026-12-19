@@ -1,0 +1,248 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 6
+content:
+  es:
+    title: Auditoría SQL de duplicados, huérfanos y estados inválidos
+    instructions: |
+      Escribe una consulta de auditoría al estilo de una prueba de datos en dbt que detecte **todas las infracciones** en `stg_pedidos` contra `dim_clientes`.
+
+      Devuelve una fila por cada infracción encontrada con estas columnas en orden exacto:
+
+      - `fila_id`
+      - `pedido_id`
+      - `regla`: una de estas tres etiquetas exactas:
+        - `'duplicado'` si ese `pedido_id` aparece **más de una vez** en `stg_pedidos` (reporta todas las filas con ese `pedido_id`),
+        - `'huerfano'` si `cliente_id` es `NULL` o no existe en `dim_clientes`,
+        - `'estado_invalido'` si `estado` no pertenece a `('pagado', 'pendiente', 'cancelado')`.
+
+      Si una misma fila infringe más de una regla, debe aparecer una vez por cada regla infringida. Si no hay infracciones, devuelve 0 filas.
+
+      Ordena el resultado por `fila_id` ascendente y luego por `regla` ascendente.
+    starter: |
+      SELECT p.fila_id, p.pedido_id, 'huerfano' AS regla
+      FROM stg_pedidos p
+      LEFT JOIN dim_clientes c ON c.cliente_id = p.cliente_id
+      WHERE c.cliente_id IS NULL
+      ORDER BY p.fila_id
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE dim_clientes (
+          cliente_id int PRIMARY KEY,
+          nombre     text NOT NULL
+        );
+        CREATE TABLE stg_pedidos (
+          fila_id    int PRIMARY KEY,
+          pedido_id  int NOT NULL,
+          cliente_id int,
+          estado     text NOT NULL,
+          importe    numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: Duplicado, huérfanos (nulo e inexistente) y estado inválido
+        data:
+          dim_clientes:
+            - { cliente_id: 1, nombre: Ana }
+            - { cliente_id: 2, nombre: Luis }
+          stg_pedidos:
+            - { fila_id: 1, pedido_id: 100, cliente_id: 1, estado: pagado, importe: 50 }
+            - { fila_id: 2, pedido_id: 100, cliente_id: 1, estado: pagado, importe: 50 }
+            - { fila_id: 3, pedido_id: 101, cliente_id: 99, estado: pendiente, importe: 80 }
+            - { fila_id: 4, pedido_id: 102, cliente_id: null, estado: borrador, importe: 30 }
+            - { fila_id: 5, pedido_id: 103, cliente_id: 2, estado: cancelado, importe: 40 }
+        expected:
+          - [1, 100, duplicado]
+          - [2, 100, duplicado]
+          - [3, 101, huerfano]
+          - [4, 102, estado_invalido]
+          - [4, 102, huerfano]
+    hidden:
+      data:
+        type: object
+        fields:
+          dim_clientes:
+            type: const
+            value:
+              - { cliente_id: 1, nombre: Ana }
+              - { cliente_id: 2, nombre: Luis }
+              - { cliente_id: 3, nombre: Marta }
+          stg_pedidos:
+            type: array
+            minLength: 4
+            maxLength: 14
+            of:
+              type: object
+              fields:
+                fila_id: { type: index }
+                pedido_id: { type: pick, values: [101, 102, 103, 104, 105, 106, 107] }
+                cliente_id: { type: pick, values: [1, 2, 3, 99, null] }
+                estado: { type: pick, values: [pagado, pendiente, cancelado, borrador] }
+                importe: { type: pick, values: [25, 50, 100] }
+      edgeCases:
+        - data:
+            dim_clientes:
+              - { cliente_id: 1, nombre: Ana }
+              - { cliente_id: 2, nombre: Luis }
+            stg_pedidos:
+              - { fila_id: 1, pedido_id: 201, cliente_id: 1, estado: pagado, importe: 100 }
+              - { fila_id: 2, pedido_id: 202, cliente_id: 2, estado: pendiente, importe: 50 }
+        - data:
+            dim_clientes:
+              - { cliente_id: 1, nombre: Ana }
+            stg_pedidos:
+              - { fila_id: 1, pedido_id: 301, cliente_id: 77, estado: error, importe: 10 }
+              - { fila_id: 2, pedido_id: 301, cliente_id: null, estado: error, importe: 10 }
+      reference: |
+        WITH duplicados AS (
+          SELECT fila_id, pedido_id, 'duplicado' AS regla
+          FROM (
+            SELECT fila_id, pedido_id,
+                   COUNT(*) OVER (PARTITION BY pedido_id) AS veces
+            FROM stg_pedidos
+          ) t
+          WHERE veces > 1
+        ),
+        huerfanos AS (
+          SELECT p.fila_id, p.pedido_id, 'huerfano' AS regla
+          FROM stg_pedidos p
+          LEFT JOIN dim_clientes c ON c.cliente_id = p.cliente_id
+          WHERE c.cliente_id IS NULL
+        ),
+        estados_invalidos AS (
+          SELECT fila_id, pedido_id, 'estado_invalido' AS regla
+          FROM stg_pedidos
+          WHERE estado NOT IN ('pagado', 'pendiente', 'cancelado')
+        )
+        SELECT fila_id, pedido_id, regla
+        FROM (
+          SELECT * FROM duplicados
+          UNION ALL
+          SELECT * FROM huerfanos
+          UNION ALL
+          SELECT * FROM estados_invalidos
+        ) fallos
+        ORDER BY fila_id, regla
+  en:
+    title: SQL audit for duplicates, orphans, and invalid statuses
+    instructions: |
+      Write a dbt-style data quality audit query that detects **every rule violation** in `stg_orders` against `dim_customers`.
+
+      Return one row per violation with these columns in exact order:
+
+      - `row_id`
+      - `order_id`
+      - `rule`: one of these three exact labels:
+        - `'duplicate'` if that `order_id` appears **more than once** in `stg_orders` (report every row sharing that `order_id`),
+        - `'orphan'` if `customer_id` is `NULL` or does not exist in `dim_customers`,
+        - `'invalid_status'` if `status` is not in `('paid', 'pending', 'cancelled')`.
+
+      If a single row breaks multiple rules, emit one row per violated rule. If the dataset is clean, return 0 rows.
+
+      Sort the result by `row_id` ascending and then by `rule` ascending.
+    starter: |
+      SELECT o.row_id, o.order_id, 'orphan' AS rule
+      FROM stg_orders o
+      LEFT JOIN dim_customers c ON c.customer_id = o.customer_id
+      WHERE c.customer_id IS NULL
+      ORDER BY o.row_id
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE dim_customers (
+          customer_id int PRIMARY KEY,
+          name        text NOT NULL
+        );
+        CREATE TABLE stg_orders (
+          row_id      int PRIMARY KEY,
+          order_id    int NOT NULL,
+          customer_id int,
+          status      text NOT NULL,
+          amount      numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: Duplicate, orphans (null and missing), and invalid status
+        data:
+          dim_customers:
+            - { customer_id: 1, name: Ana }
+            - { customer_id: 2, name: Luis }
+          stg_orders:
+            - { row_id: 1, order_id: 100, customer_id: 1, status: paid, amount: 50 }
+            - { row_id: 2, order_id: 100, customer_id: 1, status: paid, amount: 50 }
+            - { row_id: 3, order_id: 101, customer_id: 99, status: pending, amount: 80 }
+            - { row_id: 4, order_id: 102, customer_id: null, status: draft, amount: 30 }
+            - { row_id: 5, order_id: 103, customer_id: 2, status: cancelled, amount: 40 }
+        expected:
+          - [1, 100, duplicate]
+          - [2, 100, duplicate]
+          - [3, 101, orphan]
+          - [4, 102, invalid_status]
+          - [4, 102, orphan]
+    hidden:
+      data:
+        type: object
+        fields:
+          dim_customers:
+            type: const
+            value:
+              - { customer_id: 1, name: Ana }
+              - { customer_id: 2, name: Luis }
+              - { customer_id: 3, name: Marta }
+          stg_orders:
+            type: array
+            minLength: 4
+            maxLength: 14
+            of:
+              type: object
+              fields:
+                row_id: { type: index }
+                order_id: { type: pick, values: [101, 102, 103, 104, 105, 106, 107] }
+                customer_id: { type: pick, values: [1, 2, 3, 99, null] }
+                status: { type: pick, values: [paid, pending, cancelled, draft] }
+                amount: { type: pick, values: [25, 50, 100] }
+      edgeCases:
+        - data:
+            dim_customers:
+              - { customer_id: 1, name: Ana }
+              - { customer_id: 2, name: Luis }
+            stg_orders:
+              - { row_id: 1, order_id: 201, customer_id: 1, status: paid, amount: 100 }
+              - { row_id: 2, order_id: 202, customer_id: 2, status: pending, amount: 50 }
+        - data:
+            dim_customers:
+              - { customer_id: 1, name: Ana }
+            stg_orders:
+              - { row_id: 1, order_id: 301, customer_id: 77, status: error, amount: 10 }
+              - { row_id: 2, order_id: 301, customer_id: null, status: error, amount: 10 }
+      reference: |
+        WITH duplicates AS (
+          SELECT row_id, order_id, 'duplicate' AS rule
+          FROM (
+            SELECT row_id, order_id,
+                   COUNT(*) OVER (PARTITION BY order_id) AS cnt
+            FROM stg_orders
+          ) t
+          WHERE cnt > 1
+        ),
+        orphans AS (
+          SELECT o.row_id, o.order_id, 'orphan' AS rule
+          FROM stg_orders o
+          LEFT JOIN dim_customers c ON c.customer_id = o.customer_id
+          WHERE c.customer_id IS NULL
+        ),
+        invalid_statuses AS (
+          SELECT row_id, order_id, 'invalid_status' AS rule
+          FROM stg_orders
+          WHERE status NOT IN ('paid', 'pending', 'cancelled')
+        )
+        SELECT row_id, order_id, rule
+        FROM (
+          SELECT * FROM duplicates
+          UNION ALL
+          SELECT * FROM orphans
+          UNION ALL
+          SELECT * FROM invalid_statuses
+        ) failures
+        ORDER BY row_id, rule

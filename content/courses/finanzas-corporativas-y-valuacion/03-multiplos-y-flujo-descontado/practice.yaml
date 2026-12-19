@@ -1,0 +1,162 @@
+type: QUIZ
+settings:
+  minTimeSec: 35
+content:
+  es:
+    title: Múltiplos EV/EBITDA, EV/ARR y flujo descontado (DCF)
+    intro: Los datos cambian en cada intento. Cuida el puente entre Enterprise Value y Equity Value y descuenta siempre el valor terminal a hoy.
+    itemsPerAttempt: 6
+    items:
+      - id: ev-to-equity-bridge
+        kind: numeric
+        prompt: 'Una compañía B2B genera **{ebitda} M USD** de EBITDA y se valora a un múltiplo de **{mult}x** EV/EBITDA. Tiene **{deuda} M USD** de deuda financiera y **{caja} M USD** en caja. ¿Cuál es el Valor del Patrimonio (Equity Value) en millones de USD? (redondea a 1 decimal)'
+        vars:
+          ebitda: { min: 4, max: 12, step: 2 }
+          mult: { min: 6, max: 10, step: 0.5 }
+          deuda: { min: 5, max: 15, step: 2 }
+          caja: { min: 2, max: 8, step: 1 }
+        answer: round(ebitda * mult - deuda + caja, 1)
+        tolerance: 0.2
+        unit: M USD
+        explanation: 'Primero obtén EV = EBITDA × múltiplo; luego calcula Equity Value = EV − Deuda + Caja.'
+      - id: ev-arr-multiple
+        kind: numeric
+        prompt: 'Una SaaS B2B factura **{arr} M USD** de ARR, mantiene **{deuda} M USD** de deuda y **{caja} M USD** en caja. Su Equity Value acordado es de **{eq} M USD**. ¿Qué múltiplo **EV/ARR** implica esta valoración? (redondea a 2 decimales)'
+        vars:
+          arr: { min: 5, max: 15, step: 2.5 }
+          eq: { min: 40, max: 100, step: 10 }
+          deuda: { min: 2, max: 10, step: 2 }
+          caja: { min: 4, max: 16, step: 2 }
+        answer: round((eq + deuda - caja) / arr, 2)
+        tolerance: 0.05
+        unit: x
+        explanation: 'Calcula primero EV = Equity Value + Deuda − Caja, y divide después el EV entre el ARR.'
+      - id: fcff-calculation
+        kind: numeric
+        prompt: 'Una empresa reporta EBIT de **{ebit} M USD**, tasa fiscal efectiva del **25 %**, depreciación y amortización (D&A) de **{da} M USD**, CapEx de **{capex} M USD** y un incremento en capital de trabajo (ΔCT) de **{nwc} M USD**. ¿Cuál es su FCFF en millones de USD? (redondea a 1 decimal)'
+        vars:
+          ebit: { min: 16, max: 36, step: 4 }
+          da: { min: 2, max: 6, step: 1 }
+          capex: { min: 3, max: 8, step: 1 }
+          nwc: { min: 1, max: 3, step: 1 }
+        answer: round(ebit * 0.75 + da - capex - nwc, 1)
+        tolerance: 0.1
+        unit: M USD
+        explanation: 'FCFF = EBIT × (1 − 0,25) + D&A − CapEx − ΔCapital de Trabajo. D&A se suma porque no es salida de caja; CapEx y aumentos de capital de trabajo se restan.'
+      - id: terminal-value-pv
+        kind: numeric
+        prompt: 'Al cierre del año **{n}**, una compañía proyecta un FCFF de **{fcff} M USD** que crecerá a perpetuidad al **3 %** anual. Con un WACC del **{wacc} %**, ¿cuál es el **valor presente hoy (t = 0)** de su valor terminal, en millones de USD? (redondea a 2 decimales)'
+        vars:
+          fcff: { min: 10, max: 30, step: 5 }
+          wacc: { min: 9, max: 13, step: 1 }
+          n: { min: 4, max: 5, step: 1 }
+        answer: round((fcff * 1.03 / ((wacc - 3) / 100)) / pow(1 + wacc / 100, n), 2)
+        tolerance: 0.5
+        unit: M USD
+        explanation: 'Paso 1 (Gordon Growth en año n): TV_n = FCFF_n × 1,03 ÷ (WACC − 0,03). Paso 2: descuenta TV_n a hoy dividiendo por (1 + WACC)^n.'
+      - id: inconsistent-multiple
+        kind: single
+        prompt: '¿Qué múltiplo viola la regla de consistencia entre numerador y denominador al mezclar distintos proveedores de capital?'
+        options:
+          - { text: 'EV / Utilidad Neta, porque EV incluye deuda y patrimonio mientras la utilidad neta corresponde solo a accionistas', correct: true }
+          - { text: 'EV / EBITDA, porque ambos representan el negocio antes de financiación e impuestos' }
+          - { text: 'EV / ARR, porque los ingresos recurrentes están disponibles antes de intereses' }
+          - { text: 'Precio / Beneficio (P/E), porque ambos se miden después del pago de intereses' }
+        explanation: 'EV se empareja con métricas antes de intereses (Ventas, ARR, EBITDA, FCFF); la Utilidad Neta se empareja únicamente con Equity Value.'
+      - id: dcf-principles
+        kind: multiple
+        prompt: '¿Qué afirmaciones son correctas al construir un modelo de flujo de caja descontado (DCF)?'
+        options:
+          - { text: 'Descontar los FCFF explícitos y el valor terminal al WACC entrega el Valor Empresa (EV), no el Equity Value', correct: true }
+          - { text: 'En Gordon Growth, la tasa perpetua g debe ser estrictamente menor al WACC y coherente con el crecimiento nominal de largo plazo', correct: true }
+          - { text: 'Acompañar el resultado con una tabla de sensibilidad de WACC frente a g reduce el sesgo de un número único', correct: true }
+          - { text: 'El valor terminal calculado para el año 5 se suma directamente al VP de los años 1 a 5 sin descontarlo' }
+        explanation: 'El valor terminal del año N debe descontarse siempre a t = 0 por (1 + WACC)^N; y el resultado total de descontar FCFF al WACC es el Enterprise Value.'
+      - id: dcf-workflow-order
+        kind: order
+        prompt: 'Ordena los pasos correctos para obtener el Equity Value de una compañía a partir de un DCF por FCFF:'
+        steps:
+          - 'Proyectar el flujo de caja libre de la firma (FCFF) durante el horizonte explícito (5–7 años).'
+          - 'Estimar el valor terminal al cierre del último año proyectado con Gordon Growth o múltiplo de salida.'
+          - 'Descontar al WACC todos los FCFF explícitos y el valor terminal para obtener el Valor Empresa (EV).'
+          - 'Restar la deuda financiera y sumar la caja (restar la deuda neta) para llegar al Equity Value.'
+        explanation: 'Un DCF sobre FCFF entrega primero el Valor Empresa (EV); el puente de deuda neta traduce ese EV al valor correspondiente a los accionistas.'
+  en:
+    title: EV/EBITDA, EV/ARR multiples and DCF valuation
+    intro: Numbers change on every attempt. Watch the Enterprise Value to Equity Value bridge and always discount terminal value back to today.
+    itemsPerAttempt: 6
+    items:
+      - id: ev-to-equity-bridge
+        kind: numeric
+        prompt: 'A B2B company generates **{ebitda} M USD** of EBITDA and trades at **{mult}x** EV/EBITDA. It carries **{deuda} M USD** of financial debt and **{caja} M USD** of cash. What is its Equity Value in millions of USD? (round to 1 decimal)'
+        vars:
+          ebitda: { min: 4, max: 12, step: 2 }
+          mult: { min: 6, max: 10, step: 0.5 }
+          deuda: { min: 5, max: 15, step: 2 }
+          caja: { min: 2, max: 8, step: 1 }
+        answer: round(ebitda * mult - deuda + caja, 1)
+        tolerance: 0.2
+        unit: M USD
+        explanation: 'First compute EV = EBITDA × multiple; then bridge to Equity Value = EV − Debt + Cash.'
+      - id: ev-arr-multiple
+        kind: numeric
+        prompt: 'A B2B SaaS firm has **{arr} M USD** in ARR, **{deuda} M USD** of debt, and **{caja} M USD** in cash. Its agreed Equity Value is **{eq} M USD**. What **EV/ARR** multiple does this valuation imply? (round to 2 decimals)'
+        vars:
+          arr: { min: 5, max: 15, step: 2.5 }
+          eq: { min: 40, max: 100, step: 10 }
+          deuda: { min: 2, max: 10, step: 2 }
+          caja: { min: 4, max: 16, step: 2 }
+        answer: round((eq + deuda - caja) / arr, 2)
+        tolerance: 0.05
+        unit: x
+        explanation: 'Compute EV = Equity Value + Debt − Cash first, then divide EV by ARR.'
+      - id: fcff-calculation
+        kind: numeric
+        prompt: 'A company reports EBIT of **{ebit} M USD**, an effective **25%** tax rate, depreciation & amortization (D&A) of **{da} M USD**, CapEx of **{capex} M USD**, and a working-capital increase (ΔNWC) of **{nwc} M USD**. What is its FCFF in millions of USD? (round to 1 decimal)'
+        vars:
+          ebit: { min: 16, max: 36, step: 4 }
+          da: { min: 2, max: 6, step: 1 }
+          capex: { min: 3, max: 8, step: 1 }
+          nwc: { min: 1, max: 3, step: 1 }
+        answer: round(ebit * 0.75 + da - capex - nwc, 1)
+        tolerance: 0.1
+        unit: M USD
+        explanation: 'FCFF = EBIT × (1 − 0.25) + D&A − CapEx − ΔNWC. Add back non-cash D&A and subtract capital expenditures and working-capital increases.'
+      - id: terminal-value-pv
+        kind: numeric
+        prompt: 'At the end of year **{n}**, a business projects FCFF of **{fcff} M USD** growing perpetually at **3%** per year. With a WACC of **{wacc}%**, what is the **present value today (t = 0)** of its terminal value, in millions of USD? (round to 2 decimals)'
+        vars:
+          fcff: { min: 10, max: 30, step: 5 }
+          wacc: { min: 9, max: 13, step: 1 }
+          n: { min: 4, max: 5, step: 1 }
+        answer: round((fcff * 1.03 / ((wacc - 3) / 100)) / pow(1 + wacc / 100, n), 2)
+        tolerance: 0.5
+        unit: M USD
+        explanation: 'Step 1 (Gordon Growth at year n): TV_n = FCFF_n × 1.03 ÷ (WACC − 0.03). Step 2: discount TV_n back to today by dividing by (1 + WACC)^n.'
+      - id: inconsistent-multiple
+        kind: single
+        prompt: 'Which valuation multiple violates claimant consistency by mixing numerator and denominator across different capital providers?'
+        options:
+          - { text: 'EV / Net Income, because EV covers debt and equity holders while Net Income belongs strictly to shareholders', correct: true }
+          - { text: 'EV / EBITDA, because both reflect the unlevered operating business before debt and tax' }
+          - { text: 'EV / ARR, because recurring revenue is earned before interest payments' }
+          - { text: 'Price / Earnings (P/E), because both are measured after interest expense' }
+        explanation: 'EV pairs with pre-debt operating metrics (Revenue, ARR, EBITDA, FCFF); Net Income pairs strictly with Equity Value.'
+      - id: dcf-principles
+        kind: multiple
+        prompt: 'Which statements are accurate when building a discounted cash flow (DCF) model?'
+        options:
+          - { text: 'Discounting explicit FCFFs and terminal value at WACC yields Enterprise Value (EV), not Equity Value', correct: true }
+          - { text: 'Under Gordon Growth, perpetual growth g must stay strictly below WACC and align with long-run nominal economic growth', correct: true }
+          - { text: 'Presenting a sensitivity table across WACC and g mitigates false precision from a single point estimate', correct: true }
+          - { text: 'Terminal value computed for year 5 is added straight to the PV of years 1–5 without discounting' }
+        explanation: 'Terminal value sits at year N and must be discounted to t = 0 by (1 + WACC)^N; discounting FCFF at WACC produces Enterprise Value.'
+      - id: dcf-workflow-order
+        kind: order
+        prompt: 'Order the steps to derive Equity Value from an FCFF-based DCF model:'
+        steps:
+          - 'Forecast Free Cash Flow to the Firm (FCFF) across the explicit 5–7 year horizon.'
+          - 'Estimate terminal value at the final forecast year using Gordon Growth or an exit multiple.'
+          - 'Discount all explicit FCFFs and terminal value at WACC to obtain Enterprise Value (EV).'
+          - 'Subtract financial debt and add cash (subtract net debt) to arrive at Equity Value.'
+        explanation: 'An FCFF DCF produces Enterprise Value first; bridging by net debt converts EV into shareholder Equity Value.'

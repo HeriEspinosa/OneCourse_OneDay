@@ -1,0 +1,205 @@
+type: CODE
+shared:
+  language: python
+  entry: validate_user_payload
+  visibleTests:
+    - name: 'Modo laxo normaliza email, convierte age texto y aplica role por defecto'
+      args:
+        - { email: '  Ana@Acme.IO ', age: '28' }
+        - false
+      expected:
+        ok: true
+        data: { email: ana@acme.io, age: 28, role: member }
+        errors: []
+    - name: 'Modo estricto rechaza age como cadena'
+      args:
+        - { email: ana@acme.io, age: '28', role: editor }
+        - true
+      expected:
+        ok: false
+        data: null
+        errors:
+          - { loc: [age], code: int_type }
+    - name: 'Rechaza claves extra (mass assignment) y múltiples errores ordenados'
+      args:
+        - { email: invalido, age: 15, role: root, is_superuser: true }
+        - false
+      expected:
+        ok: false
+        data: null
+        errors:
+          - { loc: [age], code: out_of_range }
+          - { loc: [email], code: invalid_email }
+          - { loc: [is_superuser], code: extra_forbidden }
+          - { loc: [role], code: invalid_role }
+    - name: 'Booleano en age siempre falla (incluso en modo laxo)'
+      args:
+        - { email: dev@acme.io, age: true }
+        - false
+      expected:
+        ok: false
+        data: null
+        errors:
+          - { loc: [age], code: int_type }
+  hidden:
+    count: 16
+    args:
+      - type: pick
+        values:
+          - { email: 'USER@Example.COM', age: 30, role: admin }
+          - { email: '  luis@sub.acme.org  ', age: ' 45 ', role: editor }
+          - { email: 'marta@acme.io', age: 18 }
+          - { email: 'diego@acme.io', age: 120, role: null }
+          - { email: 'carlos@acme.io', age: 17, role: member }
+          - { email: 'elena@acme.io', age: 121, role: member }
+          - { email: 'no-at-sign.com', age: 25 }
+          - { email: 'user@localhost', age: 25 }
+          - { email: 'a b@acme.io', age: 25 }
+          - { email: '   ', age: 25 }
+          - { email: 12345, age: 25 }
+          - { age: 25 }
+          - { email: 'ana@acme.io' }
+          - { email: 'ana@acme.io', age: 25.0 }
+          - { email: 'ana@acme.io', age: false }
+          - { email: 'ana@acme.io', age: '-10' }
+          - { email: 'ana@acme.io', age: '25.5' }
+          - { email: 'ana@acme.io', age: 30, role: owner, balance: 9999 }
+          - { email: null, age: null, role: 42, extra_a: 1, extra_b: 2 }
+          - { email: 'ok@acme.io', age: '+40', role: member }
+      - type: bool
+    edgeCases:
+      - args: [{}, false]
+      - args: [{}, true]
+      - args: [{ email: 'a@b.co', age: true, role: member }, false]
+      - args: [{ email: 'a@b.co', age: '20', is_admin: true }, true]
+    reference: |
+      import re
+
+      ALLOWED_KEYS = {"email", "age", "role"}
+      VALID_ROLES = {"member", "editor", "admin"}
+      INT_RE = re.compile(r"^[+-]?\d+$")
+
+      def validate_user_payload(payload, strict=False):
+          errors = []
+
+          for key in payload:
+              if key not in ALLOWED_KEYS:
+                  errors.append({"loc": [key], "code": "extra_forbidden"})
+
+          cleaned_email = None
+          if "email" not in payload or payload["email"] is None:
+              errors.append({"loc": ["email"], "code": "missing"})
+          elif not isinstance(payload["email"], str):
+              errors.append({"loc": ["email"], "code": "string_type"})
+          else:
+              candidate = payload["email"].strip().lower()
+              parts = candidate.split("@")
+              valid_email = (
+                  len(parts) == 2
+                  and bool(parts[0])
+                  and not any(ch.isspace() for ch in candidate)
+                  and "." in parts[1]
+                  and all(bool(label) for label in parts[1].split("."))
+              )
+              if valid_email:
+                  cleaned_email = candidate
+              else:
+                  errors.append({"loc": ["email"], "code": "invalid_email"})
+
+          parsed_age = None
+          if "age" not in payload or payload["age"] is None:
+              errors.append({"loc": ["age"], "code": "missing"})
+          else:
+              raw_age = payload["age"]
+              if isinstance(raw_age, bool):
+                  errors.append({"loc": ["age"], "code": "int_type"})
+              elif isinstance(raw_age, int):
+                  parsed_age = raw_age
+              elif not strict and isinstance(raw_age, str) and INT_RE.match(raw_age.strip()):
+                  parsed_age = int(raw_age.strip())
+              else:
+                  errors.append({"loc": ["age"], "code": "int_type"})
+
+              if parsed_age is not None and not (18 <= parsed_age <= 120):
+                  errors.append({"loc": ["age"], "code": "out_of_range"})
+
+          resolved_role = "member"
+          if "role" in payload and payload["role"] is not None:
+              raw_role = payload["role"]
+              if isinstance(raw_role, str) and raw_role in VALID_ROLES:
+                  resolved_role = raw_role
+              else:
+                  errors.append({"loc": ["role"], "code": "invalid_role"})
+
+          if errors:
+              errors.sort(key=lambda e: (e["loc"][0], e["code"]))
+              return {"ok": False, "data": None, "errors": errors}
+
+          return {
+              "ok": True,
+              "data": {"email": cleaned_email, "age": parsed_age, "role": resolved_role},
+              "errors": [],
+          }
+content:
+  es:
+    title: Validador de contratos tipo Pydantic v2
+    instructions: |
+      Implementa `validate_user_payload(payload, strict=False)` usando solo la biblioteca estándar de Python. Simula un esquema de entrada `UserCreate` con `extra="forbid"`, modo laxo/estricto y errores estructurados:
+
+      - **Claves permitidas**: únicamente `email`, `age` y `role`. Por cada clave extra en `payload`, registra `{"loc": [clave], "code": "extra_forbidden"}`.
+      - **`email`** (obligatorio):
+        - Ausente o `None` → `{"loc": ["email"], "code": "missing"}`.
+        - No es `str` → `{"loc": ["email"], "code": "string_type"}`.
+        - Limpia espacios exteriores con `.strip()` y pasa a minúsculas. Debe tener formato `local@dominio.tld` sin espacios internos, con parte local no vacía y dominio con al menos un `.` cuyas etiquetas no estén vacías; si no, `{"loc": ["email"], "code": "invalid_email"}`.
+      - **`age`** (obligatorio):
+        - Ausente o `None` → `{"loc": ["age"], "code": "missing"}`.
+        - Un `bool` (`True`/`False`) **nunca** es un entero válido → `{"loc": ["age"], "code": "int_type"}`.
+        - Si `strict=True`, solo acepta `int`. Si `strict=False`, acepta `int` o `str` que tras `.strip()` sea un entero (`[+-]?\d+`, nunca decimales como `25.0` o `"25.5"`). En otro caso → `{"loc": ["age"], "code": "int_type"}`.
+        - Si es un entero válido pero fuera de `18 <= age <= 120` → `{"loc": ["age"], "code": "out_of_range"}`.
+      - **`role`** (opcional, por defecto `"member"`):
+        - Si falta o es `None`, usa `"member"`.
+        - Si viene informado, debe ser `str` y estar en `{"member", "editor", "admin"}`; si no, `{"loc": ["role"], "code": "invalid_role"}`.
+
+      **Salida**:
+      - Sin errores: `{"ok": True, "data": {"email": ..., "age": ..., "role": ...}, "errors": []}`.
+      - Con errores: ordena `errors` por `(e["loc"][0], e["code"])` y devuelve `{"ok": False, "data": None, "errors": errors}`.
+    starter: |
+      def validate_user_payload(payload, strict=False):
+          errors = []
+          # 1. Detecta claves no permitidas (extra_forbidden)
+          # 2. Valida y normaliza email
+          # 3. Valida age respetando strict y rechazando bool
+          # 4. Valida role (por defecto "member")
+          # 5. Devuelve {"ok": ..., "data": ..., "errors": ...}
+          pass
+  en:
+    title: Pydantic v2-style contract validator
+    instructions: |
+      Implement `validate_user_payload(payload, strict=False)` using only the Python standard library. It models a `UserCreate` input contract with `extra="forbid"`, lax/strict mode and structured errors:
+
+      - **Allowed keys**: only `email`, `age` and `role`. For each unexpected key in `payload`, record `{"loc": [key], "code": "extra_forbidden"}`.
+      - **`email`** (required):
+        - Missing or `None` → `{"loc": ["email"], "code": "missing"}`.
+        - Not a `str` → `{"loc": ["email"], "code": "string_type"}`.
+        - Strip surrounding whitespace and lowercase it. It must match `local@domain.tld` with no internal whitespace, a non-empty local part and a domain containing at least one `.` with non-empty labels; otherwise record `{"loc": ["email"], "code": "invalid_email"}`.
+      - **`age`** (required):
+        - Missing or `None` → `{"loc": ["age"], "code": "missing"}`.
+        - A `bool` (`True`/`False`) is **never** a valid integer → `{"loc": ["age"], "code": "int_type"}`.
+        - When `strict=True`, accept only `int`. When `strict=False`, accept `int` or a `str` whose `.strip()` is an integer (`[+-]?\d+`, never floats like `25.0` or `"25.5"`). Otherwise → `{"loc": ["age"], "code": "int_type"}`.
+        - Once parsed as an `int`, require `18 <= age <= 120`; otherwise → `{"loc": ["age"], "code": "out_of_range"}`.
+      - **`role`** (optional, defaults to `"member"`):
+        - If omitted or `None`, use `"member"`.
+        - Otherwise it must be a `str` in `{"member", "editor", "admin"}`; else → `{"loc": ["role"], "code": "invalid_role"}`.
+
+      **Return value**:
+      - No errors: `{"ok": True, "data": {"email": ..., "age": ..., "role": ...}, "errors": []}`.
+      - With errors: sort `errors` by `(e["loc"][0], e["code"])` and return `{"ok": False, "data": None, "errors": errors}`.
+    starter: |
+      def validate_user_payload(payload, strict=False):
+          errors = []
+          # 1. Detect unexpected keys (extra_forbidden)
+          # 2. Validate and normalize email
+          # 3. Validate age honoring strict and rejecting bool
+          # 4. Validate role (default "member")
+          # 5. Return {"ok": ..., "data": ..., "errors": ...}
+          pass

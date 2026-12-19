@@ -1,0 +1,126 @@
+type: QUIZ
+settings:
+  minTimeSec: 35
+content:
+  es:
+    title: Asegura tu estado remoto en AWS
+    intro: Vas a desplegar el backend remoto de un equipo de plataforma con OpenTofu y Terraform 1.10+ en AWS.
+    itemsPerAttempt: 5
+    items:
+      - id: s3-native-lock
+        kind: single
+        prompt: 'En un proyecto nuevo con OpenTofu 1.10+ o Terraform 1.10+, ¿qué configuración habilita el bloqueo de estado en S3 sin crear una tabla DynamoDB?'
+        options:
+          - { text: 'Añadir `use_lockfile = true` dentro del bloque `backend "s3"`', correct: true }
+          - { text: 'Declarar `dynamodb_table = "auto"` para que el backend la cree al vuelo' }
+          - { text: 'Activar únicamente `encrypt = true` en el bloque `backend "s3"`' }
+          - { text: 'Usar `lock_timeout = "5m"` en el proveedor AWS' }
+        explanation: Desde la versión 1.10, el backend S3 usa escrituras condicionales nativas (`If-None-Match`) sobre un objeto `.tflock` al activar `use_lockfile = true`, eliminando la necesidad de DynamoDB.
+      - id: sensitive-state
+        kind: truefalse
+        prompt: 'Marcar una variable como `sensitive = true` en HCL evita que su valor quede guardado en texto claro dentro de `terraform.tfstate`.'
+        answer: false
+        explanation: '`sensitive = true` solo oculta el valor en la salida de consola y logs del plan; el archivo de estado sigue almacenándolo en texto claro salvo que uses cifrado de estado en cliente o atributos efímeros/write-only.'
+      - id: client-encryption
+        kind: single
+        prompt: 'Tu auditoría exige que el archivo de estado y los planes guardados salgan ya cifrados del cliente antes de llegar a S3. ¿Qué opción nativa cumple este requisito?'
+        options:
+          - { text: 'Configurar el bloque `encryption {}` de OpenTofu (v1.7+) con `state` y `plan` usando `enforced = true`', correct: true }
+          - { text: 'Activar `encrypt = true` en `backend "s3"` para usar SSE-S3' }
+          - { text: 'Añadir `.tfstate` al archivo `.gitignore` del repositorio' }
+          - { text: 'Usar `sensitive = true` en todos los outputs del módulo raíz' }
+        explanation: SSE-S3 cifra solo en el servidor de AWS y no protege archivos `.tfplan` locales. El bloque `encryption {}` de OpenTofu v1.7+ cifra estado y planes en el cliente con `aes_gcm` y un `key_provider` como AWS KMS.
+      - id: dag-order
+        kind: single
+        prompt: 'El recurso `aws_subnet.app` referencia `aws_vpc.main.id`, mientras `aws_s3_bucket.logs` no tiene relación con ellos. ¿Cómo los procesa el motor?'
+        options:
+          - { text: 'Crea la VPC antes que la subred y ejecuta el bucket S3 en paralelo porque no hay dependencia en el DAG', correct: true }
+          - { text: 'Los crea secuencialmente en el orden exacto en que aparecen en los archivos `.tf`' }
+          - { text: 'Falla en `validate` hasta que agregues `depends_on` entre la subred y la VPC' }
+          - { text: 'Crea los tres a la vez y reintenta la subred si la VPC aún no existe' }
+        explanation: El grafo acíclico dirigido (DAG) deduce automáticamente la dependencia implícita entre `aws_vpc.main` y `aws_subnet.app` y paraleliza los nodos independientes como el bucket S3.
+      - id: reconcile-order
+        kind: order
+        prompt: 'Ordena la secuencia correcta para inicializar y asegurar un backend S3 nuevo con cifrado en cliente en OpenTofu.'
+        steps:
+          - 'Crear el bucket S3 privado con versionado, bloqueo de acceso público y la clave KMS dedicada'
+          - 'Declarar `backend "s3"` con `use_lockfile = true` y el bloque `encryption {}` con `enforced = true`'
+          - 'Ejecutar `tofu init` para inicializar el backend y validar el acceso a KMS'
+          - 'Verificar en `tofu plan` que el bloqueo `.tflock` se adquiere y libera sin errores'
+        explanation: Primero debe existir el bucket versionado y la clave KMS; luego se declara el backend y el cifrado, se inicializa con `init` y finalmente se comprueba el ciclo completo en un `plan`.
+      - id: fill-lockfile
+        kind: fill
+        prompt: 'Para activar el bloqueo nativo en S3 sin DynamoDB en OpenTofu/Terraform 1.10+, se configura el parámetro ________ = true en el backend.'
+        accept: [use_lockfile, use-lockfile]
+        caseSensitive: false
+        explanation: '`use_lockfile = true` indica al backend S3 que cree y verifique un archivo `.tflock` mediante escrituras condicionales nativas de S3.'
+      - id: lock-incident
+        kind: multiple
+        prompt: 'Tu ejecución de `apply` falla indicando que el estado está bloqueado por otro ID. ¿Qué acciones son correctas?'
+        options:
+          - { text: 'Comprobar en el sistema de CI y con el equipo si hay un `apply` activo antes de tocar el bloqueo', correct: true }
+          - { text: 'Usar `force-unlock` solo tras confirmar que el proceso propietario murió sin liberar el `.tflock`', correct: true }
+          - { text: 'Ejecutar `force-unlock` de inmediato para ahorrar tiempo y relanzar tu `apply`' }
+          - { text: 'Pasar `-lock=false` por defecto en el pipeline para evitar estos bloqueos' }
+        explanation: Desbloquear a ciegas o desactivar el bloqueo con `-lock=false` permite escrituras simultáneas que corrompen el estado remoto y generan recursos huérfanos.
+  en:
+    title: Secure your remote state on AWS
+    intro: You are setting up the remote backend for a platform team running OpenTofu and Terraform 1.10+ on AWS.
+    itemsPerAttempt: 5
+    items:
+      - id: s3-native-lock
+        kind: single
+        prompt: 'In a new OpenTofu 1.10+ or Terraform 1.10+ project, which setting enables state locking in S3 without creating a DynamoDB table?'
+        options:
+          - { text: 'Set `use_lockfile = true` inside the `backend "s3"` block', correct: true }
+          - { text: 'Declare `dynamodb_table = "auto"` so the backend provisions one on demand' }
+          - { text: 'Enable only `encrypt = true` inside the `backend "s3"` block' }
+          - { text: 'Configure `lock_timeout = "5m"` on the AWS provider' }
+        explanation: Starting in 1.10, the S3 backend uses native conditional writes (`If-None-Match`) on a `.tflock` object when `use_lockfile = true` is set, removing the need for DynamoDB.
+      - id: sensitive-state
+        kind: truefalse
+        prompt: 'Marking a variable `sensitive = true` in HCL prevents its value from being stored in plaintext inside `terraform.tfstate`.'
+        answer: false
+        explanation: '`sensitive = true` only redacts CLI output and plan logs; the state file still stores the value in plaintext unless you use client-side state encryption or ephemeral/write-only attributes.'
+      - id: client-encryption
+        kind: single
+        prompt: 'Your security audit requires state and saved plan files to be encrypted on the client before reaching S3. Which native feature satisfies this?'
+        options:
+          - { text: 'Configure OpenTofu''s `encryption {}` block (v1.7+) with `enforced = true` on both `state` and `plan`', correct: true }
+          - { text: 'Enable `encrypt = true` in `backend "s3"` to turn on SSE-S3' }
+          - { text: 'Add `.tfstate` to the repository''s `.gitignore` file' }
+          - { text: 'Mark every root module output with `sensitive = true`' }
+        explanation: SSE-S3 encrypts only on the AWS server side and leaves local `.tfplan` files unencrypted. OpenTofu v1.7+ `encryption {}` encrypts state and plans on the client with `aes_gcm` and a `key_provider` like AWS KMS.
+      - id: dag-order
+        kind: single
+        prompt: 'Resource `aws_subnet.app` references `aws_vpc.main.id`, while `aws_s3_bucket.logs` has no relationship to either. How does the engine execute them?'
+        options:
+          - { text: 'It creates the VPC before the subnet and runs the S3 bucket in parallel because there is no DAG edge between them', correct: true }
+          - { text: 'It creates them strictly sequentially in the order they appear across `.tf` files' }
+          - { text: 'It fails `validate` until you add an explicit `depends_on` between the subnet and VPC' }
+          - { text: 'It creates all three concurrently and retries the subnet if the VPC does not exist yet' }
+        explanation: The Directed Acyclic Graph (DAG) infers the implicit dependency between `aws_vpc.main` and `aws_subnet.app` while parallelizing independent nodes like the S3 bucket.
+      - id: reconcile-order
+        kind: order
+        prompt: 'Order the correct sequence to bootstrap and verify a new S3 backend with client-side encryption in OpenTofu.'
+        steps:
+          - 'Provision the private S3 bucket with versioning, public access block and the dedicated KMS key'
+          - 'Declare `backend "s3"` with `use_lockfile = true` and the `encryption {}` block with `enforced = true`'
+          - 'Run `tofu init` to initialize the backend and verify KMS access'
+          - 'Run `tofu plan` to confirm the `.tflock` lock is acquired and released cleanly'
+        explanation: The versioned bucket and KMS key must exist first; then you declare the backend and encryption configuration, initialize with `init`, and verify locking on a `plan`.
+      - id: fill-lockfile
+        kind: fill
+        prompt: 'To enable native S3 locking without DynamoDB in OpenTofu/Terraform 1.10+, set the backend parameter ________ = true.'
+        accept: [use_lockfile, use-lockfile]
+        caseSensitive: false
+        explanation: '`use_lockfile = true` instructs the S3 backend to manage a `.tflock` object using native S3 conditional writes.'
+      - id: lock-incident
+        kind: multiple
+        prompt: 'Your `apply` fails stating the state is locked by another lock ID. Which actions are appropriate?'
+        options:
+          - { text: 'Check CI pipelines and teammates to verify whether another `apply` is actively running', correct: true }
+          - { text: 'Run `force-unlock` only after confirming the owning process crashed without releasing `.tflock`', correct: true }
+          - { text: 'Run `force-unlock` right away to save time and retry your `apply`' }
+          - { text: 'Add `-lock=false` permanently to the CI pipeline to prevent lock errors' }
+        explanation: Blindly unlocking or passing `-lock=false` allows concurrent state writes that corrupt remote state and orphan live cloud resources.

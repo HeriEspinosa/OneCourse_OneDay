@@ -1,0 +1,183 @@
+type: CODE
+shared:
+  language: javascript
+  entry: authorize
+  visibleTests:
+    - name: Editor actualiza su propio borrador
+      args:
+        - { id: u1, role: editor, tenantId: t1, mfaVerified: false }
+        - update
+        - { ownerId: u1, tenantId: t1, status: draft, confidential: false }
+        - { ipTrusted: false }
+      expected: { allowed: true, reason: allowed_by_owner }
+    - name: Admin bloqueado al cruzar de tenant
+      args:
+        - { id: u2, role: admin, tenantId: t1, mfaVerified: true }
+        - read
+        - { ownerId: u9, tenantId: t2, status: published, confidential: false }
+        - { ipTrusted: true }
+      expected: { allowed: false, reason: tenant_mismatch }
+    - name: Recurso confidencial exige MFA verificado
+      args:
+        - { id: u3, role: admin, tenantId: t1, mfaVerified: false }
+        - read
+        - { ownerId: u1, tenantId: t1, status: published, confidential: true }
+        - { ipTrusted: true }
+      expected: { allowed: false, reason: mfa_required }
+    - name: Aprobador no puede aprobar su propio recurso
+      args:
+        - { id: u4, role: approver, tenantId: t1, mfaVerified: true }
+        - approve
+        - { ownerId: u4, tenantId: t1, status: draft, confidential: true }
+        - { ipTrusted: true }
+      expected: { allowed: false, reason: self_approval_denied }
+  hidden:
+    count: 16
+    args:
+      - type: object
+        fields:
+          id: { type: pick, values: [u1, u2, u3] }
+          role: { type: pick, values: [admin, approver, editor, viewer, guest] }
+          tenantId: { type: pick, values: [t1, t2] }
+          mfaVerified: { type: bool }
+      - type: pick
+        values: [read, update, delete, approve, export]
+      - type: object
+        fields:
+          ownerId: { type: pick, values: [u1, u2, u3] }
+          tenantId: { type: pick, values: [t1, t2] }
+          status: { type: pick, values: [draft, published, archived] }
+          confidential: { type: bool }
+      - type: object
+        fields:
+          ipTrusted: { type: bool }
+    edgeCases:
+      - args:
+          - { id: u1, role: admin, tenantId: t1, mfaVerified: true }
+          - delete
+          - { ownerId: u2, tenantId: t1, status: archived, confidential: false }
+          - { ipTrusted: true }
+      - args:
+          - { id: u1, role: approver, tenantId: t1, mfaVerified: true }
+          - approve
+          - { ownerId: u2, tenantId: t1, status: draft, confidential: false }
+          - { ipTrusted: false }
+      - args:
+          - { id: u1, role: viewer, tenantId: t1, mfaVerified: false }
+          - read
+          - { ownerId: u2, tenantId: t1, status: archived, confidential: false }
+          - { ipTrusted: true }
+      - args:
+          - { id: u1, role: contractor, tenantId: t1, mfaVerified: true }
+          - read
+          - { ownerId: u1, tenantId: t1, status: published, confidential: false }
+          - { ipTrusted: true }
+    reference: |
+      function authorize(subject, action, resource, env) {
+        const validActions = new Set(['read', 'update', 'delete', 'approve']);
+        if (!validActions.has(action)) {
+          return { allowed: false, reason: 'unknown_action' };
+        }
+        if (subject.tenantId !== resource.tenantId) {
+          return { allowed: false, reason: 'tenant_mismatch' };
+        }
+        if (resource.confidential === true && subject.mfaVerified !== true) {
+          return { allowed: false, reason: 'mfa_required' };
+        }
+        if ((action === 'delete' || action === 'approve') && env.ipTrusted !== true) {
+          return { allowed: false, reason: 'untrusted_network' };
+        }
+        if (resource.status === 'archived' && action !== 'read') {
+          return { allowed: false, reason: 'resource_archived' };
+        }
+
+        switch (subject.role) {
+          case 'admin':
+            return { allowed: true, reason: 'allowed_by_role' };
+          case 'approver':
+            if (action === 'read') return { allowed: true, reason: 'allowed_by_role' };
+            if (action === 'approve') {
+              if (subject.id === resource.ownerId) {
+                return { allowed: false, reason: 'self_approval_denied' };
+              }
+              return { allowed: true, reason: 'allowed_by_role' };
+            }
+            return { allowed: false, reason: 'role_denied' };
+          case 'editor':
+            if (action === 'read') return { allowed: true, reason: 'allowed_by_role' };
+            if (action === 'update') {
+              return subject.id === resource.ownerId
+                ? { allowed: true, reason: 'allowed_by_owner' }
+                : { allowed: false, reason: 'not_owner' };
+            }
+            return { allowed: false, reason: 'role_denied' };
+          case 'viewer':
+            if (action === 'read') {
+              return resource.status === 'published'
+                ? { allowed: true, reason: 'allowed_by_role' }
+                : { allowed: false, reason: 'not_published' };
+            }
+            return { allowed: false, reason: 'role_denied' };
+          default:
+            return { allowed: false, reason: 'unknown_role' };
+        }
+      }
+content:
+  es:
+    title: Motor de autorización híbrido (RBAC + ABAC)
+    instructions: |
+      Implementa `authorize(subject, action, resource, env)` devolviendo `{ allowed: boolean, reason: string }`.
+
+      Recibes:
+      - `subject`: `{ id, role, tenantId, mfaVerified }`
+      - `action`: acción solicitada (`'read'`, `'update'`, `'delete'` o `'approve'`)
+      - `resource`: `{ ownerId, tenantId, status, confidential }` (`status`: `'draft' | 'published' | 'archived'`)
+      - `env`: `{ ipTrusted }`
+
+      Evalúa estas reglas en **orden estricto** (denegación explícita prioritaria y denegación por defecto):
+
+      1. **Acción válida:** si `action` no está en `['read', 'update', 'delete', 'approve']` → `{ allowed: false, reason: 'unknown_action' }`.
+      2. **Aislamiento de tenant:** si `subject.tenantId !== resource.tenantId` → `{ allowed: false, reason: 'tenant_mismatch' }`.
+      3. **Guarda MFA (ABAC):** si `resource.confidential` es `true` y `subject.mfaVerified` no es `true` → `{ allowed: false, reason: 'mfa_required' }`.
+      4. **Red confiable (ABAC):** si `action` es `'delete'` o `'approve'` y `env.ipTrusted` no es `true` → `{ allowed: false, reason: 'untrusted_network' }`.
+      5. **Inmutabilidad (ABAC):** si `resource.status === 'archived'` y `action !== 'read'` → `{ allowed: false, reason: 'resource_archived' }`.
+      6. **Matriz RBAC + propiedad + separación de funciones:**
+         - `admin`: permite las 4 acciones → `{ allowed: true, reason: 'allowed_by_role' }`.
+         - `approver`: permite `'read'` (`'allowed_by_role'`); en `'approve'`, si `subject.id === resource.ownerId` devuelve `{ allowed: false, reason: 'self_approval_denied' }` y si no `{ allowed: true, reason: 'allowed_by_role' }`; otras acciones → `'role_denied'`.
+         - `editor`: permite `'read'` (`'allowed_by_role'`); en `'update'`, si `subject.id === resource.ownerId` devuelve `{ allowed: true, reason: 'allowed_by_owner' }` y si no `{ allowed: false, reason: 'not_owner' }`; otras acciones → `'role_denied'`.
+         - `viewer`: en `'read'`, solo si `resource.status === 'published'` devuelve `{ allowed: true, reason: 'allowed_by_role' }` (si no, `'not_published'`); otras acciones → `'role_denied'`.
+         - Cualquier otro rol (denegación por defecto) → `{ allowed: false, reason: 'unknown_role' }`.
+    starter: |
+      function authorize(subject, action, resource, env) {
+        // Implementa las guardas de aislamiento, ABAC y matriz RBAC con denegación por defecto
+        return { allowed: false, reason: 'not_implemented' };
+      }
+  en:
+    title: Hybrid authorization engine (RBAC + ABAC)
+    instructions: |
+      Implement `authorize(subject, action, resource, env)` returning `{ allowed: boolean, reason: string }`.
+
+      Inputs:
+      - `subject`: `{ id, role, tenantId, mfaVerified }`
+      - `action`: requested action (`'read'`, `'update'`, `'delete'`, or `'approve'`)
+      - `resource`: `{ ownerId, tenantId, status, confidential }` (`status`: `'draft' | 'published' | 'archived'`)
+      - `env`: `{ ipTrusted }`
+
+      Evaluate these rules in **strict order** (explicit-deny precedence and default deny):
+
+      1. **Valid action:** if `action` is not one of `['read', 'update', 'delete', 'approve']` → `{ allowed: false, reason: 'unknown_action' }`.
+      2. **Tenant isolation:** if `subject.tenantId !== resource.tenantId` → `{ allowed: false, reason: 'tenant_mismatch' }`.
+      3. **MFA guard (ABAC):** if `resource.confidential` is `true` and `subject.mfaVerified` is not `true` → `{ allowed: false, reason: 'mfa_required' }`.
+      4. **Trusted network (ABAC):** if `action` is `'delete'` or `'approve'` and `env.ipTrusted` is not `true` → `{ allowed: false, reason: 'untrusted_network' }`.
+      5. **Immutability (ABAC):** if `resource.status === 'archived'` and `action !== 'read'` → `{ allowed: false, reason: 'resource_archived' }`.
+      6. **RBAC + ownership + separation of duties matrix:**
+         - `admin`: allows all 4 actions → `{ allowed: true, reason: 'allowed_by_role' }`.
+         - `approver`: allows `'read'` (`'allowed_by_role'`); for `'approve'`, returns `{ allowed: false, reason: 'self_approval_denied' }` when `subject.id === resource.ownerId`, otherwise `{ allowed: true, reason: 'allowed_by_role' }`; other actions → `'role_denied'`.
+         - `editor`: allows `'read'` (`'allowed_by_role'`); for `'update'`, returns `{ allowed: true, reason: 'allowed_by_owner' }` when `subject.id === resource.ownerId`, otherwise `{ allowed: false, reason: 'not_owner' }`; other actions → `'role_denied'`.
+         - `viewer`: for `'read'`, allows only when `resource.status === 'published'` (`'allowed_by_role'`), otherwise returns `'not_published'`; other actions → `'role_denied'`.
+         - Any other role (default deny) → `{ allowed: false, reason: 'unknown_role' }`.
+    starter: |
+      function authorize(subject, action, resource, env) {
+        // Implement isolation, ABAC guards, and RBAC matrix with default deny
+        return { allowed: false, reason: 'not_implemented' };
+      }

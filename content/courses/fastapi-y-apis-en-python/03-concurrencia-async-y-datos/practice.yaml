@@ -1,0 +1,130 @@
+type: QUIZ
+settings:
+  minTimeSec: 35
+content:
+  es:
+    title: Diagnóstico de concurrencia ASGI y pools de datos
+    intro: Decide cómo despachar operaciones de E/S, dimensionar conexiones y elegir entre BackgroundTasks y colas durables en FastAPI.
+    itemsPerAttempt: 6
+    items:
+      - id: blocking-in-async
+        kind: single
+        prompt: 'Un endpoint `async def fetch_prices()` llama a `requests.get(url)` (síncrono) con 3 segundos de latencia en un worker Uvicorn. ¿Qué ocurre durante esos 3 segundos?'
+        options:
+          - { text: 'El event loop de ese worker queda bloqueado y ninguna otra corrutina de ese proceso avanza, ni siquiera `/healthz`', correct: true }
+          - { text: 'FastAPI detecta `requests` y mueve la función automáticamente al threadpool' }
+          - { text: 'Solo se bloquea la petición actual; las demás peticiones `async def` siguen respondiendo con normalidad' }
+          - { text: 'Uvicorn lanza un `RuntimeError` inmediato al iniciar la aplicación' }
+        explanation: 'Las funciones `async def` corren directamente sobre el único hilo del event loop; una llamada bloqueante impide ceder el control al resto de corrutinas del worker.'
+      - id: sync-sdk-choice
+        kind: single
+        prompt: 'Debes integrar un SDK externo que solo ofrece llamadas de red síncronas (bloqueantes) y no puedes reescribirlo. ¿Qué firma de endpoint evita congelar el event loop?'
+        options:
+          - { text: 'Declarar el handler como función síncrona `def` para que FastAPI lo ejecute en el threadpool de AnyIO', correct: true }
+          - { text: 'Declararlo como `async def` sin usar `await` dentro del cuerpo' }
+          - { text: 'Poner `time.sleep(0)` antes de llamar al SDK dentro de `async def`' }
+          - { text: 'Envolver el SDK dentro de `BackgroundTasks` y devolver los datos en la misma respuesta' }
+        explanation: 'FastAPI ejecuta los endpoints `def` en el threadpool externo de AnyIO, manteniendo libre el event loop para las rutas `async def` y sondas de salud.'
+      - id: pool-capacity
+        kind: numeric
+        prompt: 'Despliegas una API FastAPI con `{workers}` workers Uvicorn. Cada worker crea un motor async de SQLAlchemy con `pool_size={pool}` y `max_overflow={overflow}`. ¿Cuál es el máximo de conexiones simultáneas que puede abrir este servicio contra PostgreSQL?'
+        vars:
+          workers: { min: 2, max: 8, step: 1 }
+          pool: { min: 5, max: 15, step: 5 }
+          overflow: { min: 5, max: 10, step: 5 }
+        answer: 'workers * (pool + overflow)'
+        tolerance: 0
+        unit: conexiones
+        explanation: 'Cada worker mantiene su propio pool independiente; el pico máximo es `workers × (pool_size + max_overflow)`.'
+      - id: queue-vs-background
+        kind: multiple
+        prompt: '¿Qué tareas **NO** deben depender únicamente de `BackgroundTasks` y requieren una cola durable (Celery, Taskiq, Dramatiq)?'
+        options:
+          - { text: 'Emitir facturas y reintentar si el proveedor externo devuelve timeout', correct: true }
+          - { text: 'Generar un reporte de 2 minutos que debe sobrevivir a un despliegue rodante', correct: true }
+          - { text: 'Entregar webhooks firmados con reintentos exponenciales y dead-letter queue', correct: true }
+          - { text: 'Incrementar un contador efímero no crítico en memoria tras responder' }
+        explanation: '`BackgroundTasks` vive en el proceso del worker sin persistencia ni reintentos; cualquier trabajo crítico o largo necesita una cola durable.'
+      - id: lifespan-name
+        kind: fill
+        prompt: 'En FastAPI moderno, la inicialización y el cierre ordenado de pools de base de datos y clientes `httpx.AsyncClient` por worker se configuran pasando un gestor de contexto en el parámetro ________ de `FastAPI(...)`.'
+        accept: [lifespan]
+        caseSensitive: false
+        explanation: '`lifespan` sustituye a los eventos obsoletos `on_event("startup")` y `on_event("shutdown")`, asegurando apertura y cierre ordenados con `try/finally`.'
+      - id: sync-dependency-pool
+        kind: truefalse
+        prompt: 'Las dependencias declaradas con `def` síncrono también se ejecutan en el threadpool de AnyIO; si saturan los 40 hilos por defecto, otras rutas o dependencias `def` se encolarán esperando un hilo libre.'
+        answer: true
+        explanation: 'FastAPI aplica la misma regla a handlers y a `Depends`: una dependencia `def` usa un token del threadpool aunque la ruta que la pide sea `async def`.'
+      - id: cpu-bound-async
+        kind: single
+        prompt: 'Un endpoint `async def` ejecuta compresión intensiva en CPU durante 700 ms en Python puro sin ningún `await`. ¿Cuál es el diagnóstico correcto?'
+        options:
+          - { text: 'Bloquea el event loop porque es trabajo de CPU y no cede control; debe descargarse a un proceso o cola externa', correct: true }
+          - { text: 'Escala linealmente en un solo worker porque `async def` paraleliza el código Python en todos los núcleos' }
+          - { text: 'Se acelera automáticamente con `pydantic-core` al estar dentro de FastAPI' }
+          - { text: 'Basta con añadir `await asyncio.sleep(0)` al final de la función para eliminar el bloqueo' }
+        explanation: '`asyncio` ofrece concurrencia cooperativa para E/S, no paralelismo de CPU: un cálculo largo sin ceder control congela el event loop.'
+  en:
+    title: ASGI concurrency and data pool diagnostics
+    intro: Decide how to dispatch I/O workloads, size database pools and choose between BackgroundTasks and durable queues in FastAPI.
+    itemsPerAttempt: 6
+    items:
+      - id: blocking-in-async
+        kind: single
+        prompt: 'An `async def fetch_prices()` endpoint calls synchronous `requests.get(url)` with 3 seconds of latency inside a Uvicorn worker. What happens during those 3 seconds?'
+        options:
+          - { text: 'That worker''s event loop freezes and no other coroutine in the process makes progress—not even `/healthz`', correct: true }
+          - { text: 'FastAPI detects `requests` and moves the handler to the threadpool automatically' }
+          - { text: 'Only the current request waits; other `async def` requests continue normally' }
+          - { text: 'Uvicorn raises a `RuntimeError` immediately on startup' }
+        explanation: '`async def` handlers run directly on the single event-loop thread; a blocking call prevents yielding control to any other coroutine in that worker.'
+      - id: sync-sdk-choice
+        kind: single
+        prompt: 'You must integrate a third-party SDK that only exposes blocking synchronous network calls and cannot rewrite it. Which endpoint signature avoids stalling the event loop?'
+        options:
+          - { text: 'Declare the handler as plain `def` so FastAPI runs it in AnyIO''s worker threadpool', correct: true }
+          - { text: 'Declare it as `async def` without using `await` inside the body' }
+          - { text: 'Insert `time.sleep(0)` before calling the SDK inside `async def`' }
+          - { text: 'Put the SDK call in `BackgroundTasks` and return its result in the same HTTP response' }
+        explanation: 'FastAPI dispatches plain `def` endpoints to AnyIO''s external threadpool, keeping the event loop responsive for `async def` routes and health probes.'
+      - id: pool-capacity
+        kind: numeric
+        prompt: 'You deploy a FastAPI service with `{workers}` Uvicorn workers. Each worker creates an async SQLAlchemy engine with `pool_size={pool}` and `max_overflow={overflow}`. What is the maximum number of simultaneous connections this service can open to PostgreSQL?'
+        vars:
+          workers: { min: 2, max: 8, step: 1 }
+          pool: { min: 5, max: 15, step: 5 }
+          overflow: { min: 5, max: 10, step: 5 }
+        answer: 'workers * (pool + overflow)'
+        tolerance: 0
+        unit: connections
+        explanation: 'Each worker owns an independent pool, so peak connections equal `workers × (pool_size + max_overflow)`.'
+      - id: queue-vs-background
+        kind: multiple
+        prompt: 'Which workloads should **NOT** rely solely on FastAPI `BackgroundTasks` and instead require a durable queue (Celery, Taskiq, Dramatiq)?'
+        options:
+          - { text: 'Issuing invoices and retrying when the external provider times out', correct: true }
+          - { text: 'Generating a 2-minute report that must survive a rolling deploy', correct: true }
+          - { text: 'Delivering signed webhooks with exponential backoff and a dead-letter queue', correct: true }
+          - { text: 'Incrementing an ephemeral, non-critical in-memory counter after responding' }
+        explanation: '`BackgroundTasks` runs in-process with no persistence or retries; any critical or long-running job needs a durable brokered queue.'
+      - id: lifespan-name
+        kind: fill
+        prompt: 'In modern FastAPI, per-worker initialization and graceful shutdown of database pools and `httpx.AsyncClient` instances are configured via the ________ context manager parameter passed to `FastAPI(...)`.'
+        accept: [lifespan]
+        caseSensitive: false
+        explanation: '`lifespan` replaces the deprecated `on_event("startup")` and `on_event("shutdown")` hooks, ensuring clean setup and teardown with `try/finally`.'
+      - id: sync-dependency-pool
+        kind: truefalse
+        prompt: 'Dependencies declared with plain `def` also run in AnyIO''s threadpool; if they saturate the default 40 threads, other `def` routes or dependencies queue waiting for a free thread.'
+        answer: true
+        explanation: 'FastAPI applies the same dispatch rule to handlers and `Depends`: a sync `def` dependency consumes a threadpool token even when called from an `async def` route.'
+      - id: cpu-bound-async
+        kind: single
+        prompt: 'An `async def` endpoint runs pure-Python CPU-heavy compression for 700 ms with no `await`. What is the right diagnosis?'
+        options:
+          - { text: 'It blocks the event loop because CPU work never yields control; offload it to a separate process or worker queue', correct: true }
+          - { text: 'It scales linearly on a single worker because `async def` parallelizes Python across all CPU cores' }
+          - { text: 'It is accelerated automatically by `pydantic-core` inside FastAPI' }
+          - { text: 'Adding `await asyncio.sleep(0)` at the end of the function eliminates the stall' }
+        explanation: '`asyncio` provides cooperative concurrency for I/O, not CPU parallelism: long computation without yielding freezes the event loop.'

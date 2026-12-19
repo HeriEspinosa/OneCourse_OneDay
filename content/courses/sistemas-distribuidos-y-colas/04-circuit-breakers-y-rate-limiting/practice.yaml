@@ -1,0 +1,260 @@
+type: CODE
+shared:
+  language: javascript
+  entry: guardRequests
+  hidden:
+    count: 14
+    args:
+      - type: array
+        minLength: 1
+        maxLength: 12
+        of:
+          type: object
+          fields:
+            id: { type: index, offset: 1 }
+            dt: { type: int, min: 0, max: 5 }
+            outcome:
+              type: pick
+              values: [ok, fail]
+      - type: object
+        fields:
+          capacity: { type: int, min: 1, max: 5 }
+          refillPerSec: { type: int, min: 0, max: 2 }
+          failureThreshold: { type: int, min: 1, max: 3 }
+          resetTimeoutSec: { type: int, min: 2, max: 6 }
+          successThreshold: { type: int, min: 1, max: 2 }
+    edgeCases:
+      - args:
+          - []
+          - { capacity: 3, refillPerSec: 1, failureThreshold: 2, resetTimeoutSec: 5, successThreshold: 1 }
+      - args:
+          - - { id: 1, dt: 0, outcome: fail }
+            - { id: 2, dt: 1, outcome: ok }
+            - { id: 3, dt: 1, outcome: fail }
+          - { capacity: 5, refillPerSec: 1, failureThreshold: 2, resetTimeoutSec: 5, successThreshold: 1 }
+      - args:
+          - - { id: 1, dt: 0, outcome: fail }
+            - { id: 2, dt: 10, outcome: ok }
+          - { capacity: 1, refillPerSec: 0, failureThreshold: 1, resetTimeoutSec: 5, successThreshold: 1 }
+    reference: |
+      function guardRequests(requests, config) {
+        let now = 0;
+        let tokens = config.capacity;
+        let state = 'closed';
+        let consecutiveFailures = 0;
+        let halfOpenSuccesses = 0;
+        let openedAt = null;
+        const decisions = [];
+
+        for (const req of requests) {
+          now += req.dt;
+          tokens = Math.min(config.capacity, tokens + req.dt * config.refillPerSec);
+
+          if (tokens < 1) {
+            decisions.push({ id: req.id, allowed: false, reason: 'rate_limited', state });
+            continue;
+          }
+
+          tokens -= 1;
+
+          if (state === 'open') {
+            if (now - openedAt < config.resetTimeoutSec) {
+              decisions.push({ id: req.id, allowed: false, reason: 'circuit_open', state: 'open' });
+              continue;
+            }
+            state = 'half_open';
+            halfOpenSuccesses = 0;
+          }
+
+          if (state === 'closed') {
+            if (req.outcome === 'ok') {
+              consecutiveFailures = 0;
+              decisions.push({ id: req.id, allowed: true, outcome: 'ok', state: 'closed' });
+            } else {
+              consecutiveFailures += 1;
+              if (consecutiveFailures >= config.failureThreshold) {
+                state = 'open';
+                openedAt = now;
+                consecutiveFailures = 0;
+              }
+              decisions.push({ id: req.id, allowed: true, outcome: 'fail', state });
+            }
+          } else {
+            if (req.outcome === 'ok') {
+              halfOpenSuccesses += 1;
+              if (halfOpenSuccesses >= config.successThreshold) {
+                state = 'closed';
+                consecutiveFailures = 0;
+                halfOpenSuccesses = 0;
+              }
+              decisions.push({ id: req.id, allowed: true, outcome: 'ok', state });
+            } else {
+              state = 'open';
+              openedAt = now;
+              halfOpenSuccesses = 0;
+              decisions.push({ id: req.id, allowed: true, outcome: 'fail', state: 'open' });
+            }
+          }
+        }
+
+        return decisions;
+      }
+content:
+  es:
+    title: Cubeta de tokens y Circuit Breaker combinados
+    instructions: |
+      Implementa `guardRequests(requests, config)` que protege una dependencia remota combinando un **limitador de tasa por cubeta de tokens** y un **Circuit Breaker** (`'closed'`, `'open'`, `'half_open'`).
+
+      - `requests`: lista ordenada de `{ id, dt, outcome }`, donde `dt >= 0` son los segundos enteros transcurridos desde la petición anterior (el reloj `now` arranca en `0`) y `outcome` es `'ok'` o `'fail'`.
+      - `config`: `{ capacity, refillPerSec, failureThreshold, resetTimeoutSec, successThreshold }`.
+      - Estado inicial: `tokens = config.capacity`, `state = 'closed'`, `consecutiveFailures = 0`, `halfOpenSuccesses = 0`.
+
+      Para cada petición, en este orden exacto:
+
+      1. **Reloj y recarga:** avanza `now += req.dt` y recarga `tokens = Math.min(config.capacity, tokens + req.dt * config.refillPerSec)`.
+      2. **Cubeta de tokens:** si `tokens < 1`, rechaza sin tocar el *circuit breaker* y añade `{ id, allowed: false, reason: 'rate_limited', state }`. Si hay saldo, descuenta `tokens -= 1`.
+      3. **Circuit Breaker:**
+         - Si `state === 'open'`: si `now - openedAt < config.resetTimeoutSec`, falla rápido con `{ id, allowed: false, reason: 'circuit_open', state: 'open' }`. En caso contrario, pasa a `state = 'half_open'` (con `halfOpenSuccesses = 0`) y ejecuta esta petición como sonda.
+         - En `'closed'`:
+           - `'ok'` reinicia `consecutiveFailures = 0` → `{ id, allowed: true, outcome: 'ok', state: 'closed' }`.
+           - `'fail'` suma `1` a `consecutiveFailures`; si alcanza `config.failureThreshold`, pasa a `'open'`, guarda `openedAt = now` y reinicia `consecutiveFailures = 0` → `{ id, allowed: true, outcome: 'fail', state }`.
+         - En `'half_open'`:
+           - `'ok'` suma `1` a `halfOpenSuccesses`; si alcanza `config.successThreshold`, cierra el circuito (`state = 'closed'`, reinicia contadores) → `{ id, allowed: true, outcome: 'ok', state }`.
+           - `'fail'` vuelve de inmediato a `'open'`, guarda `openedAt = now` y reinicia `halfOpenSuccesses = 0` → `{ id, allowed: true, outcome: 'fail', state: 'open' }`.
+
+      Devuelve el array de decisiones en orden.
+    starter: |
+      function guardRequests(requests, config) {
+        let now = 0;
+        let tokens = config.capacity;
+        let state = 'closed';
+        const decisions = [];
+        // Evalúa cada petición: cubeta de tokens primero y Circuit Breaker después
+        return decisions;
+      }
+    visibleTests:
+      - name: Cubeta de tokens absorbe ráfaga, limita y recarga con el tiempo
+        args:
+          - - { id: 1, dt: 0, outcome: ok }
+            - { id: 2, dt: 0, outcome: ok }
+            - { id: 3, dt: 0, outcome: ok }
+            - { id: 4, dt: 1, outcome: ok }
+          - { capacity: 2, refillPerSec: 1, failureThreshold: 3, resetTimeoutSec: 10, successThreshold: 1 }
+        expected:
+          - { id: 1, allowed: true, outcome: ok, state: closed }
+          - { id: 2, allowed: true, outcome: ok, state: closed }
+          - { id: 3, allowed: false, reason: rate_limited, state: closed }
+          - { id: 4, allowed: true, outcome: ok, state: closed }
+      - name: El circuito abre tras fallos consecutivos y falla rápido
+        args:
+          - - { id: 1, dt: 0, outcome: fail }
+            - { id: 2, dt: 1, outcome: fail }
+            - { id: 3, dt: 5, outcome: ok }
+          - { capacity: 5, refillPerSec: 1, failureThreshold: 2, resetTimeoutSec: 10, successThreshold: 1 }
+        expected:
+          - { id: 1, allowed: true, outcome: fail, state: closed }
+          - { id: 2, allowed: true, outcome: fail, state: open }
+          - { id: 3, allowed: false, reason: circuit_open, state: open }
+      - name: Sondas exitosas en half_open cierran el circuito
+        args:
+          - - { id: 1, dt: 0, outcome: fail }
+            - { id: 2, dt: 0, outcome: fail }
+            - { id: 3, dt: 5, outcome: ok }
+            - { id: 4, dt: 1, outcome: ok }
+          - { capacity: 5, refillPerSec: 1, failureThreshold: 2, resetTimeoutSec: 5, successThreshold: 2 }
+        expected:
+          - { id: 1, allowed: true, outcome: fail, state: closed }
+          - { id: 2, allowed: true, outcome: fail, state: open }
+          - { id: 3, allowed: true, outcome: ok, state: half_open }
+          - { id: 4, allowed: true, outcome: ok, state: closed }
+      - name: Fallo en sonda half_open reabre el circuito y reinicia el temporizador
+        args:
+          - - { id: 1, dt: 0, outcome: fail }
+            - { id: 2, dt: 5, outcome: fail }
+            - { id: 3, dt: 3, outcome: ok }
+            - { id: 4, dt: 2, outcome: ok }
+          - { capacity: 5, refillPerSec: 1, failureThreshold: 1, resetTimeoutSec: 5, successThreshold: 1 }
+        expected:
+          - { id: 1, allowed: true, outcome: fail, state: open }
+          - { id: 2, allowed: true, outcome: fail, state: open }
+          - { id: 3, allowed: false, reason: circuit_open, state: open }
+          - { id: 4, allowed: true, outcome: ok, state: closed }
+  en:
+    title: Combined token bucket and Circuit Breaker
+    instructions: |
+      Implement `guardRequests(requests, config)` to shield a remote dependency with a **token bucket rate limiter** and a **Circuit Breaker** (`'closed'`, `'open'`, `'half_open'`).
+
+      - `requests`: ordered list of `{ id, dt, outcome }`, where `dt >= 0` is whole seconds elapsed since the previous request (clock `now` starts at `0`) and `outcome` is `'ok'` or `'fail'`.
+      - `config`: `{ capacity, refillPerSec, failureThreshold, resetTimeoutSec, successThreshold }`.
+      - Initial state: `tokens = config.capacity`, `state = 'closed'`, `consecutiveFailures = 0`, `halfOpenSuccesses = 0`.
+
+      For each request, in this exact order:
+
+      1. **Clock and refill:** advance `now += req.dt` and refill `tokens = Math.min(config.capacity, tokens + req.dt * config.refillPerSec)`.
+      2. **Token bucket:** if `tokens < 1`, reject without changing circuit breaker state and append `{ id, allowed: false, reason: 'rate_limited', state }`. Otherwise consume `tokens -= 1`.
+      3. **Circuit Breaker:**
+         - If `state === 'open'`: if `now - openedAt < config.resetTimeoutSec`, fail fast with `{ id, allowed: false, reason: 'circuit_open', state: 'open' }`. Otherwise switch to `state = 'half_open'` (with `halfOpenSuccesses = 0`) and run this request as a probe.
+         - In `'closed'`:
+           - `'ok'` resets `consecutiveFailures = 0` → `{ id, allowed: true, outcome: 'ok', state: 'closed' }`.
+           - `'fail'` increments `consecutiveFailures`; once it reaches `config.failureThreshold`, transition to `'open'`, record `openedAt = now` and reset `consecutiveFailures = 0` → `{ id, allowed: true, outcome: 'fail', state }`.
+         - In `'half_open'`:
+           - `'ok'` increments `halfOpenSuccesses`; once it reaches `config.successThreshold`, close the circuit (`state = 'closed'`, reset counters) → `{ id, allowed: true, outcome: 'ok', state }`.
+           - `'fail'` immediately returns to `'open'`, records `openedAt = now` and resets `halfOpenSuccesses = 0` → `{ id, allowed: true, outcome: 'fail', state: 'open' }`.
+
+      Return the array of decision objects in order.
+    starter: |
+      function guardRequests(requests, config) {
+        let now = 0;
+        let tokens = config.capacity;
+        let state = 'closed';
+        const decisions = [];
+        // Evaluate each request: token bucket first, then Circuit Breaker
+        return decisions;
+      }
+    visibleTests:
+      - name: Token bucket absorbs burst, rate-limits excess and refills over time
+        args:
+          - - { id: 1, dt: 0, outcome: ok }
+            - { id: 2, dt: 0, outcome: ok }
+            - { id: 3, dt: 0, outcome: ok }
+            - { id: 4, dt: 1, outcome: ok }
+          - { capacity: 2, refillPerSec: 1, failureThreshold: 3, resetTimeoutSec: 10, successThreshold: 1 }
+        expected:
+          - { id: 1, allowed: true, outcome: ok, state: closed }
+          - { id: 2, allowed: true, outcome: ok, state: closed }
+          - { id: 3, allowed: false, reason: rate_limited, state: closed }
+          - { id: 4, allowed: true, outcome: ok, state: closed }
+      - name: Circuit opens after consecutive failures and fails fast
+        args:
+          - - { id: 1, dt: 0, outcome: fail }
+            - { id: 2, dt: 1, outcome: fail }
+            - { id: 3, dt: 5, outcome: ok }
+          - { capacity: 5, refillPerSec: 1, failureThreshold: 2, resetTimeoutSec: 10, successThreshold: 1 }
+        expected:
+          - { id: 1, allowed: true, outcome: fail, state: closed }
+          - { id: 2, allowed: true, outcome: fail, state: open }
+          - { id: 3, allowed: false, reason: circuit_open, state: open }
+      - name: Successful half_open probes recover circuit back to closed
+        args:
+          - - { id: 1, dt: 0, outcome: fail }
+            - { id: 2, dt: 0, outcome: fail }
+            - { id: 3, dt: 5, outcome: ok }
+            - { id: 4, dt: 1, outcome: ok }
+          - { capacity: 5, refillPerSec: 1, failureThreshold: 2, resetTimeoutSec: 5, successThreshold: 2 }
+        expected:
+          - { id: 1, allowed: true, outcome: fail, state: closed }
+          - { id: 2, allowed: true, outcome: fail, state: open }
+          - { id: 3, allowed: true, outcome: ok, state: half_open }
+          - { id: 4, allowed: true, outcome: ok, state: closed }
+      - name: Failed half_open probe reopens circuit and resets cooldown timer
+        args:
+          - - { id: 1, dt: 0, outcome: fail }
+            - { id: 2, dt: 5, outcome: fail }
+            - { id: 3, dt: 3, outcome: ok }
+            - { id: 4, dt: 2, outcome: ok }
+          - { capacity: 5, refillPerSec: 1, failureThreshold: 1, resetTimeoutSec: 5, successThreshold: 1 }
+        expected:
+          - { id: 1, allowed: true, outcome: fail, state: open }
+          - { id: 2, allowed: true, outcome: fail, state: open }
+          - { id: 3, allowed: false, reason: circuit_open, state: open }
+          - { id: 4, allowed: true, outcome: ok, state: closed }

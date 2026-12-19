@@ -1,0 +1,138 @@
+type: QUIZ
+settings:
+  minTimeSec: 35
+content:
+  es:
+    title: Hipótesis, OEC, MDE y dimensionamiento temporal
+    intro: Los valores numéricos cambian en cada intento. Aplica las fórmulas de levantamiento relativo, escalado por MDE y duración del test.
+    itemsPerAttempt: 6
+    items:
+      - id: relative-lift-calc
+        kind: numeric
+        prompt: 'En un experimento de checkout, la tasa de conversión del control es **{base} %** y la variante B logra una mejora absoluta de **+{delta} puntos porcentuales (pp)**. ¿Cuál es el levantamiento **relativo** en porcentaje? (redondea a 1 decimal)'
+        vars:
+          base: { min: 4, max: 8, step: 2 }
+          delta: { min: 0.4, max: 1.2, step: 0.4 }
+        answer: round((delta / base) * 100, 1)
+        tolerance: 0.1
+        unit: '%'
+        explanation: 'El levantamiento relativo divide el cambio absoluto entre la tasa base: (Δ / base) × 100. Confundir puntos porcentuales con porcentaje relativo provoca errores graves al dimensionar el MDE.'
+      - id: duration-days-calc
+        kind: numeric
+        prompt: 'Tu cálculo de potencia exige **{n_var} 000** usuarios elegibles **por variante** en un experimento con **{variantes}** variantes en total (incluido el control). El flujo elegible recibe **{trafico} 000** usuarios únicos al día. ¿Cuántos **días completos** (redondeando siempre hacia arriba) necesitas como mínimo para reunir la muestra?'
+        vars:
+          n_var: { min: 15, max: 45, step: 5 }
+          variantes: { min: 2, max: 4, step: 1 }
+          trafico: { min: 3, max: 9, step: 2 }
+        answer: ceil((n_var * variantes) / trafico)
+        tolerance: 0
+        unit: 'días'
+        explanation: 'La muestra total es n_por_variante × variantes; al dividirla entre el tráfico diario elegible y aplicar techo (ceil) obtienes los días mínimos. En producción conviene redondear después a ciclos semanales completos (7 o 14 días).'
+      - id: mde-scaling-calc
+        kind: numeric
+        prompt: 'Para detectar un MDE relativo del 10 % necesitas **{n_base} 000** usuarios por variante. Negocio pide ahora detectar un efecto **{factor}** veces más pequeño manteniendo `α = 0,05` y 80 % de potencia. ¿Cuántos **usuarios por variante** necesitarás aproximadamente? (número entero exacto)'
+        vars:
+          n_base: { min: 10, max: 30, step: 5 }
+          factor: { min: 2, max: 4, step: 1 }
+        answer: round(n_base * 1000 * factor * factor, 0)
+        tolerance: 0
+        explanation: 'Como el tamaño muestral es inversamente proporcional a Δ², reducir el MDE por un factor k multiplica la muestra requerida por k² (n_base × 1 000 × factor²).'
+      - id: oec-guardrails-role
+        kind: single
+        prompt: 'Al rediseñar el buscador de una tienda en línea, ¿qué configuración de métricas evita optimizar clics vacíos a costa del negocio?'
+        options:
+          - { text: 'Fijar ingreso neto por visitante elegible como OEC única, latencia p95 y tasa de devoluciones como métricas barrera, y CTR del buscador como diagnóstica', correct: true }
+          - { text: 'Declarar ganador el experimento si al menos una de seis métricas (CTR, páginas vistas, tiempo en sitio, carrito, compra o ticket medio) alcanza p < 0,05' }
+          - { text: 'Usar solo CTR del buscador como OEC porque converge más rápido y revisar las devoluciones un mes después del lanzamiento' }
+          - { text: 'Eliminar las métricas barrera para no bloquear innovaciones que incrementen el volumen de búsqueda' }
+        explanation: 'Una OEC única alineada con valor de negocio junto a barreras no negociables evita la ley de Goodhart y las comparaciones múltiples; el CTR actúa como diagnóstico.'
+      - id: randomization-analysis-unit
+        kind: truefalse
+        prompt: 'Si aleatorizas un experimento por `user_id` pero calculas el error estándar tratando cada `page_view` como una observación independiente, subestimas la varianza real e inflas la tasa de falsos positivos.'
+        answer: true
+        explanation: 'Las vistas de página de un mismo usuario están correlacionadas. Ignorar ese agrupamiento subestima el error estándar y genera p-valores artificialmente pequeños; debes agregar al nivel de aleatorización o aplicar método Delta / bootstrap por clúster.'
+      - id: design-best-practices
+        kind: multiple
+        prompt: '¿Qué prácticas corresponden a un diseño experimental riguroso antes de liberar tráfico?'
+        options:
+          - { text: 'Pre-registrar una única métrica principal (OEC) junto con las métricas barrera que pueden vetar el lanzamiento', correct: true }
+          - { text: 'Planificar la duración en ciclos semanales completos (al menos 7 o 14 días) incluso si la muestra bruta se alcanza antes', correct: true }
+          - { text: 'Usar covariables medidas antes del experimento (como CUPED) para reducir la varianza sin sesgar la comparación', correct: true }
+          - { text: 'Fijar el MDE después de mirar los tres primeros días de resultados para acortar la duración del test' }
+        explanation: 'Pre-registro, ciclos semanales completos y reducción de varianza con datos previos (CUPED) fortalecen el experimento; recalibrar el MDE con datos del propio test es circular e inválido.'
+      - id: experiment-design-order
+        kind: order
+        prompt: 'Ordena los pasos correctos para diseñar un test A/B antes de abrir el tráfico en producción:'
+        steps:
+          - 'Formular una hipótesis falsable con mecanismo causal, una OEC única y métricas barrera.'
+          - 'Definir la unidad de aleatorización y garantizar coherencia con la unidad de análisis y varianza.'
+          - 'Establecer el MDE de negocio, α y potencia (80 %) para calcular muestra por variante y ciclos semanales.'
+          - 'Pre-registrar el diseño, validar la instrumentación y activar el experimento sin alterar criterios a mitad.'
+        explanation: 'La secuencia garantiza que la métrica, la unidad estadística y el tamaño muestral se fijen antes de observar cualquier dato del experimento.'
+  en:
+    title: Hypotheses, OEC, MDE and duration sizing
+    intro: Numeric values change on every attempt. Apply relative lift, MDE scaling and test duration formulas.
+    itemsPerAttempt: 6
+    items:
+      - id: relative-lift-calc
+        kind: numeric
+        prompt: 'In a checkout experiment, control conversion is **{base}%** and Variant B achieves an absolute improvement of **+{delta} percentage points (pp)**. What is the **relative lift** in percent? (round to 1 decimal)'
+        vars:
+          base: { min: 4, max: 8, step: 2 }
+          delta: { min: 0.4, max: 1.2, step: 0.4 }
+        answer: round((delta / base) * 100, 1)
+        tolerance: 0.1
+        unit: '%'
+        explanation: 'Relative lift divides the absolute change by the baseline rate: (Δ / base) × 100. Confusing percentage points with relative percent causes major sizing mistakes.'
+      - id: duration-days-calc
+        kind: numeric
+        prompt: 'Your power calculation requires **{n_var},000** eligible users **per variant** in an experiment with **{variantes}** total variants (including control). The eligible flow receives **{trafico},000** unique users per day. What is the minimum number of **full days** (always rounding up) needed to collect the required sample?'
+        vars:
+          n_var: { min: 15, max: 45, step: 5 }
+          variantes: { min: 2, max: 4, step: 1 }
+          trafico: { min: 3, max: 9, step: 2 }
+        answer: ceil((n_var * variantes) / trafico)
+        tolerance: 0
+        unit: 'days'
+        explanation: 'Total sample is n_per_variant × variants; dividing by daily eligible traffic and taking the ceiling gives minimum raw days. In production, round up further to complete 7-day weekly cycles.'
+      - id: mde-scaling-calc
+        kind: numeric
+        prompt: 'Detecting a 10% relative MDE requires **{n_base},000** users per variant. Stakeholders now ask to detect an effect **{factor}** times smaller while keeping `α = 0.05` and 80% power. Approximately how many **users per variant** are required? (exact integer)'
+        vars:
+          n_base: { min: 10, max: 30, step: 5 }
+          factor: { min: 2, max: 4, step: 1 }
+        answer: round(n_base * 1000 * factor * factor, 0)
+        tolerance: 0
+        explanation: 'Because sample size scales inversely with Δ², shrinking the MDE by a factor k multiplies required sample size by k² (n_base × 1,000 × factor²).'
+      - id: oec-guardrails-role
+        kind: single
+        prompt: 'When redesigning an e-commerce search experience, which metric setup prevents optimizing hollow clicks at the expense of business value?'
+        options:
+          - { text: 'Set net revenue per eligible visitor as the single OEC, p95 latency and refund rate as guardrails, and search CTR as a diagnostic metric', correct: true }
+          - { text: 'Declare a winner if any one of six metrics (CTR, page views, time on site, add-to-cart, purchase or AOV) hits p < 0.05' }
+          - { text: 'Use search CTR alone as the OEC because it converges fastest, and review refunds a month after rollout' }
+          - { text: 'Drop guardrail metrics so they do not block changes that increase search engagement' }
+        explanation: 'A single business-aligned OEC paired with non-negotiable guardrails prevents Goodhart''s Law and multiple-testing inflation while keeping CTR as a diagnostic lens.'
+      - id: randomization-analysis-unit
+        kind: truefalse
+        prompt: 'If you randomize an experiment by `user_id` yet compute standard errors treating each `page_view` as an independent observation, you underestimate true variance and inflate the false positive rate.'
+        answer: true
+        explanation: 'Repeated page views from the same user are correlated. Ignoring clustering underestimates standard error and produces artificially small p-values; aggregate to the randomization unit or use the Delta method / cluster bootstrap.'
+      - id: design-best-practices
+        kind: multiple
+        prompt: 'Which practices belong to rigorous A/B experiment design before exposing traffic?'
+        options:
+          - { text: 'Pre-registering a single primary metric (OEC) alongside guardrail metrics that can veto rollout', correct: true }
+          - { text: 'Scheduling full weekly cycles (at least 7 or 14 days) even when raw sample size is reached sooner', correct: true }
+          - { text: 'Using pre-experiment covariates (such as CUPED) to reduce metric variance without biasing the comparison', correct: true }
+          - { text: 'Setting the MDE after inspecting the first three days of live data to finish the test earlier' }
+        explanation: 'Pre-registration, full weekly cycles and pre-experiment variance reduction (CUPED) strengthen inference; picking MDE from in-flight test data is circular and invalid.'
+      - id: experiment-design-order
+        kind: order
+        prompt: 'Order the steps to design a reliable A/B test before opening production traffic:'
+        steps:
+          - 'Write a falsifiable hypothesis with a causal mechanism, one OEC and clear guardrail metrics.'
+          - 'Choose the randomization unit and align the analysis unit and variance estimator with it.'
+          - 'Set business MDE, α and power (80%) to compute per-variant sample size and full weekly cycles.'
+          - 'Pre-register the spec, verify telemetry and launch without changing evaluation rules mid-test.'
+        explanation: 'Following this sequence locks the decision metric, statistical unit and sample horizon before any treatment data can bias judgment.'

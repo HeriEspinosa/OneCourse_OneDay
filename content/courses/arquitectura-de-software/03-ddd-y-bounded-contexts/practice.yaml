@@ -1,0 +1,650 @@
+type: CODE
+shared:
+  language: typescript
+  entry: applyOrderCommands
+  visibleTests:
+    - name: Agrega líneas, confirma pedido y emite eventos de dominio
+      args:
+        - { orderId: po-1, currency: USD, maxTotalCents: 5000 }
+        - - { type: ADD_ITEM, sku: SKU-1, qty: 2, unitPriceCents: 1200, currency: USD }
+          - { type: ADD_ITEM, sku: SKU-2, qty: 1, unitPriceCents: 1500, currency: USD }
+          - { type: CONFIRM }
+      expected:
+        orderId: po-1
+        currency: USD
+        status: CONFIRMED
+        items:
+          - { sku: SKU-1, qty: 2, unitPriceCents: 1200 }
+          - { sku: SKU-2, qty: 1, unitPriceCents: 1500 }
+        totalCents: 3900
+        events:
+          - { type: ItemAdded, orderId: po-1, sku: SKU-1, lineTotalCents: 2400 }
+          - { type: ItemAdded, orderId: po-1, sku: SKU-2, lineTotalCents: 1500 }
+          - { type: OrderConfirmed, orderId: po-1, totalCents: 3900, currency: USD }
+        rejected: []
+    - name: Protege moneda distinta, límite de crédito y pedido vacío sin corromper estado
+      args:
+        - { orderId: po-2, currency: USD, maxTotalCents: 3000 }
+        - - { type: CONFIRM }
+          - { type: ADD_ITEM, sku: SKU-1, qty: 1, unitPriceCents: 1000, currency: EUR }
+          - { type: ADD_ITEM, sku: SKU-1, qty: 2, unitPriceCents: 1200, currency: USD }
+          - { type: ADD_ITEM, sku: SKU-2, qty: 1, unitPriceCents: 700, currency: USD }
+          - { type: CONFIRM }
+      expected:
+        orderId: po-2
+        currency: USD
+        status: CONFIRMED
+        items:
+          - { sku: SKU-1, qty: 2, unitPriceCents: 1200 }
+        totalCents: 2400
+        events:
+          - { type: ItemAdded, orderId: po-2, sku: SKU-1, lineTotalCents: 2400 }
+          - { type: OrderConfirmed, orderId: po-2, totalCents: 2400, currency: USD }
+        rejected:
+          - { index: 0, commandType: CONFIRM, error: EMPTY_ORDER }
+          - { index: 1, commandType: ADD_ITEM, error: CURRENCY_MISMATCH }
+          - { index: 3, commandType: ADD_ITEM, error: CREDIT_LIMIT_EXCEEDED }
+    - name: Impide editar tras confirmar y permite cancelar una sola vez
+      args:
+        - { orderId: po-3, currency: EUR, maxTotalCents: 5000 }
+        - - { type: ADD_ITEM, sku: SKU-1, qty: 1, unitPriceCents: 2000, currency: EUR }
+          - { type: CONFIRM }
+          - { type: ADD_ITEM, sku: SKU-2, qty: 1, unitPriceCents: 500, currency: EUR }
+          - { type: CANCEL, reason: customer_request }
+          - { type: CANCEL, reason: duplicate }
+      expected:
+        orderId: po-3
+        currency: EUR
+        status: CANCELLED
+        items:
+          - { sku: SKU-1, qty: 1, unitPriceCents: 2000 }
+        totalCents: 2000
+        events:
+          - { type: ItemAdded, orderId: po-3, sku: SKU-1, lineTotalCents: 2000 }
+          - { type: OrderConfirmed, orderId: po-3, totalCents: 2000, currency: EUR }
+          - { type: OrderCancelled, orderId: po-3, reason: customer_request }
+        rejected:
+          - { index: 2, commandType: ADD_ITEM, error: ORDER_NOT_DRAFT }
+          - { index: 4, commandType: CANCEL, error: ALREADY_CANCELLED }
+    - name: Elimina línea existente y rechaza SKU duplicado o inexistente
+      args:
+        - { orderId: po-4, currency: USD, maxTotalCents: 5000 }
+        - - { type: ADD_ITEM, sku: SKU-1, qty: 1, unitPriceCents: 1000, currency: USD }
+          - { type: ADD_ITEM, sku: SKU-1, qty: 1, unitPriceCents: 1000, currency: USD }
+          - { type: REMOVE_ITEM, sku: SKU-9 }
+          - { type: REMOVE_ITEM, sku: SKU-1 }
+      expected:
+        orderId: po-4
+        currency: USD
+        status: DRAFT
+        items: []
+        totalCents: 0
+        events:
+          - { type: ItemAdded, orderId: po-4, sku: SKU-1, lineTotalCents: 1000 }
+          - { type: ItemRemoved, orderId: po-4, sku: SKU-1 }
+        rejected:
+          - { index: 1, commandType: ADD_ITEM, error: DUPLICATE_SKU }
+          - { index: 2, commandType: REMOVE_ITEM, error: ITEM_NOT_FOUND }
+  hidden:
+    count: 14
+    args:
+      - type: object
+        fields:
+          orderId: { type: pick, values: [po-10, po-20, po-30] }
+          currency: { type: pick, values: [USD, EUR] }
+          maxTotalCents: { type: pick, values: [2500, 5000, 10000] }
+      - type: array
+        minLength: 1
+        maxLength: 7
+        of:
+          type: pick
+          values:
+            - { type: ADD_ITEM, sku: SKU-1, qty: 2, unitPriceCents: 1000, currency: USD }
+            - { type: ADD_ITEM, sku: SKU-2, qty: 1, unitPriceCents: 3500, currency: USD }
+            - { type: ADD_ITEM, sku: SKU-3, qty: 2, unitPriceCents: 1500, currency: EUR }
+            - { type: ADD_ITEM, sku: SKU-4, qty: 0, unitPriceCents: 1000, currency: USD }
+            - { type: ADD_ITEM, sku: SKU-5, qty: 3, unitPriceCents: 4000, currency: USD }
+            - { type: REMOVE_ITEM, sku: SKU-1 }
+            - { type: REMOVE_ITEM, sku: SKU-3 }
+            - { type: CONFIRM }
+            - { type: CANCEL, reason: timeout }
+    edgeCases:
+      - args:
+          - { orderId: po-e1, currency: USD, maxTotalCents: 2000 }
+          - - { type: ADD_ITEM, sku: SKU-1, qty: 2, unitPriceCents: 1000, currency: USD }
+            - { type: CONFIRM }
+            - { type: REMOVE_ITEM, sku: SKU-1 }
+      - args:
+          - { orderId: po-e2, currency: EUR, maxTotalCents: 5000 }
+          - - { type: ADD_ITEM, sku: SKU-1, qty: -1, unitPriceCents: 1000, currency: EUR }
+            - { type: ADD_ITEM, sku: SKU-1, qty: 1, unitPriceCents: 0, currency: EUR }
+            - { type: CANCEL, reason: abandoned }
+            - { type: CONFIRM }
+      - args:
+          - { orderId: po-e3, currency: USD, maxTotalCents: 3000 }
+          - - { type: ADD_ITEM, sku: SKU-1, qty: 2, unitPriceCents: 1500, currency: USD }
+            - { type: REMOVE_ITEM, sku: SKU-1 }
+            - { type: CONFIRM }
+    reference: |
+      interface Money {
+        readonly amountCents: number;
+        readonly currency: string;
+      }
+
+      interface OrderLine {
+        readonly sku: string;
+        readonly qty: number;
+        readonly unitPriceCents: number;
+      }
+
+      type OrderStatus = 'DRAFT' | 'CONFIRMED' | 'CANCELLED';
+
+      type OrderCommand =
+        | { type: 'ADD_ITEM'; sku: string; qty: number; unitPriceCents: number; currency: string }
+        | { type: 'REMOVE_ITEM'; sku: string }
+        | { type: 'CONFIRM' }
+        | { type: 'CANCEL'; reason: string };
+
+      type DomainEvent =
+        | { type: 'ItemAdded'; orderId: string; sku: string; lineTotalCents: number }
+        | { type: 'ItemRemoved'; orderId: string; sku: string }
+        | { type: 'OrderConfirmed'; orderId: string; totalCents: number; currency: string }
+        | { type: 'OrderCancelled'; orderId: string; reason: string };
+
+      type CommandOutcome = { ok: true } | { ok: false; error: string };
+
+      interface OrderInit {
+        orderId: string;
+        currency: string;
+        maxTotalCents: number;
+      }
+
+      interface OrderExecutionReport {
+        orderId: string;
+        currency: string;
+        status: OrderStatus;
+        items: OrderLine[];
+        totalCents: number;
+        events: DomainEvent[];
+        rejected: Array<{ index: number; commandType: string; error: string }>;
+      }
+
+      function createMoney(amountCents: number, currency: string): Money {
+        if (!Number.isInteger(amountCents) || amountCents < 0) {
+          throw new Error('INVALID_MONEY');
+        }
+        return Object.freeze({ amountCents, currency });
+      }
+
+      function addMoney(a: Money, b: Money): Money {
+        if (a.currency !== b.currency) {
+          throw new Error('CURRENCY_MISMATCH');
+        }
+        return createMoney(a.amountCents + b.amountCents, a.currency);
+      }
+
+      class OrderAggregate {
+        #orderId: string;
+        #currency: string;
+        #maxTotalCents: number;
+        #status: OrderStatus = 'DRAFT';
+        #items: OrderLine[] = [];
+        #events: DomainEvent[] = [];
+
+        constructor(orderId: string, currency: string, maxTotalCents: number) {
+          this.#orderId = orderId;
+          this.#currency = currency;
+          this.#maxTotalCents = maxTotalCents;
+        }
+
+        #computeTotal(): Money {
+          let total = createMoney(0, this.#currency);
+          for (const item of this.#items) {
+            total = addMoney(total, createMoney(item.qty * item.unitPriceCents, this.#currency));
+          }
+          return total;
+        }
+
+        addItem(sku: string, qty: number, unitPriceCents: number, currency: string): CommandOutcome {
+          if (this.#status !== 'DRAFT') {
+            return { ok: false, error: 'ORDER_NOT_DRAFT' };
+          }
+          if (!Number.isInteger(qty) || qty <= 0 || !Number.isInteger(unitPriceCents) || unitPriceCents <= 0) {
+            return { ok: false, error: 'INVALID_ITEM' };
+          }
+          if (currency !== this.#currency) {
+            return { ok: false, error: 'CURRENCY_MISMATCH' };
+          }
+          if (this.#items.some((item) => item.sku === sku)) {
+            return { ok: false, error: 'DUPLICATE_SKU' };
+          }
+          const lineMoney = createMoney(qty * unitPriceCents, currency);
+          const nextTotal = addMoney(this.#computeTotal(), lineMoney);
+          if (nextTotal.amountCents > this.#maxTotalCents) {
+            return { ok: false, error: 'CREDIT_LIMIT_EXCEEDED' };
+          }
+          this.#items.push(Object.freeze({ sku, qty, unitPriceCents }));
+          this.#events.push(
+            Object.freeze({
+              type: 'ItemAdded',
+              orderId: this.#orderId,
+              sku,
+              lineTotalCents: lineMoney.amountCents,
+            }),
+          );
+          return { ok: true };
+        }
+
+        removeItem(sku: string): CommandOutcome {
+          if (this.#status !== 'DRAFT') {
+            return { ok: false, error: 'ORDER_NOT_DRAFT' };
+          }
+          const idx = this.#items.findIndex((item) => item.sku === sku);
+          if (idx === -1) {
+            return { ok: false, error: 'ITEM_NOT_FOUND' };
+          }
+          this.#items.splice(idx, 1);
+          this.#events.push(Object.freeze({ type: 'ItemRemoved', orderId: this.#orderId, sku }));
+          return { ok: true };
+        }
+
+        confirm(): CommandOutcome {
+          if (this.#status !== 'DRAFT') {
+            return { ok: false, error: 'ORDER_NOT_DRAFT' };
+          }
+          if (this.#items.length === 0) {
+            return { ok: false, error: 'EMPTY_ORDER' };
+          }
+          this.#status = 'CONFIRMED';
+          const total = this.#computeTotal();
+          this.#events.push(
+            Object.freeze({
+              type: 'OrderConfirmed',
+              orderId: this.#orderId,
+              totalCents: total.amountCents,
+              currency: total.currency,
+            }),
+          );
+          return { ok: true };
+        }
+
+        cancel(reason: string): CommandOutcome {
+          if (this.#status === 'CANCELLED') {
+            return { ok: false, error: 'ALREADY_CANCELLED' };
+          }
+          this.#status = 'CANCELLED';
+          this.#events.push(Object.freeze({ type: 'OrderCancelled', orderId: this.#orderId, reason }));
+          return { ok: true };
+        }
+
+        snapshot() {
+          return {
+            orderId: this.#orderId,
+            currency: this.#currency,
+            status: this.#status,
+            items: this.#items.map((item) => ({ ...item })),
+            totalCents: this.#computeTotal().amountCents,
+            events: this.#events.map((ev) => ({ ...ev })),
+          };
+        }
+      }
+
+      function applyOrderCommands(initial: OrderInit, commands: OrderCommand[]): OrderExecutionReport {
+        const order = new OrderAggregate(initial.orderId, initial.currency, initial.maxTotalCents);
+        const rejected: Array<{ index: number; commandType: string; error: string }> = [];
+
+        for (let index = 0; index < commands.length; index++) {
+          const cmd = commands[index];
+          let outcome: CommandOutcome;
+          switch (cmd.type) {
+            case 'ADD_ITEM':
+              outcome = order.addItem(cmd.sku, cmd.qty, cmd.unitPriceCents, cmd.currency);
+              break;
+            case 'REMOVE_ITEM':
+              outcome = order.removeItem(cmd.sku);
+              break;
+            case 'CONFIRM':
+              outcome = order.confirm();
+              break;
+            case 'CANCEL':
+              outcome = order.cancel(cmd.reason);
+              break;
+          }
+          if (!outcome.ok) {
+            rejected.push({ index, commandType: cmd.type, error: outcome.error });
+          }
+        }
+
+        return { ...order.snapshot(), rejected };
+      }
+content:
+  es:
+    title: Agregado Order con Value Object Money y eventos de dominio
+    instructions: |
+      Completa los métodos del Agregado `OrderAggregate` (`addItem`, `removeItem`, `confirm`, `cancel`) apoyándote en el Value Object inmutable `Money` (`createMoney` y `addMoney`) para proteger todas las invariantes de negocio y registrar eventos de dominio inmutables. `applyOrderCommands` ya ejecuta la secuencia y recoge los comandos rechazados.
+
+      Invariantes y eventos (evalúa los errores en este orden exacto):
+
+      1. **`ADD_ITEM`:**
+         - Estado distinto de `'DRAFT'` → `'ORDER_NOT_DRAFT'`.
+         - `qty` o `unitPriceCents` no son enteros `> 0` → `'INVALID_ITEM'`.
+         - `currency !== order.currency` → `'CURRENCY_MISMATCH'`.
+         - `sku` ya existe en el pedido → `'DUPLICATE_SKU'`.
+         - `totalActual + qty * unitPriceCents > maxTotalCents` → `'CREDIT_LIMIT_EXCEEDED'`.
+         - Si es válido: añade la línea y emite `{ type: 'ItemAdded', orderId, sku, lineTotalCents }`.
+      2. **`REMOVE_ITEM`:**
+         - Estado distinto de `'DRAFT'` → `'ORDER_NOT_DRAFT'`.
+         - `sku` no existe → `'ITEM_NOT_FOUND'`.
+         - Si es válido: elimina la línea y emite `{ type: 'ItemRemoved', orderId, sku }`.
+      3. **`CONFIRM`:**
+         - Estado distinto de `'DRAFT'` → `'ORDER_NOT_DRAFT'`.
+         - Sin líneas → `'EMPTY_ORDER'`.
+         - Si es válido: pasa a `'CONFIRMED'` y emite `{ type: 'OrderConfirmed', orderId, totalCents, currency }`.
+      4. **`CANCEL`:**
+         - Si ya está en `'CANCELLED'` → `'ALREADY_CANCELLED'`.
+         - Si es válido (desde `'DRAFT'` o `'CONFIRMED'`): pasa a `'CANCELLED'` y emite `{ type: 'OrderCancelled', orderId, reason }`.
+    starter: |
+      interface Money {
+        readonly amountCents: number;
+        readonly currency: string;
+      }
+
+      interface OrderLine {
+        readonly sku: string;
+        readonly qty: number;
+        readonly unitPriceCents: number;
+      }
+
+      type OrderStatus = 'DRAFT' | 'CONFIRMED' | 'CANCELLED';
+
+      type OrderCommand =
+        | { type: 'ADD_ITEM'; sku: string; qty: number; unitPriceCents: number; currency: string }
+        | { type: 'REMOVE_ITEM'; sku: string }
+        | { type: 'CONFIRM' }
+        | { type: 'CANCEL'; reason: string };
+
+      type DomainEvent =
+        | { type: 'ItemAdded'; orderId: string; sku: string; lineTotalCents: number }
+        | { type: 'ItemRemoved'; orderId: string; sku: string }
+        | { type: 'OrderConfirmed'; orderId: string; totalCents: number; currency: string }
+        | { type: 'OrderCancelled'; orderId: string; reason: string };
+
+      type CommandOutcome = { ok: true } | { ok: false; error: string };
+
+      interface OrderInit {
+        orderId: string;
+        currency: string;
+        maxTotalCents: number;
+      }
+
+      interface OrderExecutionReport {
+        orderId: string;
+        currency: string;
+        status: OrderStatus;
+        items: OrderLine[];
+        totalCents: number;
+        events: DomainEvent[];
+        rejected: Array<{ index: number; commandType: string; error: string }>;
+      }
+
+      function createMoney(amountCents: number, currency: string): Money {
+        if (!Number.isInteger(amountCents) || amountCents < 0) {
+          throw new Error('INVALID_MONEY');
+        }
+        return Object.freeze({ amountCents, currency });
+      }
+
+      function addMoney(a: Money, b: Money): Money {
+        if (a.currency !== b.currency) {
+          throw new Error('CURRENCY_MISMATCH');
+        }
+        return createMoney(a.amountCents + b.amountCents, a.currency);
+      }
+
+      class OrderAggregate {
+        #orderId: string;
+        #currency: string;
+        #maxTotalCents: number;
+        #status: OrderStatus = 'DRAFT';
+        #items: OrderLine[] = [];
+        #events: DomainEvent[] = [];
+
+        constructor(orderId: string, currency: string, maxTotalCents: number) {
+          this.#orderId = orderId;
+          this.#currency = currency;
+          this.#maxTotalCents = maxTotalCents;
+        }
+
+        #computeTotal(): Money {
+          let total = createMoney(0, this.#currency);
+          for (const item of this.#items) {
+            total = addMoney(total, createMoney(item.qty * item.unitPriceCents, this.#currency));
+          }
+          return total;
+        }
+
+        addItem(sku: string, qty: number, unitPriceCents: number, currency: string): CommandOutcome {
+          // Valida invariantes, añade la línea y registra el evento ItemAdded
+          return { ok: false, error: 'NOT_IMPLEMENTED' };
+        }
+
+        removeItem(sku: string): CommandOutcome {
+          // Valida invariantes, elimina la línea y registra el evento ItemRemoved
+          return { ok: false, error: 'NOT_IMPLEMENTED' };
+        }
+
+        confirm(): CommandOutcome {
+          // Valida invariantes, cambia a CONFIRMED y registra OrderConfirmed
+          return { ok: false, error: 'NOT_IMPLEMENTED' };
+        }
+
+        cancel(reason: string): CommandOutcome {
+          // Valida que no esté cancelado, cambia a CANCELLED y registra OrderCancelled
+          return { ok: false, error: 'NOT_IMPLEMENTED' };
+        }
+
+        snapshot() {
+          return {
+            orderId: this.#orderId,
+            currency: this.#currency,
+            status: this.#status,
+            items: this.#items.map((item) => ({ ...item })),
+            totalCents: this.#computeTotal().amountCents,
+            events: this.#events.map((ev) => ({ ...ev })),
+          };
+        }
+      }
+
+      function applyOrderCommands(initial: OrderInit, commands: OrderCommand[]): OrderExecutionReport {
+        const order = new OrderAggregate(initial.orderId, initial.currency, initial.maxTotalCents);
+        const rejected: Array<{ index: number; commandType: string; error: string }> = [];
+
+        for (let index = 0; index < commands.length; index++) {
+          const cmd = commands[index];
+          let outcome: CommandOutcome;
+          switch (cmd.type) {
+            case 'ADD_ITEM':
+              outcome = order.addItem(cmd.sku, cmd.qty, cmd.unitPriceCents, cmd.currency);
+              break;
+            case 'REMOVE_ITEM':
+              outcome = order.removeItem(cmd.sku);
+              break;
+            case 'CONFIRM':
+              outcome = order.confirm();
+              break;
+            case 'CANCEL':
+              outcome = order.cancel(cmd.reason);
+              break;
+          }
+          if (!outcome.ok) {
+            rejected.push({ index, commandType: cmd.type, error: outcome.error });
+          }
+        }
+
+        return { ...order.snapshot(), rejected };
+      }
+  en:
+    title: Order Aggregate with Money Value Object and domain events
+    instructions: |
+      Complete the `OrderAggregate` methods (`addItem`, `removeItem`, `confirm`, `cancel`) using the immutable `Money` Value Object helpers (`createMoney`, `addMoney`) to protect every business invariant and record domain events. `applyOrderCommands` already runs the command sequence and collects rejected commands.
+
+      Invariants and events (check error conditions in this exact order):
+
+      1. **`ADD_ITEM`:**
+         - Status other than `'DRAFT'` → `'ORDER_NOT_DRAFT'`.
+         - `qty` or `unitPriceCents` is not an integer `> 0` → `'INVALID_ITEM'`.
+         - `currency !== order.currency` → `'CURRENCY_MISMATCH'`.
+         - `sku` already exists in the order → `'DUPLICATE_SKU'`.
+         - `currentTotal + qty * unitPriceCents > maxTotalCents` → `'CREDIT_LIMIT_EXCEEDED'`.
+         - If valid: append the line and emit `{ type: 'ItemAdded', orderId, sku, lineTotalCents }`.
+      2. **`REMOVE_ITEM`:**
+         - Status other than `'DRAFT'` → `'ORDER_NOT_DRAFT'`.
+         - `sku` does not exist → `'ITEM_NOT_FOUND'`.
+         - If valid: remove the line and emit `{ type: 'ItemRemoved', orderId, sku }`.
+      3. **`CONFIRM`:**
+         - Status other than `'DRAFT'` → `'ORDER_NOT_DRAFT'`.
+         - No lines present → `'EMPTY_ORDER'`.
+         - If valid: transition to `'CONFIRMED'` and emit `{ type: 'OrderConfirmed', orderId, totalCents, currency }`.
+      4. **`CANCEL`:**
+         - Already `'CANCELLED'` → `'ALREADY_CANCELLED'`.
+         - If valid (from `'DRAFT'` or `'CONFIRMED'`): transition to `'CANCELLED'` and emit `{ type: 'OrderCancelled', orderId, reason }`.
+    starter: |
+      interface Money {
+        readonly amountCents: number;
+        readonly currency: string;
+      }
+
+      interface OrderLine {
+        readonly sku: string;
+        readonly qty: number;
+        readonly unitPriceCents: number;
+      }
+
+      type OrderStatus = 'DRAFT' | 'CONFIRMED' | 'CANCELLED';
+
+      type OrderCommand =
+        | { type: 'ADD_ITEM'; sku: string; qty: number; unitPriceCents: number; currency: string }
+        | { type: 'REMOVE_ITEM'; sku: string }
+        | { type: 'CONFIRM' }
+        | { type: 'CANCEL'; reason: string };
+
+      type DomainEvent =
+        | { type: 'ItemAdded'; orderId: string; sku: string; lineTotalCents: number }
+        | { type: 'ItemRemoved'; orderId: string; sku: string }
+        | { type: 'OrderConfirmed'; orderId: string; totalCents: number; currency: string }
+        | { type: 'OrderCancelled'; orderId: string; reason: string };
+
+      type CommandOutcome = { ok: true } | { ok: false; error: string };
+
+      interface OrderInit {
+        orderId: string;
+        currency: string;
+        maxTotalCents: number;
+      }
+
+      interface OrderExecutionReport {
+        orderId: string;
+        currency: string;
+        status: OrderStatus;
+        items: OrderLine[];
+        totalCents: number;
+        events: DomainEvent[];
+        rejected: Array<{ index: number; commandType: string; error: string }>;
+      }
+
+      function createMoney(amountCents: number, currency: string): Money {
+        if (!Number.isInteger(amountCents) || amountCents < 0) {
+          throw new Error('INVALID_MONEY');
+        }
+        return Object.freeze({ amountCents, currency });
+      }
+
+      function addMoney(a: Money, b: Money): Money {
+        if (a.currency !== b.currency) {
+          throw new Error('CURRENCY_MISMATCH');
+        }
+        return createMoney(a.amountCents + b.amountCents, a.currency);
+      }
+
+      class OrderAggregate {
+        #orderId: string;
+        #currency: string;
+        #maxTotalCents: number;
+        #status: OrderStatus = 'DRAFT';
+        #items: OrderLine[] = [];
+        #events: DomainEvent[] = [];
+
+        constructor(orderId: string, currency: string, maxTotalCents: number) {
+          this.#orderId = orderId;
+          this.#currency = currency;
+          this.#maxTotalCents = maxTotalCents;
+        }
+
+        #computeTotal(): Money {
+          let total = createMoney(0, this.#currency);
+          for (const item of this.#items) {
+            total = addMoney(total, createMoney(item.qty * item.unitPriceCents, this.#currency));
+          }
+          return total;
+        }
+
+        addItem(sku: string, qty: number, unitPriceCents: number, currency: string): CommandOutcome {
+          // Validate invariants, append the line and record ItemAdded
+          return { ok: false, error: 'NOT_IMPLEMENTED' };
+        }
+
+        removeItem(sku: string): CommandOutcome {
+          // Validate invariants, remove the line and record ItemRemoved
+          return { ok: false, error: 'NOT_IMPLEMENTED' };
+        }
+
+        confirm(): CommandOutcome {
+          // Validate invariants, transition to CONFIRMED and record OrderConfirmed
+          return { ok: false, error: 'NOT_IMPLEMENTED' };
+        }
+
+        cancel(reason: string): CommandOutcome {
+          // Validate not already cancelled, transition to CANCELLED and record OrderCancelled
+          return { ok: false, error: 'NOT_IMPLEMENTED' };
+        }
+
+        snapshot() {
+          return {
+            orderId: this.#orderId,
+            currency: this.#currency,
+            status: this.#status,
+            items: this.#items.map((item) => ({ ...item })),
+            totalCents: this.#computeTotal().amountCents,
+            events: this.#events.map((ev) => ({ ...ev })),
+          };
+        }
+      }
+
+      function applyOrderCommands(initial: OrderInit, commands: OrderCommand[]): OrderExecutionReport {
+        const order = new OrderAggregate(initial.orderId, initial.currency, initial.maxTotalCents);
+        const rejected: Array<{ index: number; commandType: string; error: string }> = [];
+
+        for (let index = 0; index < commands.length; index++) {
+          const cmd = commands[index];
+          let outcome: CommandOutcome;
+          switch (cmd.type) {
+            case 'ADD_ITEM':
+              outcome = order.addItem(cmd.sku, cmd.qty, cmd.unitPriceCents, cmd.currency);
+              break;
+            case 'REMOVE_ITEM':
+              outcome = order.removeItem(cmd.sku);
+              break;
+            case 'CONFIRM':
+              outcome = order.confirm();
+              break;
+            case 'CANCEL':
+              outcome = order.cancel(cmd.reason);
+              break;
+          }
+          if (!outcome.ok) {
+            rejected.push({ index, commandType: cmd.type, error: outcome.error });
+          }
+        }
+
+        return { ...order.snapshot(), rejected };
+      }

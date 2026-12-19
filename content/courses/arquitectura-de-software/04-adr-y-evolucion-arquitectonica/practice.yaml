@@ -1,0 +1,194 @@
+type: SIMULATION
+content:
+  es:
+    title: ¿Microservicios o monolito modular en FlowLedger?
+    intro: Eres arquitecto principal en FlowLedger (SaaS B2B, 10 ingenieros en 2 squads, 1 800 req/min, un repositorio TypeScript/Node.js y PostgreSQL). Los cambios en `billing` rompen `subscriptions` cada semana y el VP propone dividir todo en 8 microservicios el próximo trimestre.
+    competencies:
+      - { id: criterio, label: Criterio técnico }
+      - { id: evolucion, label: Evolución segura }
+      - { id: comunicacion, label: Rigor del ADR }
+    start: diagnostico
+    nodes:
+      diagnostico:
+        text: 'El VP pide tu recomendación antes del viernes: «Dividamos FlowLedger en 8 microservicios para que `billing` deje de romper `subscriptions`». ¿Cuál es tu primer paso?'
+        choices:
+          - text: Auditar primero la causa real (grafo de importaciones, acoplamiento en tablas SQL, perfiles de CPU y métricas DORA de Lead Time y Change Fail Rate) antes de proponer topología.
+            next: topologia
+            effects: { criterio: 2, evolucion: 1 }
+            feedback: Buen comienzo. Sin diagnosticar si el problema es de fronteras o de escala, cambiar la topología de despliegue solo traslada el acoplamiento a la red.
+          - text: Aceptar la división en 8 microservicios de inmediato para que cada squad tenga repositorios separados desde el lunes.
+            next: microservicios_rapido
+            effects: { criterio: -2, evolucion: -2 }
+            feedback: Dividir 8 servicios con 10 ingenieros sin desacoplar el modelo de datos dispara el riesgo de monolito distribuido.
+          - text: Proponer congelar nuevas funcionalidades 4 meses para reescribir el sistema completo desde cero con arquitectura limpia.
+            next: topologia
+            effects: { criterio: -1, evolucion: -1 }
+            feedback: Negocio rechaza la congelación total; las reescrituras big-bang rara vez terminan a tiempo y te obligan a buscar una evolución incremental con datos.
+      topologia:
+        text: 'La auditoría muestra tablas compartidas (`billing` consulta columnas internas de `subscriptions`) y ciclos de importación en TypeScript. El tráfico pico cabe holgado en 3 instancias Node.js; solo el generador mensual de facturas PDF satura la CPU. ¿Qué arquitectura propones?'
+        choices:
+          - text: Consolidar un monolito modular con fachadas públicas, esquemas PostgreSQL separados por módulo, reglas automáticas en CI y extraer solo el worker de PDFs como proceso asíncrono independiente.
+            next: adr_contenido
+            effects: { criterio: 2, evolucion: 2 }
+            feedback: Atacas la causa real (fronteras y acoplamiento de datos) y aíslas únicamente la carga con perfil de escalado distinto (PDFs).
+          - text: Dividir igualmente en 8 microservicios para obligar a los equipos a comunicarse solo por HTTP.
+            next: microservicios_rapido
+            effects: { criterio: -2, evolucion: -1 }
+            feedback: Usar la red como mecanismo de disciplina para 10 ingenieros añade latencia, despliegues acoplados y sobrecarga operativa desproporcionada.
+          - text: Mantener el monolito actual sin reglas en CI y pedir por Slack al equipo que evite importaciones cruzadas.
+            next: adr_contenido
+            effects: { criterio: -1, evolucion: -1 }
+            feedback: Sin esquemas separados ni verificaciones en CI, las fronteras se degradan al primer plazo ajustado.
+      microservicios_rapido:
+        text: 'Dos meses después de arrancar los 8 microservicios con 10 ingenieros, cada cambio exige desplegar 4 servicios sincronizados, las pruebas locales tardan horas y el Deployment Rework Rate se duplicó. ¿Cómo corriges el rumbo?'
+        choices:
+          - text: Redactar un nuevo ADR que reconozca el monolito distribuido, detener la fragmentación, consolidar los servicios acoplados en un monolito modular con fronteras en CI y habilitar OpenTelemetry (`traceparent`) donde queden saltos de red.
+            next: adr_revision
+            effects: { criterio: 2, evolucion: 1, comunicacion: 2 }
+            feedback: Corregir con evidencia y trazabilidad detiene la sangría operativa y recupera velocidad de entrega sin culpar al equipo.
+          - text: Seguir adelante añadiendo un service mesh, un API Gateway nuevo y 4 servicios adicionales para «terminar la migración».
+            next: final_monolito_distribuido
+            effects: { criterio: -3, evolucion: -3 }
+      adr_contenido:
+        text: 'Redactas `ADR-0012` en `docs/adr/` para formalizar el monolito modular y el worker de PDFs. ¿Qué contenido incluyes para que el documento sea defendible dentro de 18 meses?'
+        choices:
+          - text: Contexto con métricas actuales (10 ingenieros, 1 800 req/min, ciclos detectados), comparación explícita frente a 8 microservicios, consecuencias negativas aceptadas y umbrales concretos que dispararían una futura extracción.
+            next: adr_revision
+            effects: { comunicacion: 2, criterio: 1 }
+            feedback: Un ADR sólido documenta hechos, alternativas descartadas, trade-offs asumidos y condiciones objetivas de reversibilidad.
+          - text: Solo la decisión final y un diagrama de cajas; listar alternativas descartadas y desventajas genera debates innecesarios.
+            next: adr_revision
+            effects: { comunicacion: -2 }
+            feedback: Sin contexto ni trade-offs documentados, en un año nadie sabrá por qué se descartaron los microservicios y el debate empezará de cero.
+      adr_revision:
+        text: 'Nueve meses después, FlowLedger crece a 28 ingenieros (4 squads). El módulo `billing` tiene fronteras limpias y esquema propio, pero su squad espera 3 días en la cola de despliegues compartidos y el disparador de autonomía del ADR se ha cumplido. ¿Cómo evolucionas arquitectura y documentación?'
+        choices:
+          - text: Crear `ADR-0019` que sustituye (*supersedes*) al ADR anterior —manteniendo el histórico inmutable— y extraer `billing` de forma incremental con el patrón Strangler Fig, pruebas de contrato y trazas W3C `traceparent`.
+            next: final_excelente
+            effects: { criterio: 2, evolucion: 2, comunicacion: 2 }
+          - text: Editar el archivo original del ADR en Git para cambiar su texto a favor de microservicios y migrar `billing` en un corte único de fin de semana.
+            next: final_parcial
+            effects: { evolucion: -1, comunicacion: -2 }
+          - text: Rechazar la extracción de `billing` porque el ADR anterior eligió monolito modular, aunque se haya superado el umbral acordado de contención entre equipos.
+            next: final_rigido
+            effects: { criterio: -1, evolucion: -2, comunicacion: 1 }
+      final_excelente:
+        text: Fin de la simulación.
+        ending:
+          title: Arquitectura evolutiva con criterio
+          text: Diagnosticaste antes de dividir, reforzaste fronteras en el monolito modular, documentaste umbrales medibles en el ADR y evolucionaste a microservicio solo cuando la escala organizativa lo justificó, preservando el historial con un ADR sustituto y Strangler Fig.
+          score: 1
+      final_parcial:
+        text: Fin de la simulación.
+        ending:
+          title: Dirección acertada, evolución arriesgada
+          text: Extraer `billing` en ese momento tenía sentido organizativo, pero reescribir un ADR aceptado destruye la trazabilidad histórica y un corte big-bang sin Strangler Fig multiplica el riesgo de incidente.
+          score: 0.65
+      final_rigido:
+        text: Fin de la simulación.
+        ending:
+          title: Dogmatismo arquitectónico
+          text: Un monolito modular no es una decisión perpetua. Ignorar los umbrales de revisión documentados cuando 4 squads se bloquean en despliegues convierte una buena decisión inicial en un cuello de botella.
+          score: 0.4
+      final_monolito_distribuido:
+        text: Fin de la simulación.
+        ending:
+          title: Monolito distribuido prematuro
+          text: Añadir más infraestructura sobre fronteras rotas hunde el Lead Time y dispara el Deployment Rework Rate. La modularidad se resuelve en código y datos antes de introducir la red.
+          score: 0.15
+  en:
+    title: Microservices or modular monolith at FlowLedger?
+    intro: You are Principal Architect at FlowLedger (B2B SaaS, 10 engineers across 2 squads, 1,800 req/min, one TypeScript/Node.js repository and PostgreSQL). Changes in `billing` break `subscriptions` every week and the VP proposes splitting everything into 8 microservices next quarter.
+    competencies:
+      - { id: criterio, label: Technical judgment }
+      - { id: evolucion, label: Safe evolution }
+      - { id: comunicacion, label: ADR rigor }
+    start: diagnostico
+    nodes:
+      diagnostico:
+        text: 'The VP wants your recommendation by Friday: "Let us split FlowLedger into 8 microservices so `billing` stops breaking `subscriptions`." What is your first move?'
+        choices:
+          - text: Audit the actual root cause first (import graph, SQL table coupling, CPU profiles, and DORA Lead Time and Change Fail Rate) before picking a topology.
+            next: topologia
+            effects: { criterio: 2, evolucion: 1 }
+            feedback: Strong start. Without diagnosing whether the bottleneck is boundaries or scale, changing deployment topology only pushes coupling onto the network.
+          - text: Approve the 8-microservice split immediately so each squad owns separate repositories by Monday.
+            next: microservicios_rapido
+            effects: { criterio: -2, evolucion: -2 }
+            feedback: Splitting into 8 services with 10 engineers before untangling the data model creates an immediate distributed-monolith risk.
+          - text: Propose a 4-month feature freeze to rewrite the entire system from scratch with clean architecture.
+            next: topologia
+            effects: { criterio: -1, evolucion: -1 }
+            feedback: Leadership rejects the full freeze; big-bang rewrites rarely ship on schedule, forcing you back to data-driven incremental options.
+      topologia:
+        text: 'Your audit uncovers shared tables (`billing` queries internal `subscriptions` columns directly) and circular TypeScript imports. Peak traffic fits comfortably on 3 Node.js instances; only month-end PDF invoice rendering saturates CPU. What architecture do you propose?'
+        choices:
+          - text: Consolidate a modular monolith with public facades, separate PostgreSQL schemas per module, automated CI boundary checks, and isolate only the heavy PDF worker as an async service.
+            next: adr_contenido
+            effects: { criterio: 2, evolucion: 2 }
+            feedback: You fix the actual problem (boundaries and shared tables) and isolate only the workload with a distinct scaling profile (PDF rendering).
+          - text: Split into 8 microservices anyway to force teams to talk strictly over HTTP.
+            next: microservicios_rapido
+            effects: { criterio: -2, evolucion: -1 }
+            feedback: Using the network to enforce discipline for 10 engineers adds latency, coupled releases and disproportionate operational drag.
+          - text: Keep the monolith unchanged without CI checks and ask developers in Slack to avoid cross-module imports.
+            next: adr_contenido
+            effects: { criterio: -1, evolucion: -1 }
+            feedback: Without isolated schemas and automated CI checks, boundaries erode at the first tight deadline.
+      microservicios_rapido:
+        text: 'Two months into splitting 8 microservices with 10 engineers, every feature requires coordinating 4 deploys at once, local testing takes hours, and Deployment Rework Rate doubled. How do you course-correct?'
+        choices:
+          - text: Publish a new ADR acknowledging the distributed monolith, halt further splitting, consolidate tightly coupled services into a modular monolith with CI boundaries, and add OpenTelemetry (`traceparent`) across remaining network hops.
+            next: adr_revision
+            effects: { criterio: 2, evolucion: 1, comunicacion: 2 }
+            feedback: Evidence-based course correction stops operational bleeding and restores delivery speed without blaming the team.
+          - text: Push forward by adding a service mesh, a new API Gateway, and 4 more services to "finish the migration".
+            next: final_monolito_distribuido
+            effects: { criterio: -3, evolucion: -3 }
+      adr_contenido:
+        text: 'You are drafting `ADR-0012` in `docs/adr/` to record the modular monolith and isolated PDF worker decision. What do you include so the record holds up 18 months later?'
+        choices:
+          - text: Context with hard metrics (10 engineers, 1,800 req/min, circular imports), explicit comparison against 8 microservices, accepted downsides, and measurable thresholds that would trigger a future extraction.
+            next: adr_revision
+            effects: { comunicacion: 2, criterio: 1 }
+            feedback: A defensible ADR records facts, evaluated alternatives, accepted trade-offs and objective revisit triggers.
+          - text: Only the final decision and a box diagram; documenting rejected options and downsides invites unnecessary debate.
+            next: adr_revision
+            effects: { comunicacion: -2 }
+            feedback: Without recorded context and trade-offs, nobody remembers why microservices were rejected a year later and the debate restarts from zero.
+      adr_revision:
+        text: 'Nine months later, FlowLedger grows to 28 engineers (4 squads). The `billing` module has clean boundaries and its own schema, yet its squad waits 3 days in the shared release queue, crossing the ADR autonomy trigger. How do you evolve architecture and documentation?'
+        choices:
+          - text: Author `ADR-0019` that supersedes the previous ADR—leaving history immutable—and extract `billing` incrementally with the Strangler Fig pattern, contract tests and W3C `traceparent` tracing.
+            next: final_excelente
+            effects: { criterio: 2, evolucion: 2, comunicacion: 2 }
+          - text: Edit the original ADR file in Git to state you favor microservices and cut over `billing` in a single weekend migration.
+            next: final_parcial
+            effects: { evolucion: -1, comunicacion: -2 }
+          - text: Block extracting `billing` because the earlier ADR chose a modular monolith, even though the agreed team-contention threshold was crossed.
+            next: final_rigido
+            effects: { criterio: -1, evolucion: -2, comunicacion: 1 }
+      final_excelente:
+        text: End of the simulation.
+        ending:
+          title: Evolutionary architecture with rigor
+          text: You diagnosed before splitting, enforced boundaries in a modular monolith, documented measurable revisit triggers in the ADR, and extracted a service only when organizational scale warranted it—preserving history with a superseding ADR and Strangler Fig.
+          score: 1
+      final_parcial:
+        text: End of the simulation.
+        ending:
+          title: Sound direction, risky change management
+          text: Extracting `billing` made organizational sense at that stage, but rewriting an accepted ADR erases decision history and a big-bang weekend cutover without Strangler Fig multiplies outage risk.
+          score: 0.65
+      final_rigido:
+        text: End of the simulation.
+        ending:
+          title: Architectural dogmatism
+          text: A modular monolith is not a permanent sentence. Ignoring documented revisit triggers while 4 squads queue behind shared releases turns a sound initial choice into a bottleneck.
+          score: 0.4
+      final_monolito_distribuido:
+        text: End of the simulation.
+        ending:
+          title: Premature distributed monolith
+          text: Layering extra infrastructure over broken boundaries wrecks Lead Time and spikes Deployment Rework Rate. Modularity must be solved in code and data before introducing the network.
+          score: 0.15

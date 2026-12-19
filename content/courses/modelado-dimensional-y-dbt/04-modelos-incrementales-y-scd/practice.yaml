@@ -1,0 +1,230 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 6
+content:
+  es:
+    title: Join temporal exacto con dimensión SCD Tipo 2
+    instructions: |
+      Tienes la tabla de hechos `hechos_ventas` y la dimensión histórica SCD Tipo 2 `dim_clientes_scd2`, cuyas vigencias usan intervalos semiabiertos **`[valido_desde, valido_hasta)`** (`valido_hasta` es `NULL` en la versión vigente actual).
+
+      Enriquece cada venta con la versión histórica exacta del cliente en la fecha de la venta (`fecha_venta`), devolviendo en este orden:
+
+      - `venta_id`
+      - `cliente_sk`
+      - `fecha_venta`
+      - `segmento`
+      - `importe`
+
+      Ordena el resultado por `venta_id` ascendente.
+
+      Cuidado con el día exacto de transición entre versiones (`fecha_venta = valido_hasta` de la versión anterior y `valido_desde` de la nueva) y con las versiones vigentes donde `valido_hasta IS NULL`.
+    starter: |
+      SELECT v.venta_id,
+             d.cliente_sk,
+             v.fecha_venta,
+             d.segmento,
+             v.importe
+      FROM hechos_ventas v
+      JOIN dim_clientes_scd2 d
+        ON d.cliente_id = v.cliente_id
+      WHERE d.valido_hasta IS NULL
+      ORDER BY v.venta_id
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE dim_clientes_scd2 (
+          cliente_sk   int PRIMARY KEY,
+          cliente_id   int NOT NULL,
+          segmento     text NOT NULL,
+          valido_desde date NOT NULL,
+          valido_hasta date
+        );
+        CREATE TABLE hechos_ventas (
+          venta_id    int PRIMARY KEY,
+          cliente_id  int NOT NULL,
+          fecha_venta date NOT NULL,
+          importe     numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: Fechas históricas, día exacto de cambio y versión vigente
+        data:
+          dim_clientes_scd2:
+            - { cliente_sk: 101, cliente_id: 1, segmento: basico, valido_desde: '2026-01-01', valido_hasta: '2026-04-01' }
+            - { cliente_sk: 102, cliente_id: 1, segmento: pro, valido_desde: '2026-04-01', valido_hasta: null }
+            - { cliente_sk: 201, cliente_id: 2, segmento: pro, valido_desde: '2026-01-01', valido_hasta: '2026-06-01' }
+            - { cliente_sk: 202, cliente_id: 2, segmento: enterprise, valido_desde: '2026-06-01', valido_hasta: null }
+          hechos_ventas:
+            - { venta_id: 1, cliente_id: 1, fecha_venta: '2026-03-15', importe: 100 }
+            - { venta_id: 2, cliente_id: 1, fecha_venta: '2026-04-01', importe: 250 }
+            - { venta_id: 3, cliente_id: 1, fecha_venta: '2026-05-10', importe: 300.5 }
+            - { venta_id: 4, cliente_id: 2, fecha_venta: '2026-05-31', importe: 500 }
+            - { venta_id: 5, cliente_id: 2, fecha_venta: '2026-06-01', importe: 800 }
+        expected:
+          - [1, 101, '2026-03-15', basico, 100]
+          - [2, 102, '2026-04-01', pro, 250]
+          - [3, 102, '2026-05-10', pro, 300.5]
+          - [4, 201, '2026-05-31', pro, 500]
+          - [5, 202, '2026-06-01', enterprise, 800]
+    hidden:
+      data:
+        type: object
+        fields:
+          dim_clientes_scd2:
+            type: const
+            value:
+              - { cliente_sk: 101, cliente_id: 1, segmento: basico, valido_desde: '2026-01-01', valido_hasta: '2026-04-01' }
+              - { cliente_sk: 102, cliente_id: 1, segmento: pro, valido_desde: '2026-04-01', valido_hasta: '2026-09-01' }
+              - { cliente_sk: 103, cliente_id: 1, segmento: enterprise, valido_desde: '2026-09-01', valido_hasta: null }
+              - { cliente_sk: 201, cliente_id: 2, segmento: basico, valido_desde: '2026-01-01', valido_hasta: '2026-06-15' }
+              - { cliente_sk: 202, cliente_id: 2, segmento: pro, valido_desde: '2026-06-15', valido_hasta: null }
+              - { cliente_sk: 301, cliente_id: 3, segmento: enterprise, valido_desde: '2026-01-01', valido_hasta: null }
+          hechos_ventas:
+            type: array
+            minLength: 4
+            maxLength: 14
+            of:
+              type: object
+              fields:
+                venta_id: { type: index }
+                cliente_id: { type: pick, values: [1, 2, 3] }
+                fecha_venta: { type: date, from: '2026-01-01', to: '2026-12-31' }
+                importe: { type: pick, values: [50, 120.5, 250, 400, 900] }
+      edgeCases:
+        - data:
+            dim_clientes_scd2:
+              - { cliente_sk: 101, cliente_id: 1, segmento: basico, valido_desde: '2026-01-01', valido_hasta: '2026-04-01' }
+              - { cliente_sk: 102, cliente_id: 1, segmento: pro, valido_desde: '2026-04-01', valido_hasta: '2026-09-01' }
+              - { cliente_sk: 103, cliente_id: 1, segmento: enterprise, valido_desde: '2026-09-01', valido_hasta: null }
+            hechos_ventas:
+              - { venta_id: 1, cliente_id: 1, fecha_venta: '2026-01-01', importe: 50 }
+              - { venta_id: 2, cliente_id: 1, fecha_venta: '2026-03-31', importe: 60 }
+              - { venta_id: 3, cliente_id: 1, fecha_venta: '2026-04-01', importe: 100 }
+              - { venta_id: 4, cliente_id: 1, fecha_venta: '2026-08-31', importe: 120 }
+              - { venta_id: 5, cliente_id: 1, fecha_venta: '2026-09-01', importe: 200 }
+              - { venta_id: 6, cliente_id: 1, fecha_venta: '2026-12-19', importe: 250 }
+      reference: |
+        SELECT v.venta_id,
+               d.cliente_sk,
+               v.fecha_venta,
+               d.segmento,
+               v.importe
+        FROM hechos_ventas v
+        JOIN dim_clientes_scd2 d
+          ON d.cliente_id = v.cliente_id
+         AND v.fecha_venta >= d.valido_desde
+         AND (v.fecha_venta < d.valido_hasta OR d.valido_hasta IS NULL)
+        ORDER BY v.venta_id
+  en:
+    title: Exact point-in-time join with an SCD Type 2 dimension
+    instructions: |
+      You have the fact table `fact_sales` and the SCD Type 2 historical dimension `dim_customers_scd2`, whose validity ranges use half-open intervals **`[valid_from, valid_to)`** (`valid_to` is `NULL` on the current active version).
+
+      Enrich each sale with the customer's exact historical version on the date of the sale (`sale_date`), returning these columns in exact order:
+
+      - `sale_id`
+      - `customer_sk`
+      - `sale_date`
+      - `segment`
+      - `amount`
+
+      Sort the result by `sale_id` ascending.
+
+      Watch out for the exact transition day between versions (`sale_date = valid_to` of the prior version and `valid_from` of the new one) and for current active rows where `valid_to IS NULL`.
+    starter: |
+      SELECT s.sale_id,
+             d.customer_sk,
+             s.sale_date,
+             d.segment,
+             s.amount
+      FROM fact_sales s
+      JOIN dim_customers_scd2 d
+        ON d.customer_id = s.customer_id
+      WHERE d.valid_to IS NULL
+      ORDER BY s.sale_id
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE dim_customers_scd2 (
+          customer_sk int PRIMARY KEY,
+          customer_id int NOT NULL,
+          segment     text NOT NULL,
+          valid_from  date NOT NULL,
+          valid_to    date
+        );
+        CREATE TABLE fact_sales (
+          sale_id     int PRIMARY KEY,
+          customer_id int NOT NULL,
+          sale_date   date NOT NULL,
+          amount      numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: Historical dates, exact transition day, and current active version
+        data:
+          dim_customers_scd2:
+            - { customer_sk: 101, customer_id: 1, segment: starter, valid_from: '2026-01-01', valid_to: '2026-04-01' }
+            - { customer_sk: 102, customer_id: 1, segment: pro, valid_from: '2026-04-01', valid_to: null }
+            - { customer_sk: 201, customer_id: 2, segment: pro, valid_from: '2026-01-01', valid_to: '2026-06-01' }
+            - { customer_sk: 202, customer_id: 2, segment: enterprise, valid_from: '2026-06-01', valid_to: null }
+          fact_sales:
+            - { sale_id: 1, customer_id: 1, sale_date: '2026-03-15', amount: 100 }
+            - { sale_id: 2, customer_id: 1, sale_date: '2026-04-01', amount: 250 }
+            - { sale_id: 3, customer_id: 1, sale_date: '2026-05-10', amount: 300.5 }
+            - { sale_id: 4, customer_id: 2, sale_date: '2026-05-31', amount: 500 }
+            - { sale_id: 5, customer_id: 2, sale_date: '2026-06-01', amount: 800 }
+        expected:
+          - [1, 101, '2026-03-15', starter, 100]
+          - [2, 102, '2026-04-01', pro, 250]
+          - [3, 102, '2026-05-10', pro, 300.5]
+          - [4, 201, '2026-05-31', pro, 500]
+          - [5, 202, '2026-06-01', enterprise, 800]
+    hidden:
+      data:
+        type: object
+        fields:
+          dim_customers_scd2:
+            type: const
+            value:
+              - { customer_sk: 101, customer_id: 1, segment: starter, valid_from: '2026-01-01', valid_to: '2026-04-01' }
+              - { customer_sk: 102, customer_id: 1, segment: pro, valid_from: '2026-04-01', valid_to: '2026-09-01' }
+              - { customer_sk: 103, customer_id: 1, segment: enterprise, valid_from: '2026-09-01', valid_to: null }
+              - { customer_sk: 201, customer_id: 2, segment: starter, valid_from: '2026-01-01', valid_to: '2026-06-15' }
+              - { customer_sk: 202, customer_id: 2, segment: pro, valid_from: '2026-06-15', valid_to: null }
+              - { customer_sk: 301, customer_id: 3, segment: enterprise, valid_from: '2026-01-01', valid_to: null }
+          fact_sales:
+            type: array
+            minLength: 4
+            maxLength: 14
+            of:
+              type: object
+              fields:
+                sale_id: { type: index }
+                customer_id: { type: pick, values: [1, 2, 3] }
+                sale_date: { type: date, from: '2026-01-01', to: '2026-12-31' }
+                amount: { type: pick, values: [50, 120.5, 250, 400, 900] }
+      edgeCases:
+        - data:
+            dim_customers_scd2:
+              - { customer_sk: 101, customer_id: 1, segment: starter, valid_from: '2026-01-01', valid_to: '2026-04-01' }
+              - { customer_sk: 102, customer_id: 1, segment: pro, valid_from: '2026-04-01', valid_to: '2026-09-01' }
+              - { customer_sk: 103, customer_id: 1, segment: enterprise, valid_from: '2026-09-01', valid_to: null }
+            fact_sales:
+              - { sale_id: 1, customer_id: 1, sale_date: '2026-01-01', amount: 50 }
+              - { sale_id: 2, customer_id: 1, sale_date: '2026-03-31', amount: 60 }
+              - { sale_id: 3, customer_id: 1, sale_date: '2026-04-01', amount: 100 }
+              - { sale_id: 4, customer_id: 1, sale_date: '2026-08-31', amount: 120 }
+              - { sale_id: 5, customer_id: 1, sale_date: '2026-09-01', amount: 200 }
+              - { sale_id: 6, customer_id: 1, sale_date: '2026-12-19', amount: 250 }
+      reference: |
+        SELECT s.sale_id,
+               d.customer_sk,
+               s.sale_date,
+               d.segment,
+               s.amount
+        FROM fact_sales s
+        JOIN dim_customers_scd2 d
+          ON d.customer_id = s.customer_id
+         AND s.sale_date >= d.valid_from
+         AND (s.sale_date < d.valid_to OR d.valid_to IS NULL)
+        ORDER BY s.sale_id

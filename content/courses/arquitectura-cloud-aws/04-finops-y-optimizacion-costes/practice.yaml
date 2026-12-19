@@ -1,0 +1,202 @@
+type: SIMULATION
+content:
+  es:
+    title: Investigación de una factura disparada en AWS
+    intro: 'La factura mensual de AWS de tu plataforma SaaS saltó de 14 000 USD a 29 500 USD en un solo mes sin crecimiento equivalente de tráfico. Tienes 48 horas para diagnosticar el pico y aplicar un plan seguro.'
+    competencies:
+      - { id: diagnostico, label: Rigor de diagnóstico }
+      - { id: optimizacion, label: Optimización de costes }
+      - { id: gobierno, label: Gobierno FinOps }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'El director financiero te pide «recortar ya 15 000 USD comprando Savings Plans a 3 años». Abres la consola de AWS Billing. ¿Cuál es tu primer paso?'
+        choices:
+          - text: 'Desglosar el mes en AWS Cost Explorer por servicio, tipo de uso (Usage Type) y región para localizar exactamente qué partidas explican el salto.'
+            next: nat_fuga
+            effects: { diagnostico: 2 }
+            feedback: Bien hecho. Sin separar uso de tarifa ni aislar el Usage Type estarías disparando a ciegas.
+          - text: 'Comprar hoy mismo un Compute Savings Plan a 3 años por el gasto actual de 29 500 USD/mes para bajar la factura de inmediato.'
+            next: trampa_compromiso
+            effects: { diagnostico: -2, optimizacion: -2 }
+            feedback: 'Peligro: estás a punto de comprometer durante 3 años un pico que ni siquiera sabes si corresponde a cómputo.'
+          - text: 'Apagar la mitad de las instancias EC2 de producción hoy mismo para frenar el gasto cuanto antes.'
+            next: final_caida
+            effects: { diagnostico: -3, optimizacion: -2 }
+            feedback: Recortar capacidad de producción sin diagnóstico provoca saturación y caída del servicio.
+      trampa_compromiso:
+        text: 'Justo antes de confirmar el compromiso de 3 años, notas que 8 600 USD del incremento no son de cómputo sino de `NatGateway-Bytes`, y casi la mitad del gasto carece de etiquetas. ¿Cómo reaccionas?'
+        choices:
+          - text: 'Detener la compra del Savings Plan, investigar primero el tráfico del NAT Gateway y limpiar el desperdicio antes de comprometer tarifa.'
+            next: nat_fuga
+            effects: { diagnostico: 1, optimizacion: 1 }
+            feedback: Rectificación a tiempo. Los Savings Plans solo cubren cómputo elegible y se compran después de optimizar uso.
+          - text: 'Seguir adelante con el compromiso a 3 años para calmar a finanzas hoy y auditar los detalles el próximo trimestre.'
+            next: final_compromiso_malo
+            effects: { optimizacion: -2, gobierno: -2 }
+      nat_fuga:
+        text: 'Cost Explorer revela +8 600 USD en `NatGateway-Bytes` en `us-east-1`. Los VPC Flow Logs muestran que un nuevo pipeline analítico en subredes privadas transfiere 190 TB/mes contra Amazon S3 saliendo por el NAT Gateway. ¿Qué cambio aplicas?'
+        choices:
+          - text: 'Crear un Gateway Endpoint para Amazon S3 (sin coste por GB) y añadir la ruta en las tablas de rutas de las subredes privadas.'
+            next: computo_ebs
+            effects: { diagnostico: 2, optimizacion: 2 }
+            feedback: Eliminas los 8 600 USD mensuales de procesamiento del NAT Gateway manteniendo el tráfico 100 % privado.
+          - text: 'Mover los contenedores del pipeline a subredes públicas con IPv4 pública para esquivar el NAT Gateway.'
+            next: computo_ebs
+            effects: { diagnostico: -1, optimizacion: 1 }
+            feedback: Bajas el gasto de NAT, pero expones cargas internas a Internet y sumas coste por IPv4 pública; un Gateway Endpoint lo resolvía sin perder seguridad.
+          - text: 'Mantener el NAT Gateway y cambiar todo el bucket S3 de trabajo activo a Glacier Deep Archive.'
+            next: computo_ebs
+            effects: { diagnostico: -2, optimizacion: -1 }
+            feedback: Eso no elimina el cargo de NAT Gateway y además rompe el pipeline analítico con horas de espera y costes de recuperación.
+      computo_ebs:
+        text: 'Resuelto el pico de red, revisas AWS Compute Optimizer y el inventario: hay 12 instancias `m6i.2xlarge` de producción al 11 % de CPU, un entorno `staging` encendido 24/7, 38 volúmenes EBS `gp2` en estado `available` (14 TB huérfanos) y cargas multiparte incompletas en S3. ¿Qué plan ejecutas?'
+        choices:
+          - text: 'Borrar los volúmenes EBS huérfanos tras validar snapshots, migrar `gp2` activos a `gp3`, apagar `staging` fuera de horario laboral, redimensionar producción revisando picos y activar Lifecycle en S3 para limpiar cargas multiparte.'
+            next: gobierno_finops
+            effects: { optimizacion: 3, diagnostico: 1 }
+            feedback: 'Plan quirúrgico y seguro: cortas desperdicio puro, modernizas almacenamiento y ajustas cómputo sin arriesgar el SLA.'
+          - text: 'Eliminar únicamente los 38 volúmenes huérfanos y dejar `staging` y las instancias sobredimensionadas intactas para evitar coordinar con ingeniería.'
+            next: gobierno_finops
+            effects: { optimizacion: 1 }
+            feedback: Recuperas una fracción del ahorro, pero dejas miles de dólares mensuales tirados en cómputo ocioso y `gp2`.
+          - text: 'Migrar inmediatamente la base de datos y las instancias de producción a EC2 Spot sin rediseñar tolerancia a interrupciones.'
+            next: final_caida
+            effects: { optimizacion: -1, diagnostico: -2 }
+            feedback: Spot puede reclamar instancias con 2 minutos de aviso; usarlo sin tolerancia a interrupciones en cargas stateful tumba producción.
+      gobierno_finops:
+        text: 'La factura proyectada vuelve cerca de los 13 500 USD, pero detectas que el 45 % de los recursos nuevos no tiene etiquetas y nadie se enteró del salto hasta final de mes. ¿Cómo cierras la intervención?'
+        choices:
+          - text: 'Exigir Cost Allocation Tags (`env`, `service`, `owner`, `cost-center`) vía IaC y Tag Policies, configurar AWS Budgets y Cost Anomaly Detection, y comprar un Compute Savings Plan a 1 año únicamente sobre la línea base optimizada.'
+            next: final_ideal
+            effects: { gobierno: 3, optimizacion: 2 }
+          - text: 'Enviar un correo al equipo pidiendo que etiqueten manualmente los recursos y revisar Cost Explorer al cierre de cada mes.'
+            next: final_parcial
+            effects: { gobierno: -1 }
+          - text: 'Activar una alerta global en AWS Budgets, pero posponer las etiquetas obligatorias y seguir 100 % en On-Demand.'
+            next: final_parcial
+            effects: { gobierno: 1 }
+      final_ideal:
+        text: Fin de la investigación.
+        ending:
+          title: Factura controlada y gobierno FinOps en marcha
+          text: Diagnosticaste con datos reales, eliminaste la fuga de NAT Gateway con un S3 Gateway Endpoint, limpiaste almacenamiento y cómputo ocioso, cerraste la brecha de gobierno con etiquetas y alertas tempranas y comprometiste solo la base estable.
+          score: 1
+      final_parcial:
+        text: Fin de la investigación.
+        ending:
+          title: Ahorro táctico sin prevención
+          text: Bajaste el gasto inmediato, pero sin etiquetas obligatorias en IaC, alertas de anomalías ni cobertura Savings Plan sobre la base estable, el próximo despliegue volverá a sorprenderte al cierre del mes.
+          score: 0.6
+      final_compromiso_malo:
+        text: Fin de la investigación.
+        ending:
+          title: Compromiso a ciegas sobre desperdicio
+          text: Firmaste un Savings Plan a 3 años sobre infraestructura sobredimensionada mientras el sobrecoste real del NAT Gateway seguía intacto. Primero se optimiza uso, luego se compromete tarifa.
+          score: 0.35
+      final_caida:
+        text: Fin de la investigación.
+        ending:
+          title: Recorte destructivo con incidente en producción
+          text: Recortar capacidad productiva sin diagnóstico o mover cargas stateful a Spot sin resiliencia degradó el servicio. FinOps equilibra eficiencia con disponibilidad; nunca sacrifica producción a ciegas.
+          score: 0.15
+  en:
+    title: Investigating an AWS bill spike
+    intro: 'Your SaaS platform''s monthly AWS bill jumped from $14,000 to $29,500 in a single month without matching customer growth. You have 48 hours to diagnose the spike and execute a safe plan.'
+    competencies:
+      - { id: diagnostico, label: Diagnostic rigor }
+      - { id: optimizacion, label: Cost optimization }
+      - { id: gobierno, label: FinOps governance }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'The CFO asks you to "cut $15,000 right now by buying 3-year Savings Plans." You open the AWS Billing console. What is your first move?'
+        choices:
+          - text: 'Break down the month in AWS Cost Explorer by service, Usage Type and region to pinpoint the exact line items behind the spike.'
+            next: nat_fuga
+            effects: { diagnostico: 2 }
+            feedback: Solid start. Without separating usage from rate and isolating Usage Type, you would be guessing in the dark.
+          - text: 'Purchase a 3-year Compute Savings Plan today covering the full $29,500/month run rate to bring rates down immediately.'
+            next: trampa_compromiso
+            effects: { diagnostico: -2, optimizacion: -2 }
+            feedback: 'Risky move: you are about to lock in a 3-year commitment on a spike you have not even verified is compute spend.'
+          - text: 'Shut down half of your production EC2 instances today to stop the bleeding immediately.'
+            next: final_caida
+            effects: { diagnostico: -3, optimizacion: -2 }
+            feedback: Cutting production capacity without data causes saturation and a customer-facing outage.
+      trampa_compromiso:
+        text: 'Right before confirming the 3-year commitment, you spot that $8,600 of the surge is not compute at all—it is `NatGateway-Bytes`—and nearly half of the spend is untagged. How do you react?'
+        choices:
+          - text: 'Halt the Savings Plan purchase, investigate the NAT Gateway traffic first and clear waste before committing to rates.'
+            next: nat_fuga
+            effects: { diagnostico: 1, optimizacion: 1 }
+            feedback: Good course correction. Savings Plans only apply to eligible compute and come after usage optimization.
+          - text: 'Go ahead with the 3-year commitment to calm finance today and inspect the technical details next quarter.'
+            next: final_compromiso_malo
+            effects: { optimizacion: -2, gobierno: -2 }
+      nat_fuga:
+        text: 'Cost Explorer exposes +$8,600 in `NatGateway-Bytes` in `us-east-1`. VPC Flow Logs show a new analytics pipeline in private subnets transferring 190 TB/month to and from Amazon S3 through the NAT Gateway. What do you change?'
+        choices:
+          - text: 'Create an Amazon S3 Gateway Endpoint (no per-GB charge) and attach its route to the private subnet route tables.'
+            next: computo_ebs
+            effects: { diagnostico: 2, optimizacion: 2 }
+            feedback: You eliminate $8,600/month in NAT Gateway processing fees while keeping traffic 100% private.
+          - text: 'Move the pipeline containers into public subnets with public IPv4 addresses to bypass the NAT Gateway.'
+            next: computo_ebs
+            effects: { diagnostico: -1, optimizacion: 1 }
+            feedback: You drop NAT spend, but expose internal workloads to the internet and add public IPv4 hourly fees; a Gateway Endpoint avoids both.
+          - text: 'Keep the NAT Gateway in place and move the active S3 analytics bucket to Glacier Deep Archive.'
+            next: computo_ebs
+            effects: { diagnostico: -2, optimizacion: -1 }
+            feedback: That does not remove NAT Gateway charges and breaks the active pipeline with multi-hour restores and retrieval fees.
+      computo_ebs:
+        text: 'With networking fixed, you review AWS Compute Optimizer and your resource inventory: 12 production `m6i.2xlarge` instances average 11% CPU, `staging` runs 24/7, 38 EBS `gp2` volumes sit `available` (14 TB orphaned), and S3 holds incomplete multipart uploads. Which plan do you run?'
+        choices:
+          - text: 'Delete orphaned EBS volumes after verifying snapshots, migrate active `gp2` volumes to `gp3`, schedule `staging` off-hours shutdowns, rightsize production after validating peaks and add S3 Lifecycle cleanup for multipart uploads.'
+            next: gobierno_finops
+            effects: { optimizacion: 3, diagnostico: 1 }
+            feedback: 'Surgical and safe: you strip pure waste, modernize storage and rightsize compute without endangering SLAs.'
+          - text: 'Delete only the 38 orphaned volumes and leave `staging` and oversized production instances untouched to avoid coordinating across teams.'
+            next: gobierno_finops
+            effects: { optimizacion: 1 }
+            feedback: You capture a fraction of the savings while leaving thousands of dollars each month burning on idle compute and `gp2`.
+          - text: 'Move the database and production instances straight to EC2 Spot without redesigning for interruption tolerance.'
+            next: final_caida
+            effects: { optimizacion: -1, diagnostico: -2 }
+            feedback: Spot capacity can be reclaimed with 2 minutes of notice; placing stateful workloads on Spot without resilience takes production down.
+      gobierno_finops:
+        text: 'Projected spend is back near $13,500, yet 45% of newly launched resources lack tags and nobody noticed the spike until month-end. How do you close out the intervention?'
+        choices:
+          - text: 'Enforce Cost Allocation Tags (`env`, `service`, `owner`, `cost-center`) via IaC and Tag Policies, configure AWS Budgets plus Cost Anomaly Detection, and purchase a 1-year Compute Savings Plan covering only the rightsized baseline.'
+            next: final_ideal
+            effects: { gobierno: 3, optimizacion: 2 }
+          - text: 'Send an email asking engineers to tag resources manually and review Cost Explorer at the end of every month.'
+            next: final_parcial
+            effects: { gobierno: -1 }
+          - text: 'Set up one global AWS Budgets alert, but defer mandatory tagging and keep running 100% On-Demand.'
+            next: final_parcial
+            effects: { gobierno: 1 }
+      final_ideal:
+        text: End of the investigation.
+        ending:
+          title: Bill under control with FinOps governance in place
+          text: You diagnosed from real billing data, eliminated the NAT Gateway leak with an S3 Gateway Endpoint, cleared idle compute and storage, closed the governance gap with tags and anomaly alerts, and committed only your optimized baseline.
+          score: 1
+      final_parcial:
+        text: End of the investigation.
+        ending:
+          title: Tactical savings without guardrails
+          text: You reduced immediate spend, but without enforced IaC tagging, anomaly detection or Savings Plans on the steady baseline, the next deployment will trigger another month-end surprise.
+          score: 0.6
+      final_compromiso_malo:
+        text: End of the investigation.
+        ending:
+          title: Blind commitment locked onto waste
+          text: You signed a 3-year Savings Plan over bloated capacity while the real NAT Gateway leak stayed untouched. Always optimize usage before committing rates.
+          score: 0.35
+      final_caida:
+        text: End of the investigation.
+        ending:
+          title: Destructive cuts causing a production outage
+          text: Cutting production capacity blindly or pushing stateful workloads onto Spot broke customer availability. FinOps balances efficiency with reliability; it never sacrifices uptime blindly.
+          score: 0.15

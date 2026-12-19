@@ -1,0 +1,338 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 6
+content:
+  es:
+    title: Ingresos netos sin fan-out entre hechos
+    instructions: |
+      Tienes un esquema estrella con dos tablas de hechos (`hechos_ventas` y `hechos_devoluciones`) que comparten las dimensiones conformadas `dim_tiendas` y `dim_productos`.
+
+      Para cada combinación de `region` y `categoria` **presente en `hechos_ventas`**, calcula sin incurrir en fan-out:
+
+      - `region`
+      - `categoria`
+      - `unidades_vendidas`: suma de `unidades` en `hechos_ventas`
+      - `ingresos_brutos`: suma de `importe_neto` en `hechos_ventas`
+      - `importe_devuelto`: suma de `importe` en `hechos_devoluciones` para esa misma `region` y `categoria` (**0** si no tiene devoluciones)
+      - `ingresos_netos`: `ingresos_brutos - importe_devuelto`
+
+      Ordena el resultado por `region` (A→Z) y luego por `categoria` (A→Z).
+
+      Pista: preagrega ventas y devoluciones en dos CTEs separadas (patrón *drill-across*) antes de unirlas con `LEFT JOIN`.
+    starter: |
+      SELECT t.region,
+             p.categoria,
+             SUM(v.unidades) AS unidades_vendidas,
+             SUM(v.importe_neto) AS ingresos_brutos
+      FROM hechos_ventas v
+      JOIN dim_tiendas t   ON t.tienda_sk   = v.tienda_sk
+      JOIN dim_productos p ON p.producto_sk = v.producto_sk
+      GROUP BY t.region, p.categoria
+      ORDER BY t.region, p.categoria
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE dim_tiendas (
+          tienda_sk int PRIMARY KEY,
+          ciudad    text NOT NULL,
+          region    text NOT NULL
+        );
+        CREATE TABLE dim_productos (
+          producto_sk int PRIMARY KEY,
+          nombre      text NOT NULL,
+          categoria   text NOT NULL
+        );
+        CREATE TABLE hechos_ventas (
+          venta_id     int PRIMARY KEY,
+          tienda_sk    int NOT NULL REFERENCES dim_tiendas(tienda_sk),
+          producto_sk  int NOT NULL REFERENCES dim_productos(producto_sk),
+          unidades     int NOT NULL,
+          importe_neto numeric(10,2) NOT NULL
+        );
+        CREATE TABLE hechos_devoluciones (
+          devolucion_id int PRIMARY KEY,
+          tienda_sk     int NOT NULL REFERENCES dim_tiendas(tienda_sk),
+          producto_sk   int NOT NULL REFERENCES dim_productos(producto_sk),
+          importe       numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: Varias ventas y varias devoluciones en el mismo par región-categoría
+        data:
+          dim_tiendas:
+            - { tienda_sk: 1, ciudad: Monterrey, region: Norte }
+            - { tienda_sk: 2, ciudad: Tijuana, region: Norte }
+            - { tienda_sk: 3, ciudad: Mérida, region: Sur }
+          dim_productos:
+            - { producto_sk: 10, nombre: Audífonos, categoria: audio }
+            - { producto_sk: 20, nombre: Bocina, categoria: audio }
+            - { producto_sk: 30, nombre: Lámpara, categoria: hogar }
+          hechos_ventas:
+            - { venta_id: 1, tienda_sk: 1, producto_sk: 10, unidades: 2, importe_neto: 100 }
+            - { venta_id: 2, tienda_sk: 1, producto_sk: 10, unidades: 1, importe_neto: 50 }
+            - { venta_id: 3, tienda_sk: 2, producto_sk: 20, unidades: 3, importe_neto: 120.5 }
+            - { venta_id: 4, tienda_sk: 3, producto_sk: 30, unidades: 4, importe_neto: 80 }
+          hechos_devoluciones:
+            - { devolucion_id: 1, tienda_sk: 1, producto_sk: 10, importe: 25 }
+            - { devolucion_id: 2, tienda_sk: 2, producto_sk: 20, importe: 20.5 }
+        expected:
+          - [Norte, audio, 6, 270.5, 45.5, 225]
+          - [Sur, hogar, 4, 80, 0, 80]
+    hidden:
+      data:
+        type: object
+        fields:
+          dim_tiendas:
+            type: const
+            value:
+              - { tienda_sk: 1, ciudad: Monterrey, region: Norte }
+              - { tienda_sk: 2, ciudad: Tijuana, region: Norte }
+              - { tienda_sk: 3, ciudad: Mérida, region: Sur }
+          dim_productos:
+            type: const
+            value:
+              - { producto_sk: 10, nombre: Audífonos, categoria: audio }
+              - { producto_sk: 20, nombre: Bocina, categoria: audio }
+              - { producto_sk: 30, nombre: Lámpara, categoria: hogar }
+              - { producto_sk: 40, nombre: Silla, categoria: oficina }
+          hechos_ventas:
+            type: array
+            minLength: 4
+            maxLength: 14
+            of:
+              type: object
+              fields:
+                venta_id: { type: index }
+                tienda_sk: { type: pick, values: [1, 2, 3] }
+                producto_sk: { type: pick, values: [10, 20, 30, 40] }
+                unidades: { type: int, min: 1, max: 5 }
+                importe_neto: { type: pick, values: [25, 40.5, 60, 100, 150] }
+          hechos_devoluciones:
+            type: array
+            minLength: 0
+            maxLength: 8
+            of:
+              type: object
+              fields:
+                devolucion_id: { type: index }
+                tienda_sk: { type: pick, values: [1, 2, 3] }
+                producto_sk: { type: pick, values: [10, 20, 30, 40] }
+                importe: { type: pick, values: [10, 15.5, 20, 35] }
+      edgeCases:
+        - data:
+            dim_tiendas:
+              - { tienda_sk: 1, ciudad: Monterrey, region: Norte }
+            dim_productos:
+              - { producto_sk: 10, nombre: Audífonos, categoria: audio }
+            hechos_ventas:
+              - { venta_id: 1, tienda_sk: 1, producto_sk: 10, unidades: 2, importe_neto: 100 }
+              - { venta_id: 2, tienda_sk: 1, producto_sk: 10, unidades: 3, importe_neto: 150 }
+              - { venta_id: 3, tienda_sk: 1, producto_sk: 10, unidades: 1, importe_neto: 50 }
+            hechos_devoluciones:
+              - { devolucion_id: 1, tienda_sk: 1, producto_sk: 10, importe: 20 }
+              - { devolucion_id: 2, tienda_sk: 1, producto_sk: 10, importe: 30 }
+        - data:
+            dim_tiendas:
+              - { tienda_sk: 1, ciudad: Mérida, region: Sur }
+            dim_productos:
+              - { producto_sk: 10, nombre: Lámpara, categoria: hogar }
+            hechos_ventas:
+              - { venta_id: 1, tienda_sk: 1, producto_sk: 10, unidades: 5, importe_neto: 200 }
+            hechos_devoluciones: []
+      reference: |
+        WITH ventas AS (
+          SELECT t.region,
+                 p.categoria,
+                 SUM(v.unidades) AS unidades_vendidas,
+                 SUM(v.importe_neto) AS ingresos_brutos
+          FROM hechos_ventas v
+          JOIN dim_tiendas t   ON t.tienda_sk   = v.tienda_sk
+          JOIN dim_productos p ON p.producto_sk = v.producto_sk
+          GROUP BY t.region, p.categoria
+        ),
+        devoluciones AS (
+          SELECT t.region,
+                 p.categoria,
+                 SUM(d.importe) AS importe_devuelto
+          FROM hechos_devoluciones d
+          JOIN dim_tiendas t   ON t.tienda_sk   = d.tienda_sk
+          JOIN dim_productos p ON p.producto_sk = d.producto_sk
+          GROUP BY t.region, p.categoria
+        )
+        SELECT v.region,
+               v.categoria,
+               v.unidades_vendidas,
+               v.ingresos_brutos,
+               COALESCE(d.importe_devuelto, 0) AS importe_devuelto,
+               v.ingresos_brutos - COALESCE(d.importe_devuelto, 0) AS ingresos_netos
+        FROM ventas v
+        LEFT JOIN devoluciones d
+          ON d.region = v.region AND d.categoria = v.categoria
+        ORDER BY v.region, v.categoria
+  en:
+    title: Net revenue without fan-out across facts
+    instructions: |
+      You have a star schema with two fact tables (`fact_sales` and `fact_returns`) sharing the conformed dimensions `dim_stores` and `dim_products`.
+
+      For every combination of `region` and `category` **present in `fact_sales`**, compute without introducing a fan-out trap:
+
+      - `region`
+      - `category`
+      - `units_sold`: sum of `units` in `fact_sales`
+      - `gross_revenue`: sum of `net_amount` in `fact_sales`
+      - `returned_amount`: sum of `amount` in `fact_returns` for that same `region` and `category` (**0** if there are no returns)
+      - `net_revenue`: `gross_revenue - returned_amount`
+
+      Sort the result by `region` (A→Z) and then by `category` (A→Z).
+
+      Hint: pre-aggregate sales and returns in two separate CTEs (the *drill-across* pattern) before combining them with `LEFT JOIN`.
+    starter: |
+      SELECT s.region,
+             p.category,
+             SUM(f.units) AS units_sold,
+             SUM(f.net_amount) AS gross_revenue
+      FROM fact_sales f
+      JOIN dim_stores s   ON s.store_sk   = f.store_sk
+      JOIN dim_products p ON p.product_sk = f.product_sk
+      GROUP BY s.region, p.category
+      ORDER BY s.region, p.category
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE dim_stores (
+          store_sk int PRIMARY KEY,
+          city     text NOT NULL,
+          region   text NOT NULL
+        );
+        CREATE TABLE dim_products (
+          product_sk int PRIMARY KEY,
+          name       text NOT NULL,
+          category   text NOT NULL
+        );
+        CREATE TABLE fact_sales (
+          sale_id    int PRIMARY KEY,
+          store_sk   int NOT NULL REFERENCES dim_stores(store_sk),
+          product_sk int NOT NULL REFERENCES dim_products(product_sk),
+          units      int NOT NULL,
+          net_amount numeric(10,2) NOT NULL
+        );
+        CREATE TABLE fact_returns (
+          return_id  int PRIMARY KEY,
+          store_sk   int NOT NULL REFERENCES dim_stores(store_sk),
+          product_sk int NOT NULL REFERENCES dim_products(product_sk),
+          amount     numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: Multiple sales and multiple returns in the same region-category pair
+        data:
+          dim_stores:
+            - { store_sk: 1, city: Austin, region: North }
+            - { store_sk: 2, city: Seattle, region: North }
+            - { store_sk: 3, city: Miami, region: South }
+          dim_products:
+            - { product_sk: 10, name: Headphones, category: audio }
+            - { product_sk: 20, name: Speaker, category: audio }
+            - { product_sk: 30, name: Lamp, category: home }
+          fact_sales:
+            - { sale_id: 1, store_sk: 1, product_sk: 10, units: 2, net_amount: 100 }
+            - { sale_id: 2, store_sk: 1, product_sk: 10, units: 1, net_amount: 50 }
+            - { sale_id: 3, store_sk: 2, product_sk: 20, units: 3, net_amount: 120.5 }
+            - { sale_id: 4, store_sk: 3, product_sk: 30, units: 4, net_amount: 80 }
+          fact_returns:
+            - { return_id: 1, store_sk: 1, product_sk: 10, amount: 25 }
+            - { return_id: 2, store_sk: 2, product_sk: 20, amount: 20.5 }
+        expected:
+          - [North, audio, 6, 270.5, 45.5, 225]
+          - [South, home, 4, 80, 0, 80]
+    hidden:
+      data:
+        type: object
+        fields:
+          dim_stores:
+            type: const
+            value:
+              - { store_sk: 1, city: Austin, region: North }
+              - { store_sk: 2, city: Seattle, region: North }
+              - { store_sk: 3, city: Miami, region: South }
+          dim_products:
+            type: const
+            value:
+              - { product_sk: 10, name: Headphones, category: audio }
+              - { product_sk: 20, name: Speaker, category: audio }
+              - { product_sk: 30, name: Lamp, category: home }
+              - { product_sk: 40, name: Chair, category: office }
+          fact_sales:
+            type: array
+            minLength: 4
+            maxLength: 14
+            of:
+              type: object
+              fields:
+                sale_id: { type: index }
+                store_sk: { type: pick, values: [1, 2, 3] }
+                product_sk: { type: pick, values: [10, 20, 30, 40] }
+                units: { type: int, min: 1, max: 5 }
+                net_amount: { type: pick, values: [25, 40.5, 60, 100, 150] }
+          fact_returns:
+            type: array
+            minLength: 0
+            maxLength: 8
+            of:
+              type: object
+              fields:
+                return_id: { type: index }
+                store_sk: { type: pick, values: [1, 2, 3] }
+                product_sk: { type: pick, values: [10, 20, 30, 40] }
+                amount: { type: pick, values: [10, 15.5, 20, 35] }
+      edgeCases:
+        - data:
+            dim_stores:
+              - { store_sk: 1, city: Austin, region: North }
+            dim_products:
+              - { product_sk: 10, name: Headphones, category: audio }
+            fact_sales:
+              - { sale_id: 1, store_sk: 1, product_sk: 10, units: 2, net_amount: 100 }
+              - { sale_id: 2, store_sk: 1, product_sk: 10, units: 3, net_amount: 150 }
+              - { sale_id: 3, store_sk: 1, product_sk: 10, units: 1, net_amount: 50 }
+            fact_returns:
+              - { return_id: 1, store_sk: 1, product_sk: 10, amount: 20 }
+              - { return_id: 2, store_sk: 1, product_sk: 10, amount: 30 }
+        - data:
+            dim_stores:
+              - { store_sk: 1, city: Miami, region: South }
+            dim_products:
+              - { product_sk: 10, name: Lamp, category: home }
+            fact_sales:
+              - { sale_id: 1, store_sk: 1, product_sk: 10, units: 5, net_amount: 200 }
+            fact_returns: []
+      reference: |
+        WITH sales AS (
+          SELECT s.region,
+                 p.category,
+                 SUM(f.units) AS units_sold,
+                 SUM(f.net_amount) AS gross_revenue
+          FROM fact_sales f
+          JOIN dim_stores s   ON s.store_sk   = f.store_sk
+          JOIN dim_products p ON p.product_sk = f.product_sk
+          GROUP BY s.region, p.category
+        ),
+        returns AS (
+          SELECT s.region,
+                 p.category,
+                 SUM(r.amount) AS returned_amount
+          FROM fact_returns r
+          JOIN dim_stores s   ON s.store_sk   = r.store_sk
+          JOIN dim_products p ON p.product_sk = r.product_sk
+          GROUP BY s.region, p.category
+        )
+        SELECT s.region,
+               s.category,
+               s.units_sold,
+               s.gross_revenue,
+               COALESCE(r.returned_amount, 0) AS returned_amount,
+               s.gross_revenue - COALESCE(r.returned_amount, 0) AS net_revenue
+        FROM sales s
+        LEFT JOIN returns r
+          ON r.region = s.region AND r.category = s.category
+        ORDER BY s.region, s.category

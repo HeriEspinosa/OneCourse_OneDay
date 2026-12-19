@@ -1,0 +1,356 @@
+type: CODE
+shared:
+  language: html
+content:
+  es:
+    title: Optimiza LCP y CLS en la portada de Norte Tech
+    instructions: |
+      Esta portada de e-commerce suspende LCP y CLS en móvil. Corrige el HTML y CSS sin borrar contenido:
+
+      1. Añade el atributo `defer` al `<script src="/assets/analytics.js">` en `<head>` para que no bloquee el parseo.
+      2. En la regla `@font-face` dentro de `<style>`, cambia `font-display: block;` por `font-display: swap;`.
+      3. En la imagen hero (`.hero-img`), elimina `loading="lazy"`, añade `fetchpriority="high"` y declara dimensiones explícitas `width="1200"` y `height="675"`.
+      4. En las dos imágenes de producto debajo del pliegue (`.card-img`), añade `loading="lazy"`, `decoding="async"`, `width="600"` y `height="400"` (nunca `fetchpriority="high"`).
+      5. Evita saltos de diseño en CSS: declara `aspect-ratio: 3 / 2;` en `.card-media` y `min-height: 72px;` en `.promo-banner`.
+    starter: |
+      <!doctype html>
+      <html lang="es">
+      <head>
+        <meta charset="utf-8">
+        <title>Norte Tech — Portátiles</title>
+        <script src="/assets/analytics.js"></script>
+        <style>
+          @font-face {
+            font-family: "NorteSans";
+            src: url("/fonts/norte-sans.woff2") format("woff2");
+            font-display: block;
+          }
+          body {
+            font-family: "NorteSans", system-ui, sans-serif;
+            margin: 0;
+          }
+          img {
+            max-width: 100%;
+            height: auto;
+            display: block;
+          }
+          .promo-banner {
+            background: #111827;
+            color: #f9fafb;
+            padding: 12px 16px;
+          }
+          .card-media {
+            overflow: hidden;
+            border-radius: 12px;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="promo-banner">Envío gratis en pedidos superiores a 99 EUR</div>
+        <main>
+          <section class="hero">
+            <h1>Portátiles diseñados para durar</h1>
+            <img class="hero-img" src="hero-laptop.avif" alt="Portátil Norte Pro 14" loading="lazy">
+          </section>
+          <section class="catalog">
+            <article class="card">
+              <div class="card-media">
+                <img class="card-img" src="product-1.webp" alt="Norte Air 13">
+              </div>
+              <h2>Norte Air 13</h2>
+            </article>
+            <article class="card">
+              <div class="card-media">
+                <img class="card-img" src="product-2.webp" alt="Norte Studio 16">
+              </div>
+              <h2>Norte Studio 16</h2>
+            </article>
+          </section>
+        </main>
+      </body>
+      </html>
+    html:
+      checks:
+        - name: El script de analítica lleva defer
+          selector: 'script[src="/assets/analytics.js"][defer]'
+          count: { eq: 1 }
+        - name: La fuente web usa font-display swap
+          selector: style
+          textIncludes: 'font-display: swap'
+        - name: La imagen hero declara fetchpriority="high"
+          selector: 'img.hero-img[fetchpriority="high"]'
+          count: { eq: 1 }
+        - name: La imagen hero ya no usa loading="lazy"
+          selector: 'img.hero-img[loading="lazy"]'
+          count: { eq: 0 }
+        - name: La imagen hero incluye width y height
+          selector: 'img.hero-img[width][height]'
+          count: { eq: 1 }
+        - name: Las imágenes de producto usan loading="lazy"
+          selector: 'img.card-img[loading="lazy"]'
+          count: { eq: 2 }
+        - name: Los contenedores .card-media reservan aspect-ratio 3 / 2
+          css:
+            selector: '.card-media'
+            property: aspect-ratio
+            value: '3 / 2'
+    hidden:
+      reference: |
+        <!doctype html>
+        <html lang="es">
+        <head>
+          <meta charset="utf-8">
+          <title>Norte Tech — Portátiles</title>
+          <script src="/assets/analytics.js" defer></script>
+          <style>
+            @font-face {
+              font-family: "NorteSans";
+              src: url("/fonts/norte-sans.woff2") format("woff2");
+              font-display: swap;
+            }
+            body {
+              font-family: "NorteSans", system-ui, sans-serif;
+              margin: 0;
+            }
+            img {
+              max-width: 100%;
+              height: auto;
+              display: block;
+            }
+            .promo-banner {
+              background: #111827;
+              color: #f9fafb;
+              padding: 12px 16px;
+              min-height: 72px;
+            }
+            .card-media {
+              overflow: hidden;
+              border-radius: 12px;
+              aspect-ratio: 3 / 2;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="promo-banner">Envío gratis en pedidos superiores a 99 EUR</div>
+          <main>
+            <section class="hero">
+              <h1>Portátiles diseñados para durar</h1>
+              <img class="hero-img" src="hero-laptop.avif" alt="Portátil Norte Pro 14" fetchpriority="high" width="1200" height="675">
+            </section>
+            <section class="catalog">
+              <article class="card">
+                <div class="card-media">
+                  <img class="card-img" src="product-1.webp" alt="Norte Air 13" loading="lazy" decoding="async" width="600" height="400">
+                </div>
+                <h2>Norte Air 13</h2>
+              </article>
+              <article class="card">
+                <div class="card-media">
+                  <img class="card-img" src="product-2.webp" alt="Norte Studio 16" loading="lazy" decoding="async" width="600" height="400">
+                </div>
+                <h2>Norte Studio 16</h2>
+              </article>
+            </section>
+          </main>
+        </body>
+        </html>
+      checks:
+        - name: No queda ningún script de analítica bloqueante
+          selector: 'script[src="/assets/analytics.js"]:not([defer])'
+          count: { eq: 0 }
+        - name: La imagen hero tiene width="1200"
+          selector: img.hero-img
+          attr: { name: width, equals: '1200' }
+        - name: La imagen hero tiene height="675"
+          selector: img.hero-img
+          attr: { name: height, equals: '675' }
+        - name: Las imágenes de producto usan decoding="async"
+          selector: 'img.card-img[decoding="async"]'
+          count: { eq: 2 }
+        - name: Las imágenes de producto declaran width="600" y height="400"
+          selector: 'img.card-img[width="600"][height="400"]'
+          count: { eq: 2 }
+        - name: Ninguna imagen de catálogo abusa de fetchpriority="high"
+          selector: 'img.card-img[fetchpriority="high"]'
+          count: { eq: 0 }
+        - name: El banner promocional reserva min-height de 72px
+          css:
+            selector: '.promo-banner'
+            property: min-height
+            value: 72px
+  en:
+    title: Fix LCP and CLS on the North Tech storefront
+    instructions: |
+      This e-commerce homepage fails mobile LCP and CLS. Fix the HTML and CSS without removing content:
+
+      1. Add the `defer` attribute to `<script src="/assets/analytics.js">` in `<head>` so it does not block parsing.
+      2. Inside the `@font-face` rule in `<style>`, change `font-display: block;` to `font-display: swap;`.
+      3. On the hero image (`.hero-img`), remove `loading="lazy"`, add `fetchpriority="high"`, and set explicit dimensions `width="1200"` and `height="675"`.
+      4. On both below-the-fold product images (`.card-img`), add `loading="lazy"`, `decoding="async"`, `width="600"`, and `height="400"` (never `fetchpriority="high"`).
+      5. Prevent layout shifts in CSS: declare `aspect-ratio: 3 / 2;` on `.card-media` and `min-height: 72px;` on `.promo-banner`.
+    starter: |
+      <!doctype html>
+      <html lang="en">
+      <head>
+        <meta charset="utf-8">
+        <title>North Tech — Laptops</title>
+        <script src="/assets/analytics.js"></script>
+        <style>
+          @font-face {
+            font-family: "NorthSans";
+            src: url("/fonts/north-sans.woff2") format("woff2");
+            font-display: block;
+          }
+          body {
+            font-family: "NorthSans", system-ui, sans-serif;
+            margin: 0;
+          }
+          img {
+            max-width: 100%;
+            height: auto;
+            display: block;
+          }
+          .promo-banner {
+            background: #111827;
+            color: #f9fafb;
+            padding: 12px 16px;
+          }
+          .card-media {
+            overflow: hidden;
+            border-radius: 12px;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="promo-banner">Free shipping on orders over $99</div>
+        <main>
+          <section class="hero">
+            <h1>Laptops engineered to last</h1>
+            <img class="hero-img" src="hero-laptop.avif" alt="North Pro 14 laptop" loading="lazy">
+          </section>
+          <section class="catalog">
+            <article class="card">
+              <div class="card-media">
+                <img class="card-img" src="product-1.webp" alt="North Air 13">
+              </div>
+              <h2>North Air 13</h2>
+            </article>
+            <article class="card">
+              <div class="card-media">
+                <img class="card-img" src="product-2.webp" alt="North Studio 16">
+              </div>
+              <h2>North Studio 16</h2>
+            </article>
+          </section>
+        </main>
+      </body>
+      </html>
+    html:
+      checks:
+        - name: The analytics script uses defer
+          selector: 'script[src="/assets/analytics.js"][defer]'
+          count: { eq: 1 }
+        - name: The web font uses font-display swap
+          selector: style
+          textIncludes: 'font-display: swap'
+        - name: The hero image sets fetchpriority="high"
+          selector: 'img.hero-img[fetchpriority="high"]'
+          count: { eq: 1 }
+        - name: The hero image no longer uses loading="lazy"
+          selector: 'img.hero-img[loading="lazy"]'
+          count: { eq: 0 }
+        - name: The hero image declares width and height
+          selector: 'img.hero-img[width][height]'
+          count: { eq: 1 }
+        - name: Below-the-fold product images use loading="lazy"
+          selector: 'img.card-img[loading="lazy"]'
+          count: { eq: 2 }
+        - name: Card media containers reserve aspect-ratio 3 / 2
+          css:
+            selector: '.card-media'
+            property: aspect-ratio
+            value: '3 / 2'
+    hidden:
+      reference: |
+        <!doctype html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8">
+          <title>North Tech — Laptops</title>
+          <script src="/assets/analytics.js" defer></script>
+          <style>
+            @font-face {
+              font-family: "NorthSans";
+              src: url("/fonts/north-sans.woff2") format("woff2");
+              font-display: swap;
+            }
+            body {
+              font-family: "NorthSans", system-ui, sans-serif;
+              margin: 0;
+            }
+            img {
+              max-width: 100%;
+              height: auto;
+              display: block;
+            }
+            .promo-banner {
+              background: #111827;
+              color: #f9fafb;
+              padding: 12px 16px;
+              min-height: 72px;
+            }
+            .card-media {
+              overflow: hidden;
+              border-radius: 12px;
+              aspect-ratio: 3 / 2;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="promo-banner">Free shipping on orders over $99</div>
+          <main>
+            <section class="hero">
+              <h1>Laptops engineered to last</h1>
+              <img class="hero-img" src="hero-laptop.avif" alt="North Pro 14 laptop" fetchpriority="high" width="1200" height="675">
+            </section>
+            <section class="catalog">
+              <article class="card">
+                <div class="card-media">
+                  <img class="card-img" src="product-1.webp" alt="North Air 13" loading="lazy" decoding="async" width="600" height="400">
+                </div>
+                <h2>North Air 13</h2>
+              </article>
+              <article class="card">
+                <div class="card-media">
+                  <img class="card-img" src="product-2.webp" alt="North Studio 16" loading="lazy" decoding="async" width="600" height="400">
+                </div>
+                <h2>North Studio 16</h2>
+              </article>
+            </section>
+          </main>
+        </body>
+        </html>
+      checks:
+        - name: No blocking analytics script remains
+          selector: 'script[src="/assets/analytics.js"]:not([defer])'
+          count: { eq: 0 }
+        - name: The hero image has width="1200"
+          selector: img.hero-img
+          attr: { name: width, equals: '1200' }
+        - name: The hero image has height="675"
+          selector: img.hero-img
+          attr: { name: height, equals: '675' }
+        - name: Product images use decoding="async"
+          selector: 'img.card-img[decoding="async"]'
+          count: { eq: 2 }
+        - name: Product images declare width="600" and height="400"
+          selector: 'img.card-img[width="600"][height="400"]'
+          count: { eq: 2 }
+        - name: No catalog image misuses fetchpriority="high"
+          selector: 'img.card-img[fetchpriority="high"]'
+          count: { eq: 0 }
+        - name: The promo banner reserves a 72px min-height
+          css:
+            selector: '.promo-banner'
+            property: min-height
+            value: 72px

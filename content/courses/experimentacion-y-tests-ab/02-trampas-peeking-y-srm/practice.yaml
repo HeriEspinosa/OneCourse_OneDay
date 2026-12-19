@@ -1,0 +1,132 @@
+type: QUIZ
+settings:
+  minTimeSec: 35
+content:
+  es:
+    title: Diagnóstico de peeking, SRM, novedad e interferencia
+    intro: Los valores numéricos cambian en cada intento. Evalúa la integridad estadística de experimentos A/B en producción.
+    itemsPerAttempt: 6
+    items:
+      - id: srm-chi-square
+        kind: numeric
+        prompt: 'Un experimento configurado **50/50** esperaba exactamente **{e}** usuarios en cada brazo, pero observas una desviación simétrica de **±{desv}** usuarios (`{e} + {desv}` en Control y `{e} − {desv}` en Variante B). Calcula el estadístico chi-cuadrado `χ² = (O₁ − E)²/E + (O₂ − E)²/E` (redondeado a 2 decimales).'
+        vars:
+          e: { min: 10000, max: 40000, step: 10000 }
+          desv: { min: 300, max: 600, step: 100 }
+        answer: round(2 * desv * desv / e, 2)
+        tolerance: 0.05
+        explanation: 'Con asignación 50/50 y desviación simétrica ±d, χ² = d²/E + (−d)²/E = 2·d²/E. Valores por encima de 10,83 (1 grado de libertad) corresponden a p < 0,001 e indican SRM grave.'
+      - id: multiple-testing-fwer
+        kind: numeric
+        prompt: 'Un equipo revisa **{m}** métricas independientes a nivel `α = 0,05` en un cambio sin ningún efecto real (`H0` cierta en todas). ¿Cuál es la probabilidad en porcentaje de obtener **al menos un falso positivo** (`1 − 0,95^m`)? (redondea a 1 decimal)'
+        vars:
+          m: { min: 5, max: 25, step: 5 }
+        answer: round((1 - pow(0.95, m)) * 100, 1)
+        tolerance: 0.2
+        unit: '%'
+        explanation: 'La tasa de error familiar (FWER) crece rápidamente con m: 1 − (1 − α)^m. Sin una OEC única ni corrección (Bonferroni o Benjamini-Hochberg), revisar muchas métricas fabrica ganadores falsos.'
+      - id: peeking-consequence
+        kind: single
+        prompt: 'Un equipo diseña un test de horizonte fijo de 14 días (`α = 0,05`), mira el panel todas las mañanas y lo detiene el día 4 en cuanto aparece `p = 0,041` para lanzar el cambio. ¿Cuál es la consecuencia directa de este *peeking*?'
+        options:
+          - { text: 'La tasa real de falsos positivos sube muy por encima del 5 % y el tamaño del efecto estimado queda inflado', correct: true }
+          - { text: 'La potencia estadística alcanza el 100 % porque el p-valor ya cruzó el umbral de 0,05' }
+          - { text: 'El test sigue teniendo exactamente un 5 % de error Tipo I porque el p-valor se recalculó cada día' }
+          - { text: 'Solo afecta a la validez si las variantes tenían tamaños desiguales (SRM)' }
+        explanation: 'El umbral fijo p < 0,05 solo controla el error Tipo I al 5 % en una única evaluación al final del horizonte. Para monitorear de forma continua hacen falta pruebas secuenciales (GST) o p-valores siempre válidos (mSPRT).'
+      - id: srm-action
+        kind: single
+        prompt: 'Un experimento 50/50 termina con 52 100 usuarios en Control y 47 900 en Tratamiento (`χ² = 176,4`, `p < 10⁻³⁹`) y muestra un +6 % en conversión. ¿Qué debes hacer primero?'
+        options:
+          - { text: 'Invalidar la lectura del +6 %, bloquear el lanzamiento y depurar el origen del SRM en asignación, redirecciones, caché o telemetría', correct: true }
+          - { text: 'Lanzar el cambio porque un +6 % con muestra tan grande supera con creces cualquier desequilibrio de tráfico' }
+          - { text: 'Usar un test de Welch para tamaños desiguales y aceptar el resultado si sigue siendo significativo' }
+          - { text: 'Descartar la idea definitivamente sin revisar la instrumentación porque el cambio falló' }
+        explanation: 'Un SRM severo señala pérdida selectiva de usuarios o asignación rota (por ejemplo, usuarios con error JS desapareciendo del tratamiento). El +6 % puede ser puro sesgo de supervivencia.'
+      - id: novelty-detection
+        kind: single
+        prompt: 'Un botón promocional rediseñado gana +12 % de clics los primeros 3 días. ¿Cuál es la forma más directa de comprobar si se trata de efecto novedad y no de una ganancia duradera?'
+        options:
+          - { text: 'Comparar el lift diario entre usuarios nuevos y usuarios recurrentes a lo largo de 2 a 4 semanas para verificar si decae en recurrentes', correct: true }
+          - { text: 'Aumentar el tráfico del experimento al 90 % en la variante durante 48 horas' }
+          - { text: 'Aplicar corrección de Bonferroni a los clics del día 1 al día 3' }
+          - { text: 'Cambiar la unidad de aleatorización de usuario a vista de página a mitad del test' }
+        explanation: 'Los usuarios nuevos no tienen hábito previo con la interfaz anterior, mientras que los recurrentes muestran el pico temporal de curiosidad que luego se atenúa.'
+      - id: network-interference-mitigation
+        kind: multiple
+        prompt: 'En un *marketplace* de entregas con repartidores compartidos, aleatorizar por usuario viola el supuesto SUTVA. ¿Qué afirmaciones son correctas?'
+        options:
+          - { text: 'Si el tratamiento genera más pedidos, puede acaparar repartidores y degradar los tiempos de entrega del grupo control', correct: true }
+          - { text: 'La aleatorización por clústeres geográficos (ciudades o zonas aisladas) reduce el derrame entre grupos', correct: true }
+          - { text: 'Un diseño switchback que alterna ventanas temporales en todo el mercado mitiga la interferencia de oferta', correct: true }
+          - { text: 'Duplicar el tamaño muestral manteniendo aleatorización por usuario elimina por completo el sesgo de interferencia' }
+        explanation: 'Más muestra por usuario no elimina la interferencia de red; solo hace más preciso el sesgo. Hay que aislar mercados mediante clústeres geográficos o alternancia temporal (switchback).'
+      - id: srm-downsampling-tf
+        kind: truefalse
+        prompt: 'Si un experimento 50/50 sufre un Sample Ratio Mismatch severo (`p < 0,0001`), basta con submuestrear al azar el grupo más grande hasta igualar ambos conteos para recuperar una estimación causal insesgada.'
+        answer: false
+        explanation: 'Submuestrear al azar iguala los totales pero NO corrige el sesgo sistemático que causó el SRM (por ejemplo, usuarios en dispositivos lentos perdiéndose solo en el tratamiento).'
+  en:
+    title: Diagnosing peeking, SRM, novelty and interference
+    intro: Numeric values change on every attempt. Audit statistical integrity across real-world A/B test pitfalls.
+    itemsPerAttempt: 6
+    items:
+      - id: srm-chi-square
+        kind: numeric
+        prompt: 'An experiment configured **50/50** expected exactly **{e}** users in each arm, but you observe a symmetric deviation of **±{desv}** users (`{e} + {desv}` in Control and `{e} − {desv}` in Variant B). Compute the chi-squared goodness-of-fit statistic `χ² = (O₁ − E)²/E + (O₂ − E)²/E` (rounded to 2 decimals).'
+        vars:
+          e: { min: 10000, max: 40000, step: 10000 }
+          desv: { min: 300, max: 600, step: 100 }
+        answer: round(2 * desv * desv / e, 2)
+        tolerance: 0.05
+        explanation: 'For a 50/50 split with symmetric offset ±d, χ² = d²/E + (−d)²/E = 2·d²/E. Values above 10.83 (1 degree of freedom) correspond to p < 0.001 and signal severe SRM.'
+      - id: multiple-testing-fwer
+        kind: numeric
+        prompt: 'A team evaluates **{m}** independent metrics at `α = 0.05` on a change with zero true effect (`H0` holds for all). What is the percentage probability of seeing **at least one false positive** (`1 − 0.95^m`)? (round to 1 decimal)'
+        vars:
+          m: { min: 5, max: 25, step: 5 }
+        answer: round((1 - pow(0.95, m)) * 100, 1)
+        tolerance: 0.2
+        unit: '%'
+        explanation: 'Family-wise error rate (FWER) climbs rapidly with m: 1 − (1 − α)^m. Without a single OEC or multiplicity correction (Bonferroni or Benjamini-Hochberg), scanning many metrics manufactures false winners.'
+      - id: peeking-consequence
+        kind: single
+        prompt: 'A team plans a 14-day fixed-horizon test (`α = 0.05`), checks the dashboard every morning and stops on day 4 as soon as `p = 0.041` to ship the feature. What is the direct statistical consequence of this peeking?'
+        options:
+          - { text: 'The actual false positive rate inflates far above 5% and the reported effect size is biased upward', correct: true }
+          - { text: 'Statistical power reaches 100% because the p-value already crossed the 0.05 cutoff' }
+          - { text: 'Type I error stays strictly at 5% because the p-value was recalculated fresh each day' }
+          - { text: 'Validity is affected only if the variants also exhibit a Sample Ratio Mismatch (SRM)' }
+        explanation: 'A fixed p < 0.05 cutoff controls Type I error at 5% only for a single planned check at horizon end. Continuous monitoring requires Group Sequential Testing (GST) or always-valid p-values (mSPRT).'
+      - id: srm-action
+        kind: single
+        prompt: 'A 50/50 experiment finishes with 52,100 users in Control and 47,900 in Treatment (`χ² = 176.4`, `p < 10⁻³⁹`) while reporting a +6% conversion lift. What must you do first?'
+        options:
+          - { text: 'Invalidate the +6% readout, halt rollout and debug the SRM root cause across assignment, redirects, caching or telemetry', correct: true }
+          - { text: 'Ship the variant because a +6% gain on such a large sample outweighs a minor traffic imbalance' }
+          - { text: 'Switch to Welch''s test for unequal sample sizes and accept the lift if it stays significant' }
+          - { text: 'Kill the product idea permanently without checking telemetry because the variant failed' }
+        explanation: 'Severe SRM indicates selective user loss or broken assignment (such as JS errors dropping treatment exposures). The +6% lift may be pure survivorship bias.'
+      - id: novelty-detection
+        kind: single
+        prompt: 'A redesigned promotional button wins +12% clicks during the first 3 days. What is the cleanest way to test whether this is a temporary novelty effect rather than a durable lift?'
+        options:
+          - { text: 'Compare daily lift between brand-new users and returning users across 2 to 4 weeks to check whether returning-user lift decays', correct: true }
+          - { text: 'Ramp traffic to 90% in the treatment variant for the next 48 hours' }
+          - { text: 'Apply a Bonferroni adjustment across day 1 to day 3 click metrics' }
+          - { text: 'Switch the randomization unit from user to page view mid-experiment' }
+        explanation: 'New users have no prior habit with the old interface, whereas returning users reveal curiosity spikes that fade over subsequent sessions.'
+      - id: network-interference-mitigation
+        kind: multiple
+        prompt: 'In a delivery marketplace with shared couriers, user-level randomization violates SUTVA. Which statements are correct?'
+        options:
+          - { text: 'If treatment increases order demand, it can pull scarce couriers away and degrade delivery times in the control group', correct: true }
+          - { text: 'Cluster randomization by geographic markets or isolated regions reduces cross-arm spillover', correct: true }
+          - { text: 'A switchback design alternating time windows across the entire market mitigates supply interference', correct: true }
+          - { text: 'Doubling user sample size under user-level randomization removes network interference bias completely' }
+        explanation: 'Adding more users does not remove spillover bias—it only makes the biased estimate tighter. Isolating markets via geo clusters or time switchbacks addresses interference.'
+      - id: srm-downsampling-tf
+        kind: truefalse
+        prompt: 'If a 50/50 experiment exhibits a severe Sample Ratio Mismatch (`p < 0.0001`), randomly downsampling the larger arm until counts match restores an unbiased causal estimate.'
+        answer: false
+        explanation: 'Random downsampling equalizes arm counts without fixing the systematic selection mechanism that created the SRM (such as slower-device users silently dropping out of Treatment).'

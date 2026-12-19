@@ -1,0 +1,188 @@
+type: SIMULATION
+content:
+  es:
+    title: Auditoría de un test A/B ganador bajo presión comercial
+    intro: 'El equipo de Growth probó durante 14 días (50/50) un nuevo botón de mejora de plan «Upgrade en 1 clic». En la reunión de lanzamiento del viernes, la VP comercial exige activar la variante al 100 % hoy porque «ganó +4,0 % en clics (p = 0,012)». Al abrir la ficha técnica ves tres alertas: asignación 51 400 frente a 48 600 (SRM severo), OEC plana y +18 % en cancelaciones a 7 días.'
+    competencies:
+      - { id: integridad_experimental, label: Integridad experimental (SRM y diseño) }
+      - { id: rigor_metricas, label: Rigor en OEC y métricas barrera }
+      - { id: gestion_stakeholders, label: Criterio de decisión y manejo de presión }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'La VP proyecta su lámina con «+4,0 % en clics, p = 0,012» y pregunta si puede enviar la orden de lanzamiento al 100 % antes de las 17:00 para cerrar la meta del trimestre. ¿Cuál es tu primer paso?'
+        choices:
+          - text: 'Frenar el lanzamiento y aplicar la compuerta 1 de auditoría: comprobar primero el desequilibrio de asignación (51 400 frente a 48 600), la OEC pre-registrada y la métrica barrera de cancelaciones.'
+            next: diagnostico_srm
+            effects: { integridad_experimental: 2, rigor_metricas: 1 }
+            feedback: 'Excelente arranque. Antes de debatir un titular de clics, siempre verificas integridad de asignación, OEC y métricas barrera.'
+          - text: 'Omitir el recuento de tráfico por ahora e impugnar solo la métrica de clics señalando que la OEC está plana y las cancelaciones subieron.'
+            next: solo_metricas
+            effects: { integridad_experimental: -1, rigor_metricas: 1 }
+            feedback: 'Mirar OEC y barreras ayuda, pero pasar por alto el desequilibrio de asignación deja sin diagnosticar si toda la lectura está corrupta.'
+          - text: 'Aprobar el lanzamiento al 100 % hoy para apoyar el objetivo comercial y prometer revisar las cancelaciones la semana próxima.'
+            next: final_desastre
+            effects: { integridad_experimental: -3, rigor_metricas: -3, gestion_stakeholders: -3 }
+            feedback: 'Lanzar con SRM severo, OEC neutra y una métrica barrera de cancelaciones rota expone al negocio a pérdidas directas.'
+      solo_metricas:
+        text: 'Muestras que la OEC (ingreso neto por usuario elegible a 30 días) está plana (−0,2 %, IC 95 % [−1,4 %, +1,0 %]) y las cancelaciones a 7 días subieron +18 % (p = 0,004). El líder de Growth contraataca: «Entonces lancemos solo en iOS, donde los clics subieron +9 %». Mientras tanto sigues sin explicar por qué Tratamiento tiene 2 800 usuarios menos que Control. ¿Qué haces?'
+        choices:
+          - text: 'Rechazar elegir un segmento a posteriori (comparaciones múltiples) y auditar de inmediato el SRM (51 400 vs. 48 600; χ² = 78,4, p < 10⁻¹⁸) para encontrar dónde se perdieron los 2 800 usuarios.'
+            next: causa_raiz_srm
+            effects: { integridad_experimental: 2, rigor_metricas: 1 }
+            feedback: 'Gran rectificación. Evitas el sesgo de selección por segmento y atacas el problema de raíz en la integridad de datos.'
+          - text: 'Aceptar el lanzamiento parcial en iOS porque +9 % en clics dentro de ese segmento parece suficiente para justificar el despliegue.'
+            next: final_decision_erronea
+            effects: { integridad_experimental: -2, rigor_metricas: -2, gestion_stakeholders: -1 }
+            feedback: 'Rescatar un segmento tras un fallo global mezcla comparaciones múltiples con datos invalidados por SRM.'
+      diagnostico_srm:
+        text: 'Confirmas los tres hechos: SRM severo (51 400 Control vs. 48 600 Tratamiento; χ² = 78,4, p < 10⁻¹⁸), OEC plana (−0,2 %, IC 95 % [−1,4 %, +1,0 %]) y barrera de cancelaciones a 7 días en +18 % (p = 0,004). El ingeniero de datos sugiere: «Submuestreemos al azar 2 800 usuarios del Control para empatar 48 600 a 48 600 y recalculemos el p-valor». ¿Cómo respondes?'
+        choices:
+          - text: 'Rechazar el submuestreo aleatorio (iguala conteos pero no elimina el sesgo de selección) y desglosar la asignación por plataforma, navegador y logs de error para hallar la causa raíz del SRM.'
+            next: causa_raiz_srm
+            effects: { integridad_experimental: 3 }
+            feedback: 'Criterio técnico impecable. Solo hallando por qué desaparecieron 2 800 usuarios sabrás qué sesgó el experimento.'
+          - text: 'Aceptar el submuestreo aleatorio del Control para empatar los brazos y usar ese nuevo cálculo en la decisión.'
+            next: trampa_submuestreo
+            effects: { integridad_experimental: -2, rigor_metricas: -1 }
+            feedback: 'Cuidado: recortar el Control al azar maquilla el recuento sin corregir la pérdida selectiva de usuarios en el Tratamiento.'
+      trampa_submuestreo:
+        text: 'Tras submuestrear al azar el Control a 48 600 usuarios, los clics siguen en +3,9 %, la OEC sigue plana y las cancelaciones siguen en +18 %. La VP insiste: «Ya tienen exactamente el mismo tamaño, ¿por qué no lanzamos?». ¿Cómo reaccionas?'
+        choices:
+          - text: 'Reconocer que el submuestreo no arregló el sesgo de origen, inspeccionar la telemetría por dispositivo para encontrar el bug del SRM y sostener el bloqueo por la barrera de cancelaciones.'
+            next: causa_raiz_srm
+            effects: { integridad_experimental: 1, rigor_metricas: 1 }
+            feedback: 'Rectificación necesaria. Nunca dejes que un balanceo cosmético oculte un fallo estructural.'
+          - text: 'Ceder y aprobar el lanzamiento porque los brazos ya están equilibrados y los clics siguen en positivo.'
+            next: final_desastre
+            effects: { integridad_experimental: -3, rigor_metricas: -2, gestion_stakeholders: -2 }
+            feedback: 'Lanzar sobre un SRM sin diagnosticar y con +18 % en cancelaciones destruye ingresos reales.'
+      causa_raiz_srm:
+        text: 'Al cruzar la asignación por dispositivo aparecen dos hallazgos claros: (1) en Android WebView antiguo, el nuevo modal falló con un error JS antes de emitir el evento `exposure`, dejando fuera a 2 800 usuarios de gama baja del Tratamiento (sesgo de supervivencia que infló artificialmente el +4 % de clics); (2) en escritorio, el texto agresivo de «1 clic» provocó mejoras accidentales que dispararon +18 % las cancelaciones a 7 días. Llega el turno de tu recomendación ante la VP y el comité. ¿Qué planteas?'
+        choices:
+          - text: 'Bloquear el lanzamiento con un mensaje de negocio claro: explicar que el +4 % de clics es un artefacto de los 2 800 usuarios caídos en Android y cuantificar el impacto en ARR del +18 % de cancelaciones; proponer corregir el crash JS, aclarar la confirmación de precio, validar asignación limpia (A/A) y relanzar el test evaluando la OEC.'
+            next: final_ideal
+            effects: { integridad_experimental: 2, rigor_metricas: 2, gestion_stakeholders: 3 }
+          - text: 'Bloquear el lanzamiento limitándote a citar que «χ² = 78,4 viola el supuesto de aleatorización y p = 0,004 en barrera lo prohíbe», sin traducir el riesgo a ingresos ni proponer plan ni fecha de re-test.'
+            next: final_parcial
+            effects: { integridad_experimental: 1, rigor_metricas: 1, gestion_stakeholders: -1 }
+          - text: 'Negociar un punto medio: lanzar la variante ya mismo al 50 % solo en escritorio para sumar clics este trimestre mientras ingeniería repara Android el próximo sprint.'
+            next: final_decision_erronea
+            effects: { integridad_experimental: -1, rigor_metricas: -2, gestion_stakeholders: -1 }
+      final_ideal:
+        text: Fin de la auditoría.
+        ending:
+          title: Auditoría impecable y decisión defendida con rigor
+          text: Identificaste el SRM sin caer en el submuestreo cosmético, desenmascaraste tanto el sesgo de supervivencia en Android como la fricción que disparó cancelaciones en escritorio, y lograste alinear al comité traduciendo el riesgo a negocio con un plan de remediación concreto.
+          score: 1
+      final_parcial:
+        text: Fin de la auditoría.
+        ending:
+          title: Diagnóstico técnico sólido con comunicación incompleta
+          text: Evitaste un mal lanzamiento con pruebas claras de SRM y barrera rota, pero apoyarte solo en jerga estadística sin cuantificar impacto comercial ni ofrecer un camino de re-test deja abierta la fricción con dirección.
+          score: 0.6
+      final_decision_erronea:
+        text: Fin de la auditoría.
+        ending:
+          title: Concesión dañina bajo presión comercial
+          text: Aprobar un despliegue parcial en escritorio o en un segmento elegido a posteriori ignora el aumento de +18 % en cancelaciones y convierte datos sesgados en erosión real de clientes.
+          score: 0.35
+      final_desastre:
+        text: Fin de la auditoría.
+        ending:
+          title: Lanzamiento destructivo basado en un espejismo de clics
+          text: Activaste una variante con SRM severo, OEC plana y +18 % de cancelaciones. En experimentación, un +4 % ilusorio en una métrica secundaria jamás compensa datos corruptos ni una métrica barrera vulnerada.
+          score: 0.15
+  en:
+    title: Auditing a "winning" A/B test under commercial pressure
+    intro: 'Growth ran a 14-day 50/50 test on a redesigned "1-Click Upgrade" flow. At Friday''s launch review, the VP demands shipping to 100% today because "clicks won +4.0% (p = 0.012)." Opening the full scorecard reveals three red flags: a 51,400 vs. 48,600 traffic split (severe SRM), a flat OEC and +18% 7-day cancellations.'
+    competencies:
+      - { id: integridad_experimental, label: Experimental integrity (SRM & design) }
+      - { id: rigor_metricas, label: OEC and guardrail rigor }
+      - { id: gestion_stakeholders, label: Decision rigor & stakeholder management }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'The VP puts up a slide reading "+4.0% clicks, p = 0.012" and asks for sign-off to ship to 100% by 5:00 PM to hit the quarterly goal. What is your first move?'
+        choices:
+          - text: 'Pause rollout and run Audit Gate 1 first: inspect the traffic split (51,400 vs. 48,600), the pre-registered OEC and the cancellation guardrail before discussing launch.'
+            next: diagnostico_srm
+            effects: { integridad_experimental: 2, rigor_metricas: 1 }
+            feedback: 'Strong start. Always verify assignment integrity, primary OEC and guardrails before debating a click headline.'
+          - text: 'Skip the traffic counts for now and push back strictly on metrics by pointing out the flat OEC and higher cancellations.'
+            next: solo_metricas
+            effects: { integridad_experimental: -1, rigor_metricas: 1 }
+            feedback: 'Checking OEC and guardrails helps, yet ignoring the traffic split leaves a potentially corrupted readout undiagnosed.'
+          - text: 'Approve 100% rollout today to support the quarterly target and promise to watch cancellations next week.'
+            next: final_desastre
+            effects: { integridad_experimental: -3, rigor_metricas: -3, gestion_stakeholders: -3 }
+            feedback: 'Shipping despite severe SRM, a flat OEC and a breached cancellation guardrail exposes the business to direct revenue harm.'
+      solo_metricas:
+        text: 'You show that the OEC (30-day net revenue per eligible user) is flat (−0.2%, 95% CI [−1.4%, +1.0%]) while 7-day cancellations rose +18% (p = 0.004). The Growth Lead counters: "Then let''s ship only on iOS, where clicks are +9%." Meanwhile, you still have not investigated why Treatment has 2,800 fewer users than Control. What do you do?'
+        choices:
+          - text: 'Reject post-hoc segment cherry-picking (multiple comparisons) and audit the SRM immediately (51,400 vs. 48,600; χ² = 78.4, p < 10⁻¹⁸) to trace the 2,800 missing users.'
+            next: causa_raiz_srm
+            effects: { integridad_experimental: 2, rigor_metricas: 1 }
+            feedback: 'Sharp recovery. You block slice-mining bias and attack the root integrity defect.'
+          - text: 'Approve an iOS-only launch because a +9% click gain inside that slice looks strong enough to ship.'
+            next: final_decision_erronea
+            effects: { integridad_experimental: -2, rigor_metricas: -2, gestion_stakeholders: -1 }
+            feedback: 'Salvaging one slice after a global failure compounds multiple-testing noise with SRM-corrupted data.'
+      diagnostico_srm:
+        text: 'You verify all three facts: severe SRM (51,400 Control vs. 48,600 Treatment; χ² = 78.4, p < 10⁻¹⁸), flat OEC (−0.2%, 95% CI [−1.4%, +1.0%]) and +18% 7-day cancellations (p = 0.004). A data engineer suggests: "Let''s randomly downsample 2,800 Control users to balance 48,600 vs. 48,600 and re-run the p-value." How do you respond?'
+        choices:
+          - text: 'Reject random downsampling (it equalizes counts without removing selection bias) and slice assignment by platform, browser and error logs to find the SRM root cause.'
+            next: causa_raiz_srm
+            effects: { integridad_experimental: 3 }
+            feedback: 'Textbook technical judgment. Only tracing why 2,800 users vanished reveals how the readout was skewed.'
+          - text: 'Accept randomly downsampling Control to match arm sizes and base your launch call on the rebalanced readout.'
+            next: trampa_submuestreo
+            effects: { integridad_experimental: -2, rigor_metricas: -1 }
+            feedback: 'Watch out: trimming Control at random hides the count mismatch without fixing selective user loss in Treatment.'
+      trampa_submuestreo:
+        text: 'After randomly downsampling Control to 48,600 users, clicks still show +3.9%, OEC remains flat and cancellations stay at +18%. The VP asks: "Now that group sizes match, why not ship?" How do you react?'
+        choices:
+          - text: 'Acknowledge that downsampling did not fix assignment bias, inspect device-level telemetry to uncover the SRM bug and keep the launch blocked on the cancellation guardrail.'
+            next: causa_raiz_srm
+            effects: { integridad_experimental: 1, rigor_metricas: 1 }
+            feedback: 'Crucial correction. Never let cosmetic balancing mask a structural logging defect.'
+          - text: 'Agree to ship now that both groups have equal counts and clicks remain positive.'
+            next: final_desastre
+            effects: { integridad_experimental: -3, rigor_metricas: -2, gestion_stakeholders: -2 }
+            feedback: 'Shipping on an unresolved SRM and +18% cancellations destroys real customer value.'
+      causa_raiz_srm:
+        text: 'Slicing assignment by device reveals two defects at once: (1) on older Android WebViews, the new modal threw a JS crash before firing the `exposure` event, dropping 2,800 lower-end users from Treatment (survivorship bias that artificially inflated the +4% click rate); (2) on desktop, aggressive "1-click" wording caused accidental upgrades driving the +18% 7-day cancellation spike. It is your turn to brief the VP and committee. What do you present?'
+        choices:
+          - text: 'Block launch clearly in business terms: explain that the +4% click lift is skewed by 2,800 dropped Android users and quantify the projected ARR hit from +18% cancellations; propose patching the JS crash, clarifying pricing confirmation copy, verifying a clean A/A split and re-running a properly powered test on the OEC.'
+            next: final_ideal
+            effects: { integridad_experimental: 2, rigor_metricas: 2, gestion_stakeholders: 3 }
+          - text: 'Block launch citing only technical jargon ("χ² = 78.4 violates randomization and guardrail p = 0.004 forbids shipping") without quantifying revenue impact or proposing a fix-and-retest plan.'
+            next: final_parcial
+            effects: { integridad_experimental: 1, rigor_metricas: 1, gestion_stakeholders: -1 }
+          - text: 'Offer a compromise: ship the variant immediately at 50% on desktop to capture clicks this quarter while engineering fixes Android next sprint.'
+            next: final_decision_erronea
+            effects: { integridad_experimental: -1, rigor_metricas: -2, gestion_stakeholders: -1 }
+      final_ideal:
+        text: End of the audit.
+        ending:
+          title: Textbook audit and disciplined executive call
+          text: You diagnosed the SRM without falling for cosmetic downsampling, exposed both the Android survivorship bias and the desktop copy driving cancellations, and aligned leadership by framing risk in business terms with a clear remediation plan.
+          score: 1
+      final_parcial:
+        text: End of the audit.
+        ending:
+          title: Sound technical audit with weak executive framing
+          text: You stopped a bad rollout with solid SRM and guardrail evidence, yet relying strictly on statistical jargon without quantifying revenue impact or setting a re-test path leaves avoidable friction with leadership.
+          score: 0.6
+      final_decision_erronea:
+        text: End of the audit.
+        ending:
+          title: Harmful compromise under commercial pressure
+          text: Approving a partial desktop rollout or post-hoc winning slice ignores the +18% cancellation spike and turns biased numbers into real customer churn.
+          score: 0.35
+      final_desastre:
+        text: End of the audit.
+        ending:
+          title: Damaging launch driven by a click mirage
+          text: You shipped a variant with severe SRM, a flat OEC and +18% cancellations. In controlled experimentation, an illusory +4% click bump never justifies shipping corrupted data over a breached guardrail.
+          score: 0.15

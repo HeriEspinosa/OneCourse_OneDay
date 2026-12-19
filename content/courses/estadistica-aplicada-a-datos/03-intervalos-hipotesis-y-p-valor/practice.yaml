@@ -1,0 +1,136 @@
+type: QUIZ
+settings:
+  minTimeSec: 40
+content:
+  es:
+    title: Inferencia, p-valores y decisiones prácticas
+    intro: Combina cálculos de intervalos y comparaciones múltiples con la interpretación rigurosa de pruebas de hipótesis.
+    itemsPerAttempt: 6
+    items:
+      - id: ci-upper
+        kind: numeric
+        prompt: 'Una muestra de **n = {n}** pedidos tiene un importe medio de **{media} USD** y una desviación estándar **s = {sd} USD**. Usando `z = 1,96`, ¿cuál es el **límite superior** del intervalo de confianza del 95 % (`media + 1,96 × s / √n`, redondeado a 2 decimales)?'
+        vars:
+          media: { min: 100, max: 200, step: 10 }
+          sd: { min: 10, max: 40, step: 10 }
+          n: { min: 100, max: 400, step: 100 }
+        answer: round(media + 1.96 * sd / sqrt(n), 2)
+        tolerance: 0.05
+        unit: USD
+        explanation: 'El error estándar es SE = s / √n. El límite superior al 95 % suma 1,96 × SE a la media muestral.'
+      - id: fwer-multiple
+        kind: numeric
+        prompt: 'Un analista ejecuta **{k}** pruebas de hipótesis independientes sobre métricas sin ningún efecto real, todas con `α = 0,05`. ¿Cuál es la probabilidad (en %, redondeada a 1 decimal) de obtener **al menos un** falso positivo (`(1 − 0,95^k) × 100`)?'
+        vars:
+          k: { min: 5, max: 20, step: 5 }
+        answer: round((1 - 0.95 ^ k) * 100, 1)
+        tolerance: 0.2
+        unit: '%'
+        explanation: 'Cada prueba tiene un 95 % de probabilidad de no fallar; la probabilidad de cero falsos positivos en k pruebas independientes es 0,95^k, así que el complemento es 1 − 0,95^k.'
+      - id: p-value-meaning
+        kind: single
+        prompt: 'Un experimento de precio devuelve `p = 0,02`. ¿Cuál es la única interpretación estadísticamente correcta?'
+        options:
+          - { text: 'Asumiendo que el nuevo precio no tiene efecto real (H0), existe un 2 % de probabilidad de observar una diferencia al menos tan extrema como la medida', correct: true }
+          - { text: 'Existe solo un 2 % de probabilidad de que la hipótesis nula (sin efecto) sea cierta' }
+          - { text: 'Hay un 98 % de probabilidad de que el nuevo precio aumente los ingresos si se lanza a todos los clientes' }
+          - { text: 'El nuevo precio incrementa la conversión en un 2 % con margen de error nulo' }
+        explanation: 'El p-valor siempre está condicionado a que H0 sea verdadera: P(datos tan extremos o más | H0). Nunca es P(H0 | datos) ni el tamaño del efecto.'
+      - id: ci-interpretation
+        kind: truefalse
+        prompt: 'Un intervalo de confianza del 95 % significa que, si repitiéramos el muestreo muchas veces con el mismo método, alrededor del 95 % de los intervalos construidos contendrían el parámetro real de la población.'
+        answer: true
+        explanation: 'El 95 % describe la cobertura a largo plazo del procedimiento de estimación, no una probabilidad asignada a un parámetro fijo.'
+      - id: type-errors
+        kind: single
+        prompt: 'Un rediseño realmente aumentaría los ingresos en un 6 %, pero el test se corre con muy pocos usuarios, devuelve `p = 0,16` y el equipo decide descartarlo. ¿Qué error estadístico ocurrió?'
+        options:
+          - { text: 'Error Tipo II (falso negativo, asociado a β y falta de potencia estadística)', correct: true }
+          - { text: 'Error Tipo I (falso positivo, controlado por α)' }
+          - { text: 'Error de comparaciones múltiples por exceso de tráfico' }
+          - { text: 'Paradoja de Simpson al agregar segmentos' }
+        explanation: 'Existía un efecto real (H1 cierta), pero la prueba no logró rechazar H0 por baja potencia (muestra insuficiente): eso define el error Tipo II.'
+      - id: power-levers
+        kind: multiple
+        prompt: '¿Qué acciones AUMENTAN la potencia estadística (`1 − β`) para detectar un efecto real?'
+        options:
+          - { text: 'Incrementar el tamaño muestral n del experimento', correct: true }
+          - { text: 'Reducir la varianza de la métrica (por ejemplo, estratificando o acotando valores extremos)', correct: true }
+          - { text: 'Fijar un efecto mínimo detectable (MDE) mayor cuando el impacto real es más grande', correct: true }
+          - { text: 'Hacer el umbral α más estricto pasando de 0,05 a 0,001 sin cambiar n' }
+        explanation: 'Más muestra, menor ruido y efectos más grandes elevan la potencia; endurecer α sin aumentar n reduce falsos positivos a costa de bajar la potencia.'
+      - id: stat-vs-practical
+        kind: single
+        prompt: 'Un cambio de interfaz probado en 3 millones de usuarios logra `+0,04 %` de conversión (IC 95 %: `[+0,02 %, +0,06 %]`, `p = 0,0002`), lo que aporta 400 USD/mes frente a un coste de mantenimiento de 4 000 USD/mes. ¿Qué decisión es correcta?'
+        options:
+          - { text: 'No desplegarlo: es estadísticamente significativo por el enorme n, pero negativamente rentable en la práctica', correct: true }
+          - { text: 'Desplegarlo de inmediato porque p < 0,001 demuestra un impacto alto' }
+          - { text: 'Alargar la prueba dos meses más para que el efecto crezca' }
+          - { text: 'Descartar los datos porque un intervalo tan estrecho indica sobreajuste' }
+        explanation: 'La significancia estadística solo indica que el efecto probablemente no es cero; la decisión de negocio exige comparar el intervalo plausible del beneficio frente al coste.'
+  en:
+    title: Inference, p-values and practical decisions
+    intro: Combine confidence interval and multiple-testing calculations with rigorous hypothesis-test interpretation.
+    itemsPerAttempt: 6
+    items:
+      - id: ci-upper
+        kind: numeric
+        prompt: 'A sample of **n = {n}** orders has a mean value of **${mean}** and standard deviation **s = ${sd}**. Using `z = 1.96`, what is the **upper bound** of the 95% confidence interval (`mean + 1.96 × s / √n`, rounded to 2 decimals)?'
+        vars:
+          mean: { min: 100, max: 200, step: 10 }
+          sd: { min: 10, max: 40, step: 10 }
+          n: { min: 100, max: 400, step: 100 }
+        answer: round(mean + 1.96 * sd / sqrt(n), 2)
+        tolerance: 0.05
+        unit: USD
+        explanation: 'Standard error is SE = s / √n. The 95% upper bound adds 1.96 × SE to the sample mean.'
+      - id: fwer-multiple
+        kind: numeric
+        prompt: 'An analyst runs **{k}** independent hypothesis tests on metrics with no real effect, each at `α = 0.05`. What is the probability (in %, rounded to 1 decimal) of observing **at least one** false positive (`(1 − 0.95^k) × 100`)?'
+        vars:
+          k: { min: 5, max: 20, step: 5 }
+        answer: round((1 - 0.95 ^ k) * 100, 1)
+        tolerance: 0.2
+        unit: '%'
+        explanation: 'Each test has a 95% chance of avoiding a false positive; across k independent tests, zero false positives happen with probability 0.95^k, leaving 1 − 0.95^k for at least one.'
+      - id: p-value-meaning
+        kind: single
+        prompt: 'A pricing experiment reports `p = 0.02`. Which statement is the only statistically valid interpretation?'
+        options:
+          - { text: 'Assuming the new price has no true effect (H0), there is a 2% chance of observing a difference at least as extreme as measured', correct: true }
+          - { text: 'There is only a 2% probability that the null hypothesis (no effect) is true' }
+          - { text: 'There is a 98% chance that rolling out the price will grow revenue' }
+          - { text: 'The new price increases conversion by 2% with zero error margin' }
+        explanation: 'A p-value is always conditioned on H0 being true: P(data at least this extreme | H0). It is never P(H0 | data) nor the effect magnitude.'
+      - id: ci-interpretation
+        kind: truefalse
+        prompt: 'A 95% confidence interval means that if we repeated sampling many times with the same procedure, roughly 95% of the resulting intervals would contain the true population parameter.'
+        answer: true
+        explanation: 'The 95% confidence level describes the long-run coverage rate of the estimation procedure, not a probability attached to a fixed true parameter.'
+      - id: type-errors
+        kind: single
+        prompt: 'A redesign would genuinely lift revenue by 6%, but the test runs on too few users, returns `p = 0.16`, and the team discards it. Which statistical error occurred?'
+        options:
+          - { text: 'Type II error (false negative, tied to β and low statistical power)', correct: true }
+          - { text: 'Type I error (false positive, controlled by α)' }
+          - { text: 'Multiple-comparisons inflation caused by excessive traffic' }
+          - { text: 'Simpson''s paradox from pooling segments' }
+        explanation: 'A true effect existed (H1 was true), yet the underpowered test failed to reject H0: that is a Type II error.'
+      - id: power-levers
+        kind: multiple
+        prompt: 'Which actions INCREASE statistical power (`1 − β`) to detect a real effect?'
+        options:
+          - { text: 'Increasing the experiment''s sample size n', correct: true }
+          - { text: 'Reducing metric variance (for instance through stratification or outlier capping)', correct: true }
+          - { text: 'Targeting a larger minimum detectable effect (MDE) when the real lift is larger', correct: true }
+          - { text: 'Tightening α from 0.05 to 0.001 while keeping n unchanged' }
+        explanation: 'Larger samples, lower variance and bigger effects raise power; lowering α at fixed n cuts false positives at the cost of lower power.'
+      - id: stat-vs-practical
+        kind: single
+        prompt: 'A UI change tested on 3 million users yields a `+0.04%` conversion lift (95% CI: `[+0.02%, +0.06%]`, `p = 0.0002`), worth $400/month against $4,000/month in upkeep. What is the right call?'
+        options:
+          - { text: 'Do not ship: it is statistically significant due to huge n, yet practically unprofitable', correct: true }
+          - { text: 'Ship immediately because p < 0.001 proves high business impact' }
+          - { text: 'Run the test for two more months so the effect grows' }
+          - { text: 'Reject the data because a narrow confidence interval implies overfitting' }
+        explanation: 'Statistical significance only suggests the effect differs from zero; business decisions weigh the plausible benefit interval against cost.'

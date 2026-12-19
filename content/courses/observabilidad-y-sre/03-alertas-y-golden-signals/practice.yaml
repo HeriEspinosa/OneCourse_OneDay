@@ -1,0 +1,233 @@
+type: CODE
+shared:
+  language: javascript
+  entry: evaluateServiceAlerts
+  visibleTests:
+    - name: Quema rápida (page) con normalización de ruta y latencia alta
+      args:
+        - route: '/v2/orders/48291/items/550e8400-e29b-41d4-a716-446655440000?debug=1'
+          windows:
+            fast: { long: 0.015, short: 0.02 }
+            medium: { long: 0.004, short: 0.008 }
+            slow: { long: 0.0005, short: 0.002 }
+          signals: { latencyP99Ms: 420, latencyLimitMs: 300, trafficRps: 120, saturationPct: 62 }
+        - 0.001
+      expected:
+        route: '/v2/orders/:id/items/:id'
+        severity: page
+        triggers: [fast_burn, high_latency]
+        peakBurnRate: 20
+    - name: Reset rápido multi-ventana (ventana corta recuperada)
+      args:
+        - route: '/payments/9901/'
+          windows:
+            fast: { long: 0.02, short: 0.0004 }
+            medium: { long: 0.008, short: 0.0004 }
+            slow: { long: 0.002, short: 0.0004 }
+          signals: { latencyP99Ms: 180, latencyLimitMs: 300, trafficRps: 90, saturationPct: 50 }
+        - 0.001
+      expected:
+        route: '/payments/:id'
+        severity: ok
+        triggers: []
+        peakBurnRate: 20
+    - name: Quema lenta y saturación (ticket)
+      args:
+        - route: '/v1/users/1042/profile'
+          windows:
+            fast: { long: 0.007, short: 0.007 }
+            medium: { long: 0.007, short: 0.007 }
+            slow: { long: 0.007, short: 0.007 }
+          signals: { latencyP99Ms: 210, latencyLimitMs: 250, trafficRps: 45, saturationPct: 88 }
+        - 0.005
+      expected:
+        route: '/v1/users/:id/profile'
+        severity: ticket
+        triggers: [slow_burn, high_saturation]
+        peakBurnRate: 1.4
+    - name: Sin tráfico suprime ruido de errores pero conserva saturación
+      args:
+        - route: '/'
+          windows:
+            fast: { long: 0.16, short: 0.16 }
+            medium: { long: 0.08, short: 0.08 }
+            slow: { long: 0.032, short: 0.032 }
+          signals: { latencyP99Ms: 900, latencyLimitMs: 200, trafficRps: 0, saturationPct: 91 }
+        - 0.001
+      expected:
+        route: '/'
+        severity: ticket
+        triggers: [high_saturation]
+        peakBurnRate: 0
+  hidden:
+    count: 16
+    args:
+      - type: object
+        fields:
+          route:
+            type: pick
+            values:
+              - '/v2/orders/12345?sort=asc'
+              - '/api/v1/invoices/550e8400-e29b-41d4-a716-446655440000/pdf/'
+              - '/v3/accounts/77/transfers/99881?retry=true'
+              - '/healthz'
+              - '/'
+              - '/checkout/A1B2C3D4-E5F6-7890-ABCD-EF1234567890/confirm'
+          windows:
+            type: object
+            fields:
+              fast:
+                type: object
+                fields:
+                  long: { type: pick, values: [0, 0.0004, 0.002, 0.007, 0.015, 0.032, 0.08, 0.16] }
+                  short: { type: pick, values: [0, 0.0004, 0.002, 0.007, 0.015, 0.032, 0.08, 0.16] }
+              medium:
+                type: object
+                fields:
+                  long: { type: pick, values: [0, 0.0004, 0.002, 0.007, 0.015, 0.032, 0.08] }
+                  short: { type: pick, values: [0, 0.0004, 0.002, 0.007, 0.015, 0.032, 0.08] }
+              slow:
+                type: object
+                fields:
+                  long: { type: pick, values: [0, 0.0004, 0.002, 0.007, 0.015] }
+                  short: { type: pick, values: [0, 0.0004, 0.002, 0.007, 0.015] }
+          signals:
+            type: object
+            fields:
+              latencyP99Ms: { type: pick, values: [80, 190, 250, 310, 620] }
+              latencyLimitMs: { type: pick, values: [200, 250, 300] }
+              trafficRps: { type: pick, values: [0, 5, 45, 250, 1200] }
+              saturationPct: { type: pick, values: [25, 60, 84, 85, 94] }
+      - type: pick
+        values: [0.001, 0.005, 0.01]
+    edgeCases:
+      - args:
+          - route: '/?utm=test'
+            windows:
+              fast: { long: 0, short: 0 }
+              medium: { long: 0.032, short: 0.032 }
+              slow: { long: 0, short: 0 }
+            signals: { latencyP99Ms: 250, latencyLimitMs: 250, trafficRps: 10, saturationPct: 84 }
+          - 0.005
+      - args:
+          - route: '/v2/customers/00042/sessions/123e4567-e89b-12d3-a456-426614174000/'
+            windows:
+              fast: { long: 0.16, short: 0.16 }
+              medium: { long: 0.08, short: 0.08 }
+              slow: { long: 0.015, short: 0.015 }
+            signals: { latencyP99Ms: 500, latencyLimitMs: 300, trafficRps: 300, saturationPct: 95 }
+          - 0.01
+      - args:
+          - route: '/status'
+            windows:
+              fast: { long: 0, short: 0 }
+              medium: { long: 0, short: 0 }
+              slow: { long: 0, short: 0 }
+            signals: { latencyP99Ms: 120, latencyLimitMs: 200, trafficRps: 0, saturationPct: 30 }
+          - 0.001
+    reference: |
+      function evaluateServiceAlerts(snapshot, errorBudget) {
+        const rawPath = String(snapshot.route || '').split('?')[0];
+        const segments = rawPath.split('/').filter(Boolean);
+        const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const numRe = /^\d+$/;
+        const normalized = segments.map((seg) => (numRe.test(seg) || uuidRe.test(seg) ? ':id' : seg));
+        const route = normalized.length ? '/' + normalized.join('/') : '/';
+
+        const { windows, signals } = snapshot;
+        const hasTraffic = signals.trafficRps > 0;
+        const burn = (rate) => (errorBudget > 0 ? rate / errorBudget : 0);
+
+        const triggers = [];
+        let peakBurnRate = 0;
+
+        if (hasTraffic) {
+          const fLong = burn(windows.fast.long);
+          const fShort = burn(windows.fast.short);
+          const mLong = burn(windows.medium.long);
+          const mShort = burn(windows.medium.short);
+          const sLong = burn(windows.slow.long);
+          const sShort = burn(windows.slow.short);
+
+          peakBurnRate = Math.round(Math.max(fLong, fShort, mLong, mShort, sLong, sShort) * 100) / 100;
+
+          if (fLong >= 14.4 && fShort >= 14.4) triggers.push('fast_burn');
+          if (mLong >= 6 && mShort >= 6) triggers.push('medium_burn');
+          if (sLong >= 1 && sShort >= 1) triggers.push('slow_burn');
+          if (signals.latencyP99Ms > signals.latencyLimitMs) triggers.push('high_latency');
+        }
+
+        if (signals.saturationPct >= 85) {
+          triggers.push('high_saturation');
+        }
+
+        let severity = 'ok';
+        if (triggers.includes('fast_burn') || triggers.includes('medium_burn')) {
+          severity = 'page';
+        } else if (triggers.length > 0) {
+          severity = 'ticket';
+        }
+
+        return { route, severity, triggers, peakBurnRate };
+      }
+content:
+  es:
+    title: Evaluador de alertas multi-ventana y cardinalidad
+    instructions: |
+      Implementa `evaluateServiceAlerts(snapshot, errorBudget)` para evaluar un endpoint usando las Cuatro Señales Doradas y el patrón multi-ventana de *burn rate*.
+
+      `snapshot` contiene:
+      - `route`: ruta HTTP cruda (puede incluir *query string*, barras finales, IDs numéricos y UUIDs).
+      - `windows`: tasas de error (fracción `0..1`) para `fast`, `medium` y `slow`, cada una con `{ long, short }`.
+      - `signals`: `{ latencyP99Ms, latencyLimitMs, trafficRps, saturationPct }`.
+
+      `errorBudget` es la fracción de error permitida por el SLO (por ejemplo `0.001` para 99,9 %). El burn rate de una tasa `r` es `r / errorBudget`.
+
+      Devuelve `{ route, severity, triggers, peakBurnRate }` aplicando estas reglas:
+
+      1. **Normalización de `route`:** elimina el *query string* (desde `?`) y barras finales; reemplaza cada segmento formado solo por dígitos (`/^\d+$/`) o por un UUID estándar (`8-4-4-4-12` hexadecimal, sin distinguir mayúsculas) por `:id`. Conserva segmentos estáticos como `v2` u `orders`. Si queda vacía, devuelve `'/'`.
+      2. **Tráfico (`signals.trafficRps > 0`):** las reglas de burn rate y latencia **solo** se evalúan cuando hay tráfico; si `trafficRps <= 0`, `peakBurnRate` es `0`.
+      3. **`triggers`** (en este orden exacto, incluyendo solo los activos):
+         - `'fast_burn'`: `fast.long` y `fast.short` tienen burn rate `>= 14.4`.
+         - `'medium_burn'`: `medium.long` y `medium.short` tienen burn rate `>= 6`.
+         - `'slow_burn'`: `slow.long` y `slow.short` tienen burn rate `>= 1`.
+         - `'high_latency'`: `signals.latencyP99Ms > signals.latencyLimitMs`.
+         - `'high_saturation'`: `signals.saturationPct >= 85` (se evalúa **incluso** sin tráfico).
+      4. **`severity`:** `'page'` si incluye `'fast_burn'` o `'medium_burn'`; `'ticket'` si no es `'page'` pero hay al menos un trigger; `'ok'` si `triggers` está vacío.
+      5. **`peakBurnRate`:** mayor burn rate entre las 6 ventanas cuando `trafficRps > 0` (redondeado a 2 decimales), o `0` si no hay tráfico.
+    starter: |
+      function evaluateServiceAlerts(snapshot, errorBudget) {
+        // Normaliza snapshot.route, calcula los burn rates multi-ventana
+        // y devuelve { route, severity, triggers, peakBurnRate }
+        return { route: '/', severity: 'ok', triggers: [], peakBurnRate: 0 };
+      }
+  en:
+    title: Multi-window burn-rate and cardinality alert evaluator
+    instructions: |
+      Implement `evaluateServiceAlerts(snapshot, errorBudget)` to evaluate an endpoint using the Four Golden Signals and the multi-window burn-rate pattern.
+
+      `snapshot` contains:
+      - `route`: raw HTTP path (may include a query string, trailing slashes, numeric IDs and UUIDs).
+      - `windows`: error rates (fraction `0..1`) for `fast`, `medium` and `slow`, each with `{ long, short }`.
+      - `signals`: `{ latencyP99Ms, latencyLimitMs, trafficRps, saturationPct }`.
+
+      `errorBudget` is the allowed error fraction from the SLO (for example `0.001` for 99.9%). The burn rate for a rate `r` is `r / errorBudget`.
+
+      Return `{ route, severity, triggers, peakBurnRate }` following these rules:
+
+      1. **`route` normalization:** strip any query string (from `?` onward) and trailing slashes; replace every segment made solely of digits (`/^\d+$/`) or a standard UUID (`8-4-4-4-12` hex, case-insensitive) with `:id`. Keep static segments like `v2` or `orders`. Return `'/'` if empty.
+      2. **Traffic (`signals.trafficRps > 0`):** burn-rate and latency checks run **only** when traffic is positive; if `trafficRps <= 0`, `peakBurnRate` is `0`.
+      3. **`triggers`** (in this exact order, including only active ones):
+         - `'fast_burn'`: both `fast.long` and `fast.short` have burn rate `>= 14.4`.
+         - `'medium_burn'`: both `medium.long` and `medium.short` have burn rate `>= 6`.
+         - `'slow_burn'`: both `slow.long` and `slow.short` have burn rate `>= 1`.
+         - `'high_latency'`: `signals.latencyP99Ms > signals.latencyLimitMs`.
+         - `'high_saturation'`: `signals.saturationPct >= 85` (evaluated **even** with zero traffic).
+      4. **`severity`:** `'page'` if `'fast_burn'` or `'medium_burn'` is present; `'ticket'` if not `'page'` and at least one trigger fired; `'ok'` if `triggers` is empty.
+      5. **`peakBurnRate`:** maximum burn rate across all 6 windows when `trafficRps > 0` (rounded to 2 decimals), or `0` when there is no traffic.
+    starter: |
+      function evaluateServiceAlerts(snapshot, errorBudget) {
+        // Normalize snapshot.route, evaluate multi-window burn rates
+        // and return { route, severity, triggers, peakBurnRate }
+        return { route: '/', severity: 'ok', triggers: [], peakBurnRate: 0 };
+      }

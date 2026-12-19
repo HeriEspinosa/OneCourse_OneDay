@@ -1,0 +1,413 @@
+type: CODE
+shared:
+  language: javascript
+  entry: auditSecurityConfig
+  hidden:
+    count: 14
+    args:
+      - type: object
+        fields:
+          iamStatements:
+            type: array
+            minLength: 0
+            maxLength: 4
+            of:
+              type: object
+              fields:
+                sid:
+                  type: pick
+                  values: [DeployS3, PassLambda, EnforceTLS, AdminTmp, AssumeProd, ReadLogs]
+                effect:
+                  type: pick
+                  values: [Allow, Allow, Deny]
+                actions:
+                  type: pick
+                  values:
+                    - ['s3:PutObject']
+                    - ['*']
+                    - ['iam:PassRole']
+                    - ['iam:AttachRolePolicy']
+                    - ['sts:AssumeRole']
+                    - ['iam:*']
+                    - ['logs:PutLogEvents', 'iam:PutRolePolicy']
+                resources:
+                  type: pick
+                  values:
+                    - ['*']
+                    - ['arn:aws:s3:::acme-prod/*']
+                    - ['arn:aws:iam::123456789012:role/worker']
+                conditions:
+                  type: pick
+                  values:
+                    - null
+                    - {}
+                    - { StringEquals: { 'iam:PassedToService': 'ecs-tasks.amazonaws.com' } }
+                    - { Bool: { 'aws:SecureTransport': false } }
+          ciWorkflow:
+            type: object
+            fields:
+              permissions:
+                type: pick
+                values:
+                  - null
+                  - write-all
+                  - read-all
+                  - { contents: read, 'id-token': write }
+                  - { contents: read }
+              usesOidc:
+                type: bool
+              oidcSubPattern:
+                type: pick
+                values:
+                  - null
+                  - ''
+                  - 'repo:acme/app:environment:production'
+                  - 'repo:acme/app:ref:refs/heads/main'
+                  - 'repo:acme/*'
+                  - 'environment:production'
+              env:
+                type: pick
+                values:
+                  - {}
+                  - { NODE_ENV: production, API_KEY: '${{ secrets.API_KEY }}' }
+                  - { AWS_ACCESS_KEY_ID: AKIAIOSFODNN7EXAMPLE, NODE_ENV: staging }
+                  - { Z_TOKEN: ghp_demo1234567890, A_KEY: AKIA1234567890ABCDEF }
+                  - { SIGNING_KEY: '-----BEGIN PRIVATE KEY-----\nMIIE...\n-----END PRIVATE KEY-----' }
+                  - { BOT_TOKEN: github_pat_11AA22BB33CC44DD }
+    edgeCases:
+      - args:
+          - iamStatements: []
+            ciWorkflow:
+              permissions: { contents: read, 'id-token': write }
+              usesOidc: true
+              oidcSubPattern: 'repo:acme/core:environment:production'
+              env: {}
+      - args:
+          - iamStatements:
+              - sid: DenyNonTls
+                effect: Deny
+                actions: ['*', 'iam:PassRole']
+                resources: ['*']
+                conditions: null
+            ciWorkflow:
+              permissions: read-all
+              usesOidc: false
+              oidcSubPattern: '*'
+              env: { DB_URL: '${{ secrets.DB_URL }}' }
+      - args:
+          - iamStatements:
+              - sid: CombinedRisk
+                effect: Allow
+                actions: ['*', 'sts:AssumeRole']
+                resources: ['*']
+                conditions: {}
+            ciWorkflow:
+              permissions: write-all
+              usesOidc: true
+              oidcSubPattern: ''
+              env:
+                Z_PEM: '-----BEGIN RSA PRIVATE KEY-----'
+                A_PAT: github_pat_1234567890ab
+    reference: |
+      function auditSecurityConfig(config) {
+        const PRIV_ESC_ACTIONS = new Set([
+          'iam:*',
+          'iam:PassRole',
+          'iam:AttachRolePolicy',
+          'iam:PutRolePolicy',
+          'sts:AssumeRole',
+        ]);
+        const AWS_KEY_RE = /^AKIA[0-9A-Z]{16}$/;
+        const GH_PAT_RE = /^(ghp_|github_pat_)[A-Za-z0-9_]{10,}$/;
+
+        const findings = [];
+        const add = (code, severity, target) => findings.push({ code, severity, target });
+
+        const statements = Array.isArray(config?.iamStatements) ? config.iamStatements : [];
+        for (const stmt of statements) {
+          if (stmt.effect !== 'Allow') continue;
+          const actions = Array.isArray(stmt.actions) ? stmt.actions : [];
+          const resources = Array.isArray(stmt.resources) ? stmt.resources : [];
+          const hasWildcardAction = actions.includes('*');
+          const hasWildcardResource = resources.includes('*');
+
+          if (hasWildcardAction && hasWildcardResource) {
+            add('IAM_WILDCARD_ADMIN', 'critical', stmt.sid);
+          }
+
+          const hasPrivEsc = actions.some((action) => PRIV_ESC_ACTIONS.has(action));
+          const hasConditions =
+            stmt.conditions !== null &&
+            typeof stmt.conditions === 'object' &&
+            Object.keys(stmt.conditions).length > 0;
+
+          if (hasPrivEsc && (hasWildcardResource || !hasConditions)) {
+            add('IAM_PRIV_ESC_UNSCOPED', 'high', stmt.sid);
+          }
+        }
+
+        const ci = config?.ciWorkflow ?? {};
+        if (ci.permissions == null || ci.permissions === 'write-all') {
+          add('CI_BROAD_PERMISSIONS', 'high', 'ciWorkflow.permissions');
+        }
+
+        if (ci.usesOidc === true) {
+          const sub = ci.oidcSubPattern;
+          if (typeof sub !== 'string' || !sub.startsWith('repo:') || sub.includes('*')) {
+            add('OIDC_WEAK_SUB', 'critical', 'ciWorkflow.oidcSubPattern');
+          }
+        }
+
+        const env = ci.env && typeof ci.env === 'object' ? ci.env : {};
+        for (const key of Object.keys(env).sort()) {
+          const val = env[key];
+          if (typeof val !== 'string') continue;
+          const isStaticSecret =
+            AWS_KEY_RE.test(val) ||
+            GH_PAT_RE.test(val) ||
+            (val.includes('-----BEGIN ') && val.includes('PRIVATE KEY-----'));
+          if (isStaticSecret) {
+            add('STATIC_SECRET_EXPOSED', 'critical', `env.${key}`);
+          }
+        }
+
+        const criticalCount = findings.filter((f) => f.severity === 'critical').length;
+        const highCount = findings.filter((f) => f.severity === 'high').length;
+        return {
+          passed: findings.length === 0,
+          criticalCount,
+          highCount,
+          findings,
+        };
+      }
+content:
+  es:
+    title: Auditor automático de IAM y CI/CD
+    instructions: |
+      Implementa `auditSecurityConfig(config)` para auditar políticas IAM y la configuración de un workflow de GitHub Actions.
+
+      `config` tiene la estructura:
+      - `iamStatements`: array de `{ sid, effect, actions, resources, conditions }` (`effect` es `'Allow'` o `'Deny'`).
+      - `ciWorkflow`: `{ permissions, usesOidc, oidcSubPattern, env }`.
+
+      Evalúa estas reglas en el **orden exacto** indicado y añade cada hallazgo como `{ code, severity, target }`:
+
+      1. **Sentencias IAM** (recorre `iamStatements` en orden; ignora toda sentencia con `effect !== 'Allow'`):
+         - `IAM_WILDCARD_ADMIN` (`severity: 'critical'`, `target: stmt.sid`): si `actions` incluye `'*'` **y** `resources` incluye `'*'`.
+         - `IAM_PRIV_ESC_UNSCOPED` (`severity: 'high'`, `target: stmt.sid`): si alguna acción de `actions` está en `['iam:*', 'iam:PassRole', 'iam:AttachRolePolicy', 'iam:PutRolePolicy', 'sts:AssumeRole']` **y** además (`resources` incluye `'*'` **o** `conditions` es nulo/vacío sin claves).
+      2. **Permisos de CI** (`CI_BROAD_PERMISSIONS`, `severity: 'high'`, `target: 'ciWorkflow.permissions'`): si `ciWorkflow.permissions` es `null`/`undefined` o igual a `'write-all'`.
+      3. **Claim `sub` de OIDC** (`OIDC_WEAK_SUB`, `severity: 'critical'`, `target: 'ciWorkflow.oidcSubPattern'`): solo si `ciWorkflow.usesOidc === true`, y `oidcSubPattern` no es string, no empieza por `'repo:'` o contiene `'*'`.
+      4. **Secretos estáticos en `ciWorkflow.env`** (`STATIC_SECRET_EXPOSED`, `severity: 'critical'`, `target: 'env.' + key`): recorre las claves de `env` en **orden alfabético** y reporta valores string que cumplan cualquiera de estos patrones:
+         - Llave AWS: `/^AKIA[0-9A-Z]{16}$/`
+         - Token GitHub: `/^(ghp_|github_pat_)[A-Za-z0-9_]{10,}$/`
+         - Clave privada PEM: contiene `'-----BEGIN '` y `'PRIVATE KEY-----'`
+
+      Devuelve `{ passed, criticalCount, highCount, findings }`, donde `passed` es `true` solo si `findings.length === 0`.
+    starter: |
+      function auditSecurityConfig(config) {
+        const findings = [];
+        // Audita iamStatements y ciWorkflow siguiendo las reglas de mínimo privilegio
+        return {
+          passed: true,
+          criticalCount: 0,
+          highCount: 0,
+          findings,
+        };
+      }
+    visibleTests:
+      - name: Configuración segura con OIDC acotado y guardrail Deny
+        args:
+          - iamStatements:
+              - sid: ForceTLS
+                effect: Deny
+                actions: ['*']
+                resources: ['*']
+                conditions: { Bool: { 'aws:SecureTransport': false } }
+              - sid: DeployRole
+                effect: Allow
+                actions: ['iam:PassRole']
+                resources: ['arn:aws:iam::123456789012:role/app']
+                conditions: { StringEquals: { 'iam:PassedToService': 'ecs-tasks.amazonaws.com' } }
+            ciWorkflow:
+              permissions: { contents: read, 'id-token': write }
+              usesOidc: true
+              oidcSubPattern: 'repo:acme/payments:environment:production'
+              env: { NODE_ENV: production }
+        expected:
+          passed: true
+          criticalCount: 0
+          highCount: 0
+          findings: []
+      - name: Detecta wildcard admin y PassRole sin condiciones
+        args:
+          - iamStatements:
+              - sid: FullAdmin
+                effect: Allow
+                actions: ['*']
+                resources: ['*']
+                conditions: null
+              - sid: OpenPassRole
+                effect: Allow
+                actions: ['iam:PassRole']
+                resources: ['arn:aws:iam::123456789012:role/app']
+                conditions: {}
+            ciWorkflow:
+              permissions: read-all
+              usesOidc: false
+              oidcSubPattern: null
+              env: {}
+        expected:
+          passed: false
+          criticalCount: 1
+          highCount: 1
+          findings:
+            - { code: IAM_WILDCARD_ADMIN, severity: critical, target: FullAdmin }
+            - { code: IAM_PRIV_ESC_UNSCOPED, severity: high, target: OpenPassRole }
+      - name: Detecta permisos omitidos y claim sub OIDC con comodín
+        args:
+          - iamStatements: []
+            ciWorkflow:
+              permissions: null
+              usesOidc: true
+              oidcSubPattern: 'repo:acme/*'
+              env: {}
+        expected:
+          passed: false
+          criticalCount: 1
+          highCount: 1
+          findings:
+            - { code: CI_BROAD_PERMISSIONS, severity: high, target: ciWorkflow.permissions }
+            - { code: OIDC_WEAK_SUB, severity: critical, target: ciWorkflow.oidcSubPattern }
+      - name: Detecta secretos estáticos en env en orden alfabético
+        args:
+          - iamStatements: []
+            ciWorkflow:
+              permissions: { contents: read }
+              usesOidc: false
+              oidcSubPattern: null
+              env:
+                GH_TOKEN: ghp_demo1234567890
+                AWS_KEY: AKIAIOSFODNN7EXAMPLE
+                SAFE_REF: '${{ secrets.API_KEY }}'
+        expected:
+          passed: false
+          criticalCount: 2
+          highCount: 0
+          findings:
+            - { code: STATIC_SECRET_EXPOSED, severity: critical, target: env.AWS_KEY }
+            - { code: STATIC_SECRET_EXPOSED, severity: critical, target: env.GH_TOKEN }
+  en:
+    title: Automated IAM and CI/CD security auditor
+    instructions: |
+      Implement `auditSecurityConfig(config)` to audit IAM policy statements and a GitHub Actions workflow configuration.
+
+      `config` has the shape:
+      - `iamStatements`: array of `{ sid, effect, actions, resources, conditions }` (`effect` is `'Allow'` or `'Deny'`).
+      - `ciWorkflow`: `{ permissions, usesOidc, oidcSubPattern, env }`.
+
+      Evaluate these rules in the **exact order** below and push each finding as `{ code, severity, target }`:
+
+      1. **IAM statements** (walk `iamStatements` in order; ignore any statement where `effect !== 'Allow'`):
+         - `IAM_WILDCARD_ADMIN` (`severity: 'critical'`, `target: stmt.sid`): if `actions` includes `'*'` **and** `resources` includes `'*'`.
+         - `IAM_PRIV_ESC_UNSCOPED` (`severity: 'high'`, `target: stmt.sid`): if any action in `actions` is in `['iam:*', 'iam:PassRole', 'iam:AttachRolePolicy', 'iam:PutRolePolicy', 'sts:AssumeRole']` **and** (`resources` includes `'*'` **or** `conditions` is null/empty with no keys).
+      2. **CI permissions** (`CI_BROAD_PERMISSIONS`, `severity: 'high'`, `target: 'ciWorkflow.permissions'`): if `ciWorkflow.permissions` is `null`/`undefined` or equals `'write-all'`.
+      3. **OIDC `sub` claim** (`OIDC_WEAK_SUB`, `severity: 'critical'`, `target: 'ciWorkflow.oidcSubPattern'`): only when `ciWorkflow.usesOidc === true`, and `oidcSubPattern` is not a string, does not start with `'repo:'` or contains `'*'`.
+      4. **Static secrets in `ciWorkflow.env`** (`STATIC_SECRET_EXPOSED`, `severity: 'critical'`, `target: 'env.' + key`): iterate over keys of `env` in **alphabetical order** and flag string values matching any of:
+         - AWS key: `/^AKIA[0-9A-Z]{16}$/`
+         - GitHub token: `/^(ghp_|github_pat_)[A-Za-z0-9_]{10,}$/`
+         - PEM private key: contains `'-----BEGIN '` and `'PRIVATE KEY-----'`
+
+      Return `{ passed, criticalCount, highCount, findings }`, where `passed` is `true` only when `findings.length === 0`.
+    starter: |
+      function auditSecurityConfig(config) {
+        const findings = [];
+        // Audit iamStatements and ciWorkflow against least-privilege rules
+        return {
+          passed: true,
+          criticalCount: 0,
+          highCount: 0,
+          findings,
+        };
+      }
+    visibleTests:
+      - name: Secure config with scoped OIDC and Deny guardrail
+        args:
+          - iamStatements:
+              - sid: ForceTLS
+                effect: Deny
+                actions: ['*']
+                resources: ['*']
+                conditions: { Bool: { 'aws:SecureTransport': false } }
+              - sid: DeployRole
+                effect: Allow
+                actions: ['iam:PassRole']
+                resources: ['arn:aws:iam::123456789012:role/app']
+                conditions: { StringEquals: { 'iam:PassedToService': 'ecs-tasks.amazonaws.com' } }
+            ciWorkflow:
+              permissions: { contents: read, 'id-token': write }
+              usesOidc: true
+              oidcSubPattern: 'repo:acme/payments:environment:production'
+              env: { NODE_ENV: production }
+        expected:
+          passed: true
+          criticalCount: 0
+          highCount: 0
+          findings: []
+      - name: Flags wildcard admin and unscoped PassRole without conditions
+        args:
+          - iamStatements:
+              - sid: FullAdmin
+                effect: Allow
+                actions: ['*']
+                resources: ['*']
+                conditions: null
+              - sid: OpenPassRole
+                effect: Allow
+                actions: ['iam:PassRole']
+                resources: ['arn:aws:iam::123456789012:role/app']
+                conditions: {}
+            ciWorkflow:
+              permissions: read-all
+              usesOidc: false
+              oidcSubPattern: null
+              env: {}
+        expected:
+          passed: false
+          criticalCount: 1
+          highCount: 1
+          findings:
+            - { code: IAM_WILDCARD_ADMIN, severity: critical, target: FullAdmin }
+            - { code: IAM_PRIV_ESC_UNSCOPED, severity: high, target: OpenPassRole }
+      - name: Flags omitted permissions and wildcard OIDC sub claim
+        args:
+          - iamStatements: []
+            ciWorkflow:
+              permissions: null
+              usesOidc: true
+              oidcSubPattern: 'repo:acme/*'
+              env: {}
+        expected:
+          passed: false
+          criticalCount: 1
+          highCount: 1
+          findings:
+            - { code: CI_BROAD_PERMISSIONS, severity: high, target: ciWorkflow.permissions }
+            - { code: OIDC_WEAK_SUB, severity: critical, target: ciWorkflow.oidcSubPattern }
+      - name: Flags static secrets in env in alphabetical order
+        args:
+          - iamStatements: []
+            ciWorkflow:
+              permissions: { contents: read }
+              usesOidc: false
+              oidcSubPattern: null
+              env:
+                GH_TOKEN: ghp_demo1234567890
+                AWS_KEY: AKIAIOSFODNN7EXAMPLE
+                SAFE_REF: '${{ secrets.API_KEY }}'
+        expected:
+          passed: false
+          criticalCount: 2
+          highCount: 0
+          findings:
+            - { code: STATIC_SECRET_EXPOSED, severity: critical, target: env.AWS_KEY }
+            - { code: STATIC_SECRET_EXPOSED, severity: critical, target: env.GH_TOKEN }

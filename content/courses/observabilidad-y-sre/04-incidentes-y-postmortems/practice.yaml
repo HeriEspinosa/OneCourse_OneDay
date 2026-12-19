@@ -1,0 +1,206 @@
+type: SIMULATION
+content:
+  es:
+    title: 'Incidente P1: caída del checkout en hora pico'
+    intro: 'Viernes 18:10 UTC. Salta la alerta multi-ventana de quema rápida (burn rate 28×) en `POST /v2/payments` doce minutos después de desplegar `v4.18.0`. El 3 % de los pagos devuelve 503, el pool de PostgreSQL está al 98 %, cinco ingenieros proponen cambios distintos en Slack y la dirección pide un ETA.'
+    competencies:
+      - { id: comando, label: Comando y comunicación }
+      - { id: mitigacion, label: Mitigación prioritaria }
+      - { id: aprendizaje, label: Postmortem sistémico }
+    start: alerta
+    nodes:
+      alerta:
+        text: 'El canal general de ingeniería es un caos: alguien quiere reiniciar pods, otro pide ampliar conexiones en caliente y el VP pregunta cuánto tardará en resolverse. ¿Cuál es tu primer paso?'
+        choices:
+          - text: 'Declarar incidente P1, asumir el rol de Incident Commander (IC), abrir canal dedicado, asignar Ops Lead y Comms Lead, y congelar despliegues no urgentes.'
+            next: mitigacion
+            effects: { comando: 2 }
+            feedback: Separar comando, ejecución y comunicación elimina acciones contradictorias desde el minuto uno.
+          - text: 'Entrar tú mismo por kubectl y psql para investigar el cuello de botella mientras respondes al VP por Slack.'
+            next: caos_rol
+            effects: { comando: -1 }
+          - text: 'Esperar 20 minutos para ver si el autoescalado absorbe el pico antes de declarar un incidente formal.'
+            next: final_critico
+            effects: { comando: -2, mitigacion: -2 }
+      caos_rol:
+        text: 'Pasan 15 minutos. Mientras miras trazas, dos ingenieros reiniciaron réplicas en paralelo y la tasa de error subió al 8 %. El VP sigue sin actualización clara. ¿Cómo corriges el rumbo?'
+        choices:
+          - text: 'Salir de la consola, asumir formalmente el rol de IC, delegar la mitigación técnica en Ops Lead y asignar Comms para emitir el primer parte inmediato.'
+            next: mitigacion
+            effects: { comando: 1 }
+            feedback: Recuperar la estructura ICS detiene la descoordinación, aunque los 15 minutos perdidos quemaron presupuesto de error.
+          - text: 'Seguir depurando el plan de ejecución SQL tú solo para no perder más tiempo coordinando.'
+            next: final_critico
+            effects: { comando: -2, mitigacion: -1 }
+      mitigacion:
+        text: 'Las trazas de OpenTelemetry muestran que `v4.18.0` introdujo una consulta sin índice que retiene conexiones 4 segundos y satura el pool. El artefacto `v4.17.9` es reversible y está listo. Ops pregunta cómo proceder.'
+        choices:
+          - text: 'Capturar en 2 minutos un volcado de las trazas y métricas del pool, ejecutar el rollback inmediato a `v4.17.9` y vigilar que la ventana corta de 5 min baje del umbral.'
+            next: comunicacion
+            effects: { mitigacion: 2 }
+            feedback: Preservar la evidencia mínima y revertir de inmediato prioriza restaurar el SLI antes que perfeccionar el diagnóstico.
+          - text: 'Mantener `v4.18.0` en producción 45 minutos más para reproducir el plan exacto de la consulta antes de hacer rollback.'
+            next: comunicacion
+            effects: { mitigacion: -1 }
+            feedback: Retrasar una mitigación reversible conocida prolonga el daño al usuario; el diagnóstico fino va después de restaurar el servicio.
+          - text: 'Ejecutar un `CREATE INDEX` bloqueante directamente en la tabla principal de pagos sin revertir el despliegue.'
+            next: final_critico
+            effects: { mitigacion: -2 }
+      comunicacion:
+        text: 'El rollback estabiliza la latencia p99 y la tasa de error cae al 0,02 % en seis minutos; se quemó el 18 % del presupuesto de error mensual. Comms pregunta qué publicar en la página de estado y a dirección.'
+        choices:
+          - text: 'Publicar hechos verificados: impacto en checkout observado, mitigación confirmada tras revertir cambios, servicio en observación y próxima actualización en 30 minutos.'
+            next: postmortem
+            effects: { comando: 2 }
+            feedback: Comunicación sobria, sin promesas imposibles y con cadencia clara genera confianza en clientes y liderazgo.
+          - text: 'Publicar trazas internas con nombres de tablas en la página pública y prometer que el fallo nunca volverá a ocurrir.'
+            next: postmortem
+            effects: { comando: -1 }
+            feedback: Exponer detalles internos crea riesgo operativo y prometer cero incidentes futuros erosiona la credibilidad.
+          - text: 'Omitir el aviso en la página de estado pública y enviar solo un mensaje interno diciendo que ya pasó todo.'
+            next: final_opaco
+            effects: { comando: -2 }
+      postmortem:
+        text: 'El lunes diriges el postmortem. El equipo confirma que `v4.18.0` pasó pruebas unitarias, pero no hubo despliegue canario, faltaba `statement_timeout` en PostgreSQL y no existía prueba de carga en staging. ¿Cómo cierras el documento?'
+        choices:
+          - text: 'Registrar impacto, línea de tiempo UTC y factores sistémicos sin culpar a nadie; asignar acciones con dueño y fecha (canario con rollback por burn rate, statement_timeout y prueba de carga en CI) y revisar la política de error budget.'
+            next: final_excelente
+            effects: { aprendizaje: 2, mitigacion: 1 }
+          - text: 'Escribir un resumen técnico sin culpa con buenas ideas de mejora, pero dejar las acciones en el backlog sin responsable ni fecha por falta de capacidad del sprint.'
+            next: final_parcial
+            effects: { aprendizaje: -1 }
+          - text: 'Concluir que la causa raíz fue error humano del autor del PR #412 e imponer una regla de dos revisiones manuales obligatorias.'
+            next: final_culpa
+            effects: { aprendizaje: -2 }
+      final_excelente:
+        text: Fin de la simulación.
+        ending:
+          title: Respuesta SRE ejemplar
+          text: 'Separaste comando y operación, priorizaste la mitigación reversible con evidencia mínima, comunicaste con transparencia y convertiste el P1 en salvaguardas técnicas con dueño y fecha. Así se construye resiliencia sostenible.'
+          score: 1
+      final_parcial:
+        text: Fin de la simulación.
+        ending:
+          title: Buena respuesta, aprendizaje incompleto
+          text: 'El incidente se mitigó y comunicó bien, pero las acciones sin propietario ni fecha suelen quedar enterradas en el backlog. Dentro de dos meses la misma clase de fallo puede repetirse.'
+          score: 0.65
+      final_opaco:
+        text: Fin de la simulación.
+        ending:
+          title: Servicio recuperado, confianza dañada
+          text: 'Ocultar un fallo visible en la página de estado multiplica los tickets de soporte y destruye la credibilidad ante clientes empresariales. La transparencia estructurada es parte de la fiabilidad.'
+          score: 0.4
+      final_culpa:
+        text: Fin de la simulación.
+        ending:
+          title: Postmortem punitivo
+          text: 'Atribuir un P1 a «error humano» y sumar aprobaciones manuales no frena la siguiente caída y enseña al equipo a ocultar errores. Los sistemas seguros dependen de barreras técnicas, no de miedo.'
+          score: 0.3
+      final_critico:
+        text: Fin de la simulación.
+        ending:
+          title: Incidente agravado por demora o acción riesgosa
+          text: 'Demorar la declaración de un P1, operar sin comando claro o lanzar cambios bloqueantes en caliente convirtió una degradación reversible en una caída total del checkout que agotó el presupuesto de error mensual.'
+          score: 0.15
+  en:
+    title: 'P1 incident: peak-hour checkout outage'
+    intro: 'Friday 18:10 UTC. A multi-window fast-burn alert (28× burn rate) fires on `POST /v2/payments` twelve minutes after deploying `v4.18.0`. 3% of payments fail with HTTP 503, the PostgreSQL pool sits at 98%, five engineers suggest conflicting fixes in Slack and leadership demands an ETA.'
+    competencies:
+      - { id: comando, label: Command & communication }
+      - { id: mitigacion, label: Mitigation first }
+      - { id: aprendizaje, label: Systemic postmortem }
+    start: alerta
+    nodes:
+      alerta:
+        text: 'The main engineering channel is chaotic: someone wants to restart pods, another asks to raise DB pool limits live and the VP asks when it will be fixed. What is your first move?'
+        choices:
+          - text: 'Declare a P1 incident, take Incident Commander (IC), open a dedicated incident channel, assign Ops Lead and Comms Lead, and freeze non-emergency deploys.'
+            next: mitigacion
+            effects: { comando: 2 }
+            feedback: Separating command, execution and communication prevents conflicting actions from minute one.
+          - text: 'Jump straight into kubectl and psql yourself to debug the bottleneck while replying to the VP in Slack.'
+            next: caos_rol
+            effects: { comando: -1 }
+          - text: 'Wait 20 minutes to see if autoscaling absorbs the spike before declaring a formal incident.'
+            next: final_critico
+            effects: { comando: -2, mitigacion: -2 }
+      caos_rol:
+        text: '15 minutes pass. While you inspect traces, two engineers restarted replicas in parallel and errors climb to 8%. The VP still has no clear update. How do you recover control?'
+        choices:
+          - text: 'Step away from the terminal, formally take IC, delegate live mitigation to an Ops Lead and assign Comms to publish the first update immediately.'
+            next: mitigacion
+            effects: { comando: 1 }
+            feedback: Restoring ICS structure stops the chaos, though the lost 15 minutes spent extra error budget.
+          - text: 'Keep debugging the SQL execution plan yourself so you do not lose more time coordinating.'
+            next: final_critico
+            effects: { comando: -2, mitigacion: -1 }
+      mitigacion:
+        text: 'OpenTelemetry traces show `v4.18.0` introduced an unindexed query holding connections for 4 seconds and saturating the pool. Artifact `v4.17.9` is reversible and ready. Ops asks how to proceed.'
+        choices:
+          - text: 'Spend 2 minutes snapshotting active traces and pool metrics, roll back immediately to `v4.17.9` and watch the 5-minute short window drop below threshold.'
+            next: comunicacion
+            effects: { mitigacion: 2 }
+            feedback: Capturing minimal volatile evidence and rolling back prioritizes restoring the SLI over perfecting root-cause analysis.
+          - text: 'Keep `v4.18.0` live for 45 more minutes to reproduce the exact query plan before rolling back.'
+            next: comunicacion
+            effects: { mitigacion: -1 }
+            feedback: Delaying a known reversible mitigation extends customer harm; deep diagnosis happens after recovery.
+          - text: 'Run a blocking `CREATE INDEX` directly on the primary payments table without rolling back.'
+            next: final_critico
+            effects: { mitigacion: -2 }
+      comunicacion:
+        text: 'The rollback stabilizes p99 latency and error rate drops to 0.02% within six minutes; 18% of the monthly error budget was burned. Comms asks what to publish on the status page and tell leadership.'
+        choices:
+          - text: 'Publish verified facts: observed checkout impact, confirmed mitigation via rollback, recovery monitoring underway and exact timestamp of the next 30-minute update.'
+            next: postmortem
+            effects: { comando: 2 }
+            feedback: Clear, factual updates on a predictable cadence build trust with both customers and executives.
+          - text: 'Paste raw internal stack traces with table names on the public status page and promise it will never happen again.'
+            next: postmortem
+            effects: { comando: -1 }
+            feedback: Exposing internal details adds risk and promising zero future outages erodes credibility.
+          - text: 'Skip updating the public status page and only post an internal note saying everything is fine.'
+            next: final_opaco
+            effects: { comando: -2 }
+      postmortem:
+        text: 'On Monday you lead the postmortem. The team confirms `v4.18.0` passed unit tests, yet lacked a canary stage, a PostgreSQL `statement_timeout` and staging load tests. How do you close the postmortem?'
+        choices:
+          - text: 'Record impact, UTC timeline and systemic factors without blame; assign owned, dated action items (burn-rate auto-rollback canary, statement_timeout, CI load test) and review the error budget policy.'
+            next: final_excelente
+            effects: { aprendizaje: 2, mitigacion: 1 }
+          - text: 'Write a blameless technical summary with good ideas, but drop action items into the backlog without owners or due dates due to tight sprint capacity.'
+            next: final_parcial
+            effects: { aprendizaje: -1 }
+          - text: 'Conclude the root cause was human error by the author of PR #412 and mandate two manual senior approvals on every PR.'
+            next: final_culpa
+            effects: { aprendizaje: -2 }
+      final_excelente:
+        text: End of simulation.
+        ending:
+          title: Exemplary SRE response
+          text: 'You separated command from operations, prioritized reversible mitigation with minimal evidence capture, communicated transparently and turned a P1 into owned, dated technical guardrails. That is how durable reliability is built.'
+          score: 1
+      final_parcial:
+        text: End of simulation.
+        ending:
+          title: Solid response, incomplete learning
+          text: 'Mitigation and communication went well, yet unowned action items with no due dates rarely get finished. Two months from now the same failure class can strike again.'
+          score: 0.65
+      final_opaco:
+        text: End of simulation.
+        ending:
+          title: Service restored, trust eroded
+          text: 'Hiding a customer-visible outage from the status page floods support queues and undermines enterprise confidence. Predictable transparency is part of reliability.'
+          score: 0.4
+      final_culpa:
+        text: End of simulation.
+        ending:
+          title: Blame-driven postmortem
+          text: 'Labeling a P1 as "human error" and adding manual sign-off gates fails to prevent the next outage and trains engineers to hide mistakes. Safe systems rely on technical guardrails, not fear.'
+          score: 0.3
+      final_critico:
+        text: End of simulation.
+        ending:
+          title: Outage escalated by delay or risky live changes
+          text: 'Delaying P1 declaration, working without clear command or running blocking DDL live turned a reversible regression into a full checkout outage that wiped out the monthly error budget.'
+          score: 0.15

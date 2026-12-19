@@ -1,0 +1,126 @@
+type: QUIZ
+settings:
+  minTimeSec: 35
+content:
+  es:
+    title: Diseña y asegura una VPC de producción
+    intro: Evalúa decisiones de direccionamiento, enrutamiento, VPC Endpoints y control de tráfico en AWS.
+    itemsPerAttempt: 5
+    items:
+      - id: usable-ips
+        kind: single
+        prompt: 'Creas una subred IPv4 con bloque CIDR `/24` (256 direcciones) dentro de una VPC en AWS. ¿Cuántas direcciones IP utilizables quedan disponibles para tus recursos?'
+        options:
+          - { text: '251', correct: true }
+          - { text: '254' }
+          - { text: '256' }
+          - { text: '248' }
+        explanation: 'AWS reserva siempre 5 direcciones IP por subred (red, router de la VPC, DNS interno, una reservada para uso futuro y difusión): 256 − 5 = 251.'
+      - id: public-subnet
+        kind: single
+        prompt: '¿Qué condición convierte realmente a una subred de AWS en una subred pública?'
+        options:
+          - { text: 'Su tabla de rutas asociada tiene una ruta `0.0.0.0/0` apuntando a un Internet Gateway (IGW)', correct: true }
+          - { text: 'El nombre de la subred incluye la etiqueta `public`' }
+          - { text: 'Tiene asociado un NAT Gateway como destino de `0.0.0.0/0`' }
+          - { text: 'Tiene un Security Group que permite el puerto 443' }
+        explanation: Una subred es pública únicamente cuando su tabla de rutas envía el tráfico saliente por defecto a un Internet Gateway; si apunta a un NAT Gateway sigue siendo privada.
+      - id: s3-endpoint
+        kind: single
+        prompt: 'Tus contenedores en subredes privadas leen 50 TB al mes desde Amazon S3 y la factura de NAT Gateway se disparó. ¿Cuál es la solución óptima en coste y seguridad?'
+        options:
+          - { text: 'Configurar un Gateway Endpoint para S3 y asociarlo a las tablas de rutas privadas', correct: true }
+          - { text: 'Desplegar un Interface Endpoint (PrivateLink) para reducir el coste a cero' }
+          - { text: 'Asignar IPs públicas a los contenedores para que salgan directo al IGW' }
+          - { text: 'Duplicar el número de NAT Gateways para repartir la factura' }
+        explanation: Los Gateway Endpoints para S3 y DynamoDB son gratuitos, añaden una ruta directa en la tabla de rutas y mantienen el tráfico en la red privada de AWS sin pasar por el NAT Gateway.
+      - id: sg-properties
+        kind: multiple
+        prompt: '¿Qué afirmaciones describen con precisión a los Security Groups en AWS?'
+        options:
+          - { text: 'Son con estado (stateful): el tráfico de respuesta a una conexión permitida sale automáticamente', correct: true }
+          - { text: 'Solo admiten reglas Allow y permiten usar otro Security Group como origen', correct: true }
+          - { text: 'Evalúan reglas numeradas Allow y Deny deteniéndose en la primera coincidencia' }
+          - { text: 'Se aplican a nivel de interfaz de red (ENI) y no a toda la subred', correct: true }
+        explanation: Los Security Groups son stateful, viven a nivel de ENI, solo soportan reglas Allow y permiten encadenamiento entre SGs. Las reglas numeradas Allow/Deny a nivel de subred corresponden a las Network ACLs.
+      - id: nacl-stateless
+        kind: truefalse
+        prompt: 'Al ser sin estado (stateless), una Network ACL requiere reglas explícitas tanto para el tráfico entrante como para el tráfico de respuesta en puertos efímeros.'
+        answer: true
+        explanation: Una NACL no recuerda conexiones abiertas; si permites entrada en el puerto 443 pero bloqueas la salida en puertos efímeros (1024-65535), la respuesta se descarta.
+      - id: alb-target
+        kind: fill
+        prompt: 'Un Application Load Balancer (ALB) opera en la capa 7 y envía las peticiones HTTP/HTTPS hacia las instancias o tareas privadas registradas en un ________ Group.'
+        accept: [Target, target]
+        caseSensitive: false
+        explanation: El ALB evalúa reglas de listener (host, ruta, cabeceras) y enruta las peticiones hacia un Target Group respaldado por instancias, IPs o funciones Lambda.
+      - id: traffic-flow
+        kind: order
+        prompt: 'Ordena el recorrido de una petición HTTPS desde un usuario en Internet hasta la base de datos en una arquitectura VPC estándar de tres capas.'
+        steps:
+          - 'El tráfico entra a la VPC a través del Internet Gateway (IGW).'
+          - 'El Application Load Balancer en la subred pública termina TLS y reenvía la petición.'
+          - 'El servicio de aplicación en la subred privada procesa la lógica (permitido por referencia a ALB-SG).'
+          - 'La base de datos en la subred privada aislada recibe la consulta SQL (permitida desde App-SG).'
+        explanation: Exponer solo el ALB en subredes públicas y encadenar Security Groups hacia subredes privadas y aisladas minimiza la superficie de ataque.
+  en:
+    title: Design and secure a production VPC
+    intro: Evaluate addressing, routing, VPC Endpoints and traffic control decisions in AWS.
+    itemsPerAttempt: 5
+    items:
+      - id: usable-ips
+        kind: single
+        prompt: 'You create an IPv4 subnet with CIDR block `/24` (256 addresses) inside an AWS VPC. How many usable IP addresses remain available for your resources?'
+        options:
+          - { text: '251', correct: true }
+          - { text: '254' }
+          - { text: '256' }
+          - { text: '248' }
+        explanation: 'AWS always reserves 5 IP addresses per subnet (network, VPC router, internal DNS, one reserved for future use and broadcast): 256 − 5 = 251.'
+      - id: public-subnet
+        kind: single
+        prompt: 'What condition actually makes an AWS subnet a public subnet?'
+        options:
+          - { text: 'Its associated route table has a `0.0.0.0/0` route pointing to an Internet Gateway (IGW)', correct: true }
+          - { text: 'The subnet name includes the tag `public`' }
+          - { text: 'It routes `0.0.0.0/0` to a NAT Gateway' }
+          - { text: 'It uses a Security Group allowing port 443' }
+        explanation: A subnet is public only when its route table sends default outbound traffic to an Internet Gateway; routing through a NAT Gateway keeps it private.
+      - id: s3-endpoint
+        kind: single
+        prompt: 'Your containers in private subnets read 50 TB per month from Amazon S3 and your NAT Gateway bill spiked. What is the optimal fix for cost and security?'
+        options:
+          - { text: 'Configure an S3 Gateway Endpoint and associate it with the private route tables', correct: true }
+          - { text: 'Deploy an Interface Endpoint (PrivateLink) to reduce the charge to zero' }
+          - { text: 'Assign public IPs to the containers so they reach S3 through the IGW' }
+          - { text: 'Double the number of NAT Gateways to spread out the charges' }
+        explanation: Gateway Endpoints for S3 and DynamoDB are free, add a direct entry to the route table and keep traffic on the private AWS network without touching the NAT Gateway.
+      - id: sg-properties
+        kind: multiple
+        prompt: 'Which statements accurately describe AWS Security Groups?'
+        options:
+          - { text: 'They are stateful: return traffic for an allowed connection is permitted automatically', correct: true }
+          - { text: 'They support Allow rules only and can reference another Security Group as source', correct: true }
+          - { text: 'They evaluate numbered Allow and Deny rules, stopping at the first match' }
+          - { text: 'They attach at the network interface (ENI) level rather than the whole subnet', correct: true }
+        explanation: Security Groups are stateful, ENI-scoped, Allow-only and support SG chaining. Numbered Allow/Deny rules at the subnet level belong to Network ACLs.
+      - id: nacl-stateless
+        kind: truefalse
+        prompt: 'Because Network ACLs are stateless, they require explicit rules for both inbound requests and outbound return traffic on ephemeral ports.'
+        answer: true
+        explanation: A NACL does not track open connections; allowing inbound port 443 while blocking outbound ephemeral ports (1024-65535) drops the response.
+      - id: alb-target
+        kind: fill
+        prompt: 'An Application Load Balancer (ALB) operates at Layer 7 and forwards HTTP/HTTPS requests to private instances or tasks registered in a ________ Group.'
+        accept: [Target, target]
+        caseSensitive: false
+        explanation: An ALB evaluates listener rules (host, path, headers) and routes requests to a Target Group backed by instances, IP addresses or Lambda functions.
+      - id: traffic-flow
+        kind: order
+        prompt: 'Order the path of an HTTPS request from an internet user to the database in a standard three-tier VPC architecture.'
+        steps:
+          - 'Traffic enters the VPC through the Internet Gateway (IGW).'
+          - 'The Application Load Balancer in the public subnet terminates TLS and forwards the request.'
+          - 'The application service in the private subnet runs business logic (allowed by referencing ALB-SG).'
+          - 'The database in the isolated private subnet handles the SQL query (allowed from App-SG).'
+        explanation: Exposing only the ALB in public subnets and chaining Security Groups into private and isolated subnets minimizes the attack surface.
