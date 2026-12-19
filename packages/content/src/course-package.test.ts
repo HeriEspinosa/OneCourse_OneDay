@@ -93,4 +93,17 @@ content:
     expect(res.errors).toEqual([]);
     expect(res.courses).toHaveLength(1);
   });
+
+  it('respeta defaultMinutes=0 para validación estricta desde la CLI', () => {
+    const res = readCourseFiles(
+      [
+        { path: 'demo/course.yaml', content: 'translations:\n  es:\n    title: Demo\n' },
+        { path: 'demo/01-intro/es.md', content: '---\ntitle: Intro\nobjective: Crear algo.\n---\nTexto.' },
+      ],
+      { defaultMinutes: 0 },
+    );
+    expect(res.errors).toEqual([]);
+    const course = res.courses[0] as { concepts: Array<{ minutes: number }> };
+    expect(course.concepts[0]?.minutes).toBe(0);
+  });
 });

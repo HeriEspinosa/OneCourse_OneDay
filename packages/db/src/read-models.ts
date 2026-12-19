@@ -91,4 +91,6 @@ export interface CourseCard {
   conceptCount: number;
   terms: TermRef[];
   publishedAt: string;
+  /** Portada editorial del curso (opcional). */
+  cover?: { url: string; alt: string | null } | null;
 }

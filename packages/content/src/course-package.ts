@@ -70,11 +70,20 @@ function normalizePaths(files: UploadedTextFile[]): UploadedTextFile[] {
   return cleaned;
 }
 
+export interface ReadCourseFilesOptions {
+  /** Duración por defecto (min) si un concepto no declara `minutes` ni en frontmatter ni en `concept.yaml`. */
+  defaultMinutes?: number;
+}
+
 /**
  * Convierte una lista de archivos de carpeta (`course.yaml`, `01-concepto/es.md`, `en.md`, `practice.yaml`, `concept.yaml`)
  * en objetos de curso listos para validarse con `CoursePackageSchema`.
  */
-export function readCourseFiles(rawFiles: UploadedTextFile[]): ParsedCourseFilesResult {
+export function readCourseFiles(
+  rawFiles: UploadedTextFile[],
+  options: ReadCourseFilesOptions = {},
+): ParsedCourseFilesResult {
+  const defaultMinutes = options.defaultMinutes ?? 30;
   const files = normalizePaths(rawFiles);
   const errors: string[] = [];
   const courses: unknown[] = [];
@@ -176,7 +185,7 @@ export function readCourseFiles(rawFiles: UploadedTextFile[]): ParsedCourseFiles
       const rawKey = conceptDir.replace(/^\d+-/, '');
       concepts.push({
         key: slugify(rawKey) || rawKey,
-        minutes: minutes ?? 30,
+        minutes: minutes ?? defaultMinutes,
         translations,
         ...(practice !== undefined ? { practice, practiceSource } : {}),
       });

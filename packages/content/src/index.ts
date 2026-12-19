@@ -7,6 +7,7 @@ export {
   readCourseFiles,
   parseCoursePackageText,
   COURSE_PACKAGE_TEMPLATE_YAML,
+  type ReadCourseFilesOptions,
   type UploadedTextFile,
   type ParsedCourseFilesResult,
 } from './course-package';

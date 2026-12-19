@@ -59,41 +59,55 @@ export default async function CoursePage({ params }: PageProps<'/[locale]/course
       <section className="sunrise border-b border-line">
         <div className="container-one py-10 sm:py-14">
           <Breadcrumbs items={crumbs} />
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 text-xs font-bold uppercase tracking-wider text-paper">
-              <OneCycle className="[&>span]:size-4 [&>span]:text-[0.6rem]" /> {t.one.badge}
-            </span>
-            <span className="eyebrow">{t.course.level[course.level]}</span>
-          </div>
-          <h1 className="mt-4 max-w-4xl text-4xl font-extrabold leading-tight sm:text-6xl">{course.title}</h1>
-          <p className="mt-4 max-w-2xl text-lg text-muted sm:text-xl">{course.summary}</p>
-          <dl className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-soft">
-            <div className="inline-flex items-center gap-1.5">
-              <dt className="sr-only">{t.course.duration}</dt>
-              <Clock className="size-4" aria-hidden />
-              <dd>{formatMinutes(course.minutes, locale)}</dd>
+          <div className={course.cover?.url ? 'mt-6 grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-center' : 'mt-6'}>
+            <div>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 text-xs font-bold uppercase tracking-wider text-paper">
+                  <OneCycle className="[&>span]:size-4 [&>span]:text-[0.6rem]" /> {t.one.badge}
+                </span>
+                <span className="eyebrow">{t.course.level[course.level]}</span>
+              </div>
+              <h1 className="mt-4 max-w-4xl text-4xl font-extrabold leading-tight sm:text-6xl">{course.title}</h1>
+              <p className="mt-4 max-w-2xl text-lg text-muted sm:text-xl">{course.summary}</p>
+              <dl className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-soft">
+                <div className="inline-flex items-center gap-1.5">
+                  <dt className="sr-only">{t.course.duration}</dt>
+                  <Clock className="size-4" aria-hidden />
+                  <dd>{formatMinutes(course.minutes, locale)}</dd>
+                </div>
+                <div className="inline-flex items-center gap-1.5">
+                  <dt className="sr-only">{t.course.concepts}</dt>
+                  <Layers className="size-4" aria-hidden />
+                  <dd>
+                    {course.concepts.length} {t.course.concepts}
+                  </dd>
+                </div>
+                <div className="inline-flex items-center gap-1.5 font-semibold text-sun-strong">
+                  <CalendarCheck className="size-4" aria-hidden />
+                  <dd>{t.course.oneDay}</dd>
+                </div>
+              </dl>
+              <div className="mt-8">
+                <CourseProgress
+                  courseId={course.id}
+                  concepts={course.concepts.map((c) => ({ id: c.id, href: routes.concept(locale, course.slug, c.slug) }))}
+                  labels={{ start: t.course.start, continue: t.course.continue, review: t.course.review, progress: t.course.progress, completed: t.course.completed }}
+                />
+              </div>
+              <div className="mt-8">
+                <TermChips terms={course.terms} locale={locale} />
+              </div>
             </div>
-            <div className="inline-flex items-center gap-1.5">
-              <dt className="sr-only">{t.course.concepts}</dt>
-              <Layers className="size-4" aria-hidden />
-              <dd>
-                {course.concepts.length} {t.course.concepts}
-              </dd>
-            </div>
-            <div className="inline-flex items-center gap-1.5 font-semibold text-sun-strong">
-              <CalendarCheck className="size-4" aria-hidden />
-              <dd>{t.course.oneDay}</dd>
-            </div>
-          </dl>
-          <div className="mt-8">
-            <CourseProgress
-              courseId={course.id}
-              concepts={course.concepts.map((c) => ({ id: c.id, href: routes.concept(locale, course.slug, c.slug) }))}
-              labels={{ start: t.course.start, continue: t.course.continue, review: t.course.review, progress: t.course.progress, completed: t.course.completed }}
-            />
-          </div>
-          <div className="mt-8">
-            <TermChips terms={course.terms} locale={locale} />
+            {course.cover?.url ? (
+              <figure className="overflow-hidden rounded-2xl border border-line bg-card shadow-one">
+                <img
+                  src={course.cover.url}
+                  alt={course.cover.alt || course.title}
+                  decoding="async"
+                  className="aspect-video w-full object-cover"
+                />
+              </figure>
+            ) : null}
           </div>
         </div>
       </section>

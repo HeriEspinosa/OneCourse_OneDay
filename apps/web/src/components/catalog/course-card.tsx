@@ -8,39 +8,62 @@ import { routes } from '@/lib/routes';
 
 const KIND_ORDER = ['TECHNOLOGY', 'PROFESSION', 'SECTION', 'INDUSTRY', 'BRANCH'] as const;
 
-export function CourseCard({ course, locale, eyebrow, className }: { course: Card; locale: Locale; eyebrow?: string; className?: string }) {
+export function CourseCard({
+  course,
+  locale,
+  eyebrow,
+  className,
+}: {
+  course: Card;
+  locale: Locale;
+  eyebrow?: string;
+  className?: string;
+}) {
   const t = getMessages(locale);
   const tags = [...course.terms].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)).slice(0, 3);
   return (
-    <article className={cn('card card-hover group relative flex flex-col p-5', className)}>
-      <div className="flex items-center justify-between gap-3">
-        <span className="eyebrow">{eyebrow ?? t.course.level[course.level]}</span>
-        <OneCycle />
-      </div>
-      <h3 className="mt-3 text-xl font-bold leading-snug">
-        <Link href={routes.course(locale, course.slug)} className="after:absolute after:inset-0 after:rounded-[inherit]">
-          {course.title}
-        </Link>
-      </h3>
-      <p className="mt-2 line-clamp-3 text-[0.95rem] text-muted">{course.summary}</p>
-      <div className="mt-auto pt-5">
-        <div className="flex flex-wrap gap-1.5">
-          {tags.map((tag) => (
-            <span key={tag.id} className="rounded-full bg-paper px-2.5 py-1 text-xs text-ink-soft">
-              {tag.name}
-            </span>
-          ))}
+    <article className={cn('card card-hover group relative flex flex-col overflow-hidden', className)}>
+      {course.cover?.url ? (
+        <div className="aspect-video w-full overflow-hidden border-b border-line bg-paper">
+          <img
+            src={course.cover.url}
+            alt={course.cover.alt ?? ''}
+            loading="lazy"
+            decoding="async"
+            className="size-full object-cover transition duration-300 group-hover:scale-[1.03]"
+          />
         </div>
-        <div className="mt-4 flex items-center gap-4 text-sm text-muted">
-          <span className="inline-flex items-center gap-1.5">
-            <Clock className="size-4" aria-hidden />
-            {formatMinutes(course.minutes, locale)}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Layers className="size-4" aria-hidden />
-            {course.conceptCount} {t.course.concepts}
-          </span>
-          <ArrowUpRight className="ml-auto size-5 text-ink transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
+      ) : null}
+      <div className="flex flex-1 flex-col p-5">
+        <div className="flex items-center justify-between gap-3">
+          <span className="eyebrow">{eyebrow ?? t.course.level[course.level]}</span>
+          <OneCycle />
+        </div>
+        <h3 className="mt-3 text-xl font-bold leading-snug">
+          <Link href={routes.course(locale, course.slug)} className="after:absolute after:inset-0 after:rounded-[inherit]">
+            {course.title}
+          </Link>
+        </h3>
+        <p className="mt-2 line-clamp-3 text-[0.95rem] text-muted">{course.summary}</p>
+        <div className="mt-auto pt-5">
+          <div className="flex flex-wrap gap-1.5">
+            {tags.map((tag) => (
+              <span key={tag.id} className="rounded-full bg-paper px-2.5 py-1 text-xs text-ink-soft">
+                {tag.name}
+              </span>
+            ))}
+          </div>
+          <div className="mt-4 flex items-center gap-4 text-sm text-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="size-4" aria-hidden />
+              {formatMinutes(course.minutes, locale)}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Layers className="size-4" aria-hidden />
+              {course.conceptCount} {t.course.concepts}
+            </span>
+            <ArrowUpRight className="ml-auto size-5 text-ink transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
+          </div>
         </div>
       </div>
     </article>

@@ -100,6 +100,11 @@ export function breadcrumbLd(items: Array<{ name: string; href: string }>): With
 
 export function courseLd(course: CourseReadModel, locale: Locale): WithContext<Course> {
   const url = absolute(routes.course(locale, course.slug));
+  const coverUrl = course.cover?.url
+    ? course.cover.url.startsWith('http')
+      ? course.cover.url
+      : absolute(course.cover.url)
+    : undefined;
   return {
     '@context': 'https://schema.org',
     '@type': 'Course',
@@ -107,6 +112,7 @@ export function courseLd(course: CourseReadModel, locale: Locale): WithContext<C
     url,
     name: course.title,
     description: course.summary,
+    ...(coverUrl ? { image: coverUrl } : {}),
     inLanguage: locale,
     educationalLevel: getMessages(locale).course.level[course.level],
     timeRequired: minutesToIsoDuration(course.minutes),

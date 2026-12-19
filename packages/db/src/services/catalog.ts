@@ -107,6 +107,7 @@ export function toCard(model: CourseReadModel): CourseCard {
     conceptCount: model.concepts.length,
     terms: model.terms,
     publishedAt: model.publishedAt,
+    cover: model.cover ?? null,
   };
 }
 
