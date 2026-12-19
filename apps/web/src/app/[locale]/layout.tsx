@@ -10,7 +10,11 @@ import { getMessages } from '@/i18n';
 import { SITE_URL } from '@/lib/site';
 import '../globals.css';
 
-const display = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-display', display: 'swap' });
+const display = Bricolage_Grotesque({
+  subsets: ['latin'],
+  variable: '--font-display',
+  display: 'swap',
+});
 // Las tres fuentes se precargan (valor por defecto de next/font): todas pintan sobre el pliegue en cada página
 // (títulos, cuerpo y el atajo «Ctrl K» de la cabecera; además, el código en línea de las nociones).
 // Si una llegara después del primer pintado, el cambio de fuente (swap) volvería a partir las líneas y
@@ -56,9 +60,15 @@ export async function generateMetadata(): Promise<Metadata> {
     // Propiedad de prefijo de URL en Search Console / Bing Webmaster (si no se verifica por DNS).
     verification: {
       google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
-      other: process.env.BING_SITE_VERIFICATION ? { 'msvalidate.01': process.env.BING_SITE_VERIFICATION } : undefined,
+      other: process.env.BING_SITE_VERIFICATION
+        ? { 'msvalidate.01': process.env.BING_SITE_VERIFICATION }
+        : undefined,
     },
-    robots: { index: true, follow: true, googleBot: { 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 } },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: { 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 },
+    },
     formatDetection: { telephone: false },
   };
 }
@@ -76,7 +86,11 @@ export default async function RootLayout({ children }: LayoutProps<'/[locale]'>)
   const value = await rootLocale();
   if (!isLocale(value)) notFound();
   return (
-    <html lang={value} className={`${display.variable} ${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html
+      lang={value}
+      className={`${display.variable} ${sans.variable} ${mono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
