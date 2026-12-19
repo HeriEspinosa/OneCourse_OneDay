@@ -6,6 +6,7 @@ import { nextCookies } from 'better-auth/next-js';
 import { magicLink } from 'better-auth/plugins/magic-link';
 import { getDb } from '@one/db';
 import { magicLinkEmail, sendEmail } from './email';
+import { getSocialProviders, isMagicLinkEnabled } from './env-check';
 import { reportError } from './mclog';
 import { rateLimiter } from './services';
 import { SESSION_HINT_COOKIE } from './session-hint';
@@ -25,16 +26,15 @@ function isAuthRateLimitEnabled(): boolean {
   return process.env.AUTH_RATE_LIMIT !== 'off';
 }
 
-const google =
-  process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
-    ? { google: { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET } }
-    : {};
-const github =
-  process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET
-    ? { github: { clientId: process.env.GITHUB_CLIENT_ID, clientSecret: process.env.GITHUB_CLIENT_SECRET } }
-    : {};
+export const SOCIAL_PROVIDERS = getSocialProviders();
+export const MAGIC_LINK_ENABLED = isMagicLinkEnabled();
 
-export const SOCIAL_PROVIDERS = [...Object.keys(google), ...Object.keys(github)] as Array<'google' | 'github'>;
+const google = SOCIAL_PROVIDERS.includes('google')
+  ? { google: { clientId: process.env.GOOGLE_CLIENT_ID!.trim(), clientSecret: process.env.GOOGLE_CLIENT_SECRET!.trim() } }
+  : {};
+const github = SOCIAL_PROVIDERS.includes('github')
+  ? { github: { clientId: process.env.GITHUB_CLIENT_ID!.trim(), clientSecret: process.env.GITHUB_CLIENT_SECRET!.trim() } }
+  : {};
 
 export const auth = betterAuth({
   appName: 'OneCourse OneDay',
@@ -54,10 +54,14 @@ export const auth = betterAuth({
   socialProviders: { ...google, ...github },
   hooks: {
     // Anti-abuso del enlace mágico con un límite COMPARTIDO entre instancias (Upstash):
-    // nadie puede usar el formulario para inundar de correos una dirección ni gastar la cuota de Resend.
+    // nadie puede usar el formulario para inundar de correos una dirección ni gastar la cuota de correo.
     before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== '/sign-in/magic-link') return;
+      if (!isMagicLinkEnabled()) {
+        throw new APIError('SERVICE_UNAVAILABLE', { message: 'El acceso por correo no está configurado en este entorno.' });
+      }
       // Solo en Vercel (producción y previews): en local y CI los e2e entran muchas veces desde la misma IP.
-      if (ctx.path !== '/sign-in/magic-link' || !process.env.VERCEL_ENV) return;
+      if (!process.env.VERCEL_ENV) return;
       const ip = ctx.request?.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
       const email = String((ctx.body as { email?: unknown } | undefined)?.email ?? '').trim().toLowerCase();
       const [byIp, byEmail] = await Promise.all([rateLimiter('magic-ip', 10, 600).limit(ip), rateLimiter('magic-email', 3, 600).limit(email || ip)]);
@@ -78,12 +82,13 @@ export const auth = betterAuth({
     magicLink({
       expiresIn: 300,
       sendMagicLink: async ({ email, url }) => {
+        if (!isMagicLinkEnabled()) throw new Error('Magic link desactivado: falta proveedor de correo');
         const locale = url.includes('/en/') || url.includes('locale=en') ? 'en' : 'es';
         const message = magicLinkEmail(url, locale);
         try {
           await sendEmail({ to: email, ...message });
         } catch (error) {
-          // Sin correo nadie puede entrar: es de lo primero que hay que ver en MCLog.
+          // Sin correo nadie puede entrar por enlace mágico: es de lo primero que hay que ver en MCLog.
           await reportError(error, { service: 'email', kind: 'magic-link', locale });
           throw error;
         }

@@ -7,11 +7,21 @@ import { sendMagicLink, signInSocial } from '@/lib/use-session';
 
 interface Props {
   locale: string;
+  magicLinkEnabled: boolean;
   providers: Array<'google' | 'github'>;
-  labels: { email: string; send: string; sending: string; sent: string; or: string; error: string };
+  labels: {
+    email: string;
+    send: string;
+    sending: string;
+    sent: string;
+    or: string;
+    continueWith: string;
+    unavailable: string;
+    error: string;
+  };
 }
 
-export function SignInForm({ locale, providers, labels }: Props) {
+export function SignInForm({ locale, magicLinkEnabled, providers, labels }: Props) {
   const params = useSearchParams();
   const raw = params.get('next') ?? `/${locale}`;
   // Solo rutas internas: evita redirecciones abiertas.
@@ -34,27 +44,45 @@ export function SignInForm({ locale, providers, labels }: Props) {
     );
   }
 
+  if (!magicLinkEnabled && providers.length === 0) {
+    return (
+      <p role="status" className="rounded-2xl border border-line bg-paper p-5 text-sm text-muted">
+        {labels.unavailable}
+      </p>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      <form onSubmit={submit} className="space-y-3">
-        <label htmlFor="email" className="block text-sm font-semibold">
-          {labels.email}
-        </label>
-        <input id="email" name="email" type="email" required autoComplete="email" className="input" placeholder="tu@correo.com" />
-        <button type="submit" className="btn btn-primary w-full" disabled={state === 'sending'}>
-          <Mail className="size-4" aria-hidden /> {state === 'sending' ? labels.sending : labels.send}
-        </button>
-        {state === 'error' ? <p className="text-sm text-danger">{labels.error}</p> : null}
-      </form>
+      {magicLinkEnabled ? (
+        <form onSubmit={submit} className="space-y-3">
+          <label htmlFor="email" className="block text-sm font-semibold">
+            {labels.email}
+          </label>
+          <input id="email" name="email" type="email" required autoComplete="email" className="input" placeholder="tu@correo.com" />
+          <button type="submit" className="btn btn-primary w-full" disabled={state === 'sending'}>
+            <Mail className="size-4" aria-hidden /> {state === 'sending' ? labels.sending : labels.send}
+          </button>
+          {state === 'error' ? <p className="text-sm text-danger">{labels.error}</p> : null}
+        </form>
+      ) : null}
       {providers.length ? (
         <div>
-          <p className="mb-3 text-center text-sm text-muted">{labels.or}</p>
+          {magicLinkEnabled ? <p className="mb-3 text-center text-sm text-muted">{labels.or}</p> : null}
           <div className="grid gap-2">
-            {providers.map((provider) => (
-              <button key={provider} type="button" className="btn btn-ghost w-full capitalize" onClick={() => signInSocial(provider, next)}>
-                {provider === 'github' ? 'GitHub' : 'Google'}
-              </button>
-            ))}
+            {providers.map((provider) => {
+              const name = provider === 'github' ? 'GitHub' : 'Google';
+              return (
+                <button
+                  key={provider}
+                  type="button"
+                  className={magicLinkEnabled ? 'btn btn-ghost w-full' : 'btn btn-primary w-full'}
+                  onClick={() => signInSocial(provider, next)}
+                >
+                  {magicLinkEnabled ? name : `${labels.continueWith} ${name}`}
+                </button>
+              );
+            })}
           </div>
         </div>
       ) : null}

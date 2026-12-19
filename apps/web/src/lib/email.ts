@@ -1,42 +1,89 @@
 import 'server-only';
 import type { Transporter } from 'nodemailer';
 import { BRAND } from '@one/core';
+import { getEmailTransport, type EmailTransport } from './env-check';
 import { absolute } from './site';
 
-let transport: Promise<Transporter> | undefined;
+let smtpTransport: Promise<Transporter> | undefined;
+let gmailTransport: Promise<Transporter> | undefined;
 
 /** Una sola conexión SMTP reutilizable (pool): no se abre un socket nuevo por correo. */
-function smtp() {
-  transport ??= import('nodemailer').then(({ createTransport }) => {
-    const url = new URL(process.env.SMTP_URL!);
+function getSmtpTransport() {
+  smtpTransport ??= import('nodemailer').then(({ createTransport }) => {
+    const url = new URL(process.env.SMTP_URL!.trim());
     url.searchParams.set('pool', 'true');
     url.searchParams.set('maxConnections', '3');
     return createTransport(url.toString());
   });
-  return transport;
+  return smtpTransport;
+}
+
+/** Transporte TLS directo hacia Gmail usando contraseña de aplicación (`GMAIL_USER` + `GMAIL_APP_PASSWORD`). */
+function getGmailTransport() {
+  gmailTransport ??= import('nodemailer').then(({ createTransport }) =>
+    createTransport({
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      pool: true,
+      maxConnections: 3,
+      auth: {
+        user: process.env.GMAIL_USER!.trim(),
+        // Google muestra las contraseñas de aplicación en grupos de 4 caracteres con espacios.
+        pass: process.env.GMAIL_APP_PASSWORD!.replace(/\s+/g, ''),
+      },
+    }),
+  );
+  return gmailTransport;
+}
+
+function resolveSender(transport: EmailTransport | null): string {
+  const explicit = process.env.EMAIL_FROM?.trim();
+  if (explicit) return explicit;
+  if (transport === 'gmail' && process.env.GMAIL_USER?.trim()) {
+    return `${BRAND.name} <${process.env.GMAIL_USER.trim()}>`;
+  }
+  if (transport === 'smtp' && process.env.SMTP_URL?.trim()) {
+    try {
+      const user = decodeURIComponent(new URL(process.env.SMTP_URL.trim()).username);
+      if (user.includes('@')) return `${BRAND.name} <${user}>`;
+    } catch {
+      // Se usa el remitente por defecto si la URL no trae usuario de correo.
+    }
+  }
+  return `${BRAND.name} <hola@onecourseoneday.com>`;
 }
 
 /**
  * Envío de correos transaccionales.
- * Producción: Resend (API HTTP). Local: SMTP hacia Mailpit (http://localhost:8026).
+ * Prioridad: Resend (API HTTP) → Gmail (SMTP TLS con App Password) → SMTP genérico (p. ej. Mailpit en local).
  */
 export async function sendEmail(params: { to: string; subject: string; html: string; text: string }) {
-  const from = process.env.EMAIL_FROM ?? `${BRAND.name} <hola@onecourseoneday.com>`;
+  const transport = getEmailTransport();
+  const from = resolveSender(transport);
 
-  if (process.env.RESEND_API_KEY) {
+  if (transport === 'resend') {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ from, to: params.to, subject: params.subject, html: params.html, text: params.text }),
     });
     if (!res.ok) throw new Error(`Resend respondió ${res.status}: ${await res.text()}`);
     return;
   }
 
-  if (process.env.SMTP_URL) {
-    await (await smtp()).sendMail({ from, ...params });
+  if (transport === 'gmail') {
+    await (await getGmailTransport()).sendMail({ from, ...params });
     return;
   }
+
+  if (transport === 'smtp') {
+    await (await getSmtpTransport()).sendMail({ from, ...params });
+    return;
+  }
+
+  // En producción nunca imprimimos cuerpos ni enlaces de acceso en los logs si no hay transporte configurado.
+  if (process.env.VERCEL_ENV === 'production') return;
 
   console.info(`[email] ${params.to} · ${params.subject}\n${params.text}`);
 }
