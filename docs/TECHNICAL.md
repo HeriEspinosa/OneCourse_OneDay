@@ -127,7 +127,17 @@ Reglas que el ONE Check aplica o que conviene respetar:
 
 ### Importación y rendimiento
 
-`pnpm content:import` escribe contra la base que indique `DATABASE_URL`. Contra una base remota (Neon) el costo dominante es la latencia de red de cada consulta, no el volumen de datos; por eso los cursos, los nodos de taxonomía, las rutas, las especializaciones y el índice de búsqueda se escriben **en paralelo**, limitados al pool de conexiones:
+`pnpm content:import` escribe contra la base que indique `DATABASE_URL`. Contra una base remota (Neon) el costo dominante es la latencia de red de cada consulta, no el volumen de datos. Por eso la importación es **incremental** y **concurrente**.
+
+**Incremental.** Antes de escribir, `courseSyncState` (`packages/db/src/services/authoring.ts`) compara cada curso de `content/` con su borrador en la base. Un curso se salta (ni se reescribe ni se republica) solo si se cumplen las tres condiciones:
+
+1. Su borrador es idéntico al contenido: textos, términos, conceptos y prácticas. Las prácticas se comparan con las claves ordenadas, porque `jsonb` no conserva el orden.
+2. Está `PUBLISHED`.
+3. No tiene cambios del borrador posteriores a esa publicación (`hasUnpublishedChanges`). Así, un curso cuya última publicación fue RECHAZADA se vuelve a intentar aunque su contenido no haya cambiado.
+
+Las relaciones entre cursos se comparan aparte: si solo cambian ellas, se reescriben sin republicar el curso. Usa `--force` para reprocesar todos los cursos cuando cambie la plataforma y no el contenido (cómo se compilan las Nociones, las reglas del ONE Check o el calificador).
+
+**Concurrente.** Los cursos, los nodos de taxonomía, las rutas, las especializaciones y el índice de búsqueda se escriben en paralelo, limitados al pool de conexiones:
 
 - Por defecto se procesan `DB_POOL_MAX − 1` cursos a la vez (4 con el pool por defecto de 5); la conexión restante queda libre para consultas sueltas.
 - `--concurrency=N` lo reduce (`--concurrency=1` vuelve al modo secuencial, útil para depurar). Para subirlo, aumenta `DB_POOL_MAX` solo en la ejecución de la CLI.

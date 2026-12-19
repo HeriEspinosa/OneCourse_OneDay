@@ -7,6 +7,11 @@ import { upsertCourseDraft, type CourseDraftInput } from './services/authoring';
  * otros slugs y, opcionalmente, otros términos de taxonomía.
  */
 export async function cloneSeedCourse(db: Db, key: string, options: { suffix: string; terms?: string[] }): Promise<string> {
+  return upsertCourseDraft(db, await seedCourseInput(db, key, options));
+}
+
+/** Solo para tests de integración: el borrador de un curso semilla como entrada de `upsertCourseDraft`, con otra clave y otros slugs. */
+export async function seedCourseInput(db: Db, key: string, options: { suffix: string; terms?: string[] }): Promise<CourseDraftInput> {
   const { suffix } = options;
   const seed = await db.course.findUniqueOrThrow({
     where: { key },
@@ -26,7 +31,7 @@ export async function cloneSeedCourse(db: Db, key: string, options: { suffix: st
       practice: c.practice?.draft?.authoring,
     })),
   };
-  return upsertCourseDraft(db, input);
+  return input;
 }
 
 // ── Evidencia de aprendizaje (Certificación ONE) ─────────────────────────

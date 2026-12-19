@@ -2,6 +2,7 @@ import { mapWithConcurrency, type CourseLevel, type Locale, type RelationType, t
 import { compilePractice } from '@one/practice';
 import { TRANSACTION_MAX_WAIT_MS, writeConcurrency, type Db } from '../client';
 import type { Prisma } from '../generated/prisma/client';
+import { hasUnpublishedChanges } from './editorial';
 
 /** Escritura del BORRADOR. Usado por la CLI (contenido como código) y por Studio. */
 
@@ -144,6 +145,117 @@ export async function setCourseRelations(db: Db, courseKey: string, relations: A
       return to ? [{ fromId: course.id, toId: to.id, type: r.type }] : [];
     }),
   });
+}
+
+// ── Importación incremental ─────────────────────────────────────────────
+// Contra una base remota cada consulta paga la latencia de red: reescribir y republicar un curso
+// que no cambió cuesta ~110 idas y vueltas; comprobar que no cambió, menos de 10.
+
+export interface CourseSyncState {
+  /** Id del curso si ya existe en la base. */
+  courseId: string | null;
+  /**
+   * El borrador coincide exactamente con el contenido, el curso está PUBLICADO y no hay cambios
+   * del borrador posteriores a esa publicación: no hace falta reescribirlo ni republicarlo.
+   */
+  upToDate: boolean;
+  /** Las relaciones guardadas coinciden con las del contenido: no hace falta reescribirlas. */
+  relationsUpToDate: boolean;
+}
+
+/** Serializa con las claves de los objetos ordenadas: jsonb no conserva el orden original. */
+function canonicalJson(value: unknown): string {
+  const sortKeys = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(sortKeys);
+    if (v !== null && typeof v === 'object') {
+      const record = v as Record<string, unknown>;
+      return Object.fromEntries(Object.keys(record).sort().map((key) => [key, sortKeys(record[key])]));
+    }
+    return v;
+  };
+  return JSON.stringify(sortKeys(value));
+}
+
+/**
+ * Proyección comparable de un borrador. Normaliza igual que `upsertCourseDraft` al escribir
+ * (opcionales → null, `outcomes` → [], formato por defecto MARKDOWN) para que el contenido y lo
+ * guardado en la base produzcan exactamente la misma representación.
+ */
+function draftSnapshot(input: CourseDraftInput): string {
+  return canonicalJson({
+    level: input.level,
+    terms: [...new Set(input.terms)].sort(),
+    translations: Object.fromEntries(
+      entries(input.translations).map(([locale, t]) => [
+        locale,
+        { title: t.title, slug: t.slug, summary: t.summary, outcomes: t.outcomes ?? [], seoTitle: t.seoTitle ?? null, seoDescription: t.seoDescription ?? null },
+      ]),
+    ),
+    concepts: input.concepts.map((c) => ({
+      key: c.key,
+      minutes: c.minutes,
+      translations: Object.fromEntries(
+        entries(c.translations).map(([locale, t]) => [
+          locale,
+          { title: t.title, slug: t.slug, objective: t.objective, source: t.source, sourceFormat: t.sourceFormat ?? 'MARKDOWN' },
+        ]),
+      ),
+      practice: c.practice ?? null,
+      practiceSource: c.practice === undefined ? null : (c.practiceSource ?? null),
+    })),
+  });
+}
+
+const relationsSnapshot = (relations: Array<{ type: RelationType; to: string }>) =>
+  canonicalJson([...new Set(relations.map((r) => `${r.type}:${r.to}`))].sort());
+
+/**
+ * Compara el contenido de un curso (carpeta `content/`) con lo guardado en la base para decidir
+ * si la importación puede saltárselo. Solo lee; nunca escribe.
+ */
+export async function courseSyncState(
+  db: Db,
+  input: CourseDraftInput,
+  relations: Array<{ type: RelationType; to: string }>,
+): Promise<CourseSyncState> {
+  const course = await db.course.findUnique({
+    where: { key: input.key },
+    include: {
+      translations: true,
+      terms: { select: { term: { select: { key: true } } } },
+      relationsFrom: { select: { type: true, to: { select: { key: true } } } },
+      concepts: { orderBy: { order: 'asc' }, include: { translations: true, practice: { include: { draft: true } } } },
+    },
+  });
+  if (!course) return { courseId: null, upToDate: false, relationsUpToDate: false };
+
+  const stored: CourseDraftInput = {
+    key: course.key,
+    level: course.level,
+    terms: course.terms.map((t) => t.term.key),
+    translations: Object.fromEntries(
+      course.translations.map((t) => [
+        t.locale,
+        { title: t.title, slug: t.slug, summary: t.summary, outcomes: t.outcomes, seoTitle: t.seoTitle ?? undefined, seoDescription: t.seoDescription ?? undefined },
+      ]),
+    ),
+    concepts: course.concepts.map((c) => ({
+      key: c.key,
+      minutes: c.estimatedMinutes,
+      translations: Object.fromEntries(
+        c.translations.map((t) => [t.locale, { title: t.title, slug: t.slug, objective: t.objective, source: t.source, sourceFormat: t.sourceFormat }]),
+      ),
+      practice: c.practice?.draft?.authoring ?? undefined,
+      practiceSource: c.practice?.draft?.source ?? undefined,
+    })),
+  };
+
+  const relationsUpToDate = relationsSnapshot(course.relationsFrom.map((r) => ({ type: r.type, to: r.to.key }))) === relationsSnapshot(relations);
+  const sameDraft = course.status === 'PUBLISHED' && draftSnapshot(stored) === draftSnapshot(input);
+  // Un borrador idéntico no basta: si se escribió después de publicar (p. ej. la última
+  // publicación fue RECHAZADA), lo publicado está desactualizado y hay que volver a intentarlo.
+  const upToDate = sameDraft && !(await hasUnpublishedChanges(db, course.id));
+  return { courseId: course.id, upToDate, relationsUpToDate };
 }
 
 /** Rutas independientes entre sí: se escriben en paralelo (limitado al pool). */

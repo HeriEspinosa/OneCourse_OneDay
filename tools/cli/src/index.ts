@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { describeIssue, mapWithConcurrency, type Locale } from '@one/core';
 import {
+  courseSyncState,
   createApiKeys,
   createCertificates,
   ensureSuperAdmin,
@@ -38,6 +39,7 @@ async function importContent() {
   const root = positional[0] ? path.resolve(cwd, positional[0]) : path.join(repoRoot, 'content');
   const only = args.find((a) => a.startsWith('--only='))?.slice('--only='.length);
   const publish = !flags.has('--no-publish');
+  const force = flags.has('--force');
   const lang: Locale = flags.has('--en') ? 'en' : 'es';
   const concurrency = parseConcurrency();
   const db = getDb();
@@ -53,10 +55,21 @@ async function importContent() {
   }
 
   // Cursos en paralelo (limitado al pool): el costo dominante es la latencia de red de cada consulta.
+  // Importación incremental: un curso ya publicado tal cual no se reescribe ni se republica.
+  // Con --force se procesan todos (p. ej. tras cambiar cómo se compilan las Nociones o el ONE Check).
+  const states = await mapWithConcurrency(bundle.courses, concurrency, async (course) =>
+    force ? null : courseSyncState(db, course, course.relations),
+  );
+  const changed = bundle.courses.filter((_, i) => !states[i]?.upToDate);
+  const changedIds = await mapWithConcurrency(changed, concurrency, (course) => upsertCourseDraft(db, course));
   // Las relaciones van después de TODOS los borradores porque apuntan a otros cursos.
-  const courseIds = await mapWithConcurrency(bundle.courses, concurrency, (course) => upsertCourseDraft(db, course));
-  await mapWithConcurrency(bundle.courses, concurrency, (course) => setCourseRelations(db, course.key, course.relations));
-  console.log(`  ${color.green('✓')} ${bundle.courses.length} cursos en borrador ${color.dim(`(${concurrency} en paralelo)`)}`);
+  const relinked = bundle.courses.filter((_, i) => !states[i]?.relationsUpToDate);
+  await mapWithConcurrency(relinked, concurrency, (course) => setCourseRelations(db, course.key, course.relations));
+  const unchanged = bundle.courses.length - changed.length;
+  console.log(
+    `  ${color.green('✓')} ${changed.length} cursos en borrador ${color.dim(`(${concurrency} en paralelo)`)}` +
+      (unchanged ? ` · ${unchanged} sin cambios ${color.dim('(ya publicados; --force para republicar)')}` : ''),
+  );
 
   if (bundle.paths.length) await upsertPaths(db, bundle.paths);
   if (bundle.specializations.length) await upsertSpecializations(db, bundle.specializations);
@@ -68,8 +81,9 @@ async function importContent() {
     console.log(color.bold('\nONE Check\n'));
     const runner = process.env.CODE_RUNNER === 'local-unsafe' ? createLocalRunner() : undefined;
     // Cada curso se imprime al terminar, así que el orden puede variar entre ejecuciones.
-    await mapWithConcurrency(bundle.courses, concurrency, async (course, index) => {
-      const result = await publishCourse(db, courseIds[index]!, { runner });
+    if (!changed.length) console.log(`  ${color.dim('· nada que publicar: el contenido coincide con lo publicado')}`);
+    await mapWithConcurrency(changed, concurrency, async (course, index) => {
+      const result = await publishCourse(db, changedIds[index]!, { runner });
       const status = result.published ? color.green('PUBLICADO') : color.red('RECHAZADO');
       // Un solo console.log por curso: con tareas en paralelo, sus líneas no se intercalan con las de otro.
       const lines = [`  ${status} ${course.key} ${color.dim(`(${result.report.totalMinutes} min · ${result.locales.join(', ')})`)}`];
@@ -183,7 +197,7 @@ async function revoke() {
 const commands: Record<string, () => Promise<void>> = { import: importContent, grant, apikey: apiKey, revoke };
 const run = command ? commands[command] : undefined;
 if (!run) {
-  console.error('Comandos: import [carpeta] [--only=<curso>] [--no-publish] [--concurrency=N] · grant <email> <rol> · apikey <org> [nombre] · revoke <código> <motivo>');
+  console.error('Comandos: import [carpeta] [--only=<curso>] [--no-publish] [--force] [--concurrency=N] · grant <email> <rol> · apikey <org> [nombre] · revoke <código> <motivo>');
   process.exit(1);
 }
 run().catch((error) => {
