@@ -43,9 +43,11 @@ export function UserMenu({ labels, routes }: Props) {
       >
         {initials}
       </summary>
-      <div className="card absolute right-0 top-12 grid w-60 gap-1 p-2 text-sm shadow-one">
-        <div className="flex items-center justify-between gap-2 px-3 py-2">
-          <p className="truncate text-muted">{user.email}</p>
+      <div className="card absolute right-0 top-12 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-1 overflow-hidden p-2 text-sm shadow-one">
+        <div className="flex min-w-0 items-center justify-between gap-2 px-3 py-2">
+          <p className="min-w-0 flex-1 truncate text-muted" title={user.email}>
+            {user.email}
+          </p>
           {canEdit ? (
             <span
               className={
@@ -58,22 +60,31 @@ export function UserMenu({ labels, routes }: Props) {
             </span>
           ) : null}
         </div>
-        <Link href={routes.learning} className="rounded-lg px-3 py-2 hover:bg-paper">
+        <Link
+          href={routes.learning}
+          className="block w-full truncate rounded-lg px-3 py-2 hover:bg-paper"
+        >
           {labels.myLearning}
         </Link>
         {canEdit ? (
-          <Link href={routes.studio} className="rounded-lg px-3 py-2 hover:bg-paper">
+          <Link
+            href={routes.studio}
+            className="block w-full truncate rounded-lg px-3 py-2 hover:bg-paper"
+          >
             {labels.studio}
           </Link>
         ) : null}
         {isAdmin ? (
-          <Link href={routes.admin} className="rounded-lg px-3 py-2 hover:bg-paper">
+          <Link
+            href={routes.admin}
+            className="block w-full truncate rounded-lg px-3 py-2 hover:bg-paper"
+          >
             {labels.admin}
           </Link>
         ) : null}
         <button
           type="button"
-          className="rounded-lg px-3 py-2 text-left hover:bg-paper"
+          className="block w-full truncate rounded-lg px-3 py-2 text-left hover:bg-paper"
           onClick={async () => {
             await signOut();
             window.location.reload();
