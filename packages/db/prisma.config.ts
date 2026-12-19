@@ -12,7 +12,13 @@ export default defineConfig({
   },
   datasource: {
     // Migraciones por conexión DIRECTA (en Neon, la URL sin «-pooler»): el pooler en modo transacción
-    // no admite los bloqueos que usa `migrate deploy`. La app usa DATABASE_URL (con pooler).
-    url: process.env.DIRECT_URL || process.env.DATABASE_URL || 'postgresql://one:one@localhost:5440/onecourse',
+    // no admite los bloqueos (`pg_advisory_lock`) que usa `migrate deploy`. La app usa DATABASE_URL (con pooler).
+    // Respeta DIRECT_URL (manual) y los nombres automáticos de la integración de Neon en Vercel.
+    url:
+      process.env.DIRECT_URL ||
+      process.env.DATABASE_URL_UNPOOLED ||
+      process.env.POSTGRES_URL_NON_POOLING ||
+      process.env.DATABASE_URL ||
+      'postgresql://one:one@localhost:5440/onecourse',
   },
 });
