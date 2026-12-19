@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { normalizeDatabaseUrl } from './client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { dbPoolMax, normalizeDatabaseUrl, writeConcurrency } from './client';
 
 describe('normalizeDatabaseUrl', () => {
   it.each(['prefer', 'require', 'verify-ca'])(
@@ -32,5 +32,23 @@ describe('normalizeDatabaseUrl', () => {
   it('deja intactos los formatos no URL como sockets Unix', () => {
     const socket = '/var/run/postgresql onecourse';
     expect(normalizeDatabaseUrl(socket)).toBe(socket);
+  });
+});
+
+describe('dbPoolMax / writeConcurrency', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('usa DB_POOL_MAX y deja una conexión libre para consultas sueltas', () => {
+    vi.stubEnv('DB_POOL_MAX', '8');
+    expect(dbPoolMax()).toBe(8);
+    expect(writeConcurrency()).toBe(7);
+  });
+
+  it('valores inválidos vuelven al pool por defecto (5) y nunca baja de 1', () => {
+    vi.stubEnv('DB_POOL_MAX', 'abc');
+    expect(dbPoolMax()).toBe(5);
+    expect(writeConcurrency()).toBe(4);
+    vi.stubEnv('DB_POOL_MAX', '1');
+    expect(writeConcurrency()).toBe(1);
   });
 });

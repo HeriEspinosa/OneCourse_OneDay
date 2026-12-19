@@ -1,5 +1,6 @@
 import {
   LOCALES,
+  mapWithConcurrency,
   normalizeSearchText,
   oneCheck,
   type Locale,
@@ -17,7 +18,7 @@ import {
   type CompiledPractice,
   type PracticeSpec,
 } from '@one/practice';
-import type { Db } from '../client';
+import { TRANSACTION_MAX_WAIT_MS, writeConcurrency, type Db } from '../client';
 import type { Prisma } from '../generated/prisma/client';
 import type { ConceptReadModel, CourseReadModel, PracticePublicMeta, TermRef } from '../read-models';
 
@@ -305,7 +306,7 @@ export async function publishCourse(db: Db, courseId: string, options: PublishOp
 
       await tx.course.update({ where: { id: courseId }, data: { status: 'PUBLISHED', version, publishedAt, lastPublishedAt: new Date() } });
     },
-    { timeout: 60_000 },
+    { timeout: 60_000, maxWait: TRANSACTION_MAX_WAIT_MS },
   );
 
   return { report, published: true, locales, tags, slugs };
@@ -323,10 +324,18 @@ export async function unpublishCourse(db: Db, courseId: string): Promise<string[
 
 type Tx = Prisma.TransactionClient;
 
-export async function upsertSearch(
-  tx: Tx | Db,
-  doc: { locale: Locale; type: 'COURSE' | 'CONCEPT' | 'TERM' | 'PATH' | 'SPECIALIZATION'; refId: string; parentId?: string; title: string; summary: string; body: string; boost?: number },
-) {
+type SearchInput = {
+  locale: Locale;
+  type: 'COURSE' | 'CONCEPT' | 'TERM' | 'PATH' | 'SPECIALIZATION';
+  refId: string;
+  parentId?: string;
+  title: string;
+  summary: string;
+  body: string;
+  boost?: number;
+};
+
+export async function upsertSearch(tx: Tx | Db, doc: SearchInput) {
   const data = {
     parentId: doc.parentId ?? null,
     title: doc.title,
@@ -349,27 +358,27 @@ export async function reindexGraph(db: Db): Promise<void> {
     db.path.findMany({ include: { translations: true } }),
     db.specialization.findMany({ include: { translations: true } }),
   ]);
-  for (const term of terms) {
-    for (const t of term.translations) {
-      await upsertSearch(db, { locale: t.locale, type: 'TERM', refId: term.id, title: t.name, summary: t.description, body: `${t.name} ${t.description}`, boost: 1.2 });
-    }
-  }
-  for (const path of paths) {
-    for (const t of path.translations) {
-      await upsertSearch(db, { locale: t.locale, type: 'PATH', refId: path.id, title: t.title, summary: t.summary, body: `${t.title} ${t.summary}`, boost: 1.3 });
-    }
-  }
-  for (const spec of specs) {
-    for (const t of spec.translations) {
-      await upsertSearch(db, {
-        locale: t.locale,
-        type: 'SPECIALIZATION',
-        refId: spec.id,
-        title: t.title,
-        summary: t.summary,
-        body: `${t.title} ${t.summary} ${t.outcomes.join(' ')}`,
-        boost: 1.3,
-      });
-    }
-  }
+  const docs: SearchInput[] = [
+    ...terms.flatMap((term) =>
+      term.translations.map((t): SearchInput => ({ locale: t.locale, type: 'TERM', refId: term.id, title: t.name, summary: t.description, body: `${t.name} ${t.description}`, boost: 1.2 })),
+    ),
+    ...paths.flatMap((path) =>
+      path.translations.map((t): SearchInput => ({ locale: t.locale, type: 'PATH', refId: path.id, title: t.title, summary: t.summary, body: `${t.title} ${t.summary}`, boost: 1.3 })),
+    ),
+    ...specs.flatMap((spec) =>
+      spec.translations.map(
+        (t): SearchInput => ({
+          locale: t.locale,
+          type: 'SPECIALIZATION',
+          refId: spec.id,
+          title: t.title,
+          summary: t.summary,
+          body: `${t.title} ${t.summary} ${t.outcomes.join(' ')}`,
+          boost: 1.3,
+        }),
+      ),
+    ),
+  ];
+  // Cada documento es independiente: en paralelo (limitado al pool) en vez de uno tras otro.
+  await mapWithConcurrency(docs, writeConcurrency(), (doc) => upsertSearch(db, doc));
 }

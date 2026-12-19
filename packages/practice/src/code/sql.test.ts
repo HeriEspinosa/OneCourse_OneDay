@@ -117,6 +117,33 @@ describe('ejercicios SQL (PostgreSQL en WebAssembly)', () => {
     expect((await gradeCode({ ...loose, seed: 'o', runner, code: noOrder })).score).toBe(1);
   });
 
+  it('inserta primero las tablas referenciadas aunque el dataset las liste después (orden de jsonb)', async () => {
+    // jsonb ordena las claves por longitud: «fact_sales» (10) queda antes que «dim_products» (12).
+    const schema = [
+      'CREATE TABLE dim_products (product_sk int PRIMARY KEY, category text NOT NULL);',
+      'CREATE TABLE fact_sales (sale_id int PRIMARY KEY, product_sk int NOT NULL REFERENCES dim_products(product_sk), units int NOT NULL);',
+      'CREATE TABLE fact_returns (return_id int PRIMARY KEY, sale_id int NOT NULL REFERENCES fact_sales(sale_id));',
+    ].join('\n');
+    const dataset = {
+      fact_returns: [{ return_id: 1, sale_id: 2 }],
+      fact_sales: [
+        { sale_id: 1, product_sk: 10, units: 2 },
+        { sale_id: 2, product_sk: 10, units: 3 },
+      ],
+      dim_products: [{ product_sk: 10, category: 'audio' }],
+    };
+    const result = await runner.run({
+      language: 'sql',
+      timeoutMs: 5000,
+      entry: '',
+      sql: { schema },
+      code: 'SELECT p.category, SUM(f.units), (SELECT count(*) FROM fact_returns) FROM fact_sales f JOIN dim_products p USING (product_sk) GROUP BY 1',
+      cases: [{ args: [dataset] }],
+    });
+    expect(result.compileError).toBeUndefined();
+    expect(result.cases[0]).toMatchObject({ ok: true, value: [['audio', 5, 1]] });
+  }, 90_000);
+
   it('rechaza escrituras y corta las consultas infinitas sin tumbar el motor', async () => {
     const { spec, key } = exercise(true);
     const write = await gradeCode({ spec, key, seed: 'w', runner, code: 'WITH x AS (DELETE FROM pedidos RETURNING *) SELECT * FROM x' });

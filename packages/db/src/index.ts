@@ -1,4 +1,4 @@
-export { getDb, type Db } from './client';
+export { getDb, writeConcurrency, type Db } from './client';
 export type * from './read-models';
 export * from './services/catalog';
 export * from './services/publish';

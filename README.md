@@ -123,7 +123,7 @@ pnpm dev                        # http://localhost:3000
 | `pnpm lint` · `pnpm typecheck` | ESLint · TypeScript en todos los paquetes |
 | `pnpm test` | Pruebas unitarias y de integración (Vitest; `db` requiere la base levantada) |
 | `pnpm test:e2e` | Playwright: sitio, prácticas con sesión real, Studio, API y MCP |
-| `pnpm content:import [carpeta] [--only=curso] [--no-publish]` | Contenido como código |
+| `pnpm content:import [carpeta] [--only=curso] [--no-publish] [--concurrency=N]` | Contenido como código |
 | `pnpm db:migrate` · `pnpm db:studio` | Migraciones en desarrollo · Prisma Studio |
 | `pnpm cert:revoke <código> <motivo>` | Revoca un certificado ONE |
 | `pnpm brand:assets` | Regenera los SVGs del brand kit, `favicon.ico` e iconos PWA/iOS desde la geometría «Impulso O·1» |

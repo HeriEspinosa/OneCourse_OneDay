@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { describeIssue, type Locale } from '@one/core';
+import { describeIssue, mapWithConcurrency, type Locale } from '@one/core';
 import {
   createApiKeys,
   createCertificates,
@@ -14,6 +14,7 @@ import {
   upsertPaths,
   upsertSpecializations,
   upsertTerms,
+  writeConcurrency,
 } from '@one/db';
 import { createLocalRunner } from '@one/practice/runners/local';
 import { readContentFolder } from './content-folder';
@@ -38,6 +39,7 @@ async function importContent() {
   const only = args.find((a) => a.startsWith('--only='))?.slice('--only='.length);
   const publish = !flags.has('--no-publish');
   const lang: Locale = flags.has('--en') ? 'en' : 'es';
+  const concurrency = parseConcurrency();
   const db = getDb();
 
   console.log(color.bold(`\nONE · importando contenido desde ${root}\n`));
@@ -50,9 +52,11 @@ async function importContent() {
     console.log(`  ${color.green('✓')} ${bundle.terms.length} nodos de taxonomía`);
   }
 
-  for (const course of bundle.courses) await upsertCourseDraft(db, course);
-  for (const course of bundle.courses) await setCourseRelations(db, course.key, course.relations);
-  console.log(`  ${color.green('✓')} ${bundle.courses.length} cursos en borrador`);
+  // Cursos en paralelo (limitado al pool): el costo dominante es la latencia de red de cada consulta.
+  // Las relaciones van después de TODOS los borradores porque apuntan a otros cursos.
+  const courseIds = await mapWithConcurrency(bundle.courses, concurrency, (course) => upsertCourseDraft(db, course));
+  await mapWithConcurrency(bundle.courses, concurrency, (course) => setCourseRelations(db, course.key, course.relations));
+  console.log(`  ${color.green('✓')} ${bundle.courses.length} cursos en borrador ${color.dim(`(${concurrency} en paralelo)`)}`);
 
   if (bundle.paths.length) await upsertPaths(db, bundle.paths);
   if (bundle.specializations.length) await upsertSpecializations(db, bundle.specializations);
@@ -63,19 +67,21 @@ async function importContent() {
   if (publish) {
     console.log(color.bold('\nONE Check\n'));
     const runner = process.env.CODE_RUNNER === 'local-unsafe' ? createLocalRunner() : undefined;
-    for (const course of bundle.courses) {
-      const row = await db.course.findUniqueOrThrow({ where: { key: course.key }, select: { id: true } });
-      const result = await publishCourse(db, row.id, { runner });
+    // Cada curso se imprime al terminar, así que el orden puede variar entre ejecuciones.
+    await mapWithConcurrency(bundle.courses, concurrency, async (course, index) => {
+      const result = await publishCourse(db, courseIds[index]!, { runner });
       const status = result.published ? color.green('PUBLICADO') : color.red('RECHAZADO');
-      console.log(`  ${status} ${course.key} ${color.dim(`(${result.report.totalMinutes} min · ${result.locales.join(', ')})`)}`);
+      // Un solo console.log por curso: con tareas en paralelo, sus líneas no se intercalan con las de otro.
+      const lines = [`  ${status} ${course.key} ${color.dim(`(${result.report.totalMinutes} min · ${result.locales.join(', ')})`)}`];
       for (const issue of result.report.issues) {
         const where = [issue.locale, issue.concept].filter(Boolean).join(' · ');
         const mark = issue.severity === 'error' ? color.red('✗') : color.yellow('!');
-        console.log(`     ${mark} ${describeIssue(issue, lang)} ${color.dim(where)}`);
+        lines.push(`     ${mark} ${describeIssue(issue, lang)} ${color.dim(where)}`);
       }
+      console.log(lines.join('\n'));
       result.tags.forEach((t) => tags.add(t));
       if (!result.published) failed++;
-    }
+    });
   }
 
   await reindexGraph(db);
@@ -84,6 +90,21 @@ async function importContent() {
   console.log('');
   await db.$disconnect();
   if (failed) process.exit(1);
+}
+
+/**
+ * Cursos que se procesan a la vez: `--concurrency=N` o, por defecto, lo que permite el pool
+ * de conexiones (`DB_POOL_MAX` − 1). Con 1 se recupera el comportamiento secuencial.
+ */
+function parseConcurrency(): number {
+  const raw = args.find((a) => a.startsWith('--concurrency='))?.slice('--concurrency='.length);
+  if (raw === undefined) return writeConcurrency();
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1) {
+    console.error(color.red(`--concurrency debe ser un entero mayor o igual a 1 (recibido: ${raw}).`));
+    process.exit(1);
+  }
+  return Math.min(value, writeConcurrency());
 }
 
 /** Pide a la web que invalide su caché (si está levantada). No falla si no responde. */
@@ -162,7 +183,7 @@ async function revoke() {
 const commands: Record<string, () => Promise<void>> = { import: importContent, grant, apikey: apiKey, revoke };
 const run = command ? commands[command] : undefined;
 if (!run) {
-  console.error('Comandos: import [carpeta] [--only=<curso>] [--no-publish] · grant <email> <rol> · apikey <org> [nombre] · revoke <código> <motivo>');
+  console.error('Comandos: import [carpeta] [--only=<curso>] [--no-publish] [--concurrency=N] · grant <email> <rol> · apikey <org> [nombre] · revoke <código> <motivo>');
   process.exit(1);
 }
 run().catch((error) => {

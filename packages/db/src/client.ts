@@ -29,13 +29,34 @@ export function normalizeDatabaseUrl(connectionString: string): string {
   }
 }
 
+/** Conexiones máximas del pool (`DB_POOL_MAX`, 5 por defecto). */
+export function dbPoolMax(): number {
+  const value = Number(process.env.DB_POOL_MAX ?? 5);
+  return Number.isInteger(value) && value > 0 ? value : 5;
+}
+
+/**
+ * Escrituras independientes que pueden ir en paralelo sin agotar el pool: se deja
+ * una conexión libre para consultas sueltas mientras otras están en transacción.
+ */
+export function writeConcurrency(): number {
+  return Math.max(1, dbPoolMax() - 1);
+}
+
+/**
+ * Espera máxima para obtener conexión al abrir una transacción interactiva. El valor por
+ * defecto de Prisma (2 s) es corto cuando varias transacciones comparten el pool contra
+ * una base remota, donde abrir una conexión TLS nueva ya cuesta cerca de un segundo.
+ */
+export const TRANSACTION_MAX_WAIT_MS = 15_000;
+
 function createClient(): PrismaClient {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error('DATABASE_URL no está configurada');
   return new PrismaClient({
     adapter: new PrismaPg({
       connectionString: normalizeDatabaseUrl(connectionString),
-      max: Number(process.env.DB_POOL_MAX ?? 5),
+      max: dbPoolMax(),
     }),
   });
 }

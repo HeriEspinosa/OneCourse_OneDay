@@ -123,6 +123,16 @@ Reglas que el ONE Check aplica o que conviene respetar:
 | YAML | Los textos con `: ` van entre comillas |
 | Finales de línea | LF (`.gitattributes` con `eol=lf`) |
 | Claves | Las `key` de cursos, rutas y especializaciones no se renombran: los certificados las referencian |
+| Datasets SQL | Las tablas se insertan según las claves foráneas del `schema` (primero las referenciadas), no según el orden del YAML: la práctica se guarda como `jsonb` y Postgres reordena las claves de los objetos |
+
+### Importación y rendimiento
+
+`pnpm content:import` escribe contra la base que indique `DATABASE_URL`. Contra una base remota (Neon) el costo dominante es la latencia de red de cada consulta, no el volumen de datos; por eso los cursos, los nodos de taxonomía, las rutas, las especializaciones y el índice de búsqueda se escriben **en paralelo**, limitados al pool de conexiones:
+
+- Por defecto se procesan `DB_POOL_MAX − 1` cursos a la vez (4 con el pool por defecto de 5); la conexión restante queda libre para consultas sueltas.
+- `--concurrency=N` lo reduce (`--concurrency=1` vuelve al modo secuencial, útil para depurar). Para subirlo, aumenta `DB_POOL_MAX` solo en la ejecución de la CLI.
+- Los resultados del ONE Check se imprimen a medida que termina cada curso, así que su orden puede variar entre ejecuciones.
+- Para corregir un único curso usa `--only=<curso>`.
 
 ## 5. Calidad
 

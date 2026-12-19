@@ -1,6 +1,6 @@
-import type { CourseLevel, Locale, RelationType, TaxonomyKind } from '@one/core';
+import { mapWithConcurrency, type CourseLevel, type Locale, type RelationType, type TaxonomyKind } from '@one/core';
 import { compilePractice } from '@one/practice';
-import type { Db } from '../client';
+import { TRANSACTION_MAX_WAIT_MS, writeConcurrency, type Db } from '../client';
 import type { Prisma } from '../generated/prisma/client';
 
 /** Escritura del BORRADOR. Usado por la CLI (contenido como código) y por Studio. */
@@ -45,7 +45,9 @@ const entries = <T>(value: Localized<T>) => Object.entries(value) as Array<[Loca
 export async function upsertTerms(db: Db, terms: TermInput[]): Promise<Map<string, string>> {
   const ids = new Map<string, string>();
   // Dos pasadas: primero los nodos, después la jerarquía (el padre puede venir después).
-  for (const [index, term] of terms.entries()) {
+  // Cada término es independiente: se escriben en paralelo (limitado al pool) para no pagar
+  // la latencia de red de la base de datos una consulta detrás de otra.
+  await mapWithConcurrency(terms, writeConcurrency(), async (term, index) => {
     const row = await db.taxonomyTerm.upsert({
       where: { key: term.key },
       create: { key: term.key, kind: term.kind, order: term.order ?? index, icon: term.icon },
@@ -60,11 +62,11 @@ export async function upsertTerms(db: Db, terms: TermInput[]): Promise<Map<strin
         update: data,
       });
     }
-  }
-  for (const term of terms) {
+  });
+  await mapWithConcurrency(terms, writeConcurrency(), async (term) => {
     const parentId = term.parent ? ids.get(term.parent) ?? (await db.taxonomyTerm.findUnique({ where: { key: term.parent } }))?.id : null;
     await db.taxonomyTerm.update({ where: { key: term.key }, data: { parentId: parentId ?? null } });
-  }
+  });
   return ids;
 }
 
@@ -119,7 +121,7 @@ export async function upsertCourseDraft(db: Db, input: CourseDraftInput, authorI
       }
       return course.id;
     },
-    { timeout: 60_000 },
+    { timeout: 60_000, maxWait: TRANSACTION_MAX_WAIT_MS },
   );
 }
 
@@ -144,8 +146,9 @@ export async function setCourseRelations(db: Db, courseKey: string, relations: A
   });
 }
 
+/** Rutas independientes entre sí: se escriben en paralelo (limitado al pool). */
 export async function upsertPaths(db: Db, paths: SequenceInput[]) {
-  for (const [index, input] of paths.entries()) {
+  await mapWithConcurrency(paths, writeConcurrency(), async (input, index) => {
     const path = await db.path.upsert({ where: { key: input.key }, create: { key: input.key, order: input.order ?? index }, update: { order: input.order ?? index } });
     for (const [locale, t] of entries(input.translations)) {
       const data = { title: t.title, slug: t.slug, summary: t.summary ?? '', seoTitle: t.seoTitle, seoDescription: t.seoDescription };
@@ -159,11 +162,12 @@ export async function upsertPaths(db: Db, paths: SequenceInput[]) {
         return c ? [{ pathId: path.id, courseId: c.id, order }] : [];
       }),
     });
-  }
+  });
 }
 
+/** Especializaciones independientes entre sí: se escriben en paralelo (limitado al pool). */
 export async function upsertSpecializations(db: Db, specs: SequenceInput[]) {
-  for (const [index, input] of specs.entries()) {
+  await mapWithConcurrency(specs, writeConcurrency(), async (input, index) => {
     const spec = await db.specialization.upsert({ where: { key: input.key }, create: { key: input.key, order: input.order ?? index }, update: { order: input.order ?? index } });
     for (const [locale, t] of entries(input.translations)) {
       const data = { title: t.title, slug: t.slug, summary: t.summary ?? '', outcomes: t.outcomes ?? [], seoTitle: t.seoTitle, seoDescription: t.seoDescription };
@@ -181,5 +185,5 @@ export async function upsertSpecializations(db: Db, specs: SequenceInput[]) {
         return p ? [{ specializationId: spec.id, pathId: p.id, order }] : [];
       }),
     });
-  }
+  });
 }

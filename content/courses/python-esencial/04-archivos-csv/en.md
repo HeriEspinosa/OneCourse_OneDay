@@ -1,7 +1,7 @@
 ---
 title: Reading CSV data
 slug: reading-csv-data
-objective: Turn CSV rows into totals per category with the csv module, skipping invalid rows without stopping the program.
+objective: Convert CSV rows into totals per category with the csv module, skipping invalid rows without stopping the program.
 minutes: 45
 ---
 

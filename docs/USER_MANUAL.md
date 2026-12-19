@@ -114,5 +114,7 @@ Los enlaces de acceso llegan a Mailpit: http://localhost:8026. El detalle de pro
 | El código de un certificado no se encuentra | Código incompleto o mal copiado | Copia el código completo `ONE-R-XXXX-XXXX-XXXX` |
 | `pnpm content:import` falla con un error de Prisma | PostgreSQL local detenido | `pnpm db:up` (o arranca el contenedor `onecourse-db-1`) |
 | El ONE Check rechaza un curso | Falta un idioma, un objetivo empieza con un verbo vago o una práctica no es válida | Lee el mensaje: indica el concepto y el idioma |
+| `pnpm content:import` tarda mucho contra producción | Cada consulta a la base remota paga la latencia de red | Publica solo lo que cambió con `--only=<curso>`; para más paralelismo sube `DB_POOL_MAX` al ejecutar la CLI (ver [TECHNICAL.md](TECHNICAL.md), sección 4) |
+| Al final aparece «caché del sitio no invalidada (401)» | `REVALIDATE_SECRET` del `.env` local distinto al configurado en Vercel | Copia el mismo valor en ambos lados; los cursos sí quedaron publicados, solo falta refrescar la caché |
 | Tras migrar la base, `next dev` da errores raros | El servidor conserva el cliente Prisma anterior | Detén y vuelve a arrancar `pnpm dev` |
 | La página se recarga en bucle tras editar `next.config.ts` | Reinicio automático de Next.js 16.4 | Detén y vuelve a arrancar `pnpm dev` |

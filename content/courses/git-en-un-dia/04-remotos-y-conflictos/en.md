@@ -1,7 +1,7 @@
 ---
 title: Remotes and conflicts
 slug: remotes-and-conflicts
-objective: Sync your branch with the remote and resolve a merge conflict without losing anyone's work.
+objective: Resolve a merge conflict after syncing your branch with the remote, without losing anyone's work.
 minutes: 40
 ---
 

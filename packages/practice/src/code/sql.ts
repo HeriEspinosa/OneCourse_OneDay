@@ -56,6 +56,33 @@ function __ident(name) {
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Error('Identificador inválido: ' + name);
   return '"' + name + '"';
 }
+// Orden de inserción que respeta las claves foráneas del esquema: primero las tablas referenciadas.
+// No se confía en el orden de las claves del dataset porque se guarda como jsonb, y Postgres
+// reordena las claves de los objetos (las más cortas primero): «fact_sales» quedaría antes
+// que «dim_products». Si hay un ciclo, se conserva el orden original y Postgres informa el error.
+async function __insertOrder(db, ns, tables) {
+  const res = await db.query(
+    "SELECT c.relname, p.relname FROM pg_constraint k" +
+      " JOIN pg_class c ON c.oid = k.conrelid JOIN pg_class p ON p.oid = k.confrelid" +
+      " JOIN pg_namespace n ON n.oid = c.relnamespace WHERE k.contype = 'f' AND n.nspname = $1",
+    [ns],
+    { rowMode: 'array' },
+  );
+  const parents = new Map(tables.map((t) => [t, new Set()]));
+  for (const [child, parent] of res.rows) {
+    if (child !== parent && parents.has(child) && parents.has(parent)) parents.get(child).add(parent);
+  }
+  const ordered = [];
+  const placed = new Set();
+  while (ordered.length < tables.length) {
+    const next =
+      tables.find((t) => !placed.has(t) && [...parents.get(t)].every((p) => placed.has(p))) ??
+      tables.find((t) => !placed.has(t));
+    placed.add(next);
+    ordered.push(next);
+  }
+  return ordered;
+}
 async function runSql(db, req) {
   const out = { cases: [] };
   const base = 'run_' + Math.random().toString(36).slice(2, 10);
@@ -66,7 +93,7 @@ async function runSql(db, req) {
       await db.exec('CREATE SCHEMA ' + ns + '; SET search_path TO ' + ns + ';');
       await db.exec(req.schema);
       const data = (req.cases[i].args && req.cases[i].args[0]) || {};
-      for (const table of Object.keys(data)) {
+      for (const table of await __insertOrder(db, ns, Object.keys(data))) {
         for (const row of data[table]) {
           const cols = Object.keys(row);
           const sql = 'INSERT INTO ' + __ident(table) + ' (' + cols.map(__ident).join(', ') + ') VALUES (' + cols.map((_, k) => '$' + (k + 1)).join(', ') + ')';

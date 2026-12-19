@@ -9,4 +9,5 @@ export * from './one/messages';
 export * from './one/certification';
 export * from './graph/recommend-next';
 export * from './diff';
+export * from './async';
 export * from './graph/intersections';
