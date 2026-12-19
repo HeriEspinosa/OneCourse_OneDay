@@ -40,12 +40,13 @@ parentPort.on('message', async ({ id, req }) => {
 
 const INIT_TIMEOUT_MS = 60_000;
 
-// Construido en tiempo de ejecución: los empaquetadores no deben reescribir esta resolución.
-const PGLITE = ['@electric-sql', 'pglite'].join('/');
+const PGLITE = '@electric-sql/pglite';
 
 function fallbackPgliteUrl(): string | null {
   try {
-    return pathToFileURL(createRequire(import.meta.url).resolve(PGLITE)).href;
+    // Resolución solo en tiempo de ejecución (CLI y tests bajo pnpm estricto): los empaquetadores
+    // no deben analizar ni reescribir esta llamada; en Next.js el worker carga el paquete por nombre.
+    return pathToFileURL(createRequire(import.meta.url).resolve(/* webpackIgnore: true */ PGLITE)).href;
   } catch {
     return null;
   }
