@@ -88,8 +88,8 @@ async function importContent() {
 
 /** Pide a la web que invalide su caché (si está levantada). No falla si no responde. */
 async function notifySite(tags: Set<string>) {
-  const site = process.env.NEXT_PUBLIC_SITE_URL;
-  const secret = process.env.REVALIDATE_SECRET;
+  const site = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, '');
+  const secret = process.env.REVALIDATE_SECRET?.trim();
   if (!site || !secret) return;
   try {
     const res = await fetch(`${site}/api/revalidate`, {
