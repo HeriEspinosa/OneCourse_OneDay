@@ -4,7 +4,7 @@ import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { nextCookies } from 'better-auth/next-js';
 import { magicLink } from 'better-auth/plugins/magic-link';
-import { getDb } from '@one/db';
+import { getDb, isSuperAdminEmail } from '@one/db';
 import { magicLinkEmail, sendEmail } from './email';
 import { getSocialProviders, isMagicLinkEnabled } from './env-check';
 import { reportError } from './mclog';
@@ -52,6 +52,14 @@ export const auth = betterAuth({
     cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   socialProviders: { ...google, ...github },
+  databaseHooks: {
+    user: {
+      create: {
+        // El super administrador recibe rol ADMIN automáticamente desde su primer acceso.
+        before: async (user) => (isSuperAdminEmail(user.email) ? { data: { ...user, role: 'ADMIN' } } : undefined),
+      },
+    },
+  },
   hooks: {
     // Anti-abuso del enlace mágico con un límite COMPARTIDO entre instancias (Upstash):
     // nadie puede usar el formulario para inundar de correos una dirección ni gastar la cuota de correo.
@@ -72,8 +80,12 @@ export const auth = betterAuth({
     // Pista de sesión para el navegador: se pone al entrar (enlace mágico, Google, GitHub) y se borra al salir.
     after: createAuthMiddleware(async (ctx) => {
       const secure = process.env.NODE_ENV === 'production';
-      if (ctx.context.newSession) ctx.setCookie(SESSION_HINT_COOKIE, '1', { path: '/', sameSite: 'lax', httpOnly: false, secure, maxAge: SESSION_SECONDS });
-      else if (ctx.path === '/sign-out') ctx.setCookie(SESSION_HINT_COOKIE, '', { path: '/', sameSite: 'lax', httpOnly: false, secure, maxAge: 0 });
+      if (ctx.context.newSession) {
+        if (isSuperAdminEmail(ctx.context.newSession.user.email) && ctx.context.newSession.user.role !== 'ADMIN') {
+          await getDb().user.update({ where: { id: ctx.context.newSession.user.id }, data: { role: 'ADMIN' } });
+        }
+        ctx.setCookie(SESSION_HINT_COOKIE, '1', { path: '/', sameSite: 'lax', httpOnly: false, secure, maxAge: SESSION_SECONDS });
+      } else if (ctx.path === '/sign-out') ctx.setCookie(SESSION_HINT_COOKIE, '', { path: '/', sameSite: 'lax', httpOnly: false, secure, maxAge: 0 });
     }),
   },
   // Límite por IP (el plugin de enlace mágico suma 5 peticiones/min entre envío y verificación).

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { getDb } from '../client';
-import { deleteUserAccount, exportUserData } from './account';
+import { deleteUserAccount, ensureSuperAdmin, exportUserData, isSuperAdminEmail, SUPER_ADMIN_EMAIL } from './account';
 import { runMaintenance } from './maintenance';
 
 /** Derechos sobre los datos y limpieza periódica, contra la base local. */
@@ -33,9 +33,33 @@ async function userWithActivity() {
   return id;
 }
 
+describe('super administrador', () => {
+  it('reconoce el correo canónico sin distinguir mayúsculas ni espacios', () => {
+    expect(SUPER_ADMIN_EMAIL).toBe('ing.espinosareyes@gmail.com');
+    expect(isSuperAdminEmail('ing.espinosareyes@gmail.com')).toBe(true);
+    expect(isSuperAdminEmail('  ING.ESPINOSAREYES@GMAIL.COM  ')).toBe(true);
+    expect(isSuperAdminEmail('otro@gmail.com')).toBe(false);
+    expect(isSuperAdminEmail(null)).toBe(false);
+    expect(isSuperAdminEmail(undefined)).toBe(false);
+  });
+});
+
 describe.skipIf(!hasDb)('datos personales y mantenimiento (integración)', () => {
   afterAll(async () => {
     await db.user.deleteMany({ where: { id: { in: users } } });
+  });
+
+  it('ensureSuperAdmin siembra y mantiene al super administrador como ADMIN de forma idempotente', async () => {
+    const first = await ensureSuperAdmin(db);
+    expect(first.email).toBe(SUPER_ADMIN_EMAIL);
+    expect(first.role).toBe('ADMIN');
+    expect(first.emailVerified).toBe(true);
+
+    await db.user.update({ where: { id: first.id }, data: { role: 'LEARNER', emailVerified: false } });
+    const restored = await ensureSuperAdmin(db);
+    expect(restored.id).toBe(first.id);
+    expect(restored.role).toBe('ADMIN');
+    expect(restored.emailVerified).toBe(true);
   });
 
   it('la exportación incluye lo personal pero ningún secreto', async () => {

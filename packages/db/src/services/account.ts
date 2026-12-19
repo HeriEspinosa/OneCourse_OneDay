@@ -1,4 +1,35 @@
+import { randomUUID } from 'node:crypto';
+import { BRAND } from '@one/core';
 import type { Db } from '../client';
+
+/** Correo del super administrador de la plataforma (siempre mantiene el rol ADMIN). */
+export const SUPER_ADMIN_EMAIL = 'ing.espinosareyes@gmail.com';
+
+export function isSuperAdminEmail(email: string | null | undefined): boolean {
+  return Boolean(email && email.trim().toLowerCase() === SUPER_ADMIN_EMAIL);
+}
+
+/**
+ * Garantiza que el super administrador exista con rol ADMIN y correo verificado.
+ * `emailVerified: true` permite que Better Auth enlace Google OAuth y magic links al primer acceso.
+ */
+export async function ensureSuperAdmin(db: Db) {
+  return db.user.upsert({
+    where: { email: SUPER_ADMIN_EMAIL },
+    create: {
+      id: randomUUID(),
+      email: SUPER_ADMIN_EMAIL,
+      name: BRAND.founder,
+      emailVerified: true,
+      role: 'ADMIN',
+      locale: 'es',
+    },
+    update: {
+      role: 'ADMIN',
+      emailVerified: true,
+    },
+  });
+}
 
 /**
  * Derechos sobre los datos personales (RGPD art. 15, 17 y 20; LFPDPPP derechos ARCO):

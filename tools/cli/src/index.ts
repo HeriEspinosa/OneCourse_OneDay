@@ -3,10 +3,13 @@ import { describeIssue, type Locale } from '@one/core';
 import {
   createApiKeys,
   createCertificates,
+  ensureSuperAdmin,
   getDb,
+  isSuperAdminEmail,
   publishCourse,
   reindexGraph,
   setCourseRelations,
+  SUPER_ADMIN_EMAIL,
   upsertCourseDraft,
   upsertPaths,
   upsertSpecializations,
@@ -38,6 +41,8 @@ async function importContent() {
   const db = getDb();
 
   console.log(color.bold(`\nONE · importando contenido desde ${root}\n`));
+  const admin = await ensureSuperAdmin(db);
+  console.log(`  ${color.green('✓')} super administrador: ${admin.email} (${admin.role})`);
   const bundle = await readContentFolder(root, only);
 
   if (bundle.terms.length) {
@@ -105,8 +110,14 @@ async function grant() {
     console.error('Uso: pnpm admin:grant <email> [ADMIN|EDITOR|LEARNER]');
     process.exit(1);
   }
+  if (isSuperAdminEmail(email) && role !== 'ADMIN') {
+    console.error(color.red(`${SUPER_ADMIN_EMAIL} es el super administrador y siempre mantiene el rol ADMIN.`));
+    process.exit(1);
+  }
   const db = getDb();
-  const user = await db.user.update({ where: { email }, data: { role: role as 'ADMIN' } }).catch(() => null);
+  const user = isSuperAdminEmail(email)
+    ? await ensureSuperAdmin(db)
+    : await db.user.update({ where: { email }, data: { role: role as 'ADMIN' } }).catch(() => null);
   if (!user) {
     console.error(color.red(`No existe un usuario con email ${email}. Inicia sesión en la web primero.`));
     process.exit(1);
