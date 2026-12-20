@@ -8,55 +8,62 @@
 
 ## 1. Stack
 
-| Ámbito | Tecnología |
-|---|---|
-| Monorepo | pnpm workspaces + Turborepo |
-| Web | Next.js 16 (App Router, Cache Components, Turbopack), React 19 |
-| Estilos | Tailwind CSS con tokens de `@one/ui` |
-| Base de datos | PostgreSQL + Prisma 7 (adaptador `pg`) |
-| Autenticación | Better Auth (enlace mágico, Google y GitHub opcionales) |
-| Validación | Zod en Server Actions, API REST y MCP |
+| Ámbito              | Tecnología                                                                    |
+| ------------------- | ----------------------------------------------------------------------------- |
+| Monorepo            | pnpm workspaces + Turborepo                                                   |
+| Web                 | Next.js 16 (App Router, Cache Components, Turbopack), React 19                |
+| Estilos             | Tailwind CSS con tokens de `@one/ui`                                          |
+| Base de datos       | PostgreSQL + Prisma 7 (adaptador `pg`)                                        |
+| Autenticación       | Better Auth (enlace mágico, Google y GitHub opcionales)                       |
+| Validación          | Zod en Server Actions, API REST y MCP                                         |
 | Ejecución de código | Proceso local (desarrollo y CI), Vercel Sandbox (producción), PGlite para SQL |
-| Límites anti-abuso | Upstash Redis (respaldo en memoria) |
-| Correo | Resend (Mailpit en local) |
-| Observabilidad | MCLog (errores de servidor y navegador, fallos silenciosos) |
-| Pruebas | Vitest (unitarias e integración), Playwright (e2e), Lighthouse CI |
+| Límites anti-abuso  | Upstash Redis (respaldo en memoria)                                           |
+| Correo              | Resend (Mailpit en local)                                                     |
+| Observabilidad      | MCLog (errores de servidor y navegador, fallos silenciosos)                   |
+| Pruebas             | Vitest (unitarias e integración), Playwright (e2e), Lighthouse CI             |
 
 ## 2. Decisiones de arquitectura
 
-Cada decisión sigue el formato *contexto → decisión → consecuencia*.
+Cada decisión sigue el formato _contexto → decisión → consecuencia_.
 
 ### D1. Modelo de borrador separado del modelo publicado
+
 - **Contexto:** el Studio edita a menudo y el sitio público necesita lecturas rápidas y estables.
 - **Decisión:** publicar copia una instantánea desnormalizada (`PublishedCourse`, `PublishedConcept`) tras pasar el ONE Check.
 - **Consecuencia:** el sitio lee una sola fila por página y se cachea con `cacheLife('max')`; editar nunca rompe lo publicado.
 
 ### D2. Las respuestas nunca salen del servidor
+
 - **Contexto:** una plataforma que certifica debe impedir que la respuesta se lea en el código de la página.
 - **Decisión:** la clave de cada práctica vive en `PracticeKey` y `PracticeDraft`. Cada intento genera una variante con semilla propia y se califica en el servidor.
 - **Consecuencia:** copiar respuestas de otro intento no sirve; hay pruebas automáticas que buscan fugas en HTML, API y MCP.
 
 ### D3. Cache Components con invalidación por etiquetas
+
 - **Contexto:** el catálogo cambia poco y lo personal cambia en cada petición.
 - **Decisión:** catálogo con `'use cache'` y `cacheTag`; lo personal dentro de `<Suspense>`.
 - **Consecuencia:** el shell estático sale prerenderizado. A cambio, una página no puede cambiar su estado HTTP después de empezar a enviarse (ver D6).
 
 ### D4. Contenido como código
+
 - **Contexto:** el catálogo debe revisarse, versionarse y reproducirse en cualquier entorno.
 - **Decisión:** `content/` guarda YAML y Markdown; `pnpm content:import` lo importa y publica pasando el ONE Check.
 - **Consecuencia:** un curso se revisa como un Pull Request y el mismo comando reconstruye el catálogo en local, CI o producción.
 
 ### D5. Certificación basada en evidencia y versionada
+
 - **Contexto:** un certificado solo vale si demuestra dominio real.
 - **Decisión:** reglas puras en `packages/core/src/one/certification.ts` con número de versión; cada certificado guarda una instantánea de lo que acreditó.
 - **Consecuencia:** si cambian las reglas o la ruta, los certificados antiguos siguen diciendo exactamente lo que acreditaron.
 
 ### D6. Estado HTTP de certificados decidido en el Proxy
-- **Contexto:** con Cache Components la página de certificado envía el shell con estado 200 y un `notFound()` posterior no puede devolver 404 (la documentación de Next.js 16 lo indica en *loading.js → Status codes*).
+
+- **Contexto:** con Cache Components la página de certificado envía el shell con estado 200 y un `notFound()` posterior no puede devolver 404 (la documentación de Next.js 16 lo indica en _loading.js → Status codes_).
 - **Decisión:** `src/proxy.ts` comprueba el código con una consulta ligera (`certificates.exists`) antes de renderizar. Responde 308 a la forma canónica, 404 reescribiendo al verificador o deja pasar.
 - **Consecuencia:** códigos inexistentes devuelven un 404 real sin coste para el resto de páginas, porque el `matcher` solo incluye esas rutas. Si la base de datos falla, el Proxy deja pasar y la página muestra la interfaz de no encontrado.
 
 ### D7. Ejecución de código del estudiante aislada
+
 - **Decisión:** `CODE_RUNNER=vercel-sandbox` en producción; `local-unsafe` solo en desarrollo y CI. `src/instrumentation.ts` impide arrancar en producción con el ejecutor local.
 - **Consecuencia:** ningún código de terceros corre en el proceso de la aplicación en producción.
 
@@ -85,19 +92,19 @@ erDiagram
   Concept ||--o{ PublishedConcept : publica_por_idioma
 ```
 
-| Grupo | Modelos | Notas |
-|---|---|---|
-| Identidad | `User`, `Session`, `Account`, `Verification` | Tablas de Better Auth. `User.role`: `LEARNER`, `EDITOR` o `ADMIN` |
-| Taxonomía | `TaxonomyTerm`, `TaxonomyTermTranslation` | Ramas, secciones, profesiones, industrias y tecnologías; `key` estable y slugs por idioma |
-| Autoría | `Course`, `Concept`, `Practice`, `PracticeDraft`, `PracticeLocale`, `PracticeKey`, `ContentRevision`, `CourseEvent` | Borrador, historial de versiones y actividad editorial |
-| Publicado | `PublishedCourse`, `PublishedConcept`, `SearchDocument` | Lectura rápida e índice de búsqueda (GIN de texto completo y trigramas) |
-| Aprendizaje | `Attempt`, `Enrollment`, `ConceptProgress`, `ActivityDay` | Intentos calificados, mejor nota por concepto y días ONE |
-| Rutas | `Path`, `PathCourse`, `Specialization`, `SpecializationPath` | Secuencias de cursos y de rutas |
-| Certificación | `Certificate` | Código único, instantánea JSON, versión de reglas, revocación |
-| Empresas | `Organization`, `ApiKey` | Acceso a la API REST y al MCP |
-| Archivos | `Asset` | Imágenes, PDF, Lottie, Rive y video (R2 y Cloudflare Stream) |
-| Sitio y auditoría | `SiteSetting`, `LegalOverride`, `AuditLog` | Banner global, personalizaciones legales en Markdown y bitácora administrativa (migración `20261219170000_studio_admin`) |
-| Retención, equipos y donaciones | `ReminderLog`, `ConceptFeedback`, `ConceptNote`, `OrganizationMember`, `OrganizationPathAssignment`, `Donation` | Recordatorios 7 días ONE-E, feedback de conceptos, notas/marcadores, equipos gratuitos y donaciones voluntarias vía Stripe (migraciones `20261220063000_product_growth_suite` y `20261220075000_donations_model`) |
+| Grupo                           | Modelos                                                                                                             | Notas                                                                                                                                                                                                             |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identidad                       | `User`, `Session`, `Account`, `Verification`                                                                        | Tablas de Better Auth. `User.role`: `LEARNER`, `EDITOR` o `ADMIN`                                                                                                                                                 |
+| Taxonomía                       | `TaxonomyTerm`, `TaxonomyTermTranslation`                                                                           | Ramas, secciones, profesiones, industrias y tecnologías; `key` estable y slugs por idioma                                                                                                                         |
+| Autoría                         | `Course`, `Concept`, `Practice`, `PracticeDraft`, `PracticeLocale`, `PracticeKey`, `ContentRevision`, `CourseEvent` | Borrador, historial de versiones y actividad editorial                                                                                                                                                            |
+| Publicado                       | `PublishedCourse`, `PublishedConcept`, `SearchDocument`                                                             | Lectura rápida e índice de búsqueda (GIN de texto completo y trigramas)                                                                                                                                           |
+| Aprendizaje                     | `Attempt`, `Enrollment`, `ConceptProgress`, `ActivityDay`                                                           | Intentos calificados, mejor nota por concepto y días ONE                                                                                                                                                          |
+| Rutas                           | `Path`, `PathCourse`, `Specialization`, `SpecializationPath`                                                        | Secuencias de cursos y de rutas                                                                                                                                                                                   |
+| Certificación                   | `Certificate`                                                                                                       | Código único, instantánea JSON, versión de reglas, revocación                                                                                                                                                     |
+| Empresas                        | `Organization`, `ApiKey`                                                                                            | Acceso a la API REST y al MCP                                                                                                                                                                                     |
+| Archivos                        | `Asset`                                                                                                             | Imágenes, PDF, Lottie, Rive y video (R2 y Cloudflare Stream)                                                                                                                                                      |
+| Sitio y auditoría               | `SiteSetting`, `LegalOverride`, `AuditLog`                                                                          | Banner global, personalizaciones legales en Markdown y bitácora administrativa (migración `20261219170000_studio_admin`)                                                                                          |
+| Retención, equipos y donaciones | `ReminderLog`, `ConceptFeedback`, `ConceptNote`, `OrganizationMember`, `OrganizationPathAssignment`, `Donation`     | Recordatorios 7 días ONE-E, feedback de conceptos, notas/marcadores, equipos gratuitos y donaciones voluntarias vía Stripe (migraciones `20261220063000_product_growth_suite` y `20261220075000_donations_model`) |
 
 Las migraciones están en `packages/db/prisma/migrations` y se aplican con `pnpm db:deploy`. Nunca se edita una migración ya aplicada.
 
@@ -124,19 +131,19 @@ course.yaml                 nivel, términos de taxonomía, relaciones y textos 
 
 Reglas que el ONE Check aplica o que conviene respetar:
 
-| Regla | Detalle |
-|---|---|
-| Conceptos y duración | 3–8 conceptos, ≤ 60 min por concepto, ≤ 360 min por curso |
-| Objetivo | ≤ 160 caracteres y empieza por un verbo de acción (en inglés, de la lista `EN_ACTION_VERBS` de `objective.ts`) |
-| Noción | ≥ 40 palabras; con menos de 200 (sin contar código) hay aviso SEO |
-| SEO | Título 15–60 caracteres; resumen 70–160 caracteres |
-| Relaciones | `PREREQUISITE` se declara en el curso que **es** prerrequisito (`from` habilita a `to`); también `NEXT` y `RELATED` |
-| Quiz numérico | Las expresiones se validan con todas las variables en 1,5: protege las restas en divisores con `max(…, 1)` |
-| Simulación | La nota es la del **final** alcanzado (aprueba con 0,7): las malas decisiones deben llevar a finales con nota baja |
-| YAML | Los textos con `: ` van entre comillas |
-| Finales de línea | LF (`.gitattributes` con `eol=lf`) |
-| Claves | Las `key` de cursos, rutas y especializaciones no se renombran: los certificados las referencian |
-| Datasets SQL | Las tablas se insertan según las claves foráneas del `schema` (primero las referenciadas), no según el orden del YAML: la práctica se guarda como `jsonb` y Postgres reordena las claves de los objetos |
+| Regla                | Detalle                                                                                                                                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Conceptos y duración | 3–8 conceptos, ≤ 60 min por concepto, ≤ 360 min por curso                                                                                                                                               |
+| Objetivo             | ≤ 160 caracteres y empieza por un verbo de acción (en inglés, de la lista `EN_ACTION_VERBS` de `objective.ts`)                                                                                          |
+| Noción               | ≥ 40 palabras; con menos de 200 (sin contar código) hay aviso SEO                                                                                                                                       |
+| SEO                  | Título 15–60 caracteres; resumen 70–160 caracteres                                                                                                                                                      |
+| Relaciones           | `PREREQUISITE` se declara en el curso que **es** prerrequisito (`from` habilita a `to`); también `NEXT` y `RELATED`                                                                                     |
+| Quiz numérico        | Las expresiones se validan con todas las variables en 1,5: protege las restas en divisores con `max(…, 1)`                                                                                              |
+| Simulación           | La nota es la del **final** alcanzado (aprueba con 0,7): las malas decisiones deben llevar a finales con nota baja                                                                                      |
+| YAML                 | Los textos con `: ` van entre comillas                                                                                                                                                                  |
+| Finales de línea     | LF (`.gitattributes` con `eol=lf`)                                                                                                                                                                      |
+| Claves               | Las `key` de cursos, rutas y especializaciones no se renombran: los certificados las referencian                                                                                                        |
+| Datasets SQL         | Las tablas se insertan según las claves foráneas del `schema` (primero las referenciadas), no según el orden del YAML: la práctica se guarda como `jsonb` y Postgres reordena las claves de los objetos |
 
 ### Importación y rendimiento
 
@@ -159,25 +166,25 @@ Las relaciones entre cursos se comparan aparte: si solo cambian ellas, se reescr
 
 ## 5. Calidad
 
-| Comprobación | Comando |
-|---|---|
-| Tipos | `pnpm typecheck` |
-| Lint | `pnpm lint` |
-| Pruebas unitarias e integración (requieren la base local) | `pnpm test` |
-| Auditoría de dependencias | `pnpm audit --audit-level=high` (obligatoria en CI; overrides en `pnpm-workspace.yaml`) |
-| Pruebas unitarias web | `pnpm --filter @one/web test` (Vitest en `apps/web/src`, incluida en CI) |
-| e2e (Playwright desktop y móvil contra `pnpm dev`, con Mailpit) | `pnpm test:e2e` |
-| Formato | `pnpm format:check` (todavía no está en la CI: el repositorio tiene deuda de formato) |
+| Comprobación                                                    | Comando                                                                                        |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Tipos                                                           | `pnpm typecheck`                                                                               |
+| Lint                                                            | `pnpm lint`                                                                                    |
+| Pruebas unitarias e integración (requieren la base local)       | `pnpm test`                                                                                    |
+| Auditoría de dependencias                                       | `pnpm audit --audit-level=high` (obligatoria en CI; overrides en `pnpm-workspace.yaml`)        |
+| Pruebas unitarias web                                           | `pnpm --filter @one/web test` (Vitest en `apps/web/src`, incluida en CI)                       |
+| e2e (Playwright desktop y móvil contra `pnpm dev`, con Mailpit) | `pnpm test:e2e`                                                                                |
+| Formato                                                         | `pnpm format:check` (activo en CI; excluye `content/` y activos binarios en `.prettierignore`) |
 
 Los helpers de prueba que simulan evidencia o clonan cursos viven en `packages/db/src/testing.ts` y se importan como `@one/db/testing`; nunca desde el código de la aplicación.
 
 ## 6. Guía de escalabilidad
 
-| Presión | Primera respuesta | Siguiente paso |
-|---|---|---|
-| Más visitas al catálogo | Ya cacheado con `cacheLife('max')` e invalidación por etiquetas | CDN de Vercel; caché remota (`'use cache: remote'`) si se necesitan entradas compartidas entre instancias |
-| Más intentos de práctica | Índices por `userId` y `conceptId`; el calificador es puro | Cola para la ejecución de código y más concurrencia en Vercel Sandbox |
-| Catálogo grande (miles de cursos) | Búsqueda con índices GIN (≈ 54 ms con 20 000 documentos) | Motor de búsqueda dedicado si se necesitan facetas complejas |
-| Conexiones a PostgreSQL | URL con *pooler* (`DATABASE_URL`) y `DB_POOL_MAX` | Réplicas de lectura para el modelo publicado |
-| Abuso o picos de tráfico | Límites de Upstash por IP y por API key | Reglas del firewall de Vercel |
-| Nuevos idiomas | `LOCALES` en `@one/core` y mensajes en `apps/web/src/i18n` | El ONE Check exige que cada curso tenga todos los idiomas publicados |
+| Presión                           | Primera respuesta                                               | Siguiente paso                                                                                            |
+| --------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Más visitas al catálogo           | Ya cacheado con `cacheLife('max')` e invalidación por etiquetas | CDN de Vercel; caché remota (`'use cache: remote'`) si se necesitan entradas compartidas entre instancias |
+| Más intentos de práctica          | Índices por `userId` y `conceptId`; el calificador es puro      | Cola para la ejecución de código y más concurrencia en Vercel Sandbox                                     |
+| Catálogo grande (miles de cursos) | Búsqueda con índices GIN (≈ 54 ms con 20 000 documentos)        | Motor de búsqueda dedicado si se necesitan facetas complejas                                              |
+| Conexiones a PostgreSQL           | URL con _pooler_ (`DATABASE_URL`) y `DB_POOL_MAX`               | Réplicas de lectura para el modelo publicado                                                              |
+| Abuso o picos de tráfico          | Límites de Upstash por IP y por API key                         | Reglas del firewall de Vercel                                                                             |
+| Nuevos idiomas                    | `LOCALES` en `@one/core` y mensajes en `apps/web/src/i18n`      | El ONE Check exige que cada curso tenga todos los idiomas publicados                                      |

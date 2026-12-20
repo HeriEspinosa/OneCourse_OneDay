@@ -37,7 +37,8 @@ export default async function ApiKeysStudio() {
               actions={<OrgActions org={org} labels={t} common={common} />}
             >
               <p className="mb-3 text-xs text-muted">
-                <code className="font-mono">{org.slug}</code> · {t.domains}: {org.domains.join(', ') || '—'}
+                <code className="font-mono">{org.slug}</code> · {t.domains}:{' '}
+                {org.domains.join(', ') || '—'}
               </p>
               <ul className="mb-4 divide-y divide-line text-sm">
                 {org.apiKeys.map((key) => (
@@ -52,7 +53,9 @@ export default async function ApiKeysStudio() {
                       <span className="ml-auto text-xs font-semibold text-danger">{t.revoked}</span>
                     ) : (
                       <form action={revokeApiKey.bind(null, key.id)} className="ml-auto">
-                        <button className="text-xs font-semibold text-danger hover:underline">{t.revoke}</button>
+                        <button className="text-xs font-semibold text-danger hover:underline">
+                          {t.revoke}
+                        </button>
                       </form>
                     )}
                   </li>

@@ -33,12 +33,19 @@ function EntryList({ entries, when, labels, someone }: ListProps) {
             <Icon className={`mt-0.5 size-4 shrink-0 ${kind.tone}`} aria-hidden />
             <div className="min-w-0">
               <p>
-                <span className="font-semibold">{entry.actor ? entry.actor.name || entry.actor.email : someone}</span> {labels.kinds[entry.kind]}{' '}
+                <span className="font-semibold">
+                  {entry.actor ? entry.actor.name || entry.actor.email : someone}
+                </span>{' '}
+                {labels.kinds[entry.kind]}{' '}
                 <time className="text-muted" dateTime={entry.createdAt.toISOString()}>
                   · {when.format(entry.createdAt)}
                 </time>
               </p>
-              {entry.note ? <p className="mt-1 whitespace-pre-wrap rounded-lg bg-paper px-3 py-2 text-ink-soft">{entry.note}</p> : null}
+              {entry.note ? (
+                <p className="mt-1 whitespace-pre-wrap rounded-lg bg-paper px-3 py-2 text-ink-soft">
+                  {entry.note}
+                </p>
+              ) : null}
             </div>
           </li>
         );
@@ -63,13 +70,18 @@ export function CourseActivity({ entries, locale, labels, someone }: Props) {
   const list = { when, labels, someone };
   return (
     <section aria-labelledby="activity-title" className="mt-6 border-t border-line pt-4">
-      <h3 id="activity-title" className="mb-3 text-sm font-bold uppercase tracking-wider text-muted">
+      <h3
+        id="activity-title"
+        className="mb-3 text-sm font-bold uppercase tracking-wider text-muted"
+      >
         {labels.title}
       </h3>
       <EntryList entries={entries.slice(0, VISIBLE)} {...list} />
       {entries.length > VISIBLE ? (
         <details className="mt-3">
-          <summary className="cursor-pointer text-sm font-semibold text-muted hover:text-ink">{fmt(labels.more, { n: entries.length - VISIBLE })}</summary>
+          <summary className="cursor-pointer text-sm font-semibold text-muted hover:text-ink">
+            {fmt(labels.more, { n: entries.length - VISIBLE })}
+          </summary>
           <div className="mt-3">
             <EntryList entries={entries.slice(VISIBLE)} {...list} />
           </div>

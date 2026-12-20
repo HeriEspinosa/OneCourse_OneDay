@@ -61,12 +61,16 @@ export function splitSimulation(authoring: SimulationAuthoring): {
   if (!nodes[start]) issues.push(`start: el nodo "${start}" no existe`);
 
   for (const [id, node] of Object.entries(nodes)) {
-    if (node.ending && node.choices.length) issues.push(`nodes.${id}: un final no puede tener opciones`);
-    if (!node.ending && node.choices.length < 2) issues.push(`nodes.${id}: un nodo de decisión necesita al menos 2 opciones`);
+    if (node.ending && node.choices.length)
+      issues.push(`nodes.${id}: un final no puede tener opciones`);
+    if (!node.ending && node.choices.length < 2)
+      issues.push(`nodes.${id}: un nodo de decisión necesita al menos 2 opciones`);
     node.choices.forEach((choice, i) => {
-      if (!nodes[choice.next]) issues.push(`nodes.${id}.choices[${i}].next: el nodo "${choice.next}" no existe`);
+      if (!nodes[choice.next])
+        issues.push(`nodes.${id}.choices[${i}].next: el nodo "${choice.next}" no existe`);
       for (const comp of Object.keys(choice.effects)) {
-        if (!competencyIds.has(comp)) issues.push(`nodes.${id}.choices[${i}].effects: competencia "${comp}" no declarada`);
+        if (!competencyIds.has(comp))
+          issues.push(`nodes.${id}.choices[${i}].effects: competencia "${comp}" no declarada`);
       }
     });
   }
@@ -81,11 +85,13 @@ export function splitSimulation(authoring: SimulationAuthoring): {
         return;
       }
       state.set(id, 'visiting');
-      for (const choice of nodes[id]?.choices ?? []) if (nodes[choice.next]) visit(choice.next, [...trail, id]);
+      for (const choice of nodes[id]?.choices ?? [])
+        if (nodes[choice.next]) visit(choice.next, [...trail, id]);
       state.set(id, 'done');
     };
     visit(start, []);
-    for (const id of Object.keys(nodes)) if (!state.has(id)) issues.push(`nodes.${id}: inalcanzable desde "${start}"`);
+    for (const id of Object.keys(nodes))
+      if (!state.has(id)) issues.push(`nodes.${id}: inalcanzable desde "${start}"`);
   }
 
   if (!Object.values(nodes).some((n) => n.ending && n.ending.score >= 0.999)) {
@@ -93,7 +99,12 @@ export function splitSimulation(authoring: SimulationAuthoring): {
   }
 
   return {
-    spec: { kind: 'SIMULATION', title: authoring.title, intro: authoring.intro, competencies: authoring.competencies },
+    spec: {
+      kind: 'SIMULATION',
+      title: authoring.title,
+      intro: authoring.intro,
+      competencies: authoring.competencies,
+    },
     key: { kind: 'SIMULATION', start, nodes },
     issues,
   };
@@ -132,10 +143,17 @@ export interface SimulationResult {
   steps: number;
 }
 
-function presentChoices(key: SimulationKey, seed: string, nodeId: string, step: number): Array<[string, number]> {
+function presentChoices(
+  key: SimulationKey,
+  seed: string,
+  nodeId: string,
+  step: number,
+): Array<[string, number]> {
   const rng = createRng(`${seed}::${step}::${nodeId}`);
   const count = key.nodes[nodeId]?.choices.length ?? 0;
-  return rng.shuffle(Array.from({ length: count }, (_, i) => i)).map((i) => [rng.id(6), i] as [string, number]);
+  return rng
+    .shuffle(Array.from({ length: count }, (_, i) => i))
+    .map((i) => [rng.id(6), i] as [string, number]);
 }
 
 export function startSimulation(key: SimulationKey, seed: string): SimulationState {
@@ -151,7 +169,12 @@ export function startSimulation(key: SimulationKey, seed: string): SimulationSta
   };
 }
 
-export function renderSimulationView(spec: SimulationSpec, key: SimulationKey, state: SimulationState, consequence?: string): SimulationView {
+export function renderSimulationView(
+  spec: SimulationSpec,
+  key: SimulationKey,
+  state: SimulationState,
+  consequence?: string,
+): SimulationView {
   const node = key.nodes[state.nodeId];
   if (!node) throw new Error(`Nodo ${state.nodeId} no existe`);
   return {
@@ -183,7 +206,8 @@ export function advanceSimulation(
   const choice = node.choices[entry[1]]!;
 
   const scores = { ...state.scores };
-  for (const [comp, delta] of Object.entries(choice.effects)) scores[comp] = (scores[comp] ?? 0) + delta;
+  for (const [comp, delta] of Object.entries(choice.effects))
+    scores[comp] = (scores[comp] ?? 0) + delta;
 
   const step = state.step + 1;
   const nextNode = key.nodes[choice.next]!;
@@ -201,7 +225,11 @@ export function advanceSimulation(
   };
 }
 
-export function gradeSimulation(spec: SimulationSpec, key: SimulationKey, state: SimulationState): SimulationResult {
+export function gradeSimulation(
+  spec: SimulationSpec,
+  key: SimulationKey,
+  state: SimulationState,
+): SimulationResult {
   const ending = key.nodes[state.nodeId]?.ending;
   if (!state.finished || !ending) throw new SimulationError('La simulación no ha terminado');
   return {

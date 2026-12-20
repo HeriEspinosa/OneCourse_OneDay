@@ -14,8 +14,12 @@ export function LocaleSwitcher({ locale, label }: { locale: Locale; label: strin
   const other = LOCALES.find((l) => l !== locale)!;
 
   const go = () => {
-    const alternate = document.querySelector<HTMLLinkElement>(`link[rel="alternate"][hreflang="${LOCALE_META[other].hreflang}"]`);
-    const target = alternate ? new URL(alternate.href).pathname : translatePathname(window.location.pathname, other);
+    const alternate = document.querySelector<HTMLLinkElement>(
+      `link[rel="alternate"][hreflang="${LOCALE_META[other].hreflang}"]`,
+    );
+    const target = alternate
+      ? new URL(alternate.href).pathname
+      : translatePathname(window.location.pathname, other);
     document.cookie = `one-locale=${other}; path=/; max-age=31536000; samesite=lax`;
     router.push(target + window.location.search);
   };

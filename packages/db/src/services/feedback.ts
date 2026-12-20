@@ -14,7 +14,8 @@ export interface SubmitFeedbackInput {
 
 /** Registra retroalimentación o reporte de error sobre un concepto específico. */
 export async function submitConceptFeedback(db: Db, input: SubmitFeedbackInput) {
-  const rating = input.rating && input.rating >= 1 && input.rating <= 5 ? Math.round(input.rating) : null;
+  const rating =
+    input.rating && input.rating >= 1 && input.rating <= 5 ? Math.round(input.rating) : null;
   return db.conceptFeedback.create({
     data: {
       userId: input.userId ?? null,
@@ -30,7 +31,10 @@ export async function submitConceptFeedback(db: Db, input: SubmitFeedbackInput) 
 }
 
 /** Lista los reportes de conceptos para Studio, con conteos por estado. */
-export async function listConceptFeedback(db: Db, options?: { status?: FeedbackStatus; take?: number }) {
+export async function listConceptFeedback(
+  db: Db,
+  options?: { status?: FeedbackStatus; take?: number },
+) {
   const [items, counts] = await Promise.all([
     db.conceptFeedback.findMany({
       where: options?.status ? { status: options.status } : {},
@@ -45,7 +49,13 @@ export async function listConceptFeedback(db: Db, options?: { status?: FeedbackS
             key: true,
             courseId: true,
             translations: { select: { locale: true, title: true } },
-            course: { select: { id: true, key: true, translations: { select: { locale: true, title: true } } } },
+            course: {
+              select: {
+                id: true,
+                key: true,
+                translations: { select: { locale: true, title: true } },
+              },
+            },
           },
         },
       },

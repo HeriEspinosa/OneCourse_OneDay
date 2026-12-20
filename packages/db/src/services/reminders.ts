@@ -23,8 +23,13 @@ export interface DueConsolidationReminder {
  * necesario para obtener un Certificado de Especialización (`ONE-E-…`).
  * Idempotente: omite cualquier combinación ya registrada en `ReminderLog`.
  */
-export async function findDueConsolidationReminders(db: Db, now = new Date()): Promise<DueConsolidationReminder[]> {
-  const cutoff = new Date(now.getTime() - CERTIFICATION_RULES.specialization.consolidationDelayDays * DAY_MS);
+export async function findDueConsolidationReminders(
+  db: Db,
+  now = new Date(),
+): Promise<DueConsolidationReminder[]> {
+  const cutoff = new Date(
+    now.getTime() - CERTIFICATION_RULES.specialization.consolidationDelayDays * DAY_MS,
+  );
 
   // Certificados de ruta vigentes emitidos hace al menos 7 días, de usuarios que aceptan recordatorios.
   const certs = await db.certificate.findMany({
@@ -78,7 +83,9 @@ export async function findDueConsolidationReminders(db: Db, now = new Date()): P
     if (!path || !path.specializations.length) continue;
 
     const courseIds = path.courses.map((pc) => pc.courseId);
-    const consolidationAfter = new Date(cert.issuedAt.getTime() + CERTIFICATION_RULES.specialization.consolidationDelayDays * DAY_MS);
+    const consolidationAfter = new Date(
+      cert.issuedAt.getTime() + CERTIFICATION_RULES.specialization.consolidationDelayDays * DAY_MS,
+    );
 
     // Si ya aprobó una práctica de esta ruta tras los 7 días, ya consolidó esta ruta.
     const alreadyConsolidated = await db.attempt.findFirst({
@@ -132,7 +139,9 @@ export async function recordReminderSent(
   params: { userId: string; kind: 'CONSOLIDATION_7D' | 'STREAK_NUDGE'; refKey: string },
 ) {
   await db.reminderLog.upsert({
-    where: { userId_kind_refKey: { userId: params.userId, kind: params.kind, refKey: params.refKey } },
+    where: {
+      userId_kind_refKey: { userId: params.userId, kind: params.kind, refKey: params.refKey },
+    },
     create: { userId: params.userId, kind: params.kind, refKey: params.refKey },
     update: {},
   });
@@ -144,7 +153,9 @@ export async function updateLearnerPreferences(
   db: Db,
   userId: string,
   prefs: { emailReminders?: boolean; publicProfile?: boolean; handle?: string | null },
-): Promise<{ ok: true; handle: string | null } | { ok: false; error: 'invalid-handle' | 'handle-taken' }> {
+): Promise<
+  { ok: true; handle: string | null } | { ok: false; error: 'invalid-handle' | 'handle-taken' }
+> {
   let cleanHandle: string | null | undefined = prefs.handle;
   if (typeof prefs.handle === 'string') {
     const trimmed = prefs.handle.trim().toLowerCase();
@@ -152,7 +163,10 @@ export async function updateLearnerPreferences(
       cleanHandle = null;
     } else {
       if (!HANDLE_REGEX.test(trimmed)) return { ok: false, error: 'invalid-handle' };
-      const existing = await db.user.findUnique({ where: { handle: trimmed }, select: { id: true } });
+      const existing = await db.user.findUnique({
+        where: { handle: trimmed },
+        select: { id: true },
+      });
       if (existing && existing.id !== userId) return { ok: false, error: 'handle-taken' };
       cleanHandle = trimmed;
     }
@@ -161,7 +175,9 @@ export async function updateLearnerPreferences(
   const updated = await db.user.update({
     where: { id: userId },
     data: {
-      ...(typeof prefs.emailReminders === 'boolean' ? { emailReminders: prefs.emailReminders } : {}),
+      ...(typeof prefs.emailReminders === 'boolean'
+        ? { emailReminders: prefs.emailReminders }
+        : {}),
       ...(typeof prefs.publicProfile === 'boolean' ? { publicProfile: prefs.publicProfile } : {}),
       ...(cleanHandle !== undefined ? { handle: cleanHandle } : {}),
     },

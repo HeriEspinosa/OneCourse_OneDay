@@ -144,7 +144,8 @@ export async function importCourseBundle(
     });
     const foundTargets = new Set(existingTargets.map((t) => t.key));
     for (const key of targetKeys) {
-      if (!foundTargets.has(key)) warnings.push(`Relación omitida: el curso «${key}» no existe aún.`);
+      if (!foundTargets.has(key))
+        warnings.push(`Relación omitida: el curso «${key}» no existe aún.`);
     }
     await setCourseRelations(db, effective.key, effective.relations);
   }
@@ -167,7 +168,10 @@ export async function duplicateCourse(
 }
 
 /** Duplica un concepto dentro del mismo curso, justo después del original, conservando su práctica. */
-export async function duplicateConcept(db: Db, conceptId: string): Promise<{ id: string; courseId: string } | null> {
+export async function duplicateConcept(
+  db: Db,
+  conceptId: string,
+): Promise<{ id: string; courseId: string } | null> {
   const source = await db.concept.findUnique({
     where: { id: conceptId },
     include: { translations: true, practice: { include: { draft: true } } },
@@ -189,7 +193,10 @@ export async function duplicateConcept(db: Db, conceptId: string): Promise<{ id:
       const insertAt = source.order + 1;
       for (const sibling of siblings) {
         if (sibling.order >= insertAt) {
-          await tx.concept.update({ where: { id: sibling.id }, data: { order: sibling.order + 1 } });
+          await tx.concept.update({
+            where: { id: sibling.id },
+            data: { order: sibling.order + 1 },
+          });
         }
       }
 
@@ -235,15 +242,26 @@ export async function duplicateConcept(db: Db, conceptId: string): Promise<{ id:
  * Elimina un curso por completo (borrador, modelo publicado e índice de búsqueda).
  * Devuelve las etiquetas de caché que debe invalidar la aplicación web.
  */
-export async function deleteCourse(db: Db, courseId: string): Promise<{ key: string; tags: string[] } | null> {
-  const existing = await db.course.findUnique({ where: { id: courseId }, select: { id: true, key: true } });
+export async function deleteCourse(
+  db: Db,
+  courseId: string,
+): Promise<{ key: string; tags: string[] } | null> {
+  const existing = await db.course.findUnique({
+    where: { id: courseId },
+    select: { id: true, key: true },
+  });
   if (!existing) return null;
 
   await db.$transaction([
     db.publishedConcept.deleteMany({ where: { courseId } }),
     db.publishedCourse.deleteMany({ where: { courseId } }),
     db.searchDocument.deleteMany({
-      where: { OR: [{ type: 'COURSE', refId: courseId }, { type: 'CONCEPT', parentId: courseId }] },
+      where: {
+        OR: [
+          { type: 'COURSE', refId: courseId },
+          { type: 'CONCEPT', parentId: courseId },
+        ],
+      },
     }),
     db.course.delete({ where: { id: courseId } }),
   ]);

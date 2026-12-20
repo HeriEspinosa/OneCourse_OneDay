@@ -40,7 +40,9 @@ export function CreateTeamForm({ locale }: { locale: Locale }) {
   return (
     <form onSubmit={onSubmit} className="card p-6 space-y-4">
       <div>
-        <h2 className="text-lg font-bold">{isEn ? 'Create a new team' : 'Crear un nuevo equipo'}</h2>
+        <h2 className="text-lg font-bold">
+          {isEn ? 'Create a new team' : 'Crear un nuevo equipo'}
+        </h2>
         <p className="mt-1 text-sm text-muted">
           {isEn
             ? 'Assign ONE learning paths to your team and track verified progress and certificates.'

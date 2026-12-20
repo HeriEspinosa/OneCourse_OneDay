@@ -5,9 +5,23 @@
 
 // Dentro de una única sentencia SELECT/WITH solo pueden aparecer estas formas de escribir datos
 // (CTE que modifican datos, SELECT INTO). El resto de comandos no cabe en un SELECT.
-const FORBIDDEN = ['insert', 'update', 'delete', 'merge', 'into', 'copy', 'truncate', 'drop', 'alter', 'create', 'grant', 'revoke'];
+const FORBIDDEN = [
+  'insert',
+  'update',
+  'delete',
+  'merge',
+  'into',
+  'copy',
+  'truncate',
+  'drop',
+  'alter',
+  'create',
+  'grant',
+  'revoke',
+];
 // Funciones de sistema o que ejecutan SQL dinámico.
-const FORBIDDEN_FUNCTIONS = /\b(pg_[a-z_]*|lo_[a-z_]+|dblink[a-z_]*|current_setting|set_config|query_to_xml[a-z_]*|cursor_to_xml[a-z_]*|txid_[a-z_]+)\s*\(/i;
+const FORBIDDEN_FUNCTIONS =
+  /\b(pg_[a-z_]*|lo_[a-z_]+|dblink[a-z_]*|current_setting|set_config|query_to_xml[a-z_]*|cursor_to_xml[a-z_]*|txid_[a-z_]+)\s*\(/i;
 
 /** Quita comentarios y literales (para analizar solo la estructura de la consulta). */
 function stripLiterals(sql: string): string {
@@ -32,7 +46,8 @@ export function validateStudentSql(sql: string): string | null {
   if (!/^(select|with)\b/i.test(bare)) return 'La consulta debe empezar con SELECT o WITH.';
   const words = new Set(bare.toLowerCase().match(/[a-z_]+/g) ?? []);
   const blocked = FORBIDDEN.find((w) => words.has(w));
-  if (blocked) return `No se permite «${blocked.toUpperCase()}» en esta práctica: solo consultas de lectura.`;
+  if (blocked)
+    return `No se permite «${blocked.toUpperCase()}» en esta práctica: solo consultas de lectura.`;
   if (FORBIDDEN_FUNCTIONS.test(bare)) return 'No se permiten funciones del sistema.';
   return null;
 }

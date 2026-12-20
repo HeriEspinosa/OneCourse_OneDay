@@ -31,13 +31,23 @@ export default async function MethodPage() {
 
   return (
     <>
-      <JsonLd data={[methodLd(locale), breadcrumbLd([{ name: t.nav.home, href: routes.home(locale) }, { name: t.method.title, href: routes.method(locale) }])]} />
+      <JsonLd
+        data={[
+          methodLd(locale),
+          breadcrumbLd([
+            { name: t.nav.home, href: routes.home(locale) },
+            { name: t.method.title, href: routes.method(locale) },
+          ]),
+        ]}
+      />
 
       <section className="sunrise relative overflow-hidden border-b border-line">
         <div className="container-one py-20 text-center sm:py-28">
           <LogoMark className="mx-auto size-16" />
           <p className="eyebrow mt-6">{t.method.title}</p>
-          <h1 className="mx-auto mt-3 max-w-4xl text-5xl font-extrabold leading-[1.02] sm:text-7xl">{t.one.tagline}</h1>
+          <h1 className="mx-auto mt-3 max-w-4xl text-5xl font-extrabold leading-[1.02] sm:text-7xl">
+            {t.one.tagline}
+          </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-muted sm:text-xl">{t.method.lead}</p>
         </div>
       </section>

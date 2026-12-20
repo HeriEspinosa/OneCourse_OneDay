@@ -82,24 +82,46 @@ export interface LearningDeps {
   /** Límite de envíos por usuario (anti fuerza bruta). */
   submitLimiter?: RateLimiter;
   /** Tras una aprobación: emite los certificados ONE ganados (rutas del curso y sus especializaciones). */
-  issueCertificates?: (userId: string, courseId: string) => Promise<Array<{ code: string; kind: 'PATH' | 'SPECIALIZATION' }>>;
+  issueCertificates?: (
+    userId: string,
+    courseId: string,
+  ) => Promise<Array<{ code: string; kind: 'PATH' | 'SPECIALIZATION' }>>;
 }
 
 export function createLearning(db: Db, deps: LearningDeps) {
   async function loadPractice(conceptId: string, locale: Locale) {
     const practice = await db.practice.findUnique({
       where: { conceptId },
-      select: { id: true, type: true, settings: true, conceptId: true, concept: { select: { courseId: true } }, locales: { where: { locale } } },
+      select: {
+        id: true,
+        type: true,
+        settings: true,
+        conceptId: true,
+        concept: { select: { courseId: true } },
+        locales: { where: { locale } },
+      },
     });
     const spec = practice?.locales[0]?.spec as PracticeSpec | undefined;
     if (!practice || !spec || !practice.concept) throw new PracticeError('not-found');
-    const settings = { ...DEFAULT_SETTINGS[practice.type], ...(practice.settings as Partial<PracticeSettings>) };
-    return { id: practice.id, type: practice.type, courseId: practice.concept.courseId, spec, settings };
+    const settings = {
+      ...DEFAULT_SETTINGS[practice.type],
+      ...(practice.settings as Partial<PracticeSettings>),
+    };
+    return {
+      id: practice.id,
+      type: practice.type,
+      courseId: practice.concept.courseId,
+      spec,
+      settings,
+    };
   }
 
   /** Única lectura de PracticeKey de toda la plataforma: el calificador. */
   async function loadKey(practiceId: string, locale: Locale): Promise<PracticeKey> {
-    const row = await db.practiceKey.findUnique({ where: { practiceId_locale: { practiceId, locale } }, select: { key: true } });
+    const row = await db.practiceKey.findUnique({
+      where: { practiceId_locale: { practiceId, locale } },
+      select: { key: true },
+    });
     if (!row) throw new PracticeError('not-found');
     return row.key as unknown as PracticeKey;
   }
@@ -138,7 +160,9 @@ export function createLearning(db: Db, deps: LearningDeps) {
     const passed = score >= settings.passThreshold - 1e-9;
     const now = new Date();
 
-    const previous = await db.conceptProgress.findUnique({ where: { userId_conceptId: { userId, conceptId: attempt.conceptId } } });
+    const previous = await db.conceptProgress.findUnique({
+      where: { userId_conceptId: { userId, conceptId: attempt.conceptId } },
+    });
     const firstPass = passed && previous?.status !== 'PASSED';
 
     await db.$transaction(async (tx) => {
@@ -156,7 +180,15 @@ export function createLearning(db: Db, deps: LearningDeps) {
       });
       await tx.conceptProgress.upsert({
         where: { userId_conceptId: { userId, conceptId: attempt.conceptId } },
-        create: { userId, conceptId: attempt.conceptId, courseId, status: passed ? 'PASSED' : 'STARTED', bestScore: score, attempts: 1, passedAt: passed ? now : null },
+        create: {
+          userId,
+          conceptId: attempt.conceptId,
+          courseId,
+          status: passed ? 'PASSED' : 'STARTED',
+          bestScore: score,
+          attempts: 1,
+          passedAt: passed ? now : null,
+        },
         update: {
           attempts: { increment: 1 },
           bestScore: Math.max(score, previous?.bestScore ?? 0),
@@ -197,7 +229,16 @@ export function createLearning(db: Db, deps: LearningDeps) {
 
     const today = await history(userId, attempt.practiceId);
     const remainingToday = Math.max(0, settings.maxAttemptsPerDay - today.length);
-    return { attemptId: attempt.id, passed, score, result: params.result, remainingToday, firstPass, courseCompleted, certificates };
+    return {
+      attemptId: attempt.id,
+      passed,
+      score,
+      result: params.result,
+      remainingToday,
+      firstPass,
+      courseCompleted,
+      certificates,
+    };
   }
 
   return {
@@ -205,10 +246,18 @@ export function createLearning(db: Db, deps: LearningDeps) {
     async status(userId: string, conceptId: string, locale: Locale) {
       const practice = await loadPractice(conceptId, locale);
       const [progress, past, open] = await Promise.all([
-        db.conceptProgress.findUnique({ where: { userId_conceptId: { userId, conceptId } }, select: { status: true, bestScore: true, passedAt: true, attempts: true } }),
+        db.conceptProgress.findUnique({
+          where: { userId_conceptId: { userId, conceptId } },
+          select: { status: true, bestScore: true, passedAt: true, attempts: true },
+        }),
         history(userId, practice.id),
         db.attempt.findFirst({
-          where: { userId, practiceId: practice.id, status: 'OPEN', startedAt: { gt: new Date(Date.now() - ATTEMPT_TTL_MS) } },
+          where: {
+            userId,
+            practiceId: practice.id,
+            status: 'OPEN',
+            startedAt: { gt: new Date(Date.now() - ATTEMPT_TTL_MS) },
+          },
           orderBy: { startedAt: 'desc' },
           select: { id: true },
         }),
@@ -225,16 +274,29 @@ export function createLearning(db: Db, deps: LearningDeps) {
     async start(userId: string, conceptId: string, locale: Locale, channel = 'web') {
       const practice = await loadPractice(conceptId, locale);
       const open = await db.attempt.findFirst({
-        where: { userId, practiceId: practice.id, status: 'OPEN', startedAt: { gt: new Date(Date.now() - ATTEMPT_TTL_MS) } },
+        where: {
+          userId,
+          practiceId: practice.id,
+          status: 'OPEN',
+          startedAt: { gt: new Date(Date.now() - ATTEMPT_TTL_MS) },
+        },
         orderBy: { startedAt: 'desc' },
       });
       if (open) {
         const key = await loadKey(practice.id, open.locale);
-        const spec = open.locale === locale ? practice.spec : (await loadPractice(conceptId, open.locale)).spec;
+        const spec =
+          open.locale === locale
+            ? practice.spec
+            : (await loadPractice(conceptId, open.locale)).spec;
         return {
           attemptId: open.id,
           startedAt: open.startedAt.toISOString(),
-          view: resumeView(spec, key, open.variant as unknown as AttemptVariant, open.locale) as PracticeView,
+          view: resumeView(
+            spec,
+            key,
+            open.variant as unknown as AttemptVariant,
+            open.locale,
+          ) as PracticeView,
           resumed: true,
         };
       }
@@ -243,13 +305,24 @@ export function createLearning(db: Db, deps: LearningDeps) {
       if (!decision.ok) throw new PracticeError(decision.reason, decision.retryAt);
 
       // Expira intentos abiertos viejos para que no cuenten como abiertos.
-      await db.attempt.updateMany({ where: { userId, practiceId: practice.id, status: 'OPEN' }, data: { status: 'EXPIRED' } });
+      await db.attempt.updateMany({
+        where: { userId, practiceId: practice.id, status: 'OPEN' },
+        data: { status: 'EXPIRED' },
+      });
 
       const seed = randomBytes(16).toString('hex');
       const key = await loadKey(practice.id, locale);
       const { variant, view } = beginAttempt(practice.spec, key, seed, locale);
       const attempt = await db.attempt.create({
-        data: { userId, practiceId: practice.id, conceptId, locale, seed, variant: json(variant), channel },
+        data: {
+          userId,
+          practiceId: practice.id,
+          conceptId,
+          locale,
+          seed,
+          variant: json(variant),
+          channel,
+        },
         select: { id: true, startedAt: true },
       });
       await db.enrollment.upsert({
@@ -257,10 +330,20 @@ export function createLearning(db: Db, deps: LearningDeps) {
         create: { userId, courseId: practice.courseId },
         update: {},
       });
-      return { attemptId: attempt.id, startedAt: attempt.startedAt.toISOString(), view, resumed: false };
+      return {
+        attemptId: attempt.id,
+        startedAt: attempt.startedAt.toISOString(),
+        view,
+        resumed: false,
+      };
     },
 
-    async submitQuiz(userId: string, attemptId: string, responses: Record<string, unknown>, rawSignals?: unknown): Promise<SubmitOutcome> {
+    async submitQuiz(
+      userId: string,
+      attemptId: string,
+      responses: Record<string, unknown>,
+      rawSignals?: unknown,
+    ): Promise<SubmitOutcome> {
       await guardSubmit(userId);
       const attempt = await openAttempt(userId, attemptId);
       const practice = await loadPractice(attempt.conceptId, attempt.locale);
@@ -273,7 +356,12 @@ export function createLearning(db: Db, deps: LearningDeps) {
       const graded = gradeQuiz(key, variant, responses ?? {});
       const signals = integritySignalsSchema.catch({}).parse(rawSignals ?? {});
       const elapsedMs = Date.now() - attempt.startedAt.getTime();
-      const flags = assessIntegrity({ type: 'QUIZ', signals, elapsedMs, itemCount: variant.items.length });
+      const flags = assessIntegrity({
+        type: 'QUIZ',
+        signals,
+        elapsedMs,
+        itemCount: variant.items.length,
+      });
 
       const outcome = await finalize({
         userId,
@@ -288,7 +376,12 @@ export function createLearning(db: Db, deps: LearningDeps) {
       return { ...outcome, result: redactQuizResult(graded, reveal) };
     },
 
-    async submitCode(userId: string, attemptId: string, code: string, rawSignals?: unknown): Promise<SubmitOutcome> {
+    async submitCode(
+      userId: string,
+      attemptId: string,
+      code: string,
+      rawSignals?: unknown,
+    ): Promise<SubmitOutcome> {
       await guardSubmit(userId);
       if (typeof code !== 'string' || code.length > 20_000) throw new PracticeError('invalid');
       const attempt = await openAttempt(userId, attemptId);
@@ -298,7 +391,13 @@ export function createLearning(db: Db, deps: LearningDeps) {
       if (!decision.ok) throw new PracticeError(decision.reason, decision.retryAt);
 
       const key = (await loadKey(practice.id, attempt.locale)) as CodeKey;
-      const result = await gradeCode({ spec: practice.spec as CodeSpec, key, seed: attempt.seed, code, runner: deps.codeRunner() });
+      const result = await gradeCode({
+        spec: practice.spec as CodeSpec,
+        key,
+        seed: attempt.seed,
+        code,
+        runner: deps.codeRunner(),
+      });
       const signals = integritySignalsSchema.catch({}).parse(rawSignals ?? {});
       const elapsedMs = Date.now() - attempt.startedAt.getTime();
       const flags = assessIntegrity({ type: 'CODE', signals, elapsedMs, codeLength: code.length });
@@ -315,7 +414,12 @@ export function createLearning(db: Db, deps: LearningDeps) {
     },
 
     /** Avanza la simulación un paso. El servidor valida que la opción pertenezca al nodo actual. */
-    async chooseSimulation(userId: string, attemptId: string, choiceId: string, rawSignals?: unknown) {
+    async chooseSimulation(
+      userId: string,
+      attemptId: string,
+      choiceId: string,
+      rawSignals?: unknown,
+    ) {
       await guardSubmit(userId);
       const attempt = await openAttempt(userId, attemptId);
       const practice = await loadPractice(attempt.conceptId, attempt.locale);
@@ -327,7 +431,11 @@ export function createLearning(db: Db, deps: LearningDeps) {
       const spec = practice.spec as SimulationSpec;
       let next: { state: SimulationState; consequence?: string };
       try {
-        next = advanceSimulation(key, attempt.variant as unknown as SimulationState, String(choiceId));
+        next = advanceSimulation(
+          key,
+          attempt.variant as unknown as SimulationState,
+          String(choiceId),
+        );
       } catch (error) {
         if (error instanceof SimulationError) throw new PracticeError('invalid');
         throw error;
@@ -335,7 +443,10 @@ export function createLearning(db: Db, deps: LearningDeps) {
 
       if (!next.state.finished) {
         await db.attempt.update({ where: { id: attempt.id }, data: { variant: json(next.state) } });
-        return { finished: false as const, view: renderSimulationView(spec, key, next.state, next.consequence) };
+        return {
+          finished: false as const,
+          view: renderSimulationView(spec, key, next.state, next.consequence),
+        };
       }
 
       const result = gradeSimulation(spec, key, next.state);
@@ -348,20 +459,36 @@ export function createLearning(db: Db, deps: LearningDeps) {
         settings: practice.settings,
         score: result.score,
         result,
-        integrity: { signals, flags: assessIntegrity({ type: 'SIMULATION', signals, elapsedMs }), elapsedMs },
+        integrity: {
+          signals,
+          flags: assessIntegrity({ type: 'SIMULATION', signals, elapsedMs }),
+          elapsedMs,
+        },
         variant: next.state,
       });
-      return { finished: true as const, view: renderSimulationView(spec, key, next.state, next.consequence), outcome };
+      return {
+        finished: true as const,
+        view: renderSimulationView(spec, key, next.state, next.consequence),
+        outcome,
+      };
     },
 
     /** Progreso del estudiante en un curso (para el riel O·N·E). */
     async courseProgress(userId: string, courseId: string) {
       const [rows, enrollment] = await Promise.all([
-        db.conceptProgress.findMany({ where: { userId, courseId }, select: { conceptId: true, status: true, bestScore: true } }),
-        db.enrollment.findUnique({ where: { userId_courseId: { userId, courseId } }, select: { startedAt: true, completedAt: true } }),
+        db.conceptProgress.findMany({
+          where: { userId, courseId },
+          select: { conceptId: true, status: true, bestScore: true },
+        }),
+        db.enrollment.findUnique({
+          where: { userId_courseId: { userId, courseId } },
+          select: { startedAt: true, completedAt: true },
+        }),
       ]);
       return {
-        concepts: Object.fromEntries(rows.map((r) => [r.conceptId, { status: r.status, bestScore: r.bestScore }])),
+        concepts: Object.fromEntries(
+          rows.map((r) => [r.conceptId, { status: r.status, bestScore: r.bestScore }]),
+        ),
         startedAt: enrollment?.startedAt.toISOString() ?? null,
         completedAt: enrollment?.completedAt?.toISOString() ?? null,
       };
@@ -369,7 +496,12 @@ export function createLearning(db: Db, deps: LearningDeps) {
 
     /** "Días ONE": racha de días consecutivos con al menos una práctica aprobada. */
     async streak(userId: string, now = new Date()) {
-      const days = await db.activityDay.findMany({ where: { userId }, orderBy: { day: 'desc' }, take: 400, select: { day: true } });
+      const days = await db.activityDay.findMany({
+        where: { userId },
+        orderBy: { day: 'desc' },
+        take: 400,
+        select: { day: true },
+      });
       const set = new Set(days.map((d) => d.day));
       let cursor = set.has(utcDay(now)) ? now : new Date(now.getTime() - DAY_MS);
       let current = 0;
@@ -381,14 +513,26 @@ export function createLearning(db: Db, deps: LearningDeps) {
     },
 
     async myLearning(userId: string, locale: Locale) {
-      const enrollments = await db.enrollment.findMany({ where: { userId }, orderBy: { startedAt: 'desc' } });
+      const enrollments = await db.enrollment.findMany({
+        where: { userId },
+        orderBy: { startedAt: 'desc' },
+      });
       const courseIds = enrollments.map((e) => e.courseId);
       const [courses, progress] = await Promise.all([
-        db.publishedCourse.findMany({ where: { locale, courseId: { in: courseIds } }, select: { courseId: true, data: true } }),
-        db.conceptProgress.groupBy({ by: ['courseId'], where: { userId, courseId: { in: courseIds }, status: 'PASSED' }, _count: { _all: true } }),
+        db.publishedCourse.findMany({
+          where: { locale, courseId: { in: courseIds } },
+          select: { courseId: true, data: true },
+        }),
+        db.conceptProgress.groupBy({
+          by: ['courseId'],
+          where: { userId, courseId: { in: courseIds }, status: 'PASSED' },
+          _count: { _all: true },
+        }),
       ]);
       const passedBy = new Map(progress.map((p) => [p.courseId, p._count._all]));
-      const dataBy = new Map(courses.map((c) => [c.courseId, c.data as unknown as CourseReadModel]));
+      const dataBy = new Map(
+        courses.map((c) => [c.courseId, c.data as unknown as CourseReadModel]),
+      );
       return enrollments.flatMap((e) => {
         const course = dataBy.get(e.courseId);
         if (!course) return [];

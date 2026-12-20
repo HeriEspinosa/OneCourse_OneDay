@@ -6,11 +6,11 @@ Plataforma de cursos rápidos y prácticos construida sobre una filosofía propi
 
 ## El Método ONE
 
-| Ley | Qué significa | Cómo lo hace cumplir el sistema |
-|---|---|---|
-| **Un concepto** | Cada unidad enseña una sola idea. | 3–8 conceptos por curso, máximo 60 min por concepto. |
-| **Una práctica** | Ningún concepto termina sin que el estudiante lo ejecute. | Todo concepto exige exactamente una práctica. |
-| **Un día** | Cada curso se completa en un día. | Duración total ≤ 360 min. |
+| Ley              | Qué significa                                             | Cómo lo hace cumplir el sistema                      |
+| ---------------- | --------------------------------------------------------- | ---------------------------------------------------- |
+| **Un concepto**  | Cada unidad enseña una sola idea.                         | 3–8 conceptos por curso, máximo 60 min por concepto. |
+| **Una práctica** | Ningún concepto termina sin que el estudiante lo ejecute. | Todo concepto exige exactamente una práctica.        |
+| **Un día**       | Cada curso se completa en un día.                         | Duración total ≤ 360 min.                            |
 
 Cada concepto sigue el ciclo **O·N·E**:
 
@@ -24,10 +24,10 @@ El **ONE Check** (`packages/core/src/one`) es el validador de publicación. Un c
 
 Un certificado ONE se gana con **evidencia**: solo cuentan intentos calificados en el servidor. Las reglas viven en `packages/core/src/one/certification.ts` (puras y con tests) y están versionadas (`CERTIFICATION_RULES.version`); cada certificado guarda la versión con la que se emitió.
 
-| Certificado | Requisitos |
-|---|---|
-| **De Ruta** (`ONE-R-…`) | 1. **Dominio total:** todos los conceptos de la ruta aprobados (umbral de cada práctica, 80 % por defecto). 2. **Excelencia:** dominio medio ≥ 85 % (mejor nota por concepto). 3. **Integridad:** al menos una aprobación limpia (sin señales de integridad) por concepto. 4. **Ritmo ONE:** tantos días ONE distintos con aprobaciones de la ruta como cursos tiene. |
-| **De Especialización** (`ONE-E-…`) | 1. **Rutas certificadas:** todas las rutas de la especialización. 2. **Excelencia:** dominio medio ≥ 85 % en toda la especialización. 3. **Consolidación:** por cada ruta, un concepto vuelto a aprobar (variante nueva) 7 días o más después de certificarla (práctica de recuperación espaciada). |
+| Certificado                        | Requisitos                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **De Ruta** (`ONE-R-…`)            | 1. **Dominio total:** todos los conceptos de la ruta aprobados (umbral de cada práctica, 80 % por defecto). 2. **Excelencia:** dominio medio ≥ 85 % (mejor nota por concepto). 3. **Integridad:** al menos una aprobación limpia (sin señales de integridad) por concepto. 4. **Ritmo ONE:** tantos días ONE distintos con aprobaciones de la ruta como cursos tiene. |
+| **De Especialización** (`ONE-E-…`) | 1. **Rutas certificadas:** todas las rutas de la especialización. 2. **Excelencia:** dominio medio ≥ 85 % en toda la especialización. 3. **Consolidación:** por cada ruta, un concepto vuelto a aprobar (variante nueva) 7 días o más después de certificarla (práctica de recuperación espaciada).                                                                   |
 
 - Se emiten **solos** al aprobar la práctica que completa el último requisito, y desde «Mi aprendizaje» (botón «Emitir mis certificados») para quien terminó antes. Sin nombre en la cuenta no se emite: el certificado es público.
 - Cada certificado guarda una **instantánea** (títulos por idioma, cursos, competencias, evidencia): si la ruta cambia después, sigue diciendo lo que acreditó.
@@ -38,45 +38,45 @@ Un certificado ONE se gana con **evidencia**: solo cuentan intentos calificados 
 
 Todo el contenido vive en `content/` y se publica con `pnpm content:import`, pasando el ONE Check: **66 cursos** en español e inglés, de 3 a 4 conceptos cada uno y entre 100 y 190 minutos. Están organizados en **5 ramas** (`tecnologia`, `negocios`, `diseno`, `producto` y `liderazgo-y-operaciones`), **40 rutas** y **23 especializaciones profesionales**.
 
-Los datos que cambian con el tiempo se contrastaron con fuentes oficiales en diciembre de 2026: Next.js 16, React 19.2, Node.js 26/24/22 LTS, Zod 4, RFC 9457, Tailwind CSS v4, W3C Design Tokens (DTCG 2025.10), React Native / Expo SDK 55+ (Nueva Arquitectura obligatoria), FastAPI + Pydantic v2, dbt Core v2.0 / Fusion, pandas 3.0, PostgreSQL 18, Redis 8 / Valkey, OpenTofu 1.10+ (cifrado de estado y bloqueo nativo en S3), OpenTelemetry + W3C Trace Context, Vitest 4, el retiro de `ingress-nginx` y Gateway API, MCP 2026-07-28 bajo la Agentic AI Foundation, el AI Act con el Digital Omnibus, OWASP Top 10:2025, OWASP Top 10 para LLM 2025, OWASP ASVS 5.0, OAuth 2.1, NIST SP 800-63B-4, SLSA v1.2, EPSS v4, Core Web Vitals (LCP/INP/CLS), Google Search JSON-LD, WCAG 2.2, las 5 métricas DORA (incluido *Deployment Rework Rate*), Scrum Guide 2020, Compose Specification y la guía de uso seguro de GitHub Actions.
+Los datos que cambian con el tiempo se contrastaron con fuentes oficiales en diciembre de 2026: Next.js 16, React 19.2, Node.js 26/24/22 LTS, Zod 4, RFC 9457, Tailwind CSS v4, W3C Design Tokens (DTCG 2025.10), React Native / Expo SDK 55+ (Nueva Arquitectura obligatoria), FastAPI + Pydantic v2, dbt Core v2.0 / Fusion, pandas 3.0, PostgreSQL 18, Redis 8 / Valkey, OpenTofu 1.10+ (cifrado de estado y bloqueo nativo en S3), OpenTelemetry + W3C Trace Context, Vitest 4, el retiro de `ingress-nginx` y Gateway API, MCP 2026-07-28 bajo la Agentic AI Foundation, el AI Act con el Digital Omnibus, OWASP Top 10:2025, OWASP Top 10 para LLM 2025, OWASP ASVS 5.0, OAuth 2.1, NIST SP 800-63B-4, SLSA v1.2, EPSS v4, Core Web Vitals (LCP/INP/CLS), Google Search JSON-LD, WCAG 2.2, las 5 métricas DORA (incluido _Deployment Rework Rate_), Scrum Guide 2020, Compose Specification y la guía de uso seguro de GitHub Actions.
 
-| Rama / Área | Cursos |
-|---|---|
-| Tecnología · Web, frontend y móvil | `html-css-esencial`, `css-moderno-y-tailwind`, `javascript-esencial`, `typescript-esencial`, `accesibilidad-web`, `react-esencial`, `nextjs-app-router`, `rendimiento-web-y-core-web-vitals`, `react-native-y-expo`, `testing-automatizado` |
-| Tecnología · Backend, arquitectura y seguridad | `apis-rest-http`, `nodejs-backend-profesional`, `fastapi-y-apis-en-python`, `arquitectura-de-software`, `sistemas-distribuidos-y-colas`, `diseno-de-sistemas-y-escalabilidad`, `seguridad-web-owasp`, `autenticacion-y-autorizacion`, `devsecops-y-seguridad-en-la-nube` |
-| Tecnología · Cloud, DevOps y SRE | `git-en-un-dia`, `linux-terminal`, `docker-y-ci-cd`, `arquitectura-cloud-aws`, `infraestructura-como-codigo`, `kubernetes-esencial`, `observabilidad-y-sre` |
-| Tecnología · Datos e ingeniería de datos | `sql-esencial`, `sql-intermedio`, `postgresql-avanzado`, `python-esencial`, `pandas-para-analisis`, `modelado-dimensional-y-dbt`, `estadistica-aplicada-a-datos`, `visualizacion-y-storytelling-datos` |
-| Tecnología · Inteligencia artificial | `machine-learning-esencial` → `deep-learning-y-transformers` → `ia-generativa` → `agentes-de-ia` → `ia-en-produccion` |
-| Diseño (UX/UI y sistemas de diseño) | `ux-research-y-usabilidad`, `diseno-ui-y-fundamentos-visuales`, `sistemas-de-diseno-y-tokens`, `ux-writing-y-diseno-de-interaccion`, `prototipado-y-validacion-de-diseno` |
-| Producto (PM, discovery y experimentación) | `product-management-esencial`, `product-discovery-continuo`, `analitica-de-producto-y-retencion`, `experimentacion-y-tests-ab` |
-| Negocios (finanzas, growth y ventas) | `contabilidad-y-estados-financieros`, `finanzas-para-emprendedores`, `finanzas-corporativas-y-valuacion`, `estrategia-de-precios-y-monetizacion`, `seo-y-marketing-de-contenidos`, `metricas-de-marketing`, `excel-para-analisis`, `descubrimiento-de-clientes`, `objeciones-de-precio`, `negociacion-b2b`, `ventas-enterprise-y-cuentas-clave`, `scrum-esencial` |
-| Liderazgo y operaciones | `comunicacion-ejecutiva-y-escritura-clara`, `liderazgo-y-gestion-de-equipos`, `liderazgo-tecnico-y-engineering-management`, `estrategia-y-okr`, `operaciones-lean-y-mejora-continua`, `customer-success-y-retencion` |
+| Rama / Área                                    | Cursos                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tecnología · Web, frontend y móvil             | `html-css-esencial`, `css-moderno-y-tailwind`, `javascript-esencial`, `typescript-esencial`, `accesibilidad-web`, `react-esencial`, `nextjs-app-router`, `rendimiento-web-y-core-web-vitals`, `react-native-y-expo`, `testing-automatizado`                                                                                                                       |
+| Tecnología · Backend, arquitectura y seguridad | `apis-rest-http`, `nodejs-backend-profesional`, `fastapi-y-apis-en-python`, `arquitectura-de-software`, `sistemas-distribuidos-y-colas`, `diseno-de-sistemas-y-escalabilidad`, `seguridad-web-owasp`, `autenticacion-y-autorizacion`, `devsecops-y-seguridad-en-la-nube`                                                                                          |
+| Tecnología · Cloud, DevOps y SRE               | `git-en-un-dia`, `linux-terminal`, `docker-y-ci-cd`, `arquitectura-cloud-aws`, `infraestructura-como-codigo`, `kubernetes-esencial`, `observabilidad-y-sre`                                                                                                                                                                                                       |
+| Tecnología · Datos e ingeniería de datos       | `sql-esencial`, `sql-intermedio`, `postgresql-avanzado`, `python-esencial`, `pandas-para-analisis`, `modelado-dimensional-y-dbt`, `estadistica-aplicada-a-datos`, `visualizacion-y-storytelling-datos`                                                                                                                                                            |
+| Tecnología · Inteligencia artificial           | `machine-learning-esencial` → `deep-learning-y-transformers` → `ia-generativa` → `agentes-de-ia` → `ia-en-produccion`                                                                                                                                                                                                                                             |
+| Diseño (UX/UI y sistemas de diseño)            | `ux-research-y-usabilidad`, `diseno-ui-y-fundamentos-visuales`, `sistemas-de-diseno-y-tokens`, `ux-writing-y-diseno-de-interaccion`, `prototipado-y-validacion-de-diseno`                                                                                                                                                                                         |
+| Producto (PM, discovery y experimentación)     | `product-management-esencial`, `product-discovery-continuo`, `analitica-de-producto-y-retencion`, `experimentacion-y-tests-ab`                                                                                                                                                                                                                                    |
+| Negocios (finanzas, growth y ventas)           | `contabilidad-y-estados-financieros`, `finanzas-para-emprendedores`, `finanzas-corporativas-y-valuacion`, `estrategia-de-precios-y-monetizacion`, `seo-y-marketing-de-contenidos`, `metricas-de-marketing`, `excel-para-analisis`, `descubrimiento-de-clientes`, `objeciones-de-precio`, `negociacion-b2b`, `ventas-enterprise-y-cuentas-clave`, `scrum-esencial` |
+| Liderazgo y operaciones                        | `comunicacion-ejecutiva-y-escritura-clara`, `liderazgo-y-gestion-de-equipos`, `liderazgo-tecnico-y-engineering-management`, `estrategia-y-okr`, `operaciones-lean-y-mejora-continua`, `customer-success-y-retencion`                                                                                                                                              |
 
-| Especialización (`specializations.yaml`) | Rutas (`paths.yaml`) |
-|---|---|
-| Fundamentos de desarrollo de software | `desarrollador-web-junior` · `backend-y-apis` · `calidad-de-software` |
-| Desarrollo web full stack | `desarrollador-web-junior` · `frontend-profesional` · `frontend-moderno` · `backend-y-apis` |
-| Ingeniería de software moderna | `frontend-moderno` · `devops-esencial` · `ia-para-desarrolladores` |
-| Ingeniería frontend y móvil profesional | `frontend-profesional` · `frontend-moderno` · `frontend-de-alto-rendimiento` · `desarrollo-movil-react-native` |
-| Arquitectura y desarrollo backend senior | `backend-y-apis` · `backend-nodejs-y-arquitectura` · `bases-de-datos-profesional` · `sre-y-observabilidad` |
-| Backend con Python e IA aplicada | `backend-python-y-apis` · `ia-para-desarrolladores` · `agentes-y-ia-en-produccion` |
-| Ingeniería Cloud, DevOps y SRE | `devops-esencial` · `arquitectura-cloud-y-iac` · `kubernetes-en-produccion` · `sre-y-observabilidad` |
-| Ingeniería de plataforma y calidad | `calidad-de-software` · `kubernetes-en-produccion` · `sre-y-observabilidad` |
-| Ciberseguridad aplicada y AppSec | `backend-y-apis` · `seguridad-de-aplicaciones-y-nube` · `devops-esencial` |
-| Análisis de datos con SQL y Python | `analista-de-datos-junior` · `analisis-de-datos-intermedio` · `estadistica-y-narrativa-de-datos` |
-| Ingeniería de datos (Data Engineering) | `datos-con-python` · `ingenieria-de-datos-moderna` · `arquitectura-cloud-y-iac` |
-| Ciencia de datos | `datos-con-python` · `bases-de-datos-profesional` · `estadistica-y-narrativa-de-datos` · `fundamentos-de-ia` |
-| Inteligencia artificial de principio a fin | `fundamentos-de-ia` · `ia-para-desarrolladores` · `agentes-y-ia-en-produccion` |
-| Diseño de producto UX/UI y sistemas de diseño | `investigacion-y-estrategia-ux` · `diseno-ui-y-sistemas-de-diseno` · `diseno-a-codigo` |
-| Product Management profesional | `product-management-profesional` · `investigacion-y-estrategia-ux` · `producto-basado-en-datos` |
-| Growth, producto y monetización digital | `growth-seo-y-monetizacion` · `producto-basado-en-datos` · `analisis-de-negocio` |
-| Crecimiento basado en datos | `analisis-de-negocio` · `growth-seo-y-monetizacion` · `ventas-consultivas` |
-| Finanzas corporativas y dirección financiera | `finanzas-empresariales` · `analisis-de-negocio` · `negociacion-rentable` |
-| Emprendimiento y gestión | `emprendedor-en-accion` · `ventas-consultivas` · `finanzas-empresariales` |
-| Ventas de alto valor | `ventas-consultivas` · `negociacion-rentable` |
-| Dirección comercial y ventas B2B enterprise | `ventas-consultivas` · `negociacion-rentable` · `ventas-enterprise-y-retencion` |
-| Liderazgo técnico y Engineering Management | `arquitectura-de-sistemas-senior` · `liderazgo-y-comunicacion` · `direccion-tecnica-de-ingenieria` |
-| Dirección de operaciones y Customer Success | `operaciones-y-excelencia` · `experiencia-y-exito-del-cliente` · `liderazgo-y-comunicacion` · `ventas-enterprise-y-retencion` |
+| Especialización (`specializations.yaml`)      | Rutas (`paths.yaml`)                                                                                                          |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Fundamentos de desarrollo de software         | `desarrollador-web-junior` · `backend-y-apis` · `calidad-de-software`                                                         |
+| Desarrollo web full stack                     | `desarrollador-web-junior` · `frontend-profesional` · `frontend-moderno` · `backend-y-apis`                                   |
+| Ingeniería de software moderna                | `frontend-moderno` · `devops-esencial` · `ia-para-desarrolladores`                                                            |
+| Ingeniería frontend y móvil profesional       | `frontend-profesional` · `frontend-moderno` · `frontend-de-alto-rendimiento` · `desarrollo-movil-react-native`                |
+| Arquitectura y desarrollo backend senior      | `backend-y-apis` · `backend-nodejs-y-arquitectura` · `bases-de-datos-profesional` · `sre-y-observabilidad`                    |
+| Backend con Python e IA aplicada              | `backend-python-y-apis` · `ia-para-desarrolladores` · `agentes-y-ia-en-produccion`                                            |
+| Ingeniería Cloud, DevOps y SRE                | `devops-esencial` · `arquitectura-cloud-y-iac` · `kubernetes-en-produccion` · `sre-y-observabilidad`                          |
+| Ingeniería de plataforma y calidad            | `calidad-de-software` · `kubernetes-en-produccion` · `sre-y-observabilidad`                                                   |
+| Ciberseguridad aplicada y AppSec              | `backend-y-apis` · `seguridad-de-aplicaciones-y-nube` · `devops-esencial`                                                     |
+| Análisis de datos con SQL y Python            | `analista-de-datos-junior` · `analisis-de-datos-intermedio` · `estadistica-y-narrativa-de-datos`                              |
+| Ingeniería de datos (Data Engineering)        | `datos-con-python` · `ingenieria-de-datos-moderna` · `arquitectura-cloud-y-iac`                                               |
+| Ciencia de datos                              | `datos-con-python` · `bases-de-datos-profesional` · `estadistica-y-narrativa-de-datos` · `fundamentos-de-ia`                  |
+| Inteligencia artificial de principio a fin    | `fundamentos-de-ia` · `ia-para-desarrolladores` · `agentes-y-ia-en-produccion`                                                |
+| Diseño de producto UX/UI y sistemas de diseño | `investigacion-y-estrategia-ux` · `diseno-ui-y-sistemas-de-diseno` · `diseno-a-codigo`                                        |
+| Product Management profesional                | `product-management-profesional` · `investigacion-y-estrategia-ux` · `producto-basado-en-datos`                               |
+| Growth, producto y monetización digital       | `growth-seo-y-monetizacion` · `producto-basado-en-datos` · `analisis-de-negocio`                                              |
+| Crecimiento basado en datos                   | `analisis-de-negocio` · `growth-seo-y-monetizacion` · `ventas-consultivas`                                                    |
+| Finanzas corporativas y dirección financiera  | `finanzas-empresariales` · `analisis-de-negocio` · `negociacion-rentable`                                                     |
+| Emprendimiento y gestión                      | `emprendedor-en-accion` · `ventas-consultivas` · `finanzas-empresariales`                                                     |
+| Ventas de alto valor                          | `ventas-consultivas` · `negociacion-rentable`                                                                                 |
+| Dirección comercial y ventas B2B enterprise   | `ventas-consultivas` · `negociacion-rentable` · `ventas-enterprise-y-retencion`                                               |
+| Liderazgo técnico y Engineering Management    | `arquitectura-de-sistemas-senior` · `liderazgo-y-comunicacion` · `direccion-tecnica-de-ingenieria`                            |
+| Dirección de operaciones y Customer Success   | `operaciones-y-excelencia` · `experiencia-y-exito-del-cliente` · `liderazgo-y-comunicacion` · `ventas-enterprise-y-retencion` |
 
 Las claves (`key`) de cursos, rutas y especializaciones son estables: los certificados emitidos las referencian, así que no se renombran una vez publicadas.
 
@@ -117,16 +117,16 @@ pnpm dev                        # http://localhost:3000
 
 ## Scripts
 
-| Comando | Qué hace |
-|---|---|
-| `pnpm dev` / `pnpm build` / `pnpm start` | Web en desarrollo / build de producción / servidor de producción |
-| `pnpm lint` · `pnpm typecheck` | ESLint · TypeScript en todos los paquetes |
-| `pnpm test` | Pruebas unitarias y de integración (Vitest; `db` requiere la base levantada) |
-| `pnpm test:e2e` | Playwright: sitio, prácticas con sesión real, Studio, API y MCP |
-| `pnpm content:import [carpeta] [--only=curso] [--no-publish] [--force] [--concurrency=N]` | Contenido como código |
-| `pnpm db:migrate` · `pnpm db:studio` | Migraciones en desarrollo · Prisma Studio |
-| `pnpm cert:revoke <código> <motivo>` | Revoca un certificado ONE |
-| `pnpm brand:assets` | Regenera los SVGs del brand kit, `favicon.ico` e iconos PWA/iOS desde la geometría «Impulso O·1» |
+| Comando                                                                                   | Qué hace                                                                                         |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `pnpm dev` / `pnpm build` / `pnpm start`                                                  | Web en desarrollo / build de producción / servidor de producción                                 |
+| `pnpm lint` · `pnpm typecheck`                                                            | ESLint · TypeScript en todos los paquetes                                                        |
+| `pnpm test`                                                                               | Pruebas unitarias y de integración (Vitest; `db` requiere la base levantada)                     |
+| `pnpm test:e2e`                                                                           | Playwright: sitio, prácticas con sesión real, Studio, API y MCP                                  |
+| `pnpm content:import [carpeta] [--only=curso] [--no-publish] [--force] [--concurrency=N]` | Contenido como código                                                                            |
+| `pnpm db:migrate` · `pnpm db:studio`                                                      | Migraciones en desarrollo · Prisma Studio                                                        |
+| `pnpm cert:revoke <código> <motivo>`                                                      | Revoca un certificado ONE                                                                        |
+| `pnpm brand:assets`                                                                       | Regenera los SVGs del brand kit, `favicon.ico` e iconos PWA/iOS desde la geometría «Impulso O·1» |
 
 ## Crear cursos
 
@@ -169,34 +169,34 @@ Directivas de la Noción: `::video[Título]{youtube="ID"}`, `::video{asset="…"
 
 En producción, la app **no arranca** si falta configuración crítica (`src/instrumentation.ts`). El error lista qué falta y para qué sirve.
 
-| Servicio | Variables | Notas |
-|---|---|---|
-| Postgres (Neon) | `DATABASE_URL` (URL con `-pooler`), `DIRECT_URL` (URL directa) | Las migraciones usan `DIRECT_URL`. Activa la recuperación a un punto en el tiempo (backups) |
-| Sitio | `NEXT_PUBLIC_SITE_URL` | `https://` y mismo origen que `BETTER_AUTH_URL` |
-| Better Auth | `BETTER_AUTH_SECRET` (≥ 32 caracteres), `BETTER_AUTH_URL`, Google/GitHub opcionales | Callbacks OAuth: `https://TU-DOMINIO/api/auth/callback/google` (y `/github`) |
-| Correo (Resend) | `RESEND_API_KEY`, `EMAIL_FROM` | Verifica el dominio en Resend (SPF, DKIM y DMARC) o los enlaces irán a spam |
-| Límites anti-abuso (Upstash) | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Compartidos entre instancias: búsqueda, API, envíos y enlaces de acceso |
-| Tests ocultos (Vercel Sandbox) | `CODE_RUNNER=vercel-sandbox` | Usa el OIDC de Vercel; revisa límites y costo por ejecución de tu plan |
-| Archivos (R2) / video (Stream) | `R2_*`, `CF_STREAM_*` | Opcionales: sin ellos Studio no sube archivos/videos (solo YouTube) |
-| Publicación y tareas | `REVALIDATE_SECRET`, `CRON_SECRET`, `INDEXNOW_KEY` | El cron diario limpia sesiones, tokens e intentos caducados |
-| Errores y logs (MCLog) | `MCLOG_URL`, `MCLOG_API_KEY` (scope `ingest`), `MCLOG_RELEASE` opcional | Ver «Seguimiento de errores» abajo |
+| Servicio                       | Variables                                                                                                         | Notas                                                                                                        |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Postgres (Neon)                | `DATABASE_URL` (URL con `-pooler`), `DIRECT_URL` (URL directa)                                                    | Las migraciones usan `DIRECT_URL`. Activa la recuperación a un punto en el tiempo (backups)                  |
+| Sitio                          | `NEXT_PUBLIC_SITE_URL`                                                                                            | `https://` y mismo origen que `BETTER_AUTH_URL`                                                              |
+| Better Auth                    | `BETTER_AUTH_SECRET` (≥ 32 caracteres), `BETTER_AUTH_URL`, Google/GitHub opcionales                               | Callbacks OAuth: `https://TU-DOMINIO/api/auth/callback/google` (y `/github`)                                 |
+| Correo (Resend)                | `RESEND_API_KEY`, `EMAIL_FROM`                                                                                    | Verifica el dominio en Resend (SPF, DKIM y DMARC) o los enlaces irán a spam                                  |
+| Límites anti-abuso (Upstash)   | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`                                                              | Compartidos entre instancias: búsqueda, API, envíos y enlaces de acceso                                      |
+| Tests ocultos (Vercel Sandbox) | `CODE_RUNNER=vercel-sandbox`                                                                                      | Usa el OIDC de Vercel; revisa límites y costo por ejecución de tu plan                                       |
+| Archivos (R2) / video (Stream) | `R2_*`, `CF_STREAM_*`                                                                                             | Opcionales: sin ellos Studio no sube archivos/videos (solo YouTube)                                          |
+| Publicación y tareas           | `REVALIDATE_SECRET`, `CRON_SECRET`, `INDEXNOW_KEY`                                                                | El cron diario limpia sesiones, tokens e intentos caducados                                                  |
+| Errores y logs (MCLog)         | `MCLOG_URL`, `MCLOG_API_KEY` (scope `ingest`), `MCLOG_RELEASE` opcional                                           | Ver «Seguimiento de errores» abajo                                                                           |
 | Donaciones (Stripe · opcional) | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, opcionales `STRIPE_DONATION_PRODUCT_ID`, `STRIPE_DONATION_PRICE_ID` | Toda la plataforma y cursos son 100 % gratis; webhook de donaciones en `/api/webhooks/stripe` con firma HMAC |
-| Buscadores | `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | Solo si verificas por meta etiqueta; con verificación DNS no hacen falta |
+| Buscadores                     | `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION`                                                              | Solo si verificas por meta etiqueta; con verificación DNS no hacen falta                                     |
 
 **Orden de lanzamiento**
 
-1. Proyecto en Vercel con *Root Directory* `apps/web` (el `vercel.json` ya define build y cron). Variables de arriba en *Production*.
+1. Proyecto en Vercel con _Root Directory_ `apps/web` (el `vercel.json` ya define build y cron). Variables de arriba en _Production_.
 2. Dominio propio y redirección `www` ↔ raíz hacia **una** sola URL, la de `NEXT_PUBLIC_SITE_URL`.
-3. Primer despliegue: el build de *Production* aplica las migraciones (`pnpm db:deploy`); los *previews* no las tocan.
+3. Primer despliegue: el build de _Production_ aplica las migraciones (`pnpm db:deploy`); los _previews_ no las tocan.
 4. Contenido y equipo, desde tu equipo con las variables de producción: `pnpm content:import ./content` y `pnpm admin:grant tu@correo.com ADMIN`.
 5. Verifica los textos legales (ya configurados bajo jurisdicción de República Dominicana, Ley núm. 172-13, en `packages/core/src/brand.ts` y editables desde Studio → **Sitio**).
 6. Monitoreo y PWA: apunta tu monitor de disponibilidad a `/api/health` (comprueba PostgreSQL y Upstash Redis); el Service Worker (`public/sw.js`) habilita lectura sin conexión de nociones visitadas y la página `/offline`.
-6. Buscadores: en **Google Search Console** crea una propiedad de **dominio** (verificación con un registro TXT en el DNS) y envía `https://TU-DOMINIO/sitemap.xml`. En **Bing Webmaster Tools**, «Importar desde Google Search Console» trae el sitio y el sitemap en un paso. Activa también *Speed Insights* y *Web Analytics* en Vercel.
-7. Prueba de humo en producción: entrar con enlace mágico, aprobar una práctica de cada tipo (quiz, código, SQL, HTML/CSS, simulación) y publicar un curso desde Studio.
+7. Buscadores: en **Google Search Console** crea una propiedad de **dominio** (verificación con un registro TXT en el DNS) y envía `https://TU-DOMINIO/sitemap.xml`. En **Bing Webmaster Tools**, «Importar desde Google Search Console» trae el sitio y el sitemap en un paso. Activa también _Speed Insights_ y _Web Analytics_ en Vercel.
+8. Prueba de humo en producción: entrar con enlace mágico, aprobar una práctica de cada tipo (quiz, código, SQL, HTML/CSS, simulación) y publicar un curso desde Studio.
 
 ### Seguimiento de errores (MCLog)
 
-Con `MCLOG_URL` y `MCLOG_API_KEY` configuradas, todo llega a MCLog con la aplicación `onecourse-oneday`, el entorno (`production`, o `staging` en los previews) y el commit desplegado como *release*:
+Con `MCLOG_URL` y `MCLOG_API_KEY` configuradas, todo llega a MCLog con la aplicación `onecourse-oneday`, el entorno (`production`, o `staging` en los previews) y el commit desplegado como _release_:
 
 - **Errores del servidor** (render, rutas API, server actions): `onRequestError` en `src/instrumentation.ts`. El `digest` es el mismo «ref» que ve el usuario en la página de error.
 - **Errores del navegador** (límites de error de React, `window.onerror`, promesas sin capturar): pasan por `/api/log`, que valida, limita por IP y reenvía. La API key nunca llega al navegador.

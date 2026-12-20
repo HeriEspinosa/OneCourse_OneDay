@@ -14,9 +14,17 @@ export default async function NotFound() {
         <h1 className="mt-2 text-4xl font-extrabold">{t.errors.notFound}</h1>
         <p className="mt-3 text-muted">{t.errors.notFoundLead}</p>
         <div className="flex justify-center">
-          <HeroSearch locale={locale} placeholder={t.nav.searchPlaceholder} action={routes.search(locale)} label={t.nav.search} />
+          <HeroSearch
+            locale={locale}
+            placeholder={t.nav.searchPlaceholder}
+            action={routes.search(locale)}
+            label={t.nav.search}
+          />
         </div>
-        <Link href={routes.home(locale)} className="mt-6 inline-block font-semibold hover:underline">
+        <Link
+          href={routes.home(locale)}
+          className="mt-6 inline-block font-semibold hover:underline"
+        >
           ← {t.errors.back}
         </Link>
       </div>

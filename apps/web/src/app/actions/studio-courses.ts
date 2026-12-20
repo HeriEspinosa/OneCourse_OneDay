@@ -32,7 +32,10 @@ export interface StudioCourseHit {
 }
 
 /** Búsqueda rápida de cursos para la paleta de comandos (Ctrl+K) de Studio. */
-export async function searchStudioCourses(query: string, locale: 'es' | 'en' = 'es'): Promise<StudioCourseHit[]> {
+export async function searchStudioCourses(
+  query: string,
+  locale: 'es' | 'en' = 'es',
+): Promise<StudioCourseHit[]> {
   await requireEditor();
   const parsed = searchSchema.safeParse({ q: query, locale });
   if (!parsed.success) return [];
@@ -61,7 +64,8 @@ export async function searchStudioCourses(query: string, locale: 'es' | 'en' = '
     key: row.key,
     status: row.status,
     title:
-      (row.translations.find((tr) => tr.locale === parsed.data.locale) ?? row.translations[0])?.title ?? row.key,
+      (row.translations.find((tr) => tr.locale === parsed.data.locale) ?? row.translations[0])
+        ?.title ?? row.key,
   }));
 }
 

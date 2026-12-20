@@ -52,7 +52,9 @@ export async function recordDonation(db: Db, input: RecordDonationInput) {
     },
     update: {
       status: 'COMPLETED',
-      ...(input.stripePaymentIntentId ? { stripePaymentIntentId: input.stripePaymentIntentId } : {}),
+      ...(input.stripePaymentIntentId
+        ? { stripePaymentIntentId: input.stripePaymentIntentId }
+        : {}),
       ...(input.stripeSubscriptionId ? { stripeSubscriptionId: input.stripeSubscriptionId } : {}),
       ...(userId ? { userId } : {}),
     },
@@ -109,4 +111,49 @@ export async function getDonationStats(db: Db): Promise<{ count: number; totalCe
     _sum: { amountCents: true },
   });
   return { count: agg._count._all, totalCentsUsd: agg._sum.amountCents ?? 0 };
+}
+
+/** Lista de donaciones y resumen para administradores en Studio (`/studio/donations`). */
+export async function listDonationsAdmin(db: Db, take = 100) {
+  const [items, completedUsd, byFrequency, byStatus] = await Promise.all([
+    db.donation.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: Math.min(Math.max(take, 1), 200),
+      include: {
+        user: { select: { name: true, email: true } },
+      },
+    }),
+    db.donation.aggregate({
+      where: { status: 'COMPLETED', currency: 'usd' },
+      _sum: { amountCents: true },
+      _count: { _all: true },
+    }),
+    db.donation.groupBy({
+      by: ['frequency'],
+      where: { status: 'COMPLETED' },
+      _count: { _all: true },
+    }),
+    db.donation.groupBy({
+      by: ['status'],
+      _count: { _all: true },
+    }),
+  ]);
+
+  const frequencyCounts: Record<DonationFrequency, number> = { ONE_TIME: 0, MONTHLY: 0 };
+  for (const row of byFrequency) frequencyCounts[row.frequency] = row._count._all;
+
+  const statusCounts: Record<DonationStatus, number> = { COMPLETED: 0, REFUNDED: 0, CANCELED: 0 };
+  for (const row of byStatus) statusCounts[row.status] = row._count._all;
+
+  return {
+    items,
+    summary: {
+      totalCentsUsd: completedUsd._sum.amountCents ?? 0,
+      completedCount: completedUsd._count._all,
+      oneTimeCount: frequencyCounts.ONE_TIME,
+      monthlyCount: frequencyCounts.MONTHLY,
+      refundedCount: statusCounts.REFUNDED,
+      canceledCount: statusCounts.CANCELED,
+    },
+  };
 }

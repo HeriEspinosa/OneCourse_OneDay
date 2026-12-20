@@ -92,7 +92,12 @@ describe.skipIf(!hasDb)('transferencia y gestión de cursos (integración)', () 
     expect(await db.publishedConcept.count({ where: { courseId: tempId } })).toBe(0);
     expect(
       await db.searchDocument.count({
-        where: { OR: [{ type: 'COURSE', refId: tempId }, { type: 'CONCEPT', parentId: tempId }] },
+        where: {
+          OR: [
+            { type: 'COURSE', refId: tempId },
+            { type: 'CONCEPT', parentId: tempId },
+          ],
+        },
       }),
     ).toBe(0);
   });

@@ -7,8 +7,14 @@ import type { LegalKind, Prisma } from '../generated/prisma/client';
  * El contenido se valida con Zod en la capa de presentación antes de persistir o renderizar.
  */
 
-export async function getSetting(db: Db, key: string): Promise<{ value: unknown; updatedAt: Date } | null> {
-  const row = await db.siteSetting.findUnique({ where: { key }, select: { value: true, updatedAt: true } });
+export async function getSetting(
+  db: Db,
+  key: string,
+): Promise<{ value: unknown; updatedAt: Date } | null> {
+  const row = await db.siteSetting.findUnique({
+    where: { key },
+    select: { value: true, updatedAt: true },
+  });
   return row ? { value: row.value, updatedAt: row.updatedAt } : null;
 }
 
@@ -38,7 +44,14 @@ export async function listLegalOverrides(db: Db) {
 
 export async function saveLegalOverride(
   db: Db,
-  input: { kind: LegalKind; locale: Locale; title: string; lead: string; body: string; actorId?: string | null },
+  input: {
+    kind: LegalKind;
+    locale: Locale;
+    title: string;
+    lead: string;
+    body: string;
+    actorId?: string | null;
+  },
 ) {
   const data = {
     title: input.title,

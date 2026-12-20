@@ -13,7 +13,9 @@ export async function generateStaticParams({ params }: { params: { locale: strin
   return courses.length ? courses.map((c) => ({ course: c.slug })) : [{ course: '__none__' }];
 }
 
-export default async function EmbedCourse({ params }: PageProps<'/[locale]/embed/courses/[course]'>) {
+export default async function EmbedCourse({
+  params,
+}: PageProps<'/[locale]/embed/courses/[course]'>) {
   const locale = await getLocale();
   const t = getMessages(locale);
   const course = await getCourse(locale, (await params).course);
@@ -24,12 +26,16 @@ export default async function EmbedCourse({ params }: PageProps<'/[locale]/embed
       <h1 className="mt-2 text-3xl font-extrabold">{course.title}</h1>
       <p className="mt-2 text-muted">{course.summary}</p>
       <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-ink-soft">
-        <Clock className="size-4" aria-hidden /> {formatMinutes(course.minutes, locale)} · {course.concepts.length} {t.course.concepts}
+        <Clock className="size-4" aria-hidden /> {formatMinutes(course.minutes, locale)} ·{' '}
+        {course.concepts.length} {t.course.concepts}
       </p>
       <ol className="mt-6 space-y-2">
         {course.concepts.map((c, i) => (
           <li key={c.id}>
-            <a href={`/${locale}/embed/courses/${course.slug}/${c.slug}`} className="card card-hover block p-4">
+            <a
+              href={`/${locale}/embed/courses/${course.slug}/${c.slug}`}
+              className="card card-hover block p-4"
+            >
               <span className="font-semibold">
                 {i + 1}. {c.title}
               </span>
@@ -38,7 +44,12 @@ export default async function EmbedCourse({ params }: PageProps<'/[locale]/embed
           </li>
         ))}
       </ol>
-      <a href={`${SITE_URL}${routes.course(locale, course.slug)}`} target="_blank" rel="noopener" className="btn btn-sun mt-6">
+      <a
+        href={`${SITE_URL}${routes.course(locale, course.slug)}`}
+        target="_blank"
+        rel="noopener"
+        className="btn btn-sun mt-6"
+      >
         {t.course.start} ↗
       </a>
     </article>

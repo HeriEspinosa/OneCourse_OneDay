@@ -15,13 +15,20 @@ export interface IntegritySignals {
  * pulsaciones y tiempo activo. El servidor las combina con su propio reloj para marcar patrones.
  */
 export function useIntegrity() {
-  const signals = useRef<IntegritySignals>({ pasteCount: 0, pastedChars: 0, blurCount: 0, keystrokes: 0, activeMs: 0 });
+  const signals = useRef<IntegritySignals>({
+    pasteCount: 0,
+    pastedChars: 0,
+    blurCount: 0,
+    keystrokes: 0,
+    activeMs: 0,
+  });
 
   useEffect(() => {
     let last = performance.now();
     const tick = setInterval(() => {
       const now = performance.now();
-      if (document.visibilityState === 'visible') signals.current.activeMs += Math.round(now - last);
+      if (document.visibilityState === 'visible')
+        signals.current.activeMs += Math.round(now - last);
       last = now;
     }, 1000);
     const onHide = () => {

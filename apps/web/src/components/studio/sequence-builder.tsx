@@ -116,7 +116,10 @@ export function SequenceBuilder({ name = 'items', initialKeys, options, labels: 
       )}
 
       <div className="relative">
-        <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted" aria-hidden />
+        <Search
+          className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-muted"
+          aria-hidden
+        />
         <input
           type="search"
           value={query}
@@ -136,7 +139,9 @@ export function SequenceBuilder({ name = 'items', initialKeys, options, labels: 
           >
             <Plus className="size-3.5 shrink-0 text-sky-strong" aria-hidden />
             <span className="min-w-0 flex-1 truncate font-medium">{opt.title}</span>
-            <span className="shrink-0 font-mono text-[0.7rem] text-muted">{opt.meta ?? `${opt.minutes} min`}</span>
+            <span className="shrink-0 font-mono text-[0.7rem] text-muted">
+              {opt.meta ?? `${opt.minutes} min`}
+            </span>
           </button>
         ))}
       </div>

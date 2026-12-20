@@ -38,7 +38,19 @@ export async function ensureSuperAdmin(db: Db) {
 
 /** Todo lo personal, en un formato legible y portable. Nunca incluye secretos ni datos anti-trampa. */
 export async function exportUserData(db: Db, userId: string) {
-  const [user, sessions, accounts, enrollments, progress, attempts, activity, certificates, notes, memberships, donations] = await Promise.all([
+  const [
+    user,
+    sessions,
+    accounts,
+    enrollments,
+    progress,
+    attempts,
+    activity,
+    certificates,
+    notes,
+    memberships,
+    donations,
+  ] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: userId },
       select: {
@@ -57,22 +69,64 @@ export async function exportUserData(db: Db, userId: string) {
       },
     }),
     // Sin el token de sesión: es una credencial.
-    db.session.findMany({ where: { userId }, select: { createdAt: true, expiresAt: true, ipAddress: true, userAgent: true } }),
+    db.session.findMany({
+      where: { userId },
+      select: { createdAt: true, expiresAt: true, ipAddress: true, userAgent: true },
+    }),
     // Sin tokens de OAuth ni contraseña.
     db.account.findMany({ where: { userId }, select: { providerId: true, createdAt: true } }),
-    db.enrollment.findMany({ where: { userId }, select: { courseId: true, startedAt: true, completedAt: true } }),
-    db.conceptProgress.findMany({ where: { userId }, select: { courseId: true, conceptId: true, status: true, bestScore: true, attempts: true, passedAt: true } }),
+    db.enrollment.findMany({
+      where: { userId },
+      select: { courseId: true, startedAt: true, completedAt: true },
+    }),
+    db.conceptProgress.findMany({
+      where: { userId },
+      select: {
+        courseId: true,
+        conceptId: true,
+        status: true,
+        bestScore: true,
+        attempts: true,
+        passedAt: true,
+      },
+    }),
     // Sin semilla ni variante: revelarían las respuestas de prácticas aún abiertas.
     db.attempt.findMany({
       where: { userId },
       orderBy: { startedAt: 'asc' },
-      select: { id: true, conceptId: true, locale: true, status: true, startedAt: true, submittedAt: true, score: true, passed: true, integrity: true },
+      select: {
+        id: true,
+        conceptId: true,
+        locale: true,
+        status: true,
+        startedAt: true,
+        submittedAt: true,
+        score: true,
+        passed: true,
+        integrity: true,
+      },
     }),
-    db.activityDay.findMany({ where: { userId }, orderBy: { day: 'asc' }, select: { day: true, practicesPassed: true } }),
+    db.activityDay.findMany({
+      where: { userId },
+      orderBy: { day: 'asc' },
+      select: { day: true, practicesPassed: true },
+    }),
     db.certificate.findMany({
       where: { userId },
       orderBy: { issuedAt: 'asc' },
-      select: { code: true, kind: true, refKey: true, recipientName: true, score: true, minutes: true, rulesVersion: true, snapshot: true, issuedAt: true, revokedAt: true, revokedReason: true },
+      select: {
+        code: true,
+        kind: true,
+        refKey: true,
+        recipientName: true,
+        score: true,
+        minutes: true,
+        rulesVersion: true,
+        snapshot: true,
+        issuedAt: true,
+        revokedAt: true,
+        revokedReason: true,
+      },
     }),
     db.conceptNote.findMany({
       where: { userId },
@@ -86,10 +140,30 @@ export async function exportUserData(db: Db, userId: string) {
     db.donation.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
-      select: { amountCents: true, currency: true, frequency: true, status: true, message: true, createdAt: true },
+      select: {
+        amountCents: true,
+        currency: true,
+        frequency: true,
+        status: true,
+        message: true,
+        createdAt: true,
+      },
     }),
   ]);
-  return { exportedAt: new Date().toISOString(), user, sessions, accounts, enrollments, progress, attempts, activity, certificates, notes, memberships, donations };
+  return {
+    exportedAt: new Date().toISOString(),
+    user,
+    sessions,
+    accounts,
+    enrollments,
+    progress,
+    attempts,
+    activity,
+    certificates,
+    notes,
+    memberships,
+    donations,
+  };
 }
 
 /** Borra la cuenta y, en cascada, sesiones, progreso, intentos, actividad y certificados (dejan de verificarse). Lo publicado en Studio se conserva sin autor. */

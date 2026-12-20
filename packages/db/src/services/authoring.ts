@@ -1,4 +1,10 @@
-import { mapWithConcurrency, type CourseLevel, type Locale, type RelationType, type TaxonomyKind } from '@one/core';
+import {
+  mapWithConcurrency,
+  type CourseLevel,
+  type Locale,
+  type RelationType,
+  type TaxonomyKind,
+} from '@one/core';
 import { compilePractice } from '@one/practice';
 import { TRANSACTION_MAX_WAIT_MS, writeConcurrency, type Db } from '../client';
 import type { Prisma } from '../generated/prisma/client';
@@ -14,18 +20,37 @@ export interface TermInput {
   parent?: string;
   order?: number;
   icon?: string;
-  translations: Localized<{ name: string; slug: string; description?: string; seoTitle?: string; seoDescription?: string }>;
+  translations: Localized<{
+    name: string;
+    slug: string;
+    description?: string;
+    seoTitle?: string;
+    seoDescription?: string;
+  }>;
 }
 
 export interface CourseDraftInput {
   key: string;
   level: CourseLevel;
   terms: string[];
-  translations: Localized<{ title: string; slug: string; summary: string; outcomes?: string[]; seoTitle?: string; seoDescription?: string }>;
+  translations: Localized<{
+    title: string;
+    slug: string;
+    summary: string;
+    outcomes?: string[];
+    seoTitle?: string;
+    seoDescription?: string;
+  }>;
   concepts: Array<{
     key: string;
     minutes: number;
-    translations: Localized<{ title: string; slug: string; objective: string; source: string; sourceFormat?: 'MARKDOWN' | 'HTML' | 'PDF' }>;
+    translations: Localized<{
+      title: string;
+      slug: string;
+      objective: string;
+      source: string;
+      sourceFormat?: 'MARKDOWN' | 'HTML' | 'PDF';
+    }>;
     /** Autoría completa de la práctica (formato `practice.yaml`). */
     practice?: unknown;
     /** Texto YAML original de la práctica (opcional). */
@@ -38,7 +63,14 @@ export interface SequenceInput {
   order?: number;
   /** Claves de cursos (rutas) o de rutas (especializaciones), en orden. */
   items: string[];
-  translations: Localized<{ title: string; slug: string; summary?: string; outcomes?: string[]; seoTitle?: string; seoDescription?: string }>;
+  translations: Localized<{
+    title: string;
+    slug: string;
+    summary?: string;
+    outcomes?: string[];
+    seoTitle?: string;
+    seoDescription?: string;
+  }>;
 }
 
 const entries = <T>(value: Localized<T>) => Object.entries(value) as Array<[Locale, T]>;
@@ -56,7 +88,14 @@ export async function upsertTerms(db: Db, terms: TermInput[]): Promise<Map<strin
     });
     ids.set(term.key, row.id);
     for (const [locale, t] of entries(term.translations)) {
-      const data = { kind: term.kind, name: t.name, slug: t.slug, description: t.description ?? '', seoTitle: t.seoTitle, seoDescription: t.seoDescription };
+      const data = {
+        kind: term.kind,
+        name: t.name,
+        slug: t.slug,
+        description: t.description ?? '',
+        seoTitle: t.seoTitle,
+        seoDescription: t.seoDescription,
+      };
       await db.taxonomyTermTranslation.upsert({
         where: { termId_locale: { termId: row.id, locale } },
         create: { termId: row.id, locale, ...data },
@@ -65,15 +104,28 @@ export async function upsertTerms(db: Db, terms: TermInput[]): Promise<Map<strin
     }
   });
   await mapWithConcurrency(terms, writeConcurrency(), async (term) => {
-    const parentId = term.parent ? ids.get(term.parent) ?? (await db.taxonomyTerm.findUnique({ where: { key: term.parent } }))?.id : null;
-    await db.taxonomyTerm.update({ where: { key: term.key }, data: { parentId: parentId ?? null } });
+    const parentId = term.parent
+      ? (ids.get(term.parent) ??
+        (await db.taxonomyTerm.findUnique({ where: { key: term.parent } }))?.id)
+      : null;
+    await db.taxonomyTerm.update({
+      where: { key: term.key },
+      data: { parentId: parentId ?? null },
+    });
   });
   return ids;
 }
 
 /** Crea o actualiza el borrador de un curso completo. No publica. */
-export async function upsertCourseDraft(db: Db, input: CourseDraftInput, authorId?: string): Promise<string> {
-  const termRows = await db.taxonomyTerm.findMany({ where: { key: { in: input.terms } }, select: { id: true, key: true } });
+export async function upsertCourseDraft(
+  db: Db,
+  input: CourseDraftInput,
+  authorId?: string,
+): Promise<string> {
+  const termRows = await db.taxonomyTerm.findMany({
+    where: { key: { in: input.terms } },
+    select: { id: true, key: true },
+  });
   const missing = input.terms.filter((k) => !termRows.some((t) => t.key === k));
   if (missing.length) throw new Error(`Términos de taxonomía inexistentes: ${missing.join(', ')}`);
 
@@ -86,7 +138,14 @@ export async function upsertCourseDraft(db: Db, input: CourseDraftInput, authorI
       });
 
       for (const [locale, t] of entries(input.translations)) {
-        const data = { title: t.title, slug: t.slug, summary: t.summary, outcomes: t.outcomes ?? [], seoTitle: t.seoTitle, seoDescription: t.seoDescription };
+        const data = {
+          title: t.title,
+          slug: t.slug,
+          summary: t.summary,
+          outcomes: t.outcomes ?? [],
+          seoTitle: t.seoTitle,
+          seoDescription: t.seoDescription,
+        };
         await tx.courseTranslation.upsert({
           where: { courseId_locale: { courseId: course.id, locale } },
           create: { courseId: course.id, locale, ...data },
@@ -95,7 +154,9 @@ export async function upsertCourseDraft(db: Db, input: CourseDraftInput, authorI
       }
 
       await tx.courseTerm.deleteMany({ where: { courseId: course.id } });
-      await tx.courseTerm.createMany({ data: termRows.map((t) => ({ courseId: course.id, termId: t.id })) });
+      await tx.courseTerm.createMany({
+        data: termRows.map((t) => ({ courseId: course.id, termId: t.id })),
+      });
 
       const keep = input.concepts.map((c) => c.key);
       await tx.concept.deleteMany({ where: { courseId: course.id, key: { notIn: keep } } });
@@ -107,18 +168,35 @@ export async function upsertCourseDraft(db: Db, input: CourseDraftInput, authorI
           update: { order, estimatedMinutes: c.minutes },
         });
         for (const [locale, t] of entries(c.translations)) {
-          const existing = await tx.conceptTranslation.findUnique({ where: { conceptId_locale: { conceptId: concept.id, locale } } });
-          const data = { title: t.title, slug: t.slug, objective: t.objective, source: t.source, sourceFormat: t.sourceFormat ?? 'MARKDOWN' };
+          const existing = await tx.conceptTranslation.findUnique({
+            where: { conceptId_locale: { conceptId: concept.id, locale } },
+          });
+          const data = {
+            title: t.title,
+            slug: t.slug,
+            objective: t.objective,
+            source: t.source,
+            sourceFormat: t.sourceFormat ?? 'MARKDOWN',
+          };
           await tx.conceptTranslation.upsert({
             where: { conceptId_locale: { conceptId: concept.id, locale } },
             create: { conceptId: concept.id, locale, ...data },
             update: data,
           });
           if (!existing || existing.source !== t.source || existing.objective !== t.objective) {
-            await tx.contentRevision.create({ data: { conceptId: concept.id, locale, objective: t.objective, source: t.source, authorId } });
+            await tx.contentRevision.create({
+              data: {
+                conceptId: concept.id,
+                locale,
+                objective: t.objective,
+                source: t.source,
+                authorId,
+              },
+            });
           }
         }
-        if (c.practice !== undefined) await savePracticeDraft(tx, concept.id, c.practice, c.practiceSource);
+        if (c.practice !== undefined)
+          await savePracticeDraft(tx, concept.id, c.practice, c.practiceSource);
       }
       return course.id;
     },
@@ -127,17 +205,40 @@ export async function upsertCourseDraft(db: Db, input: CourseDraftInput, authorI
 }
 
 /** Guarda la autoría de una práctica (borrador secreto). */
-export async function savePracticeDraft(tx: Db | Prisma.TransactionClient, conceptId: string, authoring: unknown, source?: string) {
+export async function savePracticeDraft(
+  tx: Db | Prisma.TransactionClient,
+  conceptId: string,
+  authoring: unknown,
+  source?: string,
+) {
   const type = compilePractice(authoring).type;
-  const practice = await tx.practice.upsert({ where: { conceptId }, create: { conceptId, type }, update: { type } });
+  const practice = await tx.practice.upsert({
+    where: { conceptId },
+    create: { conceptId, type },
+    update: { type },
+  });
   const data = { authoring: authoring as Prisma.InputJsonValue, source: source ?? null };
-  await tx.practiceDraft.upsert({ where: { practiceId: practice.id }, create: { practiceId: practice.id, ...data }, update: data });
+  await tx.practiceDraft.upsert({
+    where: { practiceId: practice.id },
+    create: { practiceId: practice.id, ...data },
+    update: data,
+  });
   return practice.id;
 }
 
-export async function setCourseRelations(db: Db, courseKey: string, relations: Array<{ type: RelationType; to: string }>) {
-  const course = await db.course.findUniqueOrThrow({ where: { key: courseKey }, select: { id: true } });
-  const targets = await db.course.findMany({ where: { key: { in: relations.map((r) => r.to) } }, select: { id: true, key: true } });
+export async function setCourseRelations(
+  db: Db,
+  courseKey: string,
+  relations: Array<{ type: RelationType; to: string }>,
+) {
+  const course = await db.course.findUniqueOrThrow({
+    where: { key: courseKey },
+    select: { id: true },
+  });
+  const targets = await db.course.findMany({
+    where: { key: { in: relations.map((r) => r.to) } },
+    select: { id: true, key: true },
+  });
   await db.courseRelation.deleteMany({ where: { fromId: course.id } });
   await db.courseRelation.createMany({
     data: relations.flatMap((r) => {
@@ -169,7 +270,11 @@ function canonicalJson(value: unknown): string {
     if (Array.isArray(v)) return v.map(sortKeys);
     if (v !== null && typeof v === 'object') {
       const record = v as Record<string, unknown>;
-      return Object.fromEntries(Object.keys(record).sort().map((key) => [key, sortKeys(record[key])]));
+      return Object.fromEntries(
+        Object.keys(record)
+          .sort()
+          .map((key) => [key, sortKeys(record[key])]),
+      );
     }
     return v;
   };
@@ -188,7 +293,14 @@ function draftSnapshot(input: CourseDraftInput): string {
     translations: Object.fromEntries(
       entries(input.translations).map(([locale, t]) => [
         locale,
-        { title: t.title, slug: t.slug, summary: t.summary, outcomes: t.outcomes ?? [], seoTitle: t.seoTitle ?? null, seoDescription: t.seoDescription ?? null },
+        {
+          title: t.title,
+          slug: t.slug,
+          summary: t.summary,
+          outcomes: t.outcomes ?? [],
+          seoTitle: t.seoTitle ?? null,
+          seoDescription: t.seoDescription ?? null,
+        },
       ]),
     ),
     concepts: input.concepts.map((c) => ({
@@ -197,7 +309,13 @@ function draftSnapshot(input: CourseDraftInput): string {
       translations: Object.fromEntries(
         entries(c.translations).map(([locale, t]) => [
           locale,
-          { title: t.title, slug: t.slug, objective: t.objective, source: t.source, sourceFormat: t.sourceFormat ?? 'MARKDOWN' },
+          {
+            title: t.title,
+            slug: t.slug,
+            objective: t.objective,
+            source: t.source,
+            sourceFormat: t.sourceFormat ?? 'MARKDOWN',
+          },
         ]),
       ),
       practice: c.practice ?? null,
@@ -224,7 +342,10 @@ export async function courseSyncState(
       translations: true,
       terms: { select: { term: { select: { key: true } } } },
       relationsFrom: { select: { type: true, to: { select: { key: true } } } },
-      concepts: { orderBy: { order: 'asc' }, include: { translations: true, practice: { include: { draft: true } } } },
+      concepts: {
+        orderBy: { order: 'asc' },
+        include: { translations: true, practice: { include: { draft: true } } },
+      },
     },
   });
   if (!course) return { courseId: null, upToDate: false, relationsUpToDate: false };
@@ -236,21 +357,39 @@ export async function courseSyncState(
     translations: Object.fromEntries(
       course.translations.map((t) => [
         t.locale,
-        { title: t.title, slug: t.slug, summary: t.summary, outcomes: t.outcomes, seoTitle: t.seoTitle ?? undefined, seoDescription: t.seoDescription ?? undefined },
+        {
+          title: t.title,
+          slug: t.slug,
+          summary: t.summary,
+          outcomes: t.outcomes,
+          seoTitle: t.seoTitle ?? undefined,
+          seoDescription: t.seoDescription ?? undefined,
+        },
       ]),
     ),
     concepts: course.concepts.map((c) => ({
       key: c.key,
       minutes: c.estimatedMinutes,
       translations: Object.fromEntries(
-        c.translations.map((t) => [t.locale, { title: t.title, slug: t.slug, objective: t.objective, source: t.source, sourceFormat: t.sourceFormat }]),
+        c.translations.map((t) => [
+          t.locale,
+          {
+            title: t.title,
+            slug: t.slug,
+            objective: t.objective,
+            source: t.source,
+            sourceFormat: t.sourceFormat,
+          },
+        ]),
       ),
       practice: c.practice?.draft?.authoring ?? undefined,
       practiceSource: c.practice?.draft?.source ?? undefined,
     })),
   };
 
-  const relationsUpToDate = relationsSnapshot(course.relationsFrom.map((r) => ({ type: r.type, to: r.to.key }))) === relationsSnapshot(relations);
+  const relationsUpToDate =
+    relationsSnapshot(course.relationsFrom.map((r) => ({ type: r.type, to: r.to.key }))) ===
+    relationsSnapshot(relations);
   const sameDraft = course.status === 'PUBLISHED' && draftSnapshot(stored) === draftSnapshot(input);
   // Un borrador idéntico no basta: si se escribió después de publicar (p. ej. la última
   // publicación fue RECHAZADA), lo publicado está desactualizado y hay que volver a intentarlo.
@@ -261,12 +400,29 @@ export async function courseSyncState(
 /** Rutas independientes entre sí: se escriben en paralelo (limitado al pool). */
 export async function upsertPaths(db: Db, paths: SequenceInput[]) {
   await mapWithConcurrency(paths, writeConcurrency(), async (input, index) => {
-    const path = await db.path.upsert({ where: { key: input.key }, create: { key: input.key, order: input.order ?? index }, update: { order: input.order ?? index } });
+    const path = await db.path.upsert({
+      where: { key: input.key },
+      create: { key: input.key, order: input.order ?? index },
+      update: { order: input.order ?? index },
+    });
     for (const [locale, t] of entries(input.translations)) {
-      const data = { title: t.title, slug: t.slug, summary: t.summary ?? '', seoTitle: t.seoTitle, seoDescription: t.seoDescription };
-      await db.pathTranslation.upsert({ where: { pathId_locale: { pathId: path.id, locale } }, create: { pathId: path.id, locale, ...data }, update: data });
+      const data = {
+        title: t.title,
+        slug: t.slug,
+        summary: t.summary ?? '',
+        seoTitle: t.seoTitle,
+        seoDescription: t.seoDescription,
+      };
+      await db.pathTranslation.upsert({
+        where: { pathId_locale: { pathId: path.id, locale } },
+        create: { pathId: path.id, locale, ...data },
+        update: data,
+      });
     }
-    const courses = await db.course.findMany({ where: { key: { in: input.items } }, select: { id: true, key: true } });
+    const courses = await db.course.findMany({
+      where: { key: { in: input.items } },
+      select: { id: true, key: true },
+    });
     await db.pathCourse.deleteMany({ where: { pathId: path.id } });
     await db.pathCourse.createMany({
       data: input.items.flatMap((key, order) => {
@@ -280,16 +436,30 @@ export async function upsertPaths(db: Db, paths: SequenceInput[]) {
 /** Especializaciones independientes entre sí: se escriben en paralelo (limitado al pool). */
 export async function upsertSpecializations(db: Db, specs: SequenceInput[]) {
   await mapWithConcurrency(specs, writeConcurrency(), async (input, index) => {
-    const spec = await db.specialization.upsert({ where: { key: input.key }, create: { key: input.key, order: input.order ?? index }, update: { order: input.order ?? index } });
+    const spec = await db.specialization.upsert({
+      where: { key: input.key },
+      create: { key: input.key, order: input.order ?? index },
+      update: { order: input.order ?? index },
+    });
     for (const [locale, t] of entries(input.translations)) {
-      const data = { title: t.title, slug: t.slug, summary: t.summary ?? '', outcomes: t.outcomes ?? [], seoTitle: t.seoTitle, seoDescription: t.seoDescription };
+      const data = {
+        title: t.title,
+        slug: t.slug,
+        summary: t.summary ?? '',
+        outcomes: t.outcomes ?? [],
+        seoTitle: t.seoTitle,
+        seoDescription: t.seoDescription,
+      };
       await db.specializationTranslation.upsert({
         where: { specializationId_locale: { specializationId: spec.id, locale } },
         create: { specializationId: spec.id, locale, ...data },
         update: data,
       });
     }
-    const paths = await db.path.findMany({ where: { key: { in: input.items } }, select: { id: true, key: true } });
+    const paths = await db.path.findMany({
+      where: { key: { in: input.items } },
+      select: { id: true, key: true },
+    });
     await db.specializationPath.deleteMany({ where: { specializationId: spec.id } });
     await db.specializationPath.createMany({
       data: input.items.flatMap((key, order) => {

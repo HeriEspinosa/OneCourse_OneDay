@@ -100,7 +100,9 @@ export function AnalyticsView({ locale, courses, hardConcepts, labels: t, status
                         />
                       </div>
                     </td>
-                    <td className="py-3 font-semibold tabular-nums">{c.attempts ? `${avgPct} %` : '—'}</td>
+                    <td className="py-3 font-semibold tabular-nums">
+                      {c.attempts ? `${avgPct} %` : '—'}
+                    </td>
                   </tr>
                 );
               })}

@@ -8,12 +8,23 @@ import { validatePractice } from '@/app/actions/studio';
 import { fmt, type Messages } from '@/i18n';
 import { PRACTICE_TEMPLATES } from '../practice-templates';
 import { CodeSettingsBar } from './code-settings-bar';
-import { parseDraft, stringifyDraft, type Locale, type PracticeDraft, type QuizContent, type Settings, type SimContent } from './model';
+import {
+  parseDraft,
+  stringifyDraft,
+  type Locale,
+  type PracticeDraft,
+  type QuizContent,
+  type Settings,
+  type SimContent,
+} from './model';
 import { PracticePreview } from './practice-preview';
 import { QuizBuilder } from './quiz-builder';
 import { SimulationBuilder } from './simulation-builder';
 
-const SourceEditor = dynamic(() => import('../source-editor'), { ssr: false, loading: () => <div className="h-[280px] animate-pulse rounded-xl bg-paper" /> });
+const SourceEditor = dynamic(() => import('../source-editor'), {
+  ssr: false,
+  loading: () => <div className="h-[280px] animate-pulse rounded-xl bg-paper" />,
+});
 
 /** Textos de Studio que usan el editor de práctica y sus constructores visuales. */
 export type PracticeEditorLabels = Pick<Messages['studio'], 'practice' | 'quiz' | 'sim'>;
@@ -35,7 +46,9 @@ export function PracticeEditor({ yaml, locale, labels, onChange }: Props) {
   const [mode, setMode] = useState<'visual' | 'yaml'>('visual');
   const [yamlVersion, setYamlVersion] = useState(0);
   const [showPreview, setShowPreview] = useState(false);
-  const [serverCheck, setServerCheck] = useState<Awaited<ReturnType<typeof validatePractice>> | null>(null);
+  const [serverCheck, setServerCheck] = useState<Awaited<
+    ReturnType<typeof validatePractice>
+  > | null>(null);
   const [validating, setValidating] = useState(false);
 
   const parsed = useMemo(() => parseDraft(yaml), [yaml]);
@@ -48,8 +61,10 @@ export function PracticeEditor({ yaml, locale, labels, onChange }: Props) {
   const localeEntry = compiled?.locales[locale];
 
   const write = (next: PracticeDraft) => onChange(stringifyDraft(next));
-  const setContent = (content: Record<string, unknown>) => draft && write({ ...draft, content: { ...draft.content, [locale]: content } });
-  const setSettings = (patch: Settings) => draft && write({ ...draft, settings: { ...draft.settings, ...patch } });
+  const setContent = (content: Record<string, unknown>) =>
+    draft && write({ ...draft, content: { ...draft.content, [locale]: content } });
+  const setSettings = (patch: Settings) =>
+    draft && write({ ...draft, settings: { ...draft.settings, ...patch } });
   const settings = draft ? { ...DEFAULT_SETTINGS[draft.type], ...draft.settings } : null;
   const other: Locale = locale === 'es' ? 'en' : 'es';
 
@@ -61,29 +76,42 @@ export function PracticeEditor({ yaml, locale, labels, onChange }: Props) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-full border border-line bg-card p-1 text-sm" role="tablist" aria-label={t.mode}>
+        <div
+          className="flex rounded-full border border-line bg-card p-1 text-sm"
+          role="tablist"
+          aria-label={t.mode}
+        >
           {(['visual', 'yaml'] as const).map((m) => (
-            <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => switchMode(m)} className={`rounded-full px-3 py-1 font-semibold ${mode === m ? 'bg-ink text-paper' : 'text-muted'}`}>
+            <button
+              key={m}
+              type="button"
+              role="tab"
+              aria-selected={mode === m}
+              onClick={() => switchMode(m)}
+              className={`rounded-full px-3 py-1 font-semibold ${mode === m ? 'bg-ink text-paper' : 'text-muted'}`}
+            >
               {m === 'visual' ? t.visual : t.yaml}
             </button>
           ))}
         </div>
         <div className="ml-auto flex flex-wrap gap-1.5">
-          {(Object.keys(PRACTICE_TEMPLATES) as Array<keyof typeof PRACTICE_TEMPLATES>).map((type) => (
-            <button
-              key={type}
-              type="button"
-              className="chip hover:border-ink"
-              onClick={() => {
-                if (!yaml.trim() || confirm(t.confirmTemplate)) {
-                  onChange(PRACTICE_TEMPLATES[type]);
-                  setYamlVersion((v) => v + 1);
-                }
-              }}
-            >
-              {fmt(t.template, { name: t.templates[type] })}
-            </button>
-          ))}
+          {(Object.keys(PRACTICE_TEMPLATES) as Array<keyof typeof PRACTICE_TEMPLATES>).map(
+            (type) => (
+              <button
+                key={type}
+                type="button"
+                className="chip hover:border-ink"
+                onClick={() => {
+                  if (!yaml.trim() || confirm(t.confirmTemplate)) {
+                    onChange(PRACTICE_TEMPLATES[type]);
+                    setYamlVersion((v) => v + 1);
+                  }
+                }}
+              >
+                {fmt(t.template, { name: t.templates[type] })}
+              </button>
+            ),
+          )}
         </div>
       </div>
 
@@ -103,20 +131,51 @@ export function PracticeEditor({ yaml, locale, labels, onChange }: Props) {
         <div className="space-y-4">
           <div className="grid gap-3 rounded-xl border border-line bg-card p-3 text-sm sm:grid-cols-4">
             <label className="block">
-              <span className="font-semibold">{fmt(t.passThreshold, { n: Math.round(settings.passThreshold * 100) })}</span>
-              <input type="range" min={0.5} max={1} step={0.05} value={settings.passThreshold} onChange={(e) => setSettings({ passThreshold: Number(e.target.value) })} className="mt-2 w-full accent-[var(--sprout)]" />
+              <span className="font-semibold">
+                {fmt(t.passThreshold, { n: Math.round(settings.passThreshold * 100) })}
+              </span>
+              <input
+                type="range"
+                min={0.5}
+                max={1}
+                step={0.05}
+                value={settings.passThreshold}
+                onChange={(e) => setSettings({ passThreshold: Number(e.target.value) })}
+                className="mt-2 w-full accent-[var(--sprout)]"
+              />
             </label>
             <label className="block">
               <span className="font-semibold">{t.attemptsPerDay}</span>
-              <input type="number" min={1} max={50} className="input mt-1 !py-1.5" value={settings.maxAttemptsPerDay} onChange={(e) => setSettings({ maxAttemptsPerDay: Number(e.target.value) })} />
+              <input
+                type="number"
+                min={1}
+                max={50}
+                className="input mt-1 !py-1.5"
+                value={settings.maxAttemptsPerDay}
+                onChange={(e) => setSettings({ maxAttemptsPerDay: Number(e.target.value) })}
+              />
             </label>
             <label className="block">
               <span className="font-semibold">{t.cooldown}</span>
-              <input type="number" min={0} max={3600} className="input mt-1 !py-1.5" value={settings.cooldownSec} onChange={(e) => setSettings({ cooldownSec: Number(e.target.value) })} />
+              <input
+                type="number"
+                min={0}
+                max={3600}
+                className="input mt-1 !py-1.5"
+                value={settings.cooldownSec}
+                onChange={(e) => setSettings({ cooldownSec: Number(e.target.value) })}
+              />
             </label>
             <label className="block">
               <span className="font-semibold">{t.minTime}</span>
-              <input type="number" min={0} max={3600} className="input mt-1 !py-1.5" value={settings.minTimeSec} onChange={(e) => setSettings({ minTimeSec: Number(e.target.value) })} />
+              <input
+                type="number"
+                min={0}
+                max={3600}
+                className="input mt-1 !py-1.5"
+                value={settings.minTimeSec}
+                onChange={(e) => setSettings({ minTimeSec: Number(e.target.value) })}
+              />
             </label>
           </div>
 
@@ -132,7 +191,12 @@ export function PracticeEditor({ yaml, locale, labels, onChange }: Props) {
           ) : null}
 
           {draft.type === 'QUIZ' ? (
-            <QuizBuilder content={(draft.content[locale] ?? { items: [] }) as unknown as QuizContent} locale={locale} labels={labels.quiz} onChange={(c) => setContent(c as unknown as Record<string, unknown>)} />
+            <QuizBuilder
+              content={(draft.content[locale] ?? { items: [] }) as unknown as QuizContent}
+              locale={locale}
+              labels={labels.quiz}
+              onChange={(c) => setContent(c as unknown as Record<string, unknown>)}
+            />
           ) : (
             <SimulationBuilder
               content={(draft.content[locale] ?? { start: '', nodes: {} }) as unknown as SimContent}
@@ -156,7 +220,16 @@ export function PracticeEditor({ yaml, locale, labels, onChange }: Props) {
         />
       ) : null}
 
-      {mode === 'yaml' ? <SourceEditor key={`yaml-${yamlVersion}`} value={yaml} language="yaml" label={t.yamlEditor} onChange={onChange} minHeight="280px" /> : null}
+      {mode === 'yaml' ? (
+        <SourceEditor
+          key={`yaml-${yamlVersion}`}
+          value={yaml}
+          language="yaml"
+          label={t.yamlEditor}
+          onChange={onChange}
+          minHeight="280px"
+        />
+      ) : null}
 
       {/* Validación en vivo + vista del estudiante */}
       {draft ? (
@@ -171,14 +244,20 @@ export function PracticeEditor({ yaml, locale, labels, onChange }: Props) {
             </ul>
           ) : compiled ? (
             <p className="flex items-center gap-1.5 text-sm text-sprout-strong">
-              <CheckCircle2 className="size-4" /> {fmt(t.valid, { locales: Object.keys(compiled.locales).join(', ') || '—' })}
+              <CheckCircle2 className="size-4" />{' '}
+              {fmt(t.valid, { locales: Object.keys(compiled.locales).join(', ') || '—' })}
             </p>
           ) : null}
 
           <div className="flex flex-wrap gap-2">
             {(draft.type === 'QUIZ' || draft.type === 'SIMULATION') && localeEntry ? (
-              <button type="button" className="btn btn-ghost" onClick={() => setShowPreview((v) => !v)}>
-                {showPreview ? <EyeOff className="size-4" /> : <Eye className="size-4" />} {showPreview ? t.hidePreview : t.showPreview}
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => setShowPreview((v) => !v)}
+              >
+                {showPreview ? <EyeOff className="size-4" /> : <Eye className="size-4" />}{' '}
+                {showPreview ? t.hidePreview : t.showPreview}
               </button>
             ) : null}
             {draft.type === 'CODE' ? (
@@ -196,13 +275,23 @@ export function PracticeEditor({ yaml, locale, labels, onChange }: Props) {
               </button>
             ) : null}
             {serverCheck ? (
-              <span className={`self-center text-sm ${serverCheck.ok ? 'text-sprout-strong' : 'text-danger'}`}>
+              <span
+                className={`self-center text-sm ${serverCheck.ok ? 'text-sprout-strong' : 'text-danger'}`}
+              >
                 {serverCheck.ok ? t.referenceOk : serverCheck.issues.join(' · ')}
               </span>
             ) : null}
           </div>
 
-          {showPreview && localeEntry && (draft.type === 'QUIZ' || draft.type === 'SIMULATION') ? <PracticePreview key={yaml.length} entry={localeEntry} locale={locale} title={fmt(t.studentView, { locale: locale.toUpperCase() })} anotherVariant={t.anotherVariant} /> : null}
+          {showPreview && localeEntry && (draft.type === 'QUIZ' || draft.type === 'SIMULATION') ? (
+            <PracticePreview
+              key={yaml.length}
+              entry={localeEntry}
+              locale={locale}
+              title={fmt(t.studentView, { locale: locale.toUpperCase() })}
+              anotherVariant={t.anotherVariant}
+            />
+          ) : null}
         </div>
       ) : null}
     </div>

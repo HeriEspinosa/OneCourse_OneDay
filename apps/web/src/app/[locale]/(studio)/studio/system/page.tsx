@@ -1,7 +1,11 @@
 import { CheckCircle2, CircleAlert, TriangleAlert } from 'lucide-react';
 import { getDb, listAudit } from '@one/db';
 import { ATTEMPT_TTL_MS } from '@one/practice';
-import { SystemPanel, type AuditRow, type GlobalCourseEventRow } from '@/components/studio/system-panel';
+import {
+  SystemPanel,
+  type AuditRow,
+  type GlobalCourseEventRow,
+} from '@/components/studio/system-panel';
 import { PageHeader, Panel } from '@/components/studio/ui';
 import { getT } from '@/i18n/server';
 import { checkProductionEnv, getServicesStatus } from '@/lib/env-check';
@@ -13,7 +17,8 @@ export const instant = false;
 export default async function StudioSystemPage() {
   const { locale, t: messages } = await getT();
   const user = await getStudioUser();
-  if (user?.role !== 'ADMIN') return <p className="text-muted">{messages.studio.apiKeys.adminOnly}</p>;
+  if (user?.role !== 'ADMIN')
+    return <p className="text-muted">{messages.studio.apiKeys.adminOnly}</p>;
 
   const t = messages.studio.system;
   const db = getDb();
@@ -23,7 +28,9 @@ export default async function StudioSystemPage() {
     await Promise.all([
       db.session.count({ where: { expiresAt: { lt: now } } }),
       db.verification.count({ where: { expiresAt: { lt: now } } }),
-      db.attempt.count({ where: { status: 'OPEN', startedAt: { lt: new Date(now.getTime() - ATTEMPT_TTL_MS) } } }),
+      db.attempt.count({
+        where: { status: 'OPEN', startedAt: { lt: new Date(now.getTime() - ATTEMPT_TTL_MS) } },
+      }),
       db.courseEvent.findMany({
         orderBy: { createdAt: 'desc' },
         take: 50,
@@ -34,7 +41,9 @@ export default async function StudioSystemPage() {
           createdAt: true,
           courseId: true,
           actor: { select: { name: true, email: true } },
-          course: { select: { key: true, translations: { select: { locale: true, title: true } } } },
+          course: {
+            select: { key: true, translations: { select: { locale: true, title: true } } },
+          },
         },
       }),
       listAudit(db, { take: 50 }),
@@ -52,9 +61,15 @@ export default async function StudioSystemPage() {
     {
       name: 'OAuth',
       ok: services.socialProviders.length > 0,
-      detail: services.socialProviders.length ? services.socialProviders.join(', ') : t.notConfigured,
+      detail: services.socialProviders.length
+        ? services.socialProviders.join(', ')
+        : t.notConfigured,
     },
-    { name: 'Cloudflare R2', ok: services.r2, detail: services.r2 ? t.configured : t.notConfigured },
+    {
+      name: 'Cloudflare R2',
+      ok: services.r2,
+      detail: services.r2 ? t.configured : t.notConfigured,
+    },
     {
       name: 'Cloudflare Stream',
       ok: services.stream,
@@ -71,8 +86,16 @@ export default async function StudioSystemPage() {
       ok: services.indexNow,
       detail: services.indexNow ? t.configured : t.notConfigured,
     },
-    { name: 'Stripe', ok: services.stripe, detail: services.stripe ? t.configured : t.notConfigured },
-    { name: 'Code Runner', ok: services.codeRunner !== 'local-unsafe', detail: services.codeRunner },
+    {
+      name: 'Stripe',
+      ok: services.stripe,
+      detail: services.stripe ? t.configured : t.notConfigured,
+    },
+    {
+      name: 'Code Runner',
+      ok: services.codeRunner !== 'local-unsafe',
+      detail: services.codeRunner,
+    },
   ];
 
   const eventRows: GlobalCourseEventRow[] = courseEvents.map((ev) => ({
@@ -82,8 +105,8 @@ export default async function StudioSystemPage() {
     createdAt: ev.createdAt.toISOString(),
     courseId: ev.courseId,
     courseTitle:
-      (ev.course.translations.find((tr) => tr.locale === locale) ?? ev.course.translations[0])?.title ??
-      ev.course.key,
+      (ev.course.translations.find((tr) => tr.locale === locale) ?? ev.course.translations[0])
+        ?.title ?? ev.course.key,
     courseHref: routes.studio(locale, 'courses', ev.courseId),
     actor: ev.actor ? ev.actor.name || ev.actor.email : messages.studio.someone,
   }));

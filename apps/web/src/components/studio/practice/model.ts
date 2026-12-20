@@ -59,11 +59,16 @@ export function convertItem(item: QuizItem, kind: ItemKind): QuizItem {
   const texts = item.options?.map((o) => o.text) ?? item.steps ?? [];
   switch (kind) {
     case 'single': {
-      const options = (texts.length >= 2 ? texts : ['', '']).map((text, i) => ({ text, correct: i === 0 }));
+      const options = (texts.length >= 2 ? texts : ['', '']).map((text, i) => ({
+        text,
+        correct: i === 0,
+      }));
       return { ...base, options };
     }
     case 'multiple': {
-      const options = (texts.length >= 3 ? texts : [...texts, '', '', ''].slice(0, 3)).map((text, i) => ({ text, correct: item.options?.[i]?.correct ?? i === 0 }));
+      const options = (texts.length >= 3 ? texts : [...texts, '', '', ''].slice(0, 3)).map(
+        (text, i) => ({ text, correct: item.options?.[i]?.correct ?? i === 0 }),
+      );
       return { ...base, options };
     }
     case 'truefalse':
@@ -111,7 +116,10 @@ export function renameNode(sim: SimContent, from: string, to: string): SimConten
   if (!to || from === to || sim.nodes[to]) return sim;
   const nodes: Record<string, SimNode> = {};
   for (const [id, node] of Object.entries(sim.nodes)) {
-    nodes[id === from ? to : id] = { ...node, choices: node.choices?.map((c) => (c.next === from ? { ...c, next: to } : c)) };
+    nodes[id === from ? to : id] = {
+      ...node,
+      choices: node.choices?.map((c) => (c.next === from ? { ...c, next: to } : c)),
+    };
   }
   return { ...sim, start: sim.start === from ? to : sim.start, nodes };
 }
@@ -120,7 +128,10 @@ export function removeNode(sim: SimContent, id: string): SimContent {
   const nodes = Object.fromEntries(
     Object.entries(sim.nodes)
       .filter(([key]) => key !== id)
-      .map(([key, node]) => [key, { ...node, choices: node.choices?.map((c) => (c.next === id ? { ...c, next: '' } : c)) }]),
+      .map(([key, node]) => [
+        key,
+        { ...node, choices: node.choices?.map((c) => (c.next === id ? { ...c, next: '' } : c)) },
+      ]),
   );
   return { ...sim, nodes, start: sim.start === id ? (Object.keys(nodes)[0] ?? '') : sim.start };
 }
@@ -133,7 +144,8 @@ export function parseDraft(yaml: string): ParseResult {
   if (!yaml.trim()) return { ok: false, error: 'vacía' };
   try {
     const value = parse(yaml) as PracticeDraft;
-    if (!value || typeof value !== 'object' || !value.type) return { ok: false, error: 'Falta `type` (QUIZ, CODE o SIMULATION).' };
+    if (!value || typeof value !== 'object' || !value.type)
+      return { ok: false, error: 'Falta `type` (QUIZ, CODE o SIMULATION).' };
     return { ok: true, draft: { ...value, content: value.content ?? {} } };
   } catch (error) {
     return { ok: false, error: (error as Error).message };
@@ -146,7 +158,12 @@ function clean(value: unknown): unknown {
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value)) {
-      if (v === undefined || v === null || (typeof v === 'string' && v === '' && k !== 'text' && k !== 'prompt' && k !== 'next')) continue;
+      if (
+        v === undefined ||
+        v === null ||
+        (typeof v === 'string' && v === '' && k !== 'text' && k !== 'prompt' && k !== 'next')
+      )
+        continue;
       out[k] = clean(v);
     }
     return out;

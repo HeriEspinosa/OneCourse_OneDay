@@ -44,7 +44,11 @@ export async function GET(request: Request) {
         preferencesUrl: absolute(routes.learning(item.locale)),
       });
       await sendEmail({ to: item.email, ...email });
-      await recordReminderSent(db, { userId: item.userId, kind: 'CONSOLIDATION_7D', refKey: item.refKey });
+      await recordReminderSent(db, {
+        userId: item.userId,
+        kind: 'CONSOLIDATION_7D',
+        refKey: item.refKey,
+      });
       sent += 1;
     } catch (error) {
       failed += 1;
@@ -52,6 +56,11 @@ export async function GET(request: Request) {
     }
   }
 
-  await reportInfo('Recordatorios ONE 7d procesados', { service: 'cron:reminders', due: due.length, sent, failed });
+  await reportInfo('Recordatorios ONE 7d procesados', {
+    service: 'cron:reminders',
+    due: due.length,
+    sent,
+    failed,
+  });
   return Response.json({ due: due.length, sent, failed });
 }

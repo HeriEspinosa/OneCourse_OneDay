@@ -9,7 +9,9 @@ import { InlineMd } from './inline-md';
 interface Props {
   initial: SimulationView;
   labels: Messages['practice'];
-  onChoose: (choiceId: string) => Promise<{ view: SimulationView; finished: boolean; result?: SimulationResult } | null>;
+  onChoose: (
+    choiceId: string,
+  ) => Promise<{ view: SimulationView; finished: boolean; result?: SimulationResult } | null>;
 }
 
 interface Step {
@@ -30,7 +32,10 @@ export function SimulationPlayer({ initial, labels, onChoose }: Props) {
     const next = await onChoose(id);
     setBusy(false);
     if (!next) return;
-    setHistory((h) => [...h, { text: view.node.text, choice: text, consequence: next.view.consequence }]);
+    setHistory((h) => [
+      ...h,
+      { text: view.node.text, choice: text, consequence: next.view.consequence },
+    ]);
     setView(next.view);
     if (next.finished && next.result) setResult(next.result);
   };
@@ -47,14 +52,17 @@ export function SimulationPlayer({ initial, labels, onChoose }: Props) {
           <p className="font-semibold text-ink">→ {step.choice}</p>
           {step.consequence ? (
             <p className="flex gap-2 text-sky-strong">
-              <MessageSquareQuote className="mt-0.5 size-4 shrink-0" aria-hidden /> <InlineMd text={step.consequence} />
+              <MessageSquareQuote className="mt-0.5 size-4 shrink-0" aria-hidden />{' '}
+              <InlineMd text={step.consequence} />
             </p>
           ) : null}
         </div>
       ))}
 
       {view.ending ? (
-        <div className={`rounded-2xl border p-5 ${result && result.score >= 0.999 ? 'border-sprout/50 bg-sprout-soft' : 'border-line bg-card'}`}>
+        <div
+          className={`rounded-2xl border p-5 ${result && result.score >= 0.999 ? 'border-sprout/50 bg-sprout-soft' : 'border-line bg-card'}`}
+        >
           <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted">
             <Flag className="size-4" aria-hidden /> {labels.endingReached}
           </p>
@@ -73,7 +81,9 @@ export function SimulationPlayer({ initial, labels, onChoose }: Props) {
                         style={{ width: `${Math.min(100, Math.abs(c.value) * 20)}%` }}
                       />
                     </span>
-                    <span className="w-8 text-right font-mono">{c.value > 0 ? `+${c.value}` : c.value}</span>
+                    <span className="w-8 text-right font-mono">
+                      {c.value > 0 ? `+${c.value}` : c.value}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -82,7 +92,9 @@ export function SimulationPlayer({ initial, labels, onChoose }: Props) {
         </div>
       ) : (
         <div className="rounded-2xl border border-line-strong bg-card p-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">{labels.simulationStep.replace('{n}', String(view.step + 1))}</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+            {labels.simulationStep.replace('{n}', String(view.step + 1))}
+          </p>
           <p className="mt-2 text-[1.05rem] font-semibold text-ink">
             <InlineMd text={view.node.text} />
           </p>

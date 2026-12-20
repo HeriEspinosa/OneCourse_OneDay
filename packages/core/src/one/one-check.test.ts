@@ -50,7 +50,9 @@ describe('ONE Check', () => {
   });
 
   it('Ley "Una práctica": rechaza un concepto sin Ejecución', () => {
-    const input = validCourse({ concepts: [concept('a'), concept('b', { practice: null }), concept('c')] });
+    const input = validCourse({
+      concepts: [concept('a'), concept('b', { practice: null }), concept('c')],
+    });
     const report = oneCheck(input);
     expect(report.ok).toBe(false);
     expect(report.issues).toContainEqual(
@@ -67,20 +69,32 @@ describe('ONE Check', () => {
     expect(codes(validCourse({ concepts: [concept('a')] }))).toContain('one.concepts.too-few');
     const nine = Array.from({ length: 9 }, (_, i) => concept(String(i), { estimatedMinutes: 10 }));
     expect(codes(validCourse({ concepts: nine }))).toContain('one.concepts.too-many');
-    expect(codes(validCourse({ concepts: [concept('a', { estimatedMinutes: 90 }), concept('b'), concept('c')] }))).toContain(
-      'one.concept.too-long',
-    );
+    expect(
+      codes(
+        validCourse({
+          concepts: [concept('a', { estimatedMinutes: 90 }), concept('b'), concept('c')],
+        }),
+      ),
+    ).toContain('one.concept.too-long');
   });
 
   it('exige un Objetivo con verbo de acción', () => {
     const vague = concept('a', {
       translations: {
-        es: { title: 'X', slug: 'x', objective: 'Entender qué es un closure', notion: { wordCount: 300, issues: [] } },
+        es: {
+          title: 'X',
+          slug: 'x',
+          objective: 'Entender qué es un closure',
+          notion: { wordCount: 300, issues: [] },
+        },
       },
     });
     const report = oneCheck(validCourse({ concepts: [vague, concept('b'), concept('c')] }));
     expect(report.ok).toBe(false);
-    expect(report.issues[0]).toMatchObject({ code: 'one.objective.vague-verb', params: { verb: 'entender' } });
+    expect(report.issues[0]).toMatchObject({
+      code: 'one.objective.vague-verb',
+      params: { verb: 'entender' },
+    });
   });
 
   it('exige que el curso esté conectado al grafo', () => {
@@ -103,7 +117,9 @@ describe('ONE Check', () => {
   it('detecta slugs duplicados y propaga incidencias de contenido como a11y', () => {
     const dup = concept('b');
     dup.translations.es!.slug = 'concepto-a';
-    dup.translations.es!.notion.issues = [{ code: 'image.alt-missing', severity: 'error', params: { src: 'a.png' } }];
+    dup.translations.es!.notion.issues = [
+      { code: 'image.alt-missing', severity: 'error', params: { src: 'a.png' } },
+    ];
     const report = oneCheck(validCourse({ concepts: [concept('a'), dup, concept('c')] }));
     expect(report.issues.map((i) => [i.code, i.category])).toEqual([
       ['seo.slug.duplicate', 'seo'],
@@ -113,7 +129,9 @@ describe('ONE Check', () => {
 
   it('describe las incidencias en ambos idiomas', () => {
     const issue = oneCheck(validCourse({ concepts: [concept('a')] })).issues[0]!;
-    expect(describeIssue(issue, 'es')).toBe('Un curso ONE necesita al menos 3 conceptos (tiene 1).');
+    expect(describeIssue(issue, 'es')).toBe(
+      'Un curso ONE necesita al menos 3 conceptos (tiene 1).',
+    );
     expect(describeIssue(issue, 'en')).toBe('A ONE course needs at least 3 concepts (has 1).');
   });
 });

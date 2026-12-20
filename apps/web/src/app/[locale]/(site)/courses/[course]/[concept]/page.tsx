@@ -18,7 +18,11 @@ import { breadcrumbLd, conceptLd, pageMetadata } from '@/lib/seo';
 // Las páginas con slug se prerenderizan con generateStaticParams; un slug nuevo se renderiza una vez (ISR) y queda en caché.
 export const instant = false;
 
-export async function generateStaticParams({ params }: { params: { locale: string; course: string } }) {
+export async function generateStaticParams({
+  params,
+}: {
+  params: { locale: string; course: string };
+}) {
   const locale = params.locale === 'en' ? 'en' : 'es';
   const { courses, concepts } = await publishedSlugs(locale);
   const course = courses.find((c) => c.slug === params.course);
@@ -34,7 +38,9 @@ async function load(params: PageProps<'/[locale]/courses/[course]/[concept]'>['p
   return { locale, course, concept };
 }
 
-export async function generateMetadata({ params }: PageProps<'/[locale]/courses/[course]/[concept]'>): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: PageProps<'/[locale]/courses/[course]/[concept]'>): Promise<Metadata> {
   const { locale, course, concept } = await load(params);
   if (!course || !concept) return {};
   return pageMetadata({
@@ -43,12 +49,18 @@ export async function generateMetadata({ params }: PageProps<'/[locale]/courses/
     description: `${concept.objective} ${concept.notion.excerpt}`.slice(0, 158),
     type: 'article',
     paths: Object.fromEntries(
-      LOCALES.flatMap((l) => (course.alternates[l] && concept.alternates[l] ? [[l, routes.concept(l, course.alternates[l]!, concept.alternates[l]!)]] : [])),
+      LOCALES.flatMap((l) =>
+        course.alternates[l] && concept.alternates[l]
+          ? [[l, routes.concept(l, course.alternates[l]!, concept.alternates[l]!)]]
+          : [],
+      ),
     ),
   });
 }
 
-export default async function ConceptPage({ params }: PageProps<'/[locale]/courses/[course]/[concept]'>) {
+export default async function ConceptPage({
+  params,
+}: PageProps<'/[locale]/courses/[course]/[concept]'>) {
   const { locale, course, concept } = await load(params);
   if (!course || !concept) notFound();
   const t = getMessages(locale);
@@ -68,7 +80,10 @@ export default async function ConceptPage({ params }: PageProps<'/[locale]/cours
         {/* Riel del curso: cada concepto es un ciclo O·N·E */}
         <aside className="order-2 lg:order-1">
           <div className="lg:sticky lg:top-24">
-            <Link href={routes.course(locale, course.slug)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink">
+            <Link
+              href={routes.course(locale, course.slug)}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink"
+            >
               <ArrowLeft className="size-4" aria-hidden /> {t.concept.backToCourse}
             </Link>
             <p className="mt-4 font-display font-bold">{course.title}</p>
@@ -87,7 +102,9 @@ export default async function ConceptPage({ params }: PageProps<'/[locale]/cours
             </ol>
             {concept.notion.headings.length > 1 ? (
               <nav aria-label={t.concept.onThisPage} className="mt-8 hidden lg:block">
-                <p className="text-xs font-bold uppercase tracking-wider text-muted">{t.concept.onThisPage}</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-muted">
+                  {t.concept.onThisPage}
+                </p>
                 <ul className="mt-2 space-y-1.5 text-sm">
                   {concept.notion.headings
                     .filter((h) => h.depth === 2)
@@ -107,13 +124,23 @@ export default async function ConceptPage({ params }: PageProps<'/[locale]/cours
         <article className="order-1 min-w-0 lg:order-2">
           <Breadcrumbs items={crumbs} />
           <p className="mt-6 text-sm font-semibold text-muted">
-            {fmt(t.concept.of, { n: index + 1, total: course.concepts.length })} · <Clock className="inline size-3.5" aria-hidden /> {formatMinutes(concept.minutes, locale)}
+            {fmt(t.concept.of, { n: index + 1, total: course.concepts.length })} ·{' '}
+            <Clock className="inline size-3.5" aria-hidden />{' '}
+            {formatMinutes(concept.minutes, locale)}
           </p>
-          <h1 className="mt-2 text-4xl font-extrabold leading-tight sm:text-5xl">{concept.title}</h1>
+          <h1 className="mt-2 text-4xl font-extrabold leading-tight sm:text-5xl">
+            {concept.title}
+          </h1>
 
           {/* O — Objetivo */}
-          <section aria-label={t.concept.objective} className="mt-6 flex gap-4 rounded-2xl border border-sun/40 bg-sun-soft p-5">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sun font-display text-lg font-extrabold text-[#0e0e10]" aria-hidden>
+          <section
+            aria-label={t.concept.objective}
+            className="mt-6 flex gap-4 rounded-2xl border border-sun/40 bg-sun-soft p-5"
+          >
+            <span
+              className="grid size-9 shrink-0 place-items-center rounded-full bg-sun font-display text-lg font-extrabold text-[#0e0e10]"
+              aria-hidden
+            >
               O
             </span>
             <div>
@@ -127,7 +154,10 @@ export default async function ConceptPage({ params }: PageProps<'/[locale]/cours
           {/* N — Noción */}
           <section aria-label={t.concept.notion} className="mt-10">
             <p className="mb-4 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-strong">
-              <span className="grid size-6 place-items-center rounded-full bg-sky text-[0.7rem] text-[#0e0e10]" aria-hidden>
+              <span
+                className="grid size-6 place-items-center rounded-full bg-sky text-[0.7rem] text-[#0e0e10]"
+                aria-hidden
+              >
                 N
               </span>
               {t.concept.notion} · {fmt(t.concept.reading, { min: concept.notion.readingMinutes })}
@@ -144,7 +174,11 @@ export default async function ConceptPage({ params }: PageProps<'/[locale]/cours
               labels={t.practice}
               typeLabel={t.course.practiceTypes[concept.practice.type]}
               signInHref={routes.signIn(locale, routes.concept(locale, course.slug, concept.slug))}
-              next={next ? { href: routes.concept(locale, course.slug, next.slug), label: t.concept.next } : undefined}
+              next={
+                next
+                  ? { href: routes.concept(locale, course.slug, next.slug), label: t.concept.next }
+                  : undefined
+              }
             />
           </div>
 
@@ -157,7 +191,10 @@ export default async function ConceptPage({ params }: PageProps<'/[locale]/cours
 
           <nav className="mt-10 grid gap-3 sm:grid-cols-2" aria-label={t.concept.next}>
             {prev ? (
-              <Link href={routes.concept(locale, course.slug, prev.slug)} className="card card-hover p-4">
+              <Link
+                href={routes.concept(locale, course.slug, prev.slug)}
+                className="card card-hover p-4"
+              >
                 <span className="text-xs text-muted">← {t.concept.previous}</span>
                 <span className="mt-1 block font-semibold">{prev.title}</span>
               </Link>
@@ -165,12 +202,18 @@ export default async function ConceptPage({ params }: PageProps<'/[locale]/cours
               <span />
             )}
             {next ? (
-              <Link href={routes.concept(locale, course.slug, next.slug)} className="card card-hover p-4 text-right">
+              <Link
+                href={routes.concept(locale, course.slug, next.slug)}
+                className="card card-hover p-4 text-right"
+              >
                 <span className="text-xs text-muted">{t.concept.next} →</span>
                 <span className="mt-1 block font-semibold">{next.title}</span>
               </Link>
             ) : (
-              <Link href={routes.course(locale, course.slug)} className="card card-hover p-4 text-right">
+              <Link
+                href={routes.course(locale, course.slug)}
+                className="card card-hover p-4 text-right"
+              >
                 <span className="text-xs text-muted">{t.concept.finish}</span>
                 <span className="mt-1 inline-flex items-center gap-1 font-semibold">
                   {course.title} <ArrowRight className="size-4" aria-hidden />

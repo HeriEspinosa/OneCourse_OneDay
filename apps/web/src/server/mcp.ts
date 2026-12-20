@@ -14,7 +14,14 @@ import * as dist from './distribution';
  * cursos ONE. Solo lectura y sin respuestas: las prácticas se califican en la plataforma.
  */
 
-const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }] });
+const text = (value: unknown) => ({
+  content: [
+    {
+      type: 'text' as const,
+      text: typeof value === 'string' ? value : JSON.stringify(value, null, 2),
+    },
+  ],
+});
 const notFound = (what: string) => ({ ...text(`${what} no encontrado.`), isError: true });
 const localeArg = LocaleSchema.default('es');
 
@@ -31,7 +38,9 @@ function courseMarkdown(course: NonNullable<Awaited<ReturnType<typeof dist.getCo
     ...course.outcomes.map((o) => `- ${o}`),
     '',
     '## Conceptos (ciclo O·N·E)',
-    ...course.concepts.map((c, i) => `${i + 1}. **${c.title}** — O: ${c.objective} · E: ${c.practiceType} · ${c.url}`),
+    ...course.concepts.map(
+      (c, i) => `${i + 1}. **${c.title}** — O: ${c.objective} · E: ${c.practiceType} · ${c.url}`,
+    ),
   ].join('\n');
 }
 
@@ -41,8 +50,13 @@ const handler = createMcpHandler(
       'search_courses',
       {
         title: 'Buscar cursos',
-        description: 'Busca cursos, conceptos, rutas, especializaciones y temas ONE (tolerante a acentos y errores).',
-        inputSchema: z.object({ query: z.string().min(2), locale: localeArg, limit: z.number().int().min(1).max(20).default(8) }),
+        description:
+          'Busca cursos, conceptos, rutas, especializaciones y temas ONE (tolerante a acentos y errores).',
+        inputSchema: z.object({
+          query: z.string().min(2),
+          locale: localeArg,
+          limit: z.number().int().min(1).max(20).default(8),
+        }),
         annotations: { readOnlyHint: true, openWorldHint: false },
       },
       async ({ query, locale, limit }) => text(await dist.search(locale, query, limit)),
@@ -52,10 +66,14 @@ const handler = createMcpHandler(
       'list_courses',
       {
         title: 'Listar cursos',
-        description: 'Lista cursos publicados, opcionalmente filtrados por un nodo del grafo (profesión, industria, tecnología, rama o sección) o por nivel.',
+        description:
+          'Lista cursos publicados, opcionalmente filtrados por un nodo del grafo (profesión, industria, tecnología, rama o sección) o por nivel.',
         inputSchema: z.object({
           locale: localeArg,
-          term: z.string().optional().describe('Slug del término, p. ej. "desarrollador-web" o "git"'),
+          term: z
+            .string()
+            .optional()
+            .describe('Slug del término, p. ej. "desarrollador-web" o "git"'),
           kind: TaxonomyKindSchema.optional(),
           level: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']).optional(),
         }),
@@ -68,8 +86,12 @@ const handler = createMcpHandler(
       'get_course',
       {
         title: 'Ver curso',
-        description: 'Devuelve un curso completo con sus conceptos (Objetivo y tipo de Ejecución de cada uno).',
-        inputSchema: z.object({ course: z.string().describe('Slug o id del curso'), locale: localeArg }),
+        description:
+          'Devuelve un curso completo con sus conceptos (Objetivo y tipo de Ejecución de cada uno).',
+        inputSchema: z.object({
+          course: z.string().describe('Slug o id del curso'),
+          locale: localeArg,
+        }),
         annotations: { readOnlyHint: true },
       },
       async ({ course, locale }) => {
@@ -82,7 +104,8 @@ const handler = createMcpHandler(
       'get_concept',
       {
         title: 'Leer concepto',
-        description: 'Devuelve el ciclo ONE de un concepto: Objetivo, Noción (Markdown) y cómo practicarlo. La práctica se resuelve en la plataforma.',
+        description:
+          'Devuelve el ciclo ONE de un concepto: Objetivo, Noción (Markdown) y cómo practicarlo. La práctica se resuelve en la plataforma.',
         inputSchema: z.object({ course: z.string(), concept: z.string(), locale: localeArg }),
         annotations: { readOnlyHint: true },
       },
@@ -111,7 +134,8 @@ const handler = createMcpHandler(
       'browse_taxonomy',
       {
         title: 'Explorar el grafo',
-        description: 'Lista ramas, secciones, profesiones, industrias o tecnologías con su número de cursos.',
+        description:
+          'Lista ramas, secciones, profesiones, industrias o tecnologías con su número de cursos.',
         inputSchema: z.object({ kind: TaxonomyKindSchema.optional(), locale: localeArg }),
         annotations: { readOnlyHint: true },
       },
@@ -134,13 +158,23 @@ const handler = createMcpHandler(
 
     server.registerTool(
       'list_paths',
-      { title: 'Listar rutas', description: 'Rutas: secuencias de cursos, un curso por día.', inputSchema: z.object({ locale: localeArg }), annotations: { readOnlyHint: true } },
+      {
+        title: 'Listar rutas',
+        description: 'Rutas: secuencias de cursos, un curso por día.',
+        inputSchema: z.object({ locale: localeArg }),
+        annotations: { readOnlyHint: true },
+      },
       async ({ locale }) => text(await dist.listPaths(locale)),
     );
 
     server.registerTool(
       'get_path',
-      { title: 'Ver ruta', description: 'Una ruta día a día.', inputSchema: z.object({ path: z.string(), locale: localeArg }), annotations: { readOnlyHint: true } },
+      {
+        title: 'Ver ruta',
+        description: 'Una ruta día a día.',
+        inputSchema: z.object({ path: z.string(), locale: localeArg }),
+        annotations: { readOnlyHint: true },
+      },
       async ({ path, locale }) => {
         const res = await dist.getPath(locale, path);
         return res ? text(res) : notFound('Ruta');
@@ -165,7 +199,8 @@ const handler = createMcpHandler(
       'recommend_next',
       {
         title: 'Siguiente paso',
-        description: 'Recomienda qué aprender después de un curso según el grafo (rutas, prerrequisitos y temas compartidos).',
+        description:
+          'Recomienda qué aprender después de un curso según el grafo (rutas, prerrequisitos y temas compartidos).',
         inputSchema: z.object({ course: z.string(), locale: localeArg }),
         annotations: { readOnlyHint: true },
       },
@@ -178,7 +213,11 @@ const handler = createMcpHandler(
     server.registerResource(
       'one-method',
       'one://method',
-      { title: 'El Método ONE', description: 'Las tres leyes y el ciclo O·N·E.', mimeType: 'text/markdown' },
+      {
+        title: 'El Método ONE',
+        description: 'Las tres leyes y el ciclo O·N·E.',
+        mimeType: 'text/markdown',
+      },
       async (uri) => {
         const t = getMessages('es');
         const body = [
@@ -205,7 +244,15 @@ const handler = createMcpHandler(
       async (uri, variables) => {
         const locale = variables.locale === 'en' ? 'en' : 'es';
         const course = await dist.getCourse(locale, String(variables.slug));
-        return { contents: [{ uri: uri.href, mimeType: 'text/markdown', text: course ? courseMarkdown(course) : 'Curso no encontrado' }] };
+        return {
+          contents: [
+            {
+              uri: uri.href,
+              mimeType: 'text/markdown',
+              text: course ? courseMarkdown(course) : 'Curso no encontrado',
+            },
+          ],
+        };
       },
     );
 
@@ -216,7 +263,15 @@ const handler = createMcpHandler(
       async (uri, variables) => {
         const locale = variables.locale === 'en' ? 'en' : 'es';
         const path = await dist.getPath(locale, String(variables.slug));
-        return { contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(path ?? { error: 'not_found' }) }] };
+        return {
+          contents: [
+            {
+              uri: uri.href,
+              mimeType: 'application/json',
+              text: JSON.stringify(path ?? { error: 'not_found' }),
+            },
+          ],
+        };
       },
     );
 
@@ -224,8 +279,13 @@ const handler = createMcpHandler(
       'plan_de_aprendizaje',
       {
         title: 'Plan de aprendizaje ONE',
-        description: 'Diseña un plan día a día (un curso por día) para una profesión y un objetivo, usando solo cursos reales de la plataforma.',
-        argsSchema: z.object({ profesion: z.string(), objetivo: z.string(), locale: z.string().optional() }),
+        description:
+          'Diseña un plan día a día (un curso por día) para una profesión y un objetivo, usando solo cursos reales de la plataforma.',
+        argsSchema: z.object({
+          profesion: z.string(),
+          objetivo: z.string(),
+          locale: z.string().optional(),
+        }),
       },
       ({ profesion, objetivo, locale }) => ({
         messages: [
@@ -252,7 +312,8 @@ Idioma: ${locale ?? 'es'}
       'disenar_curso_one',
       {
         title: 'Diseñar un curso con el Método ONE',
-        description: 'Guía para diseñar un curso que cumpla las tres leyes ONE y pase el ONE Check.',
+        description:
+          'Guía para diseñar un curso que cumpla las tres leyes ONE y pase el ONE Check.',
         argsSchema: z.object({ tema: z.string(), audiencia: z.string() }),
       },
       ({ tema, audiencia }) => ({
@@ -280,7 +341,9 @@ const authed = withMcpAuth(
   async (request: Request) => {
     const raw = apiKeyFrom(request.headers);
     const principal = raw ? await getApiKeys().verify(raw) : null;
-    const limiter = principal ? rateLimiter('mcp-key', principal.rateLimitPerMin, 60) : rateLimiter('mcp-anon', 60, 60);
+    const limiter = principal
+      ? rateLimiter('mcp-key', principal.rateLimitPerMin, 60)
+      : rateLimiter('mcp-anon', 60, 60);
     const res = await limiter.limit(principal?.keyId ?? clientIp(request.headers));
     if (!res.success) return Response.json({ error: 'rate_limited' }, { status: 429 });
     return handler(request);
@@ -288,7 +351,9 @@ const authed = withMcpAuth(
   async (_request, bearerToken) => {
     if (!bearerToken) return undefined;
     const principal = await getApiKeys().verify(bearerToken);
-    return principal ? { token: bearerToken, clientId: principal.organizationSlug, scopes: principal.scopes } : undefined;
+    return principal
+      ? { token: bearerToken, clientId: principal.organizationSlug, scopes: principal.scopes }
+      : undefined;
   },
   { required: false },
 );

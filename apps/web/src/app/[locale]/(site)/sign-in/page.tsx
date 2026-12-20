@@ -14,13 +14,23 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const t = getMessages(locale);
   const description = MAGIC_LINK_ENABLED ? t.auth.lead : t.auth.leadSocial;
-  return pageMetadata({ locale, title: t.nav.signIn, description, paths: Object.fromEntries(LOCALES.map((l) => [l, routes.signIn(l)])), noindex: true });
+  return pageMetadata({
+    locale,
+    title: t.nav.signIn,
+    description,
+    paths: Object.fromEntries(LOCALES.map((l) => [l, routes.signIn(l)])),
+    noindex: true,
+  });
 }
 
 export default async function SignInPage() {
   const locale = await getLocale();
   const t = getMessages(locale);
-  const lead = MAGIC_LINK_ENABLED ? t.auth.lead : SOCIAL_PROVIDERS.length ? t.auth.leadSocial : null;
+  const lead = MAGIC_LINK_ENABLED
+    ? t.auth.lead
+    : SOCIAL_PROVIDERS.length
+      ? t.auth.leadSocial
+      : null;
   return (
     <div className="sunrise">
       <div className="container-one grid min-h-[70vh] place-items-center py-16">
@@ -30,7 +40,12 @@ export default async function SignInPage() {
           {lead ? <p className="mt-2 text-muted">{lead}</p> : null}
           <div className="mt-8">
             <Suspense fallback={<div className="h-32 animate-pulse rounded-xl bg-paper" />}>
-              <SignInForm locale={locale} magicLinkEnabled={MAGIC_LINK_ENABLED} providers={SOCIAL_PROVIDERS} labels={t.auth} />
+              <SignInForm
+                locale={locale}
+                magicLinkEnabled={MAGIC_LINK_ENABLED}
+                providers={SOCIAL_PROVIDERS}
+                labels={t.auth}
+              />
             </Suspense>
           </div>
           <p className="mt-6 text-xs text-muted">

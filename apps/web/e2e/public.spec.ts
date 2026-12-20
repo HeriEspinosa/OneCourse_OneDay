@@ -3,23 +3,34 @@ import { expect, test } from '@playwright/test';
 test.describe('sitio público', () => {
   test('home: héroe, curso del día y grafo @mobile', async ({ page }) => {
     await page.goto('/es');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aprende algo nuevo hoy. Termínalo hoy.');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Aprende algo nuevo hoy. Termínalo hoy.',
+    );
     await expect(page.getByText('Curso del día', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: /Desarrollador web/ }).first()).toBeVisible();
   });
 
   test('curso → concepto: ciclo O·N·E, JSON-LD y hreflang', async ({ page }) => {
     await page.goto('/es/cursos/javascript-esencial');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('JavaScript esencial en un día');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'JavaScript esencial en un día',
+    );
     const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
     expect(ld.join('')).toContain('"@type":"Course"');
 
     await page.getByRole('link', { name: 'Funciones', exact: true }).click();
     await expect(page).toHaveURL(/\/es\/cursos\/javascript-esencial\/funciones$/);
-    await expect(page.getByRole('region', { name: 'Objetivo' })).toContainText('Escribir funciones que reciban datos y devuelvan un resultado calculado.');
-    await expect(page.locator('.notion h2').first()).toHaveText('Una función es una receta con nombre');
+    await expect(page.getByRole('region', { name: 'Objetivo' })).toContainText(
+      'Escribir funciones que reciban datos y devuelvan un resultado calculado.',
+    );
+    await expect(page.locator('.notion h2').first()).toHaveText(
+      'Una función es una receta con nombre',
+    );
     await expect(page.getByRole('link', { name: 'Entrar para practicar' })).toBeVisible();
-    await expect(page.locator('link[rel="alternate"][hreflang="en"]')).toHaveAttribute('href', /\/en\/courses\/essential-javascript\/functions$/);
+    await expect(page.locator('link[rel="alternate"][hreflang="en"]')).toHaveAttribute(
+      'href',
+      /\/en\/courses\/essential-javascript\/functions$/,
+    );
   });
 
   test('cambiar de idioma conserva la página traducida', async ({ page }) => {
@@ -28,7 +39,9 @@ test.describe('sitio público', () => {
     await page.waitForLoadState('networkidle');
     await page.getByRole('button', { name: /EN · Idioma: English/ }).click();
     await expect(page).toHaveURL(/\/en\/courses\/git-in-one-day\/branches$/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Branches to work without fear');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Branches to work without fear',
+    );
   });
 
   test('búsqueda instantánea con Ctrl+K (sin acentos, por prefijo)', async ({ page }) => {
@@ -48,9 +61,15 @@ test.describe('sitio público', () => {
   });
 
   test('las respuestas nunca llegan al navegador', async ({ page }) => {
-    for (const url of ['/es/cursos/git-en-un-dia/commits', '/es/cursos/objeciones-de-precio/traducir-precio-en-valor', '/es/cursos/javascript-esencial/arrays-map-filter-reduce']) {
+    for (const url of [
+      '/es/cursos/git-en-un-dia/commits',
+      '/es/cursos/objeciones-de-precio/traducir-precio-en-valor',
+      '/es/cursos/javascript-esencial/arrays-map-filter-reduce',
+    ]) {
       const html = await (await page.request.get(url)).text();
-      expect(html).not.toMatch(/"correct":true|"answer":|"accept":|"reference":|"hidden":\{|"nodes":\{|horas \* costo/);
+      expect(html).not.toMatch(
+        /"correct":true|"answer":|"accept":|"reference":|"hidden":\{|"nodes":\{|horas \* costo/,
+      );
     }
   });
 });

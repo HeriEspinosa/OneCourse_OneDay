@@ -83,7 +83,8 @@ export async function addTeamMemberAction(
 
   const auth = await requireOrgManager(parsed.data.organizationId);
   if (!auth) return { ok: false, error: 'forbidden' };
-  if (parsed.data.role === 'OWNER' && auth.role !== 'OWNER') return { ok: false, error: 'forbidden' };
+  if (parsed.data.role === 'OWNER' && auth.role !== 'OWNER')
+    return { ok: false, error: 'forbidden' };
 
   const db = getDb();
   const res = await addOrganizationMemberByEmail(db, {
@@ -122,7 +123,11 @@ export async function removeTeamMemberAction(
   if (!auth) return { ok: false, error: 'forbidden' };
 
   const db = getDb();
-  const target = await getOrganizationMembership(db, parsed.data.organizationId, parsed.data.userId);
+  const target = await getOrganizationMembership(
+    db,
+    parsed.data.organizationId,
+    parsed.data.userId,
+  );
   if (!target) return { ok: false, error: 'not-found' };
   if (target.role === 'OWNER') {
     const owners = await db.organizationMember.count({

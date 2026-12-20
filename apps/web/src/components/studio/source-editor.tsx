@@ -41,14 +41,20 @@ export default function SourceEditor({
     let view: EditorView | undefined;
     let cancelled = false;
     (async () => {
-      const [{ basicSetup }, { EditorView: View }, lang, { snippetCompletion }] = await Promise.all([
-        import('codemirror'),
-        import('@codemirror/view'),
-        language === 'markdown' ? import('@codemirror/lang-markdown').then((m) => m.markdown()) : import('@codemirror/lang-yaml').then((m) => m.yaml()),
-        import('@codemirror/autocomplete'),
-      ]);
+      const [{ basicSetup }, { EditorView: View }, lang, { snippetCompletion }] = await Promise.all(
+        [
+          import('codemirror'),
+          import('@codemirror/view'),
+          language === 'markdown'
+            ? import('@codemirror/lang-markdown').then((m) => m.markdown())
+            : import('@codemirror/lang-yaml').then((m) => m.yaml()),
+          import('@codemirror/autocomplete'),
+        ],
+      );
       if (cancelled || !host.current) return;
-      const commands = (slashCommands ?? []).map((c) => snippetCompletion(c.snippet, { label: c.label, detail: c.detail, type: 'keyword' }));
+      const commands = (slashCommands ?? []).map((c) =>
+        snippetCompletion(c.snippet, { label: c.label, detail: c.detail, type: 'keyword' }),
+      );
       // «/» al inicio de línea o tras un espacio: el autocompletado de basicSetup muestra los comandos.
       const slash = lang.language.data.of({
         autocomplete: (context: CompletionContext) => {
@@ -67,7 +73,11 @@ export default function SourceEditor({
           ...(language === 'markdown' && slashCommands?.length ? [slash] : []),
           View.lineWrapping,
           View.contentAttributes.of({ 'aria-label': label }),
-          View.theme({ '&': { fontSize: '14px', minHeight }, '.cm-scroller': { fontFamily: 'var(--font-mono), monospace' }, '.cm-content': { minHeight } }),
+          View.theme({
+            '&': { fontSize: '14px', minHeight },
+            '.cm-scroller': { fontFamily: 'var(--font-mono), monospace' },
+            '.cm-content': { minHeight },
+          }),
           View.updateListener.of((u) => {
             if (u.docChanged) change.current(u.state.doc.toString());
           }),
@@ -78,7 +88,10 @@ export default function SourceEditor({
           insert: (text) => {
             if (!view) return;
             const { from, to } = view.state.selection.main;
-            view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length } });
+            view.dispatch({
+              changes: { from, to, insert: text },
+              selection: { anchor: from + text.length },
+            });
             view.focus();
           },
         };
@@ -91,5 +104,7 @@ export default function SourceEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [language]);
 
-  return <div ref={host} className="overflow-hidden rounded-xl border border-line-strong bg-card" />;
+  return (
+    <div ref={host} className="overflow-hidden rounded-xl border border-line-strong bg-card" />
+  );
 }

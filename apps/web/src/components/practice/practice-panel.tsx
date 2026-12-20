@@ -3,10 +3,24 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Award, CheckCircle2, Lock, PartyPopper, ShieldCheck, Sprout } from 'lucide-react';
-import type { CodeResult, CodeView, PracticeView, QuizResult, QuizView, SimulationResult, SimulationView } from '@one/practice';
+import type {
+  CodeResult,
+  CodeView,
+  PracticeView,
+  QuizResult,
+  QuizView,
+  SimulationResult,
+  SimulationView,
+} from '@one/practice';
 import type { Locale } from '@one/core';
 import type { PracticePublicMeta } from '@one/db';
-import { chooseOption, practiceStatus, startPractice, submitCode, submitQuiz } from '@/app/actions/practice';
+import {
+  chooseOption,
+  practiceStatus,
+  startPractice,
+  submitCode,
+  submitQuiz,
+} from '@/app/actions/practice';
 import type { Messages } from '@/i18n';
 import { routes } from '@/lib/routes';
 import { useSession } from '@/lib/use-session';
@@ -16,7 +30,9 @@ import { Countdown } from './countdown';
 // Cada reproductor se descarga solo cuando el estudiante empieza esa práctica.
 const QuizPlayer = dynamic(() => import('./quiz-player').then((m) => m.QuizPlayer));
 const CodePlayer = dynamic(() => import('./code-player').then((m) => m.CodePlayer));
-const SimulationPlayer = dynamic(() => import('./simulation-player').then((m) => m.SimulationPlayer));
+const SimulationPlayer = dynamic(() =>
+  import('./simulation-player').then((m) => m.SimulationPlayer),
+);
 import { useIntegrity } from './use-integrity';
 
 type Labels = Messages['practice'];
@@ -51,7 +67,15 @@ interface Props {
   next?: { href: string; label: string };
 }
 
-export function PracticePanel({ conceptId, locale, meta, labels, typeLabel, signInHref, next }: Props) {
+export function PracticePanel({
+  conceptId,
+  locale,
+  meta,
+  labels,
+  typeLabel,
+  signInHref,
+  next,
+}: Props) {
   const session = useSession();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
@@ -72,13 +96,31 @@ export function PracticePanel({ conceptId, locale, meta, labels, typeLabel, sign
   const refresh = useCallback(async () => {
     const res = await practiceStatus(conceptId, locale);
     if (!res.ok) {
-      setState(res.error === 'unauthorized' ? { kind: 'anon' } : { kind: 'error', message: errorMessage(res.error) });
+      setState(
+        res.error === 'unauthorized'
+          ? { kind: 'anon' }
+          : { kind: 'error', message: errorMessage(res.error) },
+      );
       return;
     }
     const passed = res.progress?.status === 'PASSED';
-    if (res.openAttemptId) setState({ kind: 'ready', passed, bestScore: res.progress?.bestScore ?? 0, resume: true });
-    else if (!res.canStart.ok) setState({ kind: 'blocked', reason: res.canStart.reason, retryAt: res.canStart.retryAt, passed });
-    else setState({ kind: 'ready', passed, bestScore: res.progress?.bestScore ?? 0, resume: false, remaining: res.canStart.remainingToday + 1 });
+    if (res.openAttemptId)
+      setState({ kind: 'ready', passed, bestScore: res.progress?.bestScore ?? 0, resume: true });
+    else if (!res.canStart.ok)
+      setState({
+        kind: 'blocked',
+        reason: res.canStart.reason,
+        retryAt: res.canStart.retryAt,
+        passed,
+      });
+    else
+      setState({
+        kind: 'ready',
+        passed,
+        bestScore: res.progress?.bestScore ?? 0,
+        resume: false,
+        remaining: res.canStart.remainingToday + 1,
+      });
   }, [conceptId, locale, errorMessage]);
 
   useEffect(() => {
@@ -92,21 +134,26 @@ export function PracticePanel({ conceptId, locale, meta, labels, typeLabel, sign
     const res = await startPractice(conceptId, locale);
     setBusy(false);
     if (!res.ok) {
-      if (res.retryAt && (res.error === 'cooldown' || res.error === 'daily-limit')) setState({ kind: 'blocked', reason: res.error, retryAt: res.retryAt, passed: false });
+      if (res.retryAt && (res.error === 'cooldown' || res.error === 'daily-limit'))
+        setState({ kind: 'blocked', reason: res.error, retryAt: res.retryAt, passed: false });
       else setState({ kind: 'error', message: errorMessage(res.error), retryAt: res.retryAt });
       return;
     }
     setState({ kind: 'active', attemptId: res.attemptId, view: res.view });
   };
 
-  const finish = (attemptId: string, view: PracticeView, outcome: Outcome) => setState({ kind: 'done', attemptId, view, outcome });
+  const finish = (attemptId: string, view: PracticeView, outcome: Outcome) =>
+    setState({ kind: 'done', attemptId, view, outcome });
 
   const pct = Math.round(meta.passThreshold * 100);
 
   return (
     <section aria-labelledby="execution" className="card overflow-hidden border-sprout/40">
       <header className="flex flex-wrap items-center gap-3 border-b border-line bg-sprout-soft/60 px-5 py-4">
-        <span className="grid size-9 place-items-center rounded-full bg-sprout font-display text-lg font-extrabold text-[#0e0e10]" aria-hidden>
+        <span
+          className="grid size-9 place-items-center rounded-full bg-sprout font-display text-lg font-extrabold text-[#0e0e10]"
+          aria-hidden
+        >
           E
         </span>
         <div className="min-w-0 flex-1">
@@ -119,7 +166,9 @@ export function PracticePanel({ conceptId, locale, meta, labels, typeLabel, sign
       </header>
 
       <div className="p-5">
-        {state.kind === 'loading' ? <div className="h-24 animate-pulse rounded-xl bg-paper" /> : null}
+        {state.kind === 'loading' ? (
+          <div className="h-24 animate-pulse rounded-xl bg-paper" />
+        ) : null}
 
         {state.kind === 'anon' ? (
           <div className="flex flex-col items-start gap-3">
@@ -139,24 +188,37 @@ export function PracticePanel({ conceptId, locale, meta, labels, typeLabel, sign
           <div className="flex flex-col items-start gap-3">
             {state.passed ? (
               <p className="flex items-center gap-2 font-semibold text-sprout-strong">
-                <CheckCircle2 className="size-5" aria-hidden /> {labels.conceptPassed} · {labels.bestScore}: {Math.round(state.bestScore * 100)} %
+                <CheckCircle2 className="size-5" aria-hidden /> {labels.conceptPassed} ·{' '}
+                {labels.bestScore}: {Math.round(state.bestScore * 100)} %
               </p>
             ) : null}
             <p className="flex items-center gap-2 text-sm text-muted">
-              <ShieldCheck className="size-4" aria-hidden /> {labels.threshold.replace('{pct}', String(pct))} · {labels.integrityNote}
+              <ShieldCheck className="size-4" aria-hidden />{' '}
+              {labels.threshold.replace('{pct}', String(pct))} · {labels.integrityNote}
             </p>
-            {state.remaining !== undefined ? <p className="text-sm text-muted">{labels.attemptsLeft.replace('{n}', String(state.remaining))}</p> : null}
+            {state.remaining !== undefined ? (
+              <p className="text-sm text-muted">
+                {labels.attemptsLeft.replace('{n}', String(state.remaining))}
+              </p>
+            ) : null}
             <button type="button" className="btn btn-sun" onClick={start} disabled={busy}>
-              <Sprout className="size-4" aria-hidden /> {state.resume ? labels.resume : state.passed ? labels.retry : labels.start}
+              <Sprout className="size-4" aria-hidden />{' '}
+              {state.resume ? labels.resume : state.passed ? labels.retry : labels.start}
             </button>
           </div>
         ) : null}
 
         {state.kind === 'blocked' ? (
           <div className="space-y-2">
-            {state.passed ? <p className="font-semibold text-sprout-strong">{labels.conceptPassed}</p> : null}
+            {state.passed ? (
+              <p className="font-semibold text-sprout-strong">{labels.conceptPassed}</p>
+            ) : null}
             <p className="text-ink-soft">
-              {state.reason === 'daily-limit' ? labels.dailyLimit : <Countdown until={state.retryAt} template={labels.cooldown} onDone={refresh} />}
+              {state.reason === 'daily-limit' ? (
+                labels.dailyLimit
+              ) : (
+                <Countdown until={state.retryAt} template={labels.cooldown} onDone={refresh} />
+              )}
             </p>
           </div>
         ) : null}
@@ -164,7 +226,11 @@ export function PracticePanel({ conceptId, locale, meta, labels, typeLabel, sign
         {state.kind === 'error' ? (
           <div className="space-y-3">
             <p className="text-danger">
-              {state.retryAt ? <Countdown until={state.retryAt} template={state.message} onDone={refresh} /> : state.message}
+              {state.retryAt ? (
+                <Countdown until={state.retryAt} template={state.message} onDone={refresh} />
+              ) : (
+                state.message
+              )}
             </p>
             <button type="button" className="btn btn-ghost" onClick={refresh}>
               {labels.retry}
@@ -182,20 +248,35 @@ export function PracticePanel({ conceptId, locale, meta, labels, typeLabel, sign
             setBusy={setBusy}
             integrity={integrity}
             conceptId={conceptId}
-            onError={(error, retryAt) => setState({ kind: 'error', message: errorMessage(error), retryAt })}
+            onError={(error, retryAt) =>
+              setState({ kind: 'error', message: errorMessage(error), retryAt })
+            }
             onFinish={finish}
           />
         )}
 
         {state.kind === 'done' ? (
-          <div className={`mt-6 flex flex-wrap items-center gap-3 rounded-2xl p-4 ${state.outcome.passed ? 'bg-sprout-soft' : 'bg-paper'}`} aria-live="polite">
-            {state.outcome.courseCompleted ? <PartyPopper className="size-6 text-sun-strong" aria-hidden /> : null}
+          <div
+            className={`mt-6 flex flex-wrap items-center gap-3 rounded-2xl p-4 ${state.outcome.passed ? 'bg-sprout-soft' : 'bg-paper'}`}
+            aria-live="polite"
+          >
+            {state.outcome.courseCompleted ? (
+              <PartyPopper className="size-6 text-sun-strong" aria-hidden />
+            ) : null}
             <div className="flex-1">
-              <p className={`font-display text-xl font-extrabold ${state.outcome.passed ? 'text-sprout-strong' : 'text-ink'}`}>
-                {state.outcome.courseCompleted ? labels.courseCompleted : state.outcome.passed ? labels.passed : labels.failed}
+              <p
+                className={`font-display text-xl font-extrabold ${state.outcome.passed ? 'text-sprout-strong' : 'text-ink'}`}
+              >
+                {state.outcome.courseCompleted
+                  ? labels.courseCompleted
+                  : state.outcome.passed
+                    ? labels.passed
+                    : labels.failed}
               </p>
               <p className="text-sm text-muted">
-                {labels.score}: {Math.round(state.outcome.score * 100)} % · {labels.threshold.replace('{pct}', String(pct))} · {labels.attemptsLeft.replace('{n}', String(state.outcome.remainingToday))}
+                {labels.score}: {Math.round(state.outcome.score * 100)} % ·{' '}
+                {labels.threshold.replace('{pct}', String(pct))} ·{' '}
+                {labels.attemptsLeft.replace('{n}', String(state.outcome.remainingToday))}
               </p>
             </div>
             {state.outcome.passed && next ? (
@@ -211,9 +292,15 @@ export function PracticePanel({ conceptId, locale, meta, labels, typeLabel, sign
             {state.outcome.certificates?.length ? (
               <div className="flex basis-full flex-wrap items-center gap-3 border-t border-sprout/30 pt-3">
                 <Award className="size-6 text-sun-strong" aria-hidden />
-                <p className="flex-1 font-display text-lg font-extrabold">{labels.certificateEarned}</p>
+                <p className="flex-1 font-display text-lg font-extrabold">
+                  {labels.certificateEarned}
+                </p>
                 {state.outcome.certificates.map((c) => (
-                  <Link key={c.code} href={routes.certificate(locale as Locale, c.code)} className="btn btn-sun">
+                  <Link
+                    key={c.code}
+                    href={routes.certificate(locale as Locale, c.code)}
+                    className="btn btn-sun"
+                  >
                     {labels.viewCertificate} · <span className="font-mono text-xs">{c.code}</span>
                   </Link>
                 ))}

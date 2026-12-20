@@ -10,7 +10,14 @@ export async function runMaintenance(db: Db, now = new Date()) {
     db.session.deleteMany({ where: { expiresAt: { lt: now } } }),
     db.verification.deleteMany({ where: { expiresAt: { lt: now } } }),
     // Intentos abiertos y caducados: se cierran (no se borran; cuentan para el historial del estudiante).
-    db.attempt.updateMany({ where: { status: 'OPEN', startedAt: { lt: new Date(now.getTime() - ATTEMPT_TTL_MS) } }, data: { status: 'EXPIRED' } }),
+    db.attempt.updateMany({
+      where: { status: 'OPEN', startedAt: { lt: new Date(now.getTime() - ATTEMPT_TTL_MS) } },
+      data: { status: 'EXPIRED' },
+    }),
   ]);
-  return { expiredSessions: sessions.count, expiredVerifications: verifications.count, expiredAttempts: attempts.count };
+  return {
+    expiredSessions: sessions.count,
+    expiredVerifications: verifications.count,
+    expiredAttempts: attempts.count,
+  };
 }

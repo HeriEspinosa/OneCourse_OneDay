@@ -15,7 +15,10 @@ function getRedis(): Redis | null {
   if (redis !== undefined) return redis;
   redis =
     process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-      ? new Redis({ url: process.env.UPSTASH_REDIS_REST_URL, token: process.env.UPSTASH_REDIS_REST_TOKEN })
+      ? new Redis({
+          url: process.env.UPSTASH_REDIS_REST_URL,
+          token: process.env.UPSTASH_REDIS_REST_TOKEN,
+        })
       : null;
   return redis;
 }
@@ -30,18 +33,33 @@ export function rateLimiter(name: string, max: number, windowSec: number): RateL
   if (existing) return existing;
   const client = getRedis();
   const memory = createMemoryRateLimiter(max, windowSec * 1000);
-  const rl = client ? new Ratelimit({ redis: client, limiter: Ratelimit.slidingWindow(max, `${windowSec} s`), prefix: `one:${name}` }) : null;
+  const rl = client
+    ? new Ratelimit({
+        redis: client,
+        limiter: Ratelimit.slidingWindow(max, `${windowSec} s`),
+        prefix: `one:${name}`,
+      })
+    : null;
   const limiter: RateLimiter = rl
     ? {
         async limit(id) {
           try {
             const res = await rl.limit(id);
-            return { success: res.success, limit: res.limit, remaining: res.remaining, reset: res.reset };
+            return {
+              success: res.success,
+              limit: res.limit,
+              remaining: res.remaining,
+              reset: res.reset,
+            };
           } catch (error) {
             // Si Redis no responde, no tumbamos la plataforma: degradamos a memoria (y avisamos, como mucho 1 vez/min).
             if (Date.now() - lastRedisWarning > 60_000) {
               lastRedisWarning = Date.now();
-              void reportWarning('Upstash Redis no responde: límites de uso degradados a memoria', { service: 'rate-limit', limiter: name, error: (error as Error).message });
+              void reportWarning('Upstash Redis no responde: límites de uso degradados a memoria', {
+                service: 'rate-limit',
+                limiter: name,
+                error: (error as Error).message,
+              });
             }
             return memory.limit(id);
           }
@@ -58,7 +76,8 @@ let runner: CodeRunner | undefined;
 export async function getCodeRunner(): Promise<CodeRunner> {
   if (runner) return runner;
   if (process.env.CODE_RUNNER === 'local-unsafe') {
-    if (process.env.VERCEL_ENV === 'production') throw new Error('CODE_RUNNER=local-unsafe no está permitido en producción');
+    if (process.env.VERCEL_ENV === 'production')
+      throw new Error('CODE_RUNNER=local-unsafe no está permitido en producción');
     const { createLocalRunner } = await import('@one/practice/runners/local');
     runner = createLocalRunner();
   } else {

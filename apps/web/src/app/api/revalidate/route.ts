@@ -2,7 +2,10 @@ import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { pingIndexNow, revalidateCatalog } from '@/lib/publishing';
 
-const body = z.object({ tags: z.array(z.string().max(256)).min(1).max(50), urls: z.array(z.url()).max(1000).default([]) });
+const body = z.object({
+  tags: z.array(z.string().max(256)).min(1).max(50),
+  urls: z.array(z.url()).max(1000).default([]),
+});
 
 function authorized(header: string | null): boolean {
   const secret = process.env.REVALIDATE_SECRET;
@@ -14,7 +17,8 @@ function authorized(header: string | null): boolean {
 
 /** Webhook de publicación para procesos externos (CLI, CI): invalida caché y avisa a IndexNow. */
 export async function POST(request: Request) {
-  if (!authorized(request.headers.get('authorization'))) return Response.json({ error: 'unauthorized' }, { status: 401 });
+  if (!authorized(request.headers.get('authorization')))
+    return Response.json({ error: 'unauthorized' }, { status: 401 });
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: 'invalid_request' }, { status: 400 });
   revalidateCatalog(parsed.data.tags);

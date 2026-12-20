@@ -50,7 +50,9 @@ export function CodeSettingsBar({ draft, locale, labels: t, onChange }: Props) {
         </label>
 
         <label className="min-w-52 flex-1">
-          <span className="font-semibold">{t.codeTitle} ({locale.toUpperCase()})</span>
+          <span className="font-semibold">
+            {t.codeTitle} ({locale.toUpperCase()})
+          </span>
           <input
             value={content.title ?? ''}
             onChange={(e) => setLocaleContent({ title: e.target.value })}
@@ -72,7 +74,9 @@ export function CodeSettingsBar({ draft, locale, labels: t, onChange }: Props) {
       </div>
 
       <label className="block">
-        <span className="font-semibold">{t.codeInstructions} ({locale.toUpperCase()})</span>
+        <span className="font-semibold">
+          {t.codeInstructions} ({locale.toUpperCase()})
+        </span>
         <textarea
           rows={2}
           value={content.instructions ?? ''}

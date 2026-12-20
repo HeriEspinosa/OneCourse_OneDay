@@ -89,7 +89,8 @@ export function recommendNext(input: RecommendNextInput): NextStep[] {
       if (rel.toId === currentCourseId) add(rel.fromId, 'related', WEIGHTS.related);
     }
     // Relación PREREQUISITE: from es prerrequisito de to → terminar "from" desbloquea "to".
-    if (rel.type === 'PREREQUISITE' && rel.fromId === currentCourseId) add(rel.toId, 'unlocks', WEIGHTS.unlocks);
+    if (rel.type === 'PREREQUISITE' && rel.fromId === currentCourseId)
+      add(rel.toId, 'unlocks', WEIGHTS.unlocks);
   }
 
   if (current) {

@@ -6,7 +6,12 @@ import { COURSE_LEVELS, RELATION_TYPES, SLUG_PATTERN } from '@one/core';
  * Mantiene paridad exacta con `CourseDraftInput` y las relaciones del grafo.
  */
 
-const slugString = z.string().trim().min(1).max(80).regex(SLUG_PATTERN, 'Slug inválido (solo minúsculas, números y guiones)');
+const slugString = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .regex(SLUG_PATTERN, 'Slug inválido (solo minúsculas, números y guiones)');
 
 const courseTranslationSchema = z.object({
   title: z.string().trim().min(3).max(160),

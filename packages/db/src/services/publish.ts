@@ -20,7 +20,12 @@ import {
 } from '@one/practice';
 import { TRANSACTION_MAX_WAIT_MS, writeConcurrency, type Db } from '../client';
 import type { Prisma } from '../generated/prisma/client';
-import type { ConceptReadModel, CourseReadModel, PracticePublicMeta, TermRef } from '../read-models';
+import type {
+  ConceptReadModel,
+  CourseReadModel,
+  PracticePublicMeta,
+  TermRef,
+} from '../read-models';
 
 export interface PublishOptions {
   /** Idiomas a publicar. Por defecto: todos los que tienen traducción del curso. */
@@ -62,7 +67,11 @@ function courseInclude() {
 
 type CourseDraft = Prisma.CourseGetPayload<{ include: ReturnType<typeof courseInclude> }>;
 
-function practiceMeta(practice: { id: string }, compiled: CompiledPractice, spec: PracticeSpec): PracticePublicMeta {
+function practiceMeta(
+  practice: { id: string },
+  compiled: CompiledPractice,
+  spec: PracticeSpec,
+): PracticePublicMeta {
   const s = compiled.settings;
   const base: PracticePublicMeta = {
     id: practice.id,
@@ -74,7 +83,12 @@ function practiceMeta(practice: { id: string }, compiled: CompiledPractice, spec
     minTimeSec: s.minTimeSec,
   };
   if (spec.kind === 'QUIZ') return { ...base, intro: spec.intro, itemCount: spec.itemsPerAttempt };
-  if (spec.kind === 'CODE') return { ...base, language: spec.language, itemCount: spec.visibleTests.length + (spec.html?.checks.length ?? 0) + spec.hiddenCount };
+  if (spec.kind === 'CODE')
+    return {
+      ...base,
+      language: spec.language,
+      itemCount: spec.visibleTests.length + (spec.html?.checks.length ?? 0) + spec.hiddenCount,
+    };
   return { ...base, intro: spec.intro };
 }
 
@@ -86,18 +100,32 @@ function termRefs(course: CourseDraft, locale: Locale): TermRef[] {
 }
 
 /** Compila, valida (ONE Check) y publica un curso. Sin ONE Check aprobado no se escribe nada. */
-export async function publishCourse(db: Db, courseId: string, options: PublishOptions = {}): Promise<PublishResult> {
-  const course = await db.course.findUniqueOrThrow({ where: { id: courseId }, include: courseInclude() });
-  const locales = (options.locales ?? course.translations.map((t) => t.locale)).filter((l) => LOCALES.includes(l));
+export async function publishCourse(
+  db: Db,
+  courseId: string,
+  options: PublishOptions = {},
+): Promise<PublishResult> {
+  const course = await db.course.findUniqueOrThrow({
+    where: { id: courseId },
+    include: courseInclude(),
+  });
+  const locales = (options.locales ?? course.translations.map((t) => t.locale)).filter((l) =>
+    LOCALES.includes(l),
+  );
 
   // Recursos referenciados en las Nociones y portada del curso
   const assetIds = new Set<string>();
   if (course.coverAssetId) assetIds.add(course.coverAssetId);
   for (const concept of course.concepts) {
-    for (const t of concept.translations) for (const m of t.source.matchAll(ASSET_REF)) assetIds.add(m[1]!);
+    for (const t of concept.translations)
+      for (const m of t.source.matchAll(ASSET_REF)) assetIds.add(m[1]!);
   }
-  const assetRows = assetIds.size ? await db.asset.findMany({ where: { id: { in: [...assetIds] } } }) : [];
-  const assets: Record<string, AssetInfo> = Object.fromEntries(assetRows.map((a) => [a.id, { ...a }]));
+  const assetRows = assetIds.size
+    ? await db.asset.findMany({ where: { id: { in: [...assetIds] } } })
+    : [];
+  const assets: Record<string, AssetInfo> = Object.fromEntries(
+    assetRows.map((a) => [a.id, { ...a }]),
+  );
 
   // N — Nociones compiladas por idioma · E — Prácticas compiladas
   const notions = new Map<string, Partial<Record<Locale, CompiledNotion>>>();
@@ -105,14 +133,16 @@ export async function publishCourse(db: Db, courseId: string, options: PublishOp
   for (const concept of course.concepts) {
     const perLocale: Partial<Record<Locale, CompiledNotion>> = {};
     for (const t of concept.translations) {
-      if (locales.includes(t.locale)) perLocale[t.locale] = await compileNotion(t.source, { assets });
+      if (locales.includes(t.locale))
+        perLocale[t.locale] = await compileNotion(t.source, { assets });
     }
     notions.set(concept.id, perLocale);
 
     if (concept.practice?.draft) {
       const compiled = compilePractice(concept.practice.draft.authoring);
       for (const locale of locales) {
-        if (!compiled.locales[locale]) compiled.issues.push(`[${locale}] falta el contenido de la práctica en este idioma`);
+        if (!compiled.locales[locale])
+          compiled.issues.push(`[${locale}] falta el contenido de la práctica en este idioma`);
       }
       if (compiled.type === 'CODE') {
         for (const [locale, entry] of Object.entries(compiled.locales)) {
@@ -144,7 +174,12 @@ export async function publishCourse(db: Db, courseId: string, options: PublishOp
             const notion = notions.get(concept.id)?.[t.locale];
             return [
               t.locale,
-              { title: t.title, slug: t.slug, objective: t.objective, notion: { wordCount: notion?.wordCount ?? 0, issues: notion?.issues ?? [] } },
+              {
+                title: t.title,
+                slug: t.slug,
+                objective: t.objective,
+                notion: { wordCount: notion?.wordCount ?? 0, issues: notion?.issues ?? [] },
+              },
             ];
           }),
         ),
@@ -158,17 +193,33 @@ export async function publishCourse(db: Db, courseId: string, options: PublishOp
   for (const locale of locales) {
     const slug = course.translations.find((t) => t.locale === locale)?.slug;
     if (!slug) continue;
-    const taken = await db.publishedCourse.findFirst({ where: { locale, slug, NOT: { courseId } }, select: { courseId: true } });
+    const taken = await db.publishedCourse.findFirst({
+      where: { locale, slug, NOT: { courseId } },
+      select: { courseId: true },
+    });
     if (taken) {
-      const issue: OneCheckIssue = { code: 'seo.slug.taken', category: 'seo', severity: 'error', locale, params: { slug } };
+      const issue: OneCheckIssue = {
+        code: 'seo.slug.taken',
+        category: 'seo',
+        severity: 'error',
+        locale,
+        params: { slug },
+      };
       report.issues.push(issue);
       report.errors += 1;
       report.ok = false;
     }
   }
 
-  const slugs = Object.fromEntries(course.translations.filter((t) => locales.includes(t.locale)).map((t) => [t.locale, t.slug]));
-  const tags = [catalogTags.all, catalogTags.course(courseId), catalogTags.graph, catalogTags.search];
+  const slugs = Object.fromEntries(
+    course.translations.filter((t) => locales.includes(t.locale)).map((t) => [t.locale, t.slug]),
+  );
+  const tags = [
+    catalogTags.all,
+    catalogTags.course(courseId),
+    catalogTags.graph,
+    catalogTags.search,
+  ];
   if (!report.ok || options.dryRun) return { report, published: false, locales, tags, slugs };
 
   // ── Escritura del modelo publicado (atómica) ────────────────────────────
@@ -183,7 +234,11 @@ export async function publishCourse(db: Db, courseId: string, options: PublishOp
         const compiled = practices.get(concept.id)!;
         await tx.practice.update({
           where: { conceptId: concept.id },
-          data: { type: compiled.type, settings: compiled.settings as unknown as Prisma.InputJsonValue, publishedAt: now },
+          data: {
+            type: compiled.type,
+            settings: compiled.settings as unknown as Prisma.InputJsonValue,
+            publishedAt: now,
+          },
         });
         for (const locale of locales) {
           const entry = compiled.locales[locale]!;
@@ -208,7 +263,10 @@ export async function publishCourse(db: Db, courseId: string, options: PublishOp
         const terms = termRefs(course, locale);
         const conceptAlternates = (conceptId: string) =>
           Object.fromEntries(
-            course.concepts.find((c) => c.id === conceptId)!.translations.filter((t) => locales.includes(t.locale)).map((t) => [t.locale, t.slug]),
+            course.concepts
+              .find((c) => c.id === conceptId)!
+              .translations.filter((t) => locales.includes(t.locale))
+              .map((t) => [t.locale, t.slug]),
           );
 
         const readModel: CourseReadModel = {
@@ -227,7 +285,10 @@ export async function publishCourse(db: Db, courseId: string, options: PublishOp
           publishedAt: publishedAt.toISOString(),
           cover:
             course.coverAssetId && assets[course.coverAssetId]
-              ? { url: assets[course.coverAssetId]!.url, alt: assets[course.coverAssetId]!.alt ?? null }
+              ? {
+                  url: assets[course.coverAssetId]!.url,
+                  alt: assets[course.coverAssetId]!.alt ?? null,
+                }
               : null,
           terms,
           alternates: slugs,
@@ -247,12 +308,46 @@ export async function publishCourse(db: Db, courseId: string, options: PublishOp
 
         await tx.publishedCourse.upsert({
           where: { courseId_locale: { courseId, locale } },
-          create: { courseId, locale, slug: ct.slug, title: ct.title, summary: ct.summary, level: course.level, minutes, version, publishedAt, data: readModel as unknown as Prisma.InputJsonValue },
-          update: { slug: ct.slug, title: ct.title, summary: ct.summary, level: course.level, minutes, version, publishedAt, data: readModel as unknown as Prisma.InputJsonValue },
+          create: {
+            courseId,
+            locale,
+            slug: ct.slug,
+            title: ct.title,
+            summary: ct.summary,
+            level: course.level,
+            minutes,
+            version,
+            publishedAt,
+            data: readModel as unknown as Prisma.InputJsonValue,
+          },
+          update: {
+            slug: ct.slug,
+            title: ct.title,
+            summary: ct.summary,
+            level: course.level,
+            minutes,
+            version,
+            publishedAt,
+            data: readModel as unknown as Prisma.InputJsonValue,
+          },
         });
 
-        const courseBody = [ct.title, ct.summary, ...ct.outcomes, ...readModel.concepts.flatMap((c) => [c.title, c.objective]), ...terms.map((t) => t.name)].join(' ');
-        await upsertSearch(tx, { locale, type: 'COURSE', refId: courseId, title: ct.title, summary: ct.summary, body: courseBody, boost: 1.5 });
+        const courseBody = [
+          ct.title,
+          ct.summary,
+          ...ct.outcomes,
+          ...readModel.concepts.flatMap((c) => [c.title, c.objective]),
+          ...terms.map((t) => t.name),
+        ].join(' ');
+        await upsertSearch(tx, {
+          locale,
+          type: 'COURSE',
+          refId: courseId,
+          title: ct.title,
+          summary: ct.summary,
+          body: courseBody,
+          boost: 1.5,
+        });
 
         for (const concept of course.concepts) {
           const t = concept.translations.find((tr) => tr.locale === locale)!;
@@ -306,10 +401,17 @@ export async function publishCourse(db: Db, courseId: string, options: PublishOp
 
       // Conceptos eliminados: fuera del índice
       await tx.searchDocument.deleteMany({
-        where: { type: 'CONCEPT', parentId: courseId, refId: { notIn: course.concepts.map((c) => c.id) } },
+        where: {
+          type: 'CONCEPT',
+          parentId: courseId,
+          refId: { notIn: course.concepts.map((c) => c.id) },
+        },
       });
 
-      await tx.course.update({ where: { id: courseId }, data: { status: 'PUBLISHED', version, publishedAt, lastPublishedAt: new Date() } });
+      await tx.course.update({
+        where: { id: courseId },
+        data: { status: 'PUBLISHED', version, publishedAt, lastPublishedAt: new Date() },
+      });
     },
     { timeout: 60_000, maxWait: TRANSACTION_MAX_WAIT_MS },
   );
@@ -321,7 +423,14 @@ export async function unpublishCourse(db: Db, courseId: string): Promise<string[
   await db.$transaction([
     db.publishedConcept.deleteMany({ where: { courseId } }),
     db.publishedCourse.deleteMany({ where: { courseId } }),
-    db.searchDocument.deleteMany({ where: { OR: [{ type: 'COURSE', refId: courseId }, { type: 'CONCEPT', parentId: courseId }] } }),
+    db.searchDocument.deleteMany({
+      where: {
+        OR: [
+          { type: 'COURSE', refId: courseId },
+          { type: 'CONCEPT', parentId: courseId },
+        ],
+      },
+    }),
     db.course.update({ where: { id: courseId }, data: { status: 'ARCHIVED' } }),
   ]);
   return [catalogTags.all, catalogTags.course(courseId), catalogTags.graph, catalogTags.search];
@@ -365,23 +474,37 @@ export async function reindexGraph(db: Db): Promise<void> {
   ]);
   const docs: SearchInput[] = [
     ...terms.flatMap((term) =>
-      term.translations.map((t): SearchInput => ({ locale: t.locale, type: 'TERM', refId: term.id, title: t.name, summary: t.description, body: `${t.name} ${t.description}`, boost: 1.2 })),
+      term.translations.map((t): SearchInput => ({
+        locale: t.locale,
+        type: 'TERM',
+        refId: term.id,
+        title: t.name,
+        summary: t.description,
+        body: `${t.name} ${t.description}`,
+        boost: 1.2,
+      })),
     ),
     ...paths.flatMap((path) =>
-      path.translations.map((t): SearchInput => ({ locale: t.locale, type: 'PATH', refId: path.id, title: t.title, summary: t.summary, body: `${t.title} ${t.summary}`, boost: 1.3 })),
+      path.translations.map((t): SearchInput => ({
+        locale: t.locale,
+        type: 'PATH',
+        refId: path.id,
+        title: t.title,
+        summary: t.summary,
+        body: `${t.title} ${t.summary}`,
+        boost: 1.3,
+      })),
     ),
     ...specs.flatMap((spec) =>
-      spec.translations.map(
-        (t): SearchInput => ({
-          locale: t.locale,
-          type: 'SPECIALIZATION',
-          refId: spec.id,
-          title: t.title,
-          summary: t.summary,
-          body: `${t.title} ${t.summary} ${t.outcomes.join(' ')}`,
-          boost: 1.3,
-        }),
-      ),
+      spec.translations.map((t): SearchInput => ({
+        locale: t.locale,
+        type: 'SPECIALIZATION',
+        refId: spec.id,
+        title: t.title,
+        summary: t.summary,
+        body: `${t.title} ${t.summary} ${t.outcomes.join(' ')}`,
+        boost: 1.3,
+      })),
     ),
   ];
   // Cada documento es independiente: en paralelo (limitado al pool) en vez de uno tras otro.

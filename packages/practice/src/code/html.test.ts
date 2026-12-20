@@ -44,7 +44,10 @@ function compile(starter = '<p>Hola</p>') {
             { name: 'Hay un encabezado', selector: 'body > header' },
             { name: 'El título dice «Mi tienda»', selector: 'h1', text: 'Mi tienda' },
             { name: 'Tres tarjetas', selector: '.cards > li', count: { eq: 3 } },
-            { name: 'Las tarjetas usan flexbox', css: { selector: '.cards', property: 'display', value: 'flex' } },
+            {
+              name: 'Las tarjetas usan flexbox',
+              css: { selector: '.cards', property: 'display', value: 'flex' },
+            },
           ],
         },
         hidden: {
@@ -63,10 +66,16 @@ function compile(starter = '<p>Hola</p>') {
 
 describe('comprobaciones HTML/CSS', () => {
   it('analiza CSS con @media, comentarios, !important y listas de selectores', () => {
-    const rules = parseCss('/* x */ h1, .a:is(b, c) { color: red !important } @media (min-width: 1px) { .b>p { gap: 2px } }');
+    const rules = parseCss(
+      '/* x */ h1, .a:is(b, c) { color: red !important } @media (min-width: 1px) { .b>p { gap: 2px } }',
+    );
     expect(rules).toEqual([
       { selectors: ['h1', '.a:is(b, c)'], decls: { color: { value: 'red', important: true } } },
-      { selectors: ['.b>p'], decls: { gap: { value: '2px', important: false } }, media: '(min-width: 1px)' },
+      {
+        selectors: ['.b>p'],
+        decls: { gap: { value: '2px', important: false } },
+        media: '(min-width: 1px)',
+      },
     ]);
   });
 
@@ -91,14 +100,26 @@ describe('comprobaciones HTML/CSS', () => {
       { name: 'a', selector: '.cards li', count: { min: 2, max: 3 } },
       { name: 'b', selector: 'h1', textIncludes: 'tienda' },
       { name: 'c', selector: 'img', attr: { name: 'alt', equals: 'logo' } },
-      { name: 'd', css: { selector: '.cards', property: 'flex-direction', value: 'column', media: 'max-width' } },
+      {
+        name: 'd',
+        css: {
+          selector: '.cards',
+          property: 'flex-direction',
+          value: 'column',
+          media: 'max-width',
+        },
+      },
       { name: 'e', css: { selector: '.cards', property: 'grid-template-columns' } },
       { name: 'f', selector: 'footer' },
       { name: 'g', selector: '###' },
     ];
     const results = runHtmlChecks(doc, checks);
     expect(results.map((r) => r.ok)).toEqual([true, true, true, true, false, false, false]);
-    expect(results[4]!.failure).toEqual({ code: 'css-missing', selector: '.cards', property: 'grid-template-columns' });
+    expect(results[4]!.failure).toEqual({
+      code: 'css-missing',
+      selector: '.cards',
+      property: 'grid-template-columns',
+    });
     expect(results[5]!.failure).toEqual({ code: 'count', found: 0 });
     expect(results[6]!.failure).toEqual({ code: 'selector' });
   });
@@ -117,14 +138,17 @@ describe('comprobaciones HTML/CSS', () => {
     </style>
     <nav class="menu"><ul><li><a class="activo" href="/">Inicio</a></li><li><a href="/b">Blog</a></li></ul></nav>
     <main><p id="intro">Hola <a href="/x">enlace</a></p><p style="margin: 0px">Adiós</p></main>`);
-    const ok = (css: Extract<HtmlCheck, { css: unknown }>['css']) => runHtmlChecks(doc, [{ name: 'x', css }])[0]!.ok;
+    const ok = (css: Extract<HtmlCheck, { css: unknown }>['css']) =>
+      runHtmlChecks(doc, [{ name: 'x', css }])[0]!.ok;
 
     // El enlace activo es rojo aunque el autor pensara en otro selector; #f00 equivale a rgb(255, 0, 0).
     expect(ok({ selector: 'nav a.activo', property: 'color', value: '#f00' })).toBe(true);
     // Sin :hover el otro enlace recibe el azul de `a` (blue = #00F); con hover, gana `nav a:hover`.
     expect(ok({ selector: 'nav li:last-child a', property: 'color', value: 'blue' })).toBe(true);
     expect(ok({ selector: 'nav li:last-child a', property: 'color', value: '#333' })).toBe(false);
-    expect(ok({ selector: 'nav li:last-child a', property: 'color', value: '#333333', state: 'hover' })).toBe(true);
+    expect(
+      ok({ selector: 'nav li:last-child a', property: 'color', value: '#333333', state: 'hover' }),
+    ).toBe(true);
     // Solo los enlaces del menú pierden el subrayado.
     expect(ok({ selector: 'nav a', property: 'text-decoration', value: 'none' })).toBe(true);
     expect(ok({ selector: 'main a', property: 'text-decoration', not: 'none' })).toBe(true);
@@ -137,12 +161,24 @@ describe('comprobaciones HTML/CSS', () => {
     // text-decoration no se hereda; los enlaces vienen subrayados de serie.
     expect(ok({ selector: 'main a', property: 'text-decoration', value: 'underline' })).toBe(true);
     // Una propiedad abreviada compite con la larga.
-    expect(ok({ selector: 'nav li:first-child a', property: ['text-decoration-line', 'text-decoration'], value: 'none' })).toBe(true);
+    expect(
+      ok({
+        selector: 'nav li:first-child a',
+        property: ['text-decoration-line', 'text-decoration'],
+        value: 'none',
+      }),
+    ).toBe(true);
     // Listas de valores aceptables y reglas de @media solo cuando se piden.
-    expect(ok({ selector: 'li:first-child', property: 'font-weight', value: ['bold', '700'] })).toBe(true);
-    expect(ok({ selector: 'li:last-child', property: 'font-weight', not: ['bold', '700'] })).toBe(true);
+    expect(
+      ok({ selector: 'li:first-child', property: 'font-weight', value: ['bold', '700'] }),
+    ).toBe(true);
+    expect(ok({ selector: 'li:last-child', property: 'font-weight', not: ['bold', '700'] })).toBe(
+      true,
+    );
     expect(ok({ selector: 'nav', property: 'flex-direction', value: 'column' })).toBe(false);
-    expect(ok({ selector: 'nav', property: 'flex-direction', value: 'column', media: 'max-width' })).toBe(true);
+    expect(
+      ok({ selector: 'nav', property: 'flex-direction', value: 'column', media: 'max-width' }),
+    ).toBe(true);
   });
 
   it('la spec pública no contiene las comprobaciones ocultas ni la referencia', () => {
@@ -163,13 +199,20 @@ describe('comprobaciones HTML/CSS', () => {
     const visibleOnly = reference.replace(' lang="es"', '').replace(' alt="Logo"', '');
     const partial = await gradeCode({ spec, key, seed: 's', runner: neverRun, code: visibleOnly });
     expect(partial.checks!.every((c) => c.ok)).toBe(true);
-    expect(partial.hidden).toMatchObject({ passed: 0, total: 2, firstFailure: { check: 'Todas las imágenes tienen alt' } });
+    expect(partial.hidden).toMatchObject({
+      passed: 0,
+      total: 2,
+      firstFailure: { check: 'Todas las imágenes tienen alt' },
+    });
     expect(partial.score).toBeCloseTo(4 / 6);
   });
 
   it('los scripts del estudiante no se ejecutan durante la calificación', async () => {
     const { spec, key } = compile();
-    const evil = reference.replace('</body>', '<script>globalThis.__pwned = true; document.body.innerHTML = ""</script></body>');
+    const evil = reference.replace(
+      '</body>',
+      '<script>globalThis.__pwned = true; document.body.innerHTML = ""</script></body>',
+    );
     const result = await gradeCode({ spec, key, seed: 's', runner: neverRun, code: evil });
     expect((globalThis as Record<string, unknown>).__pwned).toBeUndefined();
     expect(result.score).toBe(1);
@@ -179,17 +222,32 @@ describe('comprobaciones HTML/CSS', () => {
     const ok = compile();
     expect(await verifyReference(ok.spec, ok.key, neverRun)).toEqual([]);
     const trivial = compile(reference);
-    expect(await verifyReference(trivial.spec, trivial.key, neverRun)).toEqual(['starter: el código inicial ya cumple todas las comprobaciones']);
-    const broken = { ...ok.key, reference: reference.replace('<h1>Mi tienda</h1>', '<h2>Mi tienda</h2>') };
+    expect(await verifyReference(trivial.spec, trivial.key, neverRun)).toEqual([
+      'starter: el código inicial ya cumple todas las comprobaciones',
+    ]);
+    const broken = {
+      ...ok.key,
+      reference: reference.replace('<h1>Mi tienda</h1>', '<h2>Mi tienda</h2>'),
+    };
     expect((await verifyReference(ok.spec, broken, neverRun))[0]).toMatch(/El título dice/);
   });
 
   it('exige comprobaciones visibles y ocultas al autor', () => {
-    const missing = compilePractice({ type: 'CODE', content: { es: { instructions: 'x', language: 'html', hidden: { reference: '<p></p>' } } } });
+    const missing = compilePractice({
+      type: 'CODE',
+      content: { es: { instructions: 'x', language: 'html', hidden: { reference: '<p></p>' } } },
+    });
     expect(missing.issues.join(' ')).toMatch(/html\.checks/);
     const noHidden = compilePractice({
       type: 'CODE',
-      content: { es: { instructions: 'x', language: 'html', html: { checks: [{ name: 'p', selector: 'p' }] }, hidden: { reference: '<p></p>' } } },
+      content: {
+        es: {
+          instructions: 'x',
+          language: 'html',
+          html: { checks: [{ name: 'p', selector: 'p' }] },
+          hidden: { reference: '<p></p>' },
+        },
+      },
     });
     expect(noHidden.issues.join(' ')).toMatch(/hidden\.checks/);
   });

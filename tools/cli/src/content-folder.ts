@@ -30,7 +30,9 @@ export interface ContentBundle {
   terms: TermInput[];
   paths: SequenceInput[];
   specializations: SequenceInput[];
-  courses: Array<CourseDraftInput & { relations: Array<{ type: RelationType; to: string }>; dir: string }>;
+  courses: Array<
+    CourseDraftInput & { relations: Array<{ type: RelationType; to: string }>; dir: string }
+  >;
 }
 
 const CONCEPT_FILES = new Set([
@@ -94,8 +96,7 @@ export async function readContentFolder(root: string, only?: string): Promise<Co
       throw new Error(`Error al leer ${dir}:\n${parsed.errors.join('\n')}`);
     }
     const course = parsed.courses[0] as
-      | (CourseDraftInput & { relations: Array<{ type: RelationType; to: string }> })
-      | undefined;
+      (CourseDraftInput & { relations: Array<{ type: RelationType; to: string }> }) | undefined;
     if (course) courses.push({ ...course, dir });
   }
 

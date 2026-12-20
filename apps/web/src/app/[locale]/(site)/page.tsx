@@ -47,9 +47,16 @@ export default async function HomePage() {
         <div className="container-one grid gap-10 py-16 sm:py-24 lg:grid-cols-[1.25fr_1fr] lg:items-center">
           <div>
             <p className="eyebrow">{t.home.eyebrow}</p>
-            <h1 className="mt-3 text-5xl font-extrabold leading-[1.02] sm:text-6xl lg:text-7xl">{t.home.title}</h1>
+            <h1 className="mt-3 text-5xl font-extrabold leading-[1.02] sm:text-6xl lg:text-7xl">
+              {t.home.title}
+            </h1>
             <p className="mt-5 max-w-xl text-lg text-muted sm:text-xl">{t.home.lead}</p>
-            <HeroSearch locale={locale} placeholder={t.nav.searchPlaceholder} action={routes.search(locale)} label={t.nav.search} />
+            <HeroSearch
+              locale={locale}
+              placeholder={t.nav.searchPlaceholder}
+              action={routes.search(locale)}
+              label={t.nav.search}
+            />
             <dl className="mt-8 flex flex-wrap gap-x-8 gap-y-3">
               {(
                 [
@@ -62,7 +69,8 @@ export default async function HomePage() {
                 <div key={key}>
                   <dt className="sr-only">{t.home.stats[key]}</dt>
                   <dd className="font-display text-3xl font-extrabold">
-                    {value} <span className="text-base font-medium text-muted">{t.home.stats[key]}</span>
+                    {value}{' '}
+                    <span className="text-base font-medium text-muted">{t.home.stats[key]}</span>
                   </dd>
                 </div>
               ))}
@@ -71,7 +79,10 @@ export default async function HomePage() {
 
           {daily ? (
             <article className="card relative overflow-hidden p-6 shadow-one sm:p-8">
-              <div className="absolute -right-10 -top-10 size-40 rounded-full bg-sun opacity-90 blur-[2px]" aria-hidden />
+              <div
+                className="absolute -right-10 -top-10 size-40 rounded-full bg-sun opacity-90 blur-[2px]"
+                aria-hidden
+              />
               <div className="relative">
                 <p className="inline-flex items-center gap-2 rounded-full bg-ink px-3 py-1 text-xs font-bold uppercase tracking-wider text-paper">
                   <Sunrise className="size-3.5" aria-hidden /> {t.home.courseOfTheDay}
@@ -83,11 +94,15 @@ export default async function HomePage() {
                     <Clock className="size-4" aria-hidden /> {formatMinutes(daily.minutes, locale)}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <Layers className="size-4" aria-hidden /> {daily.conceptCount} {t.course.concepts}
+                    <Layers className="size-4" aria-hidden /> {daily.conceptCount}{' '}
+                    {t.course.concepts}
                   </span>
                   <OneCycle />
                 </div>
-                <Link href={routes.course(locale, daily.slug)} className="btn btn-sun mt-6 w-full sm:w-auto">
+                <Link
+                  href={routes.course(locale, daily.slug)}
+                  className="btn btn-sun mt-6 w-full sm:w-auto"
+                >
                   {t.home.ctaPrimary} <ArrowRight className="size-4" aria-hidden />
                 </Link>
                 <p className="mt-3 text-xs text-muted">{t.home.courseOfTheDayHint}</p>
@@ -99,7 +114,11 @@ export default async function HomePage() {
 
       {/* El ciclo O·N·E */}
       <section className="defer-render container-one py-16">
-        <SectionTitle title={t.home.methodTitle} lead={t.one.tagline} action={{ href: routes.method(locale), label: t.home.ctaSecondary }} />
+        <SectionTitle
+          title={t.home.methodTitle}
+          lead={t.one.tagline}
+          action={{ href: routes.method(locale), label: t.home.ctaSecondary }}
+        />
         <OneCycleStrip locale={locale} />
       </section>
 
@@ -111,7 +130,10 @@ export default async function HomePage() {
             <div key={kind}>
               <h3 className="mb-3 flex items-baseline justify-between font-display text-lg font-bold">
                 {t.terms.plural[kind]}
-                <Link href={routes.terms(locale, kind)} className="text-sm font-semibold text-muted hover:text-ink">
+                <Link
+                  href={routes.terms(locale, kind)}
+                  className="text-sm font-semibold text-muted hover:text-ink"
+                >
                   {t.common.seeAll} →
                 </Link>
               </h3>
@@ -124,7 +146,11 @@ export default async function HomePage() {
       {/* Rutas */}
       {paths.length ? (
         <section className="defer-render container-one py-16">
-          <SectionTitle title={t.home.pathsTitle} lead={t.home.pathsLead} action={{ href: routes.paths(locale), label: t.common.seeAll }} />
+          <SectionTitle
+            title={t.home.pathsTitle}
+            lead={t.home.pathsLead}
+            action={{ href: routes.paths(locale), label: t.common.seeAll }}
+          />
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {paths.map((path) => (
               <PathCard key={path.id} path={path} locale={locale} />
@@ -135,7 +161,10 @@ export default async function HomePage() {
 
       {/* Recientes */}
       <section className="defer-render container-one py-6">
-        <SectionTitle title={t.home.latest} action={{ href: routes.courses(locale), label: t.home.allCourses }} />
+        <SectionTitle
+          title={t.home.latest}
+          action={{ href: routes.courses(locale), label: t.home.allCourses }}
+        />
         <CourseGrid courses={latest.slice(0, 6)} locale={locale} />
       </section>
     </>

@@ -72,7 +72,10 @@ export interface ConceptReadModel {
   title: string;
   objective: string;
   minutes: number;
-  notion: Pick<CompiledNotion, 'hast' | 'html' | 'headings' | 'wordCount' | 'readingMinutes' | 'videos'> & {
+  notion: Pick<
+    CompiledNotion,
+    'hast' | 'html' | 'headings' | 'wordCount' | 'readingMinutes' | 'videos'
+  > & {
     excerpt: string;
     /** Markdown original de la Noción (formato canónico, portable para API/MCP). */
     markdown: string;

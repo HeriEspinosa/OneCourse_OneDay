@@ -29,8 +29,12 @@ import * as dist from './distribution';
 type Env = { Variables: { principal: ApiPrincipal | null } };
 
 const localeQuery = z.object({ locale: LocaleSchema.default('es') });
-const notFound = { 404: { description: 'No encontrado', content: { 'application/json': { schema: ErrorDto } } } };
-const json = <T extends z.ZodType>(schema: T, description: string) => ({ 200: { description, content: { 'application/json': { schema } } } });
+const notFound = {
+  404: { description: 'No encontrado', content: { 'application/json': { schema: ErrorDto } } },
+};
+const json = <T extends z.ZodType>(schema: T, description: string) => ({
+  200: { description, content: { 'application/json': { schema } } },
+});
 
 /** Extrae la API key de `Authorization: Bearer` o `x-api-key`. */
 export function apiKeyFrom(headers: Headers): string | null {
@@ -40,34 +44,76 @@ export function apiKeyFrom(headers: Headers): string | null {
 }
 
 export function clientIp(headers: Headers): string {
-  return headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? headers.get('x-real-ip') ?? 'anonymous';
+  return (
+    headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? headers.get('x-real-ip') ?? 'anonymous'
+  );
 }
 
 export function createApi() {
   const app = new OpenAPIHono<Env>({
     defaultHook: (result, c) => {
-      if (!result.success) return c.json({ error: { code: 'invalid_request', message: result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') } }, 400);
+      if (!result.success)
+        return c.json(
+          {
+            error: {
+              code: 'invalid_request',
+              message: result.error.issues
+                .map((i) => `${i.path.join('.')}: ${i.message}`)
+                .join('; '),
+            },
+          },
+          400,
+        );
     },
   }).basePath('/api/v1');
 
-  app.use('*', cors({ origin: '*', allowMethods: ['GET', 'OPTIONS'], allowHeaders: ['Authorization', 'X-API-Key', 'If-None-Match'], exposeHeaders: ['X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset', 'ETag'] }));
+  app.use(
+    '*',
+    cors({
+      origin: '*',
+      allowMethods: ['GET', 'OPTIONS'],
+      allowHeaders: ['Authorization', 'X-API-Key', 'If-None-Match'],
+      exposeHeaders: ['X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset', 'ETag'],
+    }),
+  );
 
   // Autenticación opcional + límites: anónimo 60/min por IP · con API key, el límite de la organización.
   app.use('*', async (c, next) => {
     if (c.req.method === 'OPTIONS') return next();
     const raw = apiKeyFrom(c.req.raw.headers);
     const principal = raw ? await getApiKeys().verify(raw) : null;
-    if (raw && !principal) return c.json({ error: { code: 'invalid_api_key', message: 'API key inválida o revocada' } }, 401);
+    if (raw && !principal)
+      return c.json(
+        { error: { code: 'invalid_api_key', message: 'API key inválida o revocada' } },
+        401,
+      );
     c.set('principal', principal);
 
-    const limiter = principal ? rateLimiter('api-key', principal.rateLimitPerMin, 60) : rateLimiter('api-anon', 60, 60);
+    const limiter = principal
+      ? rateLimiter('api-key', principal.rateLimitPerMin, 60)
+      : rateLimiter('api-anon', 60, 60);
     const res = await limiter.limit(principal ? principal.keyId : clientIp(c.req.raw.headers));
     c.header('X-RateLimit-Limit', String(res.limit));
     c.header('X-RateLimit-Remaining', String(res.remaining));
     c.header('X-RateLimit-Reset', String(Math.ceil(res.reset / 1000)));
-    if (!res.success) return c.json({ error: { code: 'rate_limited', message: 'Demasiadas peticiones. Usa una API key para límites mayores.' } }, 429);
+    if (!res.success)
+      return c.json(
+        {
+          error: {
+            code: 'rate_limited',
+            message: 'Demasiadas peticiones. Usa una API key para límites mayores.',
+          },
+        },
+        429,
+      );
     await next();
-    if (c.res.status === 200) c.header('Cache-Control', principal ? 'private, max-age=60' : 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400');
+    if (c.res.status === 200)
+      c.header(
+        'Cache-Control',
+        principal
+          ? 'private, max-age=60'
+          : 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400',
+      );
   });
   app.use('*', etag({ weak: true }));
 
@@ -87,20 +133,31 @@ export function createApi() {
           tagline: z.string(),
           laws: z.array(z.object({ title: z.string(), text: z.string() })),
           cycle: z.array(z.object({ letter: z.string(), title: z.string(), text: z.string() })),
-          limits: z.object({ minConcepts: z.number(), maxConcepts: z.number(), maxCourseMinutes: z.number() }),
+          limits: z.object({
+            minConcepts: z.number(),
+            maxConcepts: z.number(),
+            maxCourseMinutes: z.number(),
+          }),
         }),
         'Definición del método',
       ),
     }),
     (c) => {
       const t = getMessages(c.req.valid('query').locale);
-      return c.json({
-        name: t.method.title,
-        tagline: t.one.tagline,
-        laws: t.one.laws,
-        cycle: t.method.cycle,
-        limits: { minConcepts: ONE_LAWS.minConcepts, maxConcepts: ONE_LAWS.maxConcepts, maxCourseMinutes: ONE_LAWS.maxCourseMinutes },
-      }, 200);
+      return c.json(
+        {
+          name: t.method.title,
+          tagline: t.one.tagline,
+          laws: t.one.laws,
+          cycle: t.method.cycle,
+          limits: {
+            minConcepts: ONE_LAWS.minConcepts,
+            maxConcepts: ONE_LAWS.maxConcepts,
+            maxCourseMinutes: ONE_LAWS.maxCourseMinutes,
+          },
+        },
+        200,
+      );
     },
   );
 
@@ -112,7 +169,10 @@ export function createApi() {
       tags: ['Cursos'],
       request: {
         query: localeQuery.extend({
-          term: z.string().optional().describe('Slug o id de rama, sección, profesión, industria o tecnología'),
+          term: z
+            .string()
+            .optional()
+            .describe('Slug o id de rama, sección, profesión, industria o tecnología'),
           kind: TaxonomyKindSchema.optional(),
           level: LevelSchema.optional(),
           limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -133,7 +193,10 @@ export function createApi() {
       path: '/courses/{course}',
       summary: 'Detalle de un curso (con sus ciclos O·N·E)',
       tags: ['Cursos'],
-      request: { params: z.object({ course: z.string().describe('Slug o id') }), query: localeQuery },
+      request: {
+        params: z.object({ course: z.string().describe('Slug o id') }),
+        query: localeQuery,
+      },
       responses: { ...json(CourseDto, 'Curso'), ...notFound },
     }),
     async (c) => {
@@ -172,8 +235,13 @@ export function createApi() {
       responses: { ...json(listOf(RecommendationDto), 'Recomendaciones'), ...notFound },
     }),
     async (c) => {
-      const res = await dist.recommendNext(c.req.valid('query').locale, c.req.valid('param').course);
-      return res ? c.json({ data: res }, 200) : c.json(err('not_found', 'Curso no encontrado'), 404);
+      const res = await dist.recommendNext(
+        c.req.valid('query').locale,
+        c.req.valid('param').course,
+      );
+      return res
+        ? c.json({ data: res }, 200)
+        : c.json(err('not_found', 'Curso no encontrado'), 404);
     },
   );
 
@@ -198,14 +266,21 @@ export function createApi() {
       path: '/taxonomy/{kind}/{slug}',
       summary: 'Un nodo del grafo con sus cursos, rutas y términos relacionados',
       tags: ['Grafo'],
-      request: { params: z.object({ kind: TaxonomyKindSchema, slug: z.string() }), query: localeQuery },
+      request: {
+        params: z.object({ kind: TaxonomyKindSchema, slug: z.string() }),
+        query: localeQuery,
+      },
       responses: {
         ...json(
           TermDetailDto.extend({
             courses: z.array(CourseSummaryDto),
             paths: z.array(PathSummaryDto),
-            related: z.array(TermDetailDto.pick({ id: true, kind: true, name: true, slug: true, url: true })),
-            children: z.array(TermDetailDto.pick({ id: true, kind: true, name: true, slug: true, url: true })),
+            related: z.array(
+              TermDetailDto.pick({ id: true, kind: true, name: true, slug: true, url: true }),
+            ),
+            children: z.array(
+              TermDetailDto.pick({ id: true, kind: true, name: true, slug: true, url: true }),
+            ),
           }),
           'Término',
         ),
@@ -220,7 +295,14 @@ export function createApi() {
   );
 
   app.openapi(
-    createRoute({ method: 'get', path: '/paths', summary: 'Rutas (un curso por día)', tags: ['Rutas'], request: { query: localeQuery }, responses: json(listOf(PathSummaryDto), 'Rutas') }),
+    createRoute({
+      method: 'get',
+      path: '/paths',
+      summary: 'Rutas (un curso por día)',
+      tags: ['Rutas'],
+      request: { query: localeQuery },
+      responses: json(listOf(PathSummaryDto), 'Rutas'),
+    }),
     async (c) => c.json({ data: await dist.listPaths(c.req.valid('query').locale) }, 200),
   );
 
@@ -261,8 +343,13 @@ export function createApi() {
       responses: { ...json(SpecializationDto, 'Especialización'), ...notFound },
     }),
     async (c) => {
-      const res = await dist.getSpecialization(c.req.valid('query').locale, c.req.valid('param').slug);
-      return res ? c.json(res, 200) : c.json(err('not_found', 'Especialización no encontrada'), 404);
+      const res = await dist.getSpecialization(
+        c.req.valid('query').locale,
+        c.req.valid('param').slug,
+      );
+      return res
+        ? c.json(res, 200)
+        : c.json(err('not_found', 'Especialización no encontrada'), 404);
     },
   );
 
@@ -272,7 +359,12 @@ export function createApi() {
       path: '/search',
       summary: 'Búsqueda (tolerante a acentos y errores, por prefijo)',
       tags: ['Búsqueda'],
-      request: { query: localeQuery.extend({ q: z.string().min(2).max(120), limit: z.coerce.number().int().min(1).max(30).default(10) }) },
+      request: {
+        query: localeQuery.extend({
+          q: z.string().min(2).max(120),
+          limit: z.coerce.number().int().min(1).max(30).default(10),
+        }),
+      },
       responses: json(listOf(SearchHitDto), 'Resultados'),
     }),
     async (c) => {

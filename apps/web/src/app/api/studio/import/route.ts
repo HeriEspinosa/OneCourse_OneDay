@@ -125,7 +125,11 @@ export async function POST(request: Request) {
       const foundSet = new Set(foundTerms.map((t) => t.key));
       const missingTerms = [...new Set(pkg.terms)].filter((k) => !foundSet.has(k));
       const locales = (['es', 'en'] as const).filter((l) => Boolean(pkg.translations[l]));
-      const title = pkg.translations[uiLocale]?.title ?? pkg.translations.es?.title ?? pkg.translations.en?.title ?? pkg.key;
+      const title =
+        pkg.translations[uiLocale]?.title ??
+        pkg.translations.es?.title ??
+        pkg.translations.en?.title ??
+        pkg.key;
 
       items.push({
         index,

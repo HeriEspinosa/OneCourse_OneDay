@@ -12,10 +12,13 @@ export const instant = false;
 
 const PAGE_SIZE = 50;
 
-export default async function StudioUsersPage({ searchParams }: PageProps<'/[locale]/studio/users'>) {
+export default async function StudioUsersPage({
+  searchParams,
+}: PageProps<'/[locale]/studio/users'>) {
   const { locale, t: messages } = await getT();
   const user = await getStudioUser();
-  if (user?.role !== 'ADMIN') return <p className="text-muted">{messages.studio.apiKeys.adminOnly}</p>;
+  if (user?.role !== 'ADMIN')
+    return <p className="text-muted">{messages.studio.apiKeys.adminOnly}</p>;
 
   const t = messages.studio.users;
   const sp = await searchParams;
@@ -88,7 +91,10 @@ export default async function StudioUsersPage({ searchParams }: PageProps<'/[loc
 
       <form action={baseHref} method="get" className="card flex flex-wrap items-center gap-2.5 p-3">
         <div className="relative min-w-52 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted" aria-hidden />
+          <Search
+            className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted"
+            aria-hidden
+          />
           <input
             type="search"
             name="q"
@@ -98,7 +104,11 @@ export default async function StudioUsersPage({ searchParams }: PageProps<'/[loc
             className="input !py-1.5 !pl-9 text-sm"
           />
         </div>
-        <select name="role" defaultValue={roleFilter ?? ''} className="input !w-auto !py-1.5 text-sm">
+        <select
+          name="role"
+          defaultValue={roleFilter ?? ''}
+          className="input !w-auto !py-1.5 text-sm"
+        >
           <option value="">{t.roleAll}</option>
           <option value="ADMIN">{messages.nav.roles.ADMIN}</option>
           <option value="EDITOR">{messages.nav.roles.EDITOR}</option>

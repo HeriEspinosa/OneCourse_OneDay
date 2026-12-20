@@ -29,7 +29,8 @@ function withContext(diff: DiffLine[]): Array<DiffLine | { op: 'skip'; count: nu
   const keep = diff.map((d) => d.op !== 'same');
   diff.forEach((d, i) => {
     if (d.op === 'same') return;
-    for (let k = Math.max(0, i - CONTEXT); k <= Math.min(diff.length - 1, i + CONTEXT); k++) keep[k] = true;
+    for (let k = Math.max(0, i - CONTEXT); k <= Math.min(diff.length - 1, i + CONTEXT); k++)
+      keep[k] = true;
   });
   const out: Array<DiffLine | { op: 'skip'; count: number }> = [];
   diff.forEach((d, i) => {
@@ -47,7 +48,15 @@ function withContext(diff: DiffLine[]): Array<DiffLine | { op: 'skip'; count: nu
  * Historial de la Noción (N) y el Objetivo (O): cada guardado con cambios es una revisión.
  * Se compara con lo que hay ahora en el editor y se puede restaurar (hay que guardar para confirmarlo).
  */
-export function RevisionHistory({ conceptId, locale, uiLocale, labels: t, current, onRestore, onClose }: Props) {
+export function RevisionHistory({
+  conceptId,
+  locale,
+  uiLocale,
+  labels: t,
+  current,
+  onRestore,
+  onClose,
+}: Props) {
   const when = new Intl.DateTimeFormat(uiLocale, { dateStyle: 'medium', timeStyle: 'short' });
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [selected, setSelected] = useState<Revision | null>(null);
@@ -66,7 +75,8 @@ export function RevisionHistory({ conceptId, locale, uiLocale, labels: t, curren
 
   const diff = selected ? diffLines(current.source, selected.source) : null;
   const stats = diff ? diffStats(diff) : null;
-  const same = selected && selected.source === current.source && selected.objective === current.objective;
+  const same =
+    selected && selected.source === current.source && selected.objective === current.objective;
 
   return (
     <section aria-labelledby="history-title" className="rounded-2xl border border-line bg-card p-5">
@@ -76,7 +86,12 @@ export function RevisionHistory({ conceptId, locale, uiLocale, labels: t, curren
           {fmt(t.title, { locale: locale.toUpperCase() })}
         </h2>
         <span className="text-xs text-muted">{t.lead}</span>
-        <button type="button" onClick={onClose} className="ml-auto grid size-8 place-items-center rounded-lg hover:bg-paper" aria-label={t.close}>
+        <button
+          type="button"
+          onClick={onClose}
+          className="ml-auto grid size-8 place-items-center rounded-lg hover:bg-paper"
+          aria-label={t.close}
+        >
           <X className="size-4" />
         </button>
       </div>
@@ -96,8 +111,12 @@ export function RevisionHistory({ conceptId, locale, uiLocale, labels: t, curren
                   aria-pressed={selected?.id === entry.id}
                   className={`w-full rounded-lg px-3 py-2 text-left text-sm ${selected?.id === entry.id ? 'bg-ink text-paper' : 'hover:bg-paper'}`}
                 >
-                  <span className="block font-semibold">{when.format(new Date(entry.createdAt))}</span>
-                  <span className={`block text-xs ${selected?.id === entry.id ? 'text-paper/70' : 'text-muted'}`}>
+                  <span className="block font-semibold">
+                    {when.format(new Date(entry.createdAt))}
+                  </span>
+                  <span
+                    className={`block text-xs ${selected?.id === entry.id ? 'text-paper/70' : 'text-muted'}`}
+                  >
                     {entry.author ?? t.import}
                     {i === 0 ? t.latest : ''}
                   </span>
@@ -119,14 +138,22 @@ export function RevisionHistory({ conceptId, locale, uiLocale, labels: t, curren
                       <span>
                         {stats!.added || stats!.removed ? (
                           <>
-                            <span className="font-mono text-sprout-strong">+{stats!.added}</span> {t.added} ·{' '}
-                            <span className="font-mono text-danger">−{stats!.removed}</span> {t.removed}
+                            <span className="font-mono text-sprout-strong">+{stats!.added}</span>{' '}
+                            {t.added} ·{' '}
+                            <span className="font-mono text-danger">−{stats!.removed}</span>{' '}
+                            {t.removed}
                           </>
                         ) : (
                           t.objectiveOnly
                         )}
                       </span>
-                      <button type="button" className="btn btn-primary ml-auto !py-1.5 text-sm" onClick={() => onRestore({ objective: selected.objective, source: selected.source })}>
+                      <button
+                        type="button"
+                        className="btn btn-primary ml-auto !py-1.5 text-sm"
+                        onClick={() =>
+                          onRestore({ objective: selected.objective, source: selected.source })
+                        }
+                      >
                         <RotateCcw className="size-4" aria-hidden /> {t.restore}
                       </button>
                     </>
@@ -141,7 +168,10 @@ export function RevisionHistory({ conceptId, locale, uiLocale, labels: t, curren
                   </div>
                 ) : null}
 
-                <pre className="max-h-[420px] overflow-auto rounded-lg border border-line bg-paper py-2 font-mono text-xs leading-relaxed" aria-label={t.diff}>
+                <pre
+                  className="max-h-[420px] overflow-auto rounded-lg border border-line bg-paper py-2 font-mono text-xs leading-relaxed"
+                  aria-label={t.diff}
+                >
                   {withContext(diff).map((line, i) =>
                     line.op === 'skip' ? (
                       <div key={i} className="px-3 py-0.5 text-muted">

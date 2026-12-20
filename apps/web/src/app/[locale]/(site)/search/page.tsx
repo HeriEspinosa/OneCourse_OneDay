@@ -15,10 +15,22 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const t = getMessages(locale);
   // Las páginas de resultados no se indexan (contenido variable); el resto del sitio sí.
-  return pageMetadata({ locale, title: t.search.title, description: t.search.placeholder, paths: Object.fromEntries(LOCALES.map((l) => [l, routes.search(l)])), noindex: true });
+  return pageMetadata({
+    locale,
+    title: t.search.title,
+    description: t.search.placeholder,
+    paths: Object.fromEntries(LOCALES.map((l) => [l, routes.search(l)])),
+    noindex: true,
+  });
 }
 
-async function Results({ locale, searchParams }: { locale: Locale; searchParams: PageProps<'/[locale]/search'>['searchParams'] }) {
+async function Results({
+  locale,
+  searchParams,
+}: {
+  locale: Locale;
+  searchParams: PageProps<'/[locale]/search'>['searchParams'];
+}) {
   const t = getMessages(locale);
   const raw = (await searchParams).q;
   const q = (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? '';
@@ -31,11 +43,18 @@ async function Results({ locale, searchParams }: { locale: Locale; searchParams:
       <ul className="grid gap-3">
         {hits.map((hit) => (
           <li key={`${hit.type}-${hit.refId}`}>
-            <Link href={hitHref(locale, hit)} className="card card-hover flex items-start gap-4 p-4">
-              <span className="mt-0.5 shrink-0 rounded-full bg-sun-soft px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-sun-strong">{t.search.types[hit.type]}</span>
+            <Link
+              href={hitHref(locale, hit)}
+              className="card card-hover flex items-start gap-4 p-4"
+            >
+              <span className="mt-0.5 shrink-0 rounded-full bg-sun-soft px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-sun-strong">
+                {t.search.types[hit.type]}
+              </span>
               <span className="min-w-0">
                 <span className="block font-semibold">{hit.title}</span>
-                {hit.summary ? <span className="mt-0.5 block text-sm text-muted">{hit.summary}</span> : null}
+                {hit.summary ? (
+                  <span className="mt-0.5 block text-sm text-muted">{hit.summary}</span>
+                ) : null}
               </span>
             </Link>
           </li>
@@ -51,7 +70,12 @@ export default async function SearchPage({ searchParams }: PageProps<'/[locale]/
   return (
     <>
       <PageHero title={t.search.title}>
-        <HeroSearch locale={locale} placeholder={t.search.placeholder} action={routes.search(locale)} label={t.nav.search} />
+        <HeroSearch
+          locale={locale}
+          placeholder={t.search.placeholder}
+          action={routes.search(locale)}
+          label={t.nav.search}
+        />
       </PageHero>
       <div className="container-one py-10">
         <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-card" />}>

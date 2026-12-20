@@ -34,7 +34,9 @@ test('Studio en inglés: panel, ONE Check y editor del concepto', async ({ page 
 
   // El ONE Check y sus categorías hablan el idioma de la interfaz.
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText('Not published: fix the ONE Check errors.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Not published: fix the ONE Check errors.')).toBeVisible({
+    timeout: 30_000,
+  });
 
   await page.getByPlaceholder('New concept title').fill('Basic formulas');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -42,7 +44,9 @@ test('Studio en inglés: panel, ONE Check y editor del concepto', async ({ page 
 
   // Editor del concepto: la pestaña EN está activa y el Objetivo se valida con verbos en inglés.
   await expect(page.getByRole('tab', { name: 'en', selected: true })).toBeVisible();
-  await page.getByPlaceholder('Calculate… · Build… · Solve…').fill('Calculate totals with SUM and AVERAGE');
+  await page
+    .getByPlaceholder('Calculate… · Build… · Solve…')
+    .fill('Calculate totals with SUM and AVERAGE');
   await expect(page.getByText('Action verb: “calculate”')).toBeVisible();
 
   // Los atajos de la Noción insertan texto en el idioma del contenido.

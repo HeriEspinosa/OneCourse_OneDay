@@ -6,12 +6,28 @@ import { LogoMark } from '@one/ui';
 import { reportClientError } from '@/lib/report-client-error';
 
 const COPY = {
-  es: { title: 'Algo falló de nuestro lado', lead: 'Ya quedó registrado. Prueba de nuevo; si sigue pasando, vuelve en unos minutos.', retry: 'Reintentar', home: 'Ir al inicio' },
-  en: { title: 'Something went wrong on our side', lead: 'It has been logged. Try again; if it keeps happening, come back in a few minutes.', retry: 'Try again', home: 'Go home' },
+  es: {
+    title: 'Algo falló de nuestro lado',
+    lead: 'Ya quedó registrado. Prueba de nuevo; si sigue pasando, vuelve en unos minutos.',
+    retry: 'Reintentar',
+    home: 'Ir al inicio',
+  },
+  en: {
+    title: 'Something went wrong on our side',
+    lead: 'It has been logged. Try again; if it keeps happening, come back in a few minutes.',
+    retry: 'Try again',
+    home: 'Go home',
+  },
 } as const;
 
 /** Error dentro de una página: el resto del sitio (cabecera, navegación) sigue funcionando. */
-export default function PageError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function PageError({
+  error,
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
   const { locale } = useParams<{ locale: string }>();
   const t = COPY[locale === 'en' ? 'en' : 'es'];
   useEffect(() => {
@@ -25,7 +41,9 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
         <LogoMark className="mx-auto size-12" />
         <h1 className="mt-6 text-3xl font-extrabold">{t.title}</h1>
         <p className="mt-3 text-muted">{t.lead}</p>
-        {error.digest ? <p className="mt-2 font-mono text-xs text-muted">ref: {error.digest}</p> : null}
+        {error.digest ? (
+          <p className="mt-2 font-mono text-xs text-muted">ref: {error.digest}</p>
+        ) : null}
         <div className="mt-6 flex justify-center gap-3">
           <button type="button" onClick={reset} className="btn btn-primary">
             {t.retry}

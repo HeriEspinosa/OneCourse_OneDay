@@ -19,7 +19,9 @@ interface Props {
 
 export function QuizPlayer({ view, labels, result, busy, onSubmit }: Props) {
   const [responses, setResponses] = useState<Record<string, Value>>(() =>
-    Object.fromEntries(view.items.filter((i) => i.kind === 'order').map((i) => [i.ref, i.steps!.map((s) => s.id)])),
+    Object.fromEntries(
+      view.items.filter((i) => i.kind === 'order').map((i) => [i.ref, i.steps!.map((s) => s.id)]),
+    ),
   );
   const set = (ref: string, value: Value) => setResponses((r) => ({ ...r, [ref]: value }));
   const byRef = useMemo(() => new Map(result?.items.map((i) => [i.ref, i]) ?? []), [result]);
@@ -32,7 +34,8 @@ export function QuizPlayer({ view, labels, result, busy, onSubmit }: Props) {
     return typeof v === 'string' && v.trim().length > 0;
   });
 
-  const textOf = (item: QuizView['items'][number], id: string) => (item.options ?? item.steps ?? []).find((o) => o.id === id)?.text ?? id;
+  const textOf = (item: QuizView['items'][number], id: string) =>
+    (item.options ?? item.steps ?? []).find((o) => o.id === id)?.text ?? id;
 
   return (
     <form
@@ -56,7 +59,9 @@ export function QuizPlayer({ view, labels, result, busy, onSubmit }: Props) {
               <fieldset disabled={disabled}>
                 <legend className="w-full">
                   <span className="text-xs font-semibold uppercase tracking-wider text-muted">
-                    {labels.question.replace('{n}', String(index + 1)).replace('{total}', String(view.items.length))}
+                    {labels.question
+                      .replace('{n}', String(index + 1))
+                      .replace('{total}', String(view.items.length))}
                   </span>
                   <span className="mt-1 block text-[1.05rem] font-semibold text-ink">
                     <InlineMd text={item.prompt} />
@@ -67,9 +72,15 @@ export function QuizPlayer({ view, labels, result, busy, onSubmit }: Props) {
                   {item.kind === 'single' || item.kind === 'multiple' ? (
                     <div className="grid gap-2">
                       {item.options!.map((opt) => {
-                        const checked = item.kind === 'single' ? value === opt.id : Array.isArray(value) && value.includes(opt.id);
+                        const checked =
+                          item.kind === 'single'
+                            ? value === opt.id
+                            : Array.isArray(value) && value.includes(opt.id);
                         return (
-                          <label key={opt.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition ${checked ? 'border-ink bg-card' : 'border-line bg-card hover:border-line-strong'}`}>
+                          <label
+                            key={opt.id}
+                            className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition ${checked ? 'border-ink bg-card' : 'border-line bg-card hover:border-line-strong'}`}
+                          >
                             <input
                               type={item.kind === 'single' ? 'radio' : 'checkbox'}
                               name={item.ref}
@@ -78,7 +89,12 @@ export function QuizPlayer({ view, labels, result, busy, onSubmit }: Props) {
                                 if (item.kind === 'single') set(item.ref, opt.id);
                                 else {
                                   const current = Array.isArray(value) ? value : [];
-                                  set(item.ref, checked ? current.filter((v) => v !== opt.id) : [...current, opt.id]);
+                                  set(
+                                    item.ref,
+                                    checked
+                                      ? current.filter((v) => v !== opt.id)
+                                      : [...current, opt.id],
+                                  );
                                 }
                               }}
                               className="size-4 accent-[var(--ink)]"
@@ -110,8 +126,13 @@ export function QuizPlayer({ view, labels, result, busy, onSubmit }: Props) {
                   {item.kind === 'order' && Array.isArray(value) ? (
                     <ol className="grid gap-2">
                       {value.map((id, pos) => (
-                        <li key={id} className="flex items-center gap-3 rounded-xl border border-line bg-card px-3 py-2">
-                          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-sky-soft font-display text-sm font-bold text-sky-strong">{pos + 1}</span>
+                        <li
+                          key={id}
+                          className="flex items-center gap-3 rounded-xl border border-line bg-card px-3 py-2"
+                        >
+                          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-sky-soft font-display text-sm font-bold text-sky-strong">
+                            {pos + 1}
+                          </span>
                           <span className="flex-1">
                             <InlineMd text={textOf(item, id)} />
                           </span>
@@ -157,11 +178,17 @@ export function QuizPlayer({ view, labels, result, busy, onSubmit }: Props) {
                         inputMode={item.kind === 'numeric' ? 'decimal' : 'text'}
                         autoComplete="off"
                         spellCheck={false}
-                        placeholder={item.kind === 'numeric' ? labels.numericPlaceholder : labels.fillPlaceholder}
+                        placeholder={
+                          item.kind === 'numeric'
+                            ? labels.numericPlaceholder
+                            : labels.fillPlaceholder
+                        }
                         value={typeof value === 'string' ? value : ''}
                         onChange={(e) => set(item.ref, e.target.value)}
                       />
-                      {item.unit ? <span className="text-sm font-semibold text-muted">{item.unit}</span> : null}
+                      {item.unit ? (
+                        <span className="text-sm font-semibold text-muted">{item.unit}</span>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>
@@ -169,8 +196,14 @@ export function QuizPlayer({ view, labels, result, busy, onSubmit }: Props) {
 
               {graded ? (
                 <div className="mt-4 space-y-1 text-sm">
-                  <p className={`inline-flex items-center gap-1.5 font-semibold ${graded.correct ? 'text-sprout-strong' : 'text-danger'}`}>
-                    {graded.correct ? <Check className="size-4" aria-hidden /> : <X className="size-4" aria-hidden />}
+                  <p
+                    className={`inline-flex items-center gap-1.5 font-semibold ${graded.correct ? 'text-sprout-strong' : 'text-danger'}`}
+                  >
+                    {graded.correct ? (
+                      <Check className="size-4" aria-hidden />
+                    ) : (
+                      <X className="size-4" aria-hidden />
+                    )}
                     {graded.correct ? labels.correct : labels.incorrect}
                   </p>
                   {!graded.correct && graded.expected !== undefined ? (
@@ -182,7 +215,9 @@ export function QuizPlayer({ view, labels, result, busy, onSubmit }: Props) {
                             ? labels.true
                             : labels.false
                           : Array.isArray(graded.expected)
-                            ? graded.expected.map((id) => textOf(item, id)).join(item.kind === 'order' ? ' → ' : ', ')
+                            ? graded.expected
+                                .map((id) => textOf(item, id))
+                                .join(item.kind === 'order' ? ' → ' : ', ')
                             : item.kind === 'single'
                               ? textOf(item, String(graded.expected))
                               : String(graded.expected)}

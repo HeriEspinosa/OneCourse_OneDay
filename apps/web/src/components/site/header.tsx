@@ -16,7 +16,10 @@ export async function Header() {
     { href: routes.courses(locale), label: t.nav.courses },
     { href: routes.paths(locale), label: t.nav.paths },
     { href: routes.specializations(locale), label: t.nav.specializations },
-    ...TAXONOMY_KINDS.map((kind) => ({ href: routes.terms(locale, kind), label: t.terms.plural[kind] })),
+    ...TAXONOMY_KINDS.map((kind) => ({
+      href: routes.terms(locale, kind),
+      label: t.terms.plural[kind],
+    })),
   ];
 
   const userLabels = {
@@ -36,7 +39,10 @@ export async function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-line/80 bg-paper print:hidden">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-paper">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-paper"
+      >
         {t.nav.skip}
       </a>
       <div className="container-one flex h-16 items-center gap-3">
@@ -44,26 +50,43 @@ export async function Header() {
           <Logo name={BRAND.name} compactName={BRAND.compactName} responsive />
         </Link>
 
-        <nav aria-label={t.nav.explore} className="hidden items-center gap-1 text-[0.95rem] font-medium lg:flex">
+        <nav
+          aria-label={t.nav.explore}
+          className="hidden items-center gap-1 text-[0.95rem] font-medium lg:flex"
+        >
           <details className="group relative">
             <summary className="flex cursor-pointer list-none items-center gap-1 rounded-full px-3 py-2 text-ink-soft hover:bg-card hover:text-ink [&::-webkit-details-marker]:hidden">
-              {t.nav.explore} <ChevronDown className="size-4 transition group-open:rotate-180" aria-hidden />
+              {t.nav.explore}{' '}
+              <ChevronDown className="size-4 transition group-open:rotate-180" aria-hidden />
             </summary>
             <div className="card absolute left-0 top-12 grid w-[30rem] grid-cols-2 gap-1 p-2 shadow-one">
               {explore.map((item) => (
-                <Link key={item.href} href={item.href} className="rounded-lg px-3 py-2 text-ink-soft hover:bg-paper hover:text-ink">
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="rounded-lg px-3 py-2 text-ink-soft hover:bg-paper hover:text-ink"
+                >
                   {item.label}
                 </Link>
               ))}
             </div>
           </details>
-          <Link href={routes.courses(locale)} className="rounded-full px-3 py-2 text-ink-soft hover:bg-card hover:text-ink">
+          <Link
+            href={routes.courses(locale)}
+            className="rounded-full px-3 py-2 text-ink-soft hover:bg-card hover:text-ink"
+          >
             {t.nav.courses}
           </Link>
-          <Link href={routes.paths(locale)} className="rounded-full px-3 py-2 text-ink-soft hover:bg-card hover:text-ink">
+          <Link
+            href={routes.paths(locale)}
+            className="rounded-full px-3 py-2 text-ink-soft hover:bg-card hover:text-ink"
+          >
             {t.nav.paths}
           </Link>
-          <Link href={routes.method(locale)} className="rounded-full px-3 py-2 font-semibold text-sun-strong hover:bg-sun-soft">
+          <Link
+            href={routes.method(locale)}
+            className="rounded-full px-3 py-2 font-semibold text-sun-strong hover:bg-sun-soft"
+          >
             {t.nav.method}
           </Link>
         </nav>
@@ -71,23 +94,41 @@ export async function Header() {
         <div className="ml-auto flex items-center gap-1.5">
           <SearchPalette
             locale={locale}
-            labels={{ ...t.search, button: t.nav.search, placeholder: t.search.placeholder, typesLabels: t.search.types }}
+            labels={{
+              ...t.search,
+              button: t.nav.search,
+              placeholder: t.search.placeholder,
+              typesLabels: t.search.types,
+            }}
             searchPage={routes.search(locale)}
           />
           <LocaleSwitcher locale={locale} label={t.nav.language} />
           <ThemeToggle label={t.nav.theme} />
           <UserMenu labels={userLabels} routes={userRoutes} />
           <details className="group relative lg:hidden">
-            <summary className="grid size-10 cursor-pointer list-none place-items-center rounded-full hover:bg-card [&::-webkit-details-marker]:hidden" aria-label={t.nav.menu}>
+            <summary
+              className="grid size-10 cursor-pointer list-none place-items-center rounded-full hover:bg-card [&::-webkit-details-marker]:hidden"
+              aria-label={t.nav.menu}
+            >
               <Menu className="size-5" aria-hidden />
             </summary>
-            <nav aria-label={t.nav.menu} className="card absolute right-0 top-12 grid w-64 gap-1 p-2 shadow-one">
+            <nav
+              aria-label={t.nav.menu}
+              className="card absolute right-0 top-12 grid w-64 gap-1 p-2 shadow-one"
+            >
               {explore.map((item) => (
-                <Link key={item.href} href={item.href} className="rounded-lg px-3 py-2 text-ink-soft hover:bg-paper hover:text-ink">
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="rounded-lg px-3 py-2 text-ink-soft hover:bg-paper hover:text-ink"
+                >
                   {item.label}
                 </Link>
               ))}
-              <Link href={routes.method(locale)} className="rounded-lg px-3 py-2 font-semibold text-sun-strong hover:bg-sun-soft">
+              <Link
+                href={routes.method(locale)}
+                className="rounded-lg px-3 py-2 font-semibold text-sun-strong hover:bg-sun-soft"
+              >
                 {t.nav.method}
               </Link>
             </nav>

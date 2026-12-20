@@ -3,7 +3,12 @@
 import { useState } from 'react';
 import { Copy, FileText, Film, Pencil, Search, Sparkles, Trash2, Upload } from 'lucide-react';
 import { createVideoUpload } from '@/app/actions/studio';
-import { deleteAsset, listAssets, updateAsset, type StudioAssetItem } from '@/app/actions/studio-media';
+import {
+  deleteAsset,
+  listAssets,
+  updateAsset,
+  type StudioAssetItem,
+} from '@/app/actions/studio-media';
 import { fmt, type Messages } from '@/i18n';
 import { assetDirective } from '@/lib/asset-directive';
 import { ConfirmDialog, Dialog } from './dialog';
@@ -35,7 +40,9 @@ export function MediaLibrary({ locale, initialItems, initialCursor, labels: t, c
   const [kind, setKind] = useState<KindFilter>('ALL');
   const [q, setQ] = useState('');
   const [loading, setLoading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(
+    null,
+  );
   const [dropActive, setDropActive] = useState(false);
 
   const [editing, setEditing] = useState<StudioAssetItem | null>(null);
@@ -121,7 +128,9 @@ export function MediaLibrary({ locale, initialItems, initialCursor, labels: t, c
       const res = await updateAsset({ id: editing.id, title: editTitle, alt: editAlt });
       if (res.ok) {
         setItems((prev) =>
-          prev.map((a) => (a.id === editing.id ? { ...a, title: editTitle || null, alt: editAlt || null } : a)),
+          prev.map((a) =>
+            a.id === editing.id ? { ...a, title: editTitle || null, alt: editAlt || null } : a,
+          ),
         );
         setEditing(null);
         notify(common.saved, 'ok');
@@ -192,7 +201,10 @@ export function MediaLibrary({ locale, initialItems, initialCursor, labels: t, c
 
       <div className="card flex flex-wrap items-center gap-2.5 p-3">
         <div className="relative min-w-52 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted" aria-hidden />
+          <Search
+            className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted"
+            aria-hidden
+          />
           <input
             type="search"
             value={q}
@@ -246,11 +258,16 @@ export function MediaLibrary({ locale, initialItems, initialCursor, labels: t, c
                 )}
               </div>
               <div className="flex flex-1 flex-col p-3.5">
-                <p className="truncate font-semibold text-sm">{item.title || item.alt || item.id}</p>
-                <p className="mt-0.5 text-xs text-muted">
-                  {item.kind} · {formatBytes(item.size)} · {new Date(item.createdAt).toLocaleDateString(locale)}
+                <p className="truncate font-semibold text-sm">
+                  {item.title || item.alt || item.id}
                 </p>
-                {item.alt ? <p className="mt-1 line-clamp-2 text-xs text-ink-soft">{item.alt}</p> : null}
+                <p className="mt-0.5 text-xs text-muted">
+                  {item.kind} · {formatBytes(item.size)} ·{' '}
+                  {new Date(item.createdAt).toLocaleDateString(locale)}
+                </p>
+                {item.alt ? (
+                  <p className="mt-1 line-clamp-2 text-xs text-ink-soft">{item.alt}</p>
+                ) : null}
                 <div className="mt-auto flex items-center gap-1 pt-3">
                   <button
                     type="button"
@@ -288,7 +305,12 @@ export function MediaLibrary({ locale, initialItems, initialCursor, labels: t, c
 
       {cursor ? (
         <div className="flex justify-center">
-          <button type="button" disabled={loading} onClick={() => void loadMore()} className="btn btn-ghost">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void loadMore()}
+            className="btn btn-ghost"
+          >
             {t.loadMore}
           </button>
         </div>
@@ -302,10 +324,19 @@ export function MediaLibrary({ locale, initialItems, initialCursor, labels: t, c
       >
         <form onSubmit={(e) => void handleSaveMeta(e)} className="space-y-4">
           <Field label={t.fieldTitle}>
-            <input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} className="input" />
+            <input
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+              className="input"
+            />
           </Field>
           <Field label={t.fieldAlt}>
-            <textarea rows={2} value={editAlt} onChange={(e) => setEditAlt(e.target.value)} className="input" />
+            <textarea
+              rows={2}
+              value={editAlt}
+              onChange={(e) => setEditAlt(e.target.value)}
+              className="input"
+            />
           </Field>
           <div className="flex justify-end gap-2">
             <button type="button" className="btn btn-ghost" onClick={() => setEditing(null)}>

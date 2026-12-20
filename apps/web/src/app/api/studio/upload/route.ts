@@ -45,7 +45,12 @@ function matchesMagicBytes(kind: Kind, bytes: Uint8Array): boolean {
     bytes[9] === 0x45 &&
     bytes[10] === 0x42 &&
     bytes[11] === 0x50;
-  const isIsoBmff = bytes.length >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
+  const isIsoBmff =
+    bytes.length >= 12 &&
+    bytes[4] === 0x66 &&
+    bytes[5] === 0x74 &&
+    bytes[6] === 0x79 &&
+    bytes[7] === 0x70;
   return isPng || isJpeg || isGif || isWebp || isIsoBmff;
 }
 
@@ -65,7 +70,8 @@ export async function POST(request: Request) {
   }
 
   const user = await getSessionUser({ fresh: true });
-  if (!user || (user.role !== 'EDITOR' && user.role !== 'ADMIN')) return Response.json({ error: 'forbidden' }, { status: 403 });
+  if (!user || (user.role !== 'EDITOR' && user.role !== 'ADMIN'))
+    return Response.json({ error: 'forbidden' }, { status: 403 });
 
   const limit = await rateLimiter('studio-upload', 30, 60).limit(user.id);
   if (!limit.success) return Response.json({ error: 'rate-limited' }, { status: 429 });
@@ -74,12 +80,14 @@ export async function POST(request: Request) {
   const file = form.get('file');
   const alt = String(form.get('alt') ?? '').trim();
   if (!(file instanceof File)) return Response.json({ error: 'no-file' }, { status: 400 });
-  if (file.size > MAX_UPLOAD_BYTES) return Response.json({ error: 'too-large', max: MAX_UPLOAD_BYTES }, { status: 413 });
+  if (file.size > MAX_UPLOAD_BYTES)
+    return Response.json({ error: 'too-large', max: MAX_UPLOAD_BYTES }, { status: 413 });
   const kind = kindOf(file);
   if (!kind) return Response.json({ error: 'unsupported-type' }, { status: 415 });
 
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (!matchesMagicBytes(kind, bytes)) return Response.json({ error: 'invalid-file-signature' }, { status: 415 });
+  if (!matchesMagicBytes(kind, bytes))
+    return Response.json({ error: 'invalid-file-signature' }, { status: 415 });
   const key = storageKey(file.name);
   const url = await putObject(key, bytes, file.type || 'application/octet-stream');
   const title = file.name.replace(/\.[^.]+$/, '');
@@ -95,5 +103,9 @@ export async function POST(request: Request) {
 
   const directive = assetDirective({ id: asset.id, kind, title, alt: alt || null });
 
-  return Response.json({ asset: { id: asset.id, kind, url, title, alt: alt || null }, directive, markdown });
+  return Response.json({
+    asset: { id: asset.id, kind, url, title, alt: alt || null },
+    directive,
+    markdown,
+  });
 }

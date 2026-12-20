@@ -15,12 +15,16 @@ describe('mapWithConcurrency', () => {
   it('nunca supera el límite de tareas simultáneas', async () => {
     let running = 0;
     let peak = 0;
-    await mapWithConcurrency(Array.from({ length: 12 }, (_, i) => i), 3, async () => {
-      running++;
-      peak = Math.max(peak, running);
-      await sleep(5);
-      running--;
-    });
+    await mapWithConcurrency(
+      Array.from({ length: 12 }, (_, i) => i),
+      3,
+      async () => {
+        running++;
+        peak = Math.max(peak, running);
+        await sleep(5);
+        running--;
+      },
+    );
     expect(peak).toBe(3);
   });
 

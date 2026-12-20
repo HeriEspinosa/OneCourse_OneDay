@@ -35,7 +35,14 @@ async function CodeRedirect({
   const code = input ? normalizeCertificateCode(input) : null;
   if (code) redirect(routes.certificate(locale, code));
   // Formato inválido: se queda aquí con lo escrito y el aviso.
-  return <VerifyForm action={routes.certificates(locale)} labels={t} defaultValue={input} notFound={Boolean(input)} />;
+  return (
+    <VerifyForm
+      action={routes.certificates(locale)}
+      labels={t}
+      defaultValue={input}
+      notFound={Boolean(input)}
+    />
+  );
 }
 
 export default async function CertificatesPage({

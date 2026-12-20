@@ -6,7 +6,17 @@ import { deleteMyAccount } from '@/app/actions/account';
 
 interface Props {
   homeHref: string;
-  labels: { title: string; lead: string; export: string; deleteTitle: string; deleteLead: string; confirmLabel: string; deleteButton: string; mismatch: string; deleting: string };
+  labels: {
+    title: string;
+    lead: string;
+    export: string;
+    deleteTitle: string;
+    deleteLead: string;
+    confirmLabel: string;
+    deleteButton: string;
+    mismatch: string;
+    deleting: string;
+  };
 }
 
 /** Tus datos: descargarlos y borrar la cuenta. */
@@ -25,7 +35,12 @@ export function AccountData({ homeHref, labels }: Props) {
         <a href="/api/account/export" className="btn btn-ghost" download>
           <Download className="size-4" aria-hidden /> {labels.export}
         </a>
-        <button type="button" className="btn text-danger hover:bg-danger-soft" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <button
+          type="button"
+          className="btn text-danger hover:bg-danger-soft"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+        >
           <Trash2 className="size-4" aria-hidden /> {labels.deleteTitle}
         </button>
       </div>
@@ -36,7 +51,9 @@ export function AccountData({ homeHref, labels }: Props) {
             e.preventDefault();
             setBusy(true);
             setError(null);
-            const res = await deleteMyAccount(String(new FormData(e.currentTarget).get('email') ?? ''));
+            const res = await deleteMyAccount(
+              String(new FormData(e.currentTarget).get('email') ?? ''),
+            );
             if (res.ok) {
               window.location.href = homeHref;
               return;
@@ -51,7 +68,11 @@ export function AccountData({ homeHref, labels }: Props) {
             <input name="email" type="email" required autoComplete="off" className="input mt-1" />
           </label>
           {error ? <p className="text-sm text-danger">{error}</p> : null}
-          <button type="submit" className="btn bg-danger text-paper hover:opacity-90" disabled={busy}>
+          <button
+            type="submit"
+            className="btn bg-danger text-paper hover:opacity-90"
+            disabled={busy}
+          >
             {busy ? labels.deleting : labels.deleteButton}
           </button>
         </form>

@@ -29,7 +29,8 @@ function exercise(language: 'javascript' | 'typescript' | 'python', reference: s
   return { spec: result.locales.es!.spec as CodeSpec, key: result.locales.es!.key as CodeKey };
 }
 
-const JS_REF = 'function sum_even(xs) { return xs.filter((n) => n % 2 === 0).reduce((a, b) => a + b, 0); }';
+const JS_REF =
+  'function sum_even(xs) { return xs.filter((n) => n % 2 === 0).reduce((a, b) => a + b, 0); }';
 const PY_REF = 'def sum_even(xs):\n    return sum(n for n in xs if n % 2 == 0)\n';
 
 describe('code grader', () => {
@@ -42,7 +43,13 @@ describe('code grader', () => {
 
   it('aprueba una solución correcta (JavaScript)', async () => {
     const { spec, key } = exercise('javascript', JS_REF);
-    const result = await gradeCode({ spec, key, seed: 'ok', runner, code: 'const sum_even = (xs) => xs.reduce((s, n) => (n % 2 === 0 ? s + n : s), 0);' });
+    const result = await gradeCode({
+      spec,
+      key,
+      seed: 'ok',
+      runner,
+      code: 'const sum_even = (xs) => xs.reduce((s, n) => (n % 2 === 0 ? s + n : s), 0);',
+    });
     expect(result.compileError).toBeUndefined();
     expect(result.score).toBe(1);
     expect(result.hidden).toEqual({ passed: 7, total: 7 });
@@ -61,21 +68,34 @@ describe('code grader', () => {
 
   it('corta los bucles infinitos', async () => {
     const { spec, key } = exercise('javascript', JS_REF);
-    const result = await gradeCode({ spec, key: { ...key, count: 1, edgeCases: [] }, seed: 'loop', runner, code: 'function sum_even() { while (true) {} }' });
+    const result = await gradeCode({
+      spec,
+      key: { ...key, count: 1, edgeCases: [] },
+      seed: 'loop',
+      runner,
+      code: 'function sum_even() { while (true) {} }',
+    });
     expect(result.score).toBe(0);
     expect(result.visible[0]!.error).toMatch(/Tiempo agotado/);
   }, 20_000);
 
   it('soporta TypeScript', async () => {
     const { spec, key } = exercise('typescript', JS_REF);
-    const code = 'function sum_even(xs: number[]): number { return xs.filter((n): boolean => n % 2 === 0).reduce((a: number, b: number) => a + b, 0); }';
+    const code =
+      'function sum_even(xs: number[]): number { return xs.filter((n): boolean => n % 2 === 0).reduce((a: number, b: number) => a + b, 0); }';
     expect((await gradeCode({ spec, key, seed: 'ts', runner, code })).score).toBe(1);
   });
 
   it('soporta Python', async () => {
     const { spec, key } = exercise('python', PY_REF);
     expect(await verifyReference(spec, key, runner)).toEqual([]);
-    const wrong = await gradeCode({ spec, key, seed: 'py', runner, code: 'def sum_even(xs):\n    return sum(xs)\n' });
+    const wrong = await gradeCode({
+      spec,
+      key,
+      seed: 'py',
+      runner,
+      code: 'def sum_even(xs):\n    return sum(xs)\n',
+    });
     expect(wrong.score).toBeLessThan(1);
   }, 30_000);
 

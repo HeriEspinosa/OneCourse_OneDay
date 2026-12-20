@@ -90,7 +90,11 @@ export async function getCourseAnalytics(db: Db, locale: Locale): Promise<Course
       },
     }),
     db.enrollment.groupBy({ by: ['courseId'], _count: { _all: true } }),
-    db.enrollment.groupBy({ by: ['courseId'], where: { completedAt: { not: null } }, _count: { _all: true } }),
+    db.enrollment.groupBy({
+      by: ['courseId'],
+      where: { completedAt: { not: null } },
+      _count: { _all: true },
+    }),
     db.attempt.groupBy({
       by: ['conceptId'],
       where: { status: 'SUBMITTED' },

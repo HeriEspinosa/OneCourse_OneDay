@@ -33,7 +33,10 @@ function loadSession(): Promise<ClientSession | null> {
 }
 
 export function useSession() {
-  const [state, setState] = useState<{ data: ClientSession | null; isPending: boolean }>({ data: null, isPending: true });
+  const [state, setState] = useState<{ data: ClientSession | null; isPending: boolean }>({
+    data: null,
+    isPending: true,
+  });
   useEffect(() => {
     let alive = true;
     loadSession().then((data) => alive && setState({ data, isPending: false }));
@@ -45,14 +48,27 @@ export function useSession() {
 }
 
 export async function signOut() {
-  await fetch('/api/auth/sign-out', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  await fetch('/api/auth/sign-out', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
   clearHint();
   pending = null;
 }
 
 async function post<T>(path: string, body: unknown): Promise<{ ok: boolean; data: T | null }> {
-  const res = await fetch(`/api/auth/${path}`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
-  return { ok: Boolean(res?.ok), data: res?.ok ? ((await res.json().catch(() => null)) as T | null) : null };
+  const res = await fetch(`/api/auth/${path}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).catch(() => null);
+  return {
+    ok: Boolean(res?.ok),
+    data: res?.ok ? ((await res.json().catch(() => null)) as T | null) : null,
+  };
 }
 
 /** Envía el enlace mágico. */

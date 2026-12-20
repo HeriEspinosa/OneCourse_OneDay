@@ -13,7 +13,13 @@ import {
   Save,
   Wand2,
 } from 'lucide-react';
-import { checkObjective, createVideoUpload, importHtml, previewNotion, saveConcept } from '@/app/actions/studio';
+import {
+  checkObjective,
+  createVideoUpload,
+  importHtml,
+  previewNotion,
+  saveConcept,
+} from '@/app/actions/studio';
 import { fmt, type Messages } from '@/i18n';
 import { assetDirective } from '@/lib/asset-directive';
 import { ConfirmDialog, Dialog } from './dialog';
@@ -32,7 +38,10 @@ type Locale = 'es' | 'en';
 type Translation = { title: string; slug: string; objective: string; source: string };
 
 /** Grupos de textos de Studio que usa el editor del concepto y sus piezas (historial, práctica). */
-export type ConceptEditorLabels = Pick<Messages['studio'], 'concept' | 'history' | 'practice' | 'quiz' | 'sim' | 'common'>;
+export type ConceptEditorLabels = Pick<
+  Messages['studio'],
+  'concept' | 'history' | 'practice' | 'quiz' | 'sim' | 'common'
+>;
 
 export interface SiblingConcept {
   id: string;
@@ -90,7 +99,9 @@ export function ConceptEditor({ conceptId, uiLocale, siblings = [], initial, lab
   }, []);
 
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof previewNotion>> | null>(null);
-  const [objectiveCheck, setObjectiveCheck] = useState<Awaited<ReturnType<typeof checkObjective>> | null>(null);
+  const [objectiveCheck, setObjectiveCheck] = useState<Awaited<
+    ReturnType<typeof checkObjective>
+  > | null>(null);
   const editor = useRef<SourceEditorHandle | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   // Al restaurar o copiar contenido, el editor de Markdown se vuelve a montar con el texto actualizado.
@@ -170,7 +181,8 @@ export function ConceptEditor({ conceptId, uiLocale, siblings = [], initial, lab
     setStatus(t.uploading);
     const res = await fetch('/api/studio/upload', { method: 'POST', body: form });
     const data = (await res.json()) as { directive?: string; markdown?: string; error?: string };
-    if (!res.ok || !data.directive) return setStatus(fmt(t.uploadFailed, { error: data.error ?? res.status }));
+    if (!res.ok || !data.directive)
+      return setStatus(fmt(t.uploadFailed, { error: data.error ?? res.status }));
     editor.current?.insert(`\n${data.directive}\n`);
     if (data.markdown && autoPdfText) editor.current?.insert(`\n${data.markdown}`);
     setStatus(t.resourceAdded);
@@ -236,7 +248,11 @@ export function ConceptEditor({ conceptId, uiLocale, siblings = [], initial, lab
   return (
     <div className="space-y-6">
       <div className="sticky top-14 z-10 -mx-1 flex flex-wrap items-center gap-3 bg-paper/95 px-1 py-3 backdrop-blur">
-        <div className="flex rounded-full border border-line bg-card p-1" role="tablist" aria-label={t.contentLanguage}>
+        <div
+          className="flex rounded-full border border-line bg-card p-1"
+          role="tablist"
+          aria-label={t.contentLanguage}
+        >
           {(['es', 'en'] as const).map((l) => (
             <button
               key={l}
@@ -304,13 +320,25 @@ export function ConceptEditor({ conceptId, uiLocale, siblings = [], initial, lab
           </span>
         ) : null}
 
-        <button type="button" onClick={() => setHistoryOpen((v) => !v)} className="btn btn-ghost ml-auto" aria-expanded={historyOpen}>
+        <button
+          type="button"
+          onClick={() => setHistoryOpen((v) => !v)}
+          className="btn btn-ghost ml-auto"
+          aria-expanded={historyOpen}
+        >
           <History className="size-4" aria-hidden /> {t.history}
         </button>
-        <button type="button" onClick={() => void save()} className="btn btn-primary" disabled={saving}>
+        <button
+          type="button"
+          onClick={() => void save()}
+          className="btn btn-primary"
+          disabled={saving}
+        >
           <Save className="size-4" aria-hidden /> {saving ? t.saving : t.save}
         </button>
-        {status ? <span className="basis-full text-sm font-medium sm:basis-auto">{status}</span> : null}
+        {status ? (
+          <span className="basis-full text-sm font-medium sm:basis-auto">{status}</span>
+        ) : null}
       </div>
 
       {historyOpen ? (
@@ -332,7 +360,11 @@ export function ConceptEditor({ conceptId, uiLocale, siblings = [], initial, lab
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
           <span className="text-sm font-semibold">{t.title}</span>
-          <input value={current.title} onChange={(e) => set({ title: e.target.value })} className="input mt-1.5" />
+          <input
+            value={current.title}
+            onChange={(e) => set({ title: e.target.value })}
+            className="input mt-1.5"
+          />
         </label>
         <label className="block">
           <span className="text-sm font-semibold">{t.slug}</span>
@@ -358,8 +390,14 @@ export function ConceptEditor({ conceptId, uiLocale, siblings = [], initial, lab
           />
         </label>
         {current.objective && objectiveCheck ? (
-          <p className={`mt-2 flex items-center gap-1.5 text-sm ${objectiveCheck.ok ? 'text-sprout-strong' : 'text-danger'}`}>
-            {objectiveCheck.ok ? <CheckCircle2 className="size-4" /> : <CircleAlert className="size-4" />}
+          <p
+            className={`mt-2 flex items-center gap-1.5 text-sm ${objectiveCheck.ok ? 'text-sprout-strong' : 'text-danger'}`}
+          >
+            {objectiveCheck.ok ? (
+              <CheckCircle2 className="size-4" />
+            ) : (
+              <CircleAlert className="size-4" />
+            )}
             {objectiveCheck.ok
               ? fmt(t.objectiveOk, { verb: objectiveCheck.verb ?? '' })
               : objectiveCheck.reason === 'vague-verb'
@@ -393,17 +431,25 @@ export function ConceptEditor({ conceptId, uiLocale, siblings = [], initial, lab
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <span className="font-display font-bold">{t.notion}</span>
           <span className="text-xs text-muted">
-            {t.notionHintBefore} <kbd className="rounded border border-line bg-card px-1 font-mono">/</kbd>{' '}
+            {t.notionHintBefore}{' '}
+            <kbd className="rounded border border-line bg-card px-1 font-mono">/</kbd>{' '}
             {t.notionHintAfter}
           </span>
-          <span className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-semibold ${wordBadge.tone}`}>
+          <span
+            className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-semibold ${wordBadge.tone}`}
+          >
             {wordCount} · {wordBadge.text}
           </span>
         </div>
 
         <div className="mb-3 flex flex-wrap items-center gap-1.5">
           {DIRECTIVE_SNIPPETS[tab].map((s) => (
-            <button key={s.label} type="button" className="chip hover:border-ink" onClick={() => editor.current?.insert(s.text)}>
+            <button
+              key={s.label}
+              type="button"
+              className="chip hover:border-ink"
+              onClick={() => editor.current?.insert(s.text)}
+            >
               + {s.label}
             </button>
           ))}
@@ -433,10 +479,18 @@ export function ConceptEditor({ conceptId, uiLocale, siblings = [], initial, lab
               }}
             />
           </label>
-          <button type="button" className="chip hover:border-ink" onClick={() => setPickerOpen(true)}>
+          <button
+            type="button"
+            className="chip hover:border-ink"
+            onClick={() => setPickerOpen(true)}
+          >
             <ImageIcon className="size-3.5" aria-hidden /> {t.library}
           </button>
-          <button type="button" className="chip hover:border-ink" onClick={() => setHtmlDialogOpen(true)}>
+          <button
+            type="button"
+            className="chip hover:border-ink"
+            onClick={() => setHtmlDialogOpen(true)}
+          >
             <Wand2 className="size-3.5" aria-hidden /> {t.importHtml}
           </button>
           <label className="ml-auto flex items-center gap-1.5 text-xs text-muted">
@@ -464,7 +518,10 @@ export function ConceptEditor({ conceptId, uiLocale, siblings = [], initial, lab
             {preview ? (
               <>
                 <p className="mb-3 text-xs text-muted">
-                  {fmt(t.previewStats, { words: preview.wordCount, minutes: preview.readingMinutes })}
+                  {fmt(t.previewStats, {
+                    words: preview.wordCount,
+                    minutes: preview.readingMinutes,
+                  })}
                 </p>
                 {preview.issues.length ? (
                   <ul className="mb-4 space-y-1 text-sm">
@@ -491,7 +548,12 @@ export function ConceptEditor({ conceptId, uiLocale, siblings = [], initial, lab
           <span className="font-display font-bold">{t.execution}</span>
           <span className="text-xs text-muted">{t.executionHint}</span>
         </div>
-        <PracticeEditor yaml={practiceYaml} locale={tab} labels={labels} onChange={setPracticeYaml} />
+        <PracticeEditor
+          yaml={practiceYaml}
+          locale={tab}
+          labels={labels}
+          onChange={setPracticeYaml}
+        />
       </section>
 
       {/* Diálogos accesibles (solo se montan abiertos) */}
@@ -557,7 +619,11 @@ export function ConceptEditor({ conceptId, uiLocale, siblings = [], initial, lab
             autoFocus
           />
           <div className="flex justify-end gap-2">
-            <button type="button" className="btn btn-ghost" onClick={() => setHtmlDialogOpen(false)}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => setHtmlDialogOpen(false)}
+            >
               {common.cancel}
             </button>
             <button type="submit" className="btn btn-primary">

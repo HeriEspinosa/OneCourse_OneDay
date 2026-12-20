@@ -43,8 +43,14 @@ export const es = {
     badge: 'Curso ONE',
     laws: [
       { title: 'Un concepto', text: 'Cada unidad enseña una sola idea, sin relleno.' },
-      { title: 'Una práctica', text: 'Ningún concepto termina sin que lo ejecutes tú. Leer no es aprender; hacer sí.' },
-      { title: 'Un día', text: 'Cada curso se completa en un día. Avanzas por logros diarios, no por promesas de meses.' },
+      {
+        title: 'Una práctica',
+        text: 'Ningún concepto termina sin que lo ejecutes tú. Leer no es aprender; hacer sí.',
+      },
+      {
+        title: 'Un día',
+        text: 'Cada curso se completa en un día. Avanzas por logros diarios, no por promesas de meses.',
+      },
     ],
   },
   home: {
@@ -160,7 +166,8 @@ export const es = {
     resetCode: 'Restablecer código',
     sqlSchema: 'Tablas disponibles',
     sqlOrderFree: 'El orden de las filas no importa en este ejercicio.',
-    sqlHiddenDataset: 'un dataset aleatorio (revisa casos borde: valores repetidos, filas sin coincidencias)',
+    sqlHiddenDataset:
+      'un dataset aleatorio (revisa casos borde: valores repetidos, filas sin coincidencias)',
     htmlPreview: 'Vista previa',
     htmlPreviewTitle: 'Vista previa de tu página',
     runChecks: 'Comprobar (requisitos visibles)',
@@ -211,7 +218,8 @@ export const es = {
       SECTION: '{profession}: cursos de {term}',
       INDUSTRY: '{profession} en {term}: cursos',
     },
-    intersectionLead: '{n} cursos de un día sobre {term} para el perfil de {profession}. Cada concepto termina con una práctica calificada: aprendes haciendo.',
+    intersectionLead:
+      '{n} cursos de un día sobre {term} para el perfil de {profession}. Cada concepto termina con una práctica calificada: aprendes haciendo.',
     moreFor: 'Más para {profession}',
     allAbout: 'Todo sobre {term}',
     allFor: 'Todo para {profession}',
@@ -244,9 +252,21 @@ export const es = {
     cycleTitle: 'El ciclo O·N·E',
     cycleLead: 'Cada concepto de cada curso sigue el mismo ciclo, sin excepciones.',
     cycle: [
-      { letter: 'O', title: 'Objetivo', text: 'Una frase verificable con un verbo de acción: qué podrás HACER al terminar. Nunca "entender" o "conocer".' },
-      { letter: 'N', title: 'Noción', text: 'La explicación mínima necesaria, en texto, video, PDF o animación. Ni una línea de relleno.' },
-      { letter: 'E', title: 'Ejecución', text: 'Una práctica rigurosa: quiz con variantes, código con tests ocultos o simulación con decisiones reales.' },
+      {
+        letter: 'O',
+        title: 'Objetivo',
+        text: 'Una frase verificable con un verbo de acción: qué podrás HACER al terminar. Nunca "entender" o "conocer".',
+      },
+      {
+        letter: 'N',
+        title: 'Noción',
+        text: 'La explicación mínima necesaria, en texto, video, PDF o animación. Ni una línea de relleno.',
+      },
+      {
+        letter: 'E',
+        title: 'Ejecución',
+        text: 'Una práctica rigurosa: quiz con variantes, código con tests ocultos o simulación con decisiones reales.',
+      },
     ],
     rigorTitle: 'Práctica sin trampas',
     rigor: [
@@ -256,7 +276,8 @@ export const es = {
       'Los intentos por día son limitados: aprender lleva su tiempo.',
     ],
     guaranteeTitle: 'El ONE Check',
-    guarantee: 'Ningún curso se publica si incumple el método: el sistema verifica cada objetivo, cada práctica y la duración antes de publicarlo.',
+    guarantee:
+      'Ningún curso se publica si incumple el método: el sistema verifica cada objetivo, cada práctica y la duración antes de publicarlo.',
     cta: 'Empieza tu primer día',
   },
   search: {
@@ -265,7 +286,13 @@ export const es = {
     results: 'Resultados para «{q}»',
     empty: 'No encontramos nada para «{q}». Prueba con otra palabra.',
     hint: 'Escribe al menos 2 letras',
-    types: { COURSE: 'Curso', CONCEPT: 'Concepto', TERM: 'Tema', PATH: 'Ruta', SPECIALIZATION: 'Especialización' },
+    types: {
+      COURSE: 'Curso',
+      CONCEPT: 'Concepto',
+      TERM: 'Tema',
+      PATH: 'Ruta',
+      SPECIALIZATION: 'Especialización',
+    },
     shortcut: 'Buscar (Ctrl K)',
     close: 'Cerrar',
   },
@@ -299,7 +326,8 @@ export const es = {
       lead: 'Tu progreso es tuyo: descárgalo cuando quieras o borra tu cuenta y todo lo asociado.',
       export: 'Descargar mis datos (JSON)',
       deleteTitle: 'Eliminar mi cuenta',
-      deleteLead: 'Se borrarán tu cuenta, tu progreso, tus intentos y tu racha. No se puede deshacer.',
+      deleteLead:
+        'Se borrarán tu cuenta, tu progreso, tus intentos y tu racha. No se puede deshacer.',
       confirmLabel: 'Escribe tu correo para confirmar',
       deleteButton: 'Eliminar definitivamente',
       mismatch: 'El correo no coincide con el de tu cuenta.',
@@ -336,9 +364,11 @@ export const es = {
     lead: 'Un certificado ONE no se obtiene por ver lecciones ni por pagar: se gana con evidencia. Cada requisito se comprueba en el servidor con tus intentos calificados.',
     eyebrow: 'Credenciales verificables',
     pathTitle: 'Certificado de Ruta',
-    pathLead: 'Acredita que dominas un rol concreto: todos los cursos de la ruta, con excelencia, integridad y ritmo ONE.',
+    pathLead:
+      'Acredita que dominas un rol concreto: todos los cursos de la ruta, con excelencia, integridad y ritmo ONE.',
     specTitle: 'Certificado de Especialización',
-    specLead: 'Acredita una competencia profesional completa: todas sus rutas certificadas y el conocimiento consolidado con el paso del tiempo.',
+    specLead:
+      'Acredita una competencia profesional completa: todas sus rutas certificadas y el conocimiento consolidado con el paso del tiempo.',
     requirements: {
       mastery: {
         title: 'Dominio total',
@@ -379,7 +409,8 @@ export const es = {
       'Integridad transparente: las señales de integridad no castigan, pero un certificado exige al menos una demostración limpia por concepto.',
     ],
     verifyTitle: 'Verificable por cualquiera',
-    verifyText: 'Cada certificado tiene un código único y una página pública de verificación. Un empleador puede comprobar en segundos qué acredita, cuándo se emitió y con qué evidencia.',
+    verifyText:
+      'Cada certificado tiene un código único y una página pública de verificación. Un empleador puede comprobar en segundos qué acredita, cuándo se emitió y con qué evidencia.',
     stepsTitle: 'Cómo se obtiene',
     steps: [
       'Elige una ruta y estudia un curso por día.',
@@ -388,8 +419,10 @@ export const es = {
       'Para la especialización, certifica todas sus rutas y repasa un concepto de cada una a partir del séptimo día.',
     ],
     cardTitle: 'Certificado incluido',
-    cardPath: 'Al completar esta ruta con evidencia obtienes un Certificado de Ruta ONE verificable.',
-    cardSpec: 'Al completar esta especialización con evidencia obtienes un Certificado de Especialización ONE verificable.',
+    cardPath:
+      'Al completar esta ruta con evidencia obtienes un Certificado de Ruta ONE verificable.',
+    cardSpec:
+      'Al completar esta especialización con evidencia obtienes un Certificado de Especialización ONE verificable.',
     howLink: 'Cómo funciona la certificación',
     mineTitle: 'Mis certificados',
     progressTitle: 'Camino a tus certificados',
@@ -403,7 +436,8 @@ export const es = {
     reviewOpens: 'Tu repaso cuenta a partir del {date}',
     reviewDone: 'Consolidada',
     reviewPending: 'Certifica la ruta para habilitar el repaso',
-    needName: 'Los certificados son públicos y llevan tu nombre. Escribe cómo quieres que aparezca.',
+    needName:
+      'Los certificados son públicos y llevan tu nombre. Escribe cómo quieres que aparezca.',
     nameLabel: 'Nombre en tus certificados',
     saveName: 'Guardar nombre',
     savedName: 'Nombre guardado',
@@ -431,9 +465,11 @@ export const es = {
       print: 'Imprimir o guardar PDF',
       linkedin: 'Añadir a LinkedIn',
       share: 'Enlace de verificación',
-      notFound: 'No existe ningún certificado con ese código. Revisa que esté completo (ONE-R-… o ONE-E-…).',
+      notFound:
+        'No existe ningún certificado con ese código. Revisa que esté completo (ONE-R-… o ONE-E-…).',
       verifyTitle: 'Verificar un certificado',
-      verifyLead: 'Escribe el código que aparece en el certificado para comprobar que es auténtico.',
+      verifyLead:
+        'Escribe el código que aparece en el certificado para comprobar que es auténtico.',
       verifyLabel: 'Código de verificación',
       verifyButton: 'Verificar',
     },
@@ -491,7 +527,12 @@ export const es = {
       title: 'Studio es solo para el equipo editorial',
       lead: 'Tu cuenta ({email}) tiene rol {role}. Un administrador puede darte acceso con:',
     },
-    status: { DRAFT: 'Borrador', REVIEW: 'En revisión', PUBLISHED: 'Publicado', ARCHIVED: 'Archivado' },
+    status: {
+      DRAFT: 'Borrador',
+      REVIEW: 'En revisión',
+      PUBLISHED: 'Publicado',
+      ARCHIVED: 'Archivado',
+    },
     someone: 'Alguien',
     home: {
       eyebrow: 'Studio ONE',
@@ -534,7 +575,8 @@ export const es = {
         duplicated: 'Curso duplicado en borrador ✓',
         deleted: 'Curso eliminado ✓',
         deleteTitle: 'Eliminar curso «{title}»',
-        deleteDesc: 'Se borrarán el borrador, sus conceptos, prácticas, versión publicada e índice de búsqueda. Esta acción no se puede deshacer.',
+        deleteDesc:
+          'Se borrarán el borrador, sus conceptos, prácticas, versión publicada e índice de búsqueda. Esta acción no se puede deshacer.',
         deleteConfirmLabel: 'Escribe la clave «{key}» para confirmar:',
         deleteConfirmButton: 'Eliminar definitivamente',
       },
@@ -623,7 +665,8 @@ export const es = {
       noteRequired: 'Escribe qué hay que cambiar: la nota llega al autor.',
       notInReview: 'El curso ya no está en revisión.',
       changesRequested: 'Cambios pedidos. El curso vuelve a borrador y avisamos al autor.',
-      confirmUnpublish: '¿Despublicar el curso? Dejará de estar visible en el sitio, la API y el MCP.',
+      confirmUnpublish:
+        '¿Despublicar el curso? Dejará de estar visible en el sitio, la API y el MCP.',
       live: 'En línea',
       notLive: 'Sin publicar',
       unpublishedChanges: 'Cambios sin publicar',
@@ -701,23 +744,27 @@ export const es = {
       previewStats: '{words} palabras · {minutes} min de lectura',
       previewEmpty: 'La vista previa aparece mientras escribes.',
       execution: 'E · Ejecución',
-      executionHint: 'Edita en visual o en YAML. Las respuestas se guardan aparte y nunca llegan al estudiante.',
+      executionHint:
+        'Edita en visual o en YAML. Las respuestas se guardan aparte y nunca llegan al estudiante.',
       unsaved: 'Sin guardar',
       prevConcept: 'Anterior',
       nextConcept: 'Siguiente',
       jumpConcept: 'Ir a otro concepto',
       copyFromLocale: 'Copiar desde {locale}',
       copyReplaceTitle: '¿Reemplazar la Noción en {locale}?',
-      copyReplaceDesc: 'La Noción actual en este idioma tiene contenido. Al copiar se sustituirá en el editor (deberás confirmar cambios después).',
+      copyReplaceDesc:
+        'La Noción actual en este idioma tiene contenido. Al copiar se sustituirá en el editor (deberás confirmar cambios después).',
       copyConfirm: 'Copiar contenido',
       library: 'Biblioteca',
       autoPdfText: 'Añadir texto del PDF',
       altDialogTitle: 'Texto alternativo de la imagen',
-      altDialogDesc: 'Describe la imagen brevemente para accesibilidad (WCAG AA) antes de insertarla.',
+      altDialogDesc:
+        'Describe la imagen brevemente para accesibilidad (WCAG AA) antes de insertarla.',
       altPlaceholder: 'Ej.: Diagrama del ciclo Objetivo, Noción y Ejecución',
       insertImage: 'Subir e insertar',
       htmlDialogTitle: 'Importar contenido HTML',
-      htmlDialogDesc: 'Pega el fragmento HTML y se convertirá en Markdown limpio en la posición del cursor.',
+      htmlDialogDesc:
+        'Pega el fragmento HTML y se convertirá en Markdown limpio en la posición del cursor.',
       htmlPlaceholder: '<h2>Sección</h2><p>Texto…</p>',
       insertHtml: 'Convertir e insertar',
       wordsMin: 'Mínimo 40 palabras',
@@ -750,7 +797,13 @@ export const es = {
       mode: 'Modo de edición',
       visual: 'Visual',
       yaml: 'YAML',
-      templates: { QUIZ: 'Quiz', CODE: 'Código', SQL: 'SQL', HTML: 'HTML/CSS', SIMULATION: 'Simulación' },
+      templates: {
+        QUIZ: 'Quiz',
+        CODE: 'Código',
+        SQL: 'SQL',
+        HTML: 'HTML/CSS',
+        SIMULATION: 'Simulación',
+      },
       template: 'Plantilla {name}',
       confirmTemplate: '¿Reemplazar la práctica actual por la plantilla?',
       pickTemplate: 'Elige una plantilla para empezar o escribe la práctica en YAML.',
@@ -907,7 +960,8 @@ export const es = {
       rateLimit: 'Límite por minuto',
       editOrg: 'Editar organización',
       deleteOrg: 'Eliminar organización',
-      deleteOrgDesc: 'Se eliminará la organización y todas sus API keys dejarán de funcionar inmediatamente.',
+      deleteOrgDesc:
+        'Se eliminará la organización y todas sus API keys dejarán de funcionar inmediatamente.',
       deleteOrgConfirm: 'Escribe el slug «{slug}» para confirmar:',
       snippets: 'Ejemplos de integración',
       snippetCurl: 'API REST (cURL)',
@@ -941,8 +995,10 @@ export const es = {
       add: 'Añadir',
       totalDuration: '{days} días · {minutes} min',
       deleteTitle: 'Eliminar «{title}»',
-      deletePathDesc: 'Se eliminará la ruta del catálogo. Los certificados ya emitidos ({certs}) conservan su instantánea verificable.',
-      deleteSpecDesc: 'Se eliminará la especialización del catálogo. Los certificados ya emitidos ({certs}) conservan su instantánea verificable.',
+      deletePathDesc:
+        'Se eliminará la ruta del catálogo. Los certificados ya emitidos ({certs}) conservan su instantánea verificable.',
+      deleteSpecDesc:
+        'Se eliminará la especialización del catálogo. Los certificados ya emitidos ({certs}) conservan su instantánea verificable.',
       deleted: 'Elemento eliminado ✓',
     },
     taxonomy: {
@@ -967,14 +1023,16 @@ export const es = {
       seoDescriptionPlaceholder: 'Descripción SEO (opcional)',
       save: 'Guardar nodo',
       deleteTitle: 'Eliminar nodo «{name}»',
-      deleteDesc: 'Este nodo está vinculado a {courses} curso(s). Al eliminarlo se desvinculará de esos cursos y desaparecerá del grafo.',
+      deleteDesc:
+        'Este nodo está vinculado a {courses} curso(s). Al eliminarlo se desvinculará de esos cursos y desaparecerá del grafo.',
       deleted: 'Nodo eliminado ✓',
     },
     media: {
       title: 'Biblioteca de recursos',
       lead: 'Sube, organiza y reutiliza imágenes, PDFs, animaciones Lottie/Rive y videos en cualquier concepto o portada.',
       dropTitle: 'Arrastra archivos aquí o haz clic para subir',
-      dropHint: 'Imágenes, PDF, Lottie (.json/.lottie), Rive (.riv) o Video (Stream) · máx. 4 MB por archivo',
+      dropHint:
+        'Imágenes, PDF, Lottie (.json/.lottie), Rive (.riv) o Video (Stream) · máx. 4 MB por archivo',
       uploadingProgress: 'Subiendo {done} de {total}…',
       uploadedCount: '{n} recurso(s) subido(s) ✓',
       searchPlaceholder: 'Buscar por título, alt o ID…',
@@ -986,7 +1044,8 @@ export const es = {
       fieldAlt: 'Texto alternativo (accesibilidad)',
       saveMeta: 'Guardar cambios',
       deleteTitle: 'Eliminar recurso',
-      deleteDesc: 'Se eliminará el archivo del almacenamiento y de la base de datos. Solo se permite si ningún curso lo referencia.',
+      deleteDesc:
+        'Se eliminará el archivo del almacenamiento y de la base de datos. Solo se permite si ningún curso lo referencia.',
       inUseError: 'No se puede eliminar porque está en uso en: {courses}',
       deleted: 'Recurso eliminado ✓',
     },
@@ -1000,7 +1059,8 @@ export const es = {
         documents: 'Desde Markdown / PDF',
       },
       folderTitle: 'Subir carpeta de curso',
-      folderDesc: 'Selecciona una carpeta con course.yaml y subcarpetas de concepto (01-tema/es.md, en.md, practice.yaml). También admite varios cursos a la vez.',
+      folderDesc:
+        'Selecciona una carpeta con course.yaml y subcarpetas de concepto (01-tema/es.md, en.md, practice.yaml). También admite varios cursos a la vez.',
       folderPick: 'Elegir carpeta del equipo',
       folderHint: 'Solo se leen archivos .yaml, .yml, .md y .json (hasta 500 archivos y 4 MB).',
       filesLoaded: '{n} archivos listos para previsualizar.',
@@ -1037,7 +1097,8 @@ export const es = {
       publishedOk: 'Publicado en línea tras aprobar el ONE Check ✓',
       savedNotPublished: 'Guardado como borrador, pero el ONE Check impidió publicar:',
       docsTitle: 'Crear borrador desde documentos Markdown o PDF',
-      docsDesc: 'Cada archivo .md o .pdf (hasta 8) se convierte automáticamente en un concepto del curso.',
+      docsDesc:
+        'Cada archivo .md o .pdf (hasta 8) se convierte automáticamente en un concepto del curso.',
       docCourseTitle: 'Título del curso',
       docCoursePlaceholder: 'Ej.: Gestión financiera en un día',
       docLevel: 'Nivel',
@@ -1091,7 +1152,8 @@ export const es = {
       revoke: 'Revocar',
       restore: 'Restaurar',
       revokeTitle: 'Revocar certificado {code}',
-      revokeDesc: 'El certificado seguirá existiendo en la URL pública, pero aparecerá claramente como revocado con el motivo indicado.',
+      revokeDesc:
+        'El certificado seguirá existiendo en la URL pública, pero aparecerá claramente como revocado con el motivo indicado.',
       reasonLabel: 'Motivo de revocación',
       reasonPlaceholder: 'Ej.: Error de emisión o infracción de integridad comprobada.',
       revokedOk: 'Certificado revocado ✓',
@@ -1102,7 +1164,8 @@ export const es = {
       title: 'Gestión del sitio',
       lead: 'Controla el banner global de anuncios y personaliza los documentos legales sin desplegar código.',
       bannerTitle: 'Banner de anuncios',
-      bannerDesc: 'Se muestra en la parte superior del sitio público cuando está activo y dentro de la ventana de fechas.',
+      bannerDesc:
+        'Se muestra en la parte superior del sitio público cuando está activo y dentro de la ventana de fechas.',
       enabled: 'Banner activo',
       dismissible: 'Permitir que la persona lo cierre',
       tone: 'Tono visual',
@@ -1119,7 +1182,8 @@ export const es = {
       saveBanner: 'Guardar banner',
       bannerSaved: 'Banner actualizado ✓',
       legalTitle: 'Textos legales',
-      legalDesc: 'Edita la Política de privacidad o los Términos de uso en Markdown. Si no hay personalización, se muestra el texto integrado.',
+      legalDesc:
+        'Edita la Política de privacidad o los Términos de uso en Markdown. Si no hay personalización, se muestra el texto integrado.',
       privacy: 'Política de privacidad',
       terms: 'Términos de uso',
       customized: 'Personalizado',
@@ -1127,7 +1191,8 @@ export const es = {
       loadDefault: 'Cargar texto por defecto',
       resetDefault: 'Restaurar por defecto',
       resetConfirmTitle: '¿Restaurar texto legal por defecto?',
-      resetConfirmDesc: 'Se eliminará la personalización guardada para este documento e idioma y volverá a mostrarse el texto base.',
+      resetConfirmDesc:
+        'Se eliminará la personalización guardada para este documento e idioma y volverá a mostrarse el texto base.',
       docTitle: 'Título',
       docLead: 'Subtítulo (lead)',
       docBody: 'Cuerpo (Markdown)',
@@ -1146,10 +1211,13 @@ export const es = {
       reindexHint: 'Actualiza taxonomías, rutas y especializaciones',
       reindexOk: 'Índice reindexado ✓',
       maintenance: 'Ejecutar limpieza',
-      maintenanceHint: 'Pendientes: {sessions} sesiones · {verifications} tokens · {attempts} intentos',
-      maintenanceOk: 'Limpieza completada: {sessions} sesiones, {verifications} tokens, {attempts} intentos',
+      maintenanceHint:
+        'Pendientes: {sessions} sesiones · {verifications} tokens · {attempts} intentos',
+      maintenanceOk:
+        'Limpieza completada: {sessions} sesiones, {verifications} tokens, {attempts} intentos',
       servicesTitle: 'Estado de servicios e integraciones',
-      servicesDesc: 'Solo muestra si cada integración está configurada en el entorno (nunca expone secretos).',
+      servicesDesc:
+        'Solo muestra si cada integración está configurada en el entorno (nunca expone secretos).',
       configured: 'Configurado',
       notConfigured: 'No configurado',
       envWarnings: 'Avisos de entorno',
@@ -1169,7 +1237,8 @@ export const es = {
       colPassRate: 'Aprobación',
       colAvgScore: 'Nota media',
       hardTitle: 'Conceptos con mayor dificultad (≥ 5 intentos)',
-      hardDesc: 'Ordenados de menor a mayor porcentaje de aprobación. Pulsa uno para revisar su Noción o práctica.',
+      hardDesc:
+        'Ordenados de menor a mayor porcentaje de aprobación. Pulsa uno para revisar su Noción o práctica.',
       hardEmpty: 'Todavía no hay conceptos con al menos 5 intentos evaluados.',
       courseTableTitle: 'Rendimiento por curso',
       sortEnrolled: 'Más inscritos',

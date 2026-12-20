@@ -66,7 +66,8 @@ export async function POST(request: Request) {
     }
     const lower = file.name.toLowerCase();
     const isPdf = file.type === 'application/pdf' || lower.endsWith('.pdf');
-    const isMd = lower.endsWith('.md') || lower.endsWith('.markdown') || file.type === 'text/markdown';
+    const isMd =
+      lower.endsWith('.md') || lower.endsWith('.markdown') || file.type === 'text/markdown';
     if (!isPdf && !isMd) {
       return Response.json({ error: 'unsupported-type', file: file.name }, { status: 415 });
     }
@@ -87,7 +88,14 @@ export async function POST(request: Request) {
       const keyPath = storageKey(file.name);
       const url = await putObject(keyPath, bytes, file.type || 'application/pdf');
       const asset = await db.asset.create({
-        data: { kind: 'PDF', url, storageKey: keyPath, mime: file.type || 'application/pdf', size: file.size, title: conceptTitle },
+        data: {
+          kind: 'PDF',
+          url,
+          storageKey: keyPath,
+          mime: file.type || 'application/pdf',
+          size: file.size,
+          title: conceptTitle,
+        },
       });
       const { pdfToMarkdownDraft } = await import('@one/content/pdf');
       const extracted = await pdfToMarkdownDraft(bytes);

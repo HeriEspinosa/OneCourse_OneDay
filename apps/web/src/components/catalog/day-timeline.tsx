@@ -6,7 +6,15 @@ import { fmt, formatMinutes, getMessages } from '@/i18n';
 import { routes } from '@/lib/routes';
 
 /** "Un día, un curso": la ruta como una línea de tiempo de días. */
-export function DayTimeline({ courses, locale, startDay = 1 }: { courses: CourseCard[]; locale: Locale; startDay?: number }) {
+export function DayTimeline({
+  courses,
+  locale,
+  startDay = 1,
+}: {
+  courses: CourseCard[];
+  locale: Locale;
+  startDay?: number;
+}) {
   const t = getMessages(locale);
   return (
     <ol className="relative space-y-4 before:absolute before:bottom-6 before:left-[1.4rem] before:top-6 before:w-px before:bg-line-strong">
@@ -20,7 +28,8 @@ export function DayTimeline({ courses, locale, startDay = 1 }: { courses: Course
             <h3 className="mt-1 text-xl font-bold">{course.title}</h3>
             <p className="mt-1 text-sm text-muted">{course.summary}</p>
             <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-ink-soft">
-              <Clock className="size-4" aria-hidden /> {formatMinutes(course.minutes, locale)} · {course.conceptCount} {t.course.concepts}
+              <Clock className="size-4" aria-hidden /> {formatMinutes(course.minutes, locale)} ·{' '}
+              {course.conceptCount} {t.course.concepts}
             </p>
           </Link>
         </li>

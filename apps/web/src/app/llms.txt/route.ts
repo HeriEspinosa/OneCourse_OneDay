@@ -29,11 +29,19 @@ export async function GET() {
     '',
     ...data.courses
       .sort((a, b) => a.locale.localeCompare(b.locale))
-      .map((c) => `- [${c.data.title}](${absolute(routes.course(c.locale, c.slug))}) (${c.locale}, ${c.data.minutes} min): ${c.data.summary}`),
+      .map(
+        (c) =>
+          `- [${c.data.title}](${absolute(routes.course(c.locale, c.slug))}) (${c.locale}, ${c.data.minutes} min): ${c.data.summary}`,
+      ),
     '',
     '## Rutas / Paths',
     '',
-    ...data.paths.flatMap((p) => p.translations.map((t) => `- [${t.title}](${absolute(routes.path(t.locale, t.slug))}) (${t.locale}): ${t.summary}`)),
+    ...data.paths.flatMap((p) =>
+      p.translations.map(
+        (t) =>
+          `- [${t.title}](${absolute(routes.path(t.locale, t.slug))}) (${t.locale}): ${t.summary}`,
+      ),
+    ),
     '',
     '## API y MCP / API & MCP',
     '',
@@ -43,5 +51,10 @@ export async function GET() {
     '',
   ];
 
-  return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
+  return new Response(lines.join('\n'), {
+    headers: {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'public, max-age=3600',
+    },
+  });
 }

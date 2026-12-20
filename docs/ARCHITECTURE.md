@@ -49,17 +49,17 @@ flowchart TB
 
 ## 2. Estructura del repositorio
 
-| Carpeta | Capa | Responsabilidad |
-|---|---|---|
-| `apps/web` | Presentación | Sitio público, Studio de autoría, API REST, servidor MCP, embeds, Proxy |
-| `packages/core` | Dominio | Leyes ONE, ONE Check, objetivos verificables, certificación, grafo de recomendaciones, puertos (`ports.ts`) |
-| `packages/practice` | Dominio | Motor anti-trampa: variantes por intento, calificación de quiz, código, SQL, HTML/CSS y simulaciones, señales de integridad |
-| `packages/content` | Dominio | Compilación de Markdown con directivas (video, PDF, Lottie, Rive, notas) a HTML saneado; importadores de HTML y PDF |
-| `packages/contracts` | Dominio | Esquemas Zod compartidos por la API REST (OpenAPI) y el MCP |
-| `packages/db` | Infraestructura | Prisma, modelo de borrador y modelo publicado, servicios de aplicación (aprendizaje, publicación, certificados, editorial, cuenta) |
-| `packages/ui` | Presentación | Tokens de diseño y logotipo |
-| `tools/cli` | Infraestructura | Contenido como código: importar, publicar, conceder roles, claves de API, revocar certificados |
-| `content/` | Datos | Catálogo versionado: taxonomía, cursos, rutas y especializaciones en YAML y Markdown |
+| Carpeta              | Capa            | Responsabilidad                                                                                                                    |
+| -------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`           | Presentación    | Sitio público, Studio de autoría, API REST, servidor MCP, embeds, Proxy                                                            |
+| `packages/core`      | Dominio         | Leyes ONE, ONE Check, objetivos verificables, certificación, grafo de recomendaciones, puertos (`ports.ts`)                        |
+| `packages/practice`  | Dominio         | Motor anti-trampa: variantes por intento, calificación de quiz, código, SQL, HTML/CSS y simulaciones, señales de integridad        |
+| `packages/content`   | Dominio         | Compilación de Markdown con directivas (video, PDF, Lottie, Rive, notas) a HTML saneado; importadores de HTML y PDF                |
+| `packages/contracts` | Dominio         | Esquemas Zod compartidos por la API REST (OpenAPI) y el MCP                                                                        |
+| `packages/db`        | Infraestructura | Prisma, modelo de borrador y modelo publicado, servicios de aplicación (aprendizaje, publicación, certificados, editorial, cuenta) |
+| `packages/ui`        | Presentación    | Tokens de diseño y logotipo                                                                                                        |
+| `tools/cli`          | Infraestructura | Contenido como código: importar, publicar, conceder roles, claves de API, revocar certificados                                     |
+| `content/`           | Datos           | Catálogo versionado: taxonomía, cursos, rutas y especializaciones en YAML y Markdown                                               |
 
 ## 3. Las capas, una por una
 
@@ -193,13 +193,13 @@ sequenceDiagram
 
 ## 5. Canales de distribución
 
-| Canal | Ruta | Para quién |
-|---|---|---|
-| Sitio web | `/es/…`, `/en/…` | Estudiantes |
-| API REST v1 | `/api/v1` (OpenAPI en `/api/v1/openapi.json`) | Empresas e integraciones |
-| MCP | `/mcp` (Streamable HTTP) | Asistentes de IA |
-| Embeds y oEmbed | `/<idioma>/embed/courses/<curso>` · `/api/oembed` | Intranets y blogs |
-| `llms.txt`, sitemap, IndexNow | `/llms.txt`, `/sitemap.xml` | Buscadores y modelos de lenguaje |
+| Canal                         | Ruta                                              | Para quién                       |
+| ----------------------------- | ------------------------------------------------- | -------------------------------- |
+| Sitio web                     | `/es/…`, `/en/…`                                  | Estudiantes                      |
+| API REST v1                   | `/api/v1` (OpenAPI en `/api/v1/openapi.json`)     | Empresas e integraciones         |
+| MCP                           | `/mcp` (Streamable HTTP)                          | Asistentes de IA                 |
+| Embeds y oEmbed               | `/<idioma>/embed/courses/<curso>` · `/api/oembed` | Intranets y blogs                |
+| `llms.txt`, sitemap, IndexNow | `/llms.txt`, `/sitemap.xml`                       | Buscadores y modelos de lenguaje |
 
 ## 6. Seguridad por diseño
 

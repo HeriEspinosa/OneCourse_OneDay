@@ -43,8 +43,13 @@ export function createVercelSandboxRunner(): CodeRunner {
         } catch {
           const stderr = await result.stderr();
           return {
-            cases: request.cases.map(() => ({ ok: false as const, error: 'Ejecución interrumpida', ms: 0 })),
-            compileError: stderr.trim().split('\n').slice(-3).join('\n') || 'Ejecución interrumpida',
+            cases: request.cases.map(() => ({
+              ok: false as const,
+              error: 'Ejecución interrumpida',
+              ms: 0,
+            })),
+            compileError:
+              stderr.trim().split('\n').slice(-3).join('\n') || 'Ejecución interrumpida',
           };
         }
       } finally {

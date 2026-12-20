@@ -4,7 +4,13 @@ import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { Bookmark, CheckCircle2, Flame, Heart, StickyNote, Users } from 'lucide-react';
 import { LOCALES, type Locale } from '@one/core';
-import { getDb, getLearnerPreferences, listUserDonations, listUserNotes, listUserOrganizations } from '@one/db';
+import {
+  getDb,
+  getLearnerPreferences,
+  listUserDonations,
+  listUserNotes,
+  listUserOrganizations,
+} from '@one/db';
 import { PageHero } from '@/components/catalog/bits';
 import { CertificatesPanel } from '@/components/certification/certificates-panel';
 import { AccountData } from '@/components/site/account-data';
@@ -19,7 +25,13 @@ import { getSessionUser } from '@/lib/session';
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const t = getMessages(locale);
-  return pageMetadata({ locale, title: t.learning.title, description: t.learning.streakHint, paths: Object.fromEntries(LOCALES.map((l) => [l, routes.learning(l)])), noindex: true });
+  return pageMetadata({
+    locale,
+    title: t.learning.title,
+    description: t.learning.streakHint,
+    paths: Object.fromEntries(LOCALES.map((l) => [l, routes.learning(l)])),
+    noindex: true,
+  });
 }
 
 async function Dashboard({ locale }: { locale: Locale }) {
@@ -49,7 +61,9 @@ async function Dashboard({ locale }: { locale: Locale }) {
         <div className="flex-1">
           <p className="font-display text-5xl font-extrabold">{streak.current}</p>
           <p className="font-semibold">{t.learning.streak}</p>
-          <p className="mt-1 text-sm text-muted">{streak.today ? t.learning.today : t.learning.notToday}</p>
+          <p className="mt-1 text-sm text-muted">
+            {streak.today ? t.learning.today : t.learning.notToday}
+          </p>
         </div>
         <div className="text-right">
           <p className="font-display text-3xl font-extrabold">{streak.totalDays}</p>
@@ -79,15 +93,27 @@ async function Dashboard({ locale }: { locale: Locale }) {
             <ul className="grid gap-3 md:grid-cols-2">
               {group.list.map(({ course, passed, total, completedAt }) => (
                 <li key={course.id}>
-                  <Link href={routes.course(locale, course.slug)} className="card card-hover block p-5">
+                  <Link
+                    href={routes.course(locale, course.slug)}
+                    className="card card-hover block p-5"
+                  >
                     <p className="flex items-center gap-2 font-bold">
-                      {completedAt ? <CheckCircle2 className="size-5 text-sprout" aria-hidden /> : null}
+                      {completedAt ? (
+                        <CheckCircle2 className="size-5 text-sprout" aria-hidden />
+                      ) : null}
                       {course.title}
                     </p>
-                    <p className="mt-1 text-sm text-muted">{t.course.progress.replace('{done}', String(passed)).replace('{total}', String(total))}</p>
+                    <p className="mt-1 text-sm text-muted">
+                      {t.course.progress
+                        .replace('{done}', String(passed))
+                        .replace('{total}', String(total))}
+                    </p>
                     <div className="mt-3 flex gap-1" aria-hidden>
                       {Array.from({ length: total }, (_, i) => (
-                        <span key={i} className={`h-1.5 flex-1 rounded-full ${i < passed ? 'bg-sprout' : 'bg-line'}`} />
+                        <span
+                          key={i}
+                          className={`h-1.5 flex-1 rounded-full ${i < passed ? 'bg-sprout' : 'bg-line'}`}
+                        />
                       ))}
                     </div>
                   </Link>
@@ -104,7 +130,9 @@ async function Dashboard({ locale }: { locale: Locale }) {
             <Users className="size-5" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="font-bold">{isEn ? 'Teams & organizations' : 'Equipos y organizaciones'}</p>
+            <p className="font-bold">
+              {isEn ? 'Teams & organizations' : 'Equipos y organizaciones'}
+            </p>
             <p className="text-sm text-muted">
               {orgs.length
                 ? isEn
@@ -122,7 +150,9 @@ async function Dashboard({ locale }: { locale: Locale }) {
             <Heart className="size-5" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="font-bold">{isEn ? 'Support OneCourse OneDay' : 'Apoyar OneCourse OneDay'}</p>
+            <p className="font-bold">
+              {isEn ? 'Support OneCourse OneDay' : 'Apoyar OneCourse OneDay'}
+            </p>
             <p className="text-sm text-muted">
               {donationInfo.donations.length
                 ? isEn
@@ -138,17 +168,30 @@ async function Dashboard({ locale }: { locale: Locale }) {
 
       {notes.length ? (
         <section>
-          <h2 className="mb-4 text-2xl font-bold">{isEn ? 'Bookmarks & personal notes' : 'Marcadores y notas personales'}</h2>
+          <h2 className="mb-4 text-2xl font-bold">
+            {isEn ? 'Bookmarks & personal notes' : 'Marcadores y notas personales'}
+          </h2>
           <ul className="grid gap-3 md:grid-cols-2">
             {notes.map((n) => (
               <li key={n.conceptId}>
-                <Link href={routes.concept(locale, n.courseSlug, n.conceptSlug)} className="card card-hover block p-5">
+                <Link
+                  href={routes.concept(locale, n.courseSlug, n.conceptSlug)}
+                  className="card card-hover block p-5"
+                >
                   <div className="flex items-center gap-2 text-xs text-muted">
-                    {n.bookmarked ? <Bookmark className="size-3.5 text-sun-strong" aria-hidden /> : <StickyNote className="size-3.5 text-sky-strong" aria-hidden />}
+                    {n.bookmarked ? (
+                      <Bookmark className="size-3.5 text-sun-strong" aria-hidden />
+                    ) : (
+                      <StickyNote className="size-3.5 text-sky-strong" aria-hidden />
+                    )}
                     <span>{n.courseTitle}</span>
                   </div>
                   <p className="mt-1 font-bold">{n.conceptTitle}</p>
-                  {n.content ? <p className="mt-2 line-clamp-3 whitespace-pre-wrap text-sm text-muted">{n.content}</p> : null}
+                  {n.content ? (
+                    <p className="mt-2 line-clamp-3 whitespace-pre-wrap text-sm text-muted">
+                      {n.content}
+                    </p>
+                  ) : null}
                 </Link>
               </li>
             ))}

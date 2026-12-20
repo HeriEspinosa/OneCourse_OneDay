@@ -2,7 +2,13 @@
 
 import { useActionState, useEffect, useState } from 'react';
 import { Copy, Image as ImageIcon, Save, Search, X } from 'lucide-react';
-import { LOCALES, TAXONOMY_KINDS, type CourseLevel, type Locale, type TaxonomyKind } from '@one/core';
+import {
+  LOCALES,
+  TAXONOMY_KINDS,
+  type CourseLevel,
+  type Locale,
+  type TaxonomyKind,
+} from '@one/core';
 import { updateCourse } from '@/app/actions/studio';
 import { fmt, type Messages } from '@/i18n';
 import { MediaPicker } from './media-picker';
@@ -82,7 +88,9 @@ export function CourseSettingsForm({
   const [termQuery, setTermQuery] = useState('');
   const [courseQuery, setCourseQuery] = useState('');
   const [checkedTerms, setCheckedTerms] = useState<Set<string>>(() => new Set(selectedTermIds));
-  const [checkedRels, setCheckedRels] = useState<Record<'NEXT' | 'PREREQUISITE' | 'RELATED', Set<string>>>(() => ({
+  const [checkedRels, setCheckedRels] = useState<
+    Record<'NEXT' | 'PREREQUISITE' | 'RELATED', Set<string>>
+  >(() => ({
     NEXT: new Set(selectedRelations.NEXT),
     PREREQUISITE: new Set(selectedRelations.PREREQUISITE),
     RELATED: new Set(selectedRelations.RELATED),
@@ -232,7 +240,11 @@ export function CourseSettingsForm({
           const titleLen = (item.seoTitle || item.title).trim().length;
           const descLen = (item.seoDescription || item.summary).trim().length;
           return (
-            <fieldset key={l} hidden={activeLocale !== l} className="space-y-3 rounded-xl border border-line p-4">
+            <fieldset
+              key={l}
+              hidden={activeLocale !== l}
+              className="space-y-3 rounded-xl border border-line p-4"
+            >
               <legend className="px-1 text-xs font-bold uppercase text-muted">{l}</legend>
               <Field label={st.title}>
                 <input
@@ -301,9 +313,12 @@ export function CourseSettingsForm({
 
         {/* Vista previa tipo buscador (SERP) del idioma activo */}
         <div className="mt-4 rounded-xl border border-line bg-paper p-3.5">
-          <p className="text-[0.7rem] font-bold uppercase tracking-wider text-muted">{st.seoPreview}</p>
+          <p className="text-[0.7rem] font-bold uppercase tracking-wider text-muted">
+            {st.seoPreview}
+          </p>
           <p className="mt-1 truncate font-mono text-xs text-sprout-strong">
-            {siteUrl}/{activeLocale}/{activeLocale === 'es' ? 'cursos' : 'courses'}/{current.slug || '…'}
+            {siteUrl}/{activeLocale}/{activeLocale === 'es' ? 'cursos' : 'courses'}/
+            {current.slug || '…'}
           </p>
           <p className="mt-0.5 truncate text-base font-semibold text-sky-strong">
             {effectiveSeoTitle || '—'}
@@ -322,7 +337,10 @@ export function CourseSettingsForm({
         }
       >
         <div className="relative mb-4">
-          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted" aria-hidden />
+          <Search
+            className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted"
+            aria-hidden
+          />
           <input
             type="search"
             value={termQuery}
@@ -368,7 +386,10 @@ export function CourseSettingsForm({
         {otherCourses.length ? (
           <div className="mt-5 border-t border-line pt-4">
             <div className="relative mb-4">
-              <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted" aria-hidden />
+              <Search
+                className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted"
+                aria-hidden
+              />
               <input
                 type="search"
                 value={courseQuery}

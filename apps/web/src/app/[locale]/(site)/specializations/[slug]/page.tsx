@@ -17,11 +17,16 @@ import { breadcrumbLd, pageMetadata } from '@/lib/seo';
 export const instant = false;
 
 export async function generateStaticParams({ params }: { params: { locale: string } }) {
-  const rows = await getDb().specializationTranslation.findMany({ where: { locale: params.locale === 'en' ? 'en' : 'es' }, select: { slug: true } });
+  const rows = await getDb().specializationTranslation.findMany({
+    where: { locale: params.locale === 'en' ? 'en' : 'es' },
+    select: { slug: true },
+  });
   return rows.length ? rows.map((r) => ({ slug: r.slug })) : [{ slug: '__none__' }];
 }
 
-export async function generateMetadata({ params }: PageProps<'/[locale]/specializations/[slug]'>): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: PageProps<'/[locale]/specializations/[slug]'>): Promise<Metadata> {
   const locale = await getLocale();
   const spec = await getSpecialization(locale, (await params).slug);
   if (!spec) return {};
@@ -29,11 +34,17 @@ export async function generateMetadata({ params }: PageProps<'/[locale]/speciali
     locale,
     title: spec.seoTitle ?? spec.title,
     description: spec.seoDescription ?? spec.summary,
-    paths: Object.fromEntries(LOCALES.flatMap((l) => (spec.alternates[l] ? [[l, routes.specialization(l, spec.alternates[l]!)]] : []))),
+    paths: Object.fromEntries(
+      LOCALES.flatMap((l) =>
+        spec.alternates[l] ? [[l, routes.specialization(l, spec.alternates[l]!)]] : [],
+      ),
+    ),
   });
 }
 
-export default async function SpecializationPage({ params }: PageProps<'/[locale]/specializations/[slug]'>) {
+export default async function SpecializationPage({
+  params,
+}: PageProps<'/[locale]/specializations/[slug]'>) {
   const locale = await getLocale();
   const t = getMessages(locale);
   const spec = await getSpecialization(locale, (await params).slug);
@@ -48,7 +59,11 @@ export default async function SpecializationPage({ params }: PageProps<'/[locale
   return (
     <>
       <JsonLd data={breadcrumbLd(crumbs)} />
-      <PageHero eyebrow={`${fmt(t.paths.days, { n: spec.courseCount })} · ${formatMinutes(spec.minutes, locale)}`} title={spec.title} lead={spec.summary}>
+      <PageHero
+        eyebrow={`${fmt(t.paths.days, { n: spec.courseCount })} · ${formatMinutes(spec.minutes, locale)}`}
+        title={spec.title}
+        lead={spec.summary}
+      >
         <div className="mt-6">
           <Breadcrumbs items={crumbs} />
         </div>
@@ -74,7 +89,10 @@ export default async function SpecializationPage({ params }: PageProps<'/[locale
             day += path.courses.length;
             return (
               <div key={path.id}>
-                <Link href={routes.path(locale, path.slug)} className="font-display text-xl font-bold hover:underline">
+                <Link
+                  href={routes.path(locale, path.slug)}
+                  className="font-display text-xl font-bold hover:underline"
+                >
                   {path.title} →
                 </Link>
                 <p className="mb-5 mt-1 text-muted">{path.summary}</p>

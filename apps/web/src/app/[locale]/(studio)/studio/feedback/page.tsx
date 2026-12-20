@@ -37,7 +37,9 @@ export default async function StudioFeedbackPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-3xl font-extrabold">{isEn ? 'Concept feedback' : 'Feedback de conceptos'}</h1>
+        <h1 className="text-3xl font-extrabold">
+          {isEn ? 'Concept feedback' : 'Feedback de conceptos'}
+        </h1>
         <p className="mt-1 text-sm text-muted">
           {isEn
             ? 'Student error reports and clarity ratings linked directly to the concept editor.'
@@ -47,15 +49,23 @@ export default async function StudioFeedbackPage() {
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="card p-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-muted">{isEn ? 'Open' : 'Abiertos'}</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-muted">
+            {isEn ? 'Open' : 'Abiertos'}
+          </p>
           <p className="mt-1 font-display text-3xl font-extrabold text-sun-strong">{counts.OPEN}</p>
         </div>
         <div className="card p-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-muted">{isEn ? 'Resolved' : 'Resueltos'}</p>
-          <p className="mt-1 font-display text-3xl font-extrabold text-sprout-strong">{counts.RESOLVED}</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-muted">
+            {isEn ? 'Resolved' : 'Resueltos'}
+          </p>
+          <p className="mt-1 font-display text-3xl font-extrabold text-sprout-strong">
+            {counts.RESOLVED}
+          </p>
         </div>
         <div className="card p-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-muted">{isEn ? 'Dismissed' : 'Descartados'}</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-muted">
+            {isEn ? 'Dismissed' : 'Descartados'}
+          </p>
           <p className="mt-1 font-display text-3xl font-extrabold">{counts.DISMISSED}</p>
         </div>
       </div>

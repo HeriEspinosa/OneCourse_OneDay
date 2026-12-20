@@ -2,7 +2,8 @@ import { evaluate } from './expr';
 
 /** Sustituye `{var}` y `{=expresión}` en un texto con los valores del intento. */
 export function renderTemplate(text: string, vars: Record<string, number>, locale = 'es'): string {
-  const format = (n: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }).format(n);
+  const format = (n: number) =>
+    new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }).format(n);
   return text.replace(/\{(=?)([^{}]+)\}/g, (match, computed: string, body: string) => {
     const key = body.trim();
     if (computed) return format(evaluate(key, vars));
@@ -11,7 +12,10 @@ export function renderTemplate(text: string, vars: Record<string, number>, local
 }
 
 /** Normaliza una respuesta escrita: espacios, mayúsculas y acentos. */
-export function normalizeAnswer(value: string, options: { caseSensitive?: boolean; accentSensitive?: boolean } = {}) {
+export function normalizeAnswer(
+  value: string,
+  options: { caseSensitive?: boolean; accentSensitive?: boolean } = {},
+) {
   let out = value.trim().replace(/\s+/g, ' ');
   if (!options.accentSensitive) out = out.normalize('NFD').replace(/[̀-ͯ]/g, '');
   if (!options.caseSensitive) out = out.toLowerCase();
@@ -49,6 +53,10 @@ export function deepEqualTolerant(a: unknown, b: unknown, epsilon = 1e-9): boole
   const kb = Object.keys(b as object).sort();
   if (ka.length !== kb.length || ka.some((k, i) => k !== kb[i])) return false;
   return ka.every((k) =>
-    deepEqualTolerant((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], epsilon),
+    deepEqualTolerant(
+      (a as Record<string, unknown>)[k],
+      (b as Record<string, unknown>)[k],
+      epsilon,
+    ),
   );
 }

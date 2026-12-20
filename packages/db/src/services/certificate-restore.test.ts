@@ -17,7 +17,12 @@ describe.skipIf(!hasDb)('certificados: restaurar tras revocación (integración)
 
   it('revoke marca revokedAt y restore devuelve el certificado a vigente', async () => {
     await db.user.create({
-      data: { id: userId, name: 'Test Restore', email: `${userId}@onecourse.test`, role: 'LEARNER' },
+      data: {
+        id: userId,
+        name: 'Test Restore',
+        email: `${userId}@onecourse.test`,
+        role: 'LEARNER',
+      },
     });
     await db.certificate.create({
       data: {
@@ -34,7 +39,13 @@ describe.skipIf(!hasDb)('certificados: restaurar tras revocación (integración)
           titles: { es: 'Ruta prueba', en: 'Test path' },
           summaries: { es: '', en: '' },
           courses: [],
-          evidence: { concepts: 3, averageScore: 0.92, activeDays: 1, firstPassAt: null, lastPassAt: null },
+          evidence: {
+            concepts: 3,
+            averageScore: 0.92,
+            activeDays: 1,
+            firstPassAt: null,
+            lastPassAt: null,
+          },
         },
       },
     });

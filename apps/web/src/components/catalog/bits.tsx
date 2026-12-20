@@ -17,7 +17,10 @@ export function Breadcrumbs({ items }: { items: Array<{ name: string; href?: str
                 {item.name}
               </Link>
             ) : (
-              <span aria-current={i === items.length - 1 ? 'page' : undefined} className="text-ink-soft">
+              <span
+                aria-current={i === items.length - 1 ? 'page' : undefined}
+                className="text-ink-soft"
+              >
                 {item.name}
               </span>
             )}
@@ -37,7 +40,15 @@ const KIND_STYLE: Record<TaxonomyKind, string> = {
 };
 
 /** Chips del grafo: cada término lleva a su página (todo te lleva a otra cosa). */
-export function TermChips({ terms, locale, showKind = false }: { terms: Array<TermRef & { courseCount?: number }>; locale: Locale; showKind?: boolean }) {
+export function TermChips({
+  terms,
+  locale,
+  showKind = false,
+}: {
+  terms: Array<TermRef & { courseCount?: number }>;
+  locale: Locale;
+  showKind?: boolean;
+}) {
   const t = getMessages(locale);
   return (
     <ul className="flex flex-wrap gap-2">
@@ -49,7 +60,9 @@ export function TermChips({ terms, locale, showKind = false }: { terms: Array<Te
           >
             {showKind ? <span className="text-muted">{t.terms[term.kind]}:</span> : null}
             {term.name}
-            {term.courseCount !== undefined ? <span className="text-muted">· {term.courseCount}</span> : null}
+            {term.courseCount !== undefined ? (
+              <span className="text-muted">· {term.courseCount}</span>
+            ) : null}
           </Link>
         </li>
       ))}
@@ -63,7 +76,9 @@ export function PathCard({ path, locale }: { path: Path; locale: Locale }) {
     <article className="card card-hover group relative flex flex-col p-5">
       <div className="flex items-center gap-2 text-sky-strong">
         <Route className="size-5" aria-hidden />
-        <span className="font-display text-sm font-bold">{fmt(t.paths.days, { n: path.courseCount })}</span>
+        <span className="font-display text-sm font-bold">
+          {fmt(t.paths.days, { n: path.courseCount })}
+        </span>
         <span className="text-sm text-muted">· {formatMinutes(path.minutes, locale)}</span>
       </div>
       <h3 className="mt-3 text-xl font-bold">
@@ -74,14 +89,26 @@ export function PathCard({ path, locale }: { path: Path; locale: Locale }) {
       <p className="mt-2 text-[0.95rem] text-muted">{path.summary}</p>
       <div className="mt-auto flex gap-1 pt-5" aria-hidden>
         {Array.from({ length: path.courseCount }, (_, i) => (
-          <span key={i} className="h-1.5 flex-1 rounded-full bg-sky/30 group-hover:bg-sky" style={{ transitionDelay: `${i * 60}ms` }} />
+          <span
+            key={i}
+            className="h-1.5 flex-1 rounded-full bg-sky/30 group-hover:bg-sky"
+            style={{ transitionDelay: `${i * 60}ms` }}
+          />
         ))}
       </div>
     </article>
   );
 }
 
-export function SectionTitle({ title, lead, action }: { title: string; lead?: string; action?: { href: string; label: string } }) {
+export function SectionTitle({
+  title,
+  lead,
+  action,
+}: {
+  title: string;
+  lead?: string;
+  action?: { href: string; label: string };
+}) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
@@ -97,7 +124,17 @@ export function SectionTitle({ title, lead, action }: { title: string; lead?: st
   );
 }
 
-export function PageHero({ eyebrow, title, lead, children }: { eyebrow?: string; title: string; lead?: string; children?: React.ReactNode }) {
+export function PageHero({
+  eyebrow,
+  title,
+  lead,
+  children,
+}: {
+  eyebrow?: string;
+  title: string;
+  lead?: string;
+  children?: React.ReactNode;
+}) {
   return (
     <section className="sunrise border-b border-line">
       <div className="container-one py-12 sm:py-16">

@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { getDb } from '../client';
-import { listUserDonations, markDonationRefunded, markMonthlyDonationCanceled, recordDonation } from './billing';
+import {
+  listUserDonations,
+  markDonationRefunded,
+  markMonthlyDonationCanceled,
+  recordDonation,
+} from './billing';
 import { listConceptFeedback, resolveConceptFeedback, submitConceptFeedback } from './feedback';
 import { getConceptNote, upsertConceptNote } from './notes';
 import { getPublicPortfolio, recordReminderSent, updateLearnerPreferences } from './reminders';
@@ -53,8 +58,16 @@ describe('product growth suite (@one/db)', () => {
     expect(JSON.stringify(portfolio)).not.toContain(user.email);
 
     // Registro idempotente de recordatorios 7d
-    await recordReminderSent(db, { userId: user.id, kind: 'CONSOLIDATION_7D', refKey: 'spec:s1:path:p1' });
-    await recordReminderSent(db, { userId: user.id, kind: 'CONSOLIDATION_7D', refKey: 'spec:s1:path:p1' });
+    await recordReminderSent(db, {
+      userId: user.id,
+      kind: 'CONSOLIDATION_7D',
+      refKey: 'spec:s1:path:p1',
+    });
+    await recordReminderSent(db, {
+      userId: user.id,
+      kind: 'CONSOLIDATION_7D',
+      refKey: 'spec:s1:path:p1',
+    });
     const count = await db.reminderLog.count({ where: { userId: user.id } });
     expect(count).toBe(1);
   });
@@ -120,7 +133,11 @@ describe('product growth suite (@one/db)', () => {
     });
     createdOrgs.push(org.id);
 
-    const added = await addOrganizationMemberByEmail(db, { organizationId: org.id, email: member.email, role: 'MEMBER' });
+    const added = await addOrganizationMemberByEmail(db, {
+      organizationId: org.id,
+      email: member.email,
+      role: 'MEMBER',
+    });
     expect(added.ok).toBe(true);
 
     const path = await db.path.findFirst({ select: { id: true } });

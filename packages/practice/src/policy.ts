@@ -20,12 +20,22 @@ export type StartDecision =
   | { ok: true; remainingToday: number }
   | { ok: false; reason: 'daily-limit' | 'cooldown'; retryAt: Date };
 
-export function canStartAttempt(settings: PracticeSettings, history: AttemptRecord[], now = new Date()): StartDecision {
+export function canStartAttempt(
+  settings: PracticeSettings,
+  history: AttemptRecord[],
+  now = new Date(),
+): StartDecision {
   const windowStart = now.getTime() - DAY_MS;
-  const today = history.filter((a) => a.startedAt.getTime() > windowStart).sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
+  const today = history
+    .filter((a) => a.startedAt.getTime() > windowStart)
+    .sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
 
   if (today.length >= settings.maxAttemptsPerDay) {
-    return { ok: false, reason: 'daily-limit', retryAt: new Date(today[0]!.startedAt.getTime() + DAY_MS) };
+    return {
+      ok: false,
+      reason: 'daily-limit',
+      retryAt: new Date(today[0]!.startedAt.getTime() + DAY_MS),
+    };
   }
 
   const lastFailed = history
@@ -39,21 +49,35 @@ export function canStartAttempt(settings: PracticeSettings, history: AttemptReco
   return { ok: true, remainingToday: settings.maxAttemptsPerDay - today.length - 1 };
 }
 
-export type SubmitDecision = { ok: true } | { ok: false; reason: 'already-submitted' | 'expired' | 'too-fast'; retryAt?: Date };
+export type SubmitDecision =
+  | { ok: true }
+  | { ok: false; reason: 'already-submitted' | 'expired' | 'too-fast'; retryAt?: Date };
 
-export function canSubmitAttempt(settings: PracticeSettings, attempt: AttemptRecord, now = new Date()): SubmitDecision {
+export function canSubmitAttempt(
+  settings: PracticeSettings,
+  attempt: AttemptRecord,
+  now = new Date(),
+): SubmitDecision {
   if (attempt.submittedAt) return { ok: false, reason: 'already-submitted' };
   const elapsed = now.getTime() - attempt.startedAt.getTime();
   if (elapsed > ATTEMPT_TTL_MS) return { ok: false, reason: 'expired' };
   const minMs = settings.minTimeSec * 1000;
   if (minMs > 0 && elapsed < minMs) {
-    return { ok: false, reason: 'too-fast', retryAt: new Date(attempt.startedAt.getTime() + minMs) };
+    return {
+      ok: false,
+      reason: 'too-fast',
+      retryAt: new Date(attempt.startedAt.getTime() + minMs),
+    };
   }
   return { ok: true };
 }
 
 /** El resultado (y la respuesta correcta) solo se revela según la política. */
-export function shouldReveal(settings: PracticeSettings, passed: boolean, attemptsLeftToday: number): boolean {
+export function shouldReveal(
+  settings: PracticeSettings,
+  passed: boolean,
+  attemptsLeftToday: number,
+): boolean {
   if (settings.revealAnswers === 'always') return true;
   if (settings.revealAnswers === 'never') return false;
   return passed || attemptsLeftToday <= 0;
@@ -88,7 +112,8 @@ export function assessIntegrity(params: {
 }): IntegrityFlag[] {
   const { type, signals, elapsedMs } = params;
   const flags: IntegrityFlag[] = [];
-  const expectedMinMs = type === 'QUIZ' ? (params.itemCount ?? 1) * 6_000 : type === 'CODE' ? 30_000 : 10_000;
+  const expectedMinMs =
+    type === 'QUIZ' ? (params.itemCount ?? 1) * 6_000 : type === 'CODE' ? 30_000 : 10_000;
   if (elapsedMs < expectedMinMs) flags.push('fast-submit');
   if ((signals.blurCount ?? 0) >= 5) flags.push('frequent-blur');
   if (type === 'CODE' && (params.codeLength ?? 0) > 40) {

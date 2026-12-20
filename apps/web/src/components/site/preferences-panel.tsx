@@ -63,7 +63,9 @@ export function PreferencesPanel({
 
   return (
     <section className="card p-6">
-      <h2 className="text-xl font-bold">{isEn ? 'Reminders & public portfolio' : 'Recordatorios y portafolio público'}</h2>
+      <h2 className="text-xl font-bold">
+        {isEn ? 'Reminders & public portfolio' : 'Recordatorios y portafolio público'}
+      </h2>
       <p className="mt-1 text-sm text-muted">
         {isEn
           ? 'Get notified when your 7-day spaced review opens for Specialization certificates, and optionally share a public page of your earned credentials.'
@@ -81,7 +83,9 @@ export function PreferencesPanel({
           <span className="text-sm">
             <span className="flex items-center gap-1.5 font-semibold text-ink">
               <Bell className="size-4 text-sun-strong" aria-hidden />
-              {isEn ? '7-day spaced review reminders (ONE-E)' : 'Recordatorios de repaso espaciado a los 7 días (ONE-E)'}
+              {isEn
+                ? '7-day spaced review reminders (ONE-E)'
+                : 'Recordatorios de repaso espaciado a los 7 días (ONE-E)'}
             </span>
             <span className="mt-0.5 block text-muted">
               {isEn
@@ -102,7 +106,9 @@ export function PreferencesPanel({
             <span className="text-sm">
               <span className="flex items-center gap-1.5 font-semibold text-ink">
                 <Globe className="size-4 text-sky-strong" aria-hidden />
-                {isEn ? 'Enable public certificate portfolio' : 'Activar portafolio público de certificados'}
+                {isEn
+                  ? 'Enable public certificate portfolio'
+                  : 'Activar portafolio público de certificados'}
               </span>
               <span className="mt-0.5 block text-muted">
                 {isEn
@@ -131,7 +137,8 @@ export function PreferencesPanel({
                 href={routes.profile(locale, savedHandle)}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-sun-strong hover:underline"
               >
-                {isEn ? 'View portfolio' : 'Ver portafolio'} <ExternalLink className="size-3.5" aria-hidden />
+                {isEn ? 'View portfolio' : 'Ver portafolio'}{' '}
+                <ExternalLink className="size-3.5" aria-hidden />
               </Link>
             ) : null}
           </div>

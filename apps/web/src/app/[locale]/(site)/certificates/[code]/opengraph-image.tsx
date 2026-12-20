@@ -10,7 +10,11 @@ export const alt = 'OneCourse OneDay';
  * Imagen para compartir un certificado (LinkedIn, mensajería). Muestra el tipo de certificado, el título y la
  * persona; si está revocado lo dice en lugar de presentarlo como válido. La página sigue sin indexarse.
  */
-export default async function Image({ params }: { params: Promise<{ locale: string; code: string }> }) {
+export default async function Image({
+  params,
+}: {
+  params: Promise<{ locale: string; code: string }>;
+}) {
   const { locale: raw, code } = await params;
   const locale = asLocale(raw);
   const t = getMessages(locale);
@@ -18,7 +22,11 @@ export default async function Image({ params }: { params: Promise<{ locale: stri
   const cert = await getCertificates().verify(decodeURIComponent(code), locale);
 
   if (!cert) {
-    return ogImage({ eyebrow: t.certification.eyebrow, title: p.verifyTitle, footer: t.one.tagline });
+    return ogImage({
+      eyebrow: t.certification.eyebrow,
+      title: p.verifyTitle,
+      footer: t.one.tagline,
+    });
   }
 
   const kind = cert.kind === 'PATH' ? p.kindPath : p.kindSpec;

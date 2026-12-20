@@ -13,7 +13,15 @@ function format(ms: number): string {
 }
 
 /** Cuenta regresiva hasta `until`; llama a `onDone` al llegar a cero. */
-export function Countdown({ until, template, onDone }: { until: string; template: string; onDone?: () => void }) {
+export function Countdown({
+  until,
+  template,
+  onDone,
+}: {
+  until: string;
+  template: string;
+  onDone?: () => void;
+}) {
   const target = new Date(until).getTime();
   const [left, setLeft] = useState(() => target - Date.now());
   useEffect(() => {

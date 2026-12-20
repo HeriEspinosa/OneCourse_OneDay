@@ -21,7 +21,11 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const reverseKeys = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(reverseKeys);
   if (value !== null && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value as Record<string, unknown>).reverse().map(([k, v]) => [k, reverseKeys(v)]));
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .reverse()
+        .map(([k, v]) => [k, reverseKeys(v)]),
+    );
   }
   return value;
 };
@@ -38,7 +42,11 @@ describe.skipIf(!hasDb)('courseSyncState (integración)', () => {
   });
 
   it('un curso que no existe hay que escribirlo', async () => {
-    expect(await courseSyncState(db, input, [])).toEqual({ courseId: null, upToDate: false, relationsUpToDate: false });
+    expect(await courseSyncState(db, input, [])).toEqual({
+      courseId: null,
+      upToDate: false,
+      relationsUpToDate: false,
+    });
   });
 
   it('un borrador sin publicar no se salta aunque sea idéntico', async () => {
@@ -51,7 +59,10 @@ describe.skipIf(!hasDb)('courseSyncState (integración)', () => {
     expect((await publishCourse(db, courseId)).published).toBe(true);
     expect((await courseSyncState(db, input, [])).upToDate).toBe(true);
 
-    const reordered: CourseDraftInput = { ...input, concepts: input.concepts.map((c) => ({ ...c, practice: reverseKeys(c.practice) })) };
+    const reordered: CourseDraftInput = {
+      ...input,
+      concepts: input.concepts.map((c) => ({ ...c, practice: reverseKeys(c.practice) })),
+    };
     expect((await courseSyncState(db, reordered, [])).upToDate).toBe(true);
   });
 
@@ -60,10 +71,27 @@ describe.skipIf(!hasDb)('courseSyncState (integración)', () => {
     const es = first!.translations.es!;
     const changedObjective: CourseDraftInput = {
       ...input,
-      concepts: [{ ...first!, translations: { ...first!.translations, es: { ...es, objective: `${es.objective} (editado)` } } }, ...rest],
+      concepts: [
+        {
+          ...first!,
+          translations: {
+            ...first!.translations,
+            es: { ...es, objective: `${es.objective} (editado)` },
+          },
+        },
+        ...rest,
+      ],
     };
     expect((await courseSyncState(db, changedObjective, [])).upToDate).toBe(false);
-    expect((await courseSyncState(db, { ...input, level: input.level === 'ADVANCED' ? 'BEGINNER' : 'ADVANCED' }, [])).upToDate).toBe(false);
+    expect(
+      (
+        await courseSyncState(
+          db,
+          { ...input, level: input.level === 'ADVANCED' ? 'BEGINNER' : 'ADVANCED' },
+          [],
+        )
+      ).upToDate,
+    ).toBe(false);
     expect((await courseSyncState(db, { ...input, concepts: rest }, [])).upToDate).toBe(false);
   });
 

@@ -19,7 +19,12 @@ const content = {
     n1: {
       text: 'El cliente dice: "Es muy caro".',
       choices: [
-        { text: 'Ofrezco descuento', next: 'bad', effects: { valor: -1 }, feedback: 'Cediste margen.' },
+        {
+          text: 'Ofrezco descuento',
+          next: 'bad',
+          effects: { valor: -1 },
+          feedback: 'Cediste margen.',
+        },
         { text: 'Pregunto comparado con qué', next: 'n2', effects: { valor: 1 } },
       ],
     },
@@ -38,7 +43,10 @@ const content = {
 function compiled() {
   const result = compilePractice({ type: 'SIMULATION', content: { es: content } });
   expect(result.issues).toEqual([]);
-  return { spec: result.locales.es!.spec as SimulationSpec, key: result.locales.es!.key as SimulationKey };
+  return {
+    spec: result.locales.es!.spec as SimulationSpec,
+    key: result.locales.es!.key as SimulationKey,
+  };
 }
 
 describe('simulation', () => {
@@ -82,7 +90,13 @@ describe('simulation', () => {
       competencies: [],
       start: 'a',
       nodes: {
-        a: { text: 'a', choices: [{ text: '1', next: 'b', effects: {} }, { text: '2', next: 'a', effects: {} }] },
+        a: {
+          text: 'a',
+          choices: [
+            { text: '1', next: 'b', effects: {} },
+            { text: '2', next: 'a', effects: {} },
+          ],
+        },
         b: { text: 'b', choices: [], ending: { title: 'fin', score: 0.5 } },
         z: { text: 'z', choices: [], ending: { title: 'z', score: 0.1 } },
       },

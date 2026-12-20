@@ -1,7 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { INTERSECTION_KINDS, LOCALES, type IntersectionKind, type Locale, type TaxonomyKind } from '@one/core';
+import {
+  INTERSECTION_KINDS,
+  LOCALES,
+  type IntersectionKind,
+  type Locale,
+  type TaxonomyKind,
+} from '@one/core';
 import { getDb, type IntersectionSummary } from '@one/db';
 import { fmt, getMessages } from '@/i18n';
 import { getIntersection, getTerm, listIntersections, listTerms } from '@/lib/data';
@@ -29,17 +35,29 @@ export async function TermListPage({ locale, kind }: { locale: Locale; kind: Tax
   const all = kind === 'BRANCH' ? await listTerms(locale, 'SECTION') : [];
   return (
     <>
-      <JsonLd data={breadcrumbLd([{ name: t.nav.home, href: routes.home(locale) }, { name: t.terms.plural[kind], href: routes.terms(locale, kind) }])} />
+      <JsonLd
+        data={breadcrumbLd([
+          { name: t.nav.home, href: routes.home(locale) },
+          { name: t.terms.plural[kind], href: routes.terms(locale, kind) },
+        ])}
+      />
       <PageHero eyebrow={t.nav.explore} title={t.terms.plural[kind]} lead={t.terms.lead[kind]} />
       <div className="container-one py-12">
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {terms.map((term) => (
             <li key={term.id}>
-              <Link href={routes.term(locale, kind, term.slug)} className="card card-hover block h-full p-5">
+              <Link
+                href={routes.term(locale, kind, term.slug)}
+                className="card card-hover block h-full p-5"
+              >
                 <p className="eyebrow">{t.terms[kind]}</p>
                 <h2 className="mt-2 text-xl font-bold">{term.name}</h2>
-                {term.description ? <p className="mt-2 text-sm text-muted">{term.description}</p> : null}
-                <p className="mt-4 text-sm font-semibold text-ink-soft">{fmt(t.terms.courseCount, { n: term.courseCount })}</p>
+                {term.description ? (
+                  <p className="mt-2 text-sm text-muted">{term.description}</p>
+                ) : null}
+                <p className="mt-4 text-sm font-semibold text-ink-soft">
+                  {fmt(t.terms.courseCount, { n: term.courseCount })}
+                </p>
                 {kind === 'BRANCH' ? (
                   <p className="mt-2 text-xs text-muted">
                     {all
@@ -58,11 +76,18 @@ export async function TermListPage({ locale, kind }: { locale: Locale; kind: Tax
 }
 
 export async function termStaticParams(locale: string, kind: TaxonomyKind) {
-  const rows = await getDb().taxonomyTermTranslation.findMany({ where: { kind, locale: locale === 'en' ? 'en' : 'es' }, select: { slug: true } });
+  const rows = await getDb().taxonomyTermTranslation.findMany({
+    where: { kind, locale: locale === 'en' ? 'en' : 'es' },
+    select: { slug: true },
+  });
   return rows.length ? rows.map((r) => ({ slug: r.slug })) : [{ slug: '__none__' }];
 }
 
-export async function termDetailMetadata(locale: Locale, kind: TaxonomyKind, slug: string): Promise<Metadata> {
+export async function termDetailMetadata(
+  locale: Locale,
+  kind: TaxonomyKind,
+  slug: string,
+): Promise<Metadata> {
   const data = await getTerm(locale, kind, slug);
   if (!data) return {};
   const t = getMessages(locale);
@@ -71,17 +96,32 @@ export async function termDetailMetadata(locale: Locale, kind: TaxonomyKind, slu
     locale,
     title: term.seoTitle ?? `${t.terms.courses} · ${term.name}`,
     description: term.seoDescription ?? (term.description || `${t.terms.lead[kind]} ${term.name}.`),
-    paths: Object.fromEntries(LOCALES.flatMap((l) => (term.alternates[l] ? [[l, routes.term(l, kind, term.alternates[l]!)]] : []))),
+    paths: Object.fromEntries(
+      LOCALES.flatMap((l) =>
+        term.alternates[l] ? [[l, routes.term(l, kind, term.alternates[l]!)]] : [],
+      ),
+    ),
     noindex: term.courseCount === 0,
   });
 }
 
-export async function TermDetailPage({ locale, kind, slug }: { locale: Locale; kind: TaxonomyKind; slug: string }) {
+export async function TermDetailPage({
+  locale,
+  kind,
+  slug,
+}: {
+  locale: Locale;
+  kind: TaxonomyKind;
+  slug: string;
+}) {
   const data = await getTerm(locale, kind, slug);
   if (!data) notFound();
   const t = getMessages(locale);
   const { term, parent, children, courses, related, paths } = data;
-  const combos = kind === 'PROFESSION' || (INTERSECTION_KINDS as readonly string[]).includes(kind) ? await listIntersections(locale, term.id) : [];
+  const combos =
+    kind === 'PROFESSION' || (INTERSECTION_KINDS as readonly string[]).includes(kind)
+      ? await listIntersections(locale, term.id)
+      : [];
   const crumbs = [
     { name: t.nav.home, href: routes.home(locale) },
     { name: t.terms.plural[kind], href: routes.terms(locale, kind) },
@@ -105,8 +145,15 @@ export async function TermDetailPage({ locale, kind, slug }: { locale: Locale; k
       </PageHero>
 
       <div className="container-one py-12">
-        <SectionTitle title={`${t.terms.courses} · ${term.name}`} lead={fmt(t.terms.courseCount, { n: courses.length })} />
-        {courses.length ? <CourseGrid courses={courses} locale={locale} /> : <p className="text-muted">{t.terms.noCourses}</p>}
+        <SectionTitle
+          title={`${t.terms.courses} · ${term.name}`}
+          lead={fmt(t.terms.courseCount, { n: courses.length })}
+        />
+        {courses.length ? (
+          <CourseGrid courses={courses} locale={locale} />
+        ) : (
+          <p className="text-muted">{t.terms.noCourses}</p>
+        )}
 
         {paths.length ? (
           <section className="mt-16">
@@ -142,24 +189,41 @@ export function intersectionKind(locale: Locale, segment: string): IntersectionK
 }
 
 /** En español las secciones e industrias van en minúscula dentro de la frase; las tecnologías son nombres propios. */
-const termInSentence = (locale: Locale, data: IntersectionSummary) => (locale === 'es' && data.term.kind !== 'TECHNOLOGY' ? lowerFirst(data.term.name) : data.term.name);
+const termInSentence = (locale: Locale, data: IntersectionSummary) =>
+  locale === 'es' && data.term.kind !== 'TECHNOLOGY' ? lowerFirst(data.term.name) : data.term.name;
 
 function intersectionTitle(locale: Locale, data: IntersectionSummary) {
-  return fmt(getMessages(locale).terms.intersection[data.term.kind], { profession: data.profession.name, term: termInSentence(locale, data) });
+  return fmt(getMessages(locale).terms.intersection[data.term.kind], {
+    profession: data.profession.name,
+    term: termInSentence(locale, data),
+  });
 }
 
 const intersectionLead = (locale: Locale, data: IntersectionSummary) =>
-  fmt(getMessages(locale).terms.intersectionLead, { n: data.courseCount, profession: lowerFirst(data.profession.name), term: termInSentence(locale, data) });
+  fmt(getMessages(locale).terms.intersectionLead, {
+    n: data.courseCount,
+    profession: lowerFirst(data.profession.name),
+    term: termInSentence(locale, data),
+  });
 
 export async function intersectionStaticParams(locale: string) {
   const l: Locale = locale === 'en' ? 'en' : 'es';
   const list = await listIntersections(l);
   return list.length
-    ? list.map((i) => ({ slug: i.profession.slug, kind: SEGMENTS[TERM_ROUTE[i.term.kind]][l], term: i.term.slug }))
+    ? list.map((i) => ({
+        slug: i.profession.slug,
+        kind: SEGMENTS[TERM_ROUTE[i.term.kind]][l],
+        term: i.term.slug,
+      }))
     : [{ slug: '__none__', kind: '__none__', term: '__none__' }];
 }
 
-export async function intersectionMetadata(locale: Locale, slug: string, segment: string, termSlug: string): Promise<Metadata> {
+export async function intersectionMetadata(
+  locale: Locale,
+  slug: string,
+  segment: string,
+  termSlug: string,
+): Promise<Metadata> {
   const kind = intersectionKind(locale, segment);
   const data = kind ? await getIntersection(locale, slug, kind, termSlug) : null;
   if (!data) return {};
@@ -167,11 +231,26 @@ export async function intersectionMetadata(locale: Locale, slug: string, segment
     locale,
     title: intersectionTitle(locale, data),
     description: intersectionLead(locale, data),
-    paths: Object.fromEntries(Object.entries(data.alternates).map(([l, a]) => [l, routes.intersection(l as Locale, a.profession, data.term.kind, a.term)])),
+    paths: Object.fromEntries(
+      Object.entries(data.alternates).map(([l, a]) => [
+        l,
+        routes.intersection(l as Locale, a.profession, data.term.kind, a.term),
+      ]),
+    ),
   });
 }
 
-export async function IntersectionPage({ locale, slug, segment, termSlug }: { locale: Locale; slug: string; segment: string; termSlug: string }) {
+export async function IntersectionPage({
+  locale,
+  slug,
+  segment,
+  termSlug,
+}: {
+  locale: Locale;
+  slug: string;
+  segment: string;
+  termSlug: string;
+}) {
   const kind = intersectionKind(locale, segment);
   const data = kind ? await getIntersection(locale, slug, kind, termSlug) : null;
   if (!data) notFound();
@@ -188,7 +267,11 @@ export async function IntersectionPage({ locale, slug, segment, termSlug }: { lo
   return (
     <>
       <JsonLd data={[breadcrumbLd(crumbs), itemListLd(locale, data.courses, title)]} />
-      <PageHero eyebrow={`${t.terms.PROFESSION} × ${t.terms[term.kind]}`} title={title} lead={intersectionLead(locale, data)}>
+      <PageHero
+        eyebrow={`${t.terms.PROFESSION} × ${t.terms[term.kind]}`}
+        title={title}
+        lead={intersectionLead(locale, data)}
+      >
         <div className="mt-6">
           <Breadcrumbs items={crumbs} />
         </div>
@@ -202,13 +285,19 @@ export async function IntersectionPage({ locale, slug, segment, termSlug }: { lo
             <SectionTitle title={fmt(t.terms.moreFor, { profession: profession.name })} />
             <ul className="flex flex-wrap gap-2">
               <li>
-                <Link href={routes.term(locale, 'PROFESSION', profession.slug)} className="chip hover:border-ink">
+                <Link
+                  href={routes.term(locale, 'PROFESSION', profession.slug)}
+                  className="chip hover:border-ink"
+                >
                   {fmt(t.terms.allFor, { profession: profession.name })} →
                 </Link>
               </li>
               {data.siblings.map((s) => (
                 <li key={s.term.id}>
-                  <Link href={routes.intersection(locale, profession.slug, s.term.kind, s.term.slug)} className="chip hover:border-ink">
+                  <Link
+                    href={routes.intersection(locale, profession.slug, s.term.kind, s.term.slug)}
+                    className="chip hover:border-ink"
+                  >
                     {s.term.name} · {fmt(t.terms.courseCount, { n: s.courseCount })}
                   </Link>
                 </li>
@@ -217,8 +306,12 @@ export async function IntersectionPage({ locale, slug, segment, termSlug }: { lo
           </div>
           <div>
             <SectionTitle title={fmt(t.terms.allAbout, { term: term.name })} />
-            <Link href={routes.term(locale, term.kind, term.slug)} className="chip hover:border-ink">
-              {t.terms[term.kind]} · {term.name} · {fmt(t.terms.courseCount, { n: term.courseCount })} →
+            <Link
+              href={routes.term(locale, term.kind, term.slug)}
+              className="chip hover:border-ink"
+            >
+              {t.terms[term.kind]} · {term.name} ·{' '}
+              {fmt(t.terms.courseCount, { n: term.courseCount })} →
             </Link>
           </div>
         </section>
@@ -228,7 +321,15 @@ export async function IntersectionPage({ locale, slug, segment, termSlug }: { lo
 }
 
 /** Enlaces a las intersecciones donde participa un término (desde su página de faceta). */
-function IntersectionLinks({ locale, items, from }: { locale: Locale; items: IntersectionSummary[]; from: TaxonomyKind }) {
+function IntersectionLinks({
+  locale,
+  items,
+  from,
+}: {
+  locale: Locale;
+  items: IntersectionSummary[];
+  from: TaxonomyKind;
+}) {
   if (!items.length) return null;
   const t = getMessages(locale);
   return (
@@ -237,8 +338,12 @@ function IntersectionLinks({ locale, items, from }: { locale: Locale; items: Int
       <ul className="flex flex-wrap gap-2">
         {items.map((i) => (
           <li key={`${i.profession.id}:${i.term.id}`}>
-            <Link href={routes.intersection(locale, i.profession.slug, i.term.kind, i.term.slug)} className="chip hover:border-ink">
-              {from === 'PROFESSION' ? i.term.name : i.profession.name} · {fmt(t.terms.courseCount, { n: i.courseCount })}
+            <Link
+              href={routes.intersection(locale, i.profession.slug, i.term.kind, i.term.slug)}
+              className="chip hover:border-ink"
+            >
+              {from === 'PROFESSION' ? i.term.name : i.profession.name} ·{' '}
+              {fmt(t.terms.courseCount, { n: i.courseCount })}
             </Link>
           </li>
         ))}

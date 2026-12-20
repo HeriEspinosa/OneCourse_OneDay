@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { getDb } from '../client';
-import { deleteUserAccount, ensureSuperAdmin, exportUserData, isSuperAdminEmail, SUPER_ADMIN_EMAIL } from './account';
+import {
+  deleteUserAccount,
+  ensureSuperAdmin,
+  exportUserData,
+  isSuperAdminEmail,
+  SUPER_ADMIN_EMAIL,
+} from './account';
 import { runMaintenance } from './maintenance';
 
 /** Derechos sobre los datos y limpieza periódica, contra la base local. */
@@ -21,12 +27,24 @@ async function userWithActivity() {
       email: `${id}@onecourse.test`,
       sessions: {
         create: [
-          { id: randomUUID(), token: `secreto-${id}`, expiresAt: new Date(Date.now() + 86_400_000), ipAddress: '1.2.3.4' },
+          {
+            id: randomUUID(),
+            token: `secreto-${id}`,
+            expiresAt: new Date(Date.now() + 86_400_000),
+            ipAddress: '1.2.3.4',
+          },
           { id: randomUUID(), token: `caducado-${id}`, expiresAt: new Date(Date.now() - 1000) },
         ],
       },
       attempts: {
-        create: { practiceId: practice.id, conceptId: practice.conceptId, locale: 'es', seed: 'semilla-secreta', variant: { respuesta: 'secreta' }, startedAt: hourAgo },
+        create: {
+          practiceId: practice.id,
+          conceptId: practice.conceptId,
+          locale: 'es',
+          seed: 'semilla-secreta',
+          variant: { respuesta: 'secreta' },
+          startedAt: hourAgo,
+        },
       },
     },
   });
@@ -55,7 +73,10 @@ describe.skipIf(!hasDb)('datos personales y mantenimiento (integración)', () =>
     expect(first.role).toBe('ADMIN');
     expect(first.emailVerified).toBe(true);
 
-    await db.user.update({ where: { id: first.id }, data: { role: 'LEARNER', emailVerified: false } });
+    await db.user.update({
+      where: { id: first.id },
+      data: { role: 'LEARNER', emailVerified: false },
+    });
     const restored = await ensureSuperAdmin(db);
     expect(restored.id).toBe(first.id);
     expect(restored.role).toBe('ADMIN');
@@ -78,7 +99,9 @@ describe.skipIf(!hasDb)('datos personales y mantenimiento (integración)', () =>
     const result = await runMaintenance(db);
     expect(result.expiredSessions).toBeGreaterThanOrEqual(1);
     expect(await db.session.count({ where: { userId: id } })).toBe(1);
-    expect(await db.attempt.findFirstOrThrow({ where: { userId: id } })).toMatchObject({ status: 'EXPIRED' });
+    expect(await db.attempt.findFirstOrThrow({ where: { userId: id } })).toMatchObject({
+      status: 'EXPIRED',
+    });
   });
 
   it('borrar la cuenta elimina en cascada sesiones e intentos', async () => {

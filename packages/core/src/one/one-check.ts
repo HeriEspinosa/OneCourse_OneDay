@@ -82,10 +82,20 @@ export function oneCheck(input: OneCheckInput): OneCheckReport {
   // ── Ley 1 y 3: tamaño del curso ─────────────────────────────────────────
   const count = input.concepts.length;
   if (count < laws.minConcepts) {
-    push({ code: 'one.concepts.too-few', category: 'one', severity: 'error', params: { count, min: laws.minConcepts } });
+    push({
+      code: 'one.concepts.too-few',
+      category: 'one',
+      severity: 'error',
+      params: { count, min: laws.minConcepts },
+    });
   }
   if (count > laws.maxConcepts) {
-    push({ code: 'one.concepts.too-many', category: 'one', severity: 'error', params: { count, max: laws.maxConcepts } });
+    push({
+      code: 'one.concepts.too-many',
+      category: 'one',
+      severity: 'error',
+      params: { count, max: laws.maxConcepts },
+    });
   }
 
   const totalMinutes = input.concepts.reduce((sum, c) => sum + Math.max(0, c.estimatedMinutes), 0);
@@ -111,7 +121,13 @@ export function oneCheck(input: OneCheckInput): OneCheckReport {
       continue;
     }
     if (!isValidSlug(t.slug)) {
-      push({ code: 'seo.slug.invalid', category: 'seo', severity: 'error', locale, params: { slug: t.slug } });
+      push({
+        code: 'seo.slug.invalid',
+        category: 'seo',
+        severity: 'error',
+        locale,
+        params: { slug: t.slug },
+      });
     }
     const title = (t.seoTitle || t.title).trim();
     if (title.length < SEO.title.min || title.length > SEO.title.max) {
@@ -141,7 +157,13 @@ export function oneCheck(input: OneCheckInput): OneCheckReport {
     const where = { concept: concept.key, conceptIndex };
 
     if (!(concept.estimatedMinutes > 0)) {
-      push({ code: 'one.concept.duration-invalid', category: 'one', severity: 'error', ...where, params: { minutes: concept.estimatedMinutes } });
+      push({
+        code: 'one.concept.duration-invalid',
+        category: 'one',
+        severity: 'error',
+        ...where,
+        params: { minutes: concept.estimatedMinutes },
+      });
     } else if (concept.estimatedMinutes > laws.maxConceptMinutes) {
       push({
         code: 'one.concept.too-long',
@@ -157,14 +179,26 @@ export function oneCheck(input: OneCheckInput): OneCheckReport {
       push({ code: 'one.practice.missing', category: 'one', severity: 'error', ...where });
     } else {
       for (const detail of concept.practice.issues) {
-        push({ code: 'practice.invalid', category: 'practice', severity: 'error', ...where, params: { detail } });
+        push({
+          code: 'practice.invalid',
+          category: 'practice',
+          severity: 'error',
+          ...where,
+          params: { detail },
+        });
       }
     }
 
     for (const locale of input.publishLocales) {
       const t = concept.translations[locale];
       if (!t || !t.title.trim()) {
-        push({ code: 'i18n.concept.missing', category: 'i18n', severity: 'error', locale, ...where });
+        push({
+          code: 'i18n.concept.missing',
+          category: 'i18n',
+          severity: 'error',
+          locale,
+          ...where,
+        });
         continue;
       }
 
@@ -172,9 +206,23 @@ export function oneCheck(input: OneCheckInput): OneCheckReport {
       const seen = slugsByLocale.get(locale) ?? new Set<string>();
       slugsByLocale.set(locale, seen);
       if (!isValidSlug(t.slug)) {
-        push({ code: 'seo.slug.invalid', category: 'seo', severity: 'error', locale, ...where, params: { slug: t.slug } });
+        push({
+          code: 'seo.slug.invalid',
+          category: 'seo',
+          severity: 'error',
+          locale,
+          ...where,
+          params: { slug: t.slug },
+        });
       } else if (seen.has(t.slug)) {
-        push({ code: 'seo.slug.duplicate', category: 'seo', severity: 'error', locale, ...where, params: { slug: t.slug } });
+        push({
+          code: 'seo.slug.duplicate',
+          category: 'seo',
+          severity: 'error',
+          locale,
+          ...where,
+          params: { slug: t.slug },
+        });
       }
       seen.add(t.slug);
 
@@ -201,9 +249,23 @@ export function oneCheck(input: OneCheckInput): OneCheckReport {
       // N — Noción
       const words = t.notion.wordCount;
       if (words < laws.minNotionWords) {
-        push({ code: 'one.notion.too-short', category: 'one', severity: 'error', locale, ...where, params: { words, min: laws.minNotionWords } });
+        push({
+          code: 'one.notion.too-short',
+          category: 'one',
+          severity: 'error',
+          locale,
+          ...where,
+          params: { words, min: laws.minNotionWords },
+        });
       } else if (words < SEO.richNotionWords) {
-        push({ code: 'seo.notion.thin', category: 'seo', severity: 'warning', locale, ...where, params: { words, min: SEO.richNotionWords } });
+        push({
+          code: 'seo.notion.thin',
+          category: 'seo',
+          severity: 'warning',
+          locale,
+          ...where,
+          params: { words, min: SEO.richNotionWords },
+        });
       }
 
       for (const issue of t.notion.issues) {

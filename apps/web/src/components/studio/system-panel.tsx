@@ -136,9 +136,7 @@ export function SystemPanel({
           <div className="flex flex-col justify-between gap-3 rounded-xl border border-line bg-paper/60 p-4">
             <div>
               <p className="font-display font-bold">{t.maintenance}</p>
-              <p className="mt-1 text-xs text-muted">
-                {fmt(t.maintenanceHint, pendingCleanup)}
-              </p>
+              <p className="mt-1 text-xs text-muted">{fmt(t.maintenanceHint, pendingCleanup)}</p>
             </div>
             <button
               type="button"
@@ -162,13 +160,13 @@ export function SystemPanel({
               className="input !w-auto !py-1 text-xs"
             >
               <option value="ALL">{t.filterAllEvents}</option>
-              {(['SUBMITTED', 'CHANGES_REQUESTED', 'APPROVED', 'PUBLISHED', 'UNPUBLISHED'] as const).map(
-                (k) => (
-                  <option key={k} value={k}>
-                    {activityKinds[k]}
-                  </option>
-                ),
-              )}
+              {(
+                ['SUBMITTED', 'CHANGES_REQUESTED', 'APPROVED', 'PUBLISHED', 'UNPUBLISHED'] as const
+              ).map((k) => (
+                <option key={k} value={k}>
+                  {activityKinds[k]}
+                </option>
+              ))}
             </select>
           }
         >
@@ -180,7 +178,10 @@ export function SystemPanel({
                 <li key={ev.id} className="rounded-xl border border-line bg-paper/50 p-3">
                   <p>
                     <span className="font-semibold">{ev.actor}</span> {activityKinds[ev.kind]}{' '}
-                    <Link href={ev.courseHref} className="font-semibold text-sky-strong hover:underline">
+                    <Link
+                      href={ev.courseHref}
+                      className="font-semibold text-sky-strong hover:underline"
+                    >
                       {ev.courseTitle}
                     </Link>
                   </p>

@@ -73,7 +73,8 @@ export function CourseDirectory({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = rows.filter((row) => {
-      if (q && !row.title.toLowerCase().includes(q) && !row.key.toLowerCase().includes(q)) return false;
+      if (q && !row.title.toLowerCase().includes(q) && !row.key.toLowerCase().includes(q))
+        return false;
       if (statusFilter !== 'ALL' && row.status !== statusFilter) return false;
       if (levelFilter !== 'ALL' && row.level !== levelFilter) return false;
       const bilingual = row.locales.includes('es') && row.locales.includes('en');
@@ -135,7 +136,10 @@ export function CourseDirectory({
     <div className="space-y-4">
       <div className="card flex flex-wrap items-center gap-2.5 p-3">
         <div className="relative min-w-56 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted" aria-hidden />
+          <Search
+            className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted"
+            aria-hidden
+          />
           <input
             type="search"
             value={query}
@@ -223,15 +227,25 @@ export function CourseDirectory({
                     className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${
                       oneOk ? 'bg-sprout-soft text-sprout-strong' : 'bg-paper text-muted'
                     }`}
-                    title={fmt(t.oneDraft, { concepts: row.conceptCount, minutes: row.totalMinutes })}
+                    title={fmt(t.oneDraft, {
+                      concepts: row.conceptCount,
+                      minutes: row.totalMinutes,
+                    })}
                   >
-                    {oneOk ? <CheckCircle2 className="size-3.5" aria-hidden /> : <Layers className="size-3.5" aria-hidden />}
+                    {oneOk ? (
+                      <CheckCircle2 className="size-3.5" aria-hidden />
+                    ) : (
+                      <Layers className="size-3.5" aria-hidden />
+                    )}
                     {row.conceptCount}
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <Clock className="size-3.5" aria-hidden /> {row.totalMinutes} min
                   </span>
-                  <span className="inline-flex items-center gap-1" title={fmt(t.enrolled, { n: row.enrollments })}>
+                  <span
+                    className="inline-flex items-center gap-1"
+                    title={fmt(t.enrolled, { n: row.enrollments })}
+                  >
                     <Users className="size-3.5" aria-hidden /> {row.enrollments}
                   </span>
                   <span className="font-semibold uppercase">{row.locales.join(' · ') || '—'}</span>

@@ -8,14 +8,24 @@ const settings = DEFAULT_SETTINGS.QUIZ;
 
 describe('policy', () => {
   it('limita los intentos por día (ventana de 24 h)', () => {
-    const history = Array.from({ length: 5 }, (_, i) => ({ startedAt: minutesAgo(60 * (i + 1)), submittedAt: minutesAgo(60 * (i + 1) - 5), passed: true }));
+    const history = Array.from({ length: 5 }, (_, i) => ({
+      startedAt: minutesAgo(60 * (i + 1)),
+      submittedAt: minutesAgo(60 * (i + 1) - 5),
+      passed: true,
+    }));
     const decision = canStartAttempt(settings, history, now);
     expect(decision).toMatchObject({ ok: false, reason: 'daily-limit' });
-    expect(decision.ok === false && decision.retryAt.toISOString()).toBe('2026-10-16T07:00:00.000Z');
+    expect(decision.ok === false && decision.retryAt.toISOString()).toBe(
+      '2026-10-16T07:00:00.000Z',
+    );
   });
 
   it('impone espera tras un intento fallido', () => {
-    const decision = canStartAttempt(settings, [{ startedAt: minutesAgo(2), submittedAt: new Date(now.getTime() - 10_000), passed: false }], now);
+    const decision = canStartAttempt(
+      settings,
+      [{ startedAt: minutesAgo(2), submittedAt: new Date(now.getTime() - 10_000), passed: false }],
+      now,
+    );
     expect(decision).toMatchObject({ ok: false, reason: 'cooldown' });
   });
 
@@ -25,10 +35,30 @@ describe('policy', () => {
 
   it('rechaza envíos repetidos, caducados o demasiado rápidos', () => {
     const strict = { ...settings, minTimeSec: 60 };
-    expect(canSubmitAttempt(strict, { startedAt: minutesAgo(5), submittedAt: minutesAgo(1), passed: true }, now)).toMatchObject({ reason: 'already-submitted' });
-    expect(canSubmitAttempt(strict, { startedAt: minutesAgo(200), submittedAt: null, passed: null }, now)).toMatchObject({ reason: 'expired' });
-    expect(canSubmitAttempt(strict, { startedAt: new Date(now.getTime() - 20_000), submittedAt: null, passed: null }, now)).toMatchObject({ reason: 'too-fast' });
-    expect(canSubmitAttempt(strict, { startedAt: minutesAgo(2), submittedAt: null, passed: null }, now)).toEqual({ ok: true });
+    expect(
+      canSubmitAttempt(
+        strict,
+        { startedAt: minutesAgo(5), submittedAt: minutesAgo(1), passed: true },
+        now,
+      ),
+    ).toMatchObject({ reason: 'already-submitted' });
+    expect(
+      canSubmitAttempt(
+        strict,
+        { startedAt: minutesAgo(200), submittedAt: null, passed: null },
+        now,
+      ),
+    ).toMatchObject({ reason: 'expired' });
+    expect(
+      canSubmitAttempt(
+        strict,
+        { startedAt: new Date(now.getTime() - 20_000), submittedAt: null, passed: null },
+        now,
+      ),
+    ).toMatchObject({ reason: 'too-fast' });
+    expect(
+      canSubmitAttempt(strict, { startedAt: minutesAgo(2), submittedAt: null, passed: null }, now),
+    ).toEqual({ ok: true });
   });
 
   it('revela respuestas solo al aprobar o al agotar intentos', () => {
@@ -38,12 +68,16 @@ describe('policy', () => {
   });
 
   it('marca patrones sospechosos sin bloquear', () => {
-    expect(assessIntegrity({ type: 'CODE', elapsedMs: 5_000, codeLength: 200, signals: { pastedChars: 190, keystrokes: 2, blurCount: 6 } })).toEqual([
-      'fast-submit',
-      'frequent-blur',
-      'heavy-paste',
-      'no-typing',
-    ]);
-    expect(assessIntegrity({ type: 'QUIZ', itemCount: 4, elapsedMs: 120_000, signals: {} })).toEqual([]);
+    expect(
+      assessIntegrity({
+        type: 'CODE',
+        elapsedMs: 5_000,
+        codeLength: 200,
+        signals: { pastedChars: 190, keystrokes: 2, blurCount: 6 },
+      }),
+    ).toEqual(['fast-submit', 'frequent-blur', 'heavy-paste', 'no-typing']);
+    expect(
+      assessIntegrity({ type: 'QUIZ', itemCount: 4, elapsedMs: 120_000, signals: {} }),
+    ).toEqual([]);
   });
 });

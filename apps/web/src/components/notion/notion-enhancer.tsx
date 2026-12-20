@@ -33,7 +33,13 @@ export function NotionEnhancer() {
           const el = entry.target as HTMLElement;
           if (el.dataset.oneLottie) {
             import('lottie-web/build/player/lottie_light').then(({ default: lottie }) => {
-              const anim = lottie.loadAnimation({ container: el, renderer: 'svg', loop: el.dataset.loop === 'true' && !reduce, autoplay: !reduce, path: el.dataset.oneLottie });
+              const anim = lottie.loadAnimation({
+                container: el,
+                renderer: 'svg',
+                loop: el.dataset.loop === 'true' && !reduce,
+                autoplay: !reduce,
+                path: el.dataset.oneLottie,
+              });
               cleanups.push(() => anim.destroy());
             });
           } else if (el.dataset.oneRive) {
@@ -49,7 +55,9 @@ export function NotionEnhancer() {
       },
       { rootMargin: '200px' },
     );
-    document.querySelectorAll('[data-one-lottie], [data-one-rive]').forEach((el) => observer.observe(el));
+    document
+      .querySelectorAll('[data-one-lottie], [data-one-rive]')
+      .forEach((el) => observer.observe(el));
     cleanups.push(() => observer.disconnect());
 
     return () => cleanups.forEach((fn) => fn());

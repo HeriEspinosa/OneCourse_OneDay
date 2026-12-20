@@ -22,7 +22,8 @@ const DEFAULT_ANNOUNCEMENT: AnnouncementConfig = {
 export default async function StudioSitePage() {
   const { locale, t: messages } = await getT();
   const user = await getStudioUser();
-  if (user?.role !== 'ADMIN') return <p className="text-muted">{messages.studio.apiKeys.adminOnly}</p>;
+  if (user?.role !== 'ADMIN')
+    return <p className="text-muted">{messages.studio.apiKeys.adminOnly}</p>;
 
   const db = getDb();
   const [setting, overrides] = await Promise.all([

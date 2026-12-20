@@ -46,7 +46,8 @@ function fallbackPgliteUrl(): string | null {
   try {
     // Resolución solo en tiempo de ejecución (CLI y tests bajo pnpm estricto): los empaquetadores
     // no deben analizar ni reescribir esta llamada; en Next.js el worker carga el paquete por nombre.
-    return pathToFileURL(createRequire(import.meta.url).resolve(/* webpackIgnore: true */ PGLITE)).href;
+    return pathToFileURL(createRequire(import.meta.url).resolve(/* webpackIgnore: true */ PGLITE))
+      .href;
   } catch {
     return null;
   }
@@ -57,18 +58,26 @@ export function createSqlRunner(options: { pgliteUrl?: string } = {}): CodeRunne
   let ready: Promise<void> | null = null;
   let seq = 0;
   let queue: Promise<unknown> = Promise.resolve();
-  const pending = new Map<number, (message: { out?: CodeRunResult; healthy?: boolean; ready?: boolean }) => void>();
+  const pending = new Map<
+    number,
+    (message: { out?: CodeRunResult; healthy?: boolean; ready?: boolean }) => void
+  >();
 
   const kill = () => {
     const current = worker;
     worker = null;
     ready = null;
-    for (const resolve of pending.values()) resolve({ out: { cases: [], compileError: 'El motor SQL se reinició' }, healthy: false });
+    for (const resolve of pending.values())
+      resolve({ out: { cases: [], compileError: 'El motor SQL se reinició' }, healthy: false });
     pending.clear();
     void current?.terminate();
   };
 
-  const send = <T>(req: unknown, timeoutMs: number, onTimeout: () => T): Promise<T | { out?: CodeRunResult; healthy?: boolean; ready?: boolean }> => {
+  const send = <T>(
+    req: unknown,
+    timeoutMs: number,
+    onTimeout: () => T,
+  ): Promise<T | { out?: CodeRunResult; healthy?: boolean; ready?: boolean }> => {
     const w = worker!;
     const id = ++seq;
     return new Promise((resolve) => {
@@ -97,11 +106,15 @@ export function createSqlRunner(options: { pgliteUrl?: string } = {}): CodeRunne
     worker.on('error', () => kill());
     // No mantiene vivo el proceso por sí solo (la CLI termina al acabar); el temporizador de cada ejecución sí.
     worker.unref();
-    ready = send({ ping: true }, INIT_TIMEOUT_MS, () => ({ ready: false, timeout: true })).then((message) => {
-      if ('ready' in message && message.ready) return;
-      const detail = 'out' in message ? message.out?.compileError : undefined;
-      throw new Error(detail ? `El motor SQL no pudo iniciar: ${detail}` : 'El motor SQL no arrancó a tiempo');
-    });
+    ready = send({ ping: true }, INIT_TIMEOUT_MS, () => ({ ready: false, timeout: true })).then(
+      (message) => {
+        if ('ready' in message && message.ready) return;
+        const detail = 'out' in message ? message.out?.compileError : undefined;
+        throw new Error(
+          detail ? `El motor SQL no pudo iniciar: ${detail}` : 'El motor SQL no arrancó a tiempo',
+        );
+      },
+    );
     return ready;
   };
 
@@ -115,10 +128,20 @@ export function createSqlRunner(options: { pgliteUrl?: string } = {}): CodeRunne
       return { cases: [], compileError: (error as Error).message };
     }
     const budget = totalBudgetMs(request);
-    const message = await send({ schema: request.sql?.schema ?? '', code: request.code, cases: request.cases }, budget, () => ({
-      out: { cases: request.cases.map(() => ({ ok: false as const, error: `Tiempo agotado (${request.timeoutMs} ms)`, ms: request.timeoutMs })) },
-      healthy: false,
-    }));
+    const message = await send(
+      { schema: request.sql?.schema ?? '', code: request.code, cases: request.cases },
+      budget,
+      () => ({
+        out: {
+          cases: request.cases.map(() => ({
+            ok: false as const,
+            error: `Tiempo agotado (${request.timeoutMs} ms)`,
+            ms: request.timeoutMs,
+          })),
+        },
+        healthy: false,
+      }),
+    );
     if (!message.healthy) kill();
     return message.out ?? { cases: [], compileError: 'Sin respuesta del motor SQL' };
   };

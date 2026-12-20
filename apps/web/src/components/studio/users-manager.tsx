@@ -87,7 +87,9 @@ export function UsersManager({ locale, rows, labels: t, roleLabels, common }: Pr
                   aria-label={`${t.colRole}: ${row.email}`}
                   value={row.role}
                   disabled={busyId === row.id || row.isSuperAdmin || row.isSelf}
-                  onChange={(e) => void changeRole(row, e.target.value as 'LEARNER' | 'EDITOR' | 'ADMIN')}
+                  onChange={(e) =>
+                    void changeRole(row, e.target.value as 'LEARNER' | 'EDITOR' | 'ADMIN')
+                  }
                   className="input !w-auto !py-1 text-xs font-semibold disabled:opacity-60"
                 >
                   <option value="LEARNER">{roleLabels.LEARNER}</option>
@@ -96,13 +98,16 @@ export function UsersManager({ locale, rows, labels: t, roleLabels, common }: Pr
                 </select>
               </td>
               <td className="px-4 py-3 text-xs text-muted">
-                {fmt(t.enrollmentsShort, { n: row.enrollments })} · {fmt(t.certsShort, { n: row.certificates })}
+                {fmt(t.enrollmentsShort, { n: row.enrollments })} ·{' '}
+                {fmt(t.certsShort, { n: row.certificates })}
               </td>
               <td className="px-4 py-3 text-xs text-muted">
                 {new Date(row.createdAt).toLocaleDateString(locale)}
               </td>
               <td className="px-4 py-3 text-xs text-muted">
-                {row.lastSessionAt ? new Date(row.lastSessionAt).toLocaleDateString(locale) : t.never}
+                {row.lastSessionAt
+                  ? new Date(row.lastSessionAt).toLocaleDateString(locale)
+                  : t.never}
               </td>
             </tr>
           ))}

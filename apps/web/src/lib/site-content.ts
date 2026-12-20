@@ -52,7 +52,10 @@ export type ResolvedLegalContent =
   | { kind: 'html'; title: string; lead: string; html: string; updatedAt: string };
 
 /** Comprueba si el banner debe mostrarse en un instante dado. */
-export function isAnnouncementActive(config: AnnouncementConfig | null, now: Date): config is AnnouncementConfig {
+export function isAnnouncementActive(
+  config: AnnouncementConfig | null,
+  now: Date,
+): config is AnnouncementConfig {
   if (!config || !config.enabled) return false;
   if (config.startsAt) {
     const start = new Date(config.startsAt);
@@ -85,7 +88,10 @@ export async function getAnnouncement(): Promise<AnnouncementConfig | null> {
 }
 
 /** Resuelve Política de privacidad o Términos: usa el override de Studio (HTML saneado) o el texto estático por defecto. */
-export async function getLegalDocument(kind: LegalKind, locale: Locale): Promise<ResolvedLegalContent> {
+export async function getLegalDocument(
+  kind: LegalKind,
+  locale: Locale,
+): Promise<ResolvedLegalContent> {
   'use cache';
   cacheLife('max');
   cacheTag(SITE_TAGS.legal);

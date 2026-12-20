@@ -7,7 +7,8 @@ import { PY_HARNESS, SQL_CORE, validateStudentSql } from '@one/practice/browser'
  * Es solo una ayuda: la calificación real (con tests ocultos aleatorios) ocurre en el servidor.
  */
 
-export type BrowserCase = { ok: true; value: unknown; ms: number } | { ok: false; error: string; ms: number };
+export type BrowserCase =
+  { ok: true; value: unknown; ms: number } | { ok: false; error: string; ms: number };
 export interface BrowserRunResult {
   cases: BrowserCase[];
   compileError?: string;
@@ -83,13 +84,25 @@ function workerFrom(source: string, type: WorkerType = 'classic'): Worker {
   return new Worker(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })), { type });
 }
 
-function withTimeout(worker: Worker, payload: unknown, budgetMs: number, cases: number, keepAlive = false): Promise<BrowserRunResult> {
+function withTimeout(
+  worker: Worker,
+  payload: unknown,
+  budgetMs: number,
+  cases: number,
+  keepAlive = false,
+): Promise<BrowserRunResult> {
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
       worker.terminate();
       if (worker === pyWorker) pyWorker = null;
       if (worker === sqlWorker) sqlWorker = null;
-      resolve({ cases: Array.from({ length: cases }, () => ({ ok: false as const, error: `Tiempo agotado (${budgetMs} ms)`, ms: budgetMs })) });
+      resolve({
+        cases: Array.from({ length: cases }, () => ({
+          ok: false as const,
+          error: `Tiempo agotado (${budgetMs} ms)`,
+          ms: budgetMs,
+        })),
+      });
     }, budgetMs);
     worker.onmessage = (e: MessageEvent<BrowserRunResult>) => {
       clearTimeout(timer);
@@ -115,13 +128,25 @@ export async function runInBrowser(params: {
     if (invalid) return { cases: [], compileError: invalid };
     sqlWorker ??= workerFrom(SQL_WORKER, 'module');
     // La primera vez se descarga e inicia PostgreSQL (WebAssembly): margen extra.
-    return withTimeout(sqlWorker, { schema: params.sql?.schema ?? '', code: params.code, cases: params.cases }, budget + 30_000, params.cases.length, true);
+    return withTimeout(
+      sqlWorker,
+      { schema: params.sql?.schema ?? '', code: params.code, cases: params.cases },
+      budget + 30_000,
+      params.cases.length,
+      true,
+    );
   }
 
   if (params.language === 'python') {
     pyWorker ??= workerFrom(PY_WORKER);
     // La primera vez Pyodide se descarga (~10 MB): margen extra.
-    return withTimeout(pyWorker, { request: params, harness: PY_HARNESS }, budget + 45_000, params.cases.length, true);
+    return withTimeout(
+      pyWorker,
+      { request: params, harness: PY_HARNESS },
+      budget + 45_000,
+      params.cases.length,
+      true,
+    );
   }
 
   let code = params.code;
@@ -133,5 +158,10 @@ export async function runInBrowser(params: {
       return { cases: [], compileError: `SyntaxError: ${(error as Error).message}` };
     }
   }
-  return withTimeout(workerFrom(JS_WORKER), { code, entry: params.entry, cases: params.cases }, budget, params.cases.length);
+  return withTimeout(
+    workerFrom(JS_WORKER),
+    { code, entry: params.entry, cases: params.cases },
+    budget,
+    params.cases.length,
+  );
 }

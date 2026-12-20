@@ -23,7 +23,9 @@ export default async function PathsStudio({ searchParams }: PageProps<'/[locale]
         _count: { select: { certificates: true } },
         courses: {
           orderBy: { order: 'asc' },
-          include: { course: { select: { key: true, concepts: { select: { estimatedMinutes: true } } } } },
+          include: {
+            course: { select: { key: true, concepts: { select: { estimatedMinutes: true } } } },
+          },
         },
       },
     }),

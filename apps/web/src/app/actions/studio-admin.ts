@@ -170,7 +170,10 @@ export async function deleteOrganizationAction(
   if (!parsed.success) return { ok: false, error: 'invalid-input' };
 
   const db = getDb();
-  const org = await db.organization.findUnique({ where: { id: parsed.data.id }, select: { id: true, slug: true, name: true } });
+  const org = await db.organization.findUnique({
+    where: { id: parsed.data.id },
+    select: { id: true, slug: true, name: true },
+  });
   if (!org) return { ok: false, error: 'not-found' };
   if (org.slug !== parsed.data.confirmSlug) return { ok: false, error: 'slug-mismatch' };
 
@@ -217,7 +220,9 @@ export async function issueApiKeyWithOptions(input: {
 }
 
 /** Crea una nueva organización validando nombre, slug y dominios con Zod. */
-export async function createOrganizationAction(form: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function createOrganizationAction(
+  form: FormData,
+): Promise<{ ok: true } | { ok: false; error: string }> {
   const actor = await requireAdmin();
   const name = String(form.get('name') ?? '').trim();
   if (name.length < 2) return { ok: false, error: 'invalid-name' };

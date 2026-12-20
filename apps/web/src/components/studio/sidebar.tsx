@@ -9,6 +9,7 @@ import {
   BookOpen,
   FileUp,
   Globe,
+  Heart,
   Image as ImageIcon,
   KeyRound,
   Menu,
@@ -31,6 +32,7 @@ export type NavIconKey =
   | 'feedback'
   | 'users'
   | 'certificates'
+  | 'donations'
   | 'apiKeys'
   | 'site'
   | 'system';
@@ -66,6 +68,7 @@ const ICONS: Record<NavIconKey, typeof BookOpen> = {
   feedback: MessageSquareWarning,
   users: Users,
   certificates: Award,
+  donations: Heart,
   apiKeys: KeyRound,
   site: Globe,
   system: Settings,
@@ -109,7 +112,9 @@ export function StudioSidebar({ groups, navLabel, openLabel, closeLabel }: Props
       >
         {groups.map((group) => (
           <div key={group.title}>
-            <p className="mb-2 px-3 text-xs font-bold uppercase tracking-wider text-muted">{group.title}</p>
+            <p className="mb-2 px-3 text-xs font-bold uppercase tracking-wider text-muted">
+              {group.title}
+            </p>
             <ul className="space-y-1">
               {group.items.map((item) => {
                 const Icon = ICONS[item.icon];

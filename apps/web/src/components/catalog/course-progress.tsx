@@ -20,14 +20,22 @@ export function CourseProgress({ courseId, concepts, labels }: Props) {
   useEffect(() => {
     if (!session) return;
     courseProgress(courseId).then((res) => {
-      if (res.ok) setPassed(new Set(Object.entries(res.concepts).filter(([, v]) => v.status === 'PASSED').map(([id]) => id)));
+      if (res.ok)
+        setPassed(
+          new Set(
+            Object.entries(res.concepts)
+              .filter(([, v]) => v.status === 'PASSED')
+              .map(([id]) => id),
+          ),
+        );
     });
   }, [session, courseId]);
 
   // Marca en el temario los conceptos aprobados.
   useEffect(() => {
     if (!passed) return;
-    for (const id of passed) document.querySelector(`[data-concept="${id}"]`)?.setAttribute('data-passed', 'true');
+    for (const id of passed)
+      document.querySelector(`[data-concept="${id}"]`)?.setAttribute('data-passed', 'true');
   }, [passed]);
 
   const next = concepts.find((c) => !passed?.has(c.id)) ?? concepts[0];
@@ -46,11 +54,18 @@ export function CourseProgress({ courseId, concepts, labels }: Props) {
         <div className="min-w-48 flex-1">
           <p className="flex items-center gap-1.5 text-sm font-medium">
             {complete ? <CheckCircle2 className="size-4 text-sprout-strong" aria-hidden /> : null}
-            {complete ? labels.completed : labels.progress.replace('{done}', String(done)).replace('{total}', String(concepts.length))}
+            {complete
+              ? labels.completed
+              : labels.progress
+                  .replace('{done}', String(done))
+                  .replace('{total}', String(concepts.length))}
           </p>
           <div className="mt-1.5 flex gap-1" aria-hidden>
             {concepts.map((c) => (
-              <span key={c.id} className={`h-1.5 flex-1 rounded-full ${passed.has(c.id) ? 'bg-sprout' : 'bg-line'}`} />
+              <span
+                key={c.id}
+                className={`h-1.5 flex-1 rounded-full ${passed.has(c.id) ? 'bg-sprout' : 'bg-line'}`}
+              />
             ))}
           </div>
         </div>

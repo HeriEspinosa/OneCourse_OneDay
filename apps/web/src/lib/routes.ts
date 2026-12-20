@@ -47,20 +47,25 @@ export const routes = {
   section: (l: Locale, key: RouteKey, ...rest: string[]) => join(l, SEGMENTS[key][l], ...rest),
   courses: (l: Locale) => join(l, SEGMENTS.courses[l]),
   course: (l: Locale, slug: string) => join(l, SEGMENTS.courses[l], slug),
-  concept: (l: Locale, course: string, concept: string) => join(l, SEGMENTS.courses[l], course, concept),
+  concept: (l: Locale, course: string, concept: string) =>
+    join(l, SEGMENTS.courses[l], course, concept),
   paths: (l: Locale) => join(l, SEGMENTS.paths[l]),
   path: (l: Locale, slug: string) => join(l, SEGMENTS.paths[l], slug),
   specializations: (l: Locale) => join(l, SEGMENTS.specializations[l]),
   specialization: (l: Locale, slug: string) => join(l, SEGMENTS.specializations[l], slug),
   terms: (l: Locale, kind: TaxonomyKind) => join(l, SEGMENTS[TERM_ROUTE[kind]][l]),
-  term: (l: Locale, kind: TaxonomyKind, slug: string) => join(l, SEGMENTS[TERM_ROUTE[kind]][l], slug),
+  term: (l: Locale, kind: TaxonomyKind, slug: string) =>
+    join(l, SEGMENTS[TERM_ROUTE[kind]][l], slug),
   /** Intersección profesión × faceta: /es/profesiones/desarrollador-web/tecnologias/javascript */
-  intersection: (l: Locale, profession: string, kind: TaxonomyKind, term: string) => join(l, SEGMENTS.professions[l], profession, SEGMENTS[TERM_ROUTE[kind]][l], term),
+  intersection: (l: Locale, profession: string, kind: TaxonomyKind, term: string) =>
+    join(l, SEGMENTS.professions[l], profession, SEGMENTS[TERM_ROUTE[kind]][l], term),
   method: (l: Locale) => join(l, SEGMENTS.method[l]),
   certificates: (l: Locale) => join(l, SEGMENTS.certificates[l]),
   certificate: (l: Locale, code: string) => join(l, SEGMENTS.certificates[l], code),
-  search: (l: Locale, q?: string) => join(l, SEGMENTS.search[l]) + (q ? `?q=${encodeURIComponent(q)}` : ''),
-  signIn: (l: Locale, next?: string) => join(l, SEGMENTS.signIn[l]) + (next ? `?next=${encodeURIComponent(next)}` : ''),
+  search: (l: Locale, q?: string) =>
+    join(l, SEGMENTS.search[l]) + (q ? `?q=${encodeURIComponent(q)}` : ''),
+  signIn: (l: Locale, next?: string) =>
+    join(l, SEGMENTS.signIn[l]) + (next ? `?next=${encodeURIComponent(next)}` : ''),
   learning: (l: Locale) => join(l, SEGMENTS.learning[l]),
   developers: (l: Locale) => join(l, SEGMENTS.developers[l]),
   privacy: (l: Locale) => join(l, SEGMENTS.privacy[l]),
@@ -77,7 +82,10 @@ export function localizedRewrites() {
   return LOCALES.flatMap((locale) =>
     Object.values(SEGMENTS)
       .filter((s) => s[locale] !== s.en)
-      .map((s) => ({ source: `/${locale}/${s[locale]}/:path*`, destination: `/${locale}/${s.en}/:path*` })),
+      .map((s) => ({
+        source: `/${locale}/${s[locale]}/:path*`,
+        destination: `/${locale}/${s.en}/:path*`,
+      })),
   );
 }
 
@@ -86,7 +94,11 @@ export function localizedRedirects() {
   return LOCALES.flatMap((locale) =>
     Object.values(SEGMENTS)
       .filter((s) => s[locale] !== s.en)
-      .map((s) => ({ source: `/${locale}/${s.en}/:path*`, destination: `/${locale}/${s[locale]}/:path*`, permanent: true })),
+      .map((s) => ({
+        source: `/${locale}/${s.en}/:path*`,
+        destination: `/${locale}/${s[locale]}/:path*`,
+        permanent: true,
+      })),
   );
 }
 

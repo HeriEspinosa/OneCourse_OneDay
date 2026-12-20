@@ -89,7 +89,8 @@ export function SiteManager({
   const [savingLegal, setSavingLegal] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
 
-  const activeOverride = overrides.find((o) => o.kind === legalKind && o.locale === legalLocale) ?? null;
+  const activeOverride =
+    overrides.find((o) => o.kind === legalKind && o.locale === legalLocale) ?? null;
 
   useEffect(() => {
     if (activeOverride) {
@@ -162,7 +163,9 @@ export function SiteManager({
     try {
       const res = await deleteLegalOverrideAction(legalKind, legalLocale);
       if (res.ok) {
-        setOverrides((all) => all.filter((o) => !(o.kind === legalKind && o.locale === legalLocale)));
+        setOverrides((all) =>
+          all.filter((o) => !(o.kind === legalKind && o.locale === legalLocale)),
+        );
         setResetOpen(false);
         notify(t.legalReset, 'ok');
       } else {
@@ -292,8 +295,12 @@ export function SiteManager({
 
           {previewMsg ? (
             <div>
-              <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-muted">{t.preview}</p>
-              <div className={`rounded-xl border px-4 py-2.5 text-center text-sm font-medium ${TONE_PREVIEW[banner.tone]}`}>
+              <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-muted">
+                {t.preview}
+              </p>
+              <div
+                className={`rounded-xl border px-4 py-2.5 text-center text-sm font-medium ${TONE_PREVIEW[banner.tone]}`}
+              >
                 <span>{previewMsg}</span>
                 {banner.linkUrl && previewLink ? (
                   <span className="ml-2 font-bold underline">{previewLink}</span>
@@ -386,7 +393,11 @@ export function SiteManager({
               />
             </Field>
             <Field label={t.docLead}>
-              <input value={docLead} onChange={(e) => setDocLead(e.target.value)} className="input" />
+              <input
+                value={docLead}
+                onChange={(e) => setDocLead(e.target.value)}
+                className="input"
+              />
             </Field>
           </div>
 

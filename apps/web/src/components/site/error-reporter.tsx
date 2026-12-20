@@ -7,7 +7,8 @@ import { reportClientError } from '@/lib/report-client-error';
 export function ErrorReporter() {
   useEffect(() => {
     const onError = (event: ErrorEvent) => reportClientError('error', event.error ?? event.message);
-    const onRejection = (event: PromiseRejectionEvent) => reportClientError('unhandledrejection', event.reason);
+    const onRejection = (event: PromiseRejectionEvent) =>
+      reportClientError('unhandledrejection', event.reason);
     window.addEventListener('error', onError);
     window.addEventListener('unhandledrejection', onRejection);
     return () => {

@@ -26,7 +26,8 @@ async function TeamDetail({ slug, locale }: { slug: string; locale: Locale }) {
   const membership = await getOrganizationMembership(db, orgRow.id, user.id);
   if (!membership && user.role !== 'ADMIN') notFound();
 
-  const canManage = user.role === 'ADMIN' || membership?.role === 'OWNER' || membership?.role === 'MANAGER';
+  const canManage =
+    user.role === 'ADMIN' || membership?.role === 'OWNER' || membership?.role === 'MANAGER';
 
   const [dashboard, allPaths] = await Promise.all([
     getOrganizationTeamDashboard(db, orgRow.id, locale),
@@ -46,10 +47,15 @@ async function TeamDetail({ slug, locale }: { slug: string; locale: Locale }) {
     <div className="space-y-8">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-6">
         <div>
-          <Link href={routes.teams(locale)} className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-ink">
+          <Link
+            href={routes.teams(locale)}
+            className="inline-flex items-center gap-1 text-sm font-semibold text-muted hover:text-ink"
+          >
             <ArrowLeft className="size-4" aria-hidden /> {isEn ? 'All teams' : 'Todos los equipos'}
           </Link>
-          <h1 className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">{dashboard.name}</h1>
+          <h1 className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">
+            {dashboard.name}
+          </h1>
           <p className="mt-1 font-mono text-xs text-muted">{dashboard.slug}</p>
         </div>
         <Link href={routes.donate(locale)} className="btn btn-ghost text-sm">

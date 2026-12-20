@@ -19,9 +19,19 @@ describe('computeIntersections', () => {
     ];
     const pairs = computeIntersections(courses);
     // dev × js: 2 cursos, menos que dev (3) y que js (3) → página.
-    expect(pairs).toContainEqual({ professionId: 'dev', termId: 'js', kind: 'TECHNOLOGY', courseIds: ['c1', 'c2'] });
+    expect(pairs).toContainEqual({
+      professionId: 'dev',
+      termId: 'js',
+      kind: 'TECHNOLOGY',
+      courseIds: ['c1', 'c2'],
+    });
     // dev × retail: 2 cursos, menos que dev (3) y que retail (3) → página.
-    expect(pairs).toContainEqual({ professionId: 'dev', termId: 'retail', kind: 'INDUSTRY', courseIds: ['c1', 'c3'] });
+    expect(pairs).toContainEqual({
+      professionId: 'dev',
+      termId: 'retail',
+      kind: 'INDUSTRY',
+      courseIds: ['c1', 'c3'],
+    });
     // Las ramas no se combinan; con un solo curso no hay página.
     expect(pairs.some((p) => p.termId === 'tech' || p.termId === 'sql')).toBe(false);
     expect(pairs).toHaveLength(2);

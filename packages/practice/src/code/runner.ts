@@ -12,8 +12,7 @@ export interface CodeRunRequest {
 }
 
 export type CaseOutcome =
-  | { ok: true; value: unknown; ms: number }
-  | { ok: false; error: string; ms: number };
+  { ok: true; value: unknown; ms: number } | { ok: false; error: string; ms: number };
 
 export interface CodeRunResult {
   cases: CaseOutcome[];

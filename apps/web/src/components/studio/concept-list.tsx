@@ -43,13 +43,18 @@ export function ConceptList({
     const previous = rows;
     setRows(next);
     setAnnounce(t.saving);
-    const res = await reorderConcepts(courseId, next.map((r) => r.id));
+    const res = await reorderConcepts(
+      courseId,
+      next.map((r) => r.id),
+    );
     if (!res.ok) {
       setRows(previous);
       setAnnounce(t.saveFailed);
       return;
     }
-    setAnnounce(fmt(t.moved, { title: moved.title, position: next.indexOf(moved) + 1, total: next.length }));
+    setAnnounce(
+      fmt(t.moved, { title: moved.title, position: next.indexOf(moved) + 1, total: next.length }),
+    );
   };
 
   const moveTo = (id: string, target: number) => {
@@ -99,7 +104,10 @@ export function ConceptList({
               <span aria-hidden className="absolute -top-1.5 left-2 right-2 h-0.5 rounded bg-sun" />
             ) : null}
             {over === i + 1 && i === rows.length - 1 && dragging !== row.id ? (
-              <span aria-hidden className="absolute -bottom-1.5 left-2 right-2 h-0.5 rounded bg-sun" />
+              <span
+                aria-hidden
+                className="absolute -bottom-1.5 left-2 right-2 h-0.5 rounded bg-sun"
+              />
             ) : null}
             <GripVertical className="size-4 shrink-0 cursor-grab text-muted" aria-hidden />
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-paper font-display font-bold">

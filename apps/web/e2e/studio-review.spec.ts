@@ -6,16 +6,22 @@ import { signIn, uniqueEmail } from './helpers';
 const root = path.resolve(import.meta.dirname, '../../..');
 const MAILPIT = process.env.MAILPIT_URL ?? 'http://localhost:8026';
 const COURSE = 'Objeciones de precio en ventas';
-const grant = (email: string, role: string) => execSync(`pnpm admin:grant ${email} ${role}`, { cwd: root, stdio: 'pipe' });
+const grant = (email: string, role: string) =>
+  execSync(`pnpm admin:grant ${email} ${role}`, { cwd: root, stdio: 'pipe' });
 
 async function openCourse(page: Page) {
   await page.goto('/es/studio');
-  await page.getByRole('link', { name: new RegExp(COURSE) }).last().click();
+  await page
+    .getByRole('link', { name: new RegExp(COURSE) })
+    .last()
+    .click();
   await expect(page.getByRole('heading', { name: COURSE, level: 1 })).toBeVisible();
 }
 
 async function mailSubjects(to: string): Promise<string[]> {
-  const res = (await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${to}`)}`)).json()) as { messages: Array<{ Subject: string }> };
+  const res = (await (
+    await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${to}`)}`)
+  ).json()) as { messages: Array<{ Subject: string }> };
   return res.messages.map((m) => m.Subject);
 }
 
@@ -39,7 +45,9 @@ test('flujo editorial: historial, revisión, cambios pedidos y aprobación', asy
     const leftover = admin.getByRole('button', { name: 'Aprobar y publicar' });
     if (await leftover.isVisible()) {
       await leftover.click();
-      await expect(admin.getByText('¡Publicado!', { exact: false })).toBeVisible({ timeout: 60_000 });
+      await expect(admin.getByText('¡Publicado!', { exact: false })).toBeVisible({
+        timeout: 60_000,
+      });
     }
 
     // Editor: guarda un concepto y usa el historial para comparar y restaurar.
@@ -64,9 +72,13 @@ test('flujo editorial: historial, revisión, cambios pedidos y aprobación', asy
     // Los editores también publican; la revisión es una segunda mirada opcional.
     await expect(editor.getByRole('button', { name: 'Publicar cambios' })).toBeVisible();
     await editor.getByRole('button', { name: 'Enviar a revisión' }).click();
-    await editor.getByPlaceholder('Qué cambiaste y en qué fijarse…').fill('Revisé el primer concepto.');
+    await editor
+      .getByPlaceholder('Qué cambiaste y en qué fijarse…')
+      .fill('Revisé el primer concepto.');
     await editor.getByRole('button', { name: 'Enviar', exact: true }).click();
-    await expect(editor.getByText('Enviado a revisión. Avisamos al equipo.')).toBeVisible({ timeout: 60_000 });
+    await expect(editor.getByText('Enviado a revisión. Avisamos al equipo.')).toBeVisible({
+      timeout: 60_000,
+    });
     await expect.poll(() => mailSubjects(adminEmail)).toContain(`Revisión pendiente: ${COURSE}`);
 
     // Administrador: lo ve pendiente, pide cambios (la nota es obligatoria).
@@ -86,7 +98,9 @@ test('flujo editorial: historial, revisión, cambios pedidos y aprobación', asy
     await expect(editor.getByText(changesNote)).toBeVisible();
     await editor.getByRole('button', { name: 'Enviar a revisión' }).click();
     await editor.getByRole('button', { name: 'Enviar', exact: true }).click();
-    await expect(editor.getByText('Enviado a revisión.', { exact: false })).toBeVisible({ timeout: 60_000 });
+    await expect(editor.getByText('Enviado a revisión.', { exact: false })).toBeVisible({
+      timeout: 60_000,
+    });
 
     await openCourse(admin);
     await admin.getByRole('button', { name: 'Aprobar y publicar' }).click();

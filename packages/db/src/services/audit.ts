@@ -41,7 +41,10 @@ export async function recordAudit(db: Db, input: AuditEntryInput): Promise<void>
 }
 
 /** Lista las últimas entradas de la bitácora administrativa (opcionalmente filtradas por acción). */
-export async function listAudit(db: Db, options: { take?: number; action?: string } = {}): Promise<AuditEntryView[]> {
+export async function listAudit(
+  db: Db,
+  options: { take?: number; action?: string } = {},
+): Promise<AuditEntryView[]> {
   const take = Math.min(Math.max(options.take ?? 50, 1), 200);
   return db.auditLog.findMany({
     where: options.action ? { action: options.action } : undefined,

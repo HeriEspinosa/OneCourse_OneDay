@@ -21,7 +21,14 @@ export interface SequenceRecord {
   certificatesCount: number;
   translations: Record<
     Locale,
-    { title: string; slug: string; summary: string; outcomes: string; seoTitle: string; seoDescription: string }
+    {
+      title: string;
+      slug: string;
+      summary: string;
+      outcomes: string;
+      seoTitle: string;
+      seoDescription: string;
+    }
   >;
 }
 
@@ -72,7 +79,11 @@ function SequenceEditorForm({
   }, [state, notify, common.saved, common.error]);
 
   return (
-    <form key={editing?.id ?? `new-${kind}`} action={formAction} className="space-y-3 border-t border-line pt-4">
+    <form
+      key={editing?.id ?? `new-${kind}`}
+      action={formAction}
+      className="space-y-3 border-t border-line pt-4"
+    >
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-bold">
           {editing ? fmt(t.editing, { key: editing.key }) : kind === 'path' ? t.newPath : t.newSpec}
@@ -104,7 +115,13 @@ function SequenceEditorForm({
           />
         </Field>
         <Field label={t.order}>
-          <input name="order" type="number" min={0} defaultValue={editing?.order ?? 0} className="input" />
+          <input
+            name="order"
+            type="number"
+            min={0}
+            defaultValue={editing?.order ?? 0}
+            className="input"
+          />
         </Field>
       </div>
 
@@ -188,7 +205,10 @@ export function PathsManager({
 }: Props) {
   const router = useRouter();
   const { notify } = useToast();
-  const [deleting, setDeleting] = useState<{ kind: 'path' | 'specialization'; record: SequenceRecord } | null>(null);
+  const [deleting, setDeleting] = useState<{
+    kind: 'path' | 'specialization';
+    record: SequenceRecord;
+  } | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
   const editingPath = editingParam?.startsWith('path:')

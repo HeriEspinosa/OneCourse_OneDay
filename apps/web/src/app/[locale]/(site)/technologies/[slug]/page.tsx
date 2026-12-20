@@ -1,4 +1,8 @@
-import { TermDetailPage, termDetailMetadata, termStaticParams } from '@/components/catalog/term-pages';
+import {
+  TermDetailPage,
+  termDetailMetadata,
+  termStaticParams,
+} from '@/components/catalog/term-pages';
 import { getLocale } from '@/i18n/server';
 
 export const instant = false;

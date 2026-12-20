@@ -15,7 +15,15 @@ interface Hit {
 interface Props {
   locale: Locale;
   searchPage: string;
-  labels: { button: string; placeholder: string; hint: string; shortcut: string; close: string; empty: string; typesLabels: Record<Hit['type'], string> };
+  labels: {
+    button: string;
+    placeholder: string;
+    hint: string;
+    shortcut: string;
+    close: string;
+    empty: string;
+    typesLabels: Record<Hit['type'], string>;
+  };
 }
 
 /** Buscador instantáneo (Ctrl/⌘ + K) con <dialog> nativo: cero dependencias. */
@@ -53,7 +61,9 @@ export function SearchPalette({ locale, searchPage, labels }: Props) {
     setLoading(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/search?locale=${locale}&q=${encodeURIComponent(query)}`, { signal: controller.signal });
+        const res = await fetch(`/api/search?locale=${locale}&q=${encodeURIComponent(query)}`, {
+          signal: controller.signal,
+        });
         const data = (await res.json()) as { hits: Hit[] };
         setHits(data.hits);
         setActive(0);
@@ -126,7 +136,11 @@ export function SearchPalette({ locale, searchPage, labels }: Props) {
             aria-controls="one-search-results"
             aria-activedescendant={hits[active] ? `one-hit-${active}` : undefined}
           />
-          <button type="button" onClick={() => dialog.current?.close()} className="text-sm text-muted hover:text-ink">
+          <button
+            type="button"
+            onClick={() => dialog.current?.close()}
+            className="text-sm text-muted hover:text-ink"
+          >
             {labels.close}
           </button>
         </div>
@@ -134,7 +148,9 @@ export function SearchPalette({ locale, searchPage, labels }: Props) {
           {query.trim().length < 2 ? (
             <li className="px-3 py-6 text-center text-sm text-muted">{labels.hint}</li>
           ) : hits.length === 0 && !loading ? (
-            <li className="px-3 py-6 text-center text-sm text-muted">{labels.empty.replace('{q}', query)}</li>
+            <li className="px-3 py-6 text-center text-sm text-muted">
+              {labels.empty.replace('{q}', query)}
+            </li>
           ) : (
             hits.map((hit, i) => (
               <li key={hit.href} id={`one-hit-${i}`} role="option" aria-selected={i === active}>
@@ -149,7 +165,9 @@ export function SearchPalette({ locale, searchPage, labels }: Props) {
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate font-semibold">{hit.title}</span>
-                    {hit.summary ? <span className="block truncate text-sm text-muted">{hit.summary}</span> : null}
+                    {hit.summary ? (
+                      <span className="block truncate text-sm text-muted">{hit.summary}</span>
+                    ) : null}
                   </span>
                 </button>
               </li>

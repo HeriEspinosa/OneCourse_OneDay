@@ -18,7 +18,11 @@ export function normalizeDatabaseUrl(connectionString: string): string {
   try {
     const url = new URL(connectionString);
     const sslmode = url.searchParams.get('sslmode');
-    if (sslmode && ALIASED_SSL_MODES.has(sslmode) && url.searchParams.get('uselibpqcompat') !== 'true') {
+    if (
+      sslmode &&
+      ALIASED_SSL_MODES.has(sslmode) &&
+      url.searchParams.get('uselibpqcompat') !== 'true'
+    ) {
       url.searchParams.set('sslmode', 'verify-full');
       return url.toString();
     }

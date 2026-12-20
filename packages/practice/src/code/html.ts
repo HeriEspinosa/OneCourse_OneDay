@@ -77,7 +77,8 @@ export interface HtmlCheckResult {
 }
 
 const norm = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
-const list = (v: string | string[] | undefined) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]);
+const list = (v: string | string[] | undefined) =>
+  v === undefined ? undefined : Array.isArray(v) ? v : [v];
 
 const NAMED_COLORS: Record<string, string> = {
   black: '#000000',
@@ -103,7 +104,10 @@ const NAMED_COLORS: Record<string, string> = {
   pink: '#ffc0cb',
   gold: '#ffd700',
 };
-const NAMED = new RegExp(String.raw`(^|[\s(,])(${Object.keys(NAMED_COLORS).join('|')})(?=$|[\s),])`, 'g');
+const NAMED = new RegExp(
+  String.raw`(^|[\s(,])(${Object.keys(NAMED_COLORS).join('|')})(?=$|[\s),])`,
+  'g',
+);
 
 /** Normaliza valores CSS para compararlos: espacios, mayúsculas, colores (nombre, #abc, rgb()) y ceros con unidad. */
 export function normCssValue(value: string): string {
@@ -111,7 +115,11 @@ export function normCssValue(value: string): string {
     .replace(NAMED, (_, before: string, name: string) => `${before}${NAMED_COLORS[name]}`)
     .replace(/\s*([(),/])\s*/g, '$1')
     .replace(/#([0-9a-f])([0-9a-f])([0-9a-f])\b/g, '#$1$1$2$2$3$3')
-    .replace(/rgba?\((\d+),(\d+),(\d+)(?:,(?:1|1\.0+))?\)/g, (_, r: string, g: string, b: string) => `#${[r, g, b].map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`)
+    .replace(
+      /rgba?\((\d+),(\d+),(\d+)(?:,(?:1|1\.0+))?\)/g,
+      (_, r: string, g: string, b: string) =>
+        `#${[r, g, b].map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`,
+    )
     .replace(/(^|[\s(,])0(?:px|rem|em|%)(?=$|[\s),])/g, (_, before: string) => `${before}0`);
 }
 
@@ -165,7 +173,12 @@ export function parseCss(source: string): CssRule[] {
       const body = text.slice(open + 1, j - 1);
       if (prelude.startsWith('@media')) walk(body, norm(prelude.slice(6)));
       else if (prelude.startsWith('@supports') || prelude.startsWith('@layer')) walk(body, media);
-      else if (!prelude.startsWith('@')) rules.push({ selectors: splitSelectorList(prelude), decls: parseDecls(body), ...(media ? { media } : {}) });
+      else if (!prelude.startsWith('@'))
+        rules.push({
+          selectors: splitSelectorList(prelude),
+          decls: parseDecls(body),
+          ...(media ? { media } : {}),
+        });
       i = j;
     }
   };
@@ -222,11 +235,15 @@ export function specificity(selector: string): number {
       if (selector[end] === '(') {
         const close = closingParen(selector, end);
         const args = selector.slice(end + 1, close);
-        if (name === 'is' || name === 'not' || name === 'has' || name === 'matches') score += Math.max(0, ...splitSelectorList(args).map(specificity));
+        if (name === 'is' || name === 'not' || name === 'has' || name === 'matches')
+          score += Math.max(0, ...splitSelectorList(args).map(specificity));
         else if (name !== 'where') score += 100;
         i = close + 1;
       } else {
-        score += name === 'before' || name === 'after' || name === 'first-line' || name === 'first-letter' ? 1 : 100;
+        score +=
+          name === 'before' || name === 'after' || name === 'first-line' || name === 'first-letter'
+            ? 1
+            : 100;
         i = end;
       }
     } else if (/[a-z]/i.test(ch)) {
@@ -260,10 +277,20 @@ interface Candidate {
   value: string;
 }
 
-const beats = (a: Candidate, b: Candidate) => (a.important !== b.important ? a.important : a.spec !== b.spec ? a.spec > b.spec : a.order >= b.order);
+const beats = (a: Candidate, b: Candidate) =>
+  a.important !== b.important
+    ? a.important
+    : a.spec !== b.spec
+      ? a.spec > b.spec
+      : a.order >= b.order;
 
 /** Valor declarado que gana para `property` en el elemento (sin herencia). */
-function cascadedValue(el: ElementLike, rules: CssRule[], properties: string[], opts: { state?: string; media?: string }): string | undefined {
+function cascadedValue(
+  el: ElementLike,
+  rules: CssRule[],
+  properties: string[],
+  opts: { state?: string; media?: string },
+): string | undefined {
   let best: Candidate | undefined;
   const consider = (candidate: Candidate) => {
     if (!best || beats(candidate, best)) best = candidate;
@@ -274,24 +301,57 @@ function cascadedValue(el: ElementLike, rules: CssRule[], properties: string[], 
     if (!decl) return;
     if (rule.media && !(opts.media && rule.media.includes(norm(opts.media)))) return;
     const matching = rule.selectors.filter((sel) => matchesInState(el, sel, opts.state));
-    if (matching.length) consider({ important: decl.important, spec: Math.max(...matching.map(specificity)), order, value: decl.value });
+    if (matching.length)
+      consider({
+        important: decl.important,
+        spec: Math.max(...matching.map(specificity)),
+        order,
+        value: decl.value,
+      });
   });
   const inline = el.getAttribute('style');
   const decl = inline ? declIn(parseDecls(inline)) : undefined;
-  if (decl) consider({ important: decl.important, spec: 1_000_000, order: rules.length, value: decl.value });
+  if (decl)
+    consider({
+      important: decl.important,
+      spec: 1_000_000,
+      order: rules.length,
+      value: decl.value,
+    });
   return best?.value;
 }
 
 /** Propiedades que los hijos heredan del padre si nadie se las declara. */
 const INHERITED = new Set([
-  'color', 'font', 'font-family', 'font-size', 'font-style', 'font-weight', 'line-height', 'letter-spacing', 'word-spacing',
-  'text-align', 'text-indent', 'text-transform', 'white-space', 'visibility', 'cursor', 'direction', 'list-style', 'list-style-type',
+  'color',
+  'font',
+  'font-family',
+  'font-size',
+  'font-style',
+  'font-weight',
+  'line-height',
+  'letter-spacing',
+  'word-spacing',
+  'text-align',
+  'text-indent',
+  'text-transform',
+  'white-space',
+  'visibility',
+  'cursor',
+  'direction',
+  'list-style',
+  'list-style-type',
 ]);
 
 const BOLD = { 'font-weight': 'bold' };
 /** Lo esencial de la hoja del navegador: corta la herencia donde el navegador ya decide. */
 const USER_AGENT: Record<string, Record<string, string>> = {
-  a: { color: 'linktext', 'text-decoration': 'underline', 'text-decoration-line': 'underline', cursor: 'pointer' },
+  a: {
+    color: 'linktext',
+    'text-decoration': 'underline',
+    'text-decoration-line': 'underline',
+    cursor: 'pointer',
+  },
   b: BOLD,
   strong: BOLD,
   th: BOLD,
@@ -304,7 +364,13 @@ const USER_AGENT: Record<string, Record<string, string>> = {
 };
 
 /** Valor que recibe el elemento: cascada → hoja del navegador → herencia del padre. */
-function resolvedValue(el: ElementLike, rules: CssRule[], properties: string[], opts: { state?: string; media?: string }, depth = 0): string | undefined {
+function resolvedValue(
+  el: ElementLike,
+  rules: CssRule[],
+  properties: string[],
+  opts: { state?: string; media?: string },
+  depth = 0,
+): string | undefined {
   const own = cascadedValue(el, rules, properties, opts);
   const inherit = own !== undefined && norm(own) === 'inherit';
   if (own !== undefined && !inherit) return own;
@@ -314,7 +380,9 @@ function resolvedValue(el: ElementLike, rules: CssRule[], properties: string[], 
     if (uaValue) return uaValue;
     if (!properties.some((p) => INHERITED.has(p))) return undefined;
   }
-  return el.parentElement && depth < 64 ? resolvedValue(el.parentElement, rules, properties, opts, depth + 1) : undefined;
+  return el.parentElement && depth < 64
+    ? resolvedValue(el.parentElement, rules, properties, opts, depth + 1)
+    : undefined;
 }
 
 export function runHtmlChecks(doc: DomLike, checks: HtmlCheck[]): HtmlCheckResult[] {
@@ -343,7 +411,8 @@ function evaluate(doc: DomLike, css: CssRule[], check: HtmlCheck): HtmlCheckFail
     const expected = list(check.css.value)?.map(normCssValue);
     const forbidden = list(check.css.not)?.map(normCssValue);
     // Con solo `not`, no declarar la propiedad también cumple.
-    const mustDeclare = expected !== undefined || check.css.valueIncludes !== undefined || forbidden === undefined;
+    const mustDeclare =
+      expected !== undefined || check.css.valueIncludes !== undefined || forbidden === undefined;
     if (!elements.length) return mustDeclare ? { code: 'missing' } : undefined;
     for (const el of elements) {
       const value = resolvedValue(el, css, properties, { state, media });
@@ -354,18 +423,28 @@ function evaluate(doc: DomLike, css: CssRule[], check: HtmlCheck): HtmlCheckFail
       const v = normCssValue(value);
       if (forbidden?.includes(v)) return { code: 'css-value', property, value };
       if (expected && !expected.includes(v)) return { code: 'css-value', property, value };
-      if (check.css.valueIncludes !== undefined && !v.includes(normCssValue(check.css.valueIncludes))) return { code: 'css-value', property, value };
+      if (
+        check.css.valueIncludes !== undefined &&
+        !v.includes(normCssValue(check.css.valueIncludes))
+      )
+        return { code: 'css-value', property, value };
     }
     return undefined;
   }
 
   const found = select(doc, check.selector);
   if (!found) return { code: 'selector' };
-  const inspectsFirst = check.text !== undefined || check.textIncludes !== undefined || check.attr !== undefined;
+  const inspectsFirst =
+    check.text !== undefined || check.textIncludes !== undefined || check.attr !== undefined;
   // Sin condiciones explícitas, la comprobación significa «existe al menos uno».
   const count = check.count ?? (inspectsFirst ? undefined : { min: 1 });
   const n = found.length;
-  if (count && ((count.eq !== undefined && n !== count.eq) || (count.min !== undefined && n < count.min) || (count.max !== undefined && n > count.max))) {
+  if (
+    count &&
+    ((count.eq !== undefined && n !== count.eq) ||
+      (count.min !== undefined && n < count.min) ||
+      (count.max !== undefined && n > count.max))
+  ) {
     return { code: 'count', found: n };
   }
   if (!inspectsFirst) return undefined;
@@ -373,12 +452,16 @@ function evaluate(doc: DomLike, css: CssRule[], check: HtmlCheck): HtmlCheckFail
   const first = found[0];
   if (!first) return { code: 'missing' };
   const text = (first.textContent ?? '').replace(/\s+/g, ' ').trim();
-  if (check.text !== undefined && norm(text) !== norm(check.text)) return { code: 'text', value: text.slice(0, 80) };
-  if (check.textIncludes !== undefined && !norm(text).includes(norm(check.textIncludes))) return { code: 'text', value: text.slice(0, 80) };
+  if (check.text !== undefined && norm(text) !== norm(check.text))
+    return { code: 'text', value: text.slice(0, 80) };
+  if (check.textIncludes !== undefined && !norm(text).includes(norm(check.textIncludes)))
+    return { code: 'text', value: text.slice(0, 80) };
   if (check.attr) {
     const value = first.getAttribute(check.attr.name);
-    if ((check.attr.exists ?? true) !== (value !== null)) return { code: 'attr', name: check.attr.name, value };
-    if (check.attr.equals !== undefined && norm(value) !== norm(check.attr.equals)) return { code: 'attr', name: check.attr.name, value };
+    if ((check.attr.exists ?? true) !== (value !== null))
+      return { code: 'attr', name: check.attr.name, value };
+    if (check.attr.equals !== undefined && norm(value) !== norm(check.attr.equals))
+      return { code: 'attr', name: check.attr.name, value };
   }
   return undefined;
 }

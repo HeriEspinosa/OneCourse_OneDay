@@ -33,16 +33,95 @@ const VAGUE_VERBS: Record<Locale, readonly string[]> = {
 
 /** Verbos de acción frecuentes en inglés (taxonomía de Bloom, niveles aplicar → crear). */
 const EN_ACTION_VERBS = new Set([
-  'apply', 'analyze', 'analyse', 'build', 'calculate', 'classify', 'compare', 'compose', 'configure',
-  'construct', 'create', 'debug', 'deploy', 'design', 'detect', 'diagnose', 'draft', 'estimate',
-  'evaluate', 'execute', 'explain', 'fix', 'handle', 'identify', 'implement', 'install', 'measure',
-  'model', 'negotiate', 'organize', 'perform', 'plan', 'predict', 'prioritize', 'refactor', 'resolve',
-  'respond', 'run', 'solve', 'structure', 'test', 'transform', 'use', 'validate', 'write', 'filter',
-  'map', 'reduce', 'merge', 'commit', 'branch', 'revert', 'recover', 'counter', 'close', 'present',
-  'choose', 'decide', 'distinguish', 'convert', 'combine', 'declare', 'define', 'describe',
-  'save', 'undo', 'translate', 'listen', 'track', 'ship', 'draw', 'sketch', 'review', 'set',
-  'query', 'summarize', 'summarise', 'sort', 'join', 'aggregate', 'group', 'visualize', 'clean', 'automate',
-  'style', 'lay', 'markup', 'align', 'adapt',
+  'apply',
+  'analyze',
+  'analyse',
+  'build',
+  'calculate',
+  'classify',
+  'compare',
+  'compose',
+  'configure',
+  'construct',
+  'create',
+  'debug',
+  'deploy',
+  'design',
+  'detect',
+  'diagnose',
+  'draft',
+  'estimate',
+  'evaluate',
+  'execute',
+  'explain',
+  'fix',
+  'handle',
+  'identify',
+  'implement',
+  'install',
+  'measure',
+  'model',
+  'negotiate',
+  'organize',
+  'perform',
+  'plan',
+  'predict',
+  'prioritize',
+  'refactor',
+  'resolve',
+  'respond',
+  'run',
+  'solve',
+  'structure',
+  'test',
+  'transform',
+  'use',
+  'validate',
+  'write',
+  'filter',
+  'map',
+  'reduce',
+  'merge',
+  'commit',
+  'branch',
+  'revert',
+  'recover',
+  'counter',
+  'close',
+  'present',
+  'choose',
+  'decide',
+  'distinguish',
+  'convert',
+  'combine',
+  'declare',
+  'define',
+  'describe',
+  'save',
+  'undo',
+  'translate',
+  'listen',
+  'track',
+  'ship',
+  'draw',
+  'sketch',
+  'review',
+  'set',
+  'query',
+  'summarize',
+  'summarise',
+  'sort',
+  'join',
+  'aggregate',
+  'group',
+  'visualize',
+  'clean',
+  'automate',
+  'style',
+  'lay',
+  'markup',
+  'align',
+  'adapt',
 ]);
 
 export type ObjectiveVerdict =
@@ -62,7 +141,11 @@ function firstWord(text: string): string {
  * - es: se espera un infinitivo (crear, calcular, resolver…) o imperativo de 2ª persona.
  * - en: se espera un verbo de acción de la lista de Bloom.
  */
-export function evaluateObjective(text: string, locale: Locale, maxChars: number): ObjectiveVerdict {
+export function evaluateObjective(
+  text: string,
+  locale: Locale,
+  maxChars: number,
+): ObjectiveVerdict {
   const value = text.trim();
   if (!value) return { ok: false, reason: 'empty' };
   if (value.length > maxChars) return { ok: false, reason: 'too-long' };
@@ -78,5 +161,7 @@ export function evaluateObjective(text: string, locale: Locale, maxChars: number
     return isInfinitive ? { ok: true, verb } : { ok: false, reason: 'not-action-verb', verb };
   }
 
-  return EN_ACTION_VERBS.has(verb) ? { ok: true, verb } : { ok: false, reason: 'not-action-verb', verb };
+  return EN_ACTION_VERBS.has(verb)
+    ? { ok: true, verb }
+    : { ok: false, reason: 'not-action-verb', verb };
 }

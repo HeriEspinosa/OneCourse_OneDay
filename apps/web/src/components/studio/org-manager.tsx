@@ -77,10 +77,20 @@ export function OrgActions({ org, labels: t, common }: OrgActionsProps) {
         <Trash2 className="size-4" aria-hidden />
       </button>
 
-      <Dialog open={editOpen} onClose={() => setEditOpen(false)} title={t.editOrg} closeLabel={common.close}>
+      <Dialog
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        title={t.editOrg}
+        closeLabel={common.close}
+      >
         <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
           <Field label={t.name}>
-            <input value={name} onChange={(e) => setName(e.target.value)} required className="input" />
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              className="input"
+            />
           </Field>
           <Field label={t.allowedDomains} hint={t.commaSeparated}>
             <input

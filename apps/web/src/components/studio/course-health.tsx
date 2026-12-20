@@ -34,14 +34,24 @@ export function CourseHealth({
       label: fmt(t.concepts, { n: conceptCount }),
       value: Math.min(conceptCount, ONE_LAWS.maxConcepts),
       max: ONE_LAWS.minConcepts,
-      tone: conceptCount > ONE_LAWS.maxConcepts ? ('danger' as const) : conceptsOk ? undefined : ('sun' as const),
+      tone:
+        conceptCount > ONE_LAWS.maxConcepts
+          ? ('danger' as const)
+          : conceptsOk
+            ? undefined
+            : ('sun' as const),
       ok: conceptsOk,
     },
     {
       label: fmt(t.minutes, { n: totalMinutes }),
       value: Math.min(totalMinutes, ONE_LAWS.maxCourseMinutes),
       max: ONE_LAWS.maxCourseMinutes,
-      tone: totalMinutes > ONE_LAWS.maxCourseMinutes ? ('danger' as const) : minutesOk ? ('sky' as const) : ('sun' as const),
+      tone:
+        totalMinutes > ONE_LAWS.maxCourseMinutes
+          ? ('danger' as const)
+          : minutesOk
+            ? ('sky' as const)
+            : ('sun' as const),
       ok: minutesOk,
     },
     {
@@ -73,7 +83,11 @@ export function CourseHealth({
         {items.map((item) => (
           <div key={item.label} className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className={item.ok ? 'font-semibold text-sprout-strong' : 'font-medium text-ink-soft'}>
+              <span
+                className={
+                  item.ok ? 'font-semibold text-sprout-strong' : 'font-medium text-ink-soft'
+                }
+              >
                 {item.label}
               </span>
             </div>

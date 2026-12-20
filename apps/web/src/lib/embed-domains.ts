@@ -3,7 +3,8 @@
  * Construye directivas CSP `frame-ancestors` seguras impidiendo inyección de caracteres en cabeceras.
  */
 
-const SAFE_HOST_PATTERN = /^(?:\*\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::\d{1,5})?$/i;
+const SAFE_HOST_PATTERN =
+  /^(?:\*\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::\d{1,5})?$/i;
 
 /**
  * Convierte una entrada de `Organization.domains` (p. ej. `intranet.acme.com`, `*.acme.com` o `https://lms.acme.com`)
@@ -22,7 +23,11 @@ export function normalizeEmbedDomain(raw: string): string | null {
   if (!host || !SAFE_HOST_PATTERN.test(host)) return null;
 
   // En entornos locales se permite http://localhost o 127.0.0.1; para el resto se fuerza https://
-  const isLocal = host === 'localhost' || host.startsWith('localhost:') || host === '127.0.0.1' || host.startsWith('127.0.0.1:');
+  const isLocal =
+    host === 'localhost' ||
+    host.startsWith('localhost:') ||
+    host === '127.0.0.1' ||
+    host.startsWith('127.0.0.1:');
   if (hasExplicitHttp && isLocal) return `http://${host}`;
   return `https://${host}`;
 }
@@ -31,7 +36,10 @@ export function normalizeEmbedDomain(raw: string): string | null {
  * Construye el valor de la directiva `frame-ancestors` a partir de los dominios configurados
  * en las organizaciones activas. Siempre incluye `'self'`.
  */
-export function buildEmbedFrameAncestors(domains: Iterable<string>, options?: { allowAny?: boolean }): string {
+export function buildEmbedFrameAncestors(
+  domains: Iterable<string>,
+  options?: { allowAny?: boolean },
+): string {
   if (options?.allowAny) return 'frame-ancestors *';
   const normalized = new Set<string>(["'self'"]);
   for (const domain of domains) {

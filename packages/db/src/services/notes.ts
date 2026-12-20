@@ -24,19 +24,28 @@ export async function getConceptNote(db: Db, userId: string, conceptId: string) 
 /** Crea o actualiza el marcador y/o nota personal del estudiante en un concepto. */
 export async function upsertConceptNote(
   db: Db,
-  params: { userId: string; conceptId: string; courseId: string; bookmarked?: boolean; content?: string },
+  params: {
+    userId: string;
+    conceptId: string;
+    courseId: string;
+    bookmarked?: boolean;
+    content?: string;
+  },
 ) {
   const existing = await db.conceptNote.findUnique({
     where: { userId_conceptId: { userId: params.userId, conceptId: params.conceptId } },
   });
 
   const nextBookmarked = params.bookmarked ?? existing?.bookmarked ?? false;
-  const nextContent = params.content !== undefined ? params.content.trim() : (existing?.content ?? '');
+  const nextContent =
+    params.content !== undefined ? params.content.trim() : (existing?.content ?? '');
 
   // Si el estudiante quita el marcador y deja la nota vacía, eliminamos la fila para no acumular basura.
   if (!nextBookmarked && !nextContent) {
     if (existing) {
-      await db.conceptNote.delete({ where: { userId_conceptId: { userId: params.userId, conceptId: params.conceptId } } });
+      await db.conceptNote.delete({
+        where: { userId_conceptId: { userId: params.userId, conceptId: params.conceptId } },
+      });
     }
     return { bookmarked: false, content: '', updatedAt: new Date() };
   }
@@ -59,7 +68,11 @@ export async function upsertConceptNote(
 }
 
 /** Lista los marcadores y notas del estudiante enriquecidos con slugs y títulos publicados. */
-export async function listUserNotes(db: Db, userId: string, locale: Locale): Promise<SavedConceptNote[]> {
+export async function listUserNotes(
+  db: Db,
+  userId: string,
+  locale: Locale,
+): Promise<SavedConceptNote[]> {
   const notes = await db.conceptNote.findMany({
     where: { userId },
     orderBy: { updatedAt: 'desc' },

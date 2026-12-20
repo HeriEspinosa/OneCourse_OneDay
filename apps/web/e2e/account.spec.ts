@@ -24,7 +24,10 @@ test('descargar mis datos y borrar mi cuenta', async ({ page }) => {
   const res = await page.request.get('/api/account/export');
   expect(res.status()).toBe(200);
   expect(res.headers()['content-disposition']).toContain('attachment');
-  const data = (await res.json()) as { user: { email: string }; sessions: Array<Record<string, unknown>> };
+  const data = (await res.json()) as {
+    user: { email: string };
+    sessions: Array<Record<string, unknown>>;
+  };
   expect(data.user.email).toBe(email);
   expect(Object.keys(data.sessions[0]!)).not.toContain('token');
 
@@ -38,7 +41,11 @@ test('descargar mis datos y borrar mi cuenta', async ({ page }) => {
   await expect(page).toHaveURL(/\/es$/);
 
   // Sin sesión: ni pista, ni datos, y «Mi aprendizaje» vuelve a pedir entrar.
-  expect((await page.context().cookies()).some((c) => c.name === 'one_auth' || c.name.includes('better-auth.session'))).toBe(false);
+  expect(
+    (await page.context().cookies()).some(
+      (c) => c.name === 'one_auth' || c.name.includes('better-auth.session'),
+    ),
+  ).toBe(false);
   expect((await page.request.get('/api/account/export')).status()).toBe(401);
   await page.goto('/es/mi-aprendizaje');
   await expect(page).toHaveURL(/\/es\/entrar/);

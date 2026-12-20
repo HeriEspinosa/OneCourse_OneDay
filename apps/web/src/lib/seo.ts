@@ -83,18 +83,28 @@ export function websiteLd(locale: Locale): WithContext<WebSite> {
     publisher: { '@id': `${SITE_URL}/#organization` },
     potentialAction: {
       '@type': 'SearchAction',
-      target: { '@type': 'EntryPoint', urlTemplate: `${absolute(routes.search(locale))}?q={search_term_string}` },
+      target: {
+        '@type': 'EntryPoint',
+        urlTemplate: `${absolute(routes.search(locale))}?q={search_term_string}`,
+      },
       // @ts-expect-error: propiedad válida de schema.org no tipada en schema-dts
       'query-input': 'required name=search_term_string',
     },
   };
 }
 
-export function breadcrumbLd(items: Array<{ name: string; href: string }>): WithContext<BreadcrumbList> {
+export function breadcrumbLd(
+  items: Array<{ name: string; href: string }>,
+): WithContext<BreadcrumbList> {
   return {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
-    itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, item: absolute(item.href) })),
+    itemListElement: items.map((item, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: item.name,
+      item: absolute(item.href),
+    })),
   };
 }
 
@@ -130,7 +140,12 @@ export function courseLd(course: CourseReadModel, locale: Locale): WithContext<C
         '@type': 'CourseInstance',
         courseMode: 'Online',
         courseWorkload: minutesToIsoDuration(course.minutes),
-        courseSchedule: { '@type': 'Schedule', duration: minutesToIsoDuration(course.minutes), repeatFrequency: 'P1D', repeatCount: 1 },
+        courseSchedule: {
+          '@type': 'Schedule',
+          duration: minutesToIsoDuration(course.minutes),
+          repeatFrequency: 'P1D',
+          repeatCount: 1,
+        },
       },
     ],
     syllabusSections: course.concepts.map((c) => ({
@@ -142,7 +157,11 @@ export function courseLd(course: CourseReadModel, locale: Locale): WithContext<C
   };
 }
 
-export function conceptLd(course: CourseReadModel, concept: ConceptReadModel, locale: Locale): Array<WithContext<LearningResource | Quiz | VideoObject>> {
+export function conceptLd(
+  course: CourseReadModel,
+  concept: ConceptReadModel,
+  locale: Locale,
+): Array<WithContext<LearningResource | Quiz | VideoObject>> {
   const url = absolute(routes.concept(locale, course.slug, concept.slug));
   const out: Array<WithContext<LearningResource | Quiz | VideoObject>> = [
     {
@@ -157,7 +176,11 @@ export function conceptLd(course: CourseReadModel, concept: ConceptReadModel, lo
       timeRequired: minutesToIsoDuration(concept.minutes),
       learningResourceType: ['Lesson', 'Practice'],
       educationalUse: 'practice',
-      isPartOf: { '@type': 'Course', '@id': absolute(routes.course(locale, course.slug)), name: course.title },
+      isPartOf: {
+        '@type': 'Course',
+        '@id': absolute(routes.course(locale, course.slug)),
+        name: course.title,
+      },
       isAccessibleForFree: true,
       position: concept.order + 1,
     },
@@ -168,7 +191,11 @@ export function conceptLd(course: CourseReadModel, concept: ConceptReadModel, lo
       '@type': 'Quiz',
       name: concept.practice.title ?? concept.title,
       about: { '@type': 'Thing', name: concept.title },
-      educationalAlignment: { '@type': 'AlignmentObject', alignmentType: 'teaches', targetName: concept.objective },
+      educationalAlignment: {
+        '@type': 'AlignmentObject',
+        alignmentType: 'teaches',
+        targetName: concept.objective,
+      },
       inLanguage: locale,
       isPartOf: { '@id': url },
     });
@@ -180,21 +207,34 @@ export function conceptLd(course: CourseReadModel, concept: ConceptReadModel, lo
       '@type': 'VideoObject',
       name: video.title ?? concept.title,
       description: concept.objective,
-      thumbnailUrl: video.youtube ? `https://i.ytimg.com/vi/${video.youtube}/hqdefault.jpg` : absolute('/opengraph-image'),
+      thumbnailUrl: video.youtube
+        ? `https://i.ytimg.com/vi/${video.youtube}/hqdefault.jpg`
+        : absolute('/opengraph-image'),
       uploadDate: course.publishedAt,
-      ...(video.youtube ? { embedUrl: `https://www.youtube-nocookie.com/embed/${video.youtube}` } : { contentUrl: video.src }),
+      ...(video.youtube
+        ? { embedUrl: `https://www.youtube-nocookie.com/embed/${video.youtube}` }
+        : { contentUrl: video.src }),
     });
   }
   return out;
 }
 
-export function itemListLd(locale: Locale, cards: CourseCard[], name: string): WithContext<ItemList> {
+export function itemListLd(
+  locale: Locale,
+  cards: CourseCard[],
+  name: string,
+): WithContext<ItemList> {
   return {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
     name,
     numberOfItems: cards.length,
-    itemListElement: cards.map((c, i) => ({ '@type': 'ListItem', position: i + 1, url: absolute(routes.course(locale, c.slug)), name: c.title })),
+    itemListElement: cards.map((c, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      url: absolute(routes.course(locale, c.slug)),
+      name: c.title,
+    })),
   };
 }
 

@@ -12,7 +12,12 @@ import { itemListLd, pageMetadata } from '@/lib/seo';
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const t = getMessages(locale);
-  return pageMetadata({ locale, title: t.nav.courses, description: t.meta.homeDescription, paths: Object.fromEntries(LOCALES.map((l) => [l, routes.courses(l)])) });
+  return pageMetadata({
+    locale,
+    title: t.nav.courses,
+    description: t.meta.homeDescription,
+    paths: Object.fromEntries(LOCALES.map((l) => [l, routes.courses(l)])),
+  });
 }
 
 export default async function CoursesPage() {
@@ -46,7 +51,14 @@ export default async function CoursesPage() {
           if (!inBranch.length) return null;
           return (
             <section key={branch.id}>
-              <SectionTitle title={branch.name} lead={branch.description} action={{ href: routes.term(locale, 'BRANCH', branch.slug), label: t.common.seeAll }} />
+              <SectionTitle
+                title={branch.name}
+                lead={branch.description}
+                action={{
+                  href: routes.term(locale, 'BRANCH', branch.slug),
+                  label: t.common.seeAll,
+                }}
+              />
               <CourseGrid courses={inBranch} locale={locale} />
             </section>
           );

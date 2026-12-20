@@ -15,7 +15,15 @@ interface Props {
 }
 
 /** CodeMirror 6 cargado bajo demanda: no pesa en las páginas que no tienen ejercicio de código. */
-export default function CodeEditor({ value, language, strict, label, onChange, onPaste, onKey }: Props) {
+export default function CodeEditor({
+  value,
+  language,
+  strict,
+  label,
+  onChange,
+  onPaste,
+  onKey,
+}: Props) {
   const host = useRef<HTMLDivElement>(null);
   const handlers = useRef({ onChange, onPaste, onKey });
   handlers.current = { onChange, onPaste, onKey };
@@ -25,21 +33,27 @@ export default function CodeEditor({ value, language, strict, label, onChange, o
     let cancelled = false;
 
     (async () => {
-      const [{ basicSetup }, { EditorView: View, keymap }, { indentWithTab }, lang, { oneDark }] = await Promise.all([
-        import('codemirror'),
-        import('@codemirror/view'),
-        import('@codemirror/commands'),
-        language === 'python'
-          ? import('@codemirror/lang-python').then((m) => m.python())
-          : language === 'sql'
-            ? import('@codemirror/lang-sql').then((m) => m.sql({ dialect: m.PostgreSQL }))
-            : language === 'html'
-              ? import('@codemirror/lang-html').then((m) => m.html())
-              : import('@codemirror/lang-javascript').then((m) => m.javascript({ typescript: language === 'typescript' })),
-        import('@codemirror/theme-one-dark'),
-      ]);
+      const [{ basicSetup }, { EditorView: View, keymap }, { indentWithTab }, lang, { oneDark }] =
+        await Promise.all([
+          import('codemirror'),
+          import('@codemirror/view'),
+          import('@codemirror/commands'),
+          language === 'python'
+            ? import('@codemirror/lang-python').then((m) => m.python())
+            : language === 'sql'
+              ? import('@codemirror/lang-sql').then((m) => m.sql({ dialect: m.PostgreSQL }))
+              : language === 'html'
+                ? import('@codemirror/lang-html').then((m) => m.html())
+                : import('@codemirror/lang-javascript').then((m) =>
+                    m.javascript({ typescript: language === 'typescript' }),
+                  ),
+          import('@codemirror/theme-one-dark'),
+        ]);
       if (cancelled || !host.current) return;
-      const dark = document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+      const dark =
+        document.documentElement.dataset.theme === 'dark' ||
+        (!document.documentElement.dataset.theme &&
+          matchMedia('(prefers-color-scheme: dark)').matches);
 
       view = new View({
         doc: value,
@@ -54,7 +68,10 @@ export default function CodeEditor({ value, language, strict, label, onChange, o
           View.contentAttributes.of({ 'aria-label': label }),
           View.theme({
             '&': { fontSize: '14px', borderRadius: '14px', minHeight: '220px' },
-            '.cm-scroller': { fontFamily: 'var(--font-mono), ui-monospace, monospace', lineHeight: '1.6' },
+            '.cm-scroller': {
+              fontFamily: 'var(--font-mono), ui-monospace, monospace',
+              lineHeight: '1.6',
+            },
             '.cm-gutters': { borderRight: '1px solid var(--line)' },
           }),
           View.updateListener.of((update) => {
@@ -94,5 +111,10 @@ export default function CodeEditor({ value, language, strict, label, onChange, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [language, strict]);
 
-  return <div ref={host} className="overflow-hidden rounded-2xl border border-line-strong bg-card [&_.cm-editor]:outline-none" />;
+  return (
+    <div
+      ref={host}
+      className="overflow-hidden rounded-2xl border border-line-strong bg-card [&_.cm-editor]:outline-none"
+    />
+  );
 }

@@ -2,9 +2,20 @@
 
 import Link from 'next/link';
 import { useEffect, useState, useTransition } from 'react';
-import { Bookmark, BookmarkCheck, CheckCircle2, Flag, MessageSquarePlus, StickyNote } from 'lucide-react';
+import {
+  Bookmark,
+  BookmarkCheck,
+  CheckCircle2,
+  Flag,
+  MessageSquarePlus,
+  StickyNote,
+} from 'lucide-react';
 import type { Locale } from '@one/core';
-import { getConceptNoteAction, saveConceptNoteAction, submitFeedbackAction } from '@/app/actions/learner-tools';
+import {
+  getConceptNoteAction,
+  saveConceptNoteAction,
+  submitFeedbackAction,
+} from '@/app/actions/learner-tools';
 import { useSession } from '@/lib/use-session';
 
 type FeedbackKind = 'HELPFUL' | 'UNCLEAR' | 'ERROR' | 'OUTDATED';
@@ -134,7 +145,11 @@ export function ConceptTools({
                   : 'border-line bg-paper text-ink hover:border-line-strong'
               }`}
             >
-              {bookmarked ? <BookmarkCheck className="size-4" aria-hidden /> : <Bookmark className="size-4" aria-hidden />}
+              {bookmarked ? (
+                <BookmarkCheck className="size-4" aria-hidden />
+              ) : (
+                <Bookmark className="size-4" aria-hidden />
+              )}
               {bookmarked ? (isEn ? 'Bookmarked' : 'Guardado') : isEn ? 'Bookmark' : 'Guardar'}
             </button>
 
@@ -175,8 +190,13 @@ export function ConceptTools({
 
       {noteOpen && user ? (
         <form onSubmit={handleSaveNote} className="mt-4 space-y-3 border-t border-line pt-4">
-          <label htmlFor={`note-${conceptId}`} className="block text-xs font-bold uppercase tracking-wider text-muted">
-            {isEn ? 'Private note (visible only in My learning)' : 'Nota privada (solo visible en Mi aprendizaje)'}
+          <label
+            htmlFor={`note-${conceptId}`}
+            className="block text-xs font-bold uppercase tracking-wider text-muted"
+          >
+            {isEn
+              ? 'Private note (visible only in My learning)'
+              : 'Nota privada (solo visible en Mi aprendizaje)'}
           </label>
           <textarea
             id={`note-${conceptId}`}
@@ -184,7 +204,11 @@ export function ConceptTools({
             maxLength={4000}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder={isEn ? 'Write key takeaways, commands or examples…' : 'Anota ideas clave, comandos o ejemplos…'}
+            placeholder={
+              isEn
+                ? 'Write key takeaways, commands or examples…'
+                : 'Anota ideas clave, comandos o ejemplos…'
+            }
             className="w-full rounded-xl border border-line bg-paper p-3 text-sm text-ink focus:border-ink focus:outline-none"
           />
           <div className="flex items-center gap-3">
@@ -206,7 +230,9 @@ export function ConceptTools({
           {feedbackSent ? (
             <p className="inline-flex items-center gap-2 text-sm font-semibold text-sprout-strong">
               <CheckCircle2 className="size-4" aria-hidden />
-              {isEn ? 'Thanks! Our editorial team will review your feedback.' : '¡Gracias! El equipo editorial revisará tu reporte.'}
+              {isEn
+                ? 'Thanks! Our editorial team will review your feedback.'
+                : '¡Gracias! El equipo editorial revisará tu reporte.'}
             </p>
           ) : (
             <form onSubmit={handleSendFeedback} className="space-y-3">
@@ -222,7 +248,9 @@ export function ConceptTools({
                       type="button"
                       onClick={() => setKind(k.value)}
                       className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                        kind === k.value ? 'border-ink bg-ink text-paper' : 'border-line bg-paper text-muted hover:text-ink'
+                        kind === k.value
+                          ? 'border-ink bg-ink text-paper'
+                          : 'border-line bg-paper text-muted hover:text-ink'
                       }`}
                     >
                       {k.label}

@@ -2,8 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { recommendNext, type GraphCourse } from './recommend-next';
 
 const courses: GraphCourse[] = [
-  { id: 'js', terms: [{ id: 'web', kind: 'SECTION' }, { id: 'javascript', kind: 'TECHNOLOGY' }] },
-  { id: 'git', terms: [{ id: 'web', kind: 'SECTION' }, { id: 'dev', kind: 'PROFESSION' }] },
+  {
+    id: 'js',
+    terms: [
+      { id: 'web', kind: 'SECTION' },
+      { id: 'javascript', kind: 'TECHNOLOGY' },
+    ],
+  },
+  {
+    id: 'git',
+    terms: [
+      { id: 'web', kind: 'SECTION' },
+      { id: 'dev', kind: 'PROFESSION' },
+    ],
+  },
   { id: 'ts', terms: [{ id: 'javascript', kind: 'TECHNOLOGY' }] },
   { id: 'react', terms: [{ id: 'web', kind: 'SECTION' }] },
   { id: 'sales', terms: [{ id: 'retail', kind: 'INDUSTRY' }] },

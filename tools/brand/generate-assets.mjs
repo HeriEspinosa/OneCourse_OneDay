@@ -241,7 +241,9 @@ async function main() {
     await browser.close();
   }
 
-  console.info('Assets de marca Impulso O·1 generados correctamente en apps/web/public y apps/web/public/brand.');
+  console.info(
+    'Assets de marca Impulso O·1 generados correctamente en apps/web/public y apps/web/public/brand.',
+  );
 }
 
 main().catch((err) => {

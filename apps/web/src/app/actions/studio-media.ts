@@ -34,12 +34,14 @@ export interface StudioAssetItem {
 }
 
 /** Lista paginada de recursos de Studio con filtro por tipo y búsqueda. */
-export async function listAssets(input: {
-  kind?: 'ALL' | 'IMAGE' | 'PDF' | 'VIDEO' | 'LOTTIE' | 'RIVE';
-  q?: string;
-  cursor?: string;
-  take?: number;
-} = {}): Promise<{ items: StudioAssetItem[]; nextCursor: string | null }> {
+export async function listAssets(
+  input: {
+    kind?: 'ALL' | 'IMAGE' | 'PDF' | 'VIDEO' | 'LOTTIE' | 'RIVE';
+    q?: string;
+    cursor?: string;
+    take?: number;
+  } = {},
+): Promise<{ items: StudioAssetItem[]; nextCursor: string | null }> {
   await requireEditor();
   const parsed = listSchema.parse(input);
   const where = {
@@ -104,7 +106,9 @@ export async function updateAsset(input: {
  */
 export async function deleteAsset(
   assetId: string,
-): Promise<{ ok: true } | { ok: false; error: 'in-use' | 'not-found' | 'invalid-id'; courses?: string[] }> {
+): Promise<
+  { ok: true } | { ok: false; error: 'in-use' | 'not-found' | 'invalid-id'; courses?: string[] }
+> {
   const user = await requireEditor();
   const parsed = deleteSchema.safeParse(assetId);
   if (!parsed.success) return { ok: false, error: 'invalid-id' };
@@ -123,11 +127,16 @@ export async function deleteAsset(
     }),
     db.conceptTranslation.findMany({
       where: {
-        OR: [{ source: { contains: `asset:${asset.id}` } }, { source: { contains: `asset="${asset.id}"` } }],
+        OR: [
+          { source: { contains: `asset:${asset.id}` } },
+          { source: { contains: `asset="${asset.id}"` } },
+        ],
       },
       select: {
         concept: {
-          select: { course: { select: { key: true, translations: { select: { title: true }, take: 1 } } } },
+          select: {
+            course: { select: { key: true, translations: { select: { title: true }, take: 1 } } },
+          },
         },
       },
       take: 20,
@@ -136,7 +145,8 @@ export async function deleteAsset(
 
   const usedBy = new Set<string>();
   for (const c of coverCourses) usedBy.add(c.translations[0]?.title ?? c.key);
-  for (const ref of conceptRefs) usedBy.add(ref.concept.course.translations[0]?.title ?? ref.concept.course.key);
+  for (const ref of conceptRefs)
+    usedBy.add(ref.concept.course.translations[0]?.title ?? ref.concept.course.key);
 
   if (usedBy.size > 0) {
     return { ok: false, error: 'in-use', courses: [...usedBy] };

@@ -39,7 +39,10 @@ export async function getConceptById(locale: Locale, conceptId: string) {
   return catalog().getConceptById(locale, conceptId);
 }
 
-export async function listCourses(locale: Locale, filter: { termId?: string; level?: CourseLevel } = {}) {
+export async function listCourses(
+  locale: Locale,
+  filter: { termId?: string; level?: CourseLevel } = {},
+) {
   'use cache';
   cacheLife('max');
   cacheTag(catalogTags.all);
@@ -67,7 +70,12 @@ export async function listIntersections(locale: Locale, termId?: string) {
   return catalog().listIntersections(locale, termId);
 }
 
-export async function getIntersection(locale: Locale, profession: string, kind: IntersectionKind, term: string) {
+export async function getIntersection(
+  locale: Locale,
+  profession: string,
+  kind: IntersectionKind,
+  term: string,
+) {
   'use cache';
   cacheLife('max');
   cacheTag(catalogTags.all, catalogTags.graph);

@@ -25,14 +25,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   add(forAll(routes.paths), { changeFrequency: 'weekly', priority: 0.8 });
   add(forAll(routes.specializations), { changeFrequency: 'weekly', priority: 0.8 });
   add(forAll(routes.developers), { changeFrequency: 'monthly', priority: 0.5 });
+  add(forAll(routes.donate), { changeFrequency: 'monthly', priority: 0.5 });
   add(forAll(routes.privacy), { changeFrequency: 'yearly', priority: 0.2 });
   add(forAll(routes.termsOfUse), { changeFrequency: 'yearly', priority: 0.2 });
-  for (const kind of TAXONOMY_KINDS) add(forAll((l) => routes.terms(l, kind)), { changeFrequency: 'weekly', priority: 0.7 });
+  for (const kind of TAXONOMY_KINDS)
+    add(
+      forAll((l) => routes.terms(l, kind)),
+      { changeFrequency: 'weekly', priority: 0.7 },
+    );
 
   // Cursos (agrupados por id para enlazar sus traducciones)
   const coursesById = Map.groupBy(data.courses, (c) => c.courseId);
   for (const versions of coursesById.values()) {
-    const paths = Object.fromEntries(versions.map((v) => [v.locale, routes.course(v.locale, v.slug)]));
+    const paths = Object.fromEntries(
+      versions.map((v) => [v.locale, routes.course(v.locale, v.slug)]),
+    );
     add(paths, { lastModified: versions[0]!.updatedAt, changeFrequency: 'weekly', priority: 0.9 });
   }
 
@@ -56,8 +63,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             videos: videos.map((video) => ({
               title: video.title ?? versions[0]!.data.title,
               description: versions[0]!.data.objective,
-              thumbnail_loc: video.youtube ? `https://i.ytimg.com/vi/${video.youtube}/hqdefault.jpg` : absolute('/icon-512.png'),
-              ...(video.youtube ? { player_loc: `https://www.youtube-nocookie.com/embed/${video.youtube}` } : { content_loc: video.src }),
+              thumbnail_loc: video.youtube
+                ? `https://i.ytimg.com/vi/${video.youtube}/hqdefault.jpg`
+                : absolute('/icon-512.png'),
+              ...(video.youtube
+                ? { player_loc: `https://www.youtube-nocookie.com/embed/${video.youtube}` }
+                : { content_loc: video.src }),
             })),
           }
         : {}),
@@ -65,7 +76,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   for (const term of data.terms) {
-    add(Object.fromEntries(term.translations.map((t) => [t.locale, routes.term(t.locale, term.kind, t.slug)])), { lastModified: term.updatedAt, changeFrequency: 'weekly', priority: 0.6 });
+    add(
+      Object.fromEntries(
+        term.translations.map((t) => [t.locale, routes.term(t.locale, term.kind, t.slug)]),
+      ),
+      { lastModified: term.updatedAt, changeFrequency: 'weekly', priority: 0.6 },
+    );
   }
   // Intersecciones profesión × faceta: solo las que tienen cursos propios (ver computeIntersections).
   const intersections = Map.groupBy(
@@ -73,13 +89,29 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     (i) => `${i.profession.id}:${i.term.id}`,
   );
   for (const versions of intersections.values()) {
-    add(Object.fromEntries(versions.map((v) => [v.locale, routes.intersection(v.locale, v.profession.slug, v.term.kind, v.term.slug)])), { changeFrequency: 'weekly', priority: 0.6 });
+    add(
+      Object.fromEntries(
+        versions.map((v) => [
+          v.locale,
+          routes.intersection(v.locale, v.profession.slug, v.term.kind, v.term.slug),
+        ]),
+      ),
+      { changeFrequency: 'weekly', priority: 0.6 },
+    );
   }
   for (const path of data.paths) {
-    add(Object.fromEntries(path.translations.map((t) => [t.locale, routes.path(t.locale, t.slug)])), { lastModified: path.updatedAt, changeFrequency: 'weekly', priority: 0.7 });
+    add(
+      Object.fromEntries(path.translations.map((t) => [t.locale, routes.path(t.locale, t.slug)])),
+      { lastModified: path.updatedAt, changeFrequency: 'weekly', priority: 0.7 },
+    );
   }
   for (const spec of data.specializations) {
-    add(Object.fromEntries(spec.translations.map((t) => [t.locale, routes.specialization(t.locale, t.slug)])), { lastModified: spec.updatedAt, changeFrequency: 'weekly', priority: 0.7 });
+    add(
+      Object.fromEntries(
+        spec.translations.map((t) => [t.locale, routes.specialization(t.locale, t.slug)]),
+      ),
+      { lastModified: spec.updatedAt, changeFrequency: 'weekly', priority: 0.7 },
+    );
   }
 
   return entries;

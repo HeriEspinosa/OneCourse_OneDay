@@ -38,7 +38,14 @@ interface Props {
 }
 
 /** Gestor completo del grafo de aprendizaje: búsqueda, edición en un clic y eliminación segura. */
-export function TaxonomyManager({ baseHref, terms, editingId, labels: st, termLabels, common }: Props) {
+export function TaxonomyManager({
+  baseHref,
+  terms,
+  editingId,
+  labels: st,
+  termLabels,
+  common,
+}: Props) {
   const router = useRouter();
   const { notify } = useToast();
   const [query, setQuery] = useState('');
@@ -105,7 +112,10 @@ export function TaxonomyManager({ baseHref, terms, editingId, labels: st, termLa
       <div className="space-y-4">
         <div className="card flex flex-wrap items-center gap-2.5 p-3">
           <div className="relative min-w-48 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted" aria-hidden />
+            <Search
+              className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted"
+              aria-hidden
+            />
             <input
               type="search"
               value={query}
@@ -144,13 +154,19 @@ export function TaxonomyManager({ baseHref, terms, editingId, labels: st, termLa
                         href={`${baseHref}?edit=${term.id}`}
                         title={term.key}
                         className={`chip ${
-                          selected ? 'border-ink bg-ink text-paper' : 'hover:border-ink hover:text-ink'
+                          selected
+                            ? 'border-ink bg-ink text-paper'
+                            : 'hover:border-ink hover:text-ink'
                         }`}
                       >
                         <span>{term.displayName}</span>
-                        <span className={selected ? 'text-paper/70' : 'text-muted'}>· {term.courseCount}</span>
+                        <span className={selected ? 'text-paper/70' : 'text-muted'}>
+                          · {term.courseCount}
+                        </span>
                         {term.parentName ? (
-                          <span className={selected ? 'text-paper/70' : 'text-muted'}>↳ {term.parentName}</span>
+                          <span className={selected ? 'text-paper/70' : 'text-muted'}>
+                            ↳ {term.parentName}
+                          </span>
                         ) : null}
                       </Link>
                     </li>
@@ -185,7 +201,12 @@ export function TaxonomyManager({ baseHref, terms, editingId, labels: st, termLa
         <form key={editing?.id ?? 'new'} action={formAction} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={st.kind}>
-              <select name="kind" defaultValue={editing?.kind ?? 'TECHNOLOGY'} className="input" required>
+              <select
+                name="kind"
+                defaultValue={editing?.kind ?? 'TECHNOLOGY'}
+                className="input"
+                required
+              >
                 {TAXONOMY_KINDS.map((kind) => (
                   <option key={kind} value={kind}>
                     {termLabels[kind]}
@@ -218,12 +239,23 @@ export function TaxonomyManager({ baseHref, terms, editingId, labels: st, termLa
               </select>
             </Field>
             <Field label={st.order}>
-              <input name="order" type="number" min={0} defaultValue={editing?.order ?? 0} className="input" />
+              <input
+                name="order"
+                type="number"
+                min={0}
+                defaultValue={editing?.order ?? 0}
+                className="input"
+              />
             </Field>
           </div>
 
           <Field label={st.icon} hint={st.iconHint}>
-            <input name="icon" defaultValue={editing?.icon ?? ''} className="input font-mono text-sm" placeholder="code-2" />
+            <input
+              name="icon"
+              defaultValue={editing?.icon ?? ''}
+              className="input font-mono text-sm"
+              placeholder="code-2"
+            />
           </Field>
 
           {LOCALES.map((l) => {

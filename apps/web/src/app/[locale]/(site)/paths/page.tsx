@@ -10,7 +10,12 @@ import { pageMetadata } from '@/lib/seo';
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const t = getMessages(locale);
-  return pageMetadata({ locale, title: t.paths.title, description: t.paths.lead, paths: Object.fromEntries(LOCALES.map((l) => [l, routes.paths(l)])) });
+  return pageMetadata({
+    locale,
+    title: t.paths.title,
+    description: t.paths.lead,
+    paths: Object.fromEntries(LOCALES.map((l) => [l, routes.paths(l)])),
+  });
 }
 
 export default async function PathsPage() {

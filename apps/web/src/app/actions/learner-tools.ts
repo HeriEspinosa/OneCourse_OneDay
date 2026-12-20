@@ -4,7 +4,14 @@ import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { z } from 'zod';
 import { isLocale } from '@one/core';
-import { getConceptNote, getDb, recordAudit, resolveConceptFeedback, submitConceptFeedback, upsertConceptNote } from '@one/db';
+import {
+  getConceptNote,
+  getDb,
+  recordAudit,
+  resolveConceptFeedback,
+  submitConceptFeedback,
+  upsertConceptNote,
+} from '@one/db';
 import { rateLimiter } from '@/lib/services';
 import { getSessionUser } from '@/lib/session';
 import { requireEditor } from '@/lib/studio-auth';
@@ -17,11 +24,15 @@ const noteInputSchema = z.object({
 });
 
 /** Lee el marcador y la nota personal del estudiante actual para un concepto. */
-export async function getConceptNoteAction(conceptId: string): Promise<{ bookmarked: boolean; content: string } | null> {
+export async function getConceptNoteAction(
+  conceptId: string,
+): Promise<{ bookmarked: boolean; content: string } | null> {
   const user = await getSessionUser();
   if (!user) return null;
   const note = await getConceptNote(getDb(), user.id, conceptId);
-  return note ? { bookmarked: note.bookmarked, content: note.content } : { bookmarked: false, content: '' };
+  return note
+    ? { bookmarked: note.bookmarked, content: note.content }
+    : { bookmarked: false, content: '' };
 }
 
 /** Guarda marcador y/o nota personal en un concepto (solo usuario autenticado). */
@@ -34,7 +45,10 @@ export async function saveConceptNoteAction(
   if (!parsed.success) return { ok: false, error: 'invalid-input' };
 
   const db = getDb();
-  const concept = await db.concept.findUnique({ where: { id: parsed.data.conceptId }, select: { id: true, courseId: true } });
+  const concept = await db.concept.findUnique({
+    where: { id: parsed.data.conceptId },
+    select: { id: true, courseId: true },
+  });
   if (!concept) return { ok: false, error: 'not-found' };
 
   const saved = await upsertConceptNote(db, {
@@ -70,7 +84,10 @@ export async function submitFeedbackAction(
   if (!limit.success) return { ok: false, error: 'rate-limited' };
 
   const db = getDb();
-  const concept = await db.concept.findUnique({ where: { id: parsed.data.conceptId }, select: { id: true, courseId: true } });
+  const concept = await db.concept.findUnique({
+    where: { id: parsed.data.conceptId },
+    select: { id: true, courseId: true },
+  });
   if (!concept) return { ok: false, error: 'not-found' };
 
   const created = await submitConceptFeedback(db, {

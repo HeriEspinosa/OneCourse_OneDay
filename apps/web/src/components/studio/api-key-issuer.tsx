@@ -29,7 +29,11 @@ export function ApiKeyIssuer({
 
   const toggleScope = (scope: string) =>
     setScopes((prev) =>
-      prev.includes(scope) ? (prev.length > 1 ? prev.filter((s) => s !== scope) : prev) : [...prev, scope],
+      prev.includes(scope)
+        ? prev.length > 1
+          ? prev.filter((s) => s !== scope)
+          : prev
+        : [...prev, scope],
     );
 
   return (

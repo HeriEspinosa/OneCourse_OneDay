@@ -40,7 +40,11 @@ export function DonateForm({
     e.preventDefault();
     setError(null);
     if (!Number.isFinite(resolvedAmount) || resolvedAmount < 2 || resolvedAmount > 5000) {
-      setError(isEn ? 'Choose an amount between $2 and $5,000 USD.' : 'Elige un monto entre $2 y $5,000 USD.');
+      setError(
+        isEn
+          ? 'Choose an amount between $2 and $5,000 USD.'
+          : 'Elige un monto entre $2 y $5,000 USD.',
+      );
       return;
     }
 
@@ -81,7 +85,8 @@ export function DonateForm({
     startTransition(async () => {
       const res = await createDonorPortalAction(locale);
       if (res.ok) window.location.assign(res.url);
-      else setError(isEn ? 'Could not open donor portal.' : 'No se pudo abrir el portal de donante.');
+      else
+        setError(isEn ? 'Could not open donor portal.' : 'No se pudo abrir el portal de donante.');
     });
   };
 
@@ -155,7 +160,9 @@ export function DonateForm({
           </div>
 
           <label className="mt-3 block text-xs font-semibold text-muted">
-            {isEn ? 'Or enter a custom amount (USD, min $2)' : 'O escribe otro monto (USD, mínimo $2)'}
+            {isEn
+              ? 'Or enter a custom amount (USD, min $2)'
+              : 'O escribe otro monto (USD, mínimo $2)'}
             <input
               type="number"
               min={2}
@@ -177,7 +184,9 @@ export function DonateForm({
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder={
-              isEn ? 'e.g. Thanks for the SQL & Next.js courses!' : 'ej. ¡Gracias por los cursos prácticos de SQL y Next.js!'
+              isEn
+                ? 'e.g. Thanks for the SQL & Next.js courses!'
+                : 'ej. ¡Gracias por los cursos prácticos de SQL y Next.js!'
             }
             className="mt-1 block w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm text-ink focus:border-ink focus:outline-none"
           />
@@ -226,7 +235,9 @@ export function DonateForm({
             onClick={handleDonorPortal}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink"
           >
-            {isEn ? 'Manage or cancel monthly donation in Stripe' : 'Gestionar o cancelar tu aporte mensual en Stripe'}
+            {isEn
+              ? 'Manage or cancel monthly donation in Stripe'
+              : 'Gestionar o cancelar tu aporte mensual en Stripe'}
             <ExternalLink className="size-3.5" aria-hidden />
           </button>
         </div>

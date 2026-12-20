@@ -114,7 +114,10 @@ export function toCard(model: CourseReadModel): CourseCard {
 const asCourse = (data: unknown) => data as CourseReadModel;
 
 export function createCatalog(db: Db) {
-  async function publishedCourses(locale: Locale, where: { courseIds?: string[]; termId?: string; level?: CourseLevel } = {}) {
+  async function publishedCourses(
+    locale: Locale,
+    where: { courseIds?: string[]; termId?: string; level?: CourseLevel } = {},
+  ) {
     const rows = await db.publishedCourse.findMany({
       where: {
         locale,
@@ -158,14 +161,20 @@ export function createCatalog(db: Db) {
     });
   }
 
-  async function pathCards(locale: Locale, pathIds?: string[]): Promise<Array<PathCard & { courseIds: string[] }>> {
+  async function pathCards(
+    locale: Locale,
+    pathIds?: string[],
+  ): Promise<Array<PathCard & { courseIds: string[] }>> {
     const paths = await db.path.findMany({
       where: pathIds ? { id: { in: pathIds } } : {},
       orderBy: { order: 'asc' },
       include: { translations: { where: { locale } }, courses: { orderBy: { order: 'asc' } } },
     });
     const courseIds = [...new Set(paths.flatMap((p) => p.courses.map((c) => c.courseId)))];
-    const courses = await db.publishedCourse.findMany({ where: { locale, courseId: { in: courseIds } }, select: { courseId: true, minutes: true } });
+    const courses = await db.publishedCourse.findMany({
+      where: { locale, courseId: { in: courseIds } },
+      select: { courseId: true, minutes: true },
+    });
     const minutesById = new Map(courses.map((c) => [c.courseId, c.minutes]));
     return paths.flatMap((path) => {
       const t = path.translations[0];
@@ -195,14 +204,26 @@ export function createCatalog(db: Db) {
       list: pairs.flatMap((p) => {
         const profession = byId.get(p.professionId);
         const term = byId.get(p.termId);
-        return profession && term ? [{ profession, term: { ...term, kind: p.kind }, courseCount: p.courseIds.length, courseIds: p.courseIds }] : [];
+        return profession && term
+          ? [
+              {
+                profession,
+                term: { ...term, kind: p.kind },
+                courseCount: p.courseIds.length,
+                courseIds: p.courseIds,
+              },
+            ]
+          : [];
       }),
     };
   }
 
   async function graph() {
     const [courses, relations, paths] = await Promise.all([
-      db.course.findMany({ where: { published: { some: {} } }, select: { id: true, terms: { select: { term: { select: { id: true, kind: true } } } } } }),
+      db.course.findMany({
+        where: { published: { some: {} } },
+        select: { id: true, terms: { select: { term: { select: { id: true, kind: true } } } } },
+      }),
       db.courseRelation.findMany(),
       db.path.findMany({ include: { courses: { orderBy: { order: 'asc' } } } }),
     ]);
@@ -215,33 +236,55 @@ export function createCatalog(db: Db) {
 
   return {
     async getCourse(locale: Locale, slug: string): Promise<CourseReadModel | null> {
-      const row = await db.publishedCourse.findUnique({ where: { locale_slug: { locale, slug } }, select: { data: true } });
+      const row = await db.publishedCourse.findUnique({
+        where: { locale_slug: { locale, slug } },
+        select: { data: true },
+      });
       return row ? asCourse(row.data) : null;
     },
 
     async getCourseById(locale: Locale, courseId: string): Promise<CourseReadModel | null> {
-      const row = await db.publishedCourse.findUnique({ where: { courseId_locale: { courseId, locale } }, select: { data: true } });
+      const row = await db.publishedCourse.findUnique({
+        where: { courseId_locale: { courseId, locale } },
+        select: { data: true },
+      });
       return row ? asCourse(row.data) : null;
     },
 
-    async getConcept(locale: Locale, courseId: string, slug: string): Promise<ConceptReadModel | null> {
-      const row = await db.publishedConcept.findUnique({ where: { courseId_locale_slug: { courseId, locale, slug } }, select: { data: true } });
+    async getConcept(
+      locale: Locale,
+      courseId: string,
+      slug: string,
+    ): Promise<ConceptReadModel | null> {
+      const row = await db.publishedConcept.findUnique({
+        where: { courseId_locale_slug: { courseId, locale, slug } },
+        select: { data: true },
+      });
       return row ? (row.data as unknown as ConceptReadModel) : null;
     },
 
     async getConceptById(locale: Locale, conceptId: string): Promise<ConceptReadModel | null> {
-      const row = await db.publishedConcept.findUnique({ where: { conceptId_locale: { conceptId, locale } }, select: { data: true } });
+      const row = await db.publishedConcept.findUnique({
+        where: { conceptId_locale: { conceptId, locale } },
+        select: { data: true },
+      });
       return row ? (row.data as unknown as ConceptReadModel) : null;
     },
 
-    async listCourses(locale: Locale, filter: { termId?: string; level?: CourseLevel } = {}): Promise<CourseCard[]> {
+    async listCourses(
+      locale: Locale,
+      filter: { termId?: string; level?: CourseLevel } = {},
+    ): Promise<CourseCard[]> {
       return (await publishedCourses(locale, filter)).map(toCard);
     },
 
     listTerms: termSummaries,
 
     async getTerm(locale: Locale, kind: TaxonomyKind, slug: string) {
-      const translation = await db.taxonomyTermTranslation.findUnique({ where: { kind_locale_slug: { kind, locale, slug } }, select: { termId: true } });
+      const translation = await db.taxonomyTermTranslation.findUnique({
+        where: { kind_locale_slug: { kind, locale, slug } },
+        select: { termId: true },
+      });
       if (!translation) return null;
       const all = await termSummaries(locale);
       const term = all.find((t) => t.id === translation.termId)!;
@@ -250,12 +293,19 @@ export function createCatalog(db: Db) {
 
       // Términos que co-ocurren con este en los mismos cursos: "cada cosa te lleva a otra".
       const coTerms = new Map<string, number>();
-      for (const course of courses) for (const t of course.terms) if (t.id !== term.id) coTerms.set(t.id, (coTerms.get(t.id) ?? 0) + 1);
+      for (const course of courses)
+        for (const t of course.terms)
+          if (t.id !== term.id) coTerms.set(t.id, (coTerms.get(t.id) ?? 0) + 1);
       const related = all
         .filter((t) => coTerms.has(t.id))
         .sort((a, b) => (coTerms.get(b.id) ?? 0) - (coTerms.get(a.id) ?? 0));
 
-      const pathIds = (await db.pathCourse.findMany({ where: { courseId: { in: courseIds } }, select: { pathId: true } })).map((p) => p.pathId);
+      const pathIds = (
+        await db.pathCourse.findMany({
+          where: { courseId: { in: courseIds } },
+          select: { pathId: true },
+        })
+      ).map((p) => p.pathId);
       const paths = pathIds.length ? await pathCards(locale, [...new Set(pathIds)]) : [];
 
       return {
@@ -270,16 +320,31 @@ export function createCatalog(db: Db) {
 
     async listIntersections(locale: Locale, termId?: string): Promise<IntersectionSummary[]> {
       const { list } = await intersectionsFor(locale);
-      return list.filter((i) => !termId || i.profession.id === termId || i.term.id === termId).map(({ courseIds: _ids, ...rest }) => rest);
+      return list
+        .filter((i) => !termId || i.profession.id === termId || i.term.id === termId)
+        .map(({ courseIds: _ids, ...rest }) => rest);
     },
 
-    async getIntersection(locale: Locale, professionSlug: string, kind: IntersectionKind, termSlug: string): Promise<IntersectionDetail | null> {
+    async getIntersection(
+      locale: Locale,
+      professionSlug: string,
+      kind: IntersectionKind,
+      termSlug: string,
+    ): Promise<IntersectionDetail | null> {
       const { list, courses } = await intersectionsFor(locale);
-      const found = list.find((i) => i.profession.slug === professionSlug && i.term.kind === kind && i.term.slug === termSlug);
+      const found = list.find(
+        (i) =>
+          i.profession.slug === professionSlug && i.term.kind === kind && i.term.slug === termSlug,
+      );
       if (!found) return null;
       const alternates: IntersectionDetail['alternates'] = {};
       for (const other of LOCALES) {
-        const match = other === locale ? found : (await intersectionsFor(other)).list.find((i) => i.profession.id === found.profession.id && i.term.id === found.term.id);
+        const match =
+          other === locale
+            ? found
+            : (await intersectionsFor(other)).list.find(
+                (i) => i.profession.id === found.profession.id && i.term.id === found.term.id,
+              );
         if (match) alternates[other] = { profession: match.profession.slug, term: match.term.slug };
       }
       const { courseIds, ...summary } = found;
@@ -287,7 +352,9 @@ export function createCatalog(db: Db) {
         ...summary,
         courses: courses.filter((c) => courseIds.includes(c.id)).map(toCard),
         alternates,
-        siblings: list.filter((i) => i.profession.id === found.profession.id && i.term.id !== found.term.id).map(({ courseIds: _ids, ...rest }) => rest),
+        siblings: list
+          .filter((i) => i.profession.id === found.profession.id && i.term.id !== found.term.id)
+          .map(({ courseIds: _ids, ...rest }) => rest),
       };
     },
 
@@ -296,19 +363,30 @@ export function createCatalog(db: Db) {
     },
 
     async getPath(locale: Locale, slug: string): Promise<PathDetail | null> {
-      const translation = await db.pathTranslation.findUnique({ where: { locale_slug: { locale, slug } }, select: { pathId: true } });
+      const translation = await db.pathTranslation.findUnique({
+        where: { locale_slug: { locale, slug } },
+        select: { pathId: true },
+      });
       if (!translation) return null;
       const path = await db.path.findUniqueOrThrow({
         where: { id: translation.pathId },
         include: {
           translations: true,
           courses: { orderBy: { order: 'asc' } },
-          specializations: { include: { specialization: { include: { translations: { where: { locale } } } } } },
+          specializations: {
+            include: { specialization: { include: { translations: { where: { locale } } } } },
+          },
         },
       });
       const t = path.translations.find((tr) => tr.locale === locale)!;
-      const byId = new Map((await publishedCourses(locale, { courseIds: path.courses.map((c) => c.courseId) })).map((c) => [c.id, c]));
-      const courses = path.courses.flatMap((c) => (byId.has(c.courseId) ? [toCard(byId.get(c.courseId)!)] : []));
+      const byId = new Map(
+        (await publishedCourses(locale, { courseIds: path.courses.map((c) => c.courseId) })).map(
+          (c) => [c.id, c],
+        ),
+      );
+      const courses = path.courses.flatMap((c) =>
+        byId.has(c.courseId) ? [toCard(byId.get(c.courseId)!)] : [],
+      );
       return {
         id: path.id,
         key: path.key,
@@ -336,24 +414,50 @@ export function createCatalog(db: Db) {
       });
       return specs.flatMap((s) => {
         const t = s.translations[0];
-        return t ? [{ id: s.id, key: s.key, slug: t.slug, title: t.title, summary: t.summary, pathCount: s.paths.length }] : [];
+        return t
+          ? [
+              {
+                id: s.id,
+                key: s.key,
+                slug: t.slug,
+                title: t.title,
+                summary: t.summary,
+                pathCount: s.paths.length,
+              },
+            ]
+          : [];
       });
     },
 
     async getSpecialization(locale: Locale, slug: string): Promise<SpecializationDetail | null> {
-      const translation = await db.specializationTranslation.findUnique({ where: { locale_slug: { locale, slug } }, select: { specializationId: true } });
+      const translation = await db.specializationTranslation.findUnique({
+        where: { locale_slug: { locale, slug } },
+        select: { specializationId: true },
+      });
       if (!translation) return null;
       const spec = await db.specialization.findUniqueOrThrow({
         where: { id: translation.specializationId },
         include: { translations: true, paths: { orderBy: { order: 'asc' } } },
       });
       const t = spec.translations.find((tr) => tr.locale === locale)!;
-      const cards = await pathCards(locale, spec.paths.map((p) => p.pathId));
+      const cards = await pathCards(
+        locale,
+        spec.paths.map((p) => p.pathId),
+      );
       const allCourseIds = cards.flatMap((p) => p.courseIds);
-      const byId = new Map((await publishedCourses(locale, { courseIds: allCourseIds })).map((c) => [c.id, toCard(c)]));
+      const byId = new Map(
+        (await publishedCourses(locale, { courseIds: allCourseIds })).map((c) => [c.id, toCard(c)]),
+      );
       const paths = spec.paths.flatMap((sp) => {
         const card = cards.find((c) => c.id === sp.pathId);
-        return card ? [{ ...card, courses: card.courseIds.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])) }] : [];
+        return card
+          ? [
+              {
+                ...card,
+                courses: card.courseIds.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])),
+              },
+            ]
+          : [];
       });
       return {
         id: spec.id,
@@ -373,26 +477,58 @@ export function createCatalog(db: Db) {
     },
 
     /** "Tu siguiente paso": recomendaciones a partir del grafo. */
-    async recommend(locale: Locale, courseId: string, completedCourseIds: string[] = [], limit = 3): Promise<Recommendation[]> {
+    async recommend(
+      locale: Locale,
+      courseId: string,
+      completedCourseIds: string[] = [],
+      limit = 3,
+    ): Promise<Recommendation[]> {
       const g = await graph();
-      const steps = recommendNext({ currentCourseId: courseId, ...g, completedCourseIds, limit: limit * 2 });
+      const steps = recommendNext({
+        currentCourseId: courseId,
+        ...g,
+        completedCourseIds,
+        limit: limit * 2,
+      });
       if (!steps.length) return [];
-      const byId = new Map((await publishedCourses(locale, { courseIds: steps.map((s) => s.courseId) })).map((c) => [c.id, c]));
+      const byId = new Map(
+        (await publishedCourses(locale, { courseIds: steps.map((s) => s.courseId) })).map((c) => [
+          c.id,
+          c,
+        ]),
+      );
       const pathIds = steps.flatMap((s) => (s.pathId ? [s.pathId] : []));
       const pathTitles = new Map(
-        (await db.pathTranslation.findMany({ where: { locale, pathId: { in: pathIds } }, select: { pathId: true, title: true } })).map((p) => [p.pathId, p.title]),
+        (
+          await db.pathTranslation.findMany({
+            where: { locale, pathId: { in: pathIds } },
+            select: { pathId: true, title: true },
+          })
+        ).map((p) => [p.pathId, p.title]),
       );
       return steps
         .flatMap((s) => {
           const course = byId.get(s.courseId);
-          return course ? [{ ...toCard(course), reasons: s.reasons, pathTitle: s.pathId ? pathTitles.get(s.pathId) : undefined }] : [];
+          return course
+            ? [
+                {
+                  ...toCard(course),
+                  reasons: s.reasons,
+                  pathTitle: s.pathId ? pathTitles.get(s.pathId) : undefined,
+                },
+              ]
+            : [];
         })
         .slice(0, limit);
     },
 
     /** "Un día, un curso": el curso del día es determinista por fecha (igual para todos, cacheable). */
     async courseOfTheDay(locale: Locale, date = new Date()): Promise<CourseCard | null> {
-      const rows = await db.publishedCourse.findMany({ where: { locale }, orderBy: { courseId: 'asc' }, select: { data: true } });
+      const rows = await db.publishedCourse.findMany({
+        where: { locale },
+        orderBy: { courseId: 'asc' },
+        select: { data: true },
+      });
       if (!rows.length) return null;
       const day = Math.floor(date.getTime() / 86_400_000);
       return toCard(asCourse(rows[day % rows.length]!.data));
@@ -411,7 +547,10 @@ export function createCatalog(db: Db) {
     async search(locale: Locale, query: string, limit = 12): Promise<SearchHit[]> {
       const q = normalizeSearchText(query).slice(0, 120);
       if (q.length < 2) return [];
-      const tokens = q.split(' ').map((t) => t.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean);
+      const tokens = q
+        .split(' ')
+        .map((t) => t.replace(/[^\p{L}\p{N}]/gu, ''))
+        .filter(Boolean);
       if (!tokens.length) return [];
       // Prefijo en el último término: "javas" encuentra "javascript" mientras escribes.
       const tsquery = tokens.map((t, i) => (i === tokens.length - 1 ? `${t}:*` : t)).join(' & ');
@@ -430,14 +569,32 @@ export function createCatalog(db: Db) {
         LIMIT ${limit}`;
 
       // Resuelve los slugs públicos de cada resultado (para construir enlaces localizados).
-      const ids = (type: SearchHit['type']) => rows.filter((r) => r.type === type).map((r) => r.refId);
-      const parentIds = rows.filter((r) => r.type === 'CONCEPT' && r.parentId).map((r) => r.parentId!);
+      const ids = (type: SearchHit['type']) =>
+        rows.filter((r) => r.type === type).map((r) => r.refId);
+      const parentIds = rows
+        .filter((r) => r.type === 'CONCEPT' && r.parentId)
+        .map((r) => r.parentId!);
       const [courses, concepts, terms, paths, specs] = await Promise.all([
-        db.publishedCourse.findMany({ where: { locale, courseId: { in: [...ids('COURSE'), ...parentIds] } }, select: { courseId: true, slug: true } }),
-        db.publishedConcept.findMany({ where: { locale, conceptId: { in: ids('CONCEPT') } }, select: { conceptId: true, slug: true } }),
-        db.taxonomyTermTranslation.findMany({ where: { locale, termId: { in: ids('TERM') } }, select: { termId: true, slug: true, kind: true } }),
-        db.pathTranslation.findMany({ where: { locale, pathId: { in: ids('PATH') } }, select: { pathId: true, slug: true } }),
-        db.specializationTranslation.findMany({ where: { locale, specializationId: { in: ids('SPECIALIZATION') } }, select: { specializationId: true, slug: true } }),
+        db.publishedCourse.findMany({
+          where: { locale, courseId: { in: [...ids('COURSE'), ...parentIds] } },
+          select: { courseId: true, slug: true },
+        }),
+        db.publishedConcept.findMany({
+          where: { locale, conceptId: { in: ids('CONCEPT') } },
+          select: { conceptId: true, slug: true },
+        }),
+        db.taxonomyTermTranslation.findMany({
+          where: { locale, termId: { in: ids('TERM') } },
+          select: { termId: true, slug: true, kind: true },
+        }),
+        db.pathTranslation.findMany({
+          where: { locale, pathId: { in: ids('PATH') } },
+          select: { pathId: true, slug: true },
+        }),
+        db.specializationTranslation.findMany({
+          where: { locale, specializationId: { in: ids('SPECIALIZATION') } },
+          select: { specializationId: true, slug: true },
+        }),
       ]);
       const courseSlug = new Map(courses.map((c) => [c.courseId, c.slug]));
       const conceptSlug = new Map(concepts.map((c) => [c.conceptId, c.slug]));
@@ -470,11 +627,30 @@ export function createCatalog(db: Db) {
     /** Todo lo publicado, para sitemaps, llms.txt y feeds. */
     async sitemap() {
       const intersections = Object.fromEntries(
-        await Promise.all(LOCALES.map(async (l) => [l, (await intersectionsFor(l)).list.map(({ courseIds: _ids, ...rest }) => rest)] as const)),
+        await Promise.all(
+          LOCALES.map(
+            async (l) =>
+              [
+                l,
+                (await intersectionsFor(l)).list.map(({ courseIds: _ids, ...rest }) => rest),
+              ] as const,
+          ),
+        ),
       ) as Record<Locale, IntersectionSummary[]>;
       const [courses, concepts, terms, paths, specs] = await Promise.all([
-        db.publishedCourse.findMany({ select: { courseId: true, locale: true, slug: true, updatedAt: true, data: true } }),
-        db.publishedConcept.findMany({ select: { conceptId: true, courseId: true, locale: true, slug: true, updatedAt: true, data: true } }),
+        db.publishedCourse.findMany({
+          select: { courseId: true, locale: true, slug: true, updatedAt: true, data: true },
+        }),
+        db.publishedConcept.findMany({
+          select: {
+            conceptId: true,
+            courseId: true,
+            locale: true,
+            slug: true,
+            updatedAt: true,
+            data: true,
+          },
+        }),
         db.taxonomyTerm.findMany({ include: { translations: true } }),
         db.path.findMany({ include: { translations: true } }),
         db.specialization.findMany({ include: { translations: true } }),

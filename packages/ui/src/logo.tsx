@@ -153,7 +153,10 @@ export function OneCycle({
 }) {
   return (
     <span
-      className={cn('inline-flex items-center gap-1 font-display text-xs font-extrabold', className)}
+      className={cn(
+        'inline-flex items-center gap-1 font-display text-xs font-extrabold',
+        className,
+      )}
       aria-hidden="true"
     >
       {ONE_CYCLE_PHASES.map((phase) => {

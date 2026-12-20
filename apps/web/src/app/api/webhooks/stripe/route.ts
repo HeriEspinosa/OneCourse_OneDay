@@ -34,7 +34,10 @@ export async function POST(request: Request) {
     switch (event.type) {
       case 'checkout.session.completed': {
         const session = event.data.object;
-        const frequency = session.mode === 'subscription' || session.metadata?.frequency === 'MONTHLY' ? 'MONTHLY' : 'ONE_TIME';
+        const frequency =
+          session.mode === 'subscription' || session.metadata?.frequency === 'MONTHLY'
+            ? 'MONTHLY'
+            : 'ONE_TIME';
         const paymentIntentId =
           typeof session.payment_intent === 'string'
             ? session.payment_intent
@@ -81,7 +84,11 @@ export async function POST(request: Request) {
         break;
     }
 
-    await reportInfo('Webhook Stripe de donación procesado', { service: 'stripe', type: event.type, eventId: event.id });
+    await reportInfo('Webhook Stripe de donación procesado', {
+      service: 'stripe',
+      type: event.type,
+      eventId: event.id,
+    });
     return Response.json({ received: true });
   } catch (error) {
     await reportError(error, { service: 'stripe', type: event.type, eventId: event.id });

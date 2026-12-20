@@ -103,7 +103,10 @@ export function StatCard({
         {hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
       </div>
       {icon ? (
-        <span className={cn('grid size-9 shrink-0 place-items-center rounded-xl', iconTone[tone])} aria-hidden>
+        <span
+          className={cn('grid size-9 shrink-0 place-items-center rounded-xl', iconTone[tone])}
+          aria-hidden
+        >
           {icon}
         </span>
       ) : null}
@@ -126,12 +129,17 @@ export function EmptyState({
   return (
     <div className="rounded-2xl border border-line bg-paper/60 px-6 py-10 text-center">
       {icon ? (
-        <span className="mx-auto mb-3 grid size-11 place-items-center rounded-2xl bg-card text-muted shadow-one" aria-hidden>
+        <span
+          className="mx-auto mb-3 grid size-11 place-items-center rounded-2xl bg-card text-muted shadow-one"
+          aria-hidden
+        >
           {icon}
         </span>
       ) : null}
       <p className="font-display text-base font-bold">{title}</p>
-      {description ? <p className="mx-auto mt-1 max-w-md text-sm text-muted">{description}</p> : null}
+      {description ? (
+        <p className="mx-auto mt-1 max-w-md text-sm text-muted">{description}</p>
+      ) : null}
       {action ? <div className="mt-4 flex justify-center">{action}</div> : null}
     </div>
   );
@@ -180,7 +188,17 @@ const STATUS: Record<string, string> = {
 };
 
 /** Insignia del estado editorial; las etiquetas llegan del diccionario del idioma de la interfaz. */
-export function StatusBadge({ status, labels }: { status: string; labels: Messages['studio']['status'] }) {
+export function StatusBadge({
+  status,
+  labels,
+}: {
+  status: string;
+  labels: Messages['studio']['status'];
+}) {
   const label = status in labels ? labels[status as keyof typeof labels] : status;
-  return <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold', STATUS[status])}>{label}</span>;
+  return (
+    <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold', STATUS[status])}>
+      {label}
+    </span>
+  );
 }

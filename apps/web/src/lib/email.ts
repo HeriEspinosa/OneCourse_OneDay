@@ -58,15 +58,29 @@ function resolveSender(transport: EmailTransport | null): string {
  * Envío de correos transaccionales.
  * Prioridad: Resend (API HTTP) → Gmail (SMTP TLS con App Password) → SMTP genérico (p. ej. Mailpit en local).
  */
-export async function sendEmail(params: { to: string; subject: string; html: string; text: string }) {
+export async function sendEmail(params: {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+}) {
   const transport = getEmailTransport();
   const from = resolveSender(transport);
 
   if (transport === 'resend') {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from, to: params.to, subject: params.subject, html: params.html, text: params.text }),
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from,
+        to: params.to,
+        subject: params.subject,
+        html: params.html,
+        text: params.text,
+      }),
     });
     if (!res.ok) throw new Error(`Resend respondió ${res.status}: ${await res.text()}`);
     return;
@@ -115,8 +129,18 @@ function emailShell(params: { maxWidth: number; body: string }) {
 export function magicLinkEmail(url: string, locale: 'es' | 'en') {
   const copy =
     locale === 'en'
-      ? { subject: 'Your sign-in link', title: 'Sign in to OneCourse OneDay', cta: 'Sign in', note: 'The link expires in 5 minutes. If you did not request it, ignore this email.' }
-      : { subject: 'Tu enlace para entrar', title: 'Entra a OneCourse OneDay', cta: 'Entrar', note: 'El enlace caduca en 5 minutos. Si no lo pediste, ignora este correo.' };
+      ? {
+          subject: 'Your sign-in link',
+          title: 'Sign in to OneCourse OneDay',
+          cta: 'Sign in',
+          note: 'The link expires in 5 minutes. If you did not request it, ignore this email.',
+        }
+      : {
+          subject: 'Tu enlace para entrar',
+          title: 'Entra a OneCourse OneDay',
+          cta: 'Entrar',
+          note: 'El enlace caduca en 5 minutos. Si no lo pediste, ignora este correo.',
+        };
   const html = emailShell({
     maxWidth: 480,
     body: `
@@ -130,7 +154,13 @@ export function magicLinkEmail(url: string, locale: 'es' | 'en') {
 }
 
 /** Aviso transaccional genérico (flujo editorial de Studio). */
-export function noticeEmail(params: { title: string; body: string; note?: string | null; cta: string; url: string }) {
+export function noticeEmail(params: {
+  title: string;
+  body: string;
+  note?: string | null;
+  cta: string;
+  url: string;
+}) {
   const note = params.note
     ? `<blockquote style="margin:0 0 24px;padding:12px 16px;background:${BRAND.colors.paper};border-left:3px solid ${BRAND.colors.sun};border-radius:8px;white-space:pre-wrap">${escapeHtml(params.note)}</blockquote>`
     : '';
@@ -143,7 +173,9 @@ export function noticeEmail(params: { title: string; body: string; note?: string
       <a href="${escapeHtml(params.url)}" style="display:inline-block;background:${BRAND.colors.ink};color:${BRAND.colors.paper};padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:600;font-size:15px">${escapeHtml(params.cta)}</a>
     `,
   });
-  const text = [params.title, params.body, params.note ? `«${params.note}»` : '', params.url].filter(Boolean).join('\n\n');
+  const text = [params.title, params.body, params.note ? `«${params.note}»` : '', params.url]
+    .filter(Boolean)
+    .join('\n\n');
   return { subject: params.title, html, text };
 }
 
@@ -160,12 +192,20 @@ export function consolidationReminderEmail(params: {
   const subject = isEn
     ? `Time for your 7-day spaced review: ${params.pathTitle}`
     : `Ya puedes hacer tu repaso de 7 días: ${params.pathTitle}`;
-  const greeting = params.name ? (isEn ? `Hi ${params.name},` : `Hola ${params.name},`) : isEn ? 'Hi,' : 'Hola,';
+  const greeting = params.name
+    ? isEn
+      ? `Hi ${params.name},`
+      : `Hola ${params.name},`
+    : isEn
+      ? 'Hi,'
+      : 'Hola,';
   const body = isEn
     ? `It has been 7 days since you earned your "${params.pathTitle}" path certificate. Pass one fresh practice variant in this path to complete your spaced-retrieval requirement toward the "${params.specializationTitle}" Specialization certificate.`
     : `Ya pasaron 7 días desde que obtuviste tu certificado de la ruta «${params.pathTitle}». Aprueba una variante nueva de cualquier concepto de esta ruta para completar el repaso espaciado hacia tu certificado de Especialización «${params.specializationTitle}».`;
   const cta = isEn ? 'Complete spaced review' : 'Hacer repaso de consolidación';
-  const unsub = isEn ? 'Manage email reminders in My learning' : 'Gestionar recordatorios en Mi aprendizaje';
+  const unsub = isEn
+    ? 'Manage email reminders in My learning'
+    : 'Gestionar recordatorios en Mi aprendizaje';
 
   const html = emailShell({
     maxWidth: 520,

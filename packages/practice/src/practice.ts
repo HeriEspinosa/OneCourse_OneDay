@@ -2,7 +2,12 @@ import { z } from 'zod';
 import { LOCALES, type Locale, type PracticeType } from '@one/core';
 import { codeAuthoringSchema, splitCode, type CodeKey, type CodeSpec } from './code/schema';
 import { quizAuthoringSchema, splitQuiz, type QuizKey, type QuizSpec } from './quiz';
-import { simulationAuthoringSchema, splitSimulation, type SimulationKey, type SimulationSpec } from './simulation';
+import {
+  simulationAuthoringSchema,
+  splitSimulation,
+  type SimulationKey,
+  type SimulationSpec,
+} from './simulation';
 
 export type PracticeSpec = QuizSpec | CodeSpec | SimulationSpec;
 export type PracticeKey = QuizKey | CodeKey | SimulationKey;
@@ -24,9 +29,30 @@ export interface PracticeSettings {
 }
 
 export const DEFAULT_SETTINGS: Record<PracticeType, PracticeSettings> = {
-  QUIZ: { passThreshold: 0.8, maxAttemptsPerDay: 5, cooldownSec: 30, strictMode: false, minTimeSec: 0, revealAnswers: 'after-pass' },
-  CODE: { passThreshold: 1, maxAttemptsPerDay: 15, cooldownSec: 10, strictMode: false, minTimeSec: 0, revealAnswers: 'never' },
-  SIMULATION: { passThreshold: 0.7, maxAttemptsPerDay: 5, cooldownSec: 30, strictMode: false, minTimeSec: 0, revealAnswers: 'after-pass' },
+  QUIZ: {
+    passThreshold: 0.8,
+    maxAttemptsPerDay: 5,
+    cooldownSec: 30,
+    strictMode: false,
+    minTimeSec: 0,
+    revealAnswers: 'after-pass',
+  },
+  CODE: {
+    passThreshold: 1,
+    maxAttemptsPerDay: 15,
+    cooldownSec: 10,
+    strictMode: false,
+    minTimeSec: 0,
+    revealAnswers: 'never',
+  },
+  SIMULATION: {
+    passThreshold: 0.7,
+    maxAttemptsPerDay: 5,
+    cooldownSec: 30,
+    strictMode: false,
+    minTimeSec: 0,
+    revealAnswers: 'after-pass',
+  },
 };
 
 const settingsSchema = z
@@ -61,23 +87,36 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function deepMerge(base: Record<string, unknown>, override: Record<string, unknown>): Record<string, unknown> {
+function deepMerge(
+  base: Record<string, unknown>,
+  override: Record<string, unknown>,
+): Record<string, unknown> {
   const out: Record<string, unknown> = { ...base };
   for (const [k, v] of Object.entries(override)) {
-    out[k] = isPlainObject(v) && isPlainObject(out[k]) ? deepMerge(out[k] as Record<string, unknown>, v) : v;
+    out[k] =
+      isPlainObject(v) && isPlainObject(out[k])
+        ? deepMerge(out[k] as Record<string, unknown>, v)
+        : v;
   }
   return out;
 }
 
 function formatZodIssues(error: z.ZodError, prefix: string): string[] {
-  return error.issues.map((issue) => `${prefix}${issue.path.length ? `${issue.path.join('.')}: ` : ''}${issue.message}`);
+  return error.issues.map(
+    (issue) => `${prefix}${issue.path.length ? `${issue.path.join('.')}: ` : ''}${issue.message}`,
+  );
 }
 
 /** Valida y separa una práctica en spec pública + key privada, por idioma. */
 export function compilePractice(input: unknown): CompiledPractice {
   const parsed = practiceAuthoringSchema.safeParse(input);
   if (!parsed.success) {
-    return { type: 'QUIZ', settings: DEFAULT_SETTINGS.QUIZ, locales: {}, issues: formatZodIssues(parsed.error, '') };
+    return {
+      type: 'QUIZ',
+      settings: DEFAULT_SETTINGS.QUIZ,
+      locales: {},
+      issues: formatZodIssues(parsed.error, ''),
+    };
   }
   const { type, shared = {}, content } = parsed.data;
   const settings: PracticeSettings = { ...DEFAULT_SETTINGS[type], ...parsed.data.settings };
@@ -99,11 +138,15 @@ export function compilePractice(input: unknown): CompiledPractice {
     if (result.compiled) locales[locale] = result.compiled;
   }
 
-  if (!Object.keys(locales).length && !issues.length) issues.push('la práctica no tiene contenido en ningún idioma');
+  if (!Object.keys(locales).length && !issues.length)
+    issues.push('la práctica no tiene contenido en ningún idioma');
   return { type, settings, locales, issues };
 }
 
-function parseWith<S extends z.ZodType, R extends { spec: PracticeSpec; key: PracticeKey; issues: string[] }>(
+function parseWith<
+  S extends z.ZodType,
+  R extends { spec: PracticeSpec; key: PracticeKey; issues: string[] },
+>(
   schema: S,
   value: unknown,
   prefix: string,

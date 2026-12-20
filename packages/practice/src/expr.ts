@@ -127,12 +127,24 @@ export function evaluate(source: string, vars: Record<string, number> = {}): num
       // ^ es asociativo a la derecha
       const right = expression(op.value === '^' ? prec : prec + 1);
       switch (op.value) {
-        case '+': left += right; break;
-        case '-': left -= right; break;
-        case '*': left *= right; break;
-        case '/': left /= right; break;
-        case '%': left %= right; break;
-        case '^': left **= right; break;
+        case '+':
+          left += right;
+          break;
+        case '-':
+          left -= right;
+          break;
+        case '*':
+          left *= right;
+          break;
+        case '/':
+          left /= right;
+          break;
+        case '%':
+          left %= right;
+          break;
+        case '^':
+          left **= right;
+          break;
       }
     }
     return left;

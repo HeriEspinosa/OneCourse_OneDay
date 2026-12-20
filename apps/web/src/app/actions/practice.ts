@@ -19,7 +19,8 @@ async function run<T>(fn: (userId: string) => Promise<T>): Promise<Result<T>> {
   try {
     return { ok: true, ...(await fn(user.id)) };
   } catch (error) {
-    if (error instanceof PracticeError) return { ok: false, error: error.code, retryAt: error.retryAt?.toISOString() };
+    if (error instanceof PracticeError)
+      return { ok: false, error: error.code, retryAt: error.retryAt?.toISOString() };
     console.error('[practice]', error);
     return { ok: false, error: 'server' };
   }
@@ -32,12 +33,18 @@ export async function practiceStatus(conceptId: string, locale: string) {
     const learning = await getLearning();
     const status = await learning.status(userId, conceptId, loc(locale));
     return {
-      progress: status.progress ? { status: status.progress.status, bestScore: status.progress.bestScore } : null,
+      progress: status.progress
+        ? { status: status.progress.status, bestScore: status.progress.bestScore }
+        : null,
       openAttemptId: status.openAttemptId,
       attemptsToday: status.attemptsToday,
       canStart: status.canStart.ok
         ? { ok: true as const, remainingToday: status.canStart.remainingToday }
-        : { ok: false as const, reason: status.canStart.reason, retryAt: status.canStart.retryAt.toISOString() },
+        : {
+            ok: false as const,
+            reason: status.canStart.reason,
+            retryAt: status.canStart.retryAt.toISOString(),
+          },
     };
   });
 }
@@ -46,16 +53,26 @@ export async function startPractice(conceptId: string, locale: string) {
   return run(async (userId) => (await getLearning()).start(userId, conceptId, loc(locale), 'web'));
 }
 
-export async function submitQuiz(attemptId: string, responses: Record<string, unknown>, signals: unknown) {
-  return run(async (userId) => ({ outcome: await (await getLearning()).submitQuiz(userId, attemptId, responses, signals) }));
+export async function submitQuiz(
+  attemptId: string,
+  responses: Record<string, unknown>,
+  signals: unknown,
+) {
+  return run(async (userId) => ({
+    outcome: await (await getLearning()).submitQuiz(userId, attemptId, responses, signals),
+  }));
 }
 
 export async function submitCode(attemptId: string, code: string, signals: unknown) {
-  return run(async (userId) => ({ outcome: await (await getLearning()).submitCode(userId, attemptId, code, signals) }));
+  return run(async (userId) => ({
+    outcome: await (await getLearning()).submitCode(userId, attemptId, code, signals),
+  }));
 }
 
 export async function chooseOption(attemptId: string, choiceId: string, signals: unknown) {
-  return run(async (userId) => (await getLearning()).chooseSimulation(userId, attemptId, choiceId, signals));
+  return run(async (userId) =>
+    (await getLearning()).chooseSimulation(userId, attemptId, choiceId, signals),
+  );
 }
 
 export async function courseProgress(courseId: string) {

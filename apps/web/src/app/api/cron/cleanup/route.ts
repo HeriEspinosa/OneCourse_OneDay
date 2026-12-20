@@ -12,7 +12,8 @@ function isAuthorizedCron(header: string | null): boolean {
 
 /** Limpieza diaria (Vercel Cron, ver vercel.json). Vercel envía `Authorization: Bearer $CRON_SECRET`. */
 export async function GET(request: Request) {
-  if (!isAuthorizedCron(request.headers.get('authorization'))) return Response.json({ error: 'unauthorized' }, { status: 401 });
+  if (!isAuthorizedCron(request.headers.get('authorization')))
+    return Response.json({ error: 'unauthorized' }, { status: 401 });
   const result = await runMaintenance(getDb());
   await reportInfo('Limpieza diaria completada', { service: 'cron', ...result });
   return Response.json(result);

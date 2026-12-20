@@ -122,7 +122,13 @@ export function ConfirmDialog({
   const canConfirm = !busy && (!requireText || typed.trim() === requireText);
 
   return (
-    <Dialog open={open} onClose={onClose} title={title} description={description} closeLabel={closeLabel}>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={title}
+      description={description}
+      closeLabel={closeLabel}
+    >
       <div className="space-y-4">
         {requireText ? (
           <label className="block text-sm">
@@ -146,9 +152,7 @@ export function ConfirmDialog({
             disabled={!canConfirm}
             onClick={() => void onConfirm()}
             className={
-              tone === 'danger'
-                ? 'btn bg-danger text-paper hover:opacity-90'
-                : 'btn btn-primary'
+              tone === 'danger' ? 'btn bg-danger text-paper hover:opacity-90' : 'btn btn-primary'
             }
           >
             {confirmLabel}

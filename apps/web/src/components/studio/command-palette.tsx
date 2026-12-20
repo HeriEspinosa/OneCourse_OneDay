@@ -75,10 +75,18 @@ export function CommandPalette({ locale, sections, labels, statusLabels, closeLa
         <kbd className="hidden text-xs sm:inline">Ctrl K</kbd>
       </button>
 
-      <Dialog open={open} onClose={() => setOpen(false)} title={labels.title} closeLabel={closeLabel}>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={labels.title}
+        closeLabel={closeLabel}
+      >
         <div className="space-y-4">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted" aria-hidden />
+            <Search
+              className="pointer-events-none absolute left-3 top-3 size-4 text-muted"
+              aria-hidden
+            />
             <input
               type="search"
               value={query}
@@ -91,7 +99,9 @@ export function CommandPalette({ locale, sections, labels, statusLabels, closeLa
 
           {filteredSections.length ? (
             <div>
-              <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-muted">{labels.sections}</p>
+              <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-muted">
+                {labels.sections}
+              </p>
               <ul className="space-y-1">
                 {filteredSections.map((section) => (
                   <li key={section.href}>
@@ -110,7 +120,9 @@ export function CommandPalette({ locale, sections, labels, statusLabels, closeLa
           ) : null}
 
           <div>
-            <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-muted">{labels.courses}</p>
+            <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-muted">
+              {labels.courses}
+            </p>
             {loading ? (
               <p className="px-3 py-2 text-sm text-muted">{labels.loading}</p>
             ) : courses.length ? (

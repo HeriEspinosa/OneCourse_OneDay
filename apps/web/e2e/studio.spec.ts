@@ -21,7 +21,9 @@ test('Studio: el ONE Check bloquea un curso que no cumple el método', async ({ 
 
   // Un curso vacío no se puede publicar.
   await page.getByRole('button', { name: 'Publicar', exact: true }).click();
-  await expect(page.getByText('No se publicó: corrige los errores del ONE Check.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('No se publicó: corrige los errores del ONE Check.')).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(page.getByText(/Un curso ONE necesita al menos 3 conceptos/)).toBeVisible();
   await expect(page.getByText(/no está conectado al grafo/)).toBeVisible();
 
@@ -31,17 +33,23 @@ test('Studio: el ONE Check bloquea un curso que no cumple el método', async ({ 
   await page.getByRole('link', { name: 'Fórmulas básicas' }).click();
   await page.getByPlaceholder('Calcular… · Crear… · Resolver…').fill('Entender las fórmulas');
   await expect(page.getByText(/«entender» no es observable/)).toBeVisible();
-  await page.getByPlaceholder('Calcular… · Crear… · Resolver…').fill('Calcular totales con SUMA y PROMEDIO');
+  await page
+    .getByPlaceholder('Calcular… · Crear… · Resolver…')
+    .fill('Calcular totales con SUMA y PROMEDIO');
   await expect(page.getByText('Verbo de acción: «calcular»')).toBeVisible();
 
   // Importar un PDF: se guarda como recurso, se inserta la directiva y el texto extraído queda como borrador.
   page.on('dialog', (dialog) => dialog.accept());
   const pdf = minimalPdf([['Guia de inventario', 'Revisa el stock cada lunes.']]);
-  await page.locator('input[type="file"][accept*="application/pdf"]').setInputFiles({ name: 'guia.pdf', mimeType: 'application/pdf', buffer: Buffer.from(pdf) });
+  await page
+    .locator('input[type="file"][accept*="application/pdf"]')
+    .setInputFiles({ name: 'guia.pdf', mimeType: 'application/pdf', buffer: Buffer.from(pdf) });
   await expect(page.getByText('Recurso añadido ✓')).toBeVisible({ timeout: 30_000 });
   const markdown = page.locator('.cm-content').first();
   await expect(markdown).toContainText('::pdf[guia]{asset=');
   await expect(markdown).toContainText('Guia de inventario');
   // La vista previa usa el mismo pipeline de publicación: el visor PDF aparece.
-  await expect(page.locator('.notion figure.one-pdf, .notion .one-pdf')).toHaveCount(1, { timeout: 15_000 });
+  await expect(page.locator('.notion figure.one-pdf, .notion .one-pdf')).toHaveCount(1, {
+    timeout: 15_000,
+  });
 });

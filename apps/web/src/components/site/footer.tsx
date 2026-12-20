@@ -17,14 +17,20 @@ export async function Footer() {
     },
     {
       title: t.home.exploreBy,
-      links: TAXONOMY_KINDS.map((kind) => ({ href: routes.terms(locale, kind), label: t.terms.plural[kind] })),
+      links: TAXONOMY_KINDS.map((kind) => ({
+        href: routes.terms(locale, kind),
+        label: t.terms.plural[kind],
+      })),
     },
     {
       title: BRAND.method,
       links: [
         { href: routes.method(locale), label: t.nav.method },
         { href: routes.teams(locale), label: locale === 'en' ? 'Teams' : 'Equipos' },
-        { href: routes.donate(locale), label: locale === 'en' ? 'Support / Donate' : 'Apoyar el proyecto' },
+        {
+          href: routes.donate(locale),
+          label: locale === 'en' ? 'Support / Donate' : 'Apoyar el proyecto',
+        },
         { href: routes.developers(locale), label: t.nav.developers },
         { href: routes.search(locale), label: t.nav.search },
       ],
@@ -41,7 +47,9 @@ export async function Footer() {
         </div>
         {columns.map((col) => (
           <nav key={col.title} aria-label={col.title}>
-            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-muted">{col.title}</h2>
+            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-muted">
+              {col.title}
+            </h2>
             <ul className="mt-3 space-y-2 text-sm">
               {col.links.map((l) => (
                 <li key={l.href}>

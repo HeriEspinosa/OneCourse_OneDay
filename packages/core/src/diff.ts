@@ -27,7 +27,12 @@ export function diffLines(before: string, after: string): DiffLine[] {
   const midB = b.slice(start, endB);
 
   if (midA.length * midB.length > MAX_CELLS) {
-    return [...head, ...midA.map((text): DiffLine => ({ op: 'del', text })), ...midB.map((text): DiffLine => ({ op: 'add', text })), ...tail];
+    return [
+      ...head,
+      ...midA.map((text): DiffLine => ({ op: 'del', text })),
+      ...midB.map((text): DiffLine => ({ op: 'add', text })),
+      ...tail,
+    ];
   }
 
   // Tabla LCS (de atrás hacia delante) y recorrido.
@@ -36,7 +41,8 @@ export function diffLines(before: string, after: string): DiffLine[] {
   const lcs = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
-      lcs[i]![j] = midA[i] === midB[j] ? lcs[i + 1]![j + 1]! + 1 : Math.max(lcs[i + 1]![j]!, lcs[i]![j + 1]!);
+      lcs[i]![j] =
+        midA[i] === midB[j] ? lcs[i + 1]![j + 1]! + 1 : Math.max(lcs[i + 1]![j]!, lcs[i]![j + 1]!);
     }
   }
   const mid: DiffLine[] = [];
@@ -58,5 +64,8 @@ export function diffLines(before: string, after: string): DiffLine[] {
 
 /** Resumen de un diff: líneas añadidas y quitadas. */
 export function diffStats(diff: DiffLine[]): { added: number; removed: number } {
-  return { added: diff.filter((d) => d.op === 'add').length, removed: diff.filter((d) => d.op === 'del').length };
+  return {
+    added: diff.filter((d) => d.op === 'add').length,
+    removed: diff.filter((d) => d.op === 'del').length,
+  };
 }

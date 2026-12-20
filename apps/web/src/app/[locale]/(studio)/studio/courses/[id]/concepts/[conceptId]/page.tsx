@@ -28,7 +28,12 @@ export default async function ConceptEditorPage({
     db.concept.findMany({
       where: { courseId: id },
       orderBy: { order: 'asc' },
-      select: { id: true, key: true, order: true, translations: { select: { locale: true, title: true } } },
+      select: {
+        id: true,
+        key: true,
+        order: true,
+        translations: { select: { locale: true, title: true } },
+      },
     }),
   ]);
   if (!concept) notFound();
@@ -36,11 +41,13 @@ export default async function ConceptEditorPage({
   const empty = { title: '', slug: '', objective: '', source: '' };
   const pick = (l: 'es' | 'en') => {
     const tr = concept.translations.find((x) => x.locale === l);
-    return tr ? { title: tr.title, slug: tr.slug, objective: tr.objective, source: tr.source } : empty;
+    return tr
+      ? { title: tr.title, slug: tr.slug, objective: tr.objective, source: tr.source }
+      : empty;
   };
   const courseTitle =
-    (concept.course.translations.find((t) => t.locale === locale) ?? concept.course.translations[0])?.title ??
-    concept.course.key;
+    (concept.course.translations.find((t) => t.locale === locale) ?? concept.course.translations[0])
+      ?.title ?? concept.course.key;
   const draft = concept.practice?.draft;
 
   const siblingItems = siblings.map((s, idx) => ({
@@ -51,12 +58,16 @@ export default async function ConceptEditorPage({
   }));
   const currentIdx = siblingItems.findIndex((s) => s.id === concept.id);
   const prevSibling = currentIdx > 0 ? siblingItems[currentIdx - 1] : null;
-  const nextSibling = currentIdx >= 0 && currentIdx < siblingItems.length - 1 ? siblingItems[currentIdx + 1] : null;
+  const nextSibling =
+    currentIdx >= 0 && currentIdx < siblingItems.length - 1 ? siblingItems[currentIdx + 1] : null;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Link href={routes.studio(locale, 'courses', id)} className="text-sm text-muted hover:text-ink">
+        <Link
+          href={routes.studio(locale, 'courses', id)}
+          className="text-sm text-muted hover:text-ink"
+        >
           ← {courseTitle}
         </Link>
         <div className="ml-auto flex flex-wrap items-center gap-2 text-sm">
@@ -66,7 +77,8 @@ export default async function ConceptEditorPage({
               className="btn btn-ghost !px-3 !py-1.5 text-xs"
               title={prevSibling.title}
             >
-              <ChevronLeft className="size-3.5" aria-hidden /> {conceptLabels.prevConcept}: {prevSibling.title}
+              <ChevronLeft className="size-3.5" aria-hidden /> {conceptLabels.prevConcept}:{' '}
+              {prevSibling.title}
             </Link>
           ) : null}
           {nextSibling ? (
@@ -75,7 +87,8 @@ export default async function ConceptEditorPage({
               className="btn btn-ghost !px-3 !py-1.5 text-xs"
               title={nextSibling.title}
             >
-              {conceptLabels.nextConcept}: {nextSibling.title} <ChevronRight className="size-3.5" aria-hidden />
+              {conceptLabels.nextConcept}: {nextSibling.title}{' '}
+              <ChevronRight className="size-3.5" aria-hidden />
             </Link>
           ) : null}
         </div>

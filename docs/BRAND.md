@@ -2,14 +2,14 @@
 
 > **Marca:** OneCourse OneDay (`ONE`)  
 > **Isotipo oficial:** **Impulso O·1**  
-> **Promesa:** *Un concepto. Una práctica. Un día.* / *One concept. One practice. One day.*  
+> **Promesa:** _Un concepto. Una práctica. Un día._ / _One concept. One practice. One day._  
 > **Autoría:** **Ing. Heri Espinosa**
 
 ---
 
 ## 1. Propósito y personalidad de marca
 
-**OneCourse OneDay** construye cursos rápidos y prácticos regidos por el **Método ONE** (*Objetivo · Noción · Ejecución*), donde ningún concepto se da por aprendido hasta que el estudiante lo ejecuta y aprueba en el servidor con evidencia real.
+**OneCourse OneDay** construye cursos rápidos y prácticos regidos por el **Método ONE** (_Objetivo · Noción · Ejecución_), donde ningún concepto se da por aprendido hasta que el estudiante lo ejecuta y aprueba en el servidor con evidencia real.
 
 La identidad visual refleja cuatro atributos deliberados:
 
@@ -24,11 +24,11 @@ La identidad visual refleja cuatro atributos deliberados:
 
 El monograma **Impulso O·1** sintetiza las tres leyes del Método ONE en una sola silueta circular soberana (`viewBox="0 0 64 64"`), definida como fuente única de verdad en `packages/ui/src/logo.tsx` (`LOGO_MARK_PATHS`):
 
-| Pieza geométrica | Token de color | Significado en el Método ONE |
-|---|---|---|
-| **Anillo principal (75 %)** | `--ink` (`#0E0E10` / `#F3F2EE`) | Estructura, rigor y noción clara del curso. |
+| Pieza geométrica                    | Token de color                  | Significado en el Método ONE                                                                                                         |
+| ----------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Anillo principal (75 %)**         | `--ink` (`#0E0E10` / `#F3F2EE`) | Estructura, rigor y noción clara del curso.                                                                                          |
 | **Cuadrante solar cinético (25 %)** | `--sun` (`#FF5B14` / `#FF7A3D`) | Desprendido sutilmente en diagonal superior derecha: representa la **práctica verificada** que encaja y completa el ciclo de un día. |
-| **Dígito «1» biselado** | `--ink` (`#0E0E10` / `#F3F2EE`) | Foco absoluto: *un concepto, una práctica, un día*. Su bisel superior a 45° hace eco al impulso diagonal del cuadrante solar. |
+| **Dígito «1» biselado**             | `--ink` (`#0E0E10` / `#F3F2EE`) | Foco absoluto: _un concepto, una práctica, un día_. Su bisel superior a 45° hace eco al impulso diagonal del cuadrante solar.        |
 
 ### Variantes oficiales en código (`@one/ui`)
 
@@ -56,24 +56,25 @@ Los tokens canónicos viven en formato **W3C DTCG** en `packages/ui/tokens/*.jso
 
 ### Superficies y texto
 
-| Token | Modo claro | Modo oscuro | Uso principal |
-|---|---|---|---|
-| `--paper` | `#FAF9F6` | `#0C0C0E` | Fondo principal y `theme-color` |
-| `--card` | `#FFFFFF` | `#151518` | Tarjetas, modales y superficies elevadas |
-| `--ink` | `#0E0E10` | `#F3F2EE` | Texto principal y cuerpo del monograma (contraste > 17:1 AAA) |
-| `--ink-soft` | `#2B2B31` | `#DCDAD3` | Texto de lectura larga (Noción) |
-| `--muted` | `#5C5C66` | `#A3A3AD` | Metadatos y segunda palabra del wordmark (contraste > 6.3:1 AA+) |
-| `--line` / `--line-strong` | `#E6E3DC` / `#D3CFC5` | `#26262C` / `#35353D` | Bordes sutiles y divisores |
+| Token                      | Modo claro            | Modo oscuro           | Uso principal                                                    |
+| -------------------------- | --------------------- | --------------------- | ---------------------------------------------------------------- |
+| `--paper`                  | `#FAF9F6`             | `#0C0C0E`             | Fondo principal y `theme-color`                                  |
+| `--card`                   | `#FFFFFF`             | `#151518`             | Tarjetas, modales y superficies elevadas                         |
+| `--ink`                    | `#0E0E10`             | `#F3F2EE`             | Texto principal y cuerpo del monograma (contraste > 17:1 AAA)    |
+| `--ink-soft`               | `#2B2B31`             | `#DCDAD3`             | Texto de lectura larga (Noción)                                  |
+| `--muted`                  | `#5C5C66`             | `#A3A3AD`             | Metadatos y segunda palabra del wordmark (contraste > 6.3:1 AA+) |
+| `--line` / `--line-strong` | `#E6E3DC` / `#D3CFC5` | `#26262C` / `#35353D` | Bordes sutiles y divisores                                       |
 
 ### Tríada del ciclo O·N·E (contraste verificado)
 
-| Fase | Token base | Texto sobre la fase (`--on-*`) | Contraste claro | Contraste oscuro | Texto sobre papel (`*-strong`) |
-|---|---|---|---|---|---|
-| **O · Objetivo (Sol)** | `#FF5B14` / `#FF7A3D` | `#0E0E10` / `#0C0C0E` | **5.42:1 (AA)** | **7.30:1 (AAA)** | `#C93B04` (**5.18:1 AA**) / `#FF9A68` (**9.66:1 AAA**) |
-| **N · Noción (Cielo)** | `#2F5BFF` / `#7B98FF` | `#FFFFFF` / `#0C0C0E` | **5.09:1 (AA)** | **7.15:1 (AAA)** | `#1F44D6` (**6.97:1 AA+**) / `#A3B8FF` (**10.7:1 AAA**) |
-| **E · Ejecución (Brote)** | `#0F8F47` / `#3CCF7F` | `#0E0E10` / `#0C0C0E` | **4.63:1 (AA)** | **10.1:1 (AAA)** | `#0B7339` (**5.62:1 AA**) / `#6FE0A2` (**12.8:1 AAA**) |
+| Fase                      | Token base            | Texto sobre la fase (`--on-*`) | Contraste claro | Contraste oscuro | Texto sobre papel (`*-strong`)                          |
+| ------------------------- | --------------------- | ------------------------------ | --------------- | ---------------- | ------------------------------------------------------- |
+| **O · Objetivo (Sol)**    | `#FF5B14` / `#FF7A3D` | `#0E0E10` / `#0C0C0E`          | **5.42:1 (AA)** | **7.30:1 (AAA)** | `#C93B04` (**5.18:1 AA**) / `#FF9A68` (**9.66:1 AAA**)  |
+| **N · Noción (Cielo)**    | `#2F5BFF` / `#7B98FF` | `#FFFFFF` / `#0C0C0E`          | **5.09:1 (AA)** | **7.15:1 (AAA)** | `#1F44D6` (**6.97:1 AA+**) / `#A3B8FF` (**10.7:1 AAA**) |
+| **E · Ejecución (Brote)** | `#0F8F47` / `#3CCF7F` | `#0E0E10` / `#0C0C0E`          | **4.63:1 (AA)** | **10.1:1 (AAA)** | `#0B7339` (**5.62:1 AA**) / `#6FE0A2` (**12.8:1 AAA**)  |
 
 > **Remediaciones de accesibilidad aplicadas en esta integración:**
+>
 > - Ajuste de `--sun-strong` en modo claro de `#D9430A` (~4.29:1) a `#C93B04` (**5.18:1 AA**).
 > - Incorporación de tokens `--on-sun`, `--on-sky` y `--on-sprout` para corregir el texto sobre el bloque `N` en `OneCycleStrip` y en `OneCycle` (eliminando además estilos inline y colores hardcodeados).
 
@@ -109,14 +110,14 @@ pnpm brand:assets
 
 ### Assets de aplicación y PWA (`apps/web/public/`)
 
-| Archivo | Dimensiones / Formato | Propósito |
-|---|---|---|
-| `icon.svg` | Vectorial adaptativo claro/oscuro | Favicon moderno y manifest |
-| `favicon.ico` | 16×16 + 32×32 (ICO multi-tamaño) | Compatibilidad universal de navegadores y crawlers |
-| `apple-touch-icon.png` | 180×180 PNG opaco | Pantalla de inicio en iOS / iPadOS |
-| `icon-192.png` | 192×192 PNG | PWA (Android / escritorio) y cabecera de correos |
-| `icon-512.png` | 512×512 PNG | PWA splash, JSON-LD `EducationalOrganization.logo` y fallback de sitemap |
-| `icon-maskable-512.png` | 512×512 PNG (zona segura W3C 56 %) | Icono adaptativo Android (círculo, squircle, gota) sin recortes |
+| Archivo                 | Dimensiones / Formato              | Propósito                                                                |
+| ----------------------- | ---------------------------------- | ------------------------------------------------------------------------ |
+| `icon.svg`              | Vectorial adaptativo claro/oscuro  | Favicon moderno y manifest                                               |
+| `favicon.ico`           | 16×16 + 32×32 (ICO multi-tamaño)   | Compatibilidad universal de navegadores y crawlers                       |
+| `apple-touch-icon.png`  | 180×180 PNG opaco                  | Pantalla de inicio en iOS / iPadOS                                       |
+| `icon-192.png`          | 192×192 PNG                        | PWA (Android / escritorio) y cabecera de correos                         |
+| `icon-512.png`          | 512×512 PNG                        | PWA splash, JSON-LD `EducationalOrganization.logo` y fallback de sitemap |
+| `icon-maskable-512.png` | 512×512 PNG (zona segura W3C 56 %) | Icono adaptativo Android (círculo, squircle, gota) sin recortes          |
 
 ### Brand Kit exportable (`apps/web/public/brand/`)
 
@@ -132,4 +133,4 @@ pnpm brand:assets
 
 ---
 
-*Documentación de marca elaborada y firmada por **Ing. Heri Espinosa**.*
+_Documentación de marca elaborada y firmada por **Ing. Heri Espinosa**._

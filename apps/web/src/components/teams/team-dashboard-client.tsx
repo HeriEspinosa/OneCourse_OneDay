@@ -94,7 +94,12 @@ export function TeamDashboardClient({
     e.preventDefault();
     if (!selectedPathId) return;
     startTransition(async () => {
-      await assignTeamPathAction({ organizationId, pathId: selectedPathId, dueDate: dueDate || undefined, note: note || undefined });
+      await assignTeamPathAction({
+        organizationId,
+        pathId: selectedPathId,
+        dueDate: dueDate || undefined,
+        note: note || undefined,
+      });
       setDueDate('');
       setNote('');
     });
@@ -104,19 +109,26 @@ export function TeamDashboardClient({
     <div className="space-y-10">
       {/* Rutas asignadas */}
       <section className="space-y-4">
-        <h2 className="text-2xl font-bold">{isEn ? 'Assigned learning paths' : 'Rutas asignadas al equipo'}</h2>
+        <h2 className="text-2xl font-bold">
+          {isEn ? 'Assigned learning paths' : 'Rutas asignadas al equipo'}
+        </h2>
         {assignments.length ? (
           <ul className="grid gap-3 md:grid-cols-2">
             {assignments.map((a) => (
               <li key={a.id} className="card flex items-start justify-between gap-4 p-5">
                 <div>
-                  <Link href={routes.path(locale, a.slug)} className="font-bold hover:text-sun-strong">
+                  <Link
+                    href={routes.path(locale, a.slug)}
+                    className="font-bold hover:text-sun-strong"
+                  >
                     <Route className="mr-1.5 inline size-4 text-sky-strong" aria-hidden />
                     {a.title}
                   </Link>
                   <p className="mt-1 text-xs text-muted">
                     {a.totalConcepts} {isEn ? 'concepts' : 'conceptos'}
-                    {a.dueDate ? ` · ${isEn ? 'Target:' : 'Meta:'} ${new Date(a.dueDate).toLocaleDateString(isEn ? 'en-US' : 'es-DO')}` : ''}
+                    {a.dueDate
+                      ? ` · ${isEn ? 'Target:' : 'Meta:'} ${new Date(a.dueDate).toLocaleDateString(isEn ? 'en-US' : 'es-DO')}`
+                      : ''}
                   </p>
                   {a.note ? <p className="mt-1.5 text-sm text-ink-soft">{a.note}</p> : null}
                 </div>
@@ -124,7 +136,11 @@ export function TeamDashboardClient({
                   <button
                     type="button"
                     disabled={pending}
-                    onClick={() => startTransition(() => void unassignTeamPathAction({ organizationId, pathId: a.pathId }))}
+                    onClick={() =>
+                      startTransition(
+                        () => void unassignTeamPathAction({ organizationId, pathId: a.pathId }),
+                      )
+                    }
                     aria-label={isEn ? 'Remove path' : 'Quitar ruta'}
                     className="rounded-lg p-2 text-muted hover:bg-paper hover:text-warn"
                   >
@@ -200,7 +216,9 @@ export function TeamDashboardClient({
                     {a.title}
                   </th>
                 ))}
-                {canManage ? <th className="px-4 py-3 text-right">{isEn ? 'Action' : 'Acción'}</th> : null}
+                {canManage ? (
+                  <th className="px-4 py-3 text-right">{isEn ? 'Action' : 'Acción'}</th>
+                ) : null}
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -211,7 +229,9 @@ export function TeamDashboardClient({
                     <p className="text-xs text-muted">{m.email}</p>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="rounded-full bg-paper px-2.5 py-0.5 text-xs font-bold text-ink-soft">{m.role}</span>
+                    <span className="rounded-full bg-paper px-2.5 py-0.5 text-xs font-bold text-ink-soft">
+                      {m.role}
+                    </span>
                   </td>
                   <td className="px-4 py-3">
                     <span className="inline-flex items-center gap-1 font-semibold">
@@ -235,7 +255,9 @@ export function TeamDashboardClient({
                           className="h-2 w-20 overflow-hidden rounded-full accent-sprout"
                         />
                         <span className="font-mono text-xs">{p.percent}%</span>
-                        {p.certified ? <Award className="size-4 text-sun-strong" aria-label="Certified" /> : null}
+                        {p.certified ? (
+                          <Award className="size-4 text-sun-strong" aria-label="Certified" />
+                        ) : null}
                       </div>
                     </td>
                   ))}
@@ -245,7 +267,12 @@ export function TeamDashboardClient({
                         <button
                           type="button"
                           disabled={pending}
-                          onClick={() => startTransition(() => void removeTeamMemberAction({ organizationId, userId: m.userId }))}
+                          onClick={() =>
+                            startTransition(
+                              () =>
+                                void removeTeamMemberAction({ organizationId, userId: m.userId }),
+                            )
+                          }
                           className="text-xs font-semibold text-muted hover:text-warn"
                         >
                           {isEn ? 'Remove' : 'Quitar'}

@@ -137,7 +137,12 @@ export default async function CourseEditor({ params }: PageProps<'/[locale]/stud
           publicUrl={published ? routes.course(published.locale, published.slug) : undefined}
           labels={st.publish}
         />
-        <CourseActivity entries={activity} locale={locale} labels={st.activity} someone={st.someone} />
+        <CourseActivity
+          entries={activity}
+          locale={locale}
+          labels={st.activity}
+          someone={st.someone}
+        />
       </Panel>
 
       <div className="grid gap-6 xl:grid-cols-[1.25fr_1fr]">
@@ -193,14 +198,16 @@ export default async function CourseEditor({ params }: PageProps<'/[locale]/stud
           terms={terms.map((term) => ({
             id: term.id,
             kind: term.kind,
-            name: (term.translations.find((x) => x.locale === locale) ?? term.translations[0])?.name ?? term.key,
+            name:
+              (term.translations.find((x) => x.locale === locale) ?? term.translations[0])?.name ??
+              term.key,
           }))}
           selectedTermIds={course.terms.map((x) => x.termId)}
           otherCourses={others.map((other) => ({
             id: other.id,
             title:
-              (other.translations.find((x) => x.locale === locale) ?? other.translations[0])?.title ??
-              other.key,
+              (other.translations.find((x) => x.locale === locale) ?? other.translations[0])
+                ?.title ?? other.key,
           }))}
           selectedRelations={selectedRelations}
           labels={st.course}

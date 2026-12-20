@@ -7,12 +7,19 @@ import { validateStudentSql } from './sql';
 
 const runner = createSqlRunner();
 
-const exercise = (orderMatters: boolean, reference = 'SELECT cliente, SUM(total) AS total FROM pedidos GROUP BY cliente ORDER BY total DESC, cliente') => {
+const exercise = (
+  orderMatters: boolean,
+  reference = 'SELECT cliente, SUM(total) AS total FROM pedidos GROUP BY cliente ORDER BY total DESC, cliente',
+) => {
   const result = compilePractice({
     type: 'CODE',
     shared: {
       language: 'sql',
-      sql: { schema: 'CREATE TABLE pedidos (id int PRIMARY KEY, cliente text NOT NULL, total numeric(10,2) NOT NULL, fecha date);', orderMatters },
+      sql: {
+        schema:
+          'CREATE TABLE pedidos (id int PRIMARY KEY, cliente text NOT NULL, total numeric(10,2) NOT NULL, fecha date);',
+        orderMatters,
+      },
       visibleTests: [
         {
           name: 'Ejemplo',
@@ -69,7 +76,10 @@ describe('validateStudentSql', () => {
     ['WITH x AS (DELETE FROM pedidos RETURNING *) SELECT * FROM x', /DELETE/],
     ['SELECT * INTO copia FROM pedidos', /INTO/],
     ["SELECT pg_read_file('/etc/passwd')", 'No se permiten funciones del sistema.'],
-    ["SELECT query_to_xml('delete from pedidos', true, true, '')", 'No se permiten funciones del sistema.'],
+    [
+      "SELECT query_to_xml('delete from pedidos', true, true, '')",
+      'No se permiten funciones del sistema.',
+    ],
   ])('%s', (sql, expected) => {
     const result = validateStudentSql(sql);
     if (expected === null) expect(result).toBeNull();
@@ -113,7 +123,9 @@ describe('ejercicios SQL (PostgreSQL en WebAssembly)', () => {
     const noOrder = 'SELECT cliente, SUM(total) FROM pedidos GROUP BY cliente';
     const strict = exercise(true);
     const loose = exercise(false, 'SELECT cliente, SUM(total) FROM pedidos GROUP BY cliente');
-    expect((await gradeCode({ ...strict, seed: 'o', runner, code: noOrder })).score).toBeLessThan(1);
+    expect((await gradeCode({ ...strict, seed: 'o', runner, code: noOrder })).score).toBeLessThan(
+      1,
+    );
     expect((await gradeCode({ ...loose, seed: 'o', runner, code: noOrder })).score).toBe(1);
   });
 
@@ -146,7 +158,13 @@ describe('ejercicios SQL (PostgreSQL en WebAssembly)', () => {
 
   it('rechaza escrituras y corta las consultas infinitas sin tumbar el motor', async () => {
     const { spec, key } = exercise(true);
-    const write = await gradeCode({ spec, key, seed: 'w', runner, code: 'WITH x AS (DELETE FROM pedidos RETURNING *) SELECT * FROM x' });
+    const write = await gradeCode({
+      spec,
+      key,
+      seed: 'w',
+      runner,
+      code: 'WITH x AS (DELETE FROM pedidos RETURNING *) SELECT * FROM x',
+    });
     expect(write.compileError).toMatch(/DELETE/);
 
     const slow = await gradeCode({

@@ -1,7 +1,10 @@
 import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { getDb } from '@one/db';
-import { CertificatesManager, type StudioCertificateRow } from '@/components/studio/certificates-manager';
+import {
+  CertificatesManager,
+  type StudioCertificateRow,
+} from '@/components/studio/certificates-manager';
 import { PageHeader } from '@/components/studio/ui';
 import { getT } from '@/i18n/server';
 import { routes } from '@/lib/routes';
@@ -16,7 +19,8 @@ export default async function StudioCertificatesPage({
 }: PageProps<'/[locale]/studio/certificates'>) {
   const { locale, t: messages } = await getT();
   const user = await getStudioUser();
-  if (user?.role !== 'ADMIN') return <p className="text-muted">{messages.studio.apiKeys.adminOnly}</p>;
+  if (user?.role !== 'ADMIN')
+    return <p className="text-muted">{messages.studio.apiKeys.adminOnly}</p>;
 
   const t = messages.studio.certificates;
   const sp = await searchParams;
@@ -28,7 +32,11 @@ export default async function StudioCertificatesPage({
   const page = Math.max(1, Number(typeof sp.page === 'string' ? sp.page : 1) || 1);
 
   const where = {
-    ...(statusParam === 'active' ? { revokedAt: null } : statusParam === 'revoked' ? { revokedAt: { not: null } } : {}),
+    ...(statusParam === 'active'
+      ? { revokedAt: null }
+      : statusParam === 'revoked'
+        ? { revokedAt: { not: null } }
+        : {}),
     ...(kindFilter ? { kind: kindFilter } : {}),
     ...(q
       ? {
@@ -96,7 +104,10 @@ export default async function StudioCertificatesPage({
 
       <form action={baseHref} method="get" className="card flex flex-wrap items-center gap-2.5 p-3">
         <div className="relative min-w-52 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted" aria-hidden />
+          <Search
+            className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted"
+            aria-hidden
+          />
           <input
             type="search"
             name="q"
@@ -121,12 +132,7 @@ export default async function StudioCertificatesPage({
         </button>
       </form>
 
-      <CertificatesManager
-        locale={locale}
-        rows={rows}
-        labels={t}
-        common={messages.studio.common}
-      />
+      <CertificatesManager locale={locale} rows={rows} labels={t} common={messages.studio.common} />
 
       {totalPages > 1 ? (
         <div className="flex justify-end gap-2">

@@ -18,7 +18,11 @@ export async function NextSteps({ locale, courseId }: { locale: Locale; courseId
             key={step.id}
             course={step}
             locale={locale}
-            eyebrow={step.pathTitle ? `${t.course.reasons['path-next']} · ${step.pathTitle}` : t.course.reasons[step.reasons[0] ?? 'shared-terms']}
+            eyebrow={
+              step.pathTitle
+                ? `${t.course.reasons['path-next']} · ${step.pathTitle}`
+                : t.course.reasons[step.reasons[0] ?? 'shared-terms']
+            }
           />
         ))}
       </div>

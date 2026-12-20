@@ -18,9 +18,9 @@ describe('embed-domains', () => {
 
   it('siempre incluye self y deduplica dominios válidos', () => {
     expect(buildEmbedFrameAncestors([])).toBe("frame-ancestors 'self'");
-    expect(buildEmbedFrameAncestors(['acme.com', 'https://acme.com', '*.partner.org', 'bad;host'])).toBe(
-      "frame-ancestors 'self' https://acme.com https://*.partner.org",
-    );
+    expect(
+      buildEmbedFrameAncestors(['acme.com', 'https://acme.com', '*.partner.org', 'bad;host']),
+    ).toBe("frame-ancestors 'self' https://acme.com https://*.partner.org");
     expect(buildEmbedFrameAncestors([], { allowAny: true })).toBe('frame-ancestors *');
   });
 });

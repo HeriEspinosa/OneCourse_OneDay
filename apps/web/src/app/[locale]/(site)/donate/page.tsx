@@ -82,7 +82,9 @@ async function DonateSection({
         <div className="rounded-2xl border border-sprout/40 bg-sprout-soft p-6 text-sprout-strong">
           <p className="flex items-center gap-2 font-display text-xl font-extrabold">
             <CheckCircle2 className="size-6" aria-hidden />
-            {isEn ? 'Thank you for supporting OneCourse OneDay!' : '¡Muchas gracias por apoyar OneCourse OneDay!'}
+            {isEn
+              ? 'Thank you for supporting OneCourse OneDay!'
+              : '¡Muchas gracias por apoyar OneCourse OneDay!'}
           </p>
           <p className="mt-2 text-sm text-ink-soft">
             {isEn
@@ -126,7 +128,10 @@ async function DonateSection({
                 ? 'Share a course with a colleague, report errors using the feedback button inside any concept, or verify your certificates on LinkedIn.'
                 : 'Comparte un curso con un colega, reporta erratas con el botón de feedback en cada concepto o comparte tus certificados en LinkedIn.'}
             </p>
-            <Link href={routes.courses(locale)} className="mt-3 inline-block font-semibold text-sun-strong hover:underline">
+            <Link
+              href={routes.courses(locale)}
+              className="mt-3 inline-block font-semibold text-sun-strong hover:underline"
+            >
               {isEn ? 'Explore all free courses →' : 'Explorar todos los cursos gratis →'}
             </Link>
           </div>
@@ -147,7 +152,11 @@ export default async function DonatePage({
   return (
     <>
       <PageHero
-        title={isEn ? 'Keep OneCourse OneDay free for everyone' : 'Ayuda a mantener OneCourse OneDay gratis'}
+        title={
+          isEn
+            ? 'Keep OneCourse OneDay free for everyone'
+            : 'Ayuda a mantener OneCourse OneDay gratis'
+        }
         lead={
           isEn
             ? 'Every course, practice, certificate and team workspace is 100% free. Voluntary donations sustain servers and new courses.'

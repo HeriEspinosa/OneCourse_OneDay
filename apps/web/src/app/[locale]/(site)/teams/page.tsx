@@ -49,10 +49,12 @@ async function TeamsContent({ locale }: { locale: Locale }) {
                 <h2 className="mt-3 text-xl font-bold">{org.name}</h2>
                 <p className="mt-2 flex items-center gap-4 text-sm text-muted">
                   <span className="inline-flex items-center gap-1">
-                    <Users className="size-4" aria-hidden /> {org.memberCount} {isEn ? 'members' : 'miembros'}
+                    <Users className="size-4" aria-hidden /> {org.memberCount}{' '}
+                    {isEn ? 'members' : 'miembros'}
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <Route className="size-4" aria-hidden /> {org.assignmentCount} {isEn ? 'paths' : 'rutas'}
+                    <Route className="size-4" aria-hidden /> {org.assignmentCount}{' '}
+                    {isEn ? 'paths' : 'rutas'}
                   </span>
                 </p>
               </Link>

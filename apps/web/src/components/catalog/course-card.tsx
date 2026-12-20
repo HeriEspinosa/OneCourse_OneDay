@@ -21,9 +21,13 @@ export function CourseCard({
   className?: string;
 }) {
   const t = getMessages(locale);
-  const tags = [...course.terms].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)).slice(0, 3);
+  const tags = [...course.terms]
+    .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind))
+    .slice(0, 3);
   return (
-    <article className={cn('card card-hover group relative flex flex-col overflow-hidden', className)}>
+    <article
+      className={cn('card card-hover group relative flex flex-col overflow-hidden', className)}
+    >
       {course.cover?.url ? (
         <div className="relative aspect-video w-full overflow-hidden border-b border-line bg-paper">
           <Image
@@ -31,7 +35,12 @@ export function CourseCard({
             alt={course.cover.alt ?? ''}
             fill
             sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-            unoptimized={course.cover.url.startsWith('/uploads/') || (!course.cover.url.startsWith('/') && !course.cover.url.includes('.r2.dev') && !course.cover.url.includes('videodelivery.net'))}
+            unoptimized={
+              course.cover.url.startsWith('/uploads/') ||
+              (!course.cover.url.startsWith('/') &&
+                !course.cover.url.includes('.r2.dev') &&
+                !course.cover.url.includes('videodelivery.net'))
+            }
             className="object-cover transition duration-300 group-hover:scale-[1.03]"
           />
         </div>
@@ -42,7 +51,10 @@ export function CourseCard({
           <OneCycle />
         </div>
         <h3 className="mt-3 text-xl font-bold leading-snug">
-          <Link href={routes.course(locale, course.slug)} className="after:absolute after:inset-0 after:rounded-[inherit]">
+          <Link
+            href={routes.course(locale, course.slug)}
+            className="after:absolute after:inset-0 after:rounded-[inherit]"
+          >
             {course.title}
           </Link>
         </h3>
@@ -50,7 +62,10 @@ export function CourseCard({
         <div className="mt-auto pt-5">
           <div className="flex flex-wrap gap-1.5">
             {tags.map((tag) => (
-              <span key={tag.id} className="rounded-full bg-paper px-2.5 py-1 text-xs text-ink-soft">
+              <span
+                key={tag.id}
+                className="rounded-full bg-paper px-2.5 py-1 text-xs text-ink-soft"
+              >
                 {tag.name}
               </span>
             ))}
@@ -64,7 +79,10 @@ export function CourseCard({
               <Layers className="size-4" aria-hidden />
               {course.conceptCount} {t.course.concepts}
             </span>
-            <ArrowUpRight className="ml-auto size-5 text-ink transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
+            <ArrowUpRight
+              className="ml-auto size-5 text-ink transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+              aria-hidden
+            />
           </div>
         </div>
       </div>

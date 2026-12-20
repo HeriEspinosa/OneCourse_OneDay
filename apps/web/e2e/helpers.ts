@@ -13,12 +13,16 @@ export async function signIn(page: Page, email: string, next = '/es') {
 
   let link: string | undefined;
   for (let i = 0; i < 30 && !link; i++) {
-    const list = (await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)).json()) as {
+    const list = (await (
+      await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)
+    ).json()) as {
       messages: Array<{ ID: string; Created: string }>;
     };
     const message = list.messages.find((m) => new Date(m.Created).getTime() >= since - 2000);
     if (message) {
-      const full = (await (await fetch(`${MAILPIT}/api/v1/message/${message.ID}`)).json()) as { Text: string };
+      const full = (await (await fetch(`${MAILPIT}/api/v1/message/${message.ID}`)).json()) as {
+        Text: string;
+      };
       link = /(https?:\/\/\S+magic-link\/verify\S+)/.exec(full.Text)?.[1];
     }
     if (!link) await page.waitForTimeout(500);

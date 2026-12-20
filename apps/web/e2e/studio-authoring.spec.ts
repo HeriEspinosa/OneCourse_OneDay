@@ -5,7 +5,8 @@ import { signIn, uniqueEmail } from './helpers';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 
-const order = (page: Page) => page.locator('ol[aria-describedby="concept-order-help"] > li').locator('a').allInnerTexts();
+const order = (page: Page) =>
+  page.locator('ol[aria-describedby="concept-order-help"] > li').locator('a').allInnerTexts();
 
 test('Studio: reordenar conceptos arrastrando y menú «/» de directivas', async ({ page }) => {
   test.setTimeout(150_000);
@@ -27,12 +28,16 @@ test('Studio: reordenar conceptos arrastrando y menú «/» de directivas', asyn
   const items = page.locator('ol[aria-describedby="concept-order-help"] > li');
   await items.nth(2).dragTo(items.nth(0), { targetPosition: { x: 40, y: 4 } });
   await expect.poll(() => order(page)).toEqual(['Tres', 'Uno', 'Dos']);
-  await expect(page.getByRole('status').filter({ hasText: '«Tres» ahora es el concepto 1 de 3.' })).toBeAttached();
+  await expect(
+    page.getByRole('status').filter({ hasText: '«Tres» ahora es el concepto 1 de 3.' }),
+  ).toBeAttached();
 
   // Con teclado: bajar «Tres» una posición. El orden persiste al recargar.
   await page.getByRole('button', { name: 'Bajar «Tres»' }).click();
   await expect.poll(() => order(page)).toEqual(['Uno', 'Tres', 'Dos']);
-  await expect(page.getByRole('status').filter({ hasText: '«Tres» ahora es el concepto 2 de 3.' })).toBeAttached();
+  await expect(
+    page.getByRole('status').filter({ hasText: '«Tres» ahora es el concepto 2 de 3.' }),
+  ).toBeAttached();
   await page.reload();
   await expect.poll(() => order(page)).toEqual(['Uno', 'Tres', 'Dos']);
 
@@ -55,5 +60,7 @@ test('Studio: reordenar conceptos arrastrando y menú «/» de directivas', asyn
   await expect(markdown).toContainText(':::callout[Ojo con el orden]{type="tip"}');
   await expect(markdown).toContainText('Primero el objetivo, luego la práctica.');
   // La vista previa usa el pipeline de publicación: la nota se renderiza.
-  await expect(page.locator('.notion one-callout, .notion .one-callout, .notion aside').first()).toContainText('Primero el objetivo', { timeout: 15_000 });
+  await expect(
+    page.locator('.notion one-callout, .notion .one-callout, .notion aside').first(),
+  ).toContainText('Primero el objetivo', { timeout: 15_000 });
 });

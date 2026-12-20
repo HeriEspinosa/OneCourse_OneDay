@@ -17,10 +17,12 @@ export async function GET(request: NextRequest) {
   } catch {
     return Response.json({ error: 'invalid url' }, { status: 400 });
   }
-  if (url.origin !== new URL(SITE_URL).origin) return Response.json({ error: 'not found' }, { status: 404 });
+  if (url.origin !== new URL(SITE_URL).origin)
+    return Response.json({ error: 'not found' }, { status: 404 });
 
   const [, locale, segment, courseSlug, conceptSlug] = url.pathname.split('/');
-  if (!isLocale(locale) || segment !== SEGMENTS.courses[locale] || !courseSlug) return Response.json({ error: 'not found' }, { status: 404 });
+  if (!isLocale(locale) || segment !== SEGMENTS.courses[locale] || !courseSlug)
+    return Response.json({ error: 'not found' }, { status: 404 });
   const course = await getCourse(locale, courseSlug);
   if (!course) return Response.json({ error: 'not found' }, { status: 404 });
   if (conceptSlug && !course.concepts.some((c) => c.slug === conceptSlug)) {

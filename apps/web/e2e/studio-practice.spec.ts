@@ -35,13 +35,17 @@ test('editor visual de quiz: editar, validar y probar como estudiante', async ({
   await expect(page.getByText(/Ejemplo de variante:/)).toBeVisible();
 
   // Una pregunta de opción única sin respuesta correcta se detecta al momento.
-  await first.getByRole('radio', { name: 'Opción 1 correcta' }).uncheck().catch(() => undefined);
+  await first
+    .getByRole('radio', { name: 'Opción 1 correcta' })
+    .uncheck()
+    .catch(() => undefined);
   await page.getByRole('button', { name: 'Probar como estudiante' }).click();
   await expect(page.getByText('Vista del estudiante · ES')).toBeVisible();
   const preview = page.locator('.border-dashed');
   for (const q of await preview.locator('form > ol > li').all()) {
     if (await q.getByRole('radio').count()) await q.getByRole('radio').first().check();
-    else if (await q.getByRole('button', { name: 'Verdadero' }).count()) await q.getByRole('button', { name: 'Verdadero' }).click();
+    else if (await q.getByRole('button', { name: 'Verdadero' }).count())
+      await q.getByRole('button', { name: 'Verdadero' }).click();
     else if (await q.getByRole('textbox').count()) await q.getByRole('textbox').fill('1');
   }
   await preview.getByRole('button', { name: 'Enviar respuestas' }).click();
@@ -50,7 +54,13 @@ test('editor visual de quiz: editar, validar y probar como estudiante', async ({
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('Guardado ✓')).toBeVisible();
   await page.reload();
-  await expect(page.locator('ol > li').filter({ hasText: 'Enunciado' }).first().getByRole('textbox', { name: /Enunciado/ })).toHaveValue('¿Cuánto es 2 + 2?');
+  await expect(
+    page
+      .locator('ol > li')
+      .filter({ hasText: 'Enunciado' })
+      .first()
+      .getByRole('textbox', { name: /Enunciado/ }),
+  ).toHaveValue('¿Cuánto es 2 + 2?');
 });
 
 test('editor visual de simulación: grafo, nodo nuevo y partida de prueba', async ({ page }) => {
@@ -63,7 +73,11 @@ test('editor visual de simulación: grafo, nodo nuevo y partida de prueba', asyn
   await page.getByRole('button', { name: 'Opción', exact: true }).click();
   const choices = page.getByPlaceholder('Lo que puede decidir el estudiante');
   await choices.last().fill('Pido ayuda a un compañero');
-  await page.locator('select').filter({ hasText: '— elige —' }).last().selectOption({ label: '＋ Nuevo final' });
+  await page
+    .locator('select')
+    .filter({ hasText: '— elige —' })
+    .last()
+    .selectOption({ label: '＋ Nuevo final' });
   await expect(page.getByRole('button', { name: 'Nodo final_4' })).toBeVisible();
   await expect(page.getByText(/Práctica válida/)).toBeVisible();
 

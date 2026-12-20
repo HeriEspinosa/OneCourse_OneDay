@@ -19,7 +19,8 @@ export async function POST(request: Request) {
   const body = await request.text();
   if (body.length > 32_000) return new Response(null, { status: 413 });
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-  if (!(await rateLimiter('client-log', 20, 60).limit(ip)).success) return new Response(null, { status: 429 });
+  if (!(await rateLimiter('client-log', 20, 60).limit(ip)).success)
+    return new Response(null, { status: 429 });
 
   let parsed: z.infer<typeof report>;
   try {

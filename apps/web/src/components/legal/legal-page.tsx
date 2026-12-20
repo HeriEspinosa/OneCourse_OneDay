@@ -4,8 +4,12 @@ import type { ResolvedLegalContent } from '@/lib/site-content';
 
 /** Página legal: admite tanto el documento estático integrado como el HTML saneado editado desde Studio. */
 export function LegalPage({ content, locale }: { content: ResolvedLegalContent; locale: Locale }) {
-  const updatedIso = content.kind === 'html' ? content.updatedAt : `${BRAND.legal.updatedAt}T00:00:00Z`;
-  const updated = new Date(updatedIso).toLocaleDateString(locale, { dateStyle: 'long', timeZone: 'UTC' });
+  const updatedIso =
+    content.kind === 'html' ? content.updatedAt : `${BRAND.legal.updatedAt}T00:00:00Z`;
+  const updated = new Date(updatedIso).toLocaleDateString(locale, {
+    dateStyle: 'long',
+    timeZone: 'UTC',
+  });
   const title = content.kind === 'html' ? content.title : content.doc.title;
   const lead = content.kind === 'html' ? content.lead : content.doc.lead;
 

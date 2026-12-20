@@ -3,7 +3,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getDb } from '../client';
 import { cloneSeedCourse } from '../testing';
 import { upsertCourseDraft } from './authoring';
-import { courseActivity, EditorialError, hasUnpublishedChanges, publishWithAudit, requestChanges, submitForReview, unpublishWithAudit } from './editorial';
+import {
+  courseActivity,
+  EditorialError,
+  hasUnpublishedChanges,
+  publishWithAudit,
+  requestChanges,
+  submitForReview,
+  unpublishWithAudit,
+} from './editorial';
 
 /** Flujo editorial contra la base local, sobre una copia temporal de un curso semilla. */
 const hasDb = Boolean(process.env.DATABASE_URL);
@@ -34,33 +42,64 @@ describe.skipIf(!hasDb)('flujo editorial (integración)', () => {
     const editor = await newUser('EDITOR');
     const admin = await newUser('ADMIN');
 
-    const sent = await submitForReview(db, { courseId, actorId: editor, note: 'Listo para revisar' });
+    const sent = await submitForReview(db, {
+      courseId,
+      actorId: editor,
+      note: 'Listo para revisar',
+    });
     expect(sent.submitted).toBe(true);
-    await expect(submitForReview(db, { courseId, actorId: editor })).rejects.toThrow(EditorialError);
+    await expect(submitForReview(db, { courseId, actorId: editor })).rejects.toThrow(
+      EditorialError,
+    );
 
     // Pedir cambios exige una nota y devuelve el curso a borrador.
-    await expect(requestChanges(db, { courseId, actorId: admin, note: '  ' })).rejects.toMatchObject({ code: 'note-required' });
-    await requestChanges(db, { courseId, actorId: admin, note: 'Acorta el objetivo del concepto 2' });
+    await expect(
+      requestChanges(db, { courseId, actorId: admin, note: '  ' }),
+    ).rejects.toMatchObject({ code: 'note-required' });
+    await requestChanges(db, {
+      courseId,
+      actorId: admin,
+      note: 'Acorta el objetivo del concepto 2',
+    });
     expect((await db.course.findUniqueOrThrow({ where: { id: courseId } })).status).toBe('DRAFT');
-    await expect(requestChanges(db, { courseId, actorId: admin, note: 'otra vez' })).rejects.toMatchObject({ code: 'invalid-state' });
+    await expect(
+      requestChanges(db, { courseId, actorId: admin, note: 'otra vez' }),
+    ).rejects.toMatchObject({ code: 'invalid-state' });
 
     await submitForReview(db, { courseId, actorId: editor });
     const result = await publishWithAudit(db, { courseId, actorId: admin, note: '¡Bien!' });
     expect(result).toMatchObject({ published: true, approved: true });
-    expect((await db.course.findUniqueOrThrow({ where: { id: courseId } })).status).toBe('PUBLISHED');
+    expect((await db.course.findUniqueOrThrow({ where: { id: courseId } })).status).toBe(
+      'PUBLISHED',
+    );
 
     const activity = await courseActivity(db, courseId);
-    expect(activity.map((a) => a.kind)).toEqual(['PUBLISHED', 'APPROVED', 'SUBMITTED', 'CHANGES_REQUESTED', 'SUBMITTED']);
-    expect(activity[3]).toMatchObject({ note: 'Acorta el objetivo del concepto 2', actor: { id: admin } });
+    expect(activity.map((a) => a.kind)).toEqual([
+      'PUBLISHED',
+      'APPROVED',
+      'SUBMITTED',
+      'CHANGES_REQUESTED',
+      'SUBMITTED',
+    ]);
+    expect(activity[3]).toMatchObject({
+      note: 'Acorta el objetivo del concepto 2',
+      actor: { id: admin },
+    });
   });
 
   it('detecta cambios sin publicar y el curso publicado sigue en línea durante la revisión', async () => {
     const editor = await newUser('EDITOR');
     expect(await hasUnpublishedChanges(db, courseId)).toBe(false);
 
-    const concept = await db.concept.findFirstOrThrow({ where: { courseId }, include: { translations: true } });
+    const concept = await db.concept.findFirstOrThrow({
+      where: { courseId },
+      include: { translations: true },
+    });
     await new Promise((r) => setTimeout(r, 2100));
-    await db.conceptTranslation.update({ where: { conceptId_locale: { conceptId: concept.id, locale: 'es' } }, data: { objective: `${concept.translations[0]!.objective} ` } });
+    await db.conceptTranslation.update({
+      where: { conceptId_locale: { conceptId: concept.id, locale: 'es' } },
+      data: { objective: `${concept.translations[0]!.objective} ` },
+    });
     expect(await hasUnpublishedChanges(db, courseId)).toBe(true);
 
     await submitForReview(db, { courseId, actorId: editor });

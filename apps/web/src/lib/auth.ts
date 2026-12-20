@@ -30,10 +30,20 @@ export const SOCIAL_PROVIDERS = getSocialProviders();
 export const MAGIC_LINK_ENABLED = isMagicLinkEnabled();
 
 const google = SOCIAL_PROVIDERS.includes('google')
-  ? { google: { clientId: process.env.GOOGLE_CLIENT_ID!.trim(), clientSecret: process.env.GOOGLE_CLIENT_SECRET!.trim() } }
+  ? {
+      google: {
+        clientId: process.env.GOOGLE_CLIENT_ID!.trim(),
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET!.trim(),
+      },
+    }
   : {};
 const github = SOCIAL_PROVIDERS.includes('github')
-  ? { github: { clientId: process.env.GITHUB_CLIENT_ID!.trim(), clientSecret: process.env.GITHUB_CLIENT_SECRET!.trim() } }
+  ? {
+      github: {
+        clientId: process.env.GITHUB_CLIENT_ID!.trim(),
+        clientSecret: process.env.GITHUB_CLIENT_SECRET!.trim(),
+      },
+    }
   : {};
 
 export const auth = betterAuth({
@@ -56,7 +66,8 @@ export const auth = betterAuth({
     user: {
       create: {
         // El super administrador recibe rol ADMIN automáticamente desde su primer acceso.
-        before: async (user) => (isSuperAdminEmail(user.email) ? { data: { ...user, role: 'ADMIN' } } : undefined),
+        before: async (user) =>
+          isSuperAdminEmail(user.email) ? { data: { ...user, role: 'ADMIN' } } : undefined,
       },
     },
   },
@@ -66,26 +77,54 @@ export const auth = betterAuth({
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== '/sign-in/magic-link') return;
       if (!isMagicLinkEnabled()) {
-        throw new APIError('SERVICE_UNAVAILABLE', { message: 'El acceso por correo no está configurado en este entorno.' });
+        throw new APIError('SERVICE_UNAVAILABLE', {
+          message: 'El acceso por correo no está configurado en este entorno.',
+        });
       }
       // Solo en Vercel (producción y previews): en local y CI los e2e entran muchas veces desde la misma IP.
       if (!process.env.VERCEL_ENV) return;
       const ip = ctx.request?.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-      const email = String((ctx.body as { email?: unknown } | undefined)?.email ?? '').trim().toLowerCase();
-      const [byIp, byEmail] = await Promise.all([rateLimiter('magic-ip', 10, 600).limit(ip), rateLimiter('magic-email', 3, 600).limit(email || ip)]);
+      const email = String((ctx.body as { email?: unknown } | undefined)?.email ?? '')
+        .trim()
+        .toLowerCase();
+      const [byIp, byEmail] = await Promise.all([
+        rateLimiter('magic-ip', 10, 600).limit(ip),
+        rateLimiter('magic-email', 3, 600).limit(email || ip),
+      ]);
       if (!byIp.success || !byEmail.success) {
-        throw new APIError('TOO_MANY_REQUESTS', { message: 'Demasiados intentos. Espera unos minutos.' });
+        throw new APIError('TOO_MANY_REQUESTS', {
+          message: 'Demasiados intentos. Espera unos minutos.',
+        });
       }
     }),
     // Pista de sesión para el navegador: se pone al entrar (enlace mágico, Google, GitHub) y se borra al salir.
     after: createAuthMiddleware(async (ctx) => {
       const secure = process.env.NODE_ENV === 'production';
       if (ctx.context.newSession) {
-        if (isSuperAdminEmail(ctx.context.newSession.user.email) && ctx.context.newSession.user.role !== 'ADMIN') {
-          await getDb().user.update({ where: { id: ctx.context.newSession.user.id }, data: { role: 'ADMIN' } });
+        if (
+          isSuperAdminEmail(ctx.context.newSession.user.email) &&
+          ctx.context.newSession.user.role !== 'ADMIN'
+        ) {
+          await getDb().user.update({
+            where: { id: ctx.context.newSession.user.id },
+            data: { role: 'ADMIN' },
+          });
         }
-        ctx.setCookie(SESSION_HINT_COOKIE, '1', { path: '/', sameSite: 'lax', httpOnly: false, secure, maxAge: SESSION_SECONDS });
-      } else if (ctx.path === '/sign-out') ctx.setCookie(SESSION_HINT_COOKIE, '', { path: '/', sameSite: 'lax', httpOnly: false, secure, maxAge: 0 });
+        ctx.setCookie(SESSION_HINT_COOKIE, '1', {
+          path: '/',
+          sameSite: 'lax',
+          httpOnly: false,
+          secure,
+          maxAge: SESSION_SECONDS,
+        });
+      } else if (ctx.path === '/sign-out')
+        ctx.setCookie(SESSION_HINT_COOKIE, '', {
+          path: '/',
+          sameSite: 'lax',
+          httpOnly: false,
+          secure,
+          maxAge: 0,
+        });
     }),
   },
   // Límite por IP (el plugin de enlace mágico suma 5 peticiones/min entre envío y verificación).
@@ -94,7 +133,8 @@ export const auth = betterAuth({
     magicLink({
       expiresIn: 300,
       sendMagicLink: async ({ email, url }) => {
-        if (!isMagicLinkEnabled()) throw new Error('Magic link desactivado: falta proveedor de correo');
+        if (!isMagicLinkEnabled())
+          throw new Error('Magic link desactivado: falta proveedor de correo');
         const locale = url.includes('/en/') || url.includes('locale=en') ? 'en' : 'es';
         const message = magicLinkEmail(url, locale);
         try {

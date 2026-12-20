@@ -24,7 +24,12 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'fecha YYYY-MM-DD');
 export const argGenSchema: z.ZodType<ArgGen> = z.lazy(() =>
   z.union([
     z.object({ type: z.literal('int'), min: z.number().int(), max: z.number().int() }),
-    z.object({ type: z.literal('float'), min: z.number(), max: z.number(), decimals: z.number().int().min(0).max(8).optional() }),
+    z.object({
+      type: z.literal('float'),
+      min: z.number(),
+      max: z.number(),
+      decimals: z.number().int().min(0).max(8).optional(),
+    }),
     z.object({ type: z.literal('bool') }),
     z.object({ type: z.literal('pick'), values: z.array(z.unknown()).min(1) }),
     z.object({
@@ -46,7 +51,11 @@ export const argGenSchema: z.ZodType<ArgGen> = z.lazy(() =>
   ]),
 );
 
-const count = z.object({ min: z.number().int().min(0).optional(), max: z.number().int().min(0).optional(), eq: z.number().int().min(0).optional() });
+const count = z.object({
+  min: z.number().int().min(0).optional(),
+  max: z.number().int().min(0).optional(),
+  eq: z.number().int().min(0).optional(),
+});
 
 export const htmlCheckSchema: z.ZodType<HtmlCheck> = z.union([
   z
@@ -56,7 +65,13 @@ export const htmlCheckSchema: z.ZodType<HtmlCheck> = z.union([
       count: count.optional(),
       text: z.string().optional(),
       textIncludes: z.string().optional(),
-      attr: z.object({ name: z.string().min(1), equals: z.string().optional(), exists: z.boolean().optional() }).optional(),
+      attr: z
+        .object({
+          name: z.string().min(1),
+          equals: z.string().optional(),
+          exists: z.boolean().optional(),
+        })
+        .optional(),
     })
     .strict(),
   z
@@ -95,10 +110,15 @@ export const codeAuthoringSchema = z
     title: z.string().optional(),
     instructions: z.string().min(1),
     language: z.enum(CODE_LANGUAGES),
-    entry: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'nombre de función inválido').default('solution'),
+    entry: z
+      .string()
+      .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'nombre de función inválido')
+      .default('solution'),
     starter: z.string().default(''),
     /** Solo SQL: el esquema (público) y si el orden de las filas importa. */
-    sql: z.object({ schema: z.string().min(1), orderMatters: z.boolean().default(false) }).optional(),
+    sql: z
+      .object({ schema: z.string().min(1), orderMatters: z.boolean().default(false) })
+      .optional(),
     /** Solo HTML: comprobaciones visibles (el estudiante las ve y las ejecuta en su navegador). */
     html: z.object({ checks: z.array(htmlCheckSchema).min(1) }).optional(),
     visibleTests: z.array(visibleTest).default([]),
@@ -111,7 +131,11 @@ export const codeAuthoringSchema = z
         /** SQL: generador del dataset aleatorio (equivale a `args: [data]`). */
         data: argGenSchema.optional(),
         reference: z.string().min(1),
-        edgeCases: z.array(z.object({ args: z.array(z.unknown()).optional(), data: datasetSchema.optional() })).default([]),
+        edgeCases: z
+          .array(
+            z.object({ args: z.array(z.unknown()).optional(), data: datasetSchema.optional() }),
+          )
+          .default([]),
       })
       .transform(({ data, edgeCases, args, checks, ...rest }) => ({
         checks,
@@ -121,9 +145,18 @@ export const codeAuthoringSchema = z
       })),
     timeoutMs: z.number().int().min(100).max(10_000).default(2000),
   })
-  .refine((a) => a.language !== 'sql' || a.sql, { message: 'un ejercicio SQL necesita `sql.schema`', path: ['sql'] })
-  .refine((a) => a.language !== 'html' || a.html, { message: 'un ejercicio HTML necesita `html.checks`', path: ['html'] })
-  .refine((a) => a.language === 'html' || a.visibleTests.length > 0, { message: 'necesita al menos un test visible', path: ['visibleTests'] });
+  .refine((a) => a.language !== 'sql' || a.sql, {
+    message: 'un ejercicio SQL necesita `sql.schema`',
+    path: ['sql'],
+  })
+  .refine((a) => a.language !== 'html' || a.html, {
+    message: 'un ejercicio HTML necesita `html.checks`',
+    path: ['html'],
+  })
+  .refine((a) => a.language === 'html' || a.visibleTests.length > 0, {
+    message: 'necesita al menos un test visible',
+    path: ['visibleTests'],
+  });
 
 export type CodeAuthoring = z.infer<typeof codeAuthoringSchema>;
 
@@ -151,11 +184,20 @@ export interface CodeKey {
   htmlChecks?: HtmlCheck[];
 }
 
-export function splitCode(authoring: CodeAuthoring): { spec: CodeSpec; key: CodeKey; issues: string[] } {
+export function splitCode(authoring: CodeAuthoring): {
+  spec: CodeSpec;
+  key: CodeKey;
+  issues: string[];
+} {
   const issues: string[] = [];
   const html = authoring.language === 'html';
-  if (html && !authoring.hidden.checks.length) issues.push('hidden.checks: un ejercicio HTML necesita comprobaciones ocultas');
-  if (!html && authoring.language !== 'sql' && !new RegExp(`\\b${authoring.entry}\\b`).test(authoring.hidden.reference)) {
+  if (html && !authoring.hidden.checks.length)
+    issues.push('hidden.checks: un ejercicio HTML necesita comprobaciones ocultas');
+  if (
+    !html &&
+    authoring.language !== 'sql' &&
+    !new RegExp(`\\b${authoring.entry}\\b`).test(authoring.hidden.reference)
+  ) {
     issues.push(`hidden.reference: no define la función "${authoring.entry}"`);
   }
   return {
@@ -169,7 +211,9 @@ export function splitCode(authoring: CodeAuthoring): { spec: CodeSpec; key: Code
       ...(authoring.sql ? { sql: authoring.sql } : {}),
       ...(html && authoring.html ? { html: authoring.html } : {}),
       visibleTests: html ? [] : authoring.visibleTests,
-      hiddenCount: html ? authoring.hidden.checks.length : authoring.hidden.count + authoring.hidden.edgeCases.length,
+      hiddenCount: html
+        ? authoring.hidden.checks.length
+        : authoring.hidden.count + authoring.hidden.edgeCases.length,
       timeoutMs: authoring.timeoutMs,
     },
     key: {

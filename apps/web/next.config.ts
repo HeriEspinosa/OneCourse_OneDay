@@ -29,16 +29,31 @@ const nextConfig: NextConfig = {
   // documento y dentro del payload RSC (2× en páginas con PPR y en cada navegación): HTML −55 % sin ella.
   experimental: { inlineCss: false },
   transpilePackages: ['@one/core', '@one/content', '@one/practice', '@one/db', '@one/ui'],
-  serverExternalPackages: ['@electric-sql/pglite', '@prisma/client', '@prisma/adapter-pg', 'pg', 'shiki', '@shikijs/rehype', 'unpdf', 'nodemailer', '@vercel/sandbox'],
+  serverExternalPackages: [
+    '@electric-sql/pglite',
+    '@prisma/client',
+    '@prisma/adapter-pg',
+    'pg',
+    'shiki',
+    '@shikijs/rehype',
+    'unpdf',
+    'nodemailer',
+    '@vercel/sandbox',
+  ],
   // PGlite (PostgreSQL en WebAssembly) se carga desde un worker: el rastreo no lo ve, así que se incluye a mano
   // en las rutas que califican prácticas (Server Actions de conceptos y validación en Studio).
   outputFileTracingIncludes: {
     '/[locale]/courses/[course]/[concept]': ['./node_modules/@electric-sql/pglite/**/*'],
-    '/[locale]/studio/courses/[id]/concepts/[conceptId]': ['./node_modules/@electric-sql/pglite/**/*'],
+    '/[locale]/studio/courses/[id]/concepts/[conceptId]': [
+      './node_modules/@electric-sql/pglite/**/*',
+    ],
   },
   images: {
     formats: ['image/avif', 'image/webp'],
-    remotePatterns: [{ protocol: 'https', hostname: '**.r2.dev' }, { protocol: 'https', hostname: 'videodelivery.net' }],
+    remotePatterns: [
+      { protocol: 'https', hostname: '**.r2.dev' },
+      { protocol: 'https', hostname: 'videodelivery.net' },
+    ],
   },
   async rewrites() {
     return localizedRewrites();
@@ -58,7 +73,10 @@ const nextConfig: NextConfig = {
       },
       // El reproductor embebible aplica la lista blanca `Organization.domains` en `src/proxy.ts`
       // (aquí queda `'self'` como respaldo seguro si el Proxy no interceptara la ruta).
-      { source: '/:locale(es|en)/embed/:path*', headers: [{ key: 'Content-Security-Policy', value: `${BASE_CSP}; frame-ancestors 'self'` }] },
+      {
+        source: '/:locale(es|en)/embed/:path*',
+        headers: [{ key: 'Content-Security-Policy', value: `${BASE_CSP}; frame-ancestors 'self'` }],
+      },
       {
         source: '/((?!(?:es|en)/embed/).*)',
         headers: [

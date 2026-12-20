@@ -11,11 +11,6 @@ export async function listUserOrganizations(db: Db, userId: string) {
       organization: {
         include: {
           _count: { select: { members: true, assignments: true } },
-          subscriptions: {
-            where: { status: { in: ['ACTIVE', 'TRIALING'] } },
-            orderBy: { updatedAt: 'desc' },
-            take: 1,
-          },
         },
       },
     },
@@ -29,8 +24,6 @@ export async function listUserOrganizations(db: Db, userId: string) {
     slug: m.organization.slug,
     memberCount: m.organization._count.members,
     assignmentCount: m.organization._count.assignments,
-    tier: m.organization.subscriptions[0]?.tier ?? 'FREE',
-    seats: m.organization.subscriptions[0]?.seats ?? 1,
   }));
 }
 
@@ -78,11 +71,6 @@ export async function getOrganizationTeamDashboard(db: Db, organizationId: strin
           },
         },
       },
-      subscriptions: {
-        where: { status: { in: ['ACTIVE', 'TRIALING', 'PAST_DUE'] } },
-        orderBy: { updatedAt: 'desc' },
-        take: 1,
-      },
     },
   });
 
@@ -101,7 +89,11 @@ export async function getOrganizationTeamDashboard(db: Db, organizationId: strin
   const [passedProgress, pathCerts] = await Promise.all([
     memberIds.length && allConceptIds.size
       ? db.conceptProgress.findMany({
-          where: { userId: { in: memberIds }, conceptId: { in: [...allConceptIds] }, status: 'PASSED' },
+          where: {
+            userId: { in: memberIds },
+            conceptId: { in: [...allConceptIds] },
+            status: 'PASSED',
+          },
           select: { userId: true, conceptId: true },
         })
       : Promise.resolve([]),
@@ -174,7 +166,6 @@ export async function getOrganizationTeamDashboard(db: Db, organizationId: strin
     name: org.name,
     slug: org.slug,
     domains: org.domains,
-    subscription: org.subscriptions[0] ?? null,
     assignments,
     members,
   };
@@ -205,10 +196,18 @@ export async function removeOrganizationMember(db: Db, organizationId: string, u
 
 export async function assignPathToOrganization(
   db: Db,
-  params: { organizationId: string; pathId: string; assignedById: string; dueDate?: Date | null; note?: string | null },
+  params: {
+    organizationId: string;
+    pathId: string;
+    assignedById: string;
+    dueDate?: Date | null;
+    note?: string | null;
+  },
 ) {
   return db.organizationPathAssignment.upsert({
-    where: { organizationId_pathId: { organizationId: params.organizationId, pathId: params.pathId } },
+    where: {
+      organizationId_pathId: { organizationId: params.organizationId, pathId: params.pathId },
+    },
     create: {
       organizationId: params.organizationId,
       pathId: params.pathId,

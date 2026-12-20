@@ -1,4 +1,10 @@
-export const TAXONOMY_KINDS = ['BRANCH', 'SECTION', 'PROFESSION', 'INDUSTRY', 'TECHNOLOGY'] as const;
+export const TAXONOMY_KINDS = [
+  'BRANCH',
+  'SECTION',
+  'PROFESSION',
+  'INDUSTRY',
+  'TECHNOLOGY',
+] as const;
 export type TaxonomyKind = (typeof TAXONOMY_KINDS)[number];
 
 export const COURSE_LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const;
@@ -33,12 +39,7 @@ export function slugify(text: string): string {
 
 /** Texto normalizado para búsqueda: sin acentos, minúsculas, espacios simples. */
 export function normalizeSearchText(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim();
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
 /** Duración ISO 8601 (para schema.org `timeRequired`). */

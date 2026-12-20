@@ -1,6 +1,12 @@
 import type { CodeSpec, CodeView } from './code/schema';
 import type { PracticeKey, PracticeSpec } from './practice';
-import { createQuizVariant, renderQuizView, type QuizSpec, type QuizVariant, type QuizView } from './quiz';
+import {
+  createQuizVariant,
+  renderQuizView,
+  type QuizSpec,
+  type QuizVariant,
+  type QuizView,
+} from './quiz';
 import {
   renderSimulationView,
   startSimulation,
@@ -31,19 +37,31 @@ export function beginAttempt(
       return { variant: { kind: 'CODE' }, view: spec as CodeSpec };
     case 'SIMULATION': {
       const state = startSimulation(key as SimulationKey, seed);
-      return { variant: state, view: renderSimulationView(spec as SimulationSpec, key as SimulationKey, state) };
+      return {
+        variant: state,
+        view: renderSimulationView(spec as SimulationSpec, key as SimulationKey, state),
+      };
     }
   }
 }
 
 /** Reconstruye la vista de un intento abierto (p. ej. tras recargar la página). */
-export function resumeView(spec: PracticeSpec, key: PracticeKey, variant: AttemptVariant, locale: string): PracticeView {
+export function resumeView(
+  spec: PracticeSpec,
+  key: PracticeKey,
+  variant: AttemptVariant,
+  locale: string,
+): PracticeView {
   switch (spec.kind) {
     case 'QUIZ':
       return renderQuizView(spec as QuizSpec, variant as QuizVariant, locale);
     case 'CODE':
       return spec as CodeSpec;
     case 'SIMULATION':
-      return renderSimulationView(spec as SimulationSpec, key as SimulationKey, variant as SimulationState);
+      return renderSimulationView(
+        spec as SimulationSpec,
+        key as SimulationKey,
+        variant as SimulationState,
+      );
   }
 }

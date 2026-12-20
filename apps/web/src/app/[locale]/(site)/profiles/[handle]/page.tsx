@@ -10,7 +10,9 @@ import { pageMetadata } from '@/lib/seo';
 
 export const instant = false;
 
-export async function generateMetadata({ params }: PageProps<'/[locale]/profiles/[handle]'>): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: PageProps<'/[locale]/profiles/[handle]'>): Promise<Metadata> {
   const locale = await getLocale();
   const { handle } = await params;
   const portfolio = await getPublicPortfolio(getDb(), handle);
@@ -32,7 +34,9 @@ interface CertSnapshot {
 }
 
 /** Portafolio público opt-in de un estudiante con sus certificados ONE verificables. */
-export default async function PublicPortfolioPage({ params }: PageProps<'/[locale]/profiles/[handle]'>) {
+export default async function PublicPortfolioPage({
+  params,
+}: PageProps<'/[locale]/profiles/[handle]'>) {
   const locale = await getLocale();
   const isEn = locale === 'en';
   const { handle } = await params;
@@ -48,11 +52,14 @@ export default async function PublicPortfolioPage({ params }: PageProps<'/[local
           {portfolio.name.slice(0, 1).toUpperCase()}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="eyebrow">{isEn ? 'Verified ONE Portfolio' : 'Portafolio ONE verificable'}</p>
-          <h1 className="mt-1 font-display text-3xl font-extrabold sm:text-4xl">{portfolio.name}</h1>
+          <p className="eyebrow">
+            {isEn ? 'Verified ONE Portfolio' : 'Portafolio ONE verificable'}
+          </p>
+          <h1 className="mt-1 font-display text-3xl font-extrabold sm:text-4xl">
+            {portfolio.name}
+          </h1>
           <p className="mt-1 font-mono text-xs text-muted">
-            @{portfolio.handle} ·{' '}
-            <Calendar className="inline size-3.5" aria-hidden />{' '}
+            @{portfolio.handle} · <Calendar className="inline size-3.5" aria-hidden />{' '}
             {isEn ? 'Member since' : 'Miembro desde'} {fmtDate.format(portfolio.memberSince)}
           </p>
         </div>
@@ -82,7 +89,9 @@ export default async function PublicPortfolioPage({ params }: PageProps<'/[local
       </header>
 
       <section>
-        <h2 className="text-2xl font-bold">{isEn ? 'Verified credentials' : 'Credenciales verificables'}</h2>
+        <h2 className="text-2xl font-bold">
+          {isEn ? 'Verified credentials' : 'Credenciales verificables'}
+        </h2>
         {!portfolio.certificates.length ? (
           <p className="mt-4 text-muted">
             {isEn ? 'No certificates earned yet.' : 'Todavía no tiene certificados emitidos.'}
@@ -91,10 +100,14 @@ export default async function PublicPortfolioPage({ params }: PageProps<'/[local
           <ul className="mt-5 grid gap-4 md:grid-cols-2">
             {portfolio.certificates.map((cert) => {
               const snap = (cert.snapshot ?? {}) as CertSnapshot;
-              const title = snap.titles?.[locale] ?? snap.titles?.es ?? snap.titles?.en ?? cert.refKey;
+              const title =
+                snap.titles?.[locale] ?? snap.titles?.es ?? snap.titles?.en ?? cert.refKey;
               return (
                 <li key={cert.code}>
-                  <Link href={routes.certificate(locale, cert.code)} className="card card-hover block p-5">
+                  <Link
+                    href={routes.certificate(locale, cert.code)}
+                    className="card card-hover block p-5"
+                  >
                     <div className="flex items-center justify-between gap-2">
                       <span className="rounded-full bg-sprout-soft px-2.5 py-0.5 text-xs font-bold text-sprout-strong">
                         {cert.kind === 'SPECIALIZATION'

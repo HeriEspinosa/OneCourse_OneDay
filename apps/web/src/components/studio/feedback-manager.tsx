@@ -54,7 +54,9 @@ export function FeedbackManager({ items, locale }: { items: FeedbackRow[]; local
             type="button"
             onClick={() => setFilter(tab)}
             className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold ${
-              filter === tab ? 'border-ink bg-ink text-paper' : 'border-line bg-card text-muted hover:text-ink'
+              filter === tab
+                ? 'border-ink bg-ink text-paper'
+                : 'border-line bg-card text-muted hover:text-ink'
             }`}
           >
             {tab === 'OPEN'
@@ -90,17 +92,26 @@ export function FeedbackManager({ items, locale }: { items: FeedbackRow[]; local
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${badge.cls}`}>
                     {isEn ? badge.en : badge.es}
                   </span>
-                  {item.rating ? <span className="text-xs font-semibold text-muted">{item.rating} ★</span> : null}
+                  {item.rating ? (
+                    <span className="text-xs font-semibold text-muted">{item.rating} ★</span>
+                  ) : null}
                   <span className="text-xs uppercase text-muted">{item.locale}</span>
                   <Link
-                    href={routes.studio(locale, 'courses', item.courseId, 'concepts', item.conceptId)}
+                    href={routes.studio(
+                      locale,
+                      'courses',
+                      item.courseId,
+                      'concepts',
+                      item.conceptId,
+                    )}
                     className="inline-flex items-center gap-1 text-sm font-bold text-ink hover:text-sun-strong"
                   >
                     {item.courseTitle} · {item.conceptTitle}
                     <ExternalLink className="size-3.5" aria-hidden />
                   </Link>
                   <span className="ml-auto text-xs text-muted">
-                    {item.authorLabel} · {new Date(item.createdAt).toLocaleDateString(isEn ? 'en-US' : 'es-DO')}
+                    {item.authorLabel} ·{' '}
+                    {new Date(item.createdAt).toLocaleDateString(isEn ? 'en-US' : 'es-DO')}
                   </span>
                 </div>
 
@@ -108,7 +119,8 @@ export function FeedbackManager({ items, locale }: { items: FeedbackRow[]; local
 
                 {item.resolutionNote ? (
                   <p className="rounded-lg bg-paper px-3 py-2 text-xs text-muted">
-                    <strong>{isEn ? 'Editorial note:' : 'Nota editorial:'}</strong> {item.resolutionNote}
+                    <strong>{isEn ? 'Editorial note:' : 'Nota editorial:'}</strong>{' '}
+                    {item.resolutionNote}
                   </p>
                 ) : null}
 
@@ -118,7 +130,9 @@ export function FeedbackManager({ items, locale }: { items: FeedbackRow[]; local
                       type="text"
                       value={notes[item.id] ?? ''}
                       onChange={(e) => setNotes((prev) => ({ ...prev, [item.id]: e.target.value }))}
-                      placeholder={isEn ? 'Optional resolution note…' : 'Nota de resolución opcional…'}
+                      placeholder={
+                        isEn ? 'Optional resolution note…' : 'Nota de resolución opcional…'
+                      }
                       className="min-w-56 flex-1 rounded-lg border border-line bg-paper px-3 py-1.5 text-xs text-ink"
                     />
                     <button

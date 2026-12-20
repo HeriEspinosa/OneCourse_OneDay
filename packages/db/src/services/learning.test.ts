@@ -13,7 +13,12 @@ import { createLearning, PracticeError } from './learning';
  */
 const hasDb = Boolean(process.env.DATABASE_URL);
 const db = hasDb ? getDb() : (null as never);
-const learning = hasDb ? createLearning(db, { codeRunner: () => createLocalRunner(), submitLimiter: createMemoryRateLimiter(100, 60_000) }) : (null as never);
+const learning = hasDb
+  ? createLearning(db, {
+      codeRunner: () => createLocalRunner(),
+      submitLimiter: createMemoryRateLimiter(100, 60_000),
+    })
+  : (null as never);
 const users: string[] = [];
 
 async function newUser() {
@@ -24,11 +29,20 @@ async function newUser() {
 }
 
 async function conceptId(courseSlug: string, conceptSlug: string) {
-  const course = await db.publishedCourse.findUniqueOrThrow({ where: { locale_slug: { locale: 'es', slug: courseSlug } } });
-  return (await db.publishedConcept.findUniqueOrThrow({ where: { courseId_locale_slug: { courseId: course.courseId, locale: 'es', slug: conceptSlug } } })).conceptId;
+  const course = await db.publishedCourse.findUniqueOrThrow({
+    where: { locale_slug: { locale: 'es', slug: courseSlug } },
+  });
+  return (
+    await db.publishedConcept.findUniqueOrThrow({
+      where: {
+        courseId_locale_slug: { courseId: course.courseId, locale: 'es', slug: conceptSlug },
+      },
+    })
+  ).conceptId;
 }
 
-const SECRET_KEYS = /"(correct|answer|accept|reference|edgeCases|tolerance|nodes|explanation|seed|variant)"\s*:/;
+const SECRET_KEYS =
+  /"(correct|answer|accept|reference|edgeCases|tolerance|nodes|explanation|seed|variant)"\s*:/;
 
 describe.skipIf(!hasDb)('learning (integración)', () => {
   let quizConcept: string;
@@ -60,21 +74,29 @@ describe.skipIf(!hasDb)('learning (integración)', () => {
     const outcome = await learning.submitQuiz(user, attemptId, wrong);
     expect(outcome.passed).toBe(false);
     expect(JSON.stringify(outcome.result)).not.toContain('"expected"');
-    await expect(learning.start(user, quizConcept, 'es')).rejects.toMatchObject({ code: 'cooldown' });
-    await expect(learning.submitQuiz(user, attemptId, wrong)).rejects.toMatchObject({ code: 'already-submitted' });
+    await expect(learning.start(user, quizConcept, 'es')).rejects.toMatchObject({
+      code: 'cooldown',
+    });
+    await expect(learning.submitQuiz(user, attemptId, wrong)).rejects.toMatchObject({
+      code: 'already-submitted',
+    });
   });
 
   it('nadie puede enviar el intento de otra persona', async () => {
     const owner = await newUser();
     const intruder = await newUser();
     const { attemptId } = await learning.start(owner, quizConcept, 'es');
-    await expect(learning.submitQuiz(intruder, attemptId, {})).rejects.toBeInstanceOf(PracticeError);
+    await expect(learning.submitQuiz(intruder, attemptId, {})).rejects.toBeInstanceOf(
+      PracticeError,
+    );
   });
 
   it('la simulación rechaza opciones inventadas y aprueba el camino ideal', async () => {
     const user = await newUser();
     const { attemptId, view } = await learning.start(user, simConcept, 'es');
-    await expect(learning.chooseSimulation(user, attemptId, 'opcion-falsa')).rejects.toMatchObject({ code: 'invalid' });
+    await expect(learning.chooseSimulation(user, attemptId, 'opcion-falsa')).rejects.toMatchObject({
+      code: 'invalid',
+    });
 
     let current = view as SimulationView;
     for (const text of ['Guardo mi trabajo', 'Actualizo `main`', 'Abro un Pull Request']) {
@@ -86,7 +108,10 @@ describe.skipIf(!hasDb)('learning (integración)', () => {
         expect(step.outcome.firstPass).toBe(true);
       }
     }
-    const progress = await learning.courseProgress(user, (await db.concept.findUniqueOrThrow({ where: { id: simConcept } })).courseId);
+    const progress = await learning.courseProgress(
+      user,
+      (await db.concept.findUniqueOrThrow({ where: { id: simConcept } })).courseId,
+    );
     expect(progress.concepts[simConcept]).toMatchObject({ status: 'PASSED', bestScore: 1 });
     expect((await learning.streak(user)).current).toBe(1);
   });
@@ -95,7 +120,11 @@ describe.skipIf(!hasDb)('learning (integración)', () => {
     const user = await newUser();
     const id = await conceptId('javascript-esencial', 'arrays-map-filter-reduce');
     const { attemptId } = await learning.start(user, id, 'es');
-    const outcome = await learning.submitCode(user, attemptId, 'function sumEven(n) { return n.length === 4 ? 6 : n.length === 3 ? 30 : 0; }');
+    const outcome = await learning.submitCode(
+      user,
+      attemptId,
+      'function sumEven(n) { return n.length === 4 ? 6 : n.length === 3 ? 30 : 0; }',
+    );
     expect(outcome.passed).toBe(false);
     expect(JSON.stringify(outcome.result)).not.toContain('reference');
   });
@@ -109,8 +138,10 @@ describe.skipIf(!hasDb)('anti-fuga: el modelo publicado no contiene secretos', (
       db.searchDocument.findMany({ select: { body: true } }),
     ]);
     expect(courses.length).toBeGreaterThan(0);
-    for (const row of [...courses, ...concepts]) expect(JSON.stringify(row.data)).not.toMatch(SECRET_KEYS);
-    for (const doc of search) expect(doc.body).not.toMatch(/return numbers\.filter|precio \* \(1 - descuento/);
+    for (const row of [...courses, ...concepts])
+      expect(JSON.stringify(row.data)).not.toMatch(SECRET_KEYS);
+    for (const doc of search)
+      expect(doc.body).not.toMatch(/return numbers\.filter|precio \* \(1 - descuento/);
   });
 
   it('el catálogo público no expone PracticeKey', async () => {

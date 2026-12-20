@@ -38,7 +38,10 @@ export function SignInForm({ locale, magicLinkEnabled, providers, labels }: Prop
 
   if (state === 'sent') {
     return (
-      <p role="status" className="rounded-2xl border border-sprout/40 bg-sprout-soft p-5 font-medium">
+      <p
+        role="status"
+        className="rounded-2xl border border-sprout/40 bg-sprout-soft p-5 font-medium"
+      >
         {labels.sent}
       </p>
     );
@@ -59,16 +62,27 @@ export function SignInForm({ locale, magicLinkEnabled, providers, labels }: Prop
           <label htmlFor="email" className="block text-sm font-semibold">
             {labels.email}
           </label>
-          <input id="email" name="email" type="email" required autoComplete="email" className="input" placeholder="tu@correo.com" />
+          <input
+            id="email"
+            name="email"
+            type="email"
+            required
+            autoComplete="email"
+            className="input"
+            placeholder="tu@correo.com"
+          />
           <button type="submit" className="btn btn-primary w-full" disabled={state === 'sending'}>
-            <Mail className="size-4" aria-hidden /> {state === 'sending' ? labels.sending : labels.send}
+            <Mail className="size-4" aria-hidden />{' '}
+            {state === 'sending' ? labels.sending : labels.send}
           </button>
           {state === 'error' ? <p className="text-sm text-danger">{labels.error}</p> : null}
         </form>
       ) : null}
       {providers.length ? (
         <div>
-          {magicLinkEnabled ? <p className="mb-3 text-center text-sm text-muted">{labels.or}</p> : null}
+          {magicLinkEnabled ? (
+            <p className="mb-3 text-center text-sm text-muted">{labels.or}</p>
+          ) : null}
           <div className="grid gap-2">
             {providers.map((provider) => {
               const name = provider === 'github' ? 'GitHub' : 'Google';

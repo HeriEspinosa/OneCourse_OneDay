@@ -12,17 +12,22 @@ const root = path.resolve(import.meta.dirname, '../../..');
 const fixture = path.resolve(import.meta.dirname, 'fixtures/certificate.ts');
 
 function runFixture(...args: string[]): string {
-  return execSync(`pnpm --filter @one/cli exec tsx --env-file-if-exists=../../.env "${fixture}" ${args.join(' ')}`, {
-    cwd: root,
-    stdio: 'pipe',
-  }).toString();
+  return execSync(
+    `pnpm --filter @one/cli exec tsx --env-file-if-exists=../../.env "${fixture}" ${args.join(' ')}`,
+    {
+      cwd: root,
+      stdio: 'pipe',
+    },
+  ).toString();
 }
 
 test('código mal formado o inexistente: 404 real y aviso en el verificador', async ({ page }) => {
   for (const code of ['hola', 'ONE-R-0000-0000-0000']) {
     const response = await page.goto(`/es/certificados/${code}`);
     expect(response?.status()).toBe(404);
-    await expect(page.getByRole('alert').filter({ hasText: 'No existe ningún certificado' })).toBeVisible();
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'No existe ningún certificado' }),
+    ).toBeVisible();
     await expect(page.getByLabel('Código de verificación')).toHaveValue(code);
   }
 });
@@ -52,7 +57,10 @@ test.describe('con un certificado emitido', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Certificado válido' })).toBeVisible();
     const jsonLd = await page.locator('script[type="application/ld+json"]').allTextContents();
     expect(jsonLd.join('\n')).toContain('EducationalOccupationalCredential');
-    await expect(page.getByRole('link', { name: 'Añadir a LinkedIn' })).toHaveAttribute('href', new RegExp(`certId=${code}`));
+    await expect(page.getByRole('link', { name: 'Añadir a LinkedIn' })).toHaveAttribute(
+      'href',
+      new RegExp(`certId=${code}`),
+    );
 
     // La URL con el código en minúsculas redirige a la forma canónica.
     const lower = await request.get(`/es/certificados/${code.toLowerCase()}`, { maxRedirects: 0 });
@@ -77,7 +85,9 @@ test.describe('con un certificado emitido', () => {
     execSync(`pnpm cert:revoke ${code} e2e`, { cwd: root, stdio: 'pipe' });
     const response = await page.goto(`/es/certificados/${code}`);
     expect(response?.status()).toBe(200);
-    await expect(page.getByRole('status').filter({ hasText: 'Certificado revocado' })).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Certificado revocado' }),
+    ).toBeVisible();
     await expect(page.getByRole('link', { name: 'Añadir a LinkedIn' })).toHaveCount(0);
   });
 });

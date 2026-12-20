@@ -14,7 +14,14 @@ export async function GET(request: NextRequest) {
 
   const hits = q.trim().length >= 2 ? await search(locale, q, 8) : [];
   return Response.json(
-    { hits: hits.map((h) => ({ type: h.type, title: h.title, summary: h.summary, href: hitHref(locale, h) })) },
+    {
+      hits: hits.map((h) => ({
+        type: h.type,
+        title: h.title,
+        summary: h.summary,
+        href: hitHref(locale, h),
+      })),
+    },
     { headers: { 'Cache-Control': 'public, max-age=60, s-maxage=300' } },
   );
 }

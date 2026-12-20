@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { evaluate } from './expr';
 import { compilePractice } from './practice';
-import { createQuizVariant, gradeQuiz, redactQuizResult, renderQuizView, type QuizKey, type QuizSpec } from './quiz';
+import {
+  createQuizVariant,
+  gradeQuiz,
+  redactQuizResult,
+  renderQuizView,
+  type QuizKey,
+  type QuizSpec,
+} from './quiz';
 import { parseLooseNumber, renderTemplate } from './text';
 
 const authoring = {
@@ -21,10 +28,25 @@ const authoring = {
           id: 'falsy',
           kind: 'multiple',
           prompt: '¿Cuáles son falsy?',
-          options: [{ text: '0', correct: true }, { text: '""', correct: true }, { text: '"0"' }, { text: '[]' }],
+          options: [
+            { text: '0', correct: true },
+            { text: '""', correct: true },
+            { text: '"0"' },
+            { text: '[]' },
+          ],
         },
-        { id: 'tf', kind: 'truefalse', prompt: 'const impide reasignar la variable.', answer: true },
-        { id: 'git', kind: 'order', prompt: 'Ordena', steps: ['git add', 'git commit', 'git push'] },
+        {
+          id: 'tf',
+          kind: 'truefalse',
+          prompt: 'const impide reasignar la variable.',
+          answer: true,
+        },
+        {
+          id: 'git',
+          kind: 'order',
+          prompt: 'Ordena',
+          steps: ['git add', 'git commit', 'git push'],
+        },
         { id: 'branch-cmd', kind: 'fill', prompt: 'git ___ crea ramas', accept: ['branch'] },
         {
           id: 'price',
@@ -56,7 +78,11 @@ describe('quiz', () => {
     expect(specJson).not.toContain('accept');
     // los pasos de "order" se guardan desordenados en la spec
     const order = spec.items.find((i) => i.id === 'git');
-    expect(order && 'steps' in order && order.steps).not.toEqual(['git add', 'git commit', 'git push']);
+    expect(order && 'steps' in order && order.steps).not.toEqual([
+      'git add',
+      'git commit',
+      'git push',
+    ]);
     expect(key.items).toHaveLength(6);
   });
 
@@ -72,7 +98,8 @@ describe('quiz', () => {
     const variant = createQuizVariant(spec, 'view');
     const view = renderQuizView(spec, variant, 'es');
     const json = JSON.stringify(view);
-    for (const id of ['map', 'falsy', 'tf', 'git', 'branch-cmd', 'price']) expect(json).not.toContain(`"${id}"`);
+    for (const id of ['map', 'falsy', 'tf', 'git', 'branch-cmd', 'price'])
+      expect(json).not.toContain(`"${id}"`);
     expect(json).not.toContain('correct');
     expect(json).not.toContain('{p}');
   });
@@ -129,12 +156,23 @@ describe('compilePractice', () => {
   it('reporta errores de autoría con ruta legible', () => {
     const bad = compilePractice({
       type: 'QUIZ',
-      content: { es: { items: [{ id: 'a', kind: 'single', prompt: 'x', options: [{ text: 'a' }, { text: 'b' }] }] } },
+      content: {
+        es: {
+          items: [
+            { id: 'a', kind: 'single', prompt: 'x', options: [{ text: 'a' }, { text: 'b' }] },
+          ],
+        },
+      },
     });
-    expect(bad.issues[0]).toMatch(/^\[es\] items\.0: una pregunta "single" necesita exactamente una opción correcta/);
+    expect(bad.issues[0]).toMatch(
+      /^\[es\] items\.0: una pregunta "single" necesita exactamente una opción correcta/,
+    );
   });
 
   it('aplica settings por defecto según el tipo', () => {
-    expect(compiled() && compilePractice(authoring).settings).toMatchObject({ passThreshold: 0.8, maxAttemptsPerDay: 5 });
+    expect(compiled() && compilePractice(authoring).settings).toMatchObject({
+      passThreshold: 0.8,
+      maxAttemptsPerDay: 5,
+    });
   });
 });

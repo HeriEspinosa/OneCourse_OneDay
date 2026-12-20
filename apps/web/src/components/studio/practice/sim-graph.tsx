@@ -49,11 +49,19 @@ function layout(sim: SimContent): Layout {
   const pos = new Map<string, { x: number; y: number; col: number }>();
   let rows = 0;
   for (const [col, ids] of columns) {
-    ids.forEach((id, row) => pos.set(id, { x: 12 + col * (W + GAP_X), y: 12 + row * (H + GAP_Y), col }));
+    ids.forEach((id, row) =>
+      pos.set(id, { x: 12 + col * (W + GAP_X), y: 12 + row * (H + GAP_Y), col }),
+    );
     rows = Math.max(rows, ids.length);
   }
   const cols = Math.max(...columns.keys(), 0) + 1;
-  return { pos, width: 24 + cols * W + (cols - 1) * GAP_X, height: 24 + rows * H + (rows - 1) * GAP_Y, backEdges, unreachable };
+  return {
+    pos,
+    width: 24 + cols * W + (cols - 1) * GAP_X,
+    height: 24 + rows * H + (rows - 1) * GAP_Y,
+    backEdges,
+    unreachable,
+  };
 }
 
 function endingColor(score: number, threshold: number) {
@@ -73,7 +81,10 @@ export function SimGraph({
   selected?: string;
   threshold: number;
   /** Textos del grafo y su leyenda (se reutilizan los del constructor de simulaciones). */
-  labels: Pick<Messages['studio']['sim'], 'graph' | 'legendStart' | 'legendDecision' | 'legendPass' | 'legendPartial' | 'legendFail'>;
+  labels: Pick<
+    Messages['studio']['sim'],
+    'graph' | 'legendStart' | 'legendDecision' | 'legendPass' | 'legendPartial' | 'legendFail'
+  >;
   onSelect: (id: string) => void;
 }) {
   const g = useMemo(() => layout(sim), [sim]);
@@ -83,7 +94,15 @@ export function SimGraph({
     <div className="overflow-x-auto rounded-xl border border-line bg-paper">
       <svg width={g.width} height={g.height} role="img" aria-label={t.graph} className="block">
         <defs>
-          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <marker
+            id="arrow"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto-start-reverse"
+          >
             <path d="M0,0 L10,5 L0,10 z" fill="var(--muted)" />
           </marker>
         </defs>
@@ -98,11 +117,26 @@ export function SimGraph({
             const x2 = b.x;
             const y2 = b.y + H / 2;
             const mid = (x1 + x2) / 2;
-            const d = back ? `M${x1},${y1} C${x1 + 60},${y1 - 70} ${x2 - 60},${y2 - 70} ${x2},${y2}` : `M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`;
+            const d = back
+              ? `M${x1},${y1} C${x1 + 60},${y1 - 70} ${x2 - 60},${y2 - 70} ${x2},${y2}`
+              : `M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`;
             return (
               <g key={`${id}-${i}`}>
-                <path d={d} fill="none" stroke={back ? 'var(--danger)' : 'var(--line-strong)'} strokeWidth={1.6} strokeDasharray={back ? '5 4' : undefined} markerEnd="url(#arrow)" />
-                <text x={x1 + 8} y={y1 - 6 + i * 2} fontSize="10" fill="var(--muted)" fontWeight="700">
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={back ? 'var(--danger)' : 'var(--line-strong)'}
+                  strokeWidth={1.6}
+                  strokeDasharray={back ? '5 4' : undefined}
+                  markerEnd="url(#arrow)"
+                />
+                <text
+                  x={x1 + 8}
+                  y={y1 - 6 + i * 2}
+                  fontSize="10"
+                  fill="var(--muted)"
+                  fontWeight="700"
+                >
                   {letters[i]}
                 </text>
               </g>
@@ -111,17 +145,61 @@ export function SimGraph({
         )}
         {Object.entries(sim.nodes).map(([id, node]) => {
           const p = g.pos.get(id)!;
-          const colors = node.ending ? endingColor(node.ending.score, threshold) : { stroke: 'var(--sky)', fill: 'var(--card)' };
-          const label = node.ending ? `${node.ending.title} · ${Math.round(node.ending.score * 100)}%` : node.text;
+          const colors = node.ending
+            ? endingColor(node.ending.score, threshold)
+            : { stroke: 'var(--sky)', fill: 'var(--card)' };
+          const label = node.ending
+            ? `${node.ending.title} · ${Math.round(node.ending.score * 100)}%`
+            : node.text;
           const isStart = id === sim.start;
           return (
-            <g key={id} transform={`translate(${p.x},${p.y})`} onClick={() => onSelect(id)} className="cursor-pointer" role="button" aria-label={`Nodo ${id}`}>
-              <rect width={W} height={H} rx={12} fill={colors.fill} stroke={selected === id ? 'var(--ink)' : g.unreachable.has(id) ? 'var(--danger)' : colors.stroke} strokeWidth={selected === id ? 3 : 1.6} strokeDasharray={g.unreachable.has(id) ? '4 3' : undefined} />
-              <text x={10} y={18} fontSize="10" fontWeight="700" fill={isStart ? 'var(--sun-strong)' : 'var(--muted)'}>
+            <g
+              key={id}
+              transform={`translate(${p.x},${p.y})`}
+              onClick={() => onSelect(id)}
+              className="cursor-pointer"
+              role="button"
+              aria-label={`Nodo ${id}`}
+            >
+              <rect
+                width={W}
+                height={H}
+                rx={12}
+                fill={colors.fill}
+                stroke={
+                  selected === id
+                    ? 'var(--ink)'
+                    : g.unreachable.has(id)
+                      ? 'var(--danger)'
+                      : colors.stroke
+                }
+                strokeWidth={selected === id ? 3 : 1.6}
+                strokeDasharray={g.unreachable.has(id) ? '4 3' : undefined}
+              />
+              <text
+                x={10}
+                y={18}
+                fontSize="10"
+                fontWeight="700"
+                fill={isStart ? 'var(--sun-strong)' : 'var(--muted)'}
+              >
                 {isStart ? `▶ ${id}` : id}
               </text>
               <foreignObject x={8} y={22} width={W - 16} height={H - 26}>
-                <p style={{ fontSize: 11, lineHeight: 1.25, color: 'var(--ink)', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', margin: 0 }}>{label}</p>
+                <p
+                  style={{
+                    fontSize: 11,
+                    lineHeight: 1.25,
+                    color: 'var(--ink)',
+                    overflow: 'hidden',
+                    display: '-webkit-box',
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: 'vertical',
+                    margin: 0,
+                  }}
+                >
+                  {label}
+                </p>
               </foreignObject>
             </g>
           );

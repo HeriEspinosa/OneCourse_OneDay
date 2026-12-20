@@ -44,8 +44,14 @@ export const en: Messages = {
     badge: 'ONE course',
     laws: [
       { title: 'One concept', text: 'Each unit teaches a single idea, no filler.' },
-      { title: 'One practice', text: 'No concept ends until you execute it yourself. Reading is not learning; doing is.' },
-      { title: 'One day', text: 'Every course is completed in one day. You progress through daily wins, not month-long promises.' },
+      {
+        title: 'One practice',
+        text: 'No concept ends until you execute it yourself. Reading is not learning; doing is.',
+      },
+      {
+        title: 'One day',
+        text: 'Every course is completed in one day. You progress through daily wins, not month-long promises.',
+      },
     ],
   },
   home: {
@@ -212,7 +218,8 @@ export const en: Messages = {
       SECTION: '{profession}: {term} courses',
       INDUSTRY: '{profession} in {term}: courses',
     },
-    intersectionLead: '{n} one-day courses on {term} built for the {profession} role. Every concept ends with a graded practice: you learn by doing.',
+    intersectionLead:
+      '{n} one-day courses on {term} built for the {profession} role. Every concept ends with a graded practice: you learn by doing.',
     moreFor: 'More for {profession}',
     allAbout: 'Everything on {term}',
     allFor: 'Everything for {profession}',
@@ -245,9 +252,21 @@ export const en: Messages = {
     cycleTitle: 'The O·N·E cycle',
     cycleLead: 'Every concept of every course follows the same cycle, no exceptions.',
     cycle: [
-      { letter: 'O', title: 'Objective', text: 'One verifiable sentence with an action verb: what you will be able to DO. Never "understand" or "know".' },
-      { letter: 'N', title: 'Notion', text: 'The minimum explanation needed, in text, video, PDF or animation. Not a single line of filler.' },
-      { letter: 'E', title: 'Execution', text: 'Rigorous practice: quizzes with variants, code with hidden tests, or simulations with real decisions.' },
+      {
+        letter: 'O',
+        title: 'Objective',
+        text: 'One verifiable sentence with an action verb: what you will be able to DO. Never "understand" or "know".',
+      },
+      {
+        letter: 'N',
+        title: 'Notion',
+        text: 'The minimum explanation needed, in text, video, PDF or animation. Not a single line of filler.',
+      },
+      {
+        letter: 'E',
+        title: 'Execution',
+        text: 'Rigorous practice: quizzes with variants, code with hidden tests, or simulations with real decisions.',
+      },
     ],
     rigorTitle: 'Practice without shortcuts',
     rigor: [
@@ -257,7 +276,8 @@ export const en: Messages = {
       'Attempts per day are limited: learning takes time.',
     ],
     guaranteeTitle: 'The ONE Check',
-    guarantee: 'No course is published if it breaks the method: the system checks every objective, every practice and the duration before publishing.',
+    guarantee:
+      'No course is published if it breaks the method: the system checks every objective, every practice and the duration before publishing.',
     cta: 'Start your first day',
   },
   search: {
@@ -266,7 +286,13 @@ export const en: Messages = {
     results: 'Results for “{q}”',
     empty: 'Nothing found for “{q}”. Try another word.',
     hint: 'Type at least 2 letters',
-    types: { COURSE: 'Course', CONCEPT: 'Concept', TERM: 'Topic', PATH: 'Path', SPECIALIZATION: 'Specialization' },
+    types: {
+      COURSE: 'Course',
+      CONCEPT: 'Concept',
+      TERM: 'Topic',
+      PATH: 'Path',
+      SPECIALIZATION: 'Specialization',
+    },
     shortcut: 'Search (Ctrl K)',
     close: 'Close',
   },
@@ -300,7 +326,8 @@ export const en: Messages = {
       lead: 'Your progress is yours: download it anytime or delete your account and everything linked to it.',
       export: 'Download my data (JSON)',
       deleteTitle: 'Delete my account',
-      deleteLead: 'Your account, progress, attempts and streak will be deleted. This cannot be undone.',
+      deleteLead:
+        'Your account, progress, attempts and streak will be deleted. This cannot be undone.',
       confirmLabel: 'Type your email to confirm',
       deleteButton: 'Delete permanently',
       mismatch: 'The email does not match your account.',
@@ -337,9 +364,11 @@ export const en: Messages = {
     lead: 'A ONE certificate is not earned by watching lessons or by paying: it is earned with evidence. Every requirement is checked on the server against your graded attempts.',
     eyebrow: 'Verifiable credentials',
     pathTitle: 'Path Certificate',
-    pathLead: 'Certifies that you master a specific role: every course in the path, with excellence, integrity and ONE rhythm.',
+    pathLead:
+      'Certifies that you master a specific role: every course in the path, with excellence, integrity and ONE rhythm.',
     specTitle: 'Specialization Certificate',
-    specLead: 'Certifies a complete professional competency: all its paths certified and the knowledge consolidated over time.',
+    specLead:
+      'Certifies a complete professional competency: all its paths certified and the knowledge consolidated over time.',
     requirements: {
       mastery: {
         title: 'Full mastery',
@@ -380,7 +409,8 @@ export const en: Messages = {
       'Transparent integrity: integrity signals do not punish, but a certificate requires at least one clean demonstration per concept.',
     ],
     verifyTitle: 'Verifiable by anyone',
-    verifyText: 'Every certificate has a unique code and a public verification page. An employer can check in seconds what it certifies, when it was issued and with what evidence.',
+    verifyText:
+      'Every certificate has a unique code and a public verification page. An employer can check in seconds what it certifies, when it was issued and with what evidence.',
     stepsTitle: 'How to earn it',
     steps: [
       'Pick a path and study one course per day.',
@@ -390,7 +420,8 @@ export const en: Messages = {
     ],
     cardTitle: 'Certificate included',
     cardPath: 'Complete this path with evidence and you earn a verifiable ONE Path Certificate.',
-    cardSpec: 'Complete this specialization with evidence and you earn a verifiable ONE Specialization Certificate.',
+    cardSpec:
+      'Complete this specialization with evidence and you earn a verifiable ONE Specialization Certificate.',
     howLink: 'How certification works',
     mineTitle: 'My certificates',
     progressTitle: 'Your road to certificates',
@@ -432,7 +463,8 @@ export const en: Messages = {
       print: 'Print or save as PDF',
       linkedin: 'Add to LinkedIn',
       share: 'Verification link',
-      notFound: 'There is no certificate with that code. Check that it is complete (ONE-R-… or ONE-E-…).',
+      notFound:
+        'There is no certificate with that code. Check that it is complete (ONE-R-… or ONE-E-…).',
       verifyTitle: 'Verify a certificate',
       verifyLead: 'Enter the code shown on the certificate to check that it is authentic.',
       verifyLabel: 'Verification code',
@@ -534,7 +566,8 @@ export const en: Messages = {
         duplicated: 'Course duplicated as draft ✓',
         deleted: 'Course deleted ✓',
         deleteTitle: 'Delete course “{title}”',
-        deleteDesc: 'This removes the draft, its concepts, practices, published version and search index entries. This action cannot be undone.',
+        deleteDesc:
+          'This removes the draft, its concepts, practices, published version and search index entries. This action cannot be undone.',
         deleteConfirmLabel: 'Type the key “{key}” to confirm:',
         deleteConfirmButton: 'Delete permanently',
       },
@@ -622,8 +655,10 @@ export const en: Messages = {
       publishBlocked: 'Not published: fix the ONE Check errors.',
       noteRequired: 'Write what needs to change: the note goes to the author.',
       notInReview: 'The course is no longer in review.',
-      changesRequested: 'Changes requested. The course goes back to draft and we notified the author.',
-      confirmUnpublish: 'Unpublish the course? It will no longer be visible on the site, the API or the MCP.',
+      changesRequested:
+        'Changes requested. The course goes back to draft and we notified the author.',
+      confirmUnpublish:
+        'Unpublish the course? It will no longer be visible on the site, the API or the MCP.',
       live: 'Live',
       notLive: 'Not published',
       unpublishedChanges: 'Unpublished changes',
@@ -684,7 +719,8 @@ export const en: Messages = {
       slug: 'Slug',
       slugPlaceholder: 'generated from the title',
       objective: 'O · Objective',
-      objectiveHint: 'One verifiable sentence with an action verb: what the student will be able to DO.',
+      objectiveHint:
+        'One verifiable sentence with an action verb: what the student will be able to DO.',
       objectivePlaceholder: 'Calculate… · Build… · Solve…',
       objectiveOk: 'Action verb: “{verb}”',
       objectiveVague: '“{verb}” is not observable: use an action verb.',
@@ -701,14 +737,16 @@ export const en: Messages = {
       previewStats: '{words} words · {minutes} min read',
       previewEmpty: 'The preview appears as you type.',
       execution: 'E · Execution',
-      executionHint: 'Edit visually or in YAML. Answers are stored separately and never reach the student.',
+      executionHint:
+        'Edit visually or in YAML. Answers are stored separately and never reach the student.',
       unsaved: 'Unsaved',
       prevConcept: 'Previous',
       nextConcept: 'Next',
       jumpConcept: 'Jump to concept',
       copyFromLocale: 'Copy from {locale}',
       copyReplaceTitle: 'Replace Notion in {locale}?',
-      copyReplaceDesc: 'The current Notion in this language already has content. Copying will replace it in the editor.',
+      copyReplaceDesc:
+        'The current Notion in this language already has content. Copying will replace it in the editor.',
       copyConfirm: 'Copy content',
       library: 'Media library',
       autoPdfText: 'Append PDF text',
@@ -717,7 +755,8 @@ export const en: Messages = {
       altPlaceholder: 'e.g. Diagram of the Objective, Notion and Execution cycle',
       insertImage: 'Upload & insert',
       htmlDialogTitle: 'Import HTML content',
-      htmlDialogDesc: 'Paste the HTML snippet to convert it into clean Markdown at the cursor position.',
+      htmlDialogDesc:
+        'Paste the HTML snippet to convert it into clean Markdown at the cursor position.',
       htmlPlaceholder: '<h2>Section</h2><p>Text…</p>',
       insertHtml: 'Convert & insert',
       wordsMin: 'Minimum 40 words',
@@ -750,11 +789,18 @@ export const en: Messages = {
       mode: 'Editing mode',
       visual: 'Visual',
       yaml: 'YAML',
-      templates: { QUIZ: 'Quiz', CODE: 'Code', SQL: 'SQL', HTML: 'HTML/CSS', SIMULATION: 'Simulation' },
+      templates: {
+        QUIZ: 'Quiz',
+        CODE: 'Code',
+        SQL: 'SQL',
+        HTML: 'HTML/CSS',
+        SIMULATION: 'Simulation',
+      },
       template: '{name} template',
       confirmTemplate: 'Replace the current practice with the template?',
       pickTemplate: 'Pick a template to start or write the practice in YAML.',
-      codeInYaml: 'Code, SQL and HTML/CSS exercises are edited in YAML (visible checks, hidden checks and reference solution).',
+      codeInYaml:
+        'Code, SQL and HTML/CSS exercises are edited in YAML (visible checks, hidden checks and reference solution).',
       invalidYaml: 'Invalid YAML: {error}',
       passThreshold: 'To pass: {n} %',
       attemptsPerDay: 'Attempts per day',
@@ -906,7 +952,8 @@ export const en: Messages = {
       rateLimit: 'Rate limit / min',
       editOrg: 'Edit organization',
       deleteOrg: 'Delete organization',
-      deleteOrgDesc: 'This deletes the organization and immediately invalidates all of its API keys.',
+      deleteOrgDesc:
+        'This deletes the organization and immediately invalidates all of its API keys.',
       deleteOrgConfirm: 'Type the slug “{slug}” to confirm:',
       snippets: 'Integration snippets',
       snippetCurl: 'REST API (cURL)',
@@ -940,8 +987,10 @@ export const en: Messages = {
       add: 'Add',
       totalDuration: '{days} days · {minutes} min',
       deleteTitle: 'Delete “{title}”',
-      deletePathDesc: 'The path will be removed from the catalog. Existing certificates ({certs}) keep their verifiable snapshot.',
-      deleteSpecDesc: 'The specialization will be removed from the catalog. Existing certificates ({certs}) keep their verifiable snapshot.',
+      deletePathDesc:
+        'The path will be removed from the catalog. Existing certificates ({certs}) keep their verifiable snapshot.',
+      deleteSpecDesc:
+        'The specialization will be removed from the catalog. Existing certificates ({certs}) keep their verifiable snapshot.',
       deleted: 'Item deleted ✓',
     },
     taxonomy: {
@@ -966,14 +1015,16 @@ export const en: Messages = {
       seoDescriptionPlaceholder: 'SEO description (optional)',
       save: 'Save node',
       deleteTitle: 'Delete node “{name}”',
-      deleteDesc: 'This node is linked to {courses} course(s). Deleting it unlinks those courses and removes it from the graph.',
+      deleteDesc:
+        'This node is linked to {courses} course(s). Deleting it unlinks those courses and removes it from the graph.',
       deleted: 'Node deleted ✓',
     },
     media: {
       title: 'Media library',
       lead: 'Upload, organize and reuse images, PDFs, Lottie/Rive animations and videos in any concept or course cover.',
       dropTitle: 'Drop files here or click to upload',
-      dropHint: 'Images, PDF, Lottie (.json/.lottie), Rive (.riv) or Video (Stream) · max 4 MB per file',
+      dropHint:
+        'Images, PDF, Lottie (.json/.lottie), Rive (.riv) or Video (Stream) · max 4 MB per file',
       uploadingProgress: 'Uploading {done} of {total}…',
       uploadedCount: '{n} asset(s) uploaded ✓',
       searchPlaceholder: 'Search by title, alt or ID…',
@@ -985,7 +1036,8 @@ export const en: Messages = {
       fieldAlt: 'Alternative text (accessibility)',
       saveMeta: 'Save changes',
       deleteTitle: 'Delete asset',
-      deleteDesc: 'Removes the file from storage and database. Only allowed when no course references it.',
+      deleteDesc:
+        'Removes the file from storage and database. Only allowed when no course references it.',
       inUseError: 'Cannot delete because it is used in: {courses}',
       deleted: 'Asset deleted ✓',
     },
@@ -999,7 +1051,8 @@ export const en: Messages = {
         documents: 'From Markdown / PDF',
       },
       folderTitle: 'Upload course folder',
-      folderDesc: 'Pick a folder containing course.yaml and concept subfolders (01-topic/es.md, en.md, practice.yaml). Multiple courses at once are supported.',
+      folderDesc:
+        'Pick a folder containing course.yaml and concept subfolders (01-topic/es.md, en.md, practice.yaml). Multiple courses at once are supported.',
       folderPick: 'Choose folder from device',
       folderHint: 'Only .yaml, .yml, .md and .json files are read (up to 500 files and 4 MB).',
       filesLoaded: '{n} files ready to preview.',
@@ -1090,7 +1143,8 @@ export const en: Messages = {
       revoke: 'Revoke',
       restore: 'Restore',
       revokeTitle: 'Revoke certificate {code}',
-      revokeDesc: 'The certificate remains at its public URL, clearly flagged as revoked with the reason provided.',
+      revokeDesc:
+        'The certificate remains at its public URL, clearly flagged as revoked with the reason provided.',
       reasonLabel: 'Revocation reason',
       reasonPlaceholder: 'e.g. Issuance mistake or verified integrity breach.',
       revokedOk: 'Certificate revoked ✓',
@@ -1101,7 +1155,8 @@ export const en: Messages = {
       title: 'Site management',
       lead: 'Control the global announcement banner and customize legal documents without redeploying.',
       bannerTitle: 'Announcement banner',
-      bannerDesc: 'Displayed at the top of the public site when active and within its schedule window.',
+      bannerDesc:
+        'Displayed at the top of the public site when active and within its schedule window.',
       enabled: 'Banner active',
       dismissible: 'Allow visitors to dismiss it',
       tone: 'Visual tone',
@@ -1118,7 +1173,8 @@ export const en: Messages = {
       saveBanner: 'Save banner',
       bannerSaved: 'Banner updated ✓',
       legalTitle: 'Legal documents',
-      legalDesc: 'Edit Privacy policy or Terms of use in Markdown. When no override is saved, the built-in copy is served.',
+      legalDesc:
+        'Edit Privacy policy or Terms of use in Markdown. When no override is saved, the built-in copy is served.',
       privacy: 'Privacy policy',
       terms: 'Terms of use',
       customized: 'Customized',
@@ -1126,7 +1182,8 @@ export const en: Messages = {
       loadDefault: 'Load default text',
       resetDefault: 'Reset to default',
       resetConfirmTitle: 'Reset legal document to default?',
-      resetConfirmDesc: 'Deletes the saved override for this document and language, restoring the built-in text.',
+      resetConfirmDesc:
+        'Deletes the saved override for this document and language, restoring the built-in text.',
       docTitle: 'Title',
       docLead: 'Subtitle (lead)',
       docBody: 'Body (Markdown)',
@@ -1145,8 +1202,10 @@ export const en: Messages = {
       reindexHint: 'Rebuilds taxonomy, paths and specializations search index',
       reindexOk: 'Search index rebuilt ✓',
       maintenance: 'Run cleanup',
-      maintenanceHint: 'Pending: {sessions} sessions · {verifications} tokens · {attempts} attempts',
-      maintenanceOk: 'Cleanup done: {sessions} sessions, {verifications} tokens, {attempts} attempts',
+      maintenanceHint:
+        'Pending: {sessions} sessions · {verifications} tokens · {attempts} attempts',
+      maintenanceOk:
+        'Cleanup done: {sessions} sessions, {verifications} tokens, {attempts} attempts',
       servicesTitle: 'Service & integration status',
       servicesDesc: 'Shows only whether each integration is configured (never exposes secrets).',
       configured: 'Configured',
@@ -1168,7 +1227,8 @@ export const en: Messages = {
       colPassRate: 'Pass rate',
       colAvgScore: 'Avg score',
       hardTitle: 'Hardest concepts (≥ 5 attempts)',
-      hardDesc: 'Sorted from lowest to highest pass rate. Click one to refine its Notion or practice.',
+      hardDesc:
+        'Sorted from lowest to highest pass rate. Click one to refine its Notion or practice.',
       hardEmpty: 'No concepts have at least 5 graded attempts yet.',
       courseTableTitle: 'Performance by course',
       sortEnrolled: 'Most enrolled',

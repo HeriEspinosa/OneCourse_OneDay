@@ -49,8 +49,12 @@ async function StudioNav({ locale }: { locale: Locale }) {
   const labels = t.studio.nav;
   const [user, pendingCount, openFeedbackCount] = await Promise.all([
     getStudioUser(),
-    getDb().course.count({ where: { status: 'REVIEW' } }).catch(() => 0),
-    getDb().conceptFeedback.count({ where: { status: 'OPEN' } }).catch(() => 0),
+    getDb()
+      .course.count({ where: { status: 'REVIEW' } })
+      .catch(() => 0),
+    getDb()
+      .conceptFeedback.count({ where: { status: 'OPEN' } })
+      .catch(() => 0),
   ]);
   const isAdmin = user?.role === 'ADMIN';
   const feedbackLabel = locale === 'en' ? 'Feedback' : 'Feedback';
@@ -59,13 +63,24 @@ async function StudioNav({ locale }: { locale: Locale }) {
     {
       title: labels.editorialGroup,
       items: [
-        { href: routes.studio(locale), label: labels.courses, icon: 'courses', exact: true, badge: pendingCount },
+        {
+          href: routes.studio(locale),
+          label: labels.courses,
+          icon: 'courses',
+          exact: true,
+          badge: pendingCount,
+        },
         { href: routes.studio(locale, 'import'), label: labels.import, icon: 'import' },
         { href: routes.studio(locale, 'media'), label: labels.media, icon: 'media' },
         { href: routes.studio(locale, 'taxonomy'), label: labels.graph, icon: 'graph' },
         { href: routes.studio(locale, 'paths'), label: labels.paths, icon: 'paths' },
         { href: routes.studio(locale, 'analytics'), label: labels.analytics, icon: 'analytics' },
-        { href: routes.studio(locale, 'feedback'), label: feedbackLabel, icon: 'feedback', badge: openFeedbackCount },
+        {
+          href: routes.studio(locale, 'feedback'),
+          label: feedbackLabel,
+          icon: 'feedback',
+          badge: openFeedbackCount,
+        },
       ],
     },
     {
@@ -73,7 +88,21 @@ async function StudioNav({ locale }: { locale: Locale }) {
       items: isAdmin
         ? [
             { href: routes.studio(locale, 'users'), label: labels.users, icon: 'users' },
-            { href: routes.studio(locale, 'certificates'), label: labels.certificates, icon: 'certificates' },
+            {
+              href: routes.studio(locale, 'certificates'),
+              label: labels.certificates,
+              icon: 'certificates',
+            },
+            {
+              href: routes.studio(locale, 'donations'),
+              label: locale === 'en' ? 'Donations' : 'Donaciones',
+              icon: 'donations',
+            },
+            {
+              href: routes.studio(locale, 'donations'),
+              label: locale === 'en' ? 'Donations' : 'Donaciones',
+              icon: 'donations',
+            },
             { href: routes.studio(locale, 'api-keys'), label: labels.apiKeys, icon: 'apiKeys' },
             { href: routes.studio(locale, 'site'), label: labels.site, icon: 'site' },
             { href: routes.studio(locale, 'system'), label: labels.system, icon: 'system' },
@@ -125,6 +154,14 @@ export default async function StudioLayout({ children }: LayoutProps<'/[locale]'
     { href: routes.studio(locale, 'feedback'), label: 'Feedback' },
     { href: routes.studio(locale, 'users'), label: labels.users },
     { href: routes.studio(locale, 'certificates'), label: labels.certificates },
+    {
+      href: routes.studio(locale, 'donations'),
+      label: locale === 'en' ? 'Donations' : 'Donaciones',
+    },
+    {
+      href: routes.studio(locale, 'donations'),
+      label: locale === 'en' ? 'Donations' : 'Donaciones',
+    },
     { href: routes.studio(locale, 'api-keys'), label: labels.apiKeys },
     { href: routes.studio(locale, 'site'), label: labels.site },
     { href: routes.studio(locale, 'system'), label: labels.system },
@@ -137,7 +174,9 @@ export default async function StudioLayout({ children }: LayoutProps<'/[locale]'
           <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
             <Link href={routes.studio(locale)} className="flex shrink-0 items-center gap-2">
               <Logo name={BRAND.name} compactName={BRAND.compactName} responsive />
-              <span className="rounded-full bg-sun px-2 py-0.5 text-xs font-bold text-on-sun">Studio</span>
+              <span className="rounded-full bg-sun px-2 py-0.5 text-xs font-bold text-on-sun">
+                Studio
+              </span>
             </Link>
 
             <div className="ml-auto flex items-center gap-1.5 sm:gap-2">

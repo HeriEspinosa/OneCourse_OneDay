@@ -8,14 +8,20 @@ import { SITE_URL } from '@/lib/site';
 
 export const instant = false;
 
-export async function generateStaticParams({ params }: { params: { locale: string; course: string } }) {
+export async function generateStaticParams({
+  params,
+}: {
+  params: { locale: string; course: string };
+}) {
   const { courses, concepts } = await publishedSlugs(params.locale === 'en' ? 'en' : 'es');
   const course = courses.find((c) => c.slug === params.course);
   const list = course ? concepts.filter((c) => c.courseId === course.courseId) : [];
   return list.length ? list.map((c) => ({ concept: c.slug })) : [{ concept: '__none__' }];
 }
 
-export default async function EmbedConcept({ params }: PageProps<'/[locale]/embed/courses/[course]/[concept]'>) {
+export default async function EmbedConcept({
+  params,
+}: PageProps<'/[locale]/embed/courses/[course]/[concept]'>) {
   const locale = await getLocale();
   const t = getMessages(locale);
   const { course: courseSlug, concept: conceptSlug } = await params;
@@ -25,7 +31,10 @@ export default async function EmbedConcept({ params }: PageProps<'/[locale]/embe
   const practiceUrl = `${SITE_URL}${routes.concept(locale, course.slug, concept.slug)}#execution`;
   return (
     <article>
-      <a href={`/${locale}/embed/courses/${course.slug}`} className="text-sm text-muted hover:text-ink">
+      <a
+        href={`/${locale}/embed/courses/${course.slug}`}
+        className="text-sm text-muted hover:text-ink"
+      >
         ← {course.title}
       </a>
       <h1 className="mt-3 text-3xl font-extrabold">{concept.title}</h1>

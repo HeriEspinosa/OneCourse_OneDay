@@ -10,12 +10,20 @@ function inline(text: string, keyPrefix: string): React.ReactNode[] {
     const key = `${keyPrefix}-${i}`;
     if (part.startsWith('`') && part.endsWith('`') && part.length > 1) {
       return (
-        <code key={key} className="rounded-md bg-sun-soft px-1.5 py-0.5 font-mono text-[0.88em] text-ink">
+        <code
+          key={key}
+          className="rounded-md bg-sun-soft px-1.5 py-0.5 font-mono text-[0.88em] text-ink"
+        >
           {part.slice(1, -1)}
         </code>
       );
     }
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 3) return <strong key={key} className="text-ink">{part.slice(2, -2)}</strong>;
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 3)
+      return (
+        <strong key={key} className="text-ink">
+          {part.slice(2, -2)}
+        </strong>
+      );
     return <Fragment key={key}>{part}</Fragment>;
   });
 }

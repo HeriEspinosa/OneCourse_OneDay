@@ -6,7 +6,11 @@ export const size = OG_SIZE;
 export const contentType = 'image/png';
 export const alt = 'OneCourse OneDay';
 
-export default async function Image({ params }: { params: Promise<{ locale: string; course: string }> }) {
+export default async function Image({
+  params,
+}: {
+  params: Promise<{ locale: string; course: string }>;
+}) {
   const { locale: raw, course: slug } = await params;
   const locale = asLocale(raw);
   const t = getMessages(locale);

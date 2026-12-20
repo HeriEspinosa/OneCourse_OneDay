@@ -29,13 +29,20 @@ export function NewCourseForm({ locale, editorBase, labels, levels }: Props) {
         form.set('locale', locale);
         const res = await createCourse(form);
         setPending(false);
-        if ('error' in res) setError(res.error === 'key-taken' ? labels.keyTaken : labels.titleTooShort);
+        if ('error' in res)
+          setError(res.error === 'key-taken' ? labels.keyTaken : labels.titleTooShort);
         else router.push(`${editorBase}/${res.id}`);
       }}
     >
       <label className="min-w-64 flex-1">
         <span className="text-sm font-semibold">{labels.title}</span>
-        <input name="title" required minLength={3} className="input mt-1.5" placeholder={labels.placeholder} />
+        <input
+          name="title"
+          required
+          minLength={3}
+          className="input mt-1.5"
+          placeholder={labels.placeholder}
+        />
       </label>
       <label>
         <span className="text-sm font-semibold">{labels.level}</span>

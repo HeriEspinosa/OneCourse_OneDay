@@ -46,7 +46,10 @@ export async function createDonationCheckoutAction(
 
   let customerId: string | undefined;
   if (user) {
-    const dbUser = await getDb().user.findUnique({ where: { id: user.id }, select: { stripeCustomerId: true } });
+    const dbUser = await getDb().user.findUnique({
+      where: { id: user.id },
+      select: { stripeCustomerId: true },
+    });
     customerId = dbUser?.stripeCustomerId ?? undefined;
   }
 

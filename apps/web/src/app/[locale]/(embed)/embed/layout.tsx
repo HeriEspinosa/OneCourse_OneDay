@@ -16,7 +16,12 @@ export default async function EmbedLayout({ children }: LayoutProps<'/[locale]'>
         {children}
       </main>
       <footer className="mx-auto max-w-3xl px-4 pb-6">
-        <a href={`${SITE_URL}${routes.home(locale)}`} target="_blank" rel="noopener" className="inline-flex items-center gap-2 text-xs text-muted hover:text-ink">
+        <a
+          href={`${SITE_URL}${routes.home(locale)}`}
+          target="_blank"
+          rel="noopener"
+          className="inline-flex items-center gap-2 text-xs text-muted hover:text-ink"
+        >
           <LogoMark className="size-4" /> {BRAND.name} · {t.one.tagline}
         </a>
       </footer>

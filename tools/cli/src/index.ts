@@ -61,19 +61,27 @@ async function importContent() {
     force ? null : courseSyncState(db, course, course.relations),
   );
   const changed = bundle.courses.filter((_, i) => !states[i]?.upToDate);
-  const changedIds = await mapWithConcurrency(changed, concurrency, (course) => upsertCourseDraft(db, course));
+  const changedIds = await mapWithConcurrency(changed, concurrency, (course) =>
+    upsertCourseDraft(db, course),
+  );
   // Las relaciones van después de TODOS los borradores porque apuntan a otros cursos.
   const relinked = bundle.courses.filter((_, i) => !states[i]?.relationsUpToDate);
-  await mapWithConcurrency(relinked, concurrency, (course) => setCourseRelations(db, course.key, course.relations));
+  await mapWithConcurrency(relinked, concurrency, (course) =>
+    setCourseRelations(db, course.key, course.relations),
+  );
   const unchanged = bundle.courses.length - changed.length;
   console.log(
     `  ${color.green('✓')} ${changed.length} cursos en borrador ${color.dim(`(${concurrency} en paralelo)`)}` +
-      (unchanged ? ` · ${unchanged} sin cambios ${color.dim('(ya publicados; --force para republicar)')}` : ''),
+      (unchanged
+        ? ` · ${unchanged} sin cambios ${color.dim('(ya publicados; --force para republicar)')}`
+        : ''),
   );
 
   if (bundle.paths.length) await upsertPaths(db, bundle.paths);
   if (bundle.specializations.length) await upsertSpecializations(db, bundle.specializations);
-  console.log(`  ${color.green('✓')} ${bundle.paths.length} rutas · ${bundle.specializations.length} especializaciones`);
+  console.log(
+    `  ${color.green('✓')} ${bundle.paths.length} rutas · ${bundle.specializations.length} especializaciones`,
+  );
 
   let failed = 0;
   const tags = new Set<string>(['catalog', 'graph', 'search']);
@@ -81,12 +89,15 @@ async function importContent() {
     console.log(color.bold('\nONE Check\n'));
     const runner = process.env.CODE_RUNNER === 'local-unsafe' ? createLocalRunner() : undefined;
     // Cada curso se imprime al terminar, así que el orden puede variar entre ejecuciones.
-    if (!changed.length) console.log(`  ${color.dim('· nada que publicar: el contenido coincide con lo publicado')}`);
+    if (!changed.length)
+      console.log(`  ${color.dim('· nada que publicar: el contenido coincide con lo publicado')}`);
     await mapWithConcurrency(changed, concurrency, async (course, index) => {
       const result = await publishCourse(db, changedIds[index]!, { runner });
       const status = result.published ? color.green('PUBLICADO') : color.red('RECHAZADO');
       // Un solo console.log por curso: con tareas en paralelo, sus líneas no se intercalan con las de otro.
-      const lines = [`  ${status} ${course.key} ${color.dim(`(${result.report.totalMinutes} min · ${result.locales.join(', ')})`)}`];
+      const lines = [
+        `  ${status} ${course.key} ${color.dim(`(${result.report.totalMinutes} min · ${result.locales.join(', ')})`)}`,
+      ];
       for (const issue of result.report.issues) {
         const where = [issue.locale, issue.concept].filter(Boolean).join(' · ');
         const mark = issue.severity === 'error' ? color.red('✗') : color.yellow('!');
@@ -115,7 +126,9 @@ function parseConcurrency(): number {
   if (raw === undefined) return writeConcurrency();
   const value = Number(raw);
   if (!Number.isInteger(value) || value < 1) {
-    console.error(color.red(`--concurrency debe ser un entero mayor o igual a 1 (recibido: ${raw}).`));
+    console.error(
+      color.red(`--concurrency debe ser un entero mayor o igual a 1 (recibido: ${raw}).`),
+    );
     process.exit(1);
   }
   return Math.min(value, writeConcurrency());
@@ -133,7 +146,9 @@ async function notifySite(tags: Set<string>) {
       body: JSON.stringify({ tags: [...tags] }),
       signal: AbortSignal.timeout(5000),
     });
-    console.log(`  ${res.ok ? color.green('✓') : color.yellow('!')} caché del sitio ${res.ok ? 'invalidada' : `no invalidada (${res.status})`}`);
+    console.log(
+      `  ${res.ok ? color.green('✓') : color.yellow('!')} caché del sitio ${res.ok ? 'invalidada' : `no invalidada (${res.status})`}`,
+    );
   } catch {
     console.log(`  ${color.dim('· el sitio no está levantado: la caché se renovará al iniciar')}`);
   }
@@ -146,7 +161,9 @@ async function grant() {
     process.exit(1);
   }
   if (isSuperAdminEmail(email) && role !== 'ADMIN') {
-    console.error(color.red(`${SUPER_ADMIN_EMAIL} es el super administrador y siempre mantiene el rol ADMIN.`));
+    console.error(
+      color.red(`${SUPER_ADMIN_EMAIL} es el super administrador y siempre mantiene el rol ADMIN.`),
+    );
     process.exit(1);
   }
   const db = getDb();
@@ -154,7 +171,9 @@ async function grant() {
     ? await ensureSuperAdmin(db)
     : await db.user.update({ where: { email }, data: { role: role as 'ADMIN' } }).catch(() => null);
   if (!user) {
-    console.error(color.red(`No existe un usuario con email ${email}. Inicia sesión en la web primero.`));
+    console.error(
+      color.red(`No existe un usuario con email ${email}. Inicia sesión en la web primero.`),
+    );
     process.exit(1);
   }
   console.log(color.green(`✓ ${email} ahora es ${role}`));
@@ -168,7 +187,11 @@ async function apiKey() {
     process.exit(1);
   }
   const db = getDb();
-  const org = await db.organization.upsert({ where: { slug: orgSlug }, create: { slug: orgSlug, name: orgSlug, domains: [] }, update: {} });
+  const org = await db.organization.upsert({
+    where: { slug: orgSlug },
+    create: { slug: orgSlug, name: orgSlug, domains: [] },
+    update: {},
+  });
   const { key, record } = await createApiKeys(db).issue({ organizationId: org.id, name });
   console.log(color.bold(`\nAPI key para ${org.name} (${record.prefix}…)`));
   console.log(`\n  ${key}\n`);
@@ -194,10 +217,17 @@ async function revoke() {
   await db.$disconnect();
 }
 
-const commands: Record<string, () => Promise<void>> = { import: importContent, grant, apikey: apiKey, revoke };
+const commands: Record<string, () => Promise<void>> = {
+  import: importContent,
+  grant,
+  apikey: apiKey,
+  revoke,
+};
 const run = command ? commands[command] : undefined;
 if (!run) {
-  console.error('Comandos: import [carpeta] [--only=<curso>] [--no-publish] [--force] [--concurrency=N] · grant <email> <rol> · apikey <org> [nombre] · revoke <código> <motivo>');
+  console.error(
+    'Comandos: import [carpeta] [--only=<curso>] [--no-publish] [--force] [--concurrency=N] · grant <email> <rol> · apikey <org> [nombre] · revoke <código> <motivo>',
+  );
   process.exit(1);
 }
 run().catch((error) => {

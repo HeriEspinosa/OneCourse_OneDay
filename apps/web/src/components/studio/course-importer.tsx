@@ -15,7 +15,10 @@ import {
   Upload,
 } from 'lucide-react';
 import type { Locale } from '@one/core';
-import type { ImportCourseCommitItem, ImportCoursePreviewItem } from '@/app/api/studio/import/route';
+import type {
+  ImportCourseCommitItem,
+  ImportCoursePreviewItem,
+} from '@/app/api/studio/import/route';
 import { fmt, type Messages } from '@/i18n';
 import { routes } from '@/lib/routes';
 import { useToast } from './toast';
@@ -235,10 +238,18 @@ export function CourseImporter({ locale, labels: t, levels, common }: Props) {
           description={t.packageDesc}
           actions={
             <>
-              <a href="/api/studio/import/template?format=yaml" download className="btn btn-ghost !py-1.5 text-sm">
+              <a
+                href="/api/studio/import/template?format=yaml"
+                download
+                className="btn btn-ghost !py-1.5 text-sm"
+              >
                 <Download className="size-4" aria-hidden /> {t.downloadYaml}
               </a>
-              <a href="/api/studio/import/template?format=json" download className="btn btn-ghost !py-1.5 text-sm">
+              <a
+                href="/api/studio/import/template?format=json"
+                download
+                className="btn btn-ghost !py-1.5 text-sm"
+              >
                 <Download className="size-4" aria-hidden /> {t.downloadJson}
               </a>
             </>
@@ -263,7 +274,9 @@ export function CourseImporter({ locale, labels: t, levels, common }: Props) {
                     type="button"
                     onClick={() => setPkgFormat(f)}
                     className={`rounded-full px-3 py-1 text-xs font-bold uppercase ${
-                      pkgFormat === f ? 'bg-ink text-paper' : 'border border-line bg-paper text-muted'
+                      pkgFormat === f
+                        ? 'bg-ink text-paper'
+                        : 'border border-line bg-paper text-muted'
                     }`}
                   >
                     {f}
@@ -362,7 +375,9 @@ export function CourseImporter({ locale, labels: t, levels, common }: Props) {
                         <p className="font-semibold">{item.title}</p>
                         <p className="font-mono text-xs text-muted">{item.key}</p>
                       </td>
-                      <td className="py-2.5 pr-3 font-semibold uppercase">{item.locales.join(' · ') || '—'}</td>
+                      <td className="py-2.5 pr-3 font-semibold uppercase">
+                        {item.locales.join(' · ') || '—'}
+                      </td>
                       <td className="py-2.5 pr-3">{item.concepts}</td>
                       <td className="py-2.5 pr-3">{item.minutes} min</td>
                       <td className="py-2.5">
@@ -397,7 +412,9 @@ export function CourseImporter({ locale, labels: t, levels, common }: Props) {
                 <div
                   key={`${r.key}-${i}`}
                   className={`rounded-xl border p-3 text-sm ${
-                    r.ok ? 'border-sprout/40 bg-sprout-soft/50' : 'border-danger/30 bg-danger-soft/50'
+                    r.ok
+                      ? 'border-sprout/40 bg-sprout-soft/50'
+                      : 'border-danger/30 bg-danger-soft/50'
                   }`}
                 >
                   <div className="flex flex-wrap items-center gap-2">
@@ -411,7 +428,9 @@ export function CourseImporter({ locale, labels: t, levels, common }: Props) {
                       </Link>
                     ) : null}
                   </div>
-                  {r.conflict ? <p className="mt-1 text-xs text-danger">{t.conflictSkipped}</p> : null}
+                  {r.conflict ? (
+                    <p className="mt-1 text-xs text-danger">{t.conflictSkipped}</p>
+                  ) : null}
                   {r.missingTerms.length ? (
                     <p className="mt-1 text-xs text-danger">
                       {fmt(t.missingTerms, { terms: r.missingTerms.join(', ') })}
@@ -462,7 +481,9 @@ export function CourseImporter({ locale, labels: t, levels, common }: Props) {
               <Field label={t.docLevel}>
                 <select
                   value={docLevel}
-                  onChange={(e) => setDocLevel(e.target.value as 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED')}
+                  onChange={(e) =>
+                    setDocLevel(e.target.value as 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED')
+                  }
                   className="input"
                 >
                   {(['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const).map((lvl) => (
@@ -503,7 +524,11 @@ export function CourseImporter({ locale, labels: t, levels, common }: Props) {
               </ul>
             ) : null}
             {docError ? <p className="text-sm font-semibold text-danger">{docError}</p> : null}
-            <button type="submit" disabled={busy || !docFiles.length || docTitle.trim().length < 3} className="btn btn-sun">
+            <button
+              type="submit"
+              disabled={busy || !docFiles.length || docTitle.trim().length < 3}
+              className="btn btn-sun"
+            >
               <Upload className="size-4" aria-hidden /> {busy ? t.importing : t.docsSubmit}
             </button>
           </form>

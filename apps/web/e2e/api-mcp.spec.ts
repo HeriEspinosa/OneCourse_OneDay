@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-const SECRET = /"correct":true|"answer"|"accept"|"reference"|"hidden"|"nodes"|"edgeCases"|"tolerance"/;
+const SECRET =
+  /"correct":true|"answer"|"accept"|"reference"|"hidden"|"nodes"|"edgeCases"|"tolerance"/;
 
 test.describe('distribución: API v1 y MCP', () => {
   test('API: catálogo, concepto con ciclo ONE y errores tipados', async ({ request }) => {
@@ -17,7 +18,13 @@ test.describe('distribución: API v1 y MCP', () => {
     expect(JSON.stringify(body)).not.toMatch(SECRET);
 
     expect((await request.get('/api/v1/courses/nope')).status()).toBe(404);
-    expect((await request.get('/api/v1/courses', { headers: { Authorization: 'Bearer one_live_invalid' } })).status()).toBe(401);
+    expect(
+      (
+        await request.get('/api/v1/courses', {
+          headers: { Authorization: 'Bearer one_live_invalid' },
+        })
+      ).status(),
+    ).toBe(401);
   });
 
   test('API: ETag devuelve 304', async ({ request }) => {
@@ -28,22 +35,38 @@ test.describe('distribución: API v1 y MCP', () => {
   });
 
   test('MCP: lista tools y ninguna respuesta filtra secretos', async ({ request }) => {
-    const headers = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-06-18' };
+    const headers = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      'MCP-Protocol-Version': '2025-06-18',
+    };
     const call = async (id: number, method: string, params: object) => {
-      const res = await request.post('/mcp', { headers, data: { jsonrpc: '2.0', id, method, params } });
+      const res = await request.post('/mcp', {
+        headers,
+        data: { jsonrpc: '2.0', id, method, params },
+      });
       const text = await res.text();
       const line = text.split('\n').find((l) => l.startsWith('data: ')) ?? text;
       return JSON.parse(line.replace(/^data: /, ''));
     };
     const tools = await call(1, 'tools/list', {});
     expect(tools.result.tools.map((t: { name: string }) => t.name)).toEqual(
-      expect.arrayContaining(['search_courses', 'get_course', 'get_concept', 'recommend_next', 'browse_taxonomy']),
+      expect.arrayContaining([
+        'search_courses',
+        'get_course',
+        'get_concept',
+        'recommend_next',
+        'browse_taxonomy',
+      ]),
     );
     for (const [course, concept] of [
       ['objeciones-de-precio', 'escuchar-la-objecion'],
       ['javascript-esencial', 'funciones'],
     ]) {
-      const res = await call(2, 'tools/call', { name: 'get_concept', arguments: { course, concept, locale: 'es' } });
+      const res = await call(2, 'tools/call', {
+        name: 'get_concept',
+        arguments: { course, concept, locale: 'es' },
+      });
       expect(res.result.content[0].text).toContain('O — Objetivo');
       expect(res.result.content[0].text).not.toMatch(/final_ideal|return price \* \(1 - percent/);
     }

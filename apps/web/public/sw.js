@@ -9,8 +9,28 @@ const OFFLINE_ES = '/es/offline';
 const OFFLINE_EN = '/en/offline';
 const PRECACHE_URLS = [OFFLINE_ES, OFFLINE_EN, '/icon.svg', '/icon-192.png'];
 
-const PRIVATE_PREFIXES = ['/api/', '/mcp', '/es/studio', '/en/studio', '/es/mi-aprendizaje', '/en/my-learning', '/es/entrar', '/en/sign-in', '/es/equipos', '/en/teams'];
-const PUBLIC_CACHEABLE_PREFIXES = ['/es/cursos', '/en/courses', '/es/rutas', '/en/paths', '/es/especializaciones', '/en/specializations', '/es/metodo-one', '/en/one-method'];
+const PRIVATE_PREFIXES = [
+  '/api/',
+  '/mcp',
+  '/es/studio',
+  '/en/studio',
+  '/es/mi-aprendizaje',
+  '/en/my-learning',
+  '/es/entrar',
+  '/en/sign-in',
+  '/es/equipos',
+  '/en/teams',
+];
+const PUBLIC_CACHEABLE_PREFIXES = [
+  '/es/cursos',
+  '/en/courses',
+  '/es/rutas',
+  '/en/paths',
+  '/es/especializaciones',
+  '/en/specializations',
+  '/es/metodo-one',
+  '/en/one-method',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -25,7 +45,9 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))),
+      )
       .then(() => self.clients.claim()),
   );
 });
@@ -39,7 +61,11 @@ self.addEventListener('fetch', (event) => {
   if (PRIVATE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) return;
 
   // Assets inmutables de Next y recursos de marca: Cache-First con actualización en segundo plano.
-  if (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/brand/') || /\.(?:png|svg|ico|woff2)$/.test(url.pathname)) {
+  if (
+    url.pathname.startsWith('/_next/static/') ||
+    url.pathname.startsWith('/brand/') ||
+    /\.(?:png|svg|ico|woff2)$/.test(url.pathname)
+  ) {
     event.respondWith(
       caches.match(request).then((cached) => {
         const fetched = fetch(request)
@@ -59,7 +85,9 @@ self.addEventListener('fetch', (event) => {
 
   // Navegación HTML: Network-First con caché de lectura offline para cursos públicos y fallback a /offline.
   if (request.mode === 'navigate') {
-    const canCachePage = PUBLIC_CACHEABLE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix));
+    const canCachePage = PUBLIC_CACHEABLE_PREFIXES.some((prefix) =>
+      url.pathname.startsWith(prefix),
+    );
     const fallbackUrl = url.pathname.startsWith('/en') ? OFFLINE_EN : OFFLINE_ES;
     event.respondWith(
       fetch(request)

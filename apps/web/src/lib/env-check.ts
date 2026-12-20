@@ -61,8 +61,10 @@ export function isMagicLinkEnabled(env: NodeJS.ProcessEnv = process.env): boolea
 /** Proveedores OAuth completamente configurados (con ID y secreto válidos). */
 export function getSocialProviders(env: NodeJS.ProcessEnv = process.env): SocialProvider[] {
   const providers: SocialProvider[] = [];
-  if (isConfigured(env, 'GOOGLE_CLIENT_ID') && isConfigured(env, 'GOOGLE_CLIENT_SECRET')) providers.push('google');
-  if (isConfigured(env, 'GITHUB_CLIENT_ID') && isConfigured(env, 'GITHUB_CLIENT_SECRET')) providers.push('github');
+  if (isConfigured(env, 'GOOGLE_CLIENT_ID') && isConfigured(env, 'GOOGLE_CLIENT_SECRET'))
+    providers.push('google');
+  if (isConfigured(env, 'GITHUB_CLIENT_ID') && isConfigured(env, 'GITHUB_CLIENT_SECRET'))
+    providers.push('github');
   return providers;
 }
 
@@ -87,9 +89,13 @@ export function getServicesStatus(env: NodeJS.ProcessEnv = process.env): Service
   return {
     emailTransport: getEmailTransport(env),
     socialProviders: getSocialProviders(env),
-    r2: isConfigured(env, 'R2_ACCOUNT_ID') && isConfigured(env, 'R2_BUCKET') && isConfigured(env, 'R2_PUBLIC_URL'),
+    r2:
+      isConfigured(env, 'R2_ACCOUNT_ID') &&
+      isConfigured(env, 'R2_BUCKET') &&
+      isConfigured(env, 'R2_PUBLIC_URL'),
     stream: isConfigured(env, 'CF_STREAM_ACCOUNT_ID') && isConfigured(env, 'CF_STREAM_API_TOKEN'),
-    redis: isConfigured(env, 'UPSTASH_REDIS_REST_URL') && isConfigured(env, 'UPSTASH_REDIS_REST_TOKEN'),
+    redis:
+      isConfigured(env, 'UPSTASH_REDIS_REST_URL') && isConfigured(env, 'UPSTASH_REDIS_REST_TOKEN'),
     mclog: isConfigured(env, 'MCLOG_URL') && isConfigured(env, 'MCLOG_API_KEY'),
     indexNow: isConfigured(env, 'INDEXNOW_KEY'),
     stripe: isConfigured(env, 'STRIPE_SECRET_KEY') && isConfigured(env, 'STRIPE_WEBHOOK_SECRET'),
@@ -119,21 +125,36 @@ export function checkProductionEnv(env: NodeJS.ProcessEnv = process.env): EnvRep
   need('UPSTASH_REDIS_REST_URL', 'límites de uso compartidos entre instancias (anti-abuso)');
   need('UPSTASH_REDIS_REST_TOKEN', 'límites de uso compartidos entre instancias (anti-abuso)');
 
-  if (has('BETTER_AUTH_SECRET') && env.BETTER_AUTH_SECRET!.length < 32) errors.push('BETTER_AUTH_SECRET: demasiado corto (mínimo 32 caracteres)');
+  if (has('BETTER_AUTH_SECRET') && env.BETTER_AUTH_SECRET!.length < 32)
+    errors.push('BETTER_AUTH_SECRET: demasiado corto (mínimo 32 caracteres)');
   for (const name of ['NEXT_PUBLIC_SITE_URL', 'BETTER_AUTH_URL']) {
-    if (has(name) && !env[name]!.startsWith('https://')) errors.push(`${name}: debe ser https:// en producción`);
+    if (has(name) && !env[name]!.startsWith('https://'))
+      errors.push(`${name}: debe ser https:// en producción`);
   }
-  if (has('NEXT_PUBLIC_SITE_URL') && has('BETTER_AUTH_URL') && new URL(env.NEXT_PUBLIC_SITE_URL!).origin !== new URL(env.BETTER_AUTH_URL!).origin) {
-    errors.push('BETTER_AUTH_URL y NEXT_PUBLIC_SITE_URL deben tener el mismo origen (si no, se rechazan los inicios de sesión)');
+  if (
+    has('NEXT_PUBLIC_SITE_URL') &&
+    has('BETTER_AUTH_URL') &&
+    new URL(env.NEXT_PUBLIC_SITE_URL!).origin !== new URL(env.BETTER_AUTH_URL!).origin
+  ) {
+    errors.push(
+      'BETTER_AUTH_URL y NEXT_PUBLIC_SITE_URL deben tener el mismo origen (si no, se rechazan los inicios de sesión)',
+    );
   }
-  if (env.CODE_RUNNER === 'local-unsafe') errors.push('CODE_RUNNER=local-unsafe ejecuta código de estudiantes sin aislamiento: usa vercel-sandbox');
+  if (env.CODE_RUNNER === 'local-unsafe')
+    errors.push(
+      'CODE_RUNNER=local-unsafe ejecuta código de estudiantes sin aislamiento: usa vercel-sandbox',
+    );
 
   // Consistencia de proveedores opcionales de correo (Resend, Gmail o SMTP) y OAuth (Google, GitHub).
   if (has('RESEND_API_KEY') && !has('EMAIL_FROM')) {
-    errors.push('EMAIL_FROM: obligatorio cuando usas RESEND_API_KEY (remitente verificado en Resend)');
+    errors.push(
+      'EMAIL_FROM: obligatorio cuando usas RESEND_API_KEY (remitente verificado en Resend)',
+    );
   }
   if (has('GMAIL_USER') !== has('GMAIL_APP_PASSWORD')) {
-    errors.push('GMAIL_USER y GMAIL_APP_PASSWORD deben configurarse juntos para enviar correos con Gmail');
+    errors.push(
+      'GMAIL_USER y GMAIL_APP_PASSWORD deben configurarse juntos para enviar correos con Gmail',
+    );
   }
   if (has('GOOGLE_CLIENT_ID') !== has('GOOGLE_CLIENT_SECRET')) {
     errors.push('GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET deben configurarse juntos');
@@ -142,21 +163,27 @@ export function checkProductionEnv(env: NodeJS.ProcessEnv = process.env): EnvRep
     errors.push('GITHUB_CLIENT_ID y GITHUB_CLIENT_SECRET deben configurarse juntos');
   }
   if (has('STRIPE_SECRET_KEY') !== has('STRIPE_WEBHOOK_SECRET')) {
-    errors.push('STRIPE_SECRET_KEY y STRIPE_WEBHOOK_SECRET deben configurarse juntos para pagos seguros');
+    errors.push(
+      'STRIPE_SECRET_KEY y STRIPE_WEBHOOK_SECRET deben configurarse juntos para pagos seguros',
+    );
   }
 
-  const hasResendOrGmail = has('RESEND_API_KEY') || (has('GMAIL_USER') && has('GMAIL_APP_PASSWORD'));
+  const hasResendOrGmail =
+    has('RESEND_API_KEY') || (has('GMAIL_USER') && has('GMAIL_APP_PASSWORD'));
   if (has('SMTP_URL') && !hasResendOrGmail) {
     const parsed = parseSmtpUrl(env.SMTP_URL!);
     if (!parsed) errors.push('SMTP_URL: debe ser una URL smtp:// o smtps:// válida');
-    else if (isLocalSmtp(parsed)) warnings.push('SMTP_URL apunta a un servidor local (Mailpit) y se ignora en producción');
+    else if (isLocalSmtp(parsed))
+      warnings.push('SMTP_URL apunta a un servidor local (Mailpit) y se ignora en producción');
   }
 
   const emailTransport = getEmailTransport({ ...env, VERCEL_ENV: 'production' });
   const socialProviders = getSocialProviders(env);
   if (!emailTransport) {
     if (socialProviders.length > 0) {
-      warnings.push('Sin correo configurado (Resend, Gmail o SMTP): los enlaces mágicos quedan desactivados; el acceso funciona vía OAuth');
+      warnings.push(
+        'Sin correo configurado (Resend, Gmail o SMTP): los enlaces mágicos quedan desactivados; el acceso funciona vía OAuth',
+      );
     } else {
       warnings.push(
         'Sin correo ni OAuth configurados: el catálogo público funciona, pero el inicio de sesión está desactivado hasta configurar Resend, Gmail/SMTP, Google o GitHub',
@@ -164,10 +191,16 @@ export function checkProductionEnv(env: NodeJS.ProcessEnv = process.env): EnvRep
     }
   }
 
-  if (!has('R2_ACCOUNT_ID') || !has('R2_BUCKET') || !has('R2_PUBLIC_URL')) warnings.push('R2 sin configurar: Studio no podrá subir imágenes, PDF ni animaciones');
-  if (!has('CF_STREAM_ACCOUNT_ID') || !has('CF_STREAM_API_TOKEN')) warnings.push('Cloudflare Stream sin configurar: solo videos de YouTube');
-  if (!has('MCLOG_URL') || !has('MCLOG_API_KEY')) warnings.push('MCLog sin configurar: los errores de producción solo quedarán en los logs de Vercel');
-  if (!has('INDEXNOW_KEY')) warnings.push('INDEXNOW_KEY sin configurar: Bing/Yandex no se enteran al publicar');
+  if (!has('R2_ACCOUNT_ID') || !has('R2_BUCKET') || !has('R2_PUBLIC_URL'))
+    warnings.push('R2 sin configurar: Studio no podrá subir imágenes, PDF ni animaciones');
+  if (!has('CF_STREAM_ACCOUNT_ID') || !has('CF_STREAM_API_TOKEN'))
+    warnings.push('Cloudflare Stream sin configurar: solo videos de YouTube');
+  if (!has('MCLOG_URL') || !has('MCLOG_API_KEY'))
+    warnings.push(
+      'MCLog sin configurar: los errores de producción solo quedarán en los logs de Vercel',
+    );
+  if (!has('INDEXNOW_KEY'))
+    warnings.push('INDEXNOW_KEY sin configurar: Bing/Yandex no se enteran al publicar');
 
   return { errors, warnings };
 }
