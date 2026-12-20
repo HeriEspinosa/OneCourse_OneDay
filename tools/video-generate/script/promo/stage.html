@@ -1,0 +1,1174 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OneCourse OneDay — Promo Stage</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #faf9f6;
+        --card: #ffffff;
+        --ink: #0e0e10;
+        --ink-soft: #2b2b31;
+        --muted: #5c5c66;
+        --line: #e6e3dc;
+        --line-strong: #d3cfc5;
+        --sun: #ff5b14;
+        --sun-strong: #c93b04;
+        --sun-soft: #fff0e8;
+        --sky: #2f5bff;
+        --sky-soft: #edf1ff;
+        --sprout: #0f8f47;
+        --sprout-soft: #e9f8ef;
+        --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+        --font-sans: "Inter", system-ui, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        text-rendering: geometricPrecision;
+      }
+
+      #stage {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+        background: var(--paper);
+      }
+
+      /* Franja superior fija con la tríada O·N·E */
+      .one-topbar {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 8px;
+        display: flex;
+        z-index: 60;
+      }
+      .one-topbar span:nth-child(1) {
+        flex: 1;
+        background: var(--sun);
+      }
+      .one-topbar span:nth-child(2) {
+        flex: 1;
+        background: var(--sky);
+      }
+      .one-topbar span:nth-child(3) {
+        flex: 1;
+        background: var(--sprout);
+      }
+
+      /* Barra de progreso total */
+      .progress-track {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 6px;
+        background: rgba(14, 14, 16, 0.08);
+        z-index: 70;
+      }
+      .progress-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, var(--sun), var(--sky), var(--sprout));
+      }
+
+      /* Marca flotante en esquina superior izquierda (escenas intermedias) */
+      .corner-brand {
+        position: absolute;
+        top: 34px;
+        left: 56px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        z-index: 50;
+        opacity: 0;
+      }
+      .corner-brand .word {
+        font-family: var(--font-display);
+        font-size: 24px;
+        letter-spacing: -0.03em;
+      }
+      .corner-brand .word strong {
+        font-weight: 800;
+        color: var(--ink);
+      }
+      .corner-brand .word span {
+        font-weight: 500;
+        color: var(--muted);
+      }
+
+      .corner-pill {
+        position: absolute;
+        top: 36px;
+        right: 56px;
+        padding: 9px 18px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.92);
+        border: 1.5px solid var(--line-strong);
+        font-family: var(--font-mono);
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--ink);
+        box-shadow: 0 8px 24px rgba(14, 14, 16, 0.06);
+        z-index: 50;
+        opacity: 0;
+      }
+
+      /* Fondo decorativo sunrise suave */
+      .bg-glow {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 1;
+        background:
+          radial-gradient(62% 52% at 82% 14%, rgba(255, 91, 20, 0.14), transparent 68%),
+          radial-gradient(48% 45% at 14% 88%, rgba(47, 91, 255, 0.09), transparent 70%);
+      }
+      .bg-grid {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 1;
+        background-image:
+          linear-gradient(to right, rgba(14, 14, 16, 0.035) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(14, 14, 16, 0.035) 1px, transparent 1px);
+        background-size: 64px 64px;
+      }
+
+      /* Contenedor de escena activa */
+      #scene-layer {
+        position: absolute;
+        inset: 0;
+        z-index: 10;
+      }
+
+      .scene {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 96px 72px 132px;
+      }
+
+      /* Tipografía común */
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-family: var(--font-mono);
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--sun-strong);
+      }
+      .eyebrow .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: var(--sun);
+      }
+
+      h1.display-xl {
+        font-family: var(--font-display);
+        font-size: 74px;
+        font-weight: 800;
+        line-height: 1.02;
+        letter-spacing: -0.03em;
+        color: var(--ink);
+      }
+      h2.display-lg {
+        font-family: var(--font-display);
+        font-size: 56px;
+        font-weight: 800;
+        line-height: 1.05;
+        letter-spacing: -0.025em;
+        color: var(--ink);
+      }
+      .lead {
+        font-size: 26px;
+        line-height: 1.35;
+        color: var(--muted);
+        font-weight: 500;
+      }
+
+      /* Layout split 16:9 */
+      .split {
+        width: 100%;
+        height: 100%;
+        display: grid;
+        grid-template-columns: 0.92fr 1.18fr;
+        gap: 56px;
+        align-items: center;
+      }
+      .split-copy {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      /* Marco de navegador limpio (16:9) */
+      .browser-frame {
+        position: relative;
+        width: 100%;
+        height: 670px;
+        border-radius: 26px;
+        background: var(--card);
+        border: 1.5px solid var(--line-strong);
+        box-shadow:
+          0 32px 70px rgba(14, 14, 16, 0.14),
+          0 8px 20px rgba(14, 14, 16, 0.06);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .browser-chrome {
+        height: 44px;
+        background: #f3f1eb;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        padding: 0 18px;
+        gap: 12px;
+        flex-shrink: 0;
+      }
+      .chrome-dots {
+        display: flex;
+        gap: 7px;
+      }
+      .chrome-dots i {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        display: block;
+      }
+      .chrome-dots i:nth-child(1) { background: #ff5f57; }
+      .chrome-dots i:nth-child(2) { background: #febc2e; }
+      .chrome-dots i:nth-child(3) { background: #28c840; }
+      .chrome-url {
+        flex: 1;
+        height: 26px;
+        border-radius: 999px;
+        background: #ffffff;
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        color: var(--muted);
+        padding: 0 14px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .browser-viewport {
+        position: relative;
+        flex: 1;
+        overflow: hidden;
+        background: var(--paper);
+      }
+      .browser-viewport img {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: auto;
+        transform-origin: top center;
+        will-change: transform;
+      }
+
+      /* Tarjetas y chips */
+      .card {
+        background: var(--card);
+        border: 1.5px solid var(--line-strong);
+        border-radius: 22px;
+        padding: 24px 26px;
+        box-shadow: 0 12px 30px rgba(14, 14, 16, 0.05);
+      }
+
+      .chip-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border-radius: 999px;
+        font-size: 18px;
+        font-weight: 700;
+        background: var(--card);
+        border: 1.5px solid var(--line-strong);
+        color: var(--ink);
+        box-shadow: 0 6px 16px rgba(14, 14, 16, 0.04);
+      }
+      .chip.sun { background: var(--sun-soft); border-color: rgba(255, 91, 20, 0.35); color: var(--sun-strong); }
+      .chip.sky { background: var(--sky-soft); border-color: rgba(47, 91, 255, 0.35); color: #1f44d6; }
+      .chip.sprout { background: var(--sprout-soft); border-color: rgba(15, 143, 71, 0.35); color: #0b7339; }
+      .chip.dark { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+
+      /* Tarjetas de las 3 leyes */
+      .laws-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .law-card {
+        display: flex;
+        align-items: flex-start;
+        gap: 18px;
+        padding: 20px 22px;
+        border-radius: 20px;
+        background: var(--card);
+        border: 1.5px solid var(--line-strong);
+        box-shadow: 0 12px 26px rgba(14, 14, 16, 0.06);
+      }
+      .law-num {
+        width: 46px;
+        height: 46px;
+        border-radius: 14px;
+        display: grid;
+        place-items: center;
+        font-family: var(--font-display);
+        font-size: 20px;
+        font-weight: 800;
+        flex-shrink: 0;
+      }
+      .law-card h3 {
+        font-family: var(--font-display);
+        font-size: 26px;
+        font-weight: 800;
+        color: var(--ink);
+      }
+      .law-card p {
+        font-size: 18px;
+        color: var(--muted);
+        margin-top: 4px;
+        line-height: 1.3;
+      }
+
+      /* Bloques del ciclo O·N·E */
+      .cycle-cards {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .cycle-item {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        padding: 20px 24px;
+        border-radius: 22px;
+        background: var(--card);
+        border: 2px solid var(--line-strong);
+        box-shadow: 0 12px 28px rgba(14, 14, 16, 0.06);
+      }
+      .cycle-badge {
+        width: 64px;
+        height: 64px;
+        border-radius: 18px;
+        display: grid;
+        place-items: center;
+        font-family: var(--font-display);
+        font-size: 34px;
+        font-weight: 800;
+        flex-shrink: 0;
+      }
+      .cycle-badge.o { background: var(--sun); color: var(--ink); }
+      .cycle-badge.n { background: var(--sky); color: #ffffff; }
+      .cycle-badge.e { background: var(--sprout); color: var(--ink); }
+      .cycle-item h3 {
+        font-family: var(--font-display);
+        font-size: 27px;
+        font-weight: 800;
+      }
+      .cycle-item p {
+        font-size: 18px;
+        color: var(--muted);
+        margin-top: 3px;
+        line-height: 1.3;
+      }
+
+      /* KPI grid */
+      .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+      }
+      .kpi-box {
+        padding: 20px 22px;
+        border-radius: 20px;
+        background: var(--card);
+        border: 1.5px solid var(--line-strong);
+        box-shadow: 0 10px 22px rgba(14, 14, 16, 0.05);
+      }
+      .kpi-box strong {
+        display: block;
+        font-family: var(--font-display);
+        font-size: 46px;
+        font-weight: 800;
+        line-height: 1;
+        color: var(--ink);
+      }
+      .kpi-box span {
+        display: block;
+        margin-top: 6px;
+        font-size: 17px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      /* Escena oscura de cierre */
+      .scene-dark {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .scene-dark .bg-dark-glow {
+        position: absolute;
+        inset: 0;
+        background:
+          radial-gradient(56% 52% at 50% 18%, rgba(255, 91, 20, 0.24), transparent 66%),
+          radial-gradient(45% 45% at 15% 88%, rgba(47, 91, 255, 0.16), transparent 68%),
+          radial-gradient(45% 45% at 88% 85%, rgba(15, 143, 71, 0.16), transparent 68%);
+      }
+      .outro-wrap {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 24px;
+        max-width: 1560px;
+        width: 100%;
+      }
+      .outro-cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 22px;
+        width: 100%;
+        margin-top: 12px;
+      }
+      .outro-card {
+        background: rgba(255, 255, 255, 0.06);
+        border: 1.5px solid rgba(255, 255, 255, 0.15);
+        border-radius: 22px;
+        padding: 24px 26px;
+        text-align: left;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .outro-card.highlight {
+        background: rgba(255, 91, 20, 0.14);
+        border-color: rgba(255, 91, 20, 0.55);
+      }
+      .outro-card .tag {
+        font-family: var(--font-mono);
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #ff9a68;
+      }
+      .outro-card .val {
+        font-family: var(--font-mono);
+        font-size: 17px;
+        font-weight: 700;
+        color: #ffffff;
+        word-break: normal;
+        overflow-wrap: break-word;
+      }
+      .outro-card .desc {
+        font-size: 16px;
+        color: rgba(243, 242, 238, 0.78);
+        line-height: 1.35;
+      }
+
+      /* Subtítulos modernos en zona segura */
+      #subtitle-bar {
+        position: absolute;
+        left: 50%;
+        bottom: 34px;
+        transform: translateX(-50%);
+        z-index: 80;
+        max-width: 1280px;
+        pointer-events: none;
+        display: flex;
+        justify-content: center;
+      }
+      .subtitle-pill {
+        background: rgba(14, 14, 16, 0.88);
+        color: #faf9f6;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 18px;
+        padding: 14px 28px;
+        font-family: var(--font-sans);
+        font-size: 31px;
+        font-weight: 700;
+        line-height: 1.28;
+        text-align: center;
+        white-space: pre-line;
+        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28);
+      }
+
+      /* ==================== ADAPTACIÓN VERTICAL 9:16 (1080x1920) ==================== */
+      body.vertical .corner-brand {
+        top: 52px;
+        left: 44px;
+      }
+      body.vertical .corner-brand .word {
+        font-size: 26px;
+      }
+      body.vertical .corner-pill {
+        top: 52px;
+        right: 44px;
+        font-size: 15px;
+        padding: 8px 16px;
+      }
+      body.vertical .scene {
+        padding: 136px 52px 350px;
+        align-items: stretch;
+      }
+      body.vertical h1.display-xl {
+        font-size: 66px;
+      }
+      body.vertical h2.display-lg {
+        font-size: 52px;
+      }
+      body.vertical .lead {
+        font-size: 25px;
+      }
+      body.vertical .split {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+        gap: 32px;
+        align-items: start;
+      }
+      body.vertical .browser-frame {
+        height: 820px;
+        max-width: 680px;
+        margin: 0 auto;
+        border-radius: 36px;
+        border-width: 4px;
+        border-color: var(--ink);
+      }
+      body.vertical .browser-chrome {
+        height: 40px;
+      }
+      body.vertical .chrome-url {
+        font-size: 14px;
+      }
+      body.vertical .law-card {
+        padding: 18px 20px;
+      }
+      body.vertical .law-card h3 {
+        font-size: 25px;
+      }
+      body.vertical .law-card p {
+        font-size: 18px;
+      }
+      body.vertical .cycle-item {
+        padding: 18px 20px;
+      }
+      body.vertical .cycle-badge {
+        width: 56px;
+        height: 56px;
+        font-size: 30px;
+      }
+      body.vertical .cycle-item h3 {
+        font-size: 25px;
+      }
+      body.vertical .cycle-item p {
+        font-size: 18px;
+      }
+      body.vertical .kpi-box strong {
+        font-size: 44px;
+      }
+      body.vertical .outro-cards {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+      body.vertical .outro-card {
+        padding: 20px 24px;
+      }
+      body.vertical .outro-card .val {
+        font-size: 20px;
+      }
+      /* Zona segura para Reels / TikTok / Shorts (por encima de descripciones y botones) */
+      body.vertical #subtitle-bar {
+        bottom: 185px;
+        max-width: 960px;
+        width: 92%;
+      }
+      body.vertical .subtitle-pill {
+        font-size: 34px;
+        padding: 16px 26px;
+        border-radius: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <div class="one-topbar"><span></span><span></span><span></span></div>
+      <div class="bg-glow"></div>
+      <div class="bg-grid"></div>
+
+      <div class="corner-brand" id="corner-brand">
+        <svg viewBox="0 0 64 64" width="38" height="38" fill="none" aria-hidden="true">
+          <path d="M56.81 35.61A25.5 25.5 0 1 1 28.39 7.19L29.18 13.64A19 19 0 1 0 50.36 34.82Z" fill="#0E0E10" />
+          <path d="M36.41 5.39A25.5 25.5 0 0 1 58.61 27.59L52.16 28.38A19 19 0 0 0 35.62 11.84Z" fill="#FF5B14" />
+          <path d="M23.8 25.8L31.4 19.8H36.6V45.0H30.2V27.6L26.2 30.7L23.8 25.8Z" fill="#0E0E10" />
+        </svg>
+        <div class="word"><strong>OneCourse</strong> <span>OneDay</span></div>
+      </div>
+
+      <div class="corner-pill" id="corner-pill">one-course-one-day.vercel.app/es</div>
+
+      <div id="scene-layer"></div>
+      <div id="subtitle-bar"></div>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    </div>
+
+    <script>
+      const LOGO_PATHS = {
+        ring: "M56.81 35.61A25.5 25.5 0 1 1 28.39 7.19L29.18 13.64A19 19 0 1 0 50.36 34.82Z",
+        impulse: "M36.41 5.39A25.5 25.5 0 0 1 58.61 27.59L52.16 28.38A19 19 0 0 0 35.62 11.84Z",
+        one: "M23.8 25.8L31.4 19.8H36.6V45.0H30.2V27.6L26.2 30.7L23.8 25.8Z",
+      };
+
+      const GITHUB_SVG = `<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 0.5C5.37 0.5 0 5.87 0 12.5c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58 0-.29-.01-1.05-.02-2.06-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.08 1.85 1.24 1.85 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.34-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.6-2.81 5.62-5.49 5.92.43.37.82 1.1.82 2.22 0 1.6-.01 2.9-.01 3.29 0 .32.22.7.83.58C20.57 22.3 24 17.8 24 12.5 24 5.87 18.63.5 12 .5Z"/></svg>`;
+
+      const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+      const easeOut = (t) => 1 - Math.pow(1 - clamp(t), 3);
+      const easeInOut = (t) => {
+        const x = clamp(t);
+        return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+      };
+      const reveal = (p, start, dur = 0.16) => easeOut(clamp((p - start) / dur));
+
+      let CONFIG = null;
+      let CURRENT_SCENE_ID = null;
+
+      function logoSvg(size, dark = false, impulseOffset = 0) {
+        const ink = dark ? "#F3F2EE" : "#0E0E10";
+        const sun = dark ? "#FF7A3D" : "#FF5B14";
+        return `
+          <svg viewBox="0 0 64 64" width="${size}" height="${size}" fill="none" aria-hidden="true">
+            <path d="${LOGO_PATHS.ring}" fill="${ink}" />
+            <path d="${LOGO_PATHS.impulse}" fill="${sun}" transform="translate(${impulseOffset.toFixed(2)}, ${(-impulseOffset).toFixed(2)})" />
+            <path d="${LOGO_PATHS.one}" fill="${ink}" />
+          </svg>
+        `;
+      }
+
+      function browserHtml(urlBar, imgSrc, id = "main-shot") {
+        return `
+          <div class="browser-frame">
+            <div class="browser-chrome">
+              <div class="chrome-dots"><i></i><i></i><i></i></div>
+              <div class="chrome-url">${urlBar}</div>
+            </div>
+            <div class="browser-viewport">
+              <img id="${id}" src="${imgSrc}" alt="" />
+            </div>
+          </div>
+        `;
+      }
+
+      function mountScene(scene) {
+        const layer = document.getElementById("scene-layer");
+        const isV = CONFIG.vertical;
+        const shot = CONFIG.captures[scene.capture] || "";
+        const shot2 = scene.secondaryCapture ? CONFIG.captures[scene.secondaryCapture] || "" : "";
+
+        if (scene.type === "hook") {
+          layer.innerHTML = `
+            <div class="scene" id="sc-root" style="flex-direction:column; text-align:center; gap:${isV ? 34 : 26}px;">
+              <div id="hk-logo" style="display:flex; flex-direction:column; align-items:center; gap:18px;">
+                <div id="hk-mark">${logoSvg(isV ? 148 : 132, false, 0)}</div>
+                <span class="eyebrow"><span class="dot"></span>${scene.kicker}</span>
+              </div>
+              <p id="hk-q" style="font-family:var(--font-display); font-size:${isV ? 42 : 40}px; font-weight:700; color:var(--muted); max-width:1100px;">
+                ¿Cuántos cursos empezaste y nunca terminaste?
+              </p>
+              <h1 id="hk-h1" class="display-xl" style="max-width:1280px;">
+                Aprender no es ver horas de video.<br/>
+                <span style="color:var(--sun-strong);">Es poder hacer</span> algo que ayer no podías hacer.
+              </h1>
+              <div id="hk-pills" class="chip-row" style="justify-content:center; margin-top:8px;">
+                <span class="chip sun">O · Objetivo</span>
+                <span class="chip sky">N · Noción</span>
+                <span class="chip sprout">E · Ejecución</span>
+              </div>
+            </div>
+          `;
+        } else if (scene.type === "hero-web") {
+          layer.innerHTML = `
+            <div class="scene" id="sc-root">
+              <div class="split">
+                <div class="split-copy">
+                  <span class="eyebrow" id="el-1"><span class="dot"></span>${scene.kicker}</span>
+                  <h2 class="display-lg" id="el-2">
+                    <span style="font-weight:800;">OneCourse</span>
+                    <span style="color:var(--muted); font-weight:600;">OneDay</span>
+                  </h2>
+                  <p class="lead" id="el-3">${scene.subheadline}</p>
+                  <div class="chip-row" id="el-4">
+                    <span class="chip dark">100 % Gratis</span>
+                    <span class="chip sun">Curso del día</span>
+                    <span class="chip sprout">Sin muros de pago</span>
+                  </div>
+                </div>
+                <div id="el-frame">${browserHtml(scene.urlBar, shot)}</div>
+              </div>
+            </div>
+          `;
+        } else if (scene.type === "method-laws") {
+          layer.innerHTML = `
+            <div class="scene" id="sc-root">
+              <div class="split">
+                <div class="split-copy">
+                  <span class="eyebrow" id="ml-eyebrow"><span class="dot"></span>${scene.kicker}</span>
+                  <h2 class="display-lg" id="ml-title">El <span style="color:var(--sun-strong);">Método ONE</span></h2>
+                  <p class="lead" id="ml-sub">Un concepto. Una práctica. Un día.</p>
+                  <div class="laws-stack">
+                    <div class="law-card" id="law-1">
+                      <div class="law-num" style="background:var(--sun); color:var(--ink);">01</div>
+                      <div>
+                        <h3>Un concepto</h3>
+                        <p>Una sola idea clara por unidad, cero relleno.</p>
+                      </div>
+                    </div>
+                    <div class="law-card" id="law-2">
+                      <div class="law-num" style="background:var(--sky); color:#fff;">02</div>
+                      <div>
+                        <h3>Una práctica</h3>
+                        <p>Obligatoria en cada concepto. Leer no es aprender; hacer sí.</p>
+                      </div>
+                    </div>
+                    <div class="law-card" id="law-3">
+                      <div class="law-num" style="background:var(--sprout); color:var(--ink);">03</div>
+                      <div>
+                        <h3>Un día</h3>
+                        <p>Cada curso se termina hoy: logros diarios, no promesas de meses.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div id="el-frame">${browserHtml(scene.urlBar, shot)}</div>
+              </div>
+            </div>
+          `;
+        } else if (scene.type === "one-cycle") {
+          layer.innerHTML = `
+            <div class="scene" id="sc-root">
+              <div class="split">
+                <div class="split-copy">
+                  <span class="eyebrow" id="oc-eyebrow"><span class="dot"></span>${scene.kicker}</span>
+                  <h2 class="display-lg" id="oc-title">El ciclo <span style="color:var(--sun-strong);">O</span>·<span style="color:var(--sky);">N</span>·<span style="color:var(--sprout);">E</span></h2>
+                  <div class="cycle-cards">
+                    <div class="cycle-item" id="cyc-o">
+                      <div class="cycle-badge o">O</div>
+                      <div>
+                        <h3>Objetivo</h3>
+                        <p>Verificable con un verbo de acción. Nunca «entender» ni «conocer».</p>
+                      </div>
+                    </div>
+                    <div class="cycle-item" id="cyc-n">
+                      <div class="cycle-badge n">N</div>
+                      <div>
+                        <h3>Noción</h3>
+                        <p>La explicación mínima que necesitas, directa al punto.</p>
+                      </div>
+                    </div>
+                    <div class="cycle-item" id="cyc-e">
+                      <div class="cycle-badge e">E</div>
+                      <div>
+                        <h3>Ejecución</h3>
+                        <p>Práctica real calificada en el servidor; cada intento cambia.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div id="el-frame">${browserHtml(scene.urlBar, shot)}</div>
+              </div>
+            </div>
+          `;
+        } else if (scene.type === "practices") {
+          layer.innerHTML = `
+            <div class="scene" id="sc-root">
+              <div class="split">
+                <div class="split-copy">
+                  <span class="eyebrow" id="pr-1"><span class="dot"></span>${scene.kicker}</span>
+                  <h2 class="display-lg" id="pr-2">Ejecución real,<br/>sin trampas.</h2>
+                  <div class="chip-row" id="pr-chips">
+                    <span class="chip">JavaScript / TS</span>
+                    <span class="chip">Python</span>
+                    <span class="chip sky">PostgreSQL real</span>
+                    <span class="chip sun">HTML &amp; CSS</span>
+                    <span class="chip">Simulaciones</span>
+                    <span class="chip">Quizzes dinámicos</span>
+                  </div>
+                  <div class="card" id="pr-check" style="background:var(--ink); color:var(--paper); border-color:var(--ink);">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                      <span style="width:14px; height:14px; border-radius:999px; background:#3ccf7f; display:inline-block;"></span>
+                      <strong style="font-family:var(--font-display); font-size:24px;">ONE Check · Validador automático</strong>
+                    </div>
+                    <p style="margin-top:8px; font-size:18px; color:rgba(243,242,238,0.82); line-height:1.35;">
+                      Ningún curso se publica si incumple el Método ONE, accesibilidad o pruebas ocultas.
+                    </p>
+                  </div>
+                </div>
+                <div id="el-frame">${browserHtml(scene.urlBar, shot)}</div>
+              </div>
+            </div>
+          `;
+        } else if (scene.type === "catalog") {
+          layer.innerHTML = `
+            <div class="scene" id="sc-root">
+              <div class="split">
+                <div class="split-copy">
+                  <span class="eyebrow" id="ct-1"><span class="dot"></span>${scene.kicker}</span>
+                  <h2 class="display-lg" id="ct-2">Todo conectado<br/>para avanzar.</h2>
+                  <div class="kpi-grid" id="ct-kpis">
+                    <div class="kpi-box"><strong style="color:var(--sun-strong);">66</strong><span>Cursos bilingües ES / EN</span></div>
+                    <div class="kpi-box"><strong style="color:var(--sky);">40</strong><span>Rutas · 1 curso por día</span></div>
+                    <div class="kpi-box"><strong style="color:var(--sprout);">23</strong><span>Especializaciones</span></div>
+                    <div class="kpi-box"><strong>5</strong><span>Ramas profesionales</span></div>
+                  </div>
+                  <div class="chip-row" id="ct-tags">
+                    <span class="chip">Tecnología</span>
+                    <span class="chip">IA y Datos</span>
+                    <span class="chip">Diseño y Producto</span>
+                    <span class="chip">Negocios y Liderazgo</span>
+                  </div>
+                </div>
+                <div id="el-frame">
+                  <div class="browser-frame">
+                    <div class="browser-chrome">
+                      <div class="chrome-dots"><i></i><i></i><i></i></div>
+                      <div class="chrome-url" id="ct-url">${scene.urlBar}</div>
+                    </div>
+                    <div class="browser-viewport">
+                      <img id="main-shot" src="${shot2}" alt="" />
+                      <img id="second-shot" src="${shot}" alt="" style="opacity:0;" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (scene.type === "certificates") {
+          layer.innerHTML = `
+            <div class="scene" id="sc-root">
+              <div class="split">
+                <div class="split-copy">
+                  <span class="eyebrow" id="ce-1"><span class="dot"></span>${scene.kicker}</span>
+                  <h2 class="display-lg" id="ce-2">Certificados ONE<br/>con evidencia real.</h2>
+                  <div class="laws-stack">
+                    <div class="law-card" id="ce-r">
+                      <div class="law-num" style="background:var(--sun-soft); color:var(--sun-strong); width:auto; padding:0 14px; font-family:var(--font-mono); font-size:16px;">ONE-R</div>
+                      <div>
+                        <h3>Certificado de Ruta</h3>
+                        <p>Dominio ≥ 85 %, constancia en días distintos y cero trampas.</p>
+                      </div>
+                    </div>
+                    <div class="law-card" id="ce-e">
+                      <div class="law-num" style="background:var(--sprout-soft); color:#0b7339; width:auto; padding:0 14px; font-family:var(--font-mono); font-size:16px;">ONE-E</div>
+                      <div>
+                        <h3>Certificado de Especialización</h3>
+                        <p>Valida tu retención real con repaso espaciado 7+ días después.</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="chip-row" id="ce-chips">
+                    <span class="chip dark">Verificación pública</span>
+                    <span class="chip sky">Añadir a LinkedIn</span>
+                    <span class="chip">Portafolio público</span>
+                  </div>
+                </div>
+                <div id="el-frame">${browserHtml(scene.urlBar, shot)}</div>
+              </div>
+            </div>
+          `;
+        } else if (scene.type === "ecosystem") {
+          layer.innerHTML = `
+            <div class="scene" id="sc-root">
+              <div class="split">
+                <div class="split-copy">
+                  <span class="eyebrow" id="ec-1"><span class="dot"></span>${scene.kicker}</span>
+                  <h2 class="display-lg" id="ec-2">Un ecosistema<br/>completo y abierto.</h2>
+                  <div class="kpi-grid" id="ec-grid">
+                    <div class="kpi-box"><strong style="font-size:26px; color:var(--sun-strong);">Equipos gratis</strong><span>Asigna rutas ONE y mide avance real</span></div>
+                    <div class="kpi-box"><strong style="font-size:26px; color:var(--sky);">PWA Offline</strong><span>Lee nociones incluso sin conexión</span></div>
+                    <div class="kpi-box"><strong style="font-size:26px; color:var(--sprout);">Studio editorial</strong><span>Crea cursos con plantilla O·N·E</span></div>
+                    <div class="kpi-box"><strong style="font-size:26px;">API REST + MCP</strong><span>Conecta apps y agentes de IA</span></div>
+                  </div>
+                </div>
+                <div id="el-frame">
+                  <div class="browser-frame">
+                    <div class="browser-chrome">
+                      <div class="chrome-dots"><i></i><i></i><i></i></div>
+                      <div class="chrome-url" id="ec-url">${scene.urlBar}</div>
+                    </div>
+                    <div class="browser-viewport">
+                      <img id="main-shot" src="${shot2}" alt="" />
+                      <img id="second-shot" src="${shot}" alt="" style="opacity:0;" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (scene.type === "support") {
+          layer.innerHTML = `
+            <div class="scene" id="sc-root">
+              <div class="split">
+                <div class="split-copy">
+                  <span class="eyebrow" id="sp-1"><span class="dot"></span>${scene.kicker}</span>
+                  <h2 class="display-lg" id="sp-2">Apoya el proyecto<br/>o sé <span style="color:var(--sun-strong);">patrocinador</span>.</h2>
+                  <p class="lead" id="sp-3">Todos los cursos, prácticas, certificados y equipos son 100 % gratuitos, sin anuncios ni muros de pago.</p>
+                  <div class="card" id="sp-card" style="background:var(--sun-soft); border-color:rgba(255,91,20,0.4);">
+                    <strong style="font-family:var(--font-display); font-size:24px; color:var(--sun-strong);">Sostenido por donaciones y patrocinadores</strong>
+                    <p style="margin-top:8px; font-size:18px; color:var(--ink-soft); line-height:1.35;">
+                      Tu aporte sostiene los servidores de código en vivo, la base de datos y la creación de nuevos cursos gratuitos.
+                    </p>
+                  </div>
+                </div>
+                <div id="el-frame">${browserHtml(scene.urlBar, shot)}</div>
+              </div>
+            </div>
+          `;
+        } else if (scene.type === "outro") {
+          layer.innerHTML = `
+            <div class="scene scene-dark" id="sc-root">
+              <div class="bg-dark-glow"></div>
+              <div class="outro-wrap">
+                <div id="ot-logo" style="display:flex; flex-direction:column; align-items:center; gap:16px;">
+                  ${logoSvg(isV ? 124 : 112, true, 0)}
+                  <div style="font-family:var(--font-display); font-size:${isV ? 54 : 58}px; letter-spacing:-0.03em; line-height:1;">
+                    <strong style="font-weight:800; color:#FAF9F6;">OneCourse</strong>
+                    <span style="font-weight:500; color:#A3A3AD;">OneDay</span>
+                  </div>
+                  <p style="font-size:${isV ? 26 : 28}px; font-weight:700; color:#FF9A68;">Un concepto. Una práctica. Un día.</p>
+                </div>
+
+                <div class="outro-cards" id="ot-cards">
+                  <div class="outro-card highlight">
+                    <span class="tag">Empieza gratis hoy</span>
+                    <span class="val">one-course-one-day.vercel.app/es</span>
+                    <span class="desc">66 cursos bilingües · Método ONE · Certificados verificables</span>
+                  </div>
+                  <div class="outro-card">
+                    <span class="tag" style="display:flex; align-items:center; gap:8px; color:#A3B8FF;">${GITHUB_SVG} Repositorio abierto</span>
+                    <span class="val">github.com/HeriEspinosa/<wbr/>OneCourse_OneDay</span>
+                    <span class="desc">Explora el código, aporta o dale estrella en GitHub</span>
+                  </div>
+                  <div class="outro-card">
+                    <span class="tag" style="color:#6FE0A2;">Donaciones y Patrocinadores</span>
+                    <span class="val">one-course-one-day.vercel.app/<wbr/>es/apoyar</span>
+                    <span class="desc">Patrocinios y alianzas: hola@onecourseoneday.com</span>
+                  </div>
+                </div>
+
+                <p id="ot-author" style="font-family:var(--font-mono); font-size:18px; color:rgba(243,242,238,0.72); margin-top:8px;">
+                  Creado por <strong style="color:#FAF9F6;">Ing. Heri Espinosa</strong>
+                </p>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      function animateScrollImg(el, p, maxFactor = 0.65, startZoom = 1.0, endZoom = 1.04) {
+        if (!el || !el.naturalHeight) return;
+        const parent = el.parentElement;
+        const renderedH = (el.naturalHeight / el.naturalWidth) * parent.clientWidth;
+        const maxShift = Math.max(0, renderedH - parent.clientHeight) * maxFactor;
+        const y = -maxShift * easeInOut(clamp((p - 0.08) / 0.84));
+        const scale = startZoom + (endZoom - startZoom) * easeOut(p);
+        el.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
+      }
+
+      function setReveal(id, p, start, dur = 0.16, yPx = 28) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const r = reveal(p, start, dur);
+        el.style.opacity = r.toFixed(3);
+        el.style.transform = `translate3d(0, ${((1 - r) * yPx).toFixed(1)}px, 0)`;
+      }
+
+      window.__initPromo = function (cfg) {
+        CONFIG = cfg;
+        if (cfg.vertical) document.body.classList.add("vertical");
+      };
+
+      window.__setTime = function (ms) {
+        const total = CONFIG.totalMs;
+        const progress = clamp(ms / total);
+        document.getElementById("progress-fill").style.width = `${(progress * 100).toFixed(2)}%`;
+
+        let scene = CONFIG.scenes[CONFIG.scenes.length - 1];
+        for (const s of CONFIG.scenes) {
+          if (ms >= s.startMs && ms < s.endMs) {
+            scene = s;
+            break;
+          }
+        }
+
+        if (CURRENT_SCENE_ID !== scene.id) {
+          CURRENT_SCENE_ID = scene.id;
+          mountScene(scene);
+        }
+
+        const localMs = clamp(ms - scene.startMs, 0, scene.durationMs);
+        const p = localMs / Math.max(1, scene.durationMs);
+
+        // Marca en esquina visible solo en escenas intermedias (no gancho ni cierre oscuro)
+        const showCorner = scene.type !== "hook" && scene.type !== "outro";
+        document.getElementById("corner-brand").style.opacity = showCorner ? "1" : "0";
+        document.getElementById("corner-pill").style.opacity = showCorner ? "1" : "0";
+
+        // Transición global suave de entrada/salida de escena
+        const fadeIn = easeOut(clamp(localMs / 320));
+        const fadeOut = scene.type === "outro" ? 1 : easeOut(clamp((scene.durationMs - localMs) / 260));
+        const root = document.getElementById("sc-root");
+        if (root) {
+          root.style.opacity = Math.min(fadeIn, fadeOut).toFixed(3);
+        }
+
+        // Coreografía específica de cada escena
+        if (scene.type === "hook") {
+          const offset = (1 - easeOut(clamp(p / 0.35))) * 8;
+          const mark = document.getElementById("hk-mark");
+          if (mark) mark.innerHTML = logoSvg(CONFIG.vertical ? 148 : 132, false, offset);
+          setReveal("hk-logo", p, 0.0, 0.2, 24);
+          setReveal("hk-q", p, 0.06, 0.22, 22);
+          setReveal("hk-h1", p, 0.34, 0.24, 30);
+          setReveal("hk-pills", p, 0.58, 0.22, 20);
+        } else if (scene.type === "hero-web") {
+          setReveal("el-1", p, 0.02, 0.16);
+          setReveal("el-2", p, 0.08, 0.18);
+          setReveal("el-3", p, 0.16, 0.18);
+          setReveal("el-4", p, 0.26, 0.18);
+          setReveal("el-frame", p, 0.08, 0.22, 34);
+          animateScrollImg(document.getElementById("main-shot"), p, 0.55);
+        } else if (scene.type === "method-laws") {
+          setReveal("ml-eyebrow", p, 0.0, 0.14);
+          setReveal("ml-title", p, 0.04, 0.16);
+          setReveal("ml-sub", p, 0.1, 0.16);
+          setReveal("law-1", p, 0.34, 0.16, 26);
+          setReveal("law-2", p, 0.54, 0.16, 26);
+          setReveal("law-3", p, 0.72, 0.16, 26);
+          setReveal("el-frame", p, 0.08, 0.2, 30);
+          animateScrollImg(document.getElementById("main-shot"), p, 0.65);
+        } else if (scene.type === "one-cycle") {
+          setReveal("oc-eyebrow", p, 0.0, 0.12);
+          setReveal("oc-title", p, 0.04, 0.14);
+          setReveal("cyc-o", p, 0.2, 0.15, 24);
+          setReveal("cyc-n", p, 0.42, 0.15, 24);
+          setReveal("cyc-e", p, 0.62, 0.15, 24);
+          setReveal("el-frame", p, 0.06, 0.18, 30);
+          animateScrollImg(document.getElementById("main-shot"), p, 0.72);
+        } else if (scene.type === "practices") {
+          setReveal("pr-1", p, 0.0, 0.14);
+          setReveal("pr-2", p, 0.05, 0.16);
+          setReveal("pr-chips", p, 0.14, 0.2, 20);
+          setReveal("pr-check", p, 0.52, 0.18, 28);
+          setReveal("el-frame", p, 0.06, 0.2, 30);
+          animateScrollImg(document.getElementById("main-shot"), p, 0.6);
+        } else if (scene.type === "catalog") {
+          setReveal("ct-1", p, 0.0, 0.14);
+          setReveal("ct-2", p, 0.06, 0.16);
+          setReveal("ct-kpis", p, 0.14, 0.2, 24);
+          setReveal("ct-tags", p, 0.45, 0.18, 20);
+          setReveal("el-frame", p, 0.06, 0.2, 30);
+          const s1 = document.getElementById("main-shot");
+          const s2 = document.getElementById("second-shot");
+          const cross = easeInOut(clamp((p - 0.44) / 0.18));
+          if (s2) s2.style.opacity = cross.toFixed(3);
+          const url = document.getElementById("ct-url");
+          if (url) url.textContent = p < 0.5 ? "one-course-one-day.vercel.app/es/cursos" : "one-course-one-day.vercel.app/es/rutas";
+          animateScrollImg(s1, clamp(p * 1.4), 0.45);
+          animateScrollImg(s2, clamp((p - 0.44) / 0.56), 0.55);
+        } else if (scene.type === "certificates") {
+          setReveal("ce-1", p, 0.0, 0.14);
+          setReveal("ce-2", p, 0.06, 0.16);
+          setReveal("ce-r", p, 0.18, 0.18, 24);
+          setReveal("ce-e", p, 0.46, 0.18, 24);
+          setReveal("ce-chips", p, 0.64, 0.18, 20);
+          setReveal("el-frame", p, 0.06, 0.2, 30);
+          animateScrollImg(document.getElementById("main-shot"), p, 0.5);
+        } else if (scene.type === "ecosystem") {
+          setReveal("ec-1", p, 0.0, 0.14);
+          setReveal("ec-2", p, 0.06, 0.16);
+          setReveal("ec-grid", p, 0.16, 0.22, 24);
+          setReveal("el-frame", p, 0.06, 0.2, 30);
+          const s1 = document.getElementById("main-shot");
+          const s2 = document.getElementById("second-shot");
+          const cross = easeInOut(clamp((p - 0.45) / 0.18));
+          if (s2) s2.style.opacity = cross.toFixed(3);
+          const url = document.getElementById("ec-url");
+          if (url) url.textContent = p < 0.5 ? "one-course-one-day.vercel.app/es/especializaciones" : "one-course-one-day.vercel.app/es/desarrolladores";
+          animateScrollImg(s1, clamp(p * 1.4), 0.45);
+          animateScrollImg(s2, clamp((p - 0.45) / 0.55), 0.55);
+        } else if (scene.type === "support") {
+          setReveal("sp-1", p, 0.0, 0.14);
+          setReveal("sp-2", p, 0.06, 0.16);
+          setReveal("sp-3", p, 0.18, 0.18);
+          setReveal("sp-card", p, 0.38, 0.2, 26);
+          setReveal("el-frame", p, 0.06, 0.2, 30);
+          animateScrollImg(document.getElementById("main-shot"), p, 0.55);
+        } else if (scene.type === "outro") {
+          setReveal("ot-logo", p, 0.0, 0.2, 28);
+          setReveal("ot-cards", p, 0.16, 0.24, 30);
+          setReveal("ot-author", p, 0.36, 0.2, 18);
+        }
+
+        // Subtítulos sincronizados
+        const subBar = document.getElementById("subtitle-bar");
+        if (CONFIG.burnSubtitles) {
+          let cue = null;
+          for (const c of CONFIG.cues) {
+            if (ms >= c.startMs && ms < c.endMs) {
+              cue = c;
+              break;
+            }
+          }
+          subBar.innerHTML = cue ? `<div class="subtitle-pill">${cue.text}</div>` : "";
+        } else {
+          subBar.innerHTML = "";
+        }
+      };
+    </script>
+  </body>
+</html>

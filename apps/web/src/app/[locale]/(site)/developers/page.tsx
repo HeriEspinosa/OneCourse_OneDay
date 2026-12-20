@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 function Code({ children }: { children: string }) {
   return (
-    <pre className="overflow-x-auto rounded-xl bg-ink p-4 font-mono text-[0.82rem] leading-relaxed text-paper">
+    <pre className="max-w-full overflow-x-auto rounded-xl bg-ink p-3.5 font-mono text-xs leading-relaxed text-paper sm:p-4 sm:text-[0.82rem]">
       {children}
     </pre>
   );
@@ -58,33 +58,38 @@ export default async function DevelopersPage() {
   return (
     <>
       <PageHero eyebrow="API · MCP · Embeds" title={t.developers.title} lead={t.developers.lead} />
-      <div className="container-one grid gap-8 py-12 lg:grid-cols-2">
-        <section className="card space-y-4 p-6 lg:col-span-2">
+      <div className="container-one grid gap-6 py-10 sm:gap-8 sm:py-12 lg:grid-cols-2">
+        <section className="card min-w-0 space-y-4 p-5 sm:p-6 lg:col-span-2">
           <h2 className="flex items-center gap-2 text-2xl font-bold">
-            <Code2 className="size-6 text-sky-strong" aria-hidden /> REST API v1
+            <Code2 className="size-6 shrink-0 text-sky-strong" aria-hidden /> REST API v1
           </h2>
-          <p className="text-muted">
+          <p className="break-words text-muted">
             JSON de solo lectura, OpenAPI 3.1 en{' '}
-            <a className="font-semibold underline" href={`${SITE_URL}/api/v1/openapi.json`}>
+            <a
+              className="break-all font-semibold underline"
+              href={`${SITE_URL}/api/v1/openapi.json`}
+            >
               /api/v1/openapi.json
             </a>{' '}
             y documentación interactiva en{' '}
-            <a className="font-semibold underline" href={`${SITE_URL}/api/v1/docs`}>
+            <a className="break-all font-semibold underline" href={`${SITE_URL}/api/v1/docs`}>
               /api/v1/docs
             </a>
             . Soporta CORS, ETag (304) y cabeceras de límite. Las respuestas nunca incluyen
             soluciones: las prácticas se califican en la plataforma.
           </p>
-          <div className="overflow-x-auto">
+          <div className="min-w-0 overflow-x-auto">
             <table className="w-full text-sm">
               <tbody className="divide-y divide-line">
                 {ENDPOINTS.map(([method, path, desc]) => (
-                  <tr key={path}>
-                    <td className="py-2 pr-3 font-mono text-xs font-bold text-sprout-strong">
+                  <tr key={path} className="flex flex-col gap-0.5 py-2.5 sm:table-row sm:py-0">
+                    <td className="font-mono text-xs font-bold text-sprout-strong sm:py-2 sm:pr-3">
                       {method}
                     </td>
-                    <td className="py-2 pr-3 font-mono text-xs">{path}</td>
-                    <td className="py-2 text-muted">{desc}</td>
+                    <td className="break-all font-mono text-xs sm:break-normal sm:py-2 sm:pr-3">
+                      {path}
+                    </td>
+                    <td className="text-xs text-muted sm:py-2 sm:text-sm">{desc}</td>
                   </tr>
                 ))}
               </tbody>
@@ -94,11 +99,11 @@ export default async function DevelopersPage() {
   -H "Authorization: Bearer one_live_..."`}</Code>
         </section>
 
-        <section className="card space-y-4 p-6">
+        <section className="card min-w-0 space-y-4 p-5 sm:p-6">
           <h2 className="flex items-center gap-2 text-2xl font-bold">
-            <Bot className="size-6 text-sun-strong" aria-hidden /> Servidor MCP
+            <Bot className="size-6 shrink-0 text-sun-strong" aria-hidden /> Servidor MCP
           </h2>
-          <p className="text-muted">
+          <p className="break-words text-muted">
             Conecta asistentes de IA (Claude, Cursor, agentes propios) por Streamable HTTP. Tools:{' '}
             <code>search_courses</code>, <code>list_courses</code>, <code>get_course</code>,{' '}
             <code>get_concept</code>, <code>browse_taxonomy</code>, <code>get_term</code>,{' '}
@@ -116,11 +121,11 @@ export default async function DevelopersPage() {
 }`}</Code>
         </section>
 
-        <section className="card space-y-4 p-6">
+        <section className="card min-w-0 space-y-4 p-5 sm:p-6">
           <h2 className="flex items-center gap-2 text-2xl font-bold">
-            <Frame className="size-6 text-sprout" aria-hidden /> Embeds y oEmbed
+            <Frame className="size-6 shrink-0 text-sprout" aria-hidden /> Embeds y oEmbed
           </h2>
-          <p className="text-muted">
+          <p className="break-words text-muted">
             Inserta cualquier curso o concepto en tu intranet, LMS o blog. La práctica se resuelve
             en OneCourse OneDay, así se mantiene el rigor anti-trampa.
           </p>
@@ -129,18 +134,19 @@ export default async function DevelopersPage() {
           <Code>{`GET ${SITE_URL}/api/oembed?url=${SITE_URL}/es/cursos/javascript-esencial`}</Code>
         </section>
 
-        <section className="card space-y-3 p-6 lg:col-span-2">
+        <section className="card min-w-0 space-y-3 p-5 sm:p-6 lg:col-span-2">
           <h2 className="flex items-center gap-2 text-2xl font-bold">
-            <KeyRound className="size-6" aria-hidden /> Acceso y límites
+            <KeyRound className="size-6 shrink-0" aria-hidden /> Acceso y límites
           </h2>
-          <ul className="list-disc space-y-1 pl-5 text-muted">
+          <ul className="list-disc space-y-1.5 break-words pl-5 text-muted">
             <li>Sin API key: 60 peticiones/minuto por IP (ideal para probar).</li>
             <li>
               Con API key de organización: límite configurable, métricas de uso y dominios
               autorizados para embeds.
             </li>
             <li>
-              Envía la key como <code>Authorization: Bearer one_live_…</code> o{' '}
+              Envía la key como{' '}
+              <code className="break-all">Authorization: Bearer one_live_…</code> o{' '}
               <code>X-API-Key</code>.
             </li>
           </ul>

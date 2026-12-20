@@ -44,19 +44,28 @@ export function TermChips({
   terms,
   locale,
   showKind = false,
+  scrollOnMobile = false,
 }: {
   terms: Array<TermRef & { courseCount?: number }>;
   locale: Locale;
   showKind?: boolean;
+  /** En móvil convierte listas extensas de filtros en un carrusel horizontal táctil limpio. */
+  scrollOnMobile?: boolean;
 }) {
   const t = getMessages(locale);
   return (
-    <ul className="flex flex-wrap gap-2">
+    <ul
+      className={
+        scrollOnMobile
+          ? 'flex flex-nowrap gap-2 overflow-x-auto pb-2 md:flex-wrap md:overflow-visible md:pb-0'
+          : 'flex flex-wrap gap-2'
+      }
+    >
       {terms.map((term) => (
-        <li key={term.id}>
+        <li key={term.id} className={scrollOnMobile ? 'shrink-0' : undefined}>
           <Link
             href={routes.term(locale, term.kind, term.slug)}
-            className={`chip before:size-2 before:rounded-full before:content-[''] ${KIND_STYLE[term.kind]}`}
+            className={`chip whitespace-nowrap before:size-2 before:shrink-0 before:rounded-full before:content-[''] ${KIND_STYLE[term.kind]}`}
           >
             {showKind ? <span className="text-muted">{t.terms[term.kind]}:</span> : null}
             {term.name}

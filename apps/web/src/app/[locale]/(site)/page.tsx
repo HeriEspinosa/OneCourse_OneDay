@@ -127,7 +127,7 @@ export default async function HomePage() {
         <h2 className="text-2xl font-bold sm:text-3xl">{t.home.exploreBy}</h2>
         <div className="mt-6 grid gap-8 md:grid-cols-3">
           {EXPLORE_KINDS.map((kind) => (
-            <div key={kind}>
+            <div key={kind} className="min-w-0">
               <h3 className="mb-3 flex items-baseline justify-between font-display text-lg font-bold">
                 {t.terms.plural[kind]}
                 <Link
@@ -137,7 +137,11 @@ export default async function HomePage() {
                   {t.common.seeAll} →
                 </Link>
               </h3>
-              <TermChips terms={terms.filter((term) => term.kind === kind)} locale={locale} />
+              <TermChips
+                terms={terms.filter((term) => term.kind === kind)}
+                locale={locale}
+                scrollOnMobile
+              />
             </div>
           ))}
         </div>

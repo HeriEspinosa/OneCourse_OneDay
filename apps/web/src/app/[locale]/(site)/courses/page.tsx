@@ -35,13 +35,13 @@ export default async function CoursesPage() {
       <JsonLd data={itemListLd(locale, courses, t.nav.courses)} />
       <PageHero eyebrow={t.one.tagline} title={t.nav.courses} lead={t.home.lead}>
         <div className="mt-8 grid gap-4 md:grid-cols-2">
-          <div>
+          <div className="min-w-0">
             <p className="mb-2 text-sm font-semibold text-muted">{t.terms.plural.PROFESSION}</p>
-            <TermChips terms={professions} locale={locale} />
+            <TermChips terms={professions} locale={locale} scrollOnMobile />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="mb-2 text-sm font-semibold text-muted">{t.terms.plural.TECHNOLOGY}</p>
-            <TermChips terms={technologies} locale={locale} />
+            <TermChips terms={technologies} locale={locale} scrollOnMobile />
           </div>
         </div>
       </PageHero>

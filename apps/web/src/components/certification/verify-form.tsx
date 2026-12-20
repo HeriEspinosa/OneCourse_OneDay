@@ -22,7 +22,7 @@ export function VerifyForm({ action, labels, defaultValue = '', notFound = false
       <label htmlFor="code" className="font-semibold">
         {labels.verifyLabel}
       </label>
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div className="mt-2 flex flex-col gap-2.5 sm:flex-row sm:items-center">
         <input
           // Remonta el campo si el valor inicial cambia tras hidratar (lo lee el cliente de la URL).
           key={defaultValue}
@@ -34,9 +34,9 @@ export function VerifyForm({ action, labels, defaultValue = '', notFound = false
           spellCheck={false}
           placeholder="ONE-R-XXXX-XXXX-XXXX"
           aria-describedby={notFound ? 'code-not-found' : undefined}
-          className="min-w-0 flex-1 rounded-xl border border-line bg-paper px-4 py-2.5 font-mono uppercase"
+          className="min-w-0 flex-1 rounded-xl border border-line bg-paper px-3.5 py-2.5 font-mono text-sm uppercase sm:px-4 sm:text-base"
         />
-        <button type="submit" className="btn btn-primary">
+        <button type="submit" className="btn btn-primary w-full shrink-0 sm:w-auto">
           {labels.verifyButton}
         </button>
       </div>

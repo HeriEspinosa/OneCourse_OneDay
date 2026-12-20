@@ -185,8 +185,8 @@ export function DonateForm({
             onChange={(e) => setMessage(e.target.value)}
             placeholder={
               isEn
-                ? 'e.g. Thanks for the SQL & Next.js courses!'
-                : 'ej. ¡Gracias por los cursos prácticos de SQL y Next.js!'
+                ? 'e.g. Thanks for the hands-on courses!'
+                : 'ej. ¡Gracias por los cursos prácticos!'
             }
             className="mt-1 block w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm text-ink focus:border-ink focus:outline-none"
           />

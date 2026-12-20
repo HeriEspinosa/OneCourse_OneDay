@@ -47,8 +47,8 @@ export async function Header() {
       >
         {t.nav.skip}
       </a>
-      <div className="container-one flex h-16 items-center gap-3">
-        <Link href={routes.home(locale)} aria-label={BRAND.name} className="mr-2 shrink-0">
+      <div className="container-one flex h-16 items-center gap-1.5 sm:gap-3">
+        <Link href={routes.home(locale)} aria-label={BRAND.name} className="shrink-0 sm:mr-2">
           <Logo name={BRAND.name} compactName={BRAND.compactName} responsive />
         </Link>
 
@@ -93,7 +93,7 @@ export async function Header() {
           </Link>
         </nav>
 
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
           <SearchPalette
             locale={locale}
             labels={{
@@ -110,14 +110,14 @@ export async function Header() {
             href={routes.donate(locale)}
             aria-label={donateLabel}
             title={donateLabel}
-            className="grid size-10 place-items-center rounded-full text-sun-strong transition hover:bg-sun-soft"
+            className="grid size-9 place-items-center rounded-full text-sun-strong transition hover:bg-sun-soft sm:size-10"
           >
-            <Heart className="size-[1.15rem]" aria-hidden />
+            <Heart className="size-[1.1rem] sm:size-[1.15rem]" aria-hidden />
           </Link>
           <UserMenu labels={userLabels} routes={userRoutes} />
           <details className="group relative lg:hidden">
             <summary
-              className="grid size-10 cursor-pointer list-none place-items-center rounded-full hover:bg-card [&::-webkit-details-marker]:hidden"
+              className="grid size-9 cursor-pointer list-none place-items-center rounded-full hover:bg-card sm:size-10 [&::-webkit-details-marker]:hidden"
               aria-label={t.nav.menu}
             >
               <Menu className="size-5" aria-hidden />
