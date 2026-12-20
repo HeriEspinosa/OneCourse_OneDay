@@ -21,7 +21,7 @@ const safeLinkUrl = z
   .trim()
   .max(400)
   .refine(
-    (v) => v === '' || v.startsWith('/') || v.startsWith('https://'),
+    (v) => v === '' || (v.startsWith('/') && !v.startsWith('//')) || v.startsWith('https://'),
     'Solo se permiten rutas relativas (/…) o enlaces https://',
   );
 

@@ -60,5 +60,11 @@ export function createApiKeys(db: Db) {
     revoke(id: string) {
       return db.apiKey.update({ where: { id }, data: { revokedAt: new Date() } });
     },
+
+    /** Lista plana de dominios autorizados para embeber cursos (`Organization.domains`). */
+    async allowedEmbedDomains(): Promise<string[]> {
+      const orgs = await db.organization.findMany({ select: { domains: true } });
+      return orgs.flatMap((o) => o.domains);
+    },
   };
 }

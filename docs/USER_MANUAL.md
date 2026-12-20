@@ -41,8 +41,15 @@ Hoy el catálogo tiene cursos de desarrollo web, backend, datos, DevOps, intelig
 
 > Para que el aprendizaje sea real, hay un número máximo de intentos al día y un breve tiempo de espera entre intentos.
 
-### 2.4 Mi aprendizaje
-En **Mi aprendizaje** ves tus cursos en curso, tu racha de días ONE, tus certificados y el progreso hacia los siguientes.
+### 2.4 Mi aprendizaje, notas, recordatorios y portafolio público
+En **Mi aprendizaje** ves tus cursos en curso, tu racha de días ONE, tus certificados, tus **marcadores y notas personales** tomadas en cada concepto, y tus **preferencias**:
+- **Recordatorios de 7 días (`ONE-E`):** activa o desactiva el aviso automático por correo cuando se abre tu ventana de repaso espaciado para completar una Especialización.
+- **Portafolio público:** si eliges un identificador (`handle`) y lo activas, obtienes una página pública en `/es/perfiles/<handle>` (`/en/profiles/<handle>`) con tus días ONE y certificados verificables (nunca muestra tu correo).
+- **Reportar errores o valorar un concepto:** al pie de cualquier concepto puedes marcarlo, guardar notas privadas o enviar un reporte directo al equipo editorial.
+
+### 2.8 Equipos y planes
+- **Equipos (`/es/equipos`):** crea una organización, añade miembros por correo, asigna rutas ONE con fecha objetivo y consulta en tiempo real el porcentaje completado y certificados de cada miembro.
+- **Planes (`/es/planes`):** compara los niveles Free, Pro y Teams y gestiona suscripciones o facturas desde el portal de Stripe cuando está habilitado.
 
 ### 2.5 Obtener un certificado
 Hay dos tipos:
@@ -97,6 +104,7 @@ Antes de confirmar una carpeta o paquete, pulsa **Previsualizar** para comprobar
 - **Grafo (`/es/studio/taxonomy`):** busca nodos por nombre o clave, haz clic en cualquier chip para editarlo (incluidos orden, icono y SEO) o elimínalo con confirmación.
 - **Rutas (`/es/studio/paths`):** haz clic en cualquier ruta o especialización para editarla y arma la secuencia de días con el selector visual buscable (añadir, subir, bajar y quitar sin escribir claves a mano).
 - **Analítica (`/es/studio/analytics`):** consulta inscripciones, finalización, tasa de aprobación por curso y el listado de conceptos con mayor dificultad (5 o más intentos) con acceso directo al editor.
+- **Feedback (`/es/studio/feedback`):** revisa los reportes de errores y valoraciones enviados por estudiantes desde cada concepto, salta directo al editor y márcalos como resueltos o descartados con nota editorial.
 
 ### 3.5 Contenido como código
 El equipo técnico también puede editar `content/` en el repositorio y publicar con `pnpm content:import` (ver [TECHNICAL.md](TECHNICAL.md), sección 4).

@@ -97,6 +97,7 @@ erDiagram
 | Empresas | `Organization`, `ApiKey` | Acceso a la API REST y al MCP |
 | Archivos | `Asset` | Imágenes, PDF, Lottie, Rive y video (R2 y Cloudflare Stream) |
 | Sitio y auditoría | `SiteSetting`, `LegalOverride`, `AuditLog` | Banner global, personalizaciones legales en Markdown y bitácora administrativa (migración `20261219170000_studio_admin`) |
+| Retención, B2B y pagos | `ReminderLog`, `ConceptFeedback`, `ConceptNote`, `OrganizationMember`, `OrganizationPathAssignment`, `Subscription` | Recordatorios 7 días ONE-E, feedback de conceptos, notas/marcadores, equipos B2B y suscripciones Stripe (migración `20261220063000_product_growth_suite`) |
 
 Las migraciones están en `packages/db/prisma/migrations` y se aplican con `pnpm db:deploy`. Nunca se edita una migración ya aplicada.
 
@@ -163,7 +164,9 @@ Las relaciones entre cursos se comparan aparte: si solo cambian ellas, se reescr
 | Tipos | `pnpm typecheck` |
 | Lint | `pnpm lint` |
 | Pruebas unitarias e integración (requieren la base local) | `pnpm test` |
-| e2e (Playwright contra `pnpm dev`, con Mailpit para el enlace mágico) | `pnpm test:e2e` |
+| Auditoría de dependencias | `pnpm audit --audit-level=high` (obligatoria en CI; overrides en `pnpm-workspace.yaml`) |
+| Pruebas unitarias web | `pnpm --filter @one/web test` (Vitest en `apps/web/src`, incluida en CI) |
+| e2e (Playwright desktop y móvil contra `pnpm dev`, con Mailpit) | `pnpm test:e2e` |
 | Formato | `pnpm format:check` (todavía no está en la CI: el repositorio tiene deuda de formato) |
 
 Los helpers de prueba que simulan evidencia o clonan cursos viven en `packages/db/src/testing.ts` y se importan como `@one/db/testing`; nunca desde el código de la aplicación.

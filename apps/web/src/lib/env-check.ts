@@ -74,6 +74,7 @@ export interface ServicesStatus {
   redis: boolean;
   mclog: boolean;
   indexNow: boolean;
+  stripe: boolean;
   codeRunner: 'vercel-sandbox' | 'local-unsafe' | 'default';
 }
 
@@ -91,6 +92,7 @@ export function getServicesStatus(env: NodeJS.ProcessEnv = process.env): Service
     redis: isConfigured(env, 'UPSTASH_REDIS_REST_URL') && isConfigured(env, 'UPSTASH_REDIS_REST_TOKEN'),
     mclog: isConfigured(env, 'MCLOG_URL') && isConfigured(env, 'MCLOG_API_KEY'),
     indexNow: isConfigured(env, 'INDEXNOW_KEY'),
+    stripe: isConfigured(env, 'STRIPE_SECRET_KEY') && isConfigured(env, 'STRIPE_WEBHOOK_SECRET'),
     codeRunner:
       runner === 'vercel-sandbox'
         ? 'vercel-sandbox'
@@ -138,6 +140,9 @@ export function checkProductionEnv(env: NodeJS.ProcessEnv = process.env): EnvRep
   }
   if (has('GITHUB_CLIENT_ID') !== has('GITHUB_CLIENT_SECRET')) {
     errors.push('GITHUB_CLIENT_ID y GITHUB_CLIENT_SECRET deben configurarse juntos');
+  }
+  if (has('STRIPE_SECRET_KEY') !== has('STRIPE_WEBHOOK_SECRET')) {
+    errors.push('STRIPE_SECRET_KEY y STRIPE_WEBHOOK_SECRET deben configurarse juntos para pagos seguros');
   }
 
   const hasResendOrGmail = has('RESEND_API_KEY') || (has('GMAIL_USER') && has('GMAIL_APP_PASSWORD'));

@@ -47,11 +47,13 @@ async function Gate({ children, locale }: { children: React.ReactNode; locale: L
 async function StudioNav({ locale }: { locale: Locale }) {
   const t = getMessages(locale);
   const labels = t.studio.nav;
-  const [user, pendingCount] = await Promise.all([
+  const [user, pendingCount, openFeedbackCount] = await Promise.all([
     getStudioUser(),
     getDb().course.count({ where: { status: 'REVIEW' } }).catch(() => 0),
+    getDb().conceptFeedback.count({ where: { status: 'OPEN' } }).catch(() => 0),
   ]);
   const isAdmin = user?.role === 'ADMIN';
+  const feedbackLabel = locale === 'en' ? 'Feedback' : 'Feedback';
 
   const groups: StudioNavGroup[] = [
     {
@@ -63,6 +65,7 @@ async function StudioNav({ locale }: { locale: Locale }) {
         { href: routes.studio(locale, 'taxonomy'), label: labels.graph, icon: 'graph' },
         { href: routes.studio(locale, 'paths'), label: labels.paths, icon: 'paths' },
         { href: routes.studio(locale, 'analytics'), label: labels.analytics, icon: 'analytics' },
+        { href: routes.studio(locale, 'feedback'), label: feedbackLabel, icon: 'feedback', badge: openFeedbackCount },
       ],
     },
     {
@@ -119,6 +122,7 @@ export default async function StudioLayout({ children }: LayoutProps<'/[locale]'
     { href: routes.studio(locale, 'taxonomy'), label: labels.graph },
     { href: routes.studio(locale, 'paths'), label: labels.paths },
     { href: routes.studio(locale, 'analytics'), label: labels.analytics },
+    { href: routes.studio(locale, 'feedback'), label: 'Feedback' },
     { href: routes.studio(locale, 'users'), label: labels.users },
     { href: routes.studio(locale, 'certificates'), label: labels.certificates },
     { href: routes.studio(locale, 'api-keys'), label: labels.apiKeys },

@@ -13,5 +13,19 @@ export * from './services/audit';
 export * from './services/site';
 export * from './services/studio-stats';
 export * from './services/course-transfer';
+export * from './services/reminders';
+export * from './services/feedback';
+export * from './services/notes';
+export * from './services/teams';
+export * from './services/billing';
 export { Prisma } from './generated/prisma/client';
-export type { Role, LegalKind, Locale as DbLocale } from './generated/prisma/client';
+export type {
+  Role,
+  LegalKind,
+  Locale as DbLocale,
+  FeedbackKind,
+  FeedbackStatus,
+  OrgRole,
+  PlanTier,
+  SubscriptionStatus,
+} from './generated/prisma/client';

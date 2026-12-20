@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CalendarCheck, CheckCircle2, Clock, Code2, Layers, ListChecks, Split } from 'lucide-react';
@@ -99,12 +100,15 @@ export default async function CoursePage({ params }: PageProps<'/[locale]/course
               </div>
             </div>
             {course.cover?.url ? (
-              <figure className="overflow-hidden rounded-2xl border border-line bg-card shadow-one">
-                <img
+              <figure className="relative aspect-video overflow-hidden rounded-2xl border border-line bg-card shadow-one">
+                <Image
                   src={course.cover.url}
                   alt={course.cover.alt || course.title}
-                  decoding="async"
-                  className="aspect-video w-full object-cover"
+                  fill
+                  priority
+                  sizes="(min-width: 1024px) 40vw, 100vw"
+                  unoptimized={course.cover.url.startsWith('/uploads/') || (!course.cover.url.startsWith('/') && !course.cover.url.includes('.r2.dev') && !course.cover.url.includes('videodelivery.net'))}
+                  className="object-cover"
                 />
               </figure>
             ) : null}

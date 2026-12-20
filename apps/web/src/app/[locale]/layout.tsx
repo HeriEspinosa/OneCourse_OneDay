@@ -6,6 +6,7 @@ import { SpeedInsights } from '@vercel/speed-insights/next';
 import { locale as rootLocale } from 'next/root-params';
 import { BRAND, isLocale, LOCALE_META, LOCALES } from '@one/core';
 import { ErrorReporter } from '@/components/site/error-reporter';
+import { SwRegister } from '@/components/site/sw-register';
 import { getMessages } from '@/i18n';
 import { SITE_URL } from '@/lib/site';
 import '../globals.css';
@@ -98,6 +99,7 @@ export default async function RootLayout({ children }: LayoutProps<'/[locale]'>)
         {children}
         {/* Anónimos y sin cookies; solo envían datos en Vercel. Core Web Vitals de usuarios reales. */}
         <ErrorReporter />
+        <SwRegister />
         <Analytics />
         <SpeedInsights />
       </body>

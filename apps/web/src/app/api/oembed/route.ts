@@ -7,7 +7,8 @@ import { SITE_URL } from '@/lib/site';
 /** oEmbed (https://oembed.com): pegar la URL de un curso en un CMS lo convierte en reproductor. */
 export async function GET(request: NextRequest) {
   const raw = request.nextUrl.searchParams.get('url');
-  const maxwidth = Number(request.nextUrl.searchParams.get('maxwidth') ?? 720);
+  const rawWidth = Number(request.nextUrl.searchParams.get('maxwidth') ?? 720);
+  const maxwidth = Number.isFinite(rawWidth) ? rawWidth : 720;
   if (!raw) return Response.json({ error: 'url required' }, { status: 400 });
 
   let url: URL;
@@ -22,6 +23,9 @@ export async function GET(request: NextRequest) {
   if (!isLocale(locale) || segment !== SEGMENTS.courses[locale] || !courseSlug) return Response.json({ error: 'not found' }, { status: 404 });
   const course = await getCourse(locale, courseSlug);
   if (!course) return Response.json({ error: 'not found' }, { status: 404 });
+  if (conceptSlug && !course.concepts.some((c) => c.slug === conceptSlug)) {
+    return Response.json({ error: 'not found' }, { status: 404 });
+  }
 
   const width = Math.min(Math.max(320, maxwidth), 1200);
   const height = 640;

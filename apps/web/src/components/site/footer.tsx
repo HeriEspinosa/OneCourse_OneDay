@@ -23,6 +23,8 @@ export async function Footer() {
       title: BRAND.method,
       links: [
         { href: routes.method(locale), label: t.nav.method },
+        { href: routes.pricing(locale), label: locale === 'en' ? 'Plans & Pricing' : 'Planes y precios' },
+        { href: routes.teams(locale), label: locale === 'en' ? 'Teams' : 'Equipos' },
         { href: routes.developers(locale), label: t.nav.developers },
         { href: routes.search(locale), label: t.nav.search },
       ],

@@ -2,11 +2,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
-import { CheckCircle2, Flame } from 'lucide-react';
+import { Bookmark, CheckCircle2, CreditCard, Flame, StickyNote, Users } from 'lucide-react';
 import { LOCALES, type Locale } from '@one/core';
+import { getDb, getEffectivePlan, getLearnerPreferences, listUserNotes, listUserOrganizations } from '@one/db';
 import { PageHero } from '@/components/catalog/bits';
 import { CertificatesPanel } from '@/components/certification/certificates-panel';
 import { AccountData } from '@/components/site/account-data';
+import { PreferencesPanel } from '@/components/site/preferences-panel';
 import { getMessages } from '@/i18n';
 import { getLocale } from '@/i18n/server';
 import { routes } from '@/lib/routes';
@@ -25,9 +27,18 @@ async function Dashboard({ locale }: { locale: Locale }) {
   const user = await getSessionUser();
   if (!user) redirect(routes.signIn(locale, routes.learning(locale)));
   const learning = await getLearning();
-  const [streak, courses] = await Promise.all([learning.streak(user.id), learning.myLearning(user.id, locale)]);
+  const db = getDb();
+  const [streak, courses, notes, prefs, orgs, plan] = await Promise.all([
+    learning.streak(user.id),
+    learning.myLearning(user.id, locale),
+    listUserNotes(db, user.id, locale),
+    getLearnerPreferences(db, user.id),
+    listUserOrganizations(db, user.id),
+    getEffectivePlan(db, user.id),
+  ]);
   const inProgress = courses.filter((c) => !c.completedAt);
   const completed = courses.filter((c) => c.completedAt);
+  const isEn = locale === 'en';
 
   return (
     <div className="space-y-12">
@@ -86,6 +97,69 @@ async function Dashboard({ locale }: { locale: Locale }) {
           </section>
         ) : null,
       )}
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Link href={routes.teams(locale)} className="card card-hover flex items-center gap-4 p-5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-sky-soft text-sky-strong">
+            <Users className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-bold">{isEn ? 'Teams & organizations' : 'Equipos y organizaciones'}</p>
+            <p className="text-sm text-muted">
+              {orgs.length
+                ? isEn
+                  ? `${orgs.length} active team(s) and assigned paths`
+                  : `${orgs.length} equipo(s) y rutas asignadas`
+                : isEn
+                  ? 'Manage B2B team paths and progress'
+                  : 'Gestiona rutas y progreso de tu equipo'}
+            </p>
+          </div>
+        </Link>
+
+        <Link href={routes.pricing(locale)} className="card card-hover flex items-center gap-4 p-5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-sprout-soft text-sprout-strong">
+            <CreditCard className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-bold">
+              {isEn ? 'Current plan:' : 'Plan actual:'} {plan.tier}
+            </p>
+            <p className="text-sm text-muted">
+              {isEn ? 'View Free, Pro and Teams options or manage billing' : 'Ver planes Free, Pro y Teams o gestionar facturación'}
+            </p>
+          </div>
+        </Link>
+      </div>
+
+      {notes.length ? (
+        <section>
+          <h2 className="mb-4 text-2xl font-bold">{isEn ? 'Bookmarks & personal notes' : 'Marcadores y notas personales'}</h2>
+          <ul className="grid gap-3 md:grid-cols-2">
+            {notes.map((n) => (
+              <li key={n.conceptId}>
+                <Link href={routes.concept(locale, n.courseSlug, n.conceptSlug)} className="card card-hover block p-5">
+                  <div className="flex items-center gap-2 text-xs text-muted">
+                    {n.bookmarked ? <Bookmark className="size-3.5 text-sun-strong" aria-hidden /> : <StickyNote className="size-3.5 text-sky-strong" aria-hidden />}
+                    <span>{n.courseTitle}</span>
+                  </div>
+                  <p className="mt-1 font-bold">{n.conceptTitle}</p>
+                  {n.content ? <p className="mt-2 line-clamp-3 whitespace-pre-wrap text-sm text-muted">{n.content}</p> : null}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <PreferencesPanel
+        locale={locale}
+        initial={{
+          emailReminders: prefs?.emailReminders ?? true,
+          publicProfile: prefs?.publicProfile ?? false,
+          handle: prefs?.handle ?? null,
+        }}
+      />
 
       <AccountData homeHref={routes.home(locale)} labels={t.learning.data} />
     </div>

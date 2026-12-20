@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { normalizeCertificateCode } from '@one/core';
 import { createCertificates } from '@one/db/certificates';
 import { getDb } from '@one/db/client';
+import { buildEmbedFrameAncestors } from './lib/embed-domains';
 
 const LOCALES = ['es', 'en'] as const;
 type ProxyLocale = (typeof LOCALES)[number];
@@ -9,7 +10,36 @@ const DEFAULT = 'es';
 
 /** Ruta pública de un certificado: /es/certificados/<código> o /en/certificates/<código>. */
 const CERTIFICATE_PATH = /^\/(es|en)\/(?:certificados|certificates)\/([^/]+)\/?$/;
+const EMBED_PATH = /^\/(es|en)\/embed(?:\/|$)/;
 const CERTIFICATE_SEGMENT: Record<ProxyLocale, string> = { es: 'certificados', en: 'certificates' };
+
+const EMBED_BASE_CSP =
+  "base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://customer-*.cloudflarestream.com https://iframe.videodelivery.net";
+
+/** Caché en memoria (60 s) de los dominios autorizados en `Organization.domains` para embeds. */
+let embedDomainsCache: { domains: string[]; expiresAt: number } | null = null;
+
+async function getAllowedEmbedDomains(): Promise<string[]> {
+  const now = Date.now();
+  if (embedDomainsCache && embedDomainsCache.expiresAt > now) return embedDomainsCache.domains;
+  try {
+    const orgs = await getDb().organization.findMany({ select: { domains: true } });
+    const domains = orgs.flatMap((o) => o.domains);
+    embedDomainsCache = { domains, expiresAt: now + 60_000 };
+    return domains;
+  } catch {
+    return embedDomainsCache?.domains ?? [];
+  }
+}
+
+async function embedGate(): Promise<NextResponse> {
+  const allowAny = process.env.EMBED_ALLOW_ANY === 'true';
+  const domains = allowAny ? [] : await getAllowedEmbedDomains();
+  const ancestors = buildEmbedFrameAncestors(domains, { allowAny });
+  const response = NextResponse.next();
+  response.headers.set('Content-Security-Policy', `${EMBED_BASE_CSP}; ${ancestors}`);
+  return response;
+}
 
 function detect(request: NextRequest): string {
   const cookie = request.cookies.get('one-locale')?.value;
@@ -76,6 +106,8 @@ async function certificateGate(request: NextRequest, locale: ProxyLocale, segmen
  * El resto de páginas con idioma no pasan por aquí (ver matcher), así que no añade latencia.
  */
 export async function proxy(request: NextRequest) {
+  if (EMBED_PATH.test(request.nextUrl.pathname)) return embedGate();
+
   const certificate = CERTIFICATE_PATH.exec(request.nextUrl.pathname);
   if (certificate) return certificateGate(request, certificate[1] as ProxyLocale, certificate[2]!);
 
@@ -88,5 +120,6 @@ export const config = {
   matcher: [
     '/((?!es(?:/|$)|en(?:/|$)|api/|mcp|_next/|.*\\.[a-zA-Z0-9]+$).*)',
     '/:locale(es|en)/:segment(certificados|certificates)/:code',
+    '/:locale(es|en)/embed/:path*',
   ],
 };

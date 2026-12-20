@@ -38,8 +38,24 @@ export async function ensureSuperAdmin(db: Db) {
 
 /** Todo lo personal, en un formato legible y portable. Nunca incluye secretos ni datos anti-trampa. */
 export async function exportUserData(db: Db, userId: string) {
-  const [user, sessions, accounts, enrollments, progress, attempts, activity, certificates] = await Promise.all([
-    db.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, name: true, email: true, emailVerified: true, image: true, role: true, locale: true, createdAt: true, updatedAt: true } }),
+  const [user, sessions, accounts, enrollments, progress, attempts, activity, certificates, notes, memberships] = await Promise.all([
+    db.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        emailVerified: true,
+        image: true,
+        role: true,
+        locale: true,
+        emailReminders: true,
+        publicProfile: true,
+        handle: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
     // Sin el token de sesión: es una credencial.
     db.session.findMany({ where: { userId }, select: { createdAt: true, expiresAt: true, ipAddress: true, userAgent: true } }),
     // Sin tokens de OAuth ni contraseña.
@@ -58,8 +74,17 @@ export async function exportUserData(db: Db, userId: string) {
       orderBy: { issuedAt: 'asc' },
       select: { code: true, kind: true, refKey: true, recipientName: true, score: true, minutes: true, rulesVersion: true, snapshot: true, issuedAt: true, revokedAt: true, revokedReason: true },
     }),
+    db.conceptNote.findMany({
+      where: { userId },
+      orderBy: { updatedAt: 'desc' },
+      select: { courseId: true, conceptId: true, bookmarked: true, content: true, updatedAt: true },
+    }),
+    db.organizationMember.findMany({
+      where: { userId },
+      select: { role: true, joinedAt: true, organization: { select: { name: true, slug: true } } },
+    }),
   ]);
-  return { exportedAt: new Date().toISOString(), user, sessions, accounts, enrollments, progress, attempts, activity, certificates };
+  return { exportedAt: new Date().toISOString(), user, sessions, accounts, enrollments, progress, attempts, activity, certificates, notes, memberships };
 }
 
 /** Borra la cuenta y, en cascada, sesiones, progreso, intentos, actividad y certificados (dejan de verificarse). Lo publicado en Studio se conserva sin autor. */

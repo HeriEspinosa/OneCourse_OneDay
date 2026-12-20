@@ -98,7 +98,7 @@ Next.js 16 con App Router y **Cache Components** activado:
 - Las páginas del catálogo leen el modelo publicado con `'use cache'`, `cacheLife('max')` y etiquetas (`cacheTag`). Al publicar se invalidan solo las etiquetas afectadas.
 - Lo personal (sesión, progreso, certificados propios) se lee en tiempo de petición dentro de `<Suspense>`, sin volver dinámica toda la página.
 - Las mutaciones son **Server Actions** validadas con Zod, que comprueban sesión y permisos dentro de cada acción.
-- El **Proxy** (`src/proxy.ts`) tiene dos tareas: redirigir las rutas sin idioma a `/es` o `/en`, y fijar el estado HTTP real (200, 308 o 404) de las páginas de certificado antes de que empiece el streaming.
+- El **Proxy** (`src/proxy.ts`) tiene tres tareas: redirigir las rutas sin idioma a `/es` o `/en`, fijar el estado HTTP real (200, 308 o 404) de las páginas de certificado antes de que empiece el streaming, y aplicar dinámicamente la lista blanca de dominios (`Organization.domains`) en la cabecera `Content-Security-Policy` (`frame-ancestors`) de `/embed`.
 
 ### 3.5 Módulo Studio y Administración
 
@@ -131,6 +131,14 @@ flowchart LR
 ```
 
 La gestión administrativa persiste ajustes dinámicos y trazabilidad mediante tres modelos adicionales en `@one/db`: `SiteSetting` (banner global validado con Zod), `LegalOverride` (versiones Markdown personalizadas de Privacidad y Términos) y `AuditLog` (bitácora de operaciones administrativas).
+
+### 3.6 Retención, Equipos B2B, Portafolio, PWA y Monetización
+
+- **PWA sin conexión:** `public/sw.js` precarga `/es/offline` y `/en/offline`, cachea assets estáticos y guarda páginas públicas de cursos/nociones para lectura offline sin almacenar nunca rutas privadas (`/api`, `/studio`, `/mi-aprendizaje`).
+- **Recordatorios 7 días (`ONE-E`):** el cron `/api/cron/reminders` detecta certificados de ruta con ≥ 7 días elegibles para consolidación de Especialización, envía correos idempotentes registrados en `ReminderLog` y respeta la preferencia `User.emailReminders`.
+- **Feedback, notas y portafolio:** cada concepto ofrece marcadores/notas privadas (`ConceptNote`) y reporte de errores (`ConceptFeedback`) conectado a Studio (`/studio/feedback`). Quien active `User.publicProfile` obtiene un portafolio verificable en `/es/perfiles/<handle>` (`/en/profiles/<handle>`).
+- **Equipos B2B y Stripe:** `/es/equipos` (`/en/teams`) permite gestionar miembros (`OrganizationMember`), asignar rutas (`OrganizationPathAssignment`) y ver la matriz real de progreso y certificados. `/es/planes` (`/en/pricing`) y `/api/webhooks/stripe` (firma HMAC verificada) sincronizan planes `FREE`, `PRO` y `TEAMS` en `Subscription`.
+- **Salud del servicio:** `/api/health` comprueba conectividad de PostgreSQL y Upstash Redis sin exponer secretos.
 
 ## 4. Flujos principales
 

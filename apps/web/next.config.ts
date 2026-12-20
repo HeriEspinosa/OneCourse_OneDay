@@ -15,8 +15,10 @@ const securityHeaders = [
 ];
 
 // CSP base sin nonces (los nonces harían dinámica cada página y romperían el shell estático):
-// impide inyectar <base>, plugins y formularios hacia otros dominios. frame-ancestors va por ruta (embeds).
-const BASE_CSP = "base-uri 'self'; object-src 'none'; form-action 'self'";
+// impide inyectar <base>, plugins y formularios hacia otros dominios, restringe orígenes de recursos
+// y controla `frame-ancestors` (en `/embed` se aplica la lista blanca `Organization.domains` desde `src/proxy.ts`).
+const BASE_CSP =
+  "base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://customer-*.cloudflarestream.com https://iframe.videodelivery.net";
 
 const nextConfig: NextConfig = {
   // Cache Components + Partial Prefetching: shell estático + streaming de lo personal.
@@ -47,8 +49,16 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
-      // El reproductor embebible se puede mostrar en sitios de terceros (control por dominio en la app).
-      { source: '/:locale(es|en)/embed/:path*', headers: [{ key: 'Content-Security-Policy', value: `${BASE_CSP}; frame-ancestors *` }] },
+      {
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Service-Worker-Allowed', value: '/' },
+        ],
+      },
+      // El reproductor embebible aplica la lista blanca `Organization.domains` en `src/proxy.ts`
+      // (aquí queda `'self'` como respaldo seguro si el Proxy no interceptara la ruta).
+      { source: '/:locale(es|en)/embed/:path*', headers: [{ key: 'Content-Security-Policy', value: `${BASE_CSP}; frame-ancestors 'self'` }] },
       {
         source: '/((?!(?:es|en)/embed/).*)',
         headers: [

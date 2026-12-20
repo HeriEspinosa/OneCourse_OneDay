@@ -97,27 +97,38 @@ enum SearchType {
 // ─── Identidad (Better Auth) ────────────────────────────────────────────
 
 model User {
-  id            String    @id
-  name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false)
-  image         String?
-  role          Role      @default(LEARNER)
-  locale        Locale    @default(es)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  sessions      Session[]
-  accounts      Account[]
-  enrollments   Enrollment[]
-  progress      ConceptProgress[]
-  attempts      Attempt[]
-  activity      ActivityDay[]
-  revisions     ContentRevision[]
-  courseEvents  CourseEvent[]
-  certificates  Certificate[]
-  siteSettings  SiteSetting[]     @relation("SiteSettingAuthor")
-  legalOverrides LegalOverride[]  @relation("LegalAuthor")
-  auditLogs     AuditLog[]
+  id                   String            @id
+  name                 String
+  email                String            @unique
+  emailVerified        Boolean           @default(false)
+  image                String?
+  role                 Role              @default(LEARNER)
+  locale               Locale            @default(es)
+  emailReminders       Boolean           @default(true)
+  publicProfile        Boolean           @default(false)
+  handle               String?           @unique
+  stripeCustomerId     String?           @unique
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  sessions             Session[]
+  accounts             Account[]
+  enrollments          Enrollment[]
+  progress             ConceptProgress[]
+  attempts             Attempt[]
+  activity             ActivityDay[]
+  revisions            ContentRevision[]
+  courseEvents         CourseEvent[]
+  certificates         Certificate[]
+  siteSettings         SiteSetting[]     @relation("SiteSettingAuthor")
+  legalOverrides       LegalOverride[]   @relation("LegalAuthor")
+  auditLogs            AuditLog[]
+  reminders            ReminderLog[]
+  feedbacks            ConceptFeedback[] @relation("FeedbackAuthor")
+  resolvedFeedbacks    ConceptFeedback[] @relation("FeedbackResolver")
+  notes                ConceptNote[]
+  orgMemberships       OrganizationMember[]
+  assignedPaths        OrganizationPathAssignment[]
+  subscriptions        Subscription[]
 
   @@map("user")
 }
@@ -299,6 +310,8 @@ model Concept {
   translations     ConceptTranslation[]
   practice         Practice?
   progress         ConceptProgress[]
+  feedbacks        ConceptFeedback[]
+  notes            ConceptNote[]
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
 
@@ -450,15 +463,16 @@ model ActivityDay {
 // ─── Rutas y especializaciones ──────────────────────────────────────────
 
 model Path {
-  id              String               @id @default(cuid())
-  key             String               @unique
-  order           Int                  @default(0)
+  id              String                       @id @default(cuid())
+  key             String                       @unique
+  order           Int                          @default(0)
   translations    PathTranslation[]
   courses         PathCourse[]
   specializations SpecializationPath[]
   certificates    Certificate[]
-  createdAt       DateTime             @default(now())
-  updatedAt       DateTime             @updatedAt
+  orgAssignments  OrganizationPathAssignment[]
+  createdAt       DateTime                     @default(now())
+  updatedAt       DateTime                     @updatedAt
 }
 
 model PathTranslation {
@@ -644,13 +658,17 @@ model SearchDocument {
 // ─── Distribución (API / MCP) ───────────────────────────────────────────
 
 model Organization {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
+  id               String                       @id @default(cuid())
+  name             String
+  slug             String                       @unique
   /// Dominios autorizados para embeber cursos (iframe).
-  domains   String[]
-  createdAt DateTime @default(now())
-  apiKeys   ApiKey[]
+  domains          String[]
+  stripeCustomerId String?                      @unique
+  createdAt        DateTime                     @default(now())
+  apiKeys          ApiKey[]
+  members          OrganizationMember[]
+  assignments      OrganizationPathAssignment[]
+  subscriptions    Subscription[]
 }
 
 model ApiKey {
@@ -714,4 +732,151 @@ model AuditLog {
   createdAt  DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// ─── Retención, feedback, notas, equipos B2B y suscripciones ────────────
+
+enum ReminderKind {
+  CONSOLIDATION_7D
+  STREAK_NUDGE
+}
+
+/// Registro idempotente de recordatorios enviados por correo (repaso espaciado 7 días ONE-E y racha).
+model ReminderLog {
+  id     String       @id @default(cuid())
+  userId String
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind   ReminderKind
+  refKey String
+  sentAt DateTime     @default(now())
+
+  @@unique([userId, kind, refKey])
+  @@index([userId, sentAt])
+}
+
+enum FeedbackKind {
+  HELPFUL
+  UNCLEAR
+  ERROR
+  OUTDATED
+}
+
+enum FeedbackStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+/// Retroalimentación y reporte de errores en un concepto, visible para editores en Studio.
+model ConceptFeedback {
+  id             String         @id @default(cuid())
+  userId         String?
+  user           User?          @relation("FeedbackAuthor", fields: [userId], references: [id], onDelete: SetNull)
+  conceptId      String
+  concept        Concept        @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  courseId       String
+  locale         Locale
+  kind           FeedbackKind
+  rating         Int?
+  message        String
+  status         FeedbackStatus @default(OPEN)
+  resolutionNote String?
+  resolvedById   String?
+  resolvedBy     User?          @relation("FeedbackResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedAt     DateTime?
+  createdAt      DateTime       @default(now())
+
+  @@index([status, createdAt])
+  @@index([conceptId, createdAt])
+  @@index([courseId])
+}
+
+/// Marcadores y notas personales del estudiante por concepto.
+model ConceptNote {
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conceptId  String
+  concept    Concept  @relation(fields: [conceptId], references: [id], onDelete: Cascade)
+  courseId   String
+  bookmarked Boolean  @default(false)
+  content    String   @default("")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@id([userId, conceptId])
+  @@index([userId, bookmarked])
+  @@index([userId, courseId])
+}
+
+enum OrgRole {
+  OWNER
+  MANAGER
+  MEMBER
+}
+
+/// Pertenencia de un usuario a una organización (panel B2B de equipos).
+model OrganizationMember {
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           OrgRole      @default(MEMBER)
+  joinedAt       DateTime     @default(now())
+
+  @@id([organizationId, userId])
+  @@index([userId])
+}
+
+/// Rutas asignadas por una organización a todo su equipo con fecha objetivo opcional.
+model OrganizationPathAssignment {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  pathId         String
+  path           Path         @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  assignedById   String?
+  assignedBy     User?        @relation(fields: [assignedById], references: [id], onDelete: SetNull)
+  dueDate        DateTime?
+  note           String?
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, pathId])
+  @@index([organizationId])
+}
+
+enum PlanTier {
+  FREE
+  PRO
+  TEAMS
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELED
+  INCOMPLETE
+}
+
+/// Suscripción individual (PRO) o de equipo (TEAMS) sincronizada vía webhooks de Stripe.
+model Subscription {
+  id                   String             @id @default(cuid())
+  userId               String?
+  user                 User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId       String?
+  organization         Organization?      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  tier                 PlanTier           @default(FREE)
+  status               SubscriptionStatus @default(ACTIVE)
+  stripeCustomerId     String?
+  stripeSubscriptionId String?            @unique
+  stripePriceId        String?
+  seats                Int                @default(1)
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@index([userId])
+  @@index([organizationId])
+  @@index([stripeCustomerId])
 }

@@ -180,6 +180,7 @@ En producción, la app **no arranca** si falta configuración crítica (`src/ins
 | Archivos (R2) / video (Stream) | `R2_*`, `CF_STREAM_*` | Opcionales: sin ellos Studio no sube archivos/videos (solo YouTube) |
 | Publicación y tareas | `REVALIDATE_SECRET`, `CRON_SECRET`, `INDEXNOW_KEY` | El cron diario limpia sesiones, tokens e intentos caducados |
 | Errores y logs (MCLog) | `MCLOG_URL`, `MCLOG_API_KEY` (scope `ingest`), `MCLOG_RELEASE` opcional | Ver «Seguimiento de errores» abajo |
+| Pagos (Stripe · opcional) | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_TEAMS_SEAT_MONTHLY` | Webhook en `/api/webhooks/stripe` con verificación HMAC; sin ellas `/planes` opera en modo informativo |
 | Buscadores | `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | Solo si verificas por meta etiqueta; con verificación DNS no hacen falta |
 
 **Orden de lanzamiento**
@@ -188,7 +189,8 @@ En producción, la app **no arranca** si falta configuración crítica (`src/ins
 2. Dominio propio y redirección `www` ↔ raíz hacia **una** sola URL, la de `NEXT_PUBLIC_SITE_URL`.
 3. Primer despliegue: el build de *Production* aplica las migraciones (`pnpm db:deploy`); los *previews* no las tocan.
 4. Contenido y equipo, desde tu equipo con las variables de producción: `pnpm content:import ./content` y `pnpm admin:grant tu@correo.com ADMIN`.
-5. Revisa y completa `BRAND.legal` en `packages/core/src/brand.ts` (país y ley aplicable), y los textos de privacidad y términos con asesoría legal.
+5. Verifica los textos legales (ya configurados bajo jurisdicción de República Dominicana, Ley núm. 172-13, en `packages/core/src/brand.ts` y editables desde Studio → **Sitio**).
+6. Monitoreo y PWA: apunta tu monitor de disponibilidad a `/api/health` (comprueba PostgreSQL y Upstash Redis); el Service Worker (`public/sw.js`) habilita lectura sin conexión de nociones visitadas y la página `/offline`.
 6. Buscadores: en **Google Search Console** crea una propiedad de **dominio** (verificación con un registro TXT en el DNS) y envía `https://TU-DOMINIO/sitemap.xml`. En **Bing Webmaster Tools**, «Importar desde Google Search Console» trae el sitio y el sitemap en un paso. Activa también *Speed Insights* y *Web Analytics* en Vercel.
 7. Prueba de humo en producción: entrar con enlace mágico, aprobar una práctica de cada tipo (quiz, código, SQL, HTML/CSS, simulación) y publicar un curso desde Studio.
 

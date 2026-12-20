@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowUpRight, Clock, Layers } from 'lucide-react';
 import type { Locale } from '@one/core';
@@ -24,13 +25,14 @@ export function CourseCard({
   return (
     <article className={cn('card card-hover group relative flex flex-col overflow-hidden', className)}>
       {course.cover?.url ? (
-        <div className="aspect-video w-full overflow-hidden border-b border-line bg-paper">
-          <img
+        <div className="relative aspect-video w-full overflow-hidden border-b border-line bg-paper">
+          <Image
             src={course.cover.url}
             alt={course.cover.alt ?? ''}
-            loading="lazy"
-            decoding="async"
-            className="size-full object-cover transition duration-300 group-hover:scale-[1.03]"
+            fill
+            sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+            unoptimized={course.cover.url.startsWith('/uploads/') || (!course.cover.url.startsWith('/') && !course.cover.url.includes('.r2.dev') && !course.cover.url.includes('videodelivery.net'))}
+            className="object-cover transition duration-300 group-hover:scale-[1.03]"
           />
         </div>
       ) : null}

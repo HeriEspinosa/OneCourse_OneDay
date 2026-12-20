@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Clock, Target } from 'lucide-react';
 import { LOCALES } from '@one/core';
 import { Breadcrumbs } from '@/components/catalog/bits';
+import { ConceptTools } from '@/components/catalog/concept-tools';
 import { NextSteps } from '@/components/catalog/recommendations';
 import { Notion } from '@/components/notion/notion';
 import { PracticePanel } from '@/components/practice/practice-panel';
@@ -146,6 +147,13 @@ export default async function ConceptPage({ params }: PageProps<'/[locale]/cours
               next={next ? { href: routes.concept(locale, course.slug, next.slug), label: t.concept.next } : undefined}
             />
           </div>
+
+          <ConceptTools
+            conceptId={concept.id}
+            courseId={course.id}
+            locale={locale}
+            signInHref={routes.signIn(locale, routes.concept(locale, course.slug, concept.slug))}
+          />
 
           <nav className="mt-10 grid gap-3 sm:grid-cols-2" aria-label={t.concept.next}>
             {prev ? (

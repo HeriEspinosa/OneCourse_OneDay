@@ -13,14 +13,16 @@ export const BRAND = {
   legalName: 'OneCourse OneDay',
   founder: 'Ing. Heri Espinosa',
   /**
-   * Datos del responsable para las páginas legales. REVISAR antes del lanzamiento
-   * (idealmente con asesoría legal): país y ley aplicable dependen de dónde se constituya el negocio.
+   * Datos del responsable para las páginas legales.
    */
   legal: {
     controller: 'Ing. Heri Espinosa',
     contactEmail: 'hola@onecourseoneday.com',
-    jurisdiction: { es: '', en: '' },
-    updatedAt: '2026-11-17',
+    jurisdiction: {
+      es: 'República Dominicana (Ley núm. 172-13 sobre Protección de Datos de Carácter Personal)',
+      en: 'Dominican Republic (Law No. 172-13 on Personal Data Protection)',
+    },
+    updatedAt: '2026-12-20',
   },
   tagline: {
     es: 'Un concepto. Una práctica. Un día.',

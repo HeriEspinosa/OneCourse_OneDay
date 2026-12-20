@@ -24,7 +24,7 @@ export async function AnnouncementBar({ locale }: { locale: Locale }) {
   const linkText = config.linkText[locale] || config.linkText.es || config.linkText.en;
   const linkUrl = config.linkUrl;
   const isExternal = linkUrl.startsWith('https://');
-  const safeVersion = JSON.stringify(config.version);
+  const safeVersion = JSON.stringify(config.version).replace(/</g, '\\u003c');
 
   const dismissScript = `try{if(localStorage.getItem('one-announcement')===${safeVersion}){var e=document.getElementById('one-announcement');if(e)e.hidden=true;}}catch(err){}`;
 

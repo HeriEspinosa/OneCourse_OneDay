@@ -146,3 +146,37 @@ export function noticeEmail(params: { title: string; body: string; note?: string
   const text = [params.title, params.body, params.note ? `«${params.note}»` : '', params.url].filter(Boolean).join('\n\n');
   return { subject: params.title, html, text };
 }
+
+/** Recordatorio de repaso espaciado (7 días) para completar la consolidación de una Especialización ONE. */
+export function consolidationReminderEmail(params: {
+  locale: 'es' | 'en';
+  name: string;
+  pathTitle: string;
+  specializationTitle: string;
+  url: string;
+  preferencesUrl: string;
+}) {
+  const isEn = params.locale === 'en';
+  const subject = isEn
+    ? `Time for your 7-day spaced review: ${params.pathTitle}`
+    : `Ya puedes hacer tu repaso de 7 días: ${params.pathTitle}`;
+  const greeting = params.name ? (isEn ? `Hi ${params.name},` : `Hola ${params.name},`) : isEn ? 'Hi,' : 'Hola,';
+  const body = isEn
+    ? `It has been 7 days since you earned your "${params.pathTitle}" path certificate. Pass one fresh practice variant in this path to complete your spaced-retrieval requirement toward the "${params.specializationTitle}" Specialization certificate.`
+    : `Ya pasaron 7 días desde que obtuviste tu certificado de la ruta «${params.pathTitle}». Aprueba una variante nueva de cualquier concepto de esta ruta para completar el repaso espaciado hacia tu certificado de Especialización «${params.specializationTitle}».`;
+  const cta = isEn ? 'Complete spaced review' : 'Hacer repaso de consolidación';
+  const unsub = isEn ? 'Manage email reminders in My learning' : 'Gestionar recordatorios en Mi aprendizaje';
+
+  const html = emailShell({
+    maxWidth: 520,
+    body: `
+      <h1 style="font-size:20px;line-height:1.25;margin:0 0 10px">${escapeHtml(subject)}</h1>
+      <p style="margin:0 0 12px;font-size:15px">${escapeHtml(greeting)}</p>
+      <p style="color:${BRAND.colors.muted};margin:0 0 24px;font-size:15px;line-height:1.5">${escapeHtml(body)}</p>
+      <a href="${escapeHtml(params.url)}" style="display:inline-block;background:${BRAND.colors.sun};color:${BRAND.colors.ink};padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:700;font-size:15px">${escapeHtml(cta)}</a>
+      <p style="margin:24px 0 0;font-size:12px;color:${BRAND.colors.muted}"><a href="${escapeHtml(params.preferencesUrl)}" style="color:${BRAND.colors.muted}">${escapeHtml(unsub)}</a></p>
+    `,
+  });
+  const text = `${greeting}\n\n${body}\n\n${params.url}\n\n${unsub}: ${params.preferencesUrl}`;
+  return { subject, html, text };
+}

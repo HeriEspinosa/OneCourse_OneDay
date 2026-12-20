@@ -71,6 +71,7 @@ export default async function StudioSystemPage() {
       ok: services.indexNow,
       detail: services.indexNow ? t.configured : t.notConfigured,
     },
+    { name: 'Stripe', ok: services.stripe, detail: services.stripe ? t.configured : t.notConfigured },
     { name: 'Code Runner', ok: services.codeRunner !== 'local-unsafe', detail: services.codeRunner },
   ];
 

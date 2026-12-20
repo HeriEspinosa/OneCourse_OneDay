@@ -12,6 +12,7 @@ import {
   Image as ImageIcon,
   KeyRound,
   Menu,
+  MessageSquareWarning,
   Network,
   Route,
   Settings,
@@ -27,6 +28,7 @@ export type NavIconKey =
   | 'graph'
   | 'paths'
   | 'analytics'
+  | 'feedback'
   | 'users'
   | 'certificates'
   | 'apiKeys'
@@ -61,6 +63,7 @@ const ICONS: Record<NavIconKey, typeof BookOpen> = {
   graph: Network,
   paths: Route,
   analytics: BarChart3,
+  feedback: MessageSquareWarning,
   users: Users,
   certificates: Award,
   apiKeys: KeyRound,

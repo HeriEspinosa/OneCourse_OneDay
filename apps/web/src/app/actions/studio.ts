@@ -69,8 +69,10 @@ export async function createCourse(form: FormData): Promise<{ id: string } | { e
   const key = slugify(str(form, 'key') || title);
   const db = getDb();
   if (await db.course.findUnique({ where: { key } })) return { error: 'key-taken' };
+  const levelParsed = z.enum(COURSE_LEVELS).safeParse(str(form, 'level') || 'BEGINNER');
+  if (!levelParsed.success) return { error: 'invalid-level' };
   const course = await db.course.create({
-    data: { key, level: (str(form, 'level') as 'BEGINNER') || 'BEGINNER', translations: { create: { locale, title, slug, summary: '', outcomes: [] } } },
+    data: { key, level: levelParsed.data, translations: { create: { locale, title, slug, summary: '', outcomes: [] } } },
   });
   return { id: course.id };
 }
@@ -258,6 +260,7 @@ export async function previewNotion(markdown: string, uiLocale: string) {
 }
 
 export async function checkObjective(text: string, locale: string) {
+  await requireEditor();
   return evaluateObjective(text, loc(locale), ONE_LAWS.maxObjectiveChars);
 }
 

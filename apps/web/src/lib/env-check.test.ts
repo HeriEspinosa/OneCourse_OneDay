@@ -90,6 +90,9 @@ describe('checkProductionEnv', () => {
     expect(checkProductionEnv({ ...BASE_PROD_ENV, GOOGLE_CLIENT_ID: 'solo-id' }).errors).toContain(
       'GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET deben configurarse juntos',
     );
+    expect(checkProductionEnv({ ...BASE_PROD_ENV, STRIPE_SECRET_KEY: 'sk_test_only' }).errors).toContain(
+      'STRIPE_SECRET_KEY y STRIPE_WEBHOOK_SECRET deben configurarse juntos para pagos seguros',
+    );
     expect(checkProductionEnv({ ...BASE_PROD_ENV, SMTP_URL: 'https://no-es-smtp.com' }).errors).toContain(
       'SMTP_URL: debe ser una URL smtp:// o smtps:// válida',
     );
