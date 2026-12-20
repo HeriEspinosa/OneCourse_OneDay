@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ChevronDown, Menu } from 'lucide-react';
+import { ChevronDown, Heart, Menu } from 'lucide-react';
 import { BRAND, TAXONOMY_KINDS } from '@one/core';
 import { Logo } from '@one/ui';
 import { getT } from '@/i18n/server';
@@ -36,6 +36,8 @@ export async function Header() {
     studio: routes.studio(locale),
     admin: routes.studio(locale, 'system'),
   };
+
+  const donateLabel = locale === 'en' ? 'Support the project' : 'Apoyar el proyecto';
 
   return (
     <header className="sticky top-0 z-40 border-b border-line/80 bg-paper print:hidden">
@@ -104,6 +106,14 @@ export async function Header() {
           />
           <LocaleSwitcher locale={locale} label={t.nav.language} />
           <ThemeToggle label={t.nav.theme} />
+          <Link
+            href={routes.donate(locale)}
+            aria-label={donateLabel}
+            title={donateLabel}
+            className="grid size-10 place-items-center rounded-full text-sun-strong transition hover:bg-sun-soft"
+          >
+            <Heart className="size-[1.15rem]" aria-hidden />
+          </Link>
           <UserMenu labels={userLabels} routes={userRoutes} />
           <details className="group relative lg:hidden">
             <summary
