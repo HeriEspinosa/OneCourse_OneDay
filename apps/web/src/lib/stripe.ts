@@ -1,6 +1,5 @@
 import 'server-only';
 import Stripe from 'stripe';
-import type { PlanTier, SubscriptionStatus } from '@one/db';
 
 const PLACEHOLDERS = /^(change-me|changeme|todo|xxx)/i;
 
@@ -10,7 +9,7 @@ function envValue(name: string): string | null {
   return val;
 }
 
-/** Indica si la integración de cobros con Stripe está activa en este entorno. */
+/** Indica si la pasarela de donaciones voluntarias con Stripe está activa en este entorno. */
 export function isStripeEnabled(): boolean {
   return Boolean(envValue('STRIPE_SECRET_KEY') && envValue('STRIPE_WEBHOOK_SECRET'));
 }
@@ -25,30 +24,12 @@ export function getStripe(): Stripe | null {
   return client;
 }
 
-export function getStripePriceId(tier: 'PRO' | 'TEAMS'): string | null {
-  return tier === 'PRO' ? envValue('STRIPE_PRICE_PRO_MONTHLY') : envValue('STRIPE_PRICE_TEAMS_SEAT_MONTHLY');
+/** Producto de donación en Stripe (opcional; p. ej. `prod_…` con `tax_code: txcd_90000001`). */
+export function getDonationProductId(): string | null {
+  return envValue('STRIPE_DONATION_PRODUCT_ID');
 }
 
-export function resolveTierFromPriceId(priceId: string | null | undefined): PlanTier {
-  if (!priceId) return 'FREE';
-  if (priceId === envValue('STRIPE_PRICE_TEAMS_SEAT_MONTHLY')) return 'TEAMS';
-  if (priceId === envValue('STRIPE_PRICE_PRO_MONTHLY')) return 'PRO';
-  return 'PRO';
-}
-
-export function mapStripeStatus(status: Stripe.Subscription.Status): SubscriptionStatus {
-  switch (status) {
-    case 'active':
-      return 'ACTIVE';
-    case 'trialing':
-      return 'TRIALING';
-    case 'past_due':
-    case 'unpaid':
-      return 'PAST_DUE';
-    case 'canceled':
-    case 'incomplete_expired':
-      return 'CANCELED';
-    default:
-      return 'INCOMPLETE';
-  }
+/** Precio de monto libre en Stripe (opcional; `custom_unit_amount` en USD). */
+export function getDonationPriceId(): string | null {
+  return envValue('STRIPE_DONATION_PRICE_ID');
 }

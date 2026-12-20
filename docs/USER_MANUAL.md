@@ -47,9 +47,9 @@ En **Mi aprendizaje** ves tus cursos en curso, tu racha de días ONE, tus certif
 - **Portafolio público:** si eliges un identificador (`handle`) y lo activas, obtienes una página pública en `/es/perfiles/<handle>` (`/en/profiles/<handle>`) con tus días ONE y certificados verificables (nunca muestra tu correo).
 - **Reportar errores o valorar un concepto:** al pie de cualquier concepto puedes marcarlo, guardar notas privadas o enviar un reporte directo al equipo editorial.
 
-### 2.8 Equipos y planes
-- **Equipos (`/es/equipos`):** crea una organización, añade miembros por correo, asigna rutas ONE con fecha objetivo y consulta en tiempo real el porcentaje completado y certificados de cada miembro.
-- **Planes (`/es/planes`):** compara los niveles Free, Pro y Teams y gestiona suscripciones o facturas desde el portal de Stripe cuando está habilitado.
+### 2.8 Equipos y apoyo al proyecto
+- **Equipos (`/es/equipos`):** crea una organización de forma gratuita, añade miembros por correo, asigna rutas ONE con fecha objetivo y consulta en tiempo real el porcentaje completado y certificados de cada miembro.
+- **Apoyar el proyecto (`/es/apoyar`):** todos los cursos, prácticas, certificados y equipos son 100 % gratuitos. Si deseas colaborar con los gastos de servidores y nuevos cursos, puedes realizar una donación voluntaria única o mensual mediante Stripe.
 
 ### 2.5 Obtener un certificado
 Hay dos tipos:

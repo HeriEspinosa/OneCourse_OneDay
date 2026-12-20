@@ -180,7 +180,7 @@ En producción, la app **no arranca** si falta configuración crítica (`src/ins
 | Archivos (R2) / video (Stream) | `R2_*`, `CF_STREAM_*` | Opcionales: sin ellos Studio no sube archivos/videos (solo YouTube) |
 | Publicación y tareas | `REVALIDATE_SECRET`, `CRON_SECRET`, `INDEXNOW_KEY` | El cron diario limpia sesiones, tokens e intentos caducados |
 | Errores y logs (MCLog) | `MCLOG_URL`, `MCLOG_API_KEY` (scope `ingest`), `MCLOG_RELEASE` opcional | Ver «Seguimiento de errores» abajo |
-| Pagos (Stripe · opcional) | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_TEAMS_SEAT_MONTHLY` | Webhook en `/api/webhooks/stripe` con verificación HMAC; sin ellas `/planes` opera en modo informativo |
+| Donaciones (Stripe · opcional) | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, opcionales `STRIPE_DONATION_PRODUCT_ID`, `STRIPE_DONATION_PRICE_ID` | Toda la plataforma y cursos son 100 % gratis; webhook de donaciones en `/api/webhooks/stripe` con firma HMAC |
 | Buscadores | `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | Solo si verificas por meta etiqueta; con verificación DNS no hacen falta |
 
 **Orden de lanzamiento**

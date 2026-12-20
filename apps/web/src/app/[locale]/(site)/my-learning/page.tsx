@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
-import { Bookmark, CheckCircle2, CreditCard, Flame, StickyNote, Users } from 'lucide-react';
+import { Bookmark, CheckCircle2, Flame, Heart, StickyNote, Users } from 'lucide-react';
 import { LOCALES, type Locale } from '@one/core';
-import { getDb, getEffectivePlan, getLearnerPreferences, listUserNotes, listUserOrganizations } from '@one/db';
+import { getDb, getLearnerPreferences, listUserDonations, listUserNotes, listUserOrganizations } from '@one/db';
 import { PageHero } from '@/components/catalog/bits';
 import { CertificatesPanel } from '@/components/certification/certificates-panel';
 import { AccountData } from '@/components/site/account-data';
@@ -28,13 +28,13 @@ async function Dashboard({ locale }: { locale: Locale }) {
   if (!user) redirect(routes.signIn(locale, routes.learning(locale)));
   const learning = await getLearning();
   const db = getDb();
-  const [streak, courses, notes, prefs, orgs, plan] = await Promise.all([
+  const [streak, courses, notes, prefs, orgs, donationInfo] = await Promise.all([
     learning.streak(user.id),
     learning.myLearning(user.id, locale),
     listUserNotes(db, user.id, locale),
     getLearnerPreferences(db, user.id),
     listUserOrganizations(db, user.id),
-    getEffectivePlan(db, user.id),
+    listUserDonations(db, user.id),
   ]);
   const inProgress = courses.filter((c) => !c.completedAt);
   const completed = courses.filter((c) => c.completedAt);
@@ -117,16 +117,20 @@ async function Dashboard({ locale }: { locale: Locale }) {
           </div>
         </Link>
 
-        <Link href={routes.pricing(locale)} className="card card-hover flex items-center gap-4 p-5">
-          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-sprout-soft text-sprout-strong">
-            <CreditCard className="size-5" aria-hidden />
+        <Link href={routes.donate(locale)} className="card card-hover flex items-center gap-4 p-5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-sun-soft text-sun-strong">
+            <Heart className="size-5" aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="font-bold">
-              {isEn ? 'Current plan:' : 'Plan actual:'} {plan.tier}
-            </p>
+            <p className="font-bold">{isEn ? 'Support OneCourse OneDay' : 'Apoyar OneCourse OneDay'}</p>
             <p className="text-sm text-muted">
-              {isEn ? 'View Free, Pro and Teams options or manage billing' : 'Ver planes Free, Pro y Teams o gestionar facturación'}
+              {donationInfo.donations.length
+                ? isEn
+                  ? `Thank you for your ${donationInfo.donations.length} voluntary contribution(s)`
+                  : `Gracias por tu(s) ${donationInfo.donations.length} aporte(s) voluntario(s)`
+                : isEn
+                  ? '100% free platform — make a voluntary donation to support servers'
+                  : 'Plataforma 100 % gratuita — haz una donación voluntaria'}
             </p>
           </div>
         </Link>

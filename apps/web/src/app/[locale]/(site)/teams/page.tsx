@@ -42,7 +42,7 @@ async function TeamsContent({ locale }: { locale: Locale }) {
               <Link href={routes.team(locale, org.slug)} className="card card-hover block p-6">
                 <div className="flex items-center justify-between gap-2">
                   <span className="rounded-full bg-sky-soft px-2.5 py-0.5 text-xs font-bold text-sky-strong">
-                    {org.role} · {org.tier}
+                    {org.role}
                   </span>
                   <ArrowRight className="size-4 text-muted" aria-hidden />
                 </div>

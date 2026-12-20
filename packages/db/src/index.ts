@@ -26,6 +26,6 @@ export type {
   FeedbackKind,
   FeedbackStatus,
   OrgRole,
-  PlanTier,
-  SubscriptionStatus,
+  DonationFrequency,
+  DonationStatus,
 } from './generated/prisma/client';

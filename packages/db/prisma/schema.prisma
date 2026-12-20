@@ -129,6 +129,7 @@ model User {
   orgMemberships       OrganizationMember[]
   assignedPaths        OrganizationPathAssignment[]
   subscriptions        Subscription[]
+  donations            Donation[]
 
   @@map("user")
 }
@@ -879,4 +880,37 @@ model Subscription {
   @@index([userId])
   @@index([organizationId])
   @@index([stripeCustomerId])
+}
+
+enum DonationFrequency {
+  ONE_TIME
+  MONTHLY
+}
+
+enum DonationStatus {
+  COMPLETED
+  REFUNDED
+  CANCELED
+}
+
+/// Donación voluntaria recibida vía Stripe para sostener la plataforma gratuita.
+model Donation {
+  id                    String            @id @default(cuid())
+  userId                String?
+  user                  User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  donorEmail            String?
+  donorName             String?
+  amountCents           Int
+  currency              String            @default("usd")
+  frequency             DonationFrequency @default(ONE_TIME)
+  status                DonationStatus    @default(COMPLETED)
+  stripeSessionId       String            @unique
+  stripePaymentIntentId String?           @unique
+  stripeSubscriptionId  String?           @unique
+  message               String?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
 }

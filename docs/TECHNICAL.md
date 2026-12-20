@@ -97,7 +97,7 @@ erDiagram
 | Empresas | `Organization`, `ApiKey` | Acceso a la API REST y al MCP |
 | Archivos | `Asset` | Imágenes, PDF, Lottie, Rive y video (R2 y Cloudflare Stream) |
 | Sitio y auditoría | `SiteSetting`, `LegalOverride`, `AuditLog` | Banner global, personalizaciones legales en Markdown y bitácora administrativa (migración `20261219170000_studio_admin`) |
-| Retención, B2B y pagos | `ReminderLog`, `ConceptFeedback`, `ConceptNote`, `OrganizationMember`, `OrganizationPathAssignment`, `Subscription` | Recordatorios 7 días ONE-E, feedback de conceptos, notas/marcadores, equipos B2B y suscripciones Stripe (migración `20261220063000_product_growth_suite`) |
+| Retención, equipos y donaciones | `ReminderLog`, `ConceptFeedback`, `ConceptNote`, `OrganizationMember`, `OrganizationPathAssignment`, `Donation` | Recordatorios 7 días ONE-E, feedback de conceptos, notas/marcadores, equipos gratuitos y donaciones voluntarias vía Stripe (migraciones `20261220063000_product_growth_suite` y `20261220075000_donations_model`) |
 
 Las migraciones están en `packages/db/prisma/migrations` y se aplican con `pnpm db:deploy`. Nunca se edita una migración ya aplicada.
 

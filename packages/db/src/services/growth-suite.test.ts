@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { getDb } from '../client';
-import { getEffectivePlan, syncStripeSubscription } from './billing';
+import { listUserDonations, markDonationRefunded, markMonthlyDonationCanceled, recordDonation } from './billing';
 import { listConceptFeedback, resolveConceptFeedback, submitConceptFeedback } from './feedback';
 import { getConceptNote, upsertConceptNote } from './notes';
 import { getPublicPortfolio, recordReminderSent, updateLearnerPreferences } from './reminders';
@@ -139,27 +139,52 @@ describe('product growth suite (@one/db)', () => {
     const dash = await getOrganizationTeamDashboard(db, org.id, 'es');
     expect(dash?.members.length).toBe(2);
 
-    // Antes de Stripe: plan FREE
-    expect((await getEffectivePlan(db, member.id)).tier).toBe('FREE');
-
-    // Sincronizar suscripción Stripe TEAMS para la organización → miembro hereda TEAMS
-    const subId = `sub_test_${owner.id.slice(0, 8)}`;
-    const cusId = `cus_test_${owner.id.slice(0, 8)}`;
-    await syncStripeSubscription(db, {
-      stripeSubscriptionId: subId,
-      stripeCustomerId: cusId,
-      stripePriceId: 'price_teams_test',
-      tier: 'TEAMS',
-      status: 'ACTIVE',
-      seats: 10,
-      currentPeriodEnd: new Date(Date.now() + 30 * 86400_000),
-      cancelAtPeriodEnd: false,
-      organizationId: org.id,
+    // Donación única y mensual voluntaria con registro idempotente + reembolso/cancelación
+    const sessionId = `cs_test_${owner.id.slice(0, 8)}`;
+    const piId = `pi_test_${owner.id.slice(0, 8)}`;
+    await recordDonation(db, {
+      stripeSessionId: sessionId,
+      stripePaymentIntentId: piId,
+      stripeCustomerId: `cus_test_${owner.id.slice(0, 8)}`,
+      userId: member.id,
+      donorEmail: member.email,
+      donorName: 'Test Member',
+      amountCents: 1500,
+      currency: 'usd',
+      frequency: 'ONE_TIME',
+      message: 'Gracias por los cursos gratis',
+    });
+    // Idempotente ante reintentos de webhook
+    await recordDonation(db, {
+      stripeSessionId: sessionId,
+      stripePaymentIntentId: piId,
+      userId: member.id,
+      amountCents: 1500,
+      currency: 'usd',
+      frequency: 'ONE_TIME',
     });
 
-    const effective = await getEffectivePlan(db, member.id);
-    expect(effective.tier).toBe('TEAMS');
-    expect(effective.source).toBe('organization');
+    const userDon = await listUserDonations(db, member.id);
+    expect(userDon.donations.length).toBe(1);
+    expect(userDon.donations[0]?.amountCents).toBe(1500);
+    expect(userDon.hasStripeCustomer).toBe(true);
+
+    await markDonationRefunded(db, piId);
+    const afterRefund = await listUserDonations(db, member.id);
+    expect(afterRefund.donations[0]?.status).toBe('REFUNDED');
+
+    const subId = `sub_don_${owner.id.slice(0, 8)}`;
+    await recordDonation(db, {
+      stripeSessionId: `cs_monthly_${owner.id.slice(0, 8)}`,
+      stripeSubscriptionId: subId,
+      userId: member.id,
+      amountCents: 500,
+      currency: 'usd',
+      frequency: 'MONTHLY',
+    });
+    await markMonthlyDonationCanceled(db, subId);
+    const monthly = await db.donation.findUnique({ where: { stripeSubscriptionId: subId } });
+    expect(monthly?.status).toBe('CANCELED');
 
     if (path) {
       await unassignPathFromOrganization(db, org.id, path.id);

@@ -38,7 +38,7 @@ export async function ensureSuperAdmin(db: Db) {
 
 /** Todo lo personal, en un formato legible y portable. Nunca incluye secretos ni datos anti-trampa. */
 export async function exportUserData(db: Db, userId: string) {
-  const [user, sessions, accounts, enrollments, progress, attempts, activity, certificates, notes, memberships] = await Promise.all([
+  const [user, sessions, accounts, enrollments, progress, attempts, activity, certificates, notes, memberships, donations] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: userId },
       select: {
@@ -83,8 +83,13 @@ export async function exportUserData(db: Db, userId: string) {
       where: { userId },
       select: { role: true, joinedAt: true, organization: { select: { name: true, slug: true } } },
     }),
+    db.donation.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      select: { amountCents: true, currency: true, frequency: true, status: true, message: true, createdAt: true },
+    }),
   ]);
-  return { exportedAt: new Date().toISOString(), user, sessions, accounts, enrollments, progress, attempts, activity, certificates, notes, memberships };
+  return { exportedAt: new Date().toISOString(), user, sessions, accounts, enrollments, progress, attempts, activity, certificates, notes, memberships, donations };
 }
 
 /** Borra la cuenta y, en cascada, sesiones, progreso, intentos, actividad y certificados (dejan de verificarse). Lo publicado en Studio se conserva sin autor. */

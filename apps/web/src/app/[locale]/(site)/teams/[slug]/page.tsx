@@ -50,12 +50,10 @@ async function TeamDetail({ slug, locale }: { slug: string; locale: Locale }) {
             <ArrowLeft className="size-4" aria-hidden /> {isEn ? 'All teams' : 'Todos los equipos'}
           </Link>
           <h1 className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">{dashboard.name}</h1>
-          <p className="mt-1 font-mono text-xs text-muted">
-            {dashboard.slug} · {isEn ? 'Plan:' : 'Plan:'} {dashboard.subscription?.tier ?? 'FREE'}
-          </p>
+          <p className="mt-1 font-mono text-xs text-muted">{dashboard.slug}</p>
         </div>
-        <Link href={routes.pricing(locale)} className="btn btn-ghost text-sm">
-          {isEn ? 'Manage team plan' : 'Gestionar plan del equipo'}
+        <Link href={routes.donate(locale)} className="btn btn-ghost text-sm">
+          {isEn ? 'Support the project' : 'Apoyar el proyecto'}
         </Link>
       </header>
 

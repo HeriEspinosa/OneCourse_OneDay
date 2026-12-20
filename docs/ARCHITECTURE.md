@@ -137,7 +137,7 @@ La gestión administrativa persiste ajustes dinámicos y trazabilidad mediante t
 - **PWA sin conexión:** `public/sw.js` precarga `/es/offline` y `/en/offline`, cachea assets estáticos y guarda páginas públicas de cursos/nociones para lectura offline sin almacenar nunca rutas privadas (`/api`, `/studio`, `/mi-aprendizaje`).
 - **Recordatorios 7 días (`ONE-E`):** el cron `/api/cron/reminders` detecta certificados de ruta con ≥ 7 días elegibles para consolidación de Especialización, envía correos idempotentes registrados en `ReminderLog` y respeta la preferencia `User.emailReminders`.
 - **Feedback, notas y portafolio:** cada concepto ofrece marcadores/notas privadas (`ConceptNote`) y reporte de errores (`ConceptFeedback`) conectado a Studio (`/studio/feedback`). Quien active `User.publicProfile` obtiene un portafolio verificable en `/es/perfiles/<handle>` (`/en/profiles/<handle>`).
-- **Equipos B2B y Stripe:** `/es/equipos` (`/en/teams`) permite gestionar miembros (`OrganizationMember`), asignar rutas (`OrganizationPathAssignment`) y ver la matriz real de progreso y certificados. `/es/planes` (`/en/pricing`) y `/api/webhooks/stripe` (firma HMAC verificada) sincronizan planes `FREE`, `PRO` y `TEAMS` en `Subscription`.
+- **Equipos gratuitos y Donaciones con Stripe:** `/es/equipos` (`/en/teams`) permite gestionar miembros (`OrganizationMember`), asignar rutas (`OrganizationPathAssignment`) y ver la matriz real de progreso y certificados sin costo. `/es/apoyar` (`/en/donate`) y `/api/webhooks/stripe` (firma HMAC verificada) reciben donaciones voluntarias registradas en `Donation` sin paywalls ni membresías.
 - **Salud del servicio:** `/api/health` comprueba conectividad de PostgreSQL y Upstash Redis sin exponer secretos.
 
 ## 4. Flujos principales

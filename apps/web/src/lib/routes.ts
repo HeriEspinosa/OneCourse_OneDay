@@ -23,7 +23,7 @@ export const SEGMENTS = {
   termsOfUse: { es: 'terminos', en: 'terms' },
   profiles: { es: 'perfiles', en: 'profiles' },
   teams: { es: 'equipos', en: 'teams' },
-  pricing: { es: 'planes', en: 'pricing' },
+  donate: { es: 'apoyar', en: 'donate' },
 } as const satisfies Record<string, Record<Locale, string>>;
 
 export type RouteKey = keyof typeof SEGMENTS;
@@ -68,7 +68,7 @@ export const routes = {
   profile: (l: Locale, handle: string) => join(l, SEGMENTS.profiles[l], handle),
   teams: (l: Locale) => join(l, SEGMENTS.teams[l]),
   team: (l: Locale, slug: string) => join(l, SEGMENTS.teams[l], slug),
-  pricing: (l: Locale) => join(l, SEGMENTS.pricing[l]),
+  donate: (l: Locale) => join(l, SEGMENTS.donate[l]),
   studio: (l: Locale, ...rest: string[]) => join(l, 'studio', ...rest),
 };
 

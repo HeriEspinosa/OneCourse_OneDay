@@ -1,40 +1,12 @@
 import type Stripe from 'stripe';
-import { getDb, syncStripeSubscription } from '@one/db';
+import { getDb, markDonationRefunded, markMonthlyDonationCanceled, recordDonation } from '@one/db';
 import { reportError, reportInfo } from '@/lib/mclog';
-import { getStripe, mapStripeStatus, resolveTierFromPriceId } from '@/lib/stripe';
-
-function extractPeriodEnd(sub: Stripe.Subscription): Date | null {
-  const itemEnd = sub.items.data[0]?.current_period_end;
-  return typeof itemEnd === 'number' ? new Date(itemEnd * 1000) : null;
-}
-
-async function syncFromStripeSubscription(sub: Stripe.Subscription) {
-  const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer.id;
-  const item = sub.items.data[0];
-  const priceId = item?.price?.id ?? null;
-  const seats = item?.quantity ?? 1;
-  const metaTier = sub.metadata?.tier;
-  const tier =
-    metaTier === 'PRO' || metaTier === 'TEAMS' || metaTier === 'FREE' ? metaTier : resolveTierFromPriceId(priceId);
-
-  await syncStripeSubscription(getDb(), {
-    stripeSubscriptionId: sub.id,
-    stripeCustomerId: customerId,
-    stripePriceId: priceId,
-    tier,
-    status: mapStripeStatus(sub.status),
-    seats,
-    currentPeriodEnd: extractPeriodEnd(sub),
-    cancelAtPeriodEnd: Boolean(sub.cancel_at_period_end),
-    userId: sub.metadata?.userId || null,
-    organizationId: sub.metadata?.organizationId || null,
-  });
-}
+import { getStripe } from '@/lib/stripe';
 
 /**
- * Webhook oficial de Stripe (`/api/webhooks/stripe`).
- * Verifica estrictamente la firma criptográfica HMAC (`stripe-signature`) sobre el cuerpo crudo
- * antes de sincronizar suscripciones de forma idempotente.
+ * Webhook oficial de Stripe para donaciones voluntarias (`/api/webhooks/stripe`).
+ * Verifica estrictamente la firma HMAC (`stripe-signature`) sobre el cuerpo crudo
+ * antes de registrar donaciones, reembolsos o cancelaciones de aportes mensuales.
  */
 export async function POST(request: Request) {
   const stripe = getStripe();
@@ -56,28 +28,60 @@ export async function POST(request: Request) {
     return Response.json({ error: 'invalid-signature' }, { status: 400 });
   }
 
+  const db = getDb();
+
   try {
     switch (event.type) {
       case 'checkout.session.completed': {
         const session = event.data.object;
-        if (session.mode === 'subscription' && session.subscription) {
-          const subId = typeof session.subscription === 'string' ? session.subscription : session.subscription.id;
-          const sub = await stripe.subscriptions.retrieve(subId);
-          await syncFromStripeSubscription(sub);
+        const frequency = session.mode === 'subscription' || session.metadata?.frequency === 'MONTHLY' ? 'MONTHLY' : 'ONE_TIME';
+        const paymentIntentId =
+          typeof session.payment_intent === 'string'
+            ? session.payment_intent
+            : (session.payment_intent?.id ?? null);
+        const subscriptionId =
+          typeof session.subscription === 'string'
+            ? session.subscription
+            : (session.subscription?.id ?? null);
+        const customerId =
+          typeof session.customer === 'string' ? session.customer : (session.customer?.id ?? null);
+
+        await recordDonation(db, {
+          stripeSessionId: session.id,
+          stripePaymentIntentId: paymentIntentId,
+          stripeSubscriptionId: subscriptionId,
+          stripeCustomerId: customerId,
+          userId: session.metadata?.userId || null,
+          donorEmail: session.customer_details?.email ?? session.customer_email ?? null,
+          donorName: session.customer_details?.name ?? null,
+          amountCents: session.amount_total ?? 0,
+          currency: session.currency ?? 'usd',
+          frequency,
+          message: session.metadata?.message || null,
+        });
+        break;
+      }
+      case 'charge.refunded': {
+        const charge = event.data.object;
+        const paymentIntentId =
+          typeof charge.payment_intent === 'string'
+            ? charge.payment_intent
+            : (charge.payment_intent?.id ?? null);
+        if (paymentIntentId) {
+          await markDonationRefunded(db, paymentIntentId);
         }
         break;
       }
-      case 'customer.subscription.created':
-      case 'customer.subscription.updated':
       case 'customer.subscription.deleted': {
-        await syncFromStripeSubscription(event.data.object);
+        const sub = event.data.object;
+        await markMonthlyDonationCanceled(db, sub.id);
         break;
       }
       default:
         break;
     }
 
-    await reportInfo('Webhook Stripe procesado', { service: 'stripe', type: event.type, eventId: event.id });
+    await reportInfo('Webhook Stripe de donación procesado', { service: 'stripe', type: event.type, eventId: event.id });
     return Response.json({ received: true });
   } catch (error) {
     await reportError(error, { service: 'stripe', type: event.type, eventId: event.id });
