@@ -4,6 +4,7 @@ import { BRAND, TAXONOMY_KINDS } from '@one/core';
 import { Logo } from '@one/ui';
 import { getT } from '@/i18n/server';
 import { routes } from '@/lib/routes';
+import { DropdownDetails } from './dropdown-details';
 import { LocaleSwitcher } from './locale-switcher';
 import { SearchPalette } from './search-palette';
 import { ThemeToggle } from './theme-toggle';
@@ -56,7 +57,7 @@ export async function Header() {
           aria-label={t.nav.explore}
           className="hidden items-center gap-1 text-[0.95rem] font-medium lg:flex"
         >
-          <details className="group relative">
+          <DropdownDetails className="group relative">
             <summary className="flex cursor-pointer list-none items-center gap-1 rounded-full px-3 py-2 text-ink-soft hover:bg-card hover:text-ink [&::-webkit-details-marker]:hidden">
               {t.nav.explore}{' '}
               <ChevronDown className="size-4 transition group-open:rotate-180" aria-hidden />
@@ -72,7 +73,7 @@ export async function Header() {
                 </Link>
               ))}
             </div>
-          </details>
+          </DropdownDetails>
           <Link
             href={routes.courses(locale)}
             className="rounded-full px-3 py-2 text-ink-soft hover:bg-card hover:text-ink"
@@ -115,7 +116,7 @@ export async function Header() {
             <Heart className="size-[1.1rem] sm:size-[1.15rem]" aria-hidden />
           </Link>
           <UserMenu labels={userLabels} routes={userRoutes} />
-          <details className="group relative lg:hidden">
+          <DropdownDetails className="group relative lg:hidden">
             <summary
               className="grid size-9 cursor-pointer list-none place-items-center rounded-full hover:bg-card sm:size-10 [&::-webkit-details-marker]:hidden"
               aria-label={t.nav.menu}
@@ -142,7 +143,7 @@ export async function Header() {
                 {t.nav.method}
               </Link>
             </nav>
-          </details>
+          </DropdownDetails>
         </div>
       </div>
     </header>

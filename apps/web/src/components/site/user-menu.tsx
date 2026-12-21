@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { signOut, useSession } from '@/lib/use-session';
+import { DropdownDetails } from './dropdown-details';
 
 interface Props {
   labels: {
@@ -36,7 +37,7 @@ export function UserMenu({ labels, routes }: Props) {
   const isAdmin = role === 'ADMIN';
 
   return (
-    <details className="group relative">
+    <DropdownDetails className="group relative">
       <summary
         className="grid size-10 cursor-pointer list-none place-items-center rounded-full bg-ink font-display font-bold text-paper [&::-webkit-details-marker]:hidden"
         aria-label={user.name || user.email}
@@ -93,6 +94,6 @@ export function UserMenu({ labels, routes }: Props) {
           {labels.signOut}
         </button>
       </div>
-    </details>
+    </DropdownDetails>
   );
 }

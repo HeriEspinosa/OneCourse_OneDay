@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   Award,
   BarChart3,
@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@one/ui';
+import { useDismissOnOutside, type DismissReason } from '@/lib/use-dismiss-on-outside';
 
 export type NavIconKey =
   | 'courses'
@@ -81,6 +82,21 @@ const ICONS: Record<NavIconKey, typeof BookOpen> = {
 export function StudioSidebar({ groups, navLabel, openLabel, closeLabel }: Props) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const asideRef = useRef<HTMLElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  const dismiss = useCallback((reason: DismissReason) => {
+    setOpen(false);
+    if (reason === 'escape') {
+      toggleRef.current?.focus();
+    }
+  }, []);
+
+  useDismissOnOutside({
+    containerRef: asideRef,
+    active: open,
+    onDismiss: dismiss,
+  });
 
   const isActive = (item: StudioNavItem) => {
     if (item.exact) return pathname === item.href || pathname.startsWith(`${item.href}/courses/`);
@@ -88,9 +104,13 @@ export function StudioSidebar({ groups, navLabel, openLabel, closeLabel }: Props
   };
 
   return (
-    <aside className="lg:sticky lg:top-14 lg:h-[calc(100dvh-3.5rem)] lg:border-r lg:border-line lg:bg-card">
+    <aside
+      ref={asideRef}
+      className="lg:sticky lg:top-14 lg:h-[calc(100dvh-3.5rem)] lg:border-r lg:border-line lg:bg-card"
+    >
       <div className="flex items-center justify-between border-b border-line bg-card px-4 py-2.5 lg:hidden">
         <button
+          ref={toggleRef}
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
