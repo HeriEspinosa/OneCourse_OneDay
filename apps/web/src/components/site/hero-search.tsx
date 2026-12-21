@@ -32,7 +32,10 @@ export function HeroSearch({
         placeholder={placeholder}
         className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted sm:h-11 sm:text-lg"
       />
-      <button type="submit" className="btn btn-primary shrink-0 px-4 py-2 text-sm sm:px-5 sm:py-2.5 sm:text-[0.95rem]">
+      <button
+        type="submit"
+        className="btn btn-primary shrink-0 px-4 py-2 text-sm sm:px-5 sm:py-2.5 sm:text-[0.95rem]"
+      >
         {label}
       </button>
     </form>

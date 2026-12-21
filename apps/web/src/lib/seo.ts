@@ -42,7 +42,8 @@ export function pageMetadata(params: {
   const languages: Record<string, string> = {};
   for (const l of LOCALES) if (paths[l]) languages[LOCALE_META[l].hreflang] = absolute(paths[l]!);
   if (paths.es) languages['x-default'] = absolute(paths.es);
-  const resolvedImage = params.image ?? (params.useSegmentOgImage ? undefined : absolute(`/${locale}/opengraph-image`));
+  const resolvedImage =
+    params.image ?? (params.useSegmentOgImage ? undefined : absolute(`/${locale}/opengraph-image`));
   return {
     title: params.absoluteTitle ? { absolute: params.title } : params.title,
     description: params.description,

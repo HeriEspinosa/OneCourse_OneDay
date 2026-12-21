@@ -1,7 +1,7 @@
 // Mezcla de narración con ganancia fija a -19 LUFS y limitador suave (sin compresor).
-import { spawn } from "node:child_process";
+import { spawn } from 'node:child_process';
 
-export const FFMPEG = process.env.FFMPEG_PATH || "ffmpeg";
+export const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg';
 export const TARGET_LUFS = -19;
 
 /** Grafo que coloca cada frase en su instante (`at`, ms). La entrada 0 es el video. */
@@ -9,7 +9,7 @@ export const voiceGraph = (clips) => {
   const parts = clips.map(
     (c, i) => `[${i + 1}:a]aresample=48000:filter_size=64,adelay=${c.at}|${c.at}[a${i}]`,
   );
-  return `${parts.join(";")};${clips.map((_, i) => `[a${i}]`).join("")}amix=inputs=${clips.length}:normalize=0,highpass=f=70`;
+  return `${parts.join(';')};${clips.map((_, i) => `[a${i}]`).join('')}amix=inputs=${clips.length}:normalize=0,highpass=f=70`;
 };
 
 /** Sonoridad integrada (LUFS) de un grafo de audio. */
@@ -18,25 +18,25 @@ export const measureLoudness = (inputs, graph) =>
     const p = spawn(
       FFMPEG,
       [
-        "-hide_banner",
-        "-nostats",
+        '-hide_banner',
+        '-nostats',
         ...inputs,
-        "-filter_complex",
+        '-filter_complex',
         `${graph},loudnorm=print_format=json[m]`,
-        "-map",
-        "[m]",
-        "-f",
-        "null",
-        "-",
+        '-map',
+        '[m]',
+        '-f',
+        'null',
+        '-',
       ],
-      { stdio: ["ignore", "ignore", "pipe"] },
+      { stdio: ['ignore', 'ignore', 'pipe'] },
     );
-    let err = "";
-    p.stderr.on("data", (d) => (err += d));
-    p.on("close", () => {
+    let err = '';
+    p.stderr.on('data', (d) => (err += d));
+    p.on('close', () => {
       const m = /"input_i"\s*:\s*"(-?[\d.]+)"/.exec(err);
       if (m) res(Number(m[1]));
-      else rej(new Error("no se pudo medir la sonoridad: " + err.slice(-300)));
+      else rej(new Error('no se pudo medir la sonoridad: ' + err.slice(-300)));
     });
   });
 
@@ -46,8 +46,8 @@ export const mixGraph = (voice, gainDb) =>
 
 /** Entradas de ffmpeg y grafo [aout] listos para mezclar las frases sobre `videoFile`. */
 export async function narrationMix(videoFile, clips) {
-  const inputs = clips.flatMap((c) => ["-i", c.file]);
+  const inputs = clips.flatMap((c) => ['-i', c.file]);
   const voice = voiceGraph(clips);
-  const gain = TARGET_LUFS - (await measureLoudness(["-i", videoFile, ...inputs], voice));
+  const gain = TARGET_LUFS - (await measureLoudness(['-i', videoFile, ...inputs], voice));
   return { inputs, graph: mixGraph(voice, gain) };
 }

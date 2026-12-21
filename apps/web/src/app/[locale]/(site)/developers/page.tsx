@@ -145,9 +145,8 @@ export default async function DevelopersPage() {
               autorizados para embeds.
             </li>
             <li>
-              Envía la key como{' '}
-              <code className="break-all">Authorization: Bearer one_live_…</code> o{' '}
-              <code>X-API-Key</code>.
+              Envía la key como <code className="break-all">Authorization: Bearer one_live_…</code>{' '}
+              o <code>X-API-Key</code>.
             </li>
           </ul>
         </section>

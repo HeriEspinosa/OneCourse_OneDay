@@ -2,30 +2,30 @@
 // en dos variantes: editorial clara (papel #FAF9F6) y alto contraste oscura (tinta #0E0E10).
 // Respeta la zona libre inferior derecha para el indicador de duración de YouTube.
 // Autor: Ing. Heri Espinosa
-import fs from "node:fs";
-import { createRequire } from "node:module";
-import path from "node:path";
-import { PATHS } from "../lib/paths.mjs";
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { PATHS } from '../lib/paths.mjs';
 
-const requireFromWeb = createRequire(path.join(PATHS.appRoot, "apps", "web", "package.json"));
-const { chromium } = requireFromWeb("@playwright/test");
+const requireFromWeb = createRequire(path.join(PATHS.appRoot, 'apps', 'web', 'package.json'));
+const { chromium } = requireFromWeb('@playwright/test');
 
-const HOME_SHOT = path.join(PATHS.promoOut, "_captures", "desktop", "home.png");
-const METHOD_SHOT = path.join(PATHS.promoOut, "_captures", "desktop", "method.png");
+const HOME_SHOT = path.join(PATHS.promoOut, '_captures', 'desktop', 'home.png');
+const METHOD_SHOT = path.join(PATHS.promoOut, '_captures', 'desktop', 'method.png');
 
 function buildHtml({ dark, homeDataUrl, methodDataUrl }) {
-  const bg = dark ? "#0E0E10" : "#FAF9F6";
-  const ink = dark ? "#FAF9F6" : "#0E0E10";
-  const muted = dark ? "#B8B8C2" : "#5C5C66";
-  const cardBg = dark ? "rgba(255,255,255,0.08)" : "#FFFFFF";
-  const cardBorder = dark ? "rgba(255,255,255,0.18)" : "#D3CFC5";
-  const sun = dark ? "#FF7A3D" : "#FF5B14";
-  const sunStrong = dark ? "#FF8C55" : "#C93B04";
-  const ringFill = dark ? "#FAF9F6" : "#0E0E10";
+  const bg = dark ? '#0E0E10' : '#FAF9F6';
+  const ink = dark ? '#FAF9F6' : '#0E0E10';
+  const muted = dark ? '#B8B8C2' : '#5C5C66';
+  const cardBg = dark ? 'rgba(255,255,255,0.08)' : '#FFFFFF';
+  const cardBorder = dark ? 'rgba(255,255,255,0.18)' : '#D3CFC5';
+  const sun = dark ? '#FF7A3D' : '#FF5B14';
+  const sunStrong = dark ? '#FF8C55' : '#C93B04';
+  const ringFill = dark ? '#FAF9F6' : '#0E0E10';
   const glow = dark
-    ? "radial-gradient(55% 65% at 80% 25%, rgba(255,91,20,0.34), transparent 68%), radial-gradient(45% 55% at 12% 90%, rgba(47,91,255,0.22), transparent 68%)"
-    : "radial-gradient(58% 62% at 84% 18%, rgba(255,91,20,0.18), transparent 66%), radial-gradient(45% 50% at 10% 90%, rgba(47,91,255,0.10), transparent 68%)";
-  const gridColor = dark ? "rgba(255,255,255,0.04)" : "rgba(14,14,16,0.04)";
+    ? 'radial-gradient(55% 65% at 80% 25%, rgba(255,91,20,0.34), transparent 68%), radial-gradient(45% 55% at 12% 90%, rgba(47,91,255,0.22), transparent 68%)'
+    : 'radial-gradient(58% 62% at 84% 18%, rgba(255,91,20,0.18), transparent 66%), radial-gradient(45% 50% at 10% 90%, rgba(47,91,255,0.10), transparent 68%)';
+  const gridColor = dark ? 'rgba(255,255,255,0.04)' : 'rgba(14,14,16,0.04)';
 
   return `<!doctype html>
 <html lang="es">
@@ -109,8 +109,8 @@ function buildHtml({ dark, homeDataUrl, methodDataUrl }) {
     align-self: flex-start;
     padding: 9px 18px;
     border-radius: 999px;
-    background: ${dark ? "rgba(255,91,20,0.20)" : "#FFF0E8"};
-    border: 2px solid ${dark ? "rgba(255,122,61,0.55)" : "rgba(255,91,20,0.45)"};
+    background: ${dark ? 'rgba(255,91,20,0.20)' : '#FFF0E8'};
+    border: 2px solid ${dark ? 'rgba(255,122,61,0.55)' : 'rgba(255,91,20,0.45)'};
     font-family: "JetBrains Mono", monospace;
     font-size: 18px;
     font-weight: 700;
@@ -169,8 +169,8 @@ function buildHtml({ dark, homeDataUrl, methodDataUrl }) {
   .stat-chip {
     padding: 8px 14px;
     border-radius: 999px;
-    background: ${dark ? "#FFFFFF" : "#0E0E10"};
-    color: ${dark ? "#0E0E10" : "#FAF9F6"};
+    background: ${dark ? '#FFFFFF' : '#0E0E10'};
+    color: ${dark ? '#0E0E10' : '#FAF9F6'};
     font-size: 16px;
     font-weight: 800;
     white-space: nowrap;
@@ -199,10 +199,10 @@ function buildHtml({ dark, homeDataUrl, methodDataUrl }) {
     height: 360px;
     border-radius: 22px;
     overflow: hidden;
-    border: 2px solid ${dark ? "rgba(255,255,255,0.22)" : "#D3CFC5"};
+    border: 2px solid ${dark ? 'rgba(255,255,255,0.22)' : '#D3CFC5'};
     box-shadow: 0 24px 60px rgba(0,0,0,0.25);
     transform: rotate(3.2deg);
-    opacity: ${dark ? "0.92" : "0.95"};
+    opacity: ${dark ? '0.92' : '0.95'};
     background: #FAF9F6;
   }
   .shot-back img {
@@ -221,9 +221,9 @@ function buildHtml({ dark, homeDataUrl, methodDataUrl }) {
     margin-right: 16px;
     border-radius: 24px;
     overflow: hidden;
-    border: 3px solid ${dark ? "rgba(255,255,255,0.28)" : "#0E0E10"};
+    border: 3px solid ${dark ? 'rgba(255,255,255,0.28)' : '#0E0E10'};
     box-shadow:
-      0 36px 80px rgba(0,0,0,${dark ? "0.55" : "0.22"}),
+      0 36px 80px rgba(0,0,0,${dark ? '0.55' : '0.22'}),
       0 10px 24px rgba(0,0,0,0.12);
     transform: rotate(-1.8deg);
     background: #FAF9F6;
@@ -347,26 +347,29 @@ function buildHtml({ dark, homeDataUrl, methodDataUrl }) {
 }
 
 async function main() {
-  const homeDataUrl = `data:image/png;base64,${fs.readFileSync(HOME_SHOT).toString("base64")}`;
-  const methodDataUrl = `data:image/png;base64,${fs.readFileSync(METHOD_SHOT).toString("base64")}`;
+  const homeDataUrl = `data:image/png;base64,${fs.readFileSync(HOME_SHOT).toString('base64')}`;
+  const methodDataUrl = `data:image/png;base64,${fs.readFileSync(METHOD_SHOT).toString('base64')}`;
 
-  const browser = await chromium.launch({ headless: true, args: ["--lang=es-ES"] });
+  const browser = await chromium.launch({ headless: true, args: ['--lang=es-ES'] });
   try {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 });
+    const ctx = await browser.newContext({
+      viewport: { width: 1280, height: 720 },
+      deviceScaleFactor: 2,
+    });
     const page = await ctx.newPage();
 
     const variants = [
-      { file: "miniatura-youtube-linkedin-clara.jpg", dark: false },
-      { file: "miniatura-youtube-linkedin-oscura.jpg", dark: true },
+      { file: 'miniatura-youtube-linkedin-clara.jpg', dark: false },
+      { file: 'miniatura-youtube-linkedin-oscura.jpg', dark: true },
     ];
 
     for (const v of variants) {
       await page.setContent(buildHtml({ dark: v.dark, homeDataUrl, methodDataUrl }), {
-        waitUntil: "networkidle",
+        waitUntil: 'networkidle',
       });
       await page.evaluate(() => document.fonts.ready);
       const dest = path.join(PATHS.promoOut, v.file);
-      await page.screenshot({ path: dest, type: "jpeg", quality: 94 });
+      await page.screenshot({ path: dest, type: 'jpeg', quality: 94 });
       console.log(`✓ Miniatura generada → ${dest}`);
     }
   } finally {

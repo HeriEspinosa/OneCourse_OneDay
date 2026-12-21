@@ -4,22 +4,22 @@
 //
 // Uso:
 //   node tools/video-generate/script/promo/render-promo.mjs [--only 16x9|9x16] [--no-subs]
-import { spawn } from "node:child_process";
-import fs from "node:fs";
-import { createRequire } from "node:module";
-import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { FFMPEG, narrationMix } from "../lib/mix.mjs";
-import { PATHS } from "../lib/paths.mjs";
-import { voiceClip } from "../lib/voice.mjs";
-import { buildSocialCopies, buildSubtitles, PROMO_SCENES } from "./promo-script.mjs";
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { FFMPEG, narrationMix } from '../lib/mix.mjs';
+import { PATHS } from '../lib/paths.mjs';
+import { voiceClip } from '../lib/voice.mjs';
+import { buildSocialCopies, buildSubtitles, PROMO_SCENES } from './promo-script.mjs';
 
-const requireFromWeb = createRequire(path.join(PATHS.appRoot, "apps", "web", "package.json"));
-const { chromium } = requireFromWeb("@playwright/test");
+const requireFromWeb = createRequire(path.join(PATHS.appRoot, 'apps', 'web', 'package.json'));
+const { chromium } = requireFromWeb('@playwright/test');
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const STAGE_URL = pathToFileURL(path.join(HERE, "stage.html")).href;
-const CAPTURES_DIR = path.join(PATHS.promoOut, "_captures");
+const STAGE_URL = pathToFileURL(path.join(HERE, 'stage.html')).href;
+const CAPTURES_DIR = path.join(PATHS.promoOut, '_captures');
 const FPS = 30;
 const BREATH_MS = 450; // respiro natural entre escenas (spot publicitario ágil)
 const INTRO_LEAD_MS = 350;
@@ -32,9 +32,9 @@ function loadCapturesAsDataUrls(variant) {
   }
   const map = {};
   for (const file of fs.readdirSync(dir)) {
-    if (!file.endsWith(".png")) continue;
-    const key = file.replace(/\.png$/, "");
-    const b64 = fs.readFileSync(path.join(dir, file)).toString("base64");
+    if (!file.endsWith('.png')) continue;
+    const key = file.replace(/\.png$/, '');
+    const b64 = fs.readFileSync(path.join(dir, file)).toString('base64');
     map[key] = `data:image/png;base64,${b64}`;
   }
   return map;
@@ -88,10 +88,10 @@ function buildTimeline() {
 
 function runFfmpeg(args, label) {
   return new Promise((resolve, reject) => {
-    const proc = spawn(FFMPEG, args, { stdio: ["pipe", "ignore", "pipe"] });
-    let err = "";
-    proc.stderr.on("data", (d) => (err += d));
-    proc.on("close", (code) => {
+    const proc = spawn(FFMPEG, args, { stdio: ['pipe', 'ignore', 'pipe'] });
+    let err = '';
+    proc.stderr.on('data', (d) => (err += d));
+    proc.on('close', (code) => {
       if (code === 0) resolve();
       else reject(new Error(`ffmpeg (${label}) salió con código ${code}:\n${err.slice(-600)}`));
     });
@@ -102,72 +102,71 @@ async function renderFormat({ name, width, height, vertical, burnSubtitles, time
   fs.mkdirSync(PATHS.promoOut, { recursive: true });
   const rawMp4 = path.join(PATHS.promoOut, `_${name}-video.mp4`);
   const finalMp4 = path.join(PATHS.promoOut, `${name}.mp4`);
-  const captures = loadCapturesAsDataUrls(vertical ? "mobile" : "desktop");
+  const captures = loadCapturesAsDataUrls(vertical ? 'mobile' : 'desktop');
   const totalFrames = Math.ceil((timeline.totalMs / 1000) * FPS);
 
-  console.log(`\n▶ Renderizando ${name} (${width}×${height}, ${totalFrames} cuadros, ${(timeline.totalMs / 1000).toFixed(1)} s)…`);
+  console.log(
+    `\n▶ Renderizando ${name} (${width}×${height}, ${totalFrames} cuadros, ${(timeline.totalMs / 1000).toFixed(1)} s)…`,
+  );
 
   const browser = await chromium.launch({
     headless: true,
-    args: ["--lang=es-ES", "--font-render-hinting=none"],
+    args: ['--lang=es-ES', '--font-render-hinting=none'],
   });
   const ctx = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: 1,
-    locale: "es-ES",
+    locale: 'es-ES',
   });
   const page = await ctx.newPage();
-  await page.goto(STAGE_URL, { waitUntil: "networkidle", timeout: 45000 });
+  await page.goto(STAGE_URL, { waitUntil: 'networkidle', timeout: 45000 });
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
-  await page.evaluate(
-    (cfg) => window.__initPromo(cfg),
-    {
-      vertical,
-      burnSubtitles,
-      totalMs: timeline.totalMs,
-      scenes: timeline.scenes,
-      cues,
-      captures,
-    },
-  );
+  await page.evaluate((cfg) => window.__initPromo(cfg), {
+    vertical,
+    burnSubtitles,
+    totalMs: timeline.totalMs,
+    scenes: timeline.scenes,
+    cues,
+    captures,
+  });
 
   // Pipe de cuadros JPEG de alta calidad directamente a ffmpeg para evitar miles de archivos en disco.
   const ff = spawn(
     FFMPEG,
     [
-      "-y",
-      "-hide_banner",
-      "-loglevel",
-      "error",
-      "-f",
-      "image2pipe",
-      "-vcodec",
-      "mjpeg",
-      "-framerate",
+      '-y',
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-f',
+      'image2pipe',
+      '-vcodec',
+      'mjpeg',
+      '-framerate',
       String(FPS),
-      "-i",
-      "pipe:0",
-      "-c:v",
-      "libx264",
-      "-preset",
-      "medium",
-      "-crf",
-      "18",
-      "-pix_fmt",
-      "yuv420p",
-      "-movflags",
-      "+faststart",
+      '-i',
+      'pipe:0',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'medium',
+      '-crf',
+      '18',
+      '-pix_fmt',
+      'yuv420p',
+      '-movflags',
+      '+faststart',
       rawMp4,
     ],
-    { stdio: ["pipe", "ignore", "pipe"] },
+    { stdio: ['pipe', 'ignore', 'pipe'] },
   );
 
-  let ffErr = "";
-  ff.stderr.on("data", (d) => (ffErr += d));
+  let ffErr = '';
+  ff.stderr.on('data', (d) => (ffErr += d));
   const ffDone = new Promise((resolve, reject) => {
-    ff.on("close", (code) => {
+    ff.on('close', (code) => {
       if (code === 0) resolve();
       else reject(new Error(`ffmpeg encode ${name} falló (${code}): ${ffErr.slice(-500)}`));
     });
@@ -178,13 +177,13 @@ async function renderFormat({ name, width, height, vertical, burnSubtitles, time
   for (let frame = 0; frame < totalFrames; frame++) {
     const ms = Math.round((frame / FPS) * 1000);
     await page.evaluate((t) => window.__setTime(t), ms);
-    const { data } = await cdp.send("Page.captureScreenshot", {
-      format: "jpeg",
+    const { data } = await cdp.send('Page.captureScreenshot', {
+      format: 'jpeg',
       quality: 94,
     });
-    const buf = Buffer.from(data, "base64");
+    const buf = Buffer.from(data, 'base64');
     if (!ff.stdin.write(buf)) {
-      await new Promise((r) => ff.stdin.once("drain", r));
+      await new Promise((r) => ff.stdin.once('drain', r));
     }
     if ((frame + 1) % 300 === 0 || frame === totalFrames - 1) {
       const pct = (((frame + 1) / totalFrames) * 100).toFixed(0);
@@ -200,30 +199,30 @@ async function renderFormat({ name, width, height, vertical, burnSubtitles, time
   const { inputs, graph } = await narrationMix(rawMp4, timeline.audioClips);
   await runFfmpeg(
     [
-      "-y",
-      "-hide_banner",
-      "-loglevel",
-      "error",
-      "-i",
+      '-y',
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-i',
       rawMp4,
       ...inputs,
-      "-filter_complex",
+      '-filter_complex',
       graph,
-      "-map",
-      "0:v:0",
-      "-map",
-      "[aout]",
-      "-c:v",
-      "copy",
-      "-c:a",
-      "aac",
-      "-b:a",
-      "192k",
-      "-ar",
-      "48000",
-      "-shortest",
-      "-movflags",
-      "+faststart",
+      '-map',
+      '0:v:0',
+      '-map',
+      '[aout]',
+      '-c:v',
+      'copy',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      '-ar',
+      '48000',
+      '-shortest',
+      '-movflags',
+      '+faststart',
       finalMp4,
     ],
     `mix-${name}`,
@@ -235,20 +234,20 @@ async function renderFormat({ name, width, height, vertical, burnSubtitles, time
 
 async function main() {
   const args = process.argv.slice(2);
-  const onlyIdx = args.indexOf("--only");
+  const onlyIdx = args.indexOf('--only');
   const only = onlyIdx !== -1 ? args[onlyIdx + 1] : null;
-  const burnSubtitles = !args.includes("--no-subs");
+  const burnSubtitles = !args.includes('--no-subs');
 
   const timeline = buildTimeline();
   const subs16 = buildSubtitles(timeline.audioClips, 40);
   const subs9 = buildSubtitles(timeline.audioClips, 28);
 
   fs.mkdirSync(PATHS.promoOut, { recursive: true });
-  fs.writeFileSync(path.join(PATHS.promoOut, "subtitulos-16x9.es.srt"), subs16.srt, "utf8");
-  fs.writeFileSync(path.join(PATHS.promoOut, "subtitulos-9x16.es.srt"), subs9.srt, "utf8");
-  fs.writeFileSync(path.join(PATHS.promoOut, "copys-redes.md"), buildSocialCopies(), "utf8");
+  fs.writeFileSync(path.join(PATHS.promoOut, 'subtitulos-16x9.es.srt'), subs16.srt, 'utf8');
+  fs.writeFileSync(path.join(PATHS.promoOut, 'subtitulos-9x16.es.srt'), subs9.srt, 'utf8');
+  fs.writeFileSync(path.join(PATHS.promoOut, 'copys-redes.md'), buildSocialCopies(), 'utf8');
   fs.writeFileSync(
-    path.join(PATHS.promoOut, "timeline.json"),
+    path.join(PATHS.promoOut, 'timeline.json'),
     JSON.stringify(
       {
         totalMs: timeline.totalMs,
@@ -264,12 +263,12 @@ async function main() {
       null,
       2,
     ),
-    "utf8",
+    'utf8',
   );
 
-  if (!only || only === "16x9") {
+  if (!only || only === '16x9') {
     await renderFormat({
-      name: "onecourse-oneday-promo-16x9",
+      name: 'onecourse-oneday-promo-16x9',
       width: 1920,
       height: 1080,
       vertical: false,
@@ -278,9 +277,9 @@ async function main() {
       cues: subs16.cues,
     });
   }
-  if (!only || only === "9x16") {
+  if (!only || only === '9x16') {
     await renderFormat({
-      name: "onecourse-oneday-promo-9x16",
+      name: 'onecourse-oneday-promo-9x16',
       width: 1080,
       height: 1920,
       vertical: true,

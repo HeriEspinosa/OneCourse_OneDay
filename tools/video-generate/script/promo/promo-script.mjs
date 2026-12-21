@@ -4,21 +4,21 @@
 // Uso:
 //   node tools/video-generate/script/promo/promo-script.mjs export   -> genera promo-guion.json
 //   node tools/video-generate/script/promo/promo-script.mjs social   -> genera copys-redes.md
-import fs from "node:fs";
-import path from "node:path";
-import { PATHS } from "../lib/paths.mjs";
-import { DEFAULT_SAY, lineKey, speakable } from "../lib/voice.mjs";
+import fs from 'node:fs';
+import path from 'node:path';
+import { PATHS } from '../lib/paths.mjs';
+import { DEFAULT_SAY, lineKey, speakable } from '../lib/voice.mjs';
 
 export const PROMO_BRAND = Object.freeze({
-  name: "OneCourse OneDay",
-  tagline: "Un concepto. Una práctica. Un día.",
-  siteUrl: "https://one-course-one-day.vercel.app/es",
-  siteDisplay: "one-course-one-day.vercel.app/es",
-  githubUrl: "https://github.com/HeriEspinosa/OneCourse_OneDay",
-  githubDisplay: "github.com/HeriEspinosa/OneCourse_OneDay",
-  supportUrl: "https://one-course-one-day.vercel.app/es/apoyar",
-  contactEmail: "hola@onecourseoneday.com",
-  author: "Ing. Heri Espinosa",
+  name: 'OneCourse OneDay',
+  tagline: 'Un concepto. Una práctica. Un día.',
+  siteUrl: 'https://one-course-one-day.vercel.app/es',
+  siteDisplay: 'one-course-one-day.vercel.app/es',
+  githubUrl: 'https://github.com/HeriEspinosa/OneCourse_OneDay',
+  githubDisplay: 'github.com/HeriEspinosa/OneCourse_OneDay',
+  supportUrl: 'https://one-course-one-day.vercel.app/es/apoyar',
+  contactEmail: 'hola@onecourseoneday.com',
+  author: 'Ing. Heri Espinosa',
 });
 
 /**
@@ -28,105 +28,105 @@ export const PROMO_BRAND = Object.freeze({
  */
 export const PROMO_SCENES = [
   {
-    id: "01-gancho",
-    kicker: "LA REALIDAD AL APRENDER",
-    headline: "Aprender no es ver horas de video.",
-    subheadline: "Es poder hacer algo que ayer no podías hacer.",
-    type: "hook",
-    capture: "home",
-    text: "¿Cuántos cursos empezaste y nunca terminaste? Aprender no es ver horas de video. Aprender es poder hacer algo que ayer no podías hacer.",
+    id: '01-gancho',
+    kicker: 'LA REALIDAD AL APRENDER',
+    headline: 'Aprender no es ver horas de video.',
+    subheadline: 'Es poder hacer algo que ayer no podías hacer.',
+    type: 'hook',
+    capture: 'home',
+    text: '¿Cuántos cursos empezaste y nunca terminaste? Aprender no es ver horas de video. Aprender es poder hacer algo que ayer no podías hacer.',
   },
   {
-    id: "02-presentacion",
-    kicker: "PROYECTO ABIERTO · 100 % GRATIS",
-    headline: "OneCourse OneDay",
-    subheadline: "Hecho para ayudarte a aprender de verdad.",
-    type: "hero-web",
-    capture: "home",
-    urlBar: "https://one-course-one-day.vercel.app/es",
-    badge: "100 % GRATIS · SIN ANUNCIOS",
-    text: "Por eso creé OneCourse OneDay, un proyecto abierto y cien por ciento gratuito pensado para ayudarte a aprender de verdad.",
+    id: '02-presentacion',
+    kicker: 'PROYECTO ABIERTO · 100 % GRATIS',
+    headline: 'OneCourse OneDay',
+    subheadline: 'Hecho para ayudarte a aprender de verdad.',
+    type: 'hero-web',
+    capture: 'home',
+    urlBar: 'https://one-course-one-day.vercel.app/es',
+    badge: '100 % GRATIS · SIN ANUNCIOS',
+    text: 'Por eso creé OneCourse OneDay, un proyecto abierto y cien por ciento gratuito pensado para ayudarte a aprender de verdad.',
   },
   {
-    id: "03-metodo-one-leyes",
-    kicker: "NUEVA METODOLOGÍA PROPIA",
-    headline: "El Método ONE",
-    subheadline: "Un concepto. Una práctica. Un día.",
-    type: "method-laws",
-    capture: "method",
-    urlBar: "https://one-course-one-day.vercel.app/es/metodo-one",
-    text: "Su corazón es una metodología nueva que diseñé desde cero: el Método ONE. Se sostiene sobre tres leyes claras. Un concepto por unidad, sin relleno. Una práctica obligatoria en cada concepto. Y un día para terminar cada curso completo.",
+    id: '03-metodo-one-leyes',
+    kicker: 'NUEVA METODOLOGÍA PROPIA',
+    headline: 'El Método ONE',
+    subheadline: 'Un concepto. Una práctica. Un día.',
+    type: 'method-laws',
+    capture: 'method',
+    urlBar: 'https://one-course-one-day.vercel.app/es/metodo-one',
+    text: 'Su corazón es una metodología nueva que diseñé desde cero: el Método ONE. Se sostiene sobre tres leyes claras. Un concepto por unidad, sin relleno. Una práctica obligatoria en cada concepto. Y un día para terminar cada curso completo.',
   },
   {
-    id: "04-ciclo-one",
-    kicker: "CADA CONCEPTO · SIN EXCEPCIONES",
-    headline: "El ciclo O·N·E",
-    subheadline: "Objetivo · Noción · Ejecución verificada",
-    type: "one-cycle",
-    capture: "concept",
-    urlBar: "https://one-course-one-day.vercel.app/es/cursos/sql-esencial/select-y-where",
-    text: "Cada concepto sigue siempre el mismo ciclo: O, N, E. Objetivo verificable con un verbo de acción. Noción mínima, directa al punto. Y Ejecución real, calificada en el servidor, donde cada intento cambia para que domines el tema sin trampas.",
+    id: '04-ciclo-one',
+    kicker: 'CADA CONCEPTO · SIN EXCEPCIONES',
+    headline: 'El ciclo O·N·E',
+    subheadline: 'Objetivo · Noción · Ejecución verificada',
+    type: 'one-cycle',
+    capture: 'concept',
+    urlBar: 'https://one-course-one-day.vercel.app/es/cursos/sql-esencial/select-y-where',
+    text: 'Cada concepto sigue siempre el mismo ciclo: O, N, E. Objetivo verificable con un verbo de acción. Noción mínima, directa al punto. Y Ejecución real, calificada en el servidor, donde cada intento cambia para que domines el tema sin trampas.',
   },
   {
-    id: "05-practicas-y-check",
-    kicker: "PRÁCTICA ANTI-TRAMPA + ONE CHECK",
-    headline: "Código, SQL, HTML y simulaciones.",
-    subheadline: "Calificado en el servidor con tests ocultos.",
-    type: "practices",
-    capture: "course-sql",
-    urlBar: "https://one-course-one-day.vercel.app/es/cursos/sql-esencial",
-    text: "Aquí escribes código en JavaScript, TypeScript o Python, ejecutas consultas reales en PostgreSQL, construyes interfaces en HTML y CSS, o resuelves simulaciones y retos dinámicos. Además, el sistema ONE Check garantiza que ningún curso se publique si no cumple el método.",
+    id: '05-practicas-y-check',
+    kicker: 'PRÁCTICA ANTI-TRAMPA + ONE CHECK',
+    headline: 'Código, SQL, HTML y simulaciones.',
+    subheadline: 'Calificado en el servidor con tests ocultos.',
+    type: 'practices',
+    capture: 'course-sql',
+    urlBar: 'https://one-course-one-day.vercel.app/es/cursos/sql-esencial',
+    text: 'Aquí escribes código en JavaScript, TypeScript o Python, ejecutas consultas reales en PostgreSQL, construyes interfaces en HTML y CSS, o resuelves simulaciones y retos dinámicos. Además, el sistema ONE Check garantiza que ningún curso se publique si no cumple el método.',
   },
   {
-    id: "06-catalogo-rutas",
-    kicker: "CATÁLOGO BILINGÜE ES · EN",
-    headline: "66 cursos · 40 rutas · 23 especializaciones",
-    subheadline: "Un curso por día hacia una profesión real.",
-    type: "catalog",
-    capture: "paths",
-    secondaryCapture: "courses",
-    urlBar: "https://one-course-one-day.vercel.app/es/rutas",
-    text: "Hoy ya tienes sesenta y seis cursos bilingües en español e inglés, organizados en cinco ramas, cuarenta rutas de un curso por día y veintitrés especializaciones profesionales: tecnología, inteligencia artificial, datos, diseño, producto, negocios y liderazgo.",
+    id: '06-catalogo-rutas',
+    kicker: 'CATÁLOGO BILINGÜE ES · EN',
+    headline: '66 cursos · 40 rutas · 23 especializaciones',
+    subheadline: 'Un curso por día hacia una profesión real.',
+    type: 'catalog',
+    capture: 'paths',
+    secondaryCapture: 'courses',
+    urlBar: 'https://one-course-one-day.vercel.app/es/rutas',
+    text: 'Hoy ya tienes sesenta y seis cursos bilingües en español e inglés, organizados en cinco ramas, cuarenta rutas de un curso por día y veintitrés especializaciones profesionales: tecnología, inteligencia artificial, datos, diseño, producto, negocios y liderazgo.',
   },
   {
-    id: "07-certificacion-one",
-    kicker: "CERTIFICACIÓN BASADA EN EVIDENCIA",
-    headline: "Certificados ONE verificables",
-    subheadline: "Dominio ≥ 85 % · Ritmo ONE · Repaso a 7 días",
-    type: "certificates",
-    capture: "certificates",
-    urlBar: "https://one-course-one-day.vercel.app/es/certificados",
-    text: "Cuando demuestras dominio real con ochenta y cinco por ciento o más y constancia en días distintos, ganas un certificado ONE verificable públicamente, listo para tu portafolio y para añadir a LinkedIn. Las especializaciones incluso validan tu retención días después.",
+    id: '07-certificacion-one',
+    kicker: 'CERTIFICACIÓN BASADA EN EVIDENCIA',
+    headline: 'Certificados ONE verificables',
+    subheadline: 'Dominio ≥ 85 % · Ritmo ONE · Repaso a 7 días',
+    type: 'certificates',
+    capture: 'certificates',
+    urlBar: 'https://one-course-one-day.vercel.app/es/certificados',
+    text: 'Cuando demuestras dominio real con ochenta y cinco por ciento o más y constancia en días distintos, ganas un certificado ONE verificable públicamente, listo para tu portafolio y para añadir a LinkedIn. Las especializaciones incluso validan tu retención días después.',
   },
   {
-    id: "08-ecosistema",
-    kicker: "MÁS QUE UNA WEB DE CURSOS",
-    headline: "Equipos, Offline, Studio, API y MCP",
-    subheadline: "Abierto a personas, empresas y agentes de IA.",
-    type: "ecosystem",
-    capture: "developers",
-    secondaryCapture: "specializations",
-    urlBar: "https://one-course-one-day.vercel.app/es/desarrolladores",
-    text: "También incluye espacios gratuitos para equipos, lectura sin conexión, un Studio editorial para crear cursos, API REST abierta y servidor MCP para conectar agentes de inteligencia artificial.",
+    id: '08-ecosistema',
+    kicker: 'MÁS QUE UNA WEB DE CURSOS',
+    headline: 'Equipos, Offline, Studio, API y MCP',
+    subheadline: 'Abierto a personas, empresas y agentes de IA.',
+    type: 'ecosystem',
+    capture: 'developers',
+    secondaryCapture: 'specializations',
+    urlBar: 'https://one-course-one-day.vercel.app/es/desarrolladores',
+    text: 'También incluye espacios gratuitos para equipos, lectura sin conexión, un Studio editorial para crear cursos, API REST abierta y servidor MCP para conectar agentes de inteligencia artificial.',
   },
   {
-    id: "09-apoyar-patrocinadores",
-    kicker: "100 % GRATIS PARA SIEMPRE",
-    headline: "Apoya o sé patrocinador",
-    subheadline: "Sin anuncios, sin paywalls, sostenido por la comunidad.",
-    type: "support",
-    capture: "donate",
-    urlBar: "https://one-course-one-day.vercel.app/es/apoyar",
-    text: "Todo es cien por ciento gratuito, sin anuncios ni muros de pago. Si este proyecto te aporta valor, puedes apoyarlo con una donación voluntaria en la página o sumarte como patrocinador para ayudarnos a sostener los servidores y crear nuevos cursos.",
+    id: '09-apoyar-patrocinadores',
+    kicker: '100 % GRATIS PARA SIEMPRE',
+    headline: 'Apoya o sé patrocinador',
+    subheadline: 'Sin anuncios, sin paywalls, sostenido por la comunidad.',
+    type: 'support',
+    capture: 'donate',
+    urlBar: 'https://one-course-one-day.vercel.app/es/apoyar',
+    text: 'Todo es cien por ciento gratuito, sin anuncios ni muros de pago. Si este proyecto te aporta valor, puedes apoyarlo con una donación voluntaria en la página o sumarte como patrocinador para ayudarnos a sostener los servidores y crear nuevos cursos.',
   },
   {
-    id: "10-cierre-cta",
-    kicker: "EMPIEZA HOY · TERMÍNALO HOY",
-    headline: "Un concepto. Una práctica. Un día.",
-    subheadline: "OneCourse OneDay · Proyecto abierto en GitHub",
-    type: "outro",
-    capture: "home",
-    text: "Empieza hoy mismo en one-course-one-day punto vercel punto app, explora el código en GitHub y aprende un curso en un día.",
+    id: '10-cierre-cta',
+    kicker: 'EMPIEZA HOY · TERMÍNALO HOY',
+    headline: 'Un concepto. Una práctica. Un día.',
+    subheadline: 'OneCourse OneDay · Proyecto abierto en GitHub',
+    type: 'outro',
+    capture: 'home',
+    text: 'Empieza hoy mismo en one-course-one-day punto vercel punto app, explora el código en GitHub y aprende un curso en un día.',
   },
 ];
 
@@ -134,11 +134,11 @@ export const PROMO_SCENES = [
 export function buildPromoGuion(rules = DEFAULT_SAY) {
   return [
     {
-      id: "promo-social-onecourse-oneday",
-      title: "Spot publicitario — OneCourse OneDay y el Método ONE",
+      id: 'promo-social-onecourse-oneday',
+      title: 'Spot publicitario — OneCourse OneDay y el Método ONE',
       lines: PROMO_SCENES.map((scene) => ({
         id: scene.id,
-        kind: "say",
+        kind: 'say',
         text: scene.text,
         say: speakable(scene.text, rules),
         key: lineKey(scene.text, rules),
@@ -162,15 +162,15 @@ export function splitSubtitleCues(text, maxLineChars = 38) {
     const words = sentence.split(/\s+/);
     let current = [];
     for (const w of words) {
-      const candidate = [...current, w].join(" ");
+      const candidate = [...current, w].join(' ');
       if (canFitInTwoLines(candidate, maxLineChars) && current.length < 13) {
         current.push(w);
       } else {
-        if (current.length) blocks.push(current.join(" "));
+        if (current.length) blocks.push(current.join(' '));
         current = [w];
       }
     }
-    if (current.length) blocks.push(current.join(" "));
+    if (current.length) blocks.push(current.join(' '));
   }
 
   return blocks.map((block) => formatTwoLines(block, maxLineChars));
@@ -182,8 +182,8 @@ function findBalancedSplit(text, maxLineChars) {
   let bestSplit = -1;
   let bestScore = Infinity;
   for (let i = 1; i < words.length; i++) {
-    const a = words.slice(0, i).join(" ");
-    const b = words.slice(i).join(" ");
+    const a = words.slice(0, i).join(' ');
+    const b = words.slice(i).join(' ');
     if (a.length <= maxLineChars && b.length <= maxLineChars) {
       const score = Math.abs(a.length - b.length);
       if (score < bestScore) {
@@ -195,13 +195,13 @@ function findBalancedSplit(text, maxLineChars) {
   if (bestSplit !== -1) {
     return {
       fits: true,
-      formatted: `${words.slice(0, bestSplit).join(" ")}\n${words.slice(bestSplit).join(" ")}`,
+      formatted: `${words.slice(0, bestSplit).join(' ')}\n${words.slice(bestSplit).join(' ')}`,
     };
   }
   const mid = Math.ceil(words.length / 2);
   return {
     fits: false,
-    formatted: `${words.slice(0, mid).join(" ")}\n${words.slice(mid).join(" ")}`,
+    formatted: `${words.slice(0, mid).join(' ')}\n${words.slice(mid).join(' ')}`,
   };
 }
 
@@ -219,7 +219,7 @@ function fmtSrtTime(ms) {
   const m = Math.floor((clamped % 3600000) / 60000);
   const s = Math.floor((clamped % 60000) / 1000);
   const rem = clamped % 1000;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(rem).padStart(3, "0")}`;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(rem).padStart(3, '0')}`;
 }
 
 /** Genera el archivo .srt y la lista de cues (ms) para renderizar subtítulos quemados sincronizados. */
@@ -227,11 +227,12 @@ export function buildSubtitles(timelineClips, maxLineChars = 38) {
   const cues = [];
   for (const clip of timelineClips) {
     const parts = splitSubtitleCues(clip.text, maxLineChars);
-    const totalChars = parts.reduce((acc, p) => acc + p.replace(/\s+/g, "").length, 0) || 1;
+    const totalChars = parts.reduce((acc, p) => acc + p.replace(/\s+/g, '').length, 0) || 1;
     let cursor = clip.startMs;
     for (let i = 0; i < parts.length; i++) {
-      const weight = parts[i].replace(/\s+/g, "").length / totalChars;
-      const dur = i === parts.length - 1 ? clip.endMs - cursor : Math.round(clip.durationMs * weight);
+      const weight = parts[i].replace(/\s+/g, '').length / totalChars;
+      const dur =
+        i === parts.length - 1 ? clip.endMs - cursor : Math.round(clip.durationMs * weight);
       cues.push({
         startMs: cursor,
         endMs: cursor + dur,
@@ -242,8 +243,10 @@ export function buildSubtitles(timelineClips, maxLineChars = 38) {
   }
   const srt =
     cues
-      .map((c, idx) => `${idx + 1}\n${fmtSrtTime(c.startMs)} --> ${fmtSrtTime(c.endMs)}\n${c.text}\n`)
-      .join("\n") + "\n";
+      .map(
+        (c, idx) => `${idx + 1}\n${fmtSrtTime(c.startMs)} --> ${fmtSrtTime(c.endMs)}\n${c.text}\n`,
+      )
+      .join('\n') + '\n';
   return { cues, srt };
 }
 
@@ -322,17 +325,17 @@ Creé el **Método ONE** (Un concepto · Una práctica · Un día) y lancé **On
 `;
 }
 
-if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, "/")}`) {
-  const cmd = process.argv[2] || "export";
-  if (cmd === "export") {
+if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}`) {
+  const cmd = process.argv[2] || 'export';
+  if (cmd === 'export') {
     fs.mkdirSync(path.dirname(PATHS.promoGuion), { recursive: true });
     const guion = buildPromoGuion();
-    fs.writeFileSync(PATHS.promoGuion, JSON.stringify(guion, null, 2), "utf8");
+    fs.writeFileSync(PATHS.promoGuion, JSON.stringify(guion, null, 2), 'utf8');
     console.log(`Guion exportado → ${PATHS.promoGuion} (${guion[0].lines.length} escenas)`);
-  } else if (cmd === "social") {
+  } else if (cmd === 'social') {
     fs.mkdirSync(PATHS.promoOut, { recursive: true });
-    const dest = path.join(PATHS.promoOut, "copys-redes.md");
-    fs.writeFileSync(dest, buildSocialCopies(), "utf8");
+    const dest = path.join(PATHS.promoOut, 'copys-redes.md');
+    fs.writeFileSync(dest, buildSocialCopies(), 'utf8');
     console.log(`Copys exportados → ${dest}`);
   }
 }
