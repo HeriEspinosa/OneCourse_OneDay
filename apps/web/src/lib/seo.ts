@@ -28,6 +28,12 @@ export function pageMetadata(params: {
   description: string;
   paths: Partial<Record<Locale, string>>;
   image?: string;
+  /**
+   * Indica que la ruta ya define su propio `opengraph-image.tsx` en el mismo segmento.
+   * Si es `false` (por defecto), se enlaza explícitamente `/<locale>/opengraph-image` para evitar
+   * que definir `openGraph` en la página hija sobrescriba la imagen heredada del layout padre.
+   */
+  useSegmentOgImage?: boolean;
   type?: 'website' | 'article';
   noindex?: boolean;
 }): Metadata {
@@ -36,6 +42,7 @@ export function pageMetadata(params: {
   const languages: Record<string, string> = {};
   for (const l of LOCALES) if (paths[l]) languages[LOCALE_META[l].hreflang] = absolute(paths[l]!);
   if (paths.es) languages['x-default'] = absolute(paths.es);
+  const resolvedImage = params.image ?? (params.useSegmentOgImage ? undefined : absolute(`/${locale}/opengraph-image`));
   return {
     title: params.absoluteTitle ? { absolute: params.title } : params.title,
     description: params.description,
@@ -47,9 +54,16 @@ export function pageMetadata(params: {
       description: params.description,
       siteName: BRAND.name,
       locale: LOCALE_META[locale].ogLocale,
-      ...(params.image ? { images: [{ url: params.image, width: 1200, height: 630 }] } : {}),
+      ...(resolvedImage
+        ? { images: [{ url: resolvedImage, width: 1200, height: 630, alt: params.title }] }
+        : {}),
     },
-    twitter: { card: 'summary_large_image', title: params.title, description: params.description },
+    twitter: {
+      card: 'summary_large_image',
+      title: params.title,
+      description: params.description,
+      ...(resolvedImage ? { images: [resolvedImage] } : {}),
+    },
     ...(params.noindex ? { robots: { index: false, follow: true } } : {}),
   };
 }

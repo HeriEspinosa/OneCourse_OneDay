@@ -36,6 +36,7 @@ export async function generateMetadata({
     locale,
     title: course.seoTitle ?? course.title,
     description: course.seoDescription ?? course.summary,
+    useSegmentOgImage: true,
     paths: Object.fromEntries(
       LOCALES.flatMap((l) =>
         course.alternates[l] ? [[l, routes.course(l, course.alternates[l]!)]] : [],

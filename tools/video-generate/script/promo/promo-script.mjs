@@ -43,7 +43,7 @@ export const PROMO_SCENES = [
     subheadline: "Hecho para ayudarte a aprender de verdad.",
     type: "hero-web",
     capture: "home",
-    urlBar: "one-course-one-day.vercel.app/es",
+    urlBar: "https://one-course-one-day.vercel.app/es",
     badge: "100 % GRATIS · SIN ANUNCIOS",
     text: "Por eso creé OneCourse OneDay, un proyecto abierto y cien por ciento gratuito pensado para ayudarte a aprender de verdad.",
   },
@@ -54,7 +54,7 @@ export const PROMO_SCENES = [
     subheadline: "Un concepto. Una práctica. Un día.",
     type: "method-laws",
     capture: "method",
-    urlBar: "one-course-one-day.vercel.app/es/metodo-one",
+    urlBar: "https://one-course-one-day.vercel.app/es/metodo-one",
     text: "Su corazón es una metodología nueva que diseñé desde cero: el Método ONE. Se sostiene sobre tres leyes claras. Un concepto por unidad, sin relleno. Una práctica obligatoria en cada concepto. Y un día para terminar cada curso completo.",
   },
   {
@@ -64,7 +64,7 @@ export const PROMO_SCENES = [
     subheadline: "Objetivo · Noción · Ejecución verificada",
     type: "one-cycle",
     capture: "concept",
-    urlBar: "one-course-one-day.vercel.app/es/cursos/sql-esencial/select-y-where",
+    urlBar: "https://one-course-one-day.vercel.app/es/cursos/sql-esencial/select-y-where",
     text: "Cada concepto sigue siempre el mismo ciclo: O, N, E. Objetivo verificable con un verbo de acción. Noción mínima, directa al punto. Y Ejecución real, calificada en el servidor, donde cada intento cambia para que domines el tema sin trampas.",
   },
   {
@@ -74,7 +74,7 @@ export const PROMO_SCENES = [
     subheadline: "Calificado en el servidor con tests ocultos.",
     type: "practices",
     capture: "course-sql",
-    urlBar: "one-course-one-day.vercel.app/es/cursos/sql-esencial",
+    urlBar: "https://one-course-one-day.vercel.app/es/cursos/sql-esencial",
     text: "Aquí escribes código en JavaScript, TypeScript o Python, ejecutas consultas reales en PostgreSQL, construyes interfaces en HTML y CSS, o resuelves simulaciones y retos dinámicos. Además, el sistema ONE Check garantiza que ningún curso se publique si no cumple el método.",
   },
   {
@@ -85,7 +85,7 @@ export const PROMO_SCENES = [
     type: "catalog",
     capture: "paths",
     secondaryCapture: "courses",
-    urlBar: "one-course-one-day.vercel.app/es/rutas",
+    urlBar: "https://one-course-one-day.vercel.app/es/rutas",
     text: "Hoy ya tienes sesenta y seis cursos bilingües en español e inglés, organizados en cinco ramas, cuarenta rutas de un curso por día y veintitrés especializaciones profesionales: tecnología, inteligencia artificial, datos, diseño, producto, negocios y liderazgo.",
   },
   {
@@ -95,7 +95,7 @@ export const PROMO_SCENES = [
     subheadline: "Dominio ≥ 85 % · Ritmo ONE · Repaso a 7 días",
     type: "certificates",
     capture: "certificates",
-    urlBar: "one-course-one-day.vercel.app/es/certificados",
+    urlBar: "https://one-course-one-day.vercel.app/es/certificados",
     text: "Cuando demuestras dominio real con ochenta y cinco por ciento o más y constancia en días distintos, ganas un certificado ONE verificable públicamente, listo para tu portafolio y para añadir a LinkedIn. Las especializaciones incluso validan tu retención días después.",
   },
   {
@@ -106,7 +106,7 @@ export const PROMO_SCENES = [
     type: "ecosystem",
     capture: "developers",
     secondaryCapture: "specializations",
-    urlBar: "one-course-one-day.vercel.app/es/desarrolladores",
+    urlBar: "https://one-course-one-day.vercel.app/es/desarrolladores",
     text: "También incluye espacios gratuitos para equipos, lectura sin conexión, un Studio editorial para crear cursos, API REST abierta y servidor MCP para conectar agentes de inteligencia artificial.",
   },
   {
@@ -116,7 +116,7 @@ export const PROMO_SCENES = [
     subheadline: "Sin anuncios, sin paywalls, sostenido por la comunidad.",
     type: "support",
     capture: "donate",
-    urlBar: "one-course-one-day.vercel.app/es/apoyar",
+    urlBar: "https://one-course-one-day.vercel.app/es/apoyar",
     text: "Todo es cien por ciento gratuito, sin anuncios ni muros de pago. Si este proyecto te aporta valor, puedes apoyarlo con una donación voluntaria en la página o sumarte como patrocinador para ayudarnos a sostener los servidores y crear nuevos cursos.",
   },
   {

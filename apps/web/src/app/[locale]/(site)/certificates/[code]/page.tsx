@@ -23,6 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: t.page.verifyTitle,
     description: t.verifyText,
     paths: Object.fromEntries(LOCALES.map((l) => [l, routes.certificates(l)])),
+    useSegmentOgImage: true,
     noindex: true,
   });
 }

@@ -5,7 +5,7 @@ import { lineKey, speakable } from "../lib/voice.mjs";
 import { buildSubtitles, PROMO_SCENES, splitSubtitleCues } from "./promo-script.mjs";
 
 test("speakable aplica reglas SAY y siempre cierra con punto", () => {
-  assert.equal(speakable("El Método ONE usa API REST y MCP"), "El Método Uan usa a pe i rest y eme ce pe.");
+  assert.equal(speakable("El Método ONE usa API REST y MCP en GitHub"), "El Método Uan usa api rest y em ci pi en Guitjap.");
   assert.equal(speakable("¿Listo?"), "¿Listo?");
   assert.equal(speakable("Dominio del 85 %"), "Dominio del 85 por ciento.");
 });
