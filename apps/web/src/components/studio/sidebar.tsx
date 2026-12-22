@@ -18,6 +18,7 @@ import {
   Network,
   Route,
   Settings,
+  Star,
   Users,
   X,
 } from 'lucide-react';
@@ -48,6 +49,7 @@ const ICONS: Record<NavIconKey, typeof BookOpen> = {
   paths: Route,
   analytics: BarChart3,
   feedback: MessageSquareWarning,
+  ratings: Star,
   users: Users,
   certificates: Award,
   donations: Heart,

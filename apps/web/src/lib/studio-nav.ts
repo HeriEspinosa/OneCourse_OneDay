@@ -21,6 +21,7 @@ export type NavIconKey =
   | 'paths'
   | 'analytics'
   | 'feedback'
+  | 'ratings'
   | 'users'
   | 'certificates'
   | 'donations'
@@ -104,6 +105,7 @@ export function buildStudioNav({
           icon: 'feedback',
           badge: badges.openFeedback,
         },
+        { href: at('ratings'), label: labels.ratings, icon: 'ratings' },
       ],
     },
     {

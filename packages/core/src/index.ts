@@ -11,3 +11,4 @@ export * from './graph/recommend-next';
 export * from './diff';
 export * from './async';
 export * from './graph/intersections';
+export * from './feedback/platform-rating';

@@ -18,6 +18,7 @@ export * from './services/feedback';
 export * from './services/notes';
 export * from './services/teams';
 export * from './services/billing';
+export * from './services/platform-rating';
 export { Prisma } from './generated/prisma/client';
 export type {
   Role,

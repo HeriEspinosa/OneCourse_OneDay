@@ -172,6 +172,7 @@ export default async function ConceptPage({
               locale={locale}
               meta={concept.practice}
               labels={t.practice}
+              ratingLabels={t.rating}
               typeLabel={t.course.practiceTypes[concept.practice.type]}
               signInHref={routes.signIn(locale, routes.concept(locale, course.slug, concept.slug))}
               next={

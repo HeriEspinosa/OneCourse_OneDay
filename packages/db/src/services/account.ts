@@ -50,6 +50,7 @@ export async function exportUserData(db: Db, userId: string) {
     notes,
     memberships,
     donations,
+    platformRating,
   ] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: userId },
@@ -149,6 +150,17 @@ export async function exportUserData(db: Db, userId: string) {
         createdAt: true,
       },
     }),
+    db.platformRating.findUnique({
+      where: { userId },
+      select: {
+        stars: true,
+        comment: true,
+        locale: true,
+        source: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
   ]);
   return {
     exportedAt: new Date().toISOString(),
@@ -163,6 +175,7 @@ export async function exportUserData(db: Db, userId: string) {
     notes,
     memberships,
     donations,
+    platformRating,
   };
 }
 

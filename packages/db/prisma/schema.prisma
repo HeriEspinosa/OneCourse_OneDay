@@ -130,6 +130,7 @@ model User {
   assignedPaths        OrganizationPathAssignment[]
   subscriptions        Subscription[]
   donations            Donation[]
+  platformRating       PlatformRating?
 
   @@map("user")
 }
@@ -790,6 +791,28 @@ model ConceptFeedback {
   @@index([status, createdAt])
   @@index([conceptId, createdAt])
   @@index([courseId])
+}
+
+/// Ubicación del sitio desde la que se envió la valoración de la plataforma.
+enum RatingSource {
+  FLOATING
+  FOOTER
+  COURSE_COMPLETED
+}
+
+/// Valoración de la plataforma (1–5 estrellas + comentario opcional): una por usuario, editable.
+model PlatformRating {
+  id        String       @id @default(cuid())
+  userId    String       @unique
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stars     Int
+  comment   String?
+  locale    Locale
+  source    RatingSource
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([updatedAt])
 }
 
 /// Marcadores y notas personales del estudiante por concepto.

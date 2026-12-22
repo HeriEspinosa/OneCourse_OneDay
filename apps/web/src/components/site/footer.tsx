@@ -1,11 +1,16 @@
 import Link from 'next/link';
 import { BRAND, TAXONOMY_KINDS } from '@one/core';
 import { Logo } from '@one/ui';
+import { PlatformRatingForm } from '@/components/rating/platform-rating-form';
+import { RatingAverage } from '@/components/rating/rating-average';
 import { getT } from '@/i18n/server';
+import { getPublicPlatformRating } from '@/lib/data';
 import { routes } from '@/lib/routes';
 
 export async function Footer() {
   const { locale, t } = await getT();
+  // Si la lectura falla, el pie se muestra igual (sin el promedio).
+  const publicRating = await getPublicPlatformRating().catch(() => null);
   const columns = [
     {
       title: t.nav.explore,
@@ -39,6 +44,28 @@ export async function Footer() {
 
   return (
     <footer className="defer-render mt-24 border-t border-line print:hidden">
+      {/* Valoración de la plataforma: promedio público + formulario (con sesión). */}
+      <section aria-labelledby="platform-rating-title" className="border-b border-line bg-card">
+        <div className="container-one grid gap-6 py-10 md:grid-cols-[1fr_1.2fr] md:items-start">
+          <div>
+            <h2 id="platform-rating-title" className="font-display text-2xl font-bold">
+              {t.rating.title}
+            </h2>
+            <p className="mt-2 text-sm text-muted">{t.rating.lead}</p>
+            {publicRating ? (
+              <div className="mt-4">
+                <RatingAverage
+                  average={publicRating.average}
+                  count={publicRating.count}
+                  locale={locale}
+                  labels={t.rating}
+                />
+              </div>
+            ) : null}
+          </div>
+          <PlatformRatingForm locale={locale} source="FOOTER" labels={t.rating} />
+        </div>
+      </section>
       <div className="container-one grid gap-10 py-14 md:grid-cols-[1.4fr_repeat(3,1fr)]">
         <div className="max-w-xs">
           <Logo name={BRAND.name} />

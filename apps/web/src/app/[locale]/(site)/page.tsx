@@ -1,16 +1,24 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, Clock, Layers, Sunrise } from 'lucide-react';
+import { ArrowRight, Clock, Layers, Star, Sunrise } from 'lucide-react';
 import { LOCALES, type TaxonomyKind } from '@one/core';
 import { OneCycle } from '@one/ui';
 import { CourseGrid } from '@/components/catalog/course-card';
 import { PathCard, SectionTitle, TermChips } from '@/components/catalog/bits';
 import { OneCycleStrip } from '@/components/one/one-cycle-strip';
+import { formatRatingAverage } from '@/components/rating/rating-average';
 import { JsonLd } from '@/components/seo/json-ld';
 import { HeroSearch } from '@/components/site/hero-search';
-import { formatMinutes, getMessages } from '@/i18n';
+import { fmt, formatMinutes, getMessages } from '@/i18n';
 import { getLocale, getT } from '@/i18n/server';
-import { courseOfTheDay, getStats, listCourses, listPaths, listTerms } from '@/lib/data';
+import {
+  courseOfTheDay,
+  getPublicPlatformRating,
+  getStats,
+  listCourses,
+  listPaths,
+  listTerms,
+} from '@/lib/data';
 import { routes } from '@/lib/routes';
 import { organizationLd, pageMetadata, websiteLd } from '@/lib/seo';
 
@@ -30,12 +38,14 @@ const EXPLORE_KINDS: TaxonomyKind[] = ['PROFESSION', 'TECHNOLOGY', 'INDUSTRY'];
 
 export default async function HomePage() {
   const { locale, t } = await getT();
-  const [daily, stats, latest, paths, terms] = await Promise.all([
+  const [daily, stats, latest, paths, terms, publicRating] = await Promise.all([
     courseOfTheDay(locale),
     getStats(locale),
     listCourses(locale),
     listPaths(locale),
     listTerms(locale),
+    // El promedio es un extra: si falla la lectura, la home se muestra sin él.
+    getPublicPlatformRating().catch(() => null),
   ]);
 
   return (
@@ -74,6 +84,26 @@ export default async function HomePage() {
                   </dd>
                 </div>
               ))}
+              {publicRating ? (
+                <div>
+                  <dt className="sr-only">{t.rating.averageLabel}</dt>
+                  <dd className="font-display text-3xl font-extrabold">
+                    <span className="sr-only">
+                      {fmt(t.rating.average, {
+                        avg: formatRatingAverage(publicRating.average, locale),
+                      })}
+                      ,{' '}
+                    </span>
+                    <span aria-hidden className="inline-flex items-center gap-1">
+                      {formatRatingAverage(publicRating.average, locale)}
+                      <Star className="size-6 fill-sun text-sun-strong" />
+                    </span>{' '}
+                    <span className="text-base font-medium text-muted">
+                      {fmt(t.rating.basedOn, { n: publicRating.count })}
+                    </span>
+                  </dd>
+                </div>
+              ) : null}
             </dl>
           </div>
 

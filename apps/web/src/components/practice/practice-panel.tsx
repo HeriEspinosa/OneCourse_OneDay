@@ -12,7 +12,7 @@ import type {
   SimulationResult,
   SimulationView,
 } from '@one/practice';
-import type { Locale } from '@one/core';
+import { DEFAULT_LOCALE, isLocale, type Locale } from '@one/core';
 import type { PracticePublicMeta } from '@one/db';
 import {
   chooseOption,
@@ -26,6 +26,11 @@ import { routes } from '@/lib/routes';
 import { useSession } from '@/lib/use-session';
 import dynamic from 'next/dynamic';
 import { Countdown } from './countdown';
+
+// El formulario de valoración solo se descarga al terminar un curso.
+const PlatformRatingForm = dynamic(() =>
+  import('@/components/rating/platform-rating-form').then((m) => m.PlatformRatingForm),
+);
 
 // Cada reproductor se descarga solo cuando el estudiante empieza esa práctica.
 const QuizPlayer = dynamic(() => import('./quiz-player').then((m) => m.QuizPlayer));
@@ -62,6 +67,8 @@ interface Props {
   locale: string;
   meta: PracticePublicMeta;
   labels: Labels;
+  /** Textos de la valoración de la plataforma que se pide al terminar el curso. */
+  ratingLabels: Messages['rating'];
   typeLabel: string;
   signInHref: string;
   next?: { href: string; label: string };
@@ -72,6 +79,7 @@ export function PracticePanel({
   locale,
   meta,
   labels,
+  ratingLabels,
   typeLabel,
   signInHref,
   next,
@@ -307,6 +315,23 @@ export function PracticePanel({
               </div>
             ) : null}
           </div>
+        ) : null}
+
+        {/* Momento de mayor satisfacción: se pide valorar la plataforma al completar el curso. */}
+        {state.kind === 'done' && state.outcome.courseCompleted ? (
+          <section
+            aria-labelledby={`rating-${conceptId}`}
+            className="mt-4 rounded-2xl border border-line bg-card p-4"
+          >
+            <h3 id={`rating-${conceptId}`} className="mb-3 font-display text-lg font-bold">
+              {ratingLabels.courseCompletedTitle}
+            </h3>
+            <PlatformRatingForm
+              locale={isLocale(locale) ? locale : DEFAULT_LOCALE}
+              source="COURSE_COMPLETED"
+              labels={ratingLabels}
+            />
+          </section>
         ) : null}
       </div>
     </section>

@@ -116,6 +116,7 @@ flowchart LR
     S7["/studio/paths · Rutas y especializaciones"]
     S8["/studio/analytics · Analítica"]
     S9["/studio/feedback · Reportes de conceptos"]
+    S10["/studio/ratings · Valoraciones de la plataforma"]
   end
   subgraph Admin["Administración · solo ADMIN"]
     A1["/studio/users · Usuarios y roles"]
@@ -167,6 +168,17 @@ La gestión administrativa persiste ajustes dinámicos y trazabilidad mediante t
 - **Recordatorios 7 días (`ONE-E`):** el cron `/api/cron/reminders` detecta certificados de ruta con ≥ 7 días elegibles para consolidación de Especialización, envía correos idempotentes registrados en `ReminderLog` y respeta la preferencia `User.emailReminders`.
 - **Feedback, notas y portafolio:** cada concepto ofrece marcadores/notas privadas (`ConceptNote`) y reporte de errores (`ConceptFeedback`) conectado a Studio (`/studio/feedback`). Quien active `User.publicProfile` obtiene un portafolio verificable en `/es/perfiles/<handle>` (`/en/profiles/<handle>`).
 - **Equipos gratuitos y Donaciones con Stripe:** `/es/equipos` (`/en/teams`) permite gestionar miembros (`OrganizationMember`), asignar rutas (`OrganizationPathAssignment`) y ver la matriz real de progreso y certificados sin costo. `/es/apoyar` (`/en/donate`) y `/api/webhooks/stripe` (firma HMAC verificada) reciben donaciones voluntarias registradas en `Donation` sin paywalls ni membresías.
+- **Valoración de la plataforma:** cualquier persona con sesión valora OneCourse OneDay (1–5 estrellas + comentario) desde el botón flotante, el pie de página o el aviso de curso terminado; las tres ubicaciones comparten la misma valoración (`PlatformRating`, una por usuario). El flujo atraviesa las capas así:
+
+```mermaid
+flowchart LR
+  UI["PlatformRatingForm (cliente)"] -->|"savePlatformRatingAction · Zod + sesión + rate limit"| SA["Server Action"]
+  SA -->|"savePlatformRating (upsert)"| DB[("PlatformRating")]
+  SA -->|"revalidateTag(platformRatingTag)"| C["getPublicPlatformRating · 'use cache'"]
+  C -->|"summarizeRatings + umbral (@one/core)"| H["Home y pie: promedio si ≥ 5"]
+  DB --> ST["/studio/ratings · promedio, distribución, comentarios"]
+```
+
 - **Salud del servicio:** `/api/health` comprueba conectividad de PostgreSQL y Upstash Redis sin exponer secretos.
 
 ## 4. Flujos principales

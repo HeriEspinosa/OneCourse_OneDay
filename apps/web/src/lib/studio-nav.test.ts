@@ -28,6 +28,14 @@ describe('buildStudioNav', () => {
     expect(hrefs).toContain('/es/studio/api-keys');
   });
 
+  it('«Valoraciones» está en Seguimiento y la ven editores y administradores', () => {
+    for (const isAdmin of [true, false]) {
+      const groups = buildStudioNav({ locale: 'es', labels, isAdmin });
+      const insights = groups.find((g) => g.id === 'insights');
+      expect(insights?.items.map((i) => i.href)).toContain('/es/studio/ratings');
+    }
+  });
+
   it('propaga los contadores de pendientes y reportes', () => {
     const groups = buildStudioNav({
       locale: 'es',

@@ -57,6 +57,27 @@ En **Mi aprendizaje** ves tus cursos en curso, tu racha de días ONE, tus certif
 - **Equipos (`/es/equipos`):** crea una organización de forma gratuita, añade miembros por correo, asigna rutas ONE con fecha objetivo y consulta en tiempo real el porcentaje completado y certificados de cada miembro.
 - **Apoyar el proyecto (`/es/apoyar`):** todos los cursos, prácticas, certificados y equipos son 100 % gratuitos. Si deseas colaborar con los gastos de servidores y nuevos cursos, puedes realizar una donación voluntaria única o mensual mediante Stripe.
 
+### 2.9 Valorar OneCourse OneDay
+
+Tu opinión sobre la plataforma nos ayuda a mejorar el Método ONE. Cada persona tiene **una sola valoración** (de 1 a 5 estrellas y un comentario opcional) que puede cambiar cuando quiera.
+
+1. **Entra con tu cuenta.** Sin sesión verás el botón **Entrar para valorar**; tras iniciar sesión vuelves a la misma página.
+2. **Elige dónde valorar.** Hay tres lugares, y todos guardan la misma valoración:
+   - El botón flotante **Valorar** (abajo a la derecha). Solo aparece si todavía no has valorado; la **×** lo oculta durante 30 días.
+   - La sección **¿Qué te parece OneCourse OneDay?** al pie de cualquier página.
+   - El aviso **¡Curso terminado!** que aparece al aprobar la última práctica de un curso.
+3. **Marca las estrellas** con el ratón o con el teclado (Tab para llegar y flechas para cambiar) y, si quieres, escribe qué te gusta o qué mejorarías (máximo 1000 caracteres).
+4. **Pulsa Enviar valoración.** Verás «¡Gracias por tu valoración!» y tus estrellas.
+5. **Para cambiarla**, pulsa **Editar mi valoración** en el pie de página y luego **Actualizar valoración**.
+
+Cuando la plataforma reúne al menos 5 valoraciones, el promedio («4,8 ★ · 23 valoraciones») aparece en la portada y en el pie de página. Los comentarios **no** se publican: solo los lee el equipo en Studio.
+
+**Problemas frecuentes**
+
+- _No veo el botón flotante:_ ya valoraste o lo ocultaste con la **×**. Puedes valorar o editar desde el pie de página.
+- _«Demasiados intentos»:_ se admiten 5 envíos cada 10 minutos. Espera unos minutos y vuelve a intentarlo.
+- _El promedio no aparece en la portada:_ se muestra a partir de 5 valoraciones y puede tardar unos minutos en actualizarse.
+
 ### 2.5 Obtener un certificado
 
 Hay dos tipos:
@@ -87,7 +108,7 @@ Necesitas el rol `EDITOR` o `ADMIN` (ver sección 4).
 ### 3.0 Cómo moverte por Studio
 
 1. Abre **Studio** (`/es/studio`). A la izquierda verás la barra lateral con dos zonas:
-   - **Editorial**, con tres grupos: **Contenido** (Cursos, Subir curso, Recursos), **Estructura** (Grafo, Rutas) y **Seguimiento** (Analítica, Feedback).
+   - **Editorial**, con tres grupos: **Contenido** (Cursos, Subir curso, Recursos), **Estructura** (Grafo, Rutas) y **Seguimiento** (Analítica, Feedback, Valoraciones).
    - **Administración**, con dos grupos: **Comunidad** (Usuarios, Certificados, Donaciones) y **Plataforma** (API y MCP, Sitio, Sistema). Las pantallas de administración solo aparecen para el rol `ADMIN`.
 2. Para contraer un grupo, pulsa su título (por ejemplo, **CONTENIDO**). Vuelve a pulsarlo para expandirlo. Studio recuerda tu elección en este navegador.
 3. Aunque un grupo esté contraído, la pantalla en la que estás sigue visible. Si el grupo tiene pendientes ocultos (cursos en revisión o reportes abiertos), su título muestra el número total.
@@ -135,6 +156,7 @@ Antes de confirmar una carpeta o paquete, pulsa **Previsualizar** para comprobar
 - **Rutas (`/es/studio/paths`):** rutas y especializaciones son dos secciones plegables con 6 elementos por página. Haz clic en cualquiera para editarla y arma la secuencia de días con el selector visual buscable (añadir, subir, bajar y quitar sin escribir claves a mano).
 - **Analítica (`/es/studio/analytics`):** consulta inscripciones, finalización, tasa de aprobación por curso (tabla ordenable y paginada) y el listado de conceptos con mayor dificultad (5 o más intentos) con acceso directo al editor.
 - **Feedback (`/es/studio/feedback`):** las pestañas **Abiertos**, **Resueltos**, **Descartados** y **Todos** muestran cuántos reportes hay en cada estado; la pantalla se abre en **Abiertos** y cada página trae 20 reportes. Salta directo al editor del concepto, escribe una nota opcional y pulsa **Resolver** o **Descartar**: el reporte pasa a su pestaña.
+- **Valoraciones (`/es/studio/ratings`):** cuatro tarjetas muestran el **Promedio**, el total de **Valoraciones**, cuántas traen **comentario** y si el promedio ya está **Visible** en la web (desde 5 valoraciones). Debajo, la **Distribución** indica cuántas personas dieron cada número de estrellas. La pestaña **Con comentario** filtra las opiniones con texto, que son las más útiles para decidir mejoras; cada fila indica la persona, las estrellas, el idioma y el **Origen** (botón flotante, pie de página o curso terminado). Se muestran 20 valoraciones por página y el filtro queda en la dirección del navegador.
 
 ### 3.5 Contenido como código
 

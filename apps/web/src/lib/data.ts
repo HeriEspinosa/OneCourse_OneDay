@@ -1,7 +1,19 @@
 import 'server-only';
 import { cacheLife, cacheTag } from 'next/cache';
-import type { CourseLevel, IntersectionKind, Locale, TaxonomyKind } from '@one/core';
-import { catalogTags, createCatalog, getDb } from '@one/db';
+import {
+  isRatingSummaryPublic,
+  type CourseLevel,
+  type IntersectionKind,
+  type Locale,
+  type TaxonomyKind,
+} from '@one/core';
+import {
+  catalogTags,
+  createCatalog,
+  getDb,
+  getPlatformRatingSummary,
+  platformRatingTag,
+} from '@one/db';
 
 /**
  * Lecturas públicas cacheadas. Todo el sitio, la API y el MCP leen por aquí.
@@ -139,6 +151,22 @@ export async function getStats(locale: Locale) {
   cacheLife('hours');
   cacheTag(catalogTags.all);
   return catalog().stats(locale);
+}
+
+/**
+ * Promedio público de valoraciones de la plataforma.
+ * Devuelve `null` mientras no haya suficientes valoraciones para mostrarlo (ver `PLATFORM_RATING_RULES`).
+ * Cada nueva valoración invalida `platformRatingTag`.
+ */
+export async function getPublicPlatformRating(): Promise<{
+  average: number;
+  count: number;
+} | null> {
+  'use cache';
+  cacheLife('hours');
+  cacheTag(platformRatingTag);
+  const summary = await getPlatformRatingSummary(getDb());
+  return isRatingSummaryPublic(summary) ? { average: summary.average, count: summary.count } : null;
 }
 
 export async function search(locale: Locale, query: string, limit = 12) {

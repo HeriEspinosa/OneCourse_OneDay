@@ -79,6 +79,12 @@ Cada decisión sigue el formato _contexto → decisión → consecuencia_.
 - **Decisión:** `lib/studio-nav.ts` construye zonas y grupos a partir del rol; ambos componentes lo consumen. Las secciones y grupos plegables guardan su estado por navegador con `usePersistentToggle` (`localStorage` + `useSyncExternalStore`) y todo arranca abierto por defecto.
 - **Consecuencia:** añadir una pantalla es un único cambio. Como el estado inicial es «abierto», el HTML del servidor coincide con la hidratación y las pruebas e2e (contextos de navegador limpios) ven siempre todo el contenido.
 
+### D10. Valoración de la plataforma: una por persona y promedio público con umbral
+
+- **Contexto:** se necesita medir la satisfacción con OneCourse OneDay sin que el spam ni una o dos opiniones distorsionen la imagen pública.
+- **Decisión:** `PlatformRating` guarda una fila por usuario (`userId @unique`) mediante `upsert`; solo se valora con sesión (Server Action `savePlatformRatingAction` con Zod, sesión fresca y límite de 5 envíos / 10 min por usuario). La regla de negocio (estrellas válidas, promedio a un decimal, umbral público de 5 valoraciones) vive en `@one/core` (`feedback/platform-rating.ts`) sin dependencias de framework. La base de datos añade un `CHECK (stars BETWEEN 1 AND 5)` como defensa en profundidad. El promedio público se lee con `'use cache'` (`getPublicPlatformRating`, etiqueta `platformRatingTag`) y cada valoración lo invalida con `revalidateTag`. Se guarda el origen (`RatingSource`: botón flotante, pie o curso terminado) para medir qué ubicación funciona mejor.
+- **Consecuencia:** las cifras son confiables (una persona, un voto) y la home no muestra promedios con muestras mínimas. Los comentarios son privados (solo Studio), así que no requieren moderación pública. No se publica `AggregateRating` en JSON-LD: Google no admite reseñas propias de una organización sobre sí misma (_self-serving reviews_). El formulario del pie no usa `usePathname` (suspendería el layout en rutas con parámetros dinámicos y no ve la URL reescrita por `proxy.ts`): la rama «Entrar para valorar» solo se pinta en el cliente y lee `window.location`. La valoración se incluye en la exportación de datos personales y se borra en cascada con la cuenta.
+
 ## 3. Modelo de datos
 
 ```mermaid
@@ -117,6 +123,7 @@ erDiagram
 | Archivos                        | `Asset`                                                                                                             | Imágenes, PDF, Lottie, Rive y video (R2 y Cloudflare Stream)                                                                                                                                                      |
 | Sitio y auditoría               | `SiteSetting`, `LegalOverride`, `AuditLog`                                                                          | Banner global, personalizaciones legales en Markdown y bitácora administrativa (migración `20261219170000_studio_admin`)                                                                                          |
 | Retención, equipos y donaciones | `ReminderLog`, `ConceptFeedback`, `ConceptNote`, `OrganizationMember`, `OrganizationPathAssignment`, `Donation`     | Recordatorios 7 días ONE-E, feedback de conceptos, notas/marcadores, equipos gratuitos y donaciones voluntarias vía Stripe (migraciones `20261220063000_product_growth_suite` y `20261220075000_donations_model`) |
+| Valoración de la plataforma     | `PlatformRating`                                                                                                    | 1–5 estrellas + comentario opcional, una por usuario (`userId` único), con idioma y origen (`RatingSource`) (migración `20261222164312_platform_rating`)                                                          |
 
 Las migraciones están en `packages/db/prisma/migrations` y se aplican con `pnpm db:deploy`. Nunca se edita una migración ya aplicada.
 
