@@ -41,6 +41,17 @@ async function conceptId(courseSlug: string, conceptSlug: string) {
   ).conceptId;
 }
 
+/**
+ * Simula que la persona dedicó tiempo real al intento: retrasa `startedAt` 30 minutos
+ * para superar `minTimeSec` (anti "too-fast") sin acercarse al TTL de 3 horas.
+ */
+async function spendTimeOn(attemptId: string) {
+  await db.attempt.update({
+    where: { id: attemptId },
+    data: { startedAt: new Date(Date.now() - 30 * 60_000) },
+  });
+}
+
 const SECRET_KEYS =
   /"(correct|answer|accept|reference|edgeCases|tolerance|nodes|explanation|seed|variant)"\s*:/;
 
@@ -71,6 +82,10 @@ describe.skipIf(!hasDb)('learning (integración)', () => {
     const user = await newUser();
     const { attemptId, view } = await learning.start(user, quizConcept, 'es');
     const wrong = Object.fromEntries((view as QuizView).items.map((i) => [i.ref, 'nada']));
+    await expect(learning.submitQuiz(user, attemptId, wrong)).rejects.toMatchObject({
+      code: 'too-fast',
+    });
+    await spendTimeOn(attemptId);
     const outcome = await learning.submitQuiz(user, attemptId, wrong);
     expect(outcome.passed).toBe(false);
     expect(JSON.stringify(outcome.result)).not.toContain('"expected"');
@@ -98,16 +113,29 @@ describe.skipIf(!hasDb)('learning (integración)', () => {
       code: 'invalid',
     });
 
+    // Camino ideal de `02-ramas/practice.yaml` (alerta_inicial → … → final_ideal).
+    const idealPath = [
+      'Aviso en `#incidentes`',
+      'Ejecuto `git switch main`',
+      'Añado una prueba unitaria',
+      'Confirmo la recuperación',
+      'Verifico `git status`',
+    ];
     let current = view as SimulationView;
-    for (const text of ['Guardo mi trabajo', 'Actualizo `main`', 'Abro un Pull Request']) {
-      const choice = current.node.choices.find((c) => c.text.startsWith(text))!;
-      const step = await learning.chooseSimulation(user, attemptId, choice.id);
+    let finished = false;
+    for (const [index, text] of idealPath.entries()) {
+      const choice = current.node.choices.find((c) => c.text.startsWith(text));
+      expect(choice, `opción «${text}» no encontrada en el nodo actual`).toBeDefined();
+      const step = await learning.chooseSimulation(user, attemptId, choice!.id);
       current = step.view;
+      finished = step.finished;
       if (step.finished) {
+        expect(index).toBe(idealPath.length - 1);
         expect(step.outcome.passed).toBe(true);
         expect(step.outcome.firstPass).toBe(true);
       }
     }
+    expect(finished).toBe(true);
     const progress = await learning.courseProgress(
       user,
       (await db.concept.findUniqueOrThrow({ where: { id: simConcept } })).courseId,
@@ -118,12 +146,17 @@ describe.skipIf(!hasDb)('learning (integración)', () => {
 
   it('código: copiar los tests visibles no aprueba (tests ocultos aleatorios)', async () => {
     const user = await newUser();
-    const id = await conceptId('javascript-esencial', 'arrays-map-filter-reduce');
+    const id = await conceptId('javascript-esencial', 'arrays');
     const { attemptId } = await learning.start(user, id, 'es');
+    // Devuelve exactamente lo esperado por los 4 tests visibles de `02-arrays/practice.yaml`
+    // y 0 en cualquier otro caso: los tests ocultos (p. ej. [0, 2, -2, 100] → 100) lo delatan.
     const outcome = await learning.submitCode(
       user,
       attemptId,
-      'function sumEven(n) { return n.length === 4 ? 6 : n.length === 3 ? 30 : 0; }',
+      `function sumEven(n) {
+        const k = JSON.stringify(n);
+        return k === '[1,2,3,4]' ? 6 : k === '[-2,-3,-4,5]' ? -6 : 0;
+      }`,
     );
     expect(outcome.passed).toBe(false);
     expect(JSON.stringify(outcome.result)).not.toContain('reference');
