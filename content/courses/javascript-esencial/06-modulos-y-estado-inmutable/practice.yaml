@@ -1,0 +1,86 @@
+type: CODE
+shared:
+  language: javascript
+  entry: updateCartQuantity
+  visibleTests:
+    - name: 'Incrementar cantidad de un producto existente'
+      args: [[{ id: 1, qty: 2 }, { id: 2, qty: 1 }], 1, 3]
+      expected: [{ id: 1, qty: 5 }, { id: 2, qty: 1 }]
+    - name: 'Eliminar producto cuando la cantidad baja a 0 o menos'
+      args: [[{ id: 1, qty: 2 }, { id: 2, qty: 1 }], 2, -2]
+      expected: [{ id: 1, qty: 2 }]
+    - name: 'Añadir producto nuevo si no existe y delta es positivo'
+      args: [[{ id: 1, qty: 2 }], 5, 2]
+      expected: [{ id: 1, qty: 2 }, { id: 5, qty: 2 }]
+    - name: 'Ignorar delta <= 0 sobre un producto inexistente'
+      args: [[{ id: 1, qty: 2 }], 9, -1]
+      expected: [{ id: 1, qty: 2 }]
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 6
+        of:
+          type: object
+          fields:
+            id: { type: index }
+            qty: { type: int, min: 1, max: 8 }
+      - { type: int, min: 1, max: 8 }
+      - { type: int, min: -5, max: 5 }
+    edgeCases:
+      - args: [[], 1, 3]
+      - args: [[], 1, 0]
+      - args: [[{ id: 1, qty: 3 }], 1, -3]
+      - args: [[{ id: 1, qty: 2 }, { id: 2, qty: 4 }], 2, 0]
+    reference: |
+      function updateCartQuantity(cart, targetId, delta) {
+        const exists = cart.some((item) => item.id === targetId);
+        if (!exists) {
+          return delta > 0 ? [...cart, { id: targetId, qty: delta }] : [...cart];
+        }
+        return cart.flatMap((item) => {
+          if (item.id !== targetId) return [item];
+          const nextQty = item.qty + delta;
+          return nextQty > 0 ? [{ ...item, qty: nextQty }] : [];
+        });
+      }
+content:
+  es:
+    title: 'Ticket carrito: actualización inmutable de cantidades'
+    instructions: |
+      **Contexto:** el carrito de compras presentó fallos de refresco en la interfaz y en el historial «deshacer» porque las funciones anteriores mutaban el array y sus objetos directamente. Implementa la función pura `updateCartQuantity(cart, targetId, delta)`.
+
+      **Requisitos:**
+      1. Recibes `cart` (array de objetos `{ id, qty }` con `id` único), `targetId` (número entero) y `delta` (cambio entero, positivo, cero o negativo).
+      2. Si `targetId` **existe** en `cart`:
+         - suma `delta` a su `qty`;
+         - si el nuevo `qty > 0`, actualiza ese elemento devolviendo un **objeto nuevo** en su misma posición;
+         - si el nuevo `qty <= 0`, elimina el elemento del carrito.
+      3. Si `targetId` **no existe** en `cart`:
+         - si `delta > 0`, añade `{ id: targetId, qty: delta }` al final;
+         - si `delta <= 0`, conserva los elementos actuales.
+      4. **Inmutabilidad obligatoria:** devuelve siempre un array nuevo y nunca mutes `cart` ni ninguno de sus objetos originales.
+    starter: |
+      // Devuelve un nuevo array de carrito aplicando delta a targetId sin mutar cart ni sus objetos.
+      function updateCartQuantity(cart, targetId, delta) {
+      }
+  en:
+    title: 'Cart ticket: immutable item quantity update'
+    instructions: |
+      **Context:** the shopping cart suffered stale UI renders and broken undo history because previous helpers mutated the array and its item objects in place. Implement the pure function `updateCartQuantity(cart, targetId, delta)`.
+
+      **Requirements:**
+      1. You receive `cart` (an array of `{ id, qty }` objects with unique `id`s), `targetId` (integer), and `delta` (positive, zero, or negative integer).
+      2. If `targetId` **exists** in `cart`:
+         - add `delta` to its `qty`;
+         - if the resulting `qty > 0`, replace that item with a **brand-new object** in the same position;
+         - if the resulting `qty <= 0`, remove the item from the cart.
+      3. If `targetId` **does not exist** in `cart`:
+         - if `delta > 0`, append `{ id: targetId, qty: delta }` at the end;
+         - if `delta <= 0`, keep the existing items as they are.
+      4. **Strict immutability:** always return a new array and never mutate `cart` or any of its original item objects.
+    starter: |
+      // Return a brand-new cart array applying delta to targetId without mutating cart or its objects.
+      function updateCartQuantity(cart, targetId, delta) {
+      }

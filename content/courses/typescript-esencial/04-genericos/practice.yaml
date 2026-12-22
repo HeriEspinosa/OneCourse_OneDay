@@ -1,0 +1,96 @@
+type: CODE
+shared:
+  language: typescript
+  entry: groupBy
+  visibleTests:
+    - name: 'Agrupar integrantes por equipo preservando orden'
+      args:
+        - - { team: a, name: Ana }
+          - { team: b, name: Luis }
+          - { team: a, name: Marta }
+        - team
+      expected:
+        a: [{ team: a, name: Ana }, { team: a, name: Marta }]
+        b: [{ team: b, name: Luis }]
+    - name: 'Lista vacía devuelve objeto vacío'
+      args: [[], team]
+      expected: {}
+    - name: 'Agrupar por clave numérica convierte la clave a string'
+      args:
+        - - { id: 1, score: 5 }
+          - { id: 2, score: 3 }
+          - { id: 3, score: 5 }
+        - score
+      expected:
+        '5': [{ id: 1, score: 5 }, { id: 3, score: 5 }]
+        '3': [{ id: 2, score: 3 }]
+    - name: 'Un único grupo cuando todos coinciden'
+      args:
+        - - { city: Madrid, id: 1 }
+          - { city: Madrid, id: 2 }
+        - city
+      expected:
+        Madrid: [{ city: Madrid, id: 1 }, { city: Madrid, id: 2 }]
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 12
+        of:
+          type: object
+          fields:
+            team: { type: pick, values: [a, b, c] }
+            city: { type: pick, values: [Lima, Quito, Madrid] }
+            score: { type: int, min: 1, max: 5 }
+      - { type: pick, values: [team, city, score] }
+    edgeCases:
+      - args: [[], city]
+      - args: [[{ team: a, city: Lima, score: 3 }, { team: a, city: Lima, score: 3 }], score]
+      - args: [[{ team: c, city: Quito, score: 1 }], team]
+      - args: [[{ team: a, city: Madrid, score: 5 }, { team: b, city: Lima, score: 5 }, { team: a, city: Quito, score: 2 }], score]
+    reference: |
+      function groupBy<T, K extends keyof T>(items: readonly T[], key: K): Record<string, T[]> {
+        const groups: Record<string, T[]> = {};
+        for (const item of items) {
+          const groupKey = String(item[key]);
+          const bucket = groups[groupKey];
+          if (bucket) {
+            bucket.push(item);
+          } else {
+            groups[groupKey] = [item];
+          }
+        }
+        return groups;
+      }
+content:
+  es:
+    title: 'Ticket analítica: groupBy genérico con restricción keyof'
+    instructions: |
+      **Contexto:** el equipo de analítica reemplaza cuatro funciones duplicadas de agrupación por un utilitario genérico seguro que valide el nombre de la columna en tiempo de compilación.
+
+      **Requisitos:**
+      1. Implementa la función genérica `groupBy<T, K extends keyof T>(items: readonly T[], key: K): Record<string, T[]>`.
+      2. Agrupa los elementos de `items` usando `String(item[key])` como clave del objeto resultante.
+      3. Conserva el **orden original** de los elementos dentro de cada grupo.
+      4. Si `items` llega vacío, devuelve `{}`.
+      5. No mutes el array `items` recibido y no utilices `any`.
+    starter: |
+      // Agrupa items por la propiedad key (convertida a string) conservando el orden original.
+      function groupBy<T, K extends keyof T>(items: readonly T[], key: K): Record<string, T[]> {
+      }
+  en:
+    title: 'Analytics ticket: generic groupBy with keyof constraint'
+    instructions: |
+      **Context:** the analytics team is replacing four duplicated grouping helpers with one type-safe generic utility that catches invalid column names at compile time.
+
+      **Requirements:**
+      1. Implement the generic function `groupBy<T, K extends keyof T>(items: readonly T[], key: K): Record<string, T[]>`.
+      2. Group elements of `items` using `String(item[key])` as the resulting object key.
+      3. Preserve the **original order** of items inside each group.
+      4. When `items` is empty, return `{}`.
+      5. Do not mutate the incoming `items` array and do not use `any`.
+    starter: |
+      // Group items by property key (converted to string) while preserving original order.
+      function groupBy<T, K extends keyof T>(items: readonly T[], key: K): Record<string, T[]> {
+      }

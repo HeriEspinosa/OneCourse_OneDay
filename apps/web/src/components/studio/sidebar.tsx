@@ -7,6 +7,7 @@ import {
   Award,
   BarChart3,
   BookOpen,
+  ChevronDown,
   FileUp,
   Globe,
   Heart,
@@ -21,39 +22,19 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@one/ui';
+import {
+  isNavItemActive,
+  type NavIconKey,
+  type StudioNavGroup,
+  type StudioNavItem,
+  type StudioNavZone,
+} from '@/lib/studio-nav';
 import { useDismissOnOutside, type DismissReason } from '@/lib/use-dismiss-on-outside';
-
-export type NavIconKey =
-  | 'courses'
-  | 'import'
-  | 'media'
-  | 'graph'
-  | 'paths'
-  | 'analytics'
-  | 'feedback'
-  | 'users'
-  | 'certificates'
-  | 'donations'
-  | 'apiKeys'
-  | 'site'
-  | 'system';
-
-export interface StudioNavItem {
-  href: string;
-  label: string;
-  icon: NavIconKey;
-  exact?: boolean;
-  /** Contador opcional mostrado junto al enlace (fuera del texto del enlace para no alterar su nombre accesible). */
-  badge?: number;
-}
-
-export interface StudioNavGroup {
-  title: string;
-  items: StudioNavItem[];
-}
+import { usePersistentToggle } from '@/lib/use-persistent-toggle';
 
 interface Props {
   groups: StudioNavGroup[];
+  zoneLabels: Record<StudioNavZone, string>;
   navLabel: string;
   openLabel: string;
   closeLabel: string;
@@ -75,11 +56,115 @@ const ICONS: Record<NavIconKey, typeof BookOpen> = {
   system: Settings,
 };
 
+const ZONES: StudioNavZone[] = ['editorial', 'admin'];
+
+function NavLink({
+  item,
+  active,
+  onNavigate,
+}: {
+  item: StudioNavItem;
+  active: boolean;
+  onNavigate: () => void;
+}) {
+  const Icon = ICONS[item.icon];
+  return (
+    <li className="flex items-center gap-1">
+      <Link
+        href={item.href}
+        aria-current={active ? 'page' : undefined}
+        onClick={onNavigate}
+        className={cn(
+          'flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition',
+          active ? 'bg-ink text-paper' : 'text-ink-soft hover:bg-paper hover:text-ink',
+        )}
+      >
+        <Icon className="size-4 shrink-0" aria-hidden />
+        <span className="truncate">{item.label}</span>
+      </Link>
+      {item.badge && item.badge > 0 ? (
+        <span
+          aria-hidden
+          className="rounded-full bg-sky-soft px-2 py-0.5 text-xs font-bold text-sky-strong"
+        >
+          {item.badge}
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+/**
+ * Grupo plegable de la barra lateral.
+ * Plegado sigue mostrando el enlace activo (para no perder la ubicación) y la suma de contadores.
+ */
+function NavGroup({
+  group,
+  pathname,
+  onNavigate,
+}: {
+  group: StudioNavGroup;
+  pathname: string;
+  onNavigate: () => void;
+}) {
+  const [open, , toggle] = usePersistentToggle(`nav:${group.id}`, true);
+  const listId = `studio-nav-group-${group.id}`;
+  const visibleItems = open
+    ? group.items
+    : group.items.filter((item) => isNavItemActive(item, pathname));
+  const hiddenBadges = open
+    ? 0
+    : group.items
+        .filter((item) => !isNavItemActive(item, pathname))
+        .reduce((sum, item) => sum + (item.badge ?? 0), 0);
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-controls={listId}
+        className="group flex w-full items-center gap-1.5 rounded-lg px-3 py-1 text-left text-xs font-bold uppercase tracking-wider text-muted hover:text-ink"
+      >
+        <ChevronDown
+          className={cn('size-3.5 shrink-0 transition-transform', !open && '-rotate-90')}
+          aria-hidden
+        />
+        <span className="flex-1 truncate">{group.title}</span>
+        {hiddenBadges > 0 ? (
+          <span
+            aria-hidden
+            className="rounded-full bg-sky-soft px-1.5 py-0.5 text-[0.65rem] font-bold normal-case tracking-normal text-sky-strong"
+          >
+            {hiddenBadges}
+          </span>
+        ) : null}
+      </button>
+      <ul id={listId} className={cn('mt-1 space-y-1', !visibleItems.length && 'hidden')}>
+        {visibleItems.map((item) => (
+          <NavLink
+            key={item.href}
+            item={item}
+            active={isNavItemActive(item, pathname)}
+            onNavigate={onNavigate}
+          />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /**
  * Barra lateral de navegación de Studio.
- * Usa un ÚNICO elemento <nav> que se adapta por CSS a barra fija en escritorio y panel desplegable en móvil.
+ *
+ * Paso a paso (guion de video):
+ * 1. Arriba la zona «Editorial» (contenido) y debajo «Administración» (plataforma).
+ * 2. Cada grupo se contrae con un clic en su título; la preferencia se recuerda.
+ * 3. Un grupo plegado sigue mostrando la pantalla actual y un contador con los pendientes ocultos.
+ * 4. Usa un ÚNICO <nav> que se adapta por CSS a barra fija en escritorio y panel desplegable en móvil.
  */
-export function StudioSidebar({ groups, navLabel, openLabel, closeLabel }: Props) {
+export function StudioSidebar({ groups, zoneLabels, navLabel, openLabel, closeLabel }: Props) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const asideRef = useRef<HTMLElement>(null);
@@ -98,10 +183,7 @@ export function StudioSidebar({ groups, navLabel, openLabel, closeLabel }: Props
     onDismiss: dismiss,
   });
 
-  const isActive = (item: StudioNavItem) => {
-    if (item.exact) return pathname === item.href || pathname.startsWith(`${item.href}/courses/`);
-    return pathname === item.href || pathname.startsWith(`${item.href}/`);
-  };
+  const closeMobile = useCallback(() => setOpen(false), []);
 
   return (
     <aside
@@ -126,49 +208,32 @@ export function StudioSidebar({ groups, navLabel, openLabel, closeLabel }: Props
         id="studio-sidebar-nav"
         aria-label={navLabel}
         className={cn(
-          'space-y-6 overflow-y-auto bg-card p-4 lg:block lg:h-full',
+          'space-y-5 overflow-y-auto bg-card p-4 lg:block lg:h-full',
           open ? 'block border-b border-line' : 'hidden',
         )}
       >
-        {groups.map((group) => (
-          <div key={group.title}>
-            <p className="mb-2 px-3 text-xs font-bold uppercase tracking-wider text-muted">
-              {group.title}
-            </p>
-            <ul className="space-y-1">
-              {group.items.map((item) => {
-                const Icon = ICONS[item.icon];
-                const active = isActive(item);
-                return (
-                  <li key={item.href} className="flex items-center gap-1">
-                    <Link
-                      href={item.href}
-                      aria-current={active ? 'page' : undefined}
-                      onClick={() => setOpen(false)}
-                      className={cn(
-                        'flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition',
-                        active
-                          ? 'bg-ink text-paper'
-                          : 'text-ink-soft hover:bg-paper hover:text-ink',
-                      )}
-                    >
-                      <Icon className="size-4 shrink-0" aria-hidden />
-                      <span className="truncate">{item.label}</span>
-                    </Link>
-                    {item.badge && item.badge > 0 ? (
-                      <span
-                        aria-hidden
-                        className="rounded-full bg-sky-soft px-2 py-0.5 text-xs font-bold text-sky-strong"
-                      >
-                        {item.badge}
-                      </span>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+        {ZONES.map((zone) => {
+          const zoneGroups = groups.filter((group) => group.zone === zone);
+          if (!zoneGroups.length) return null;
+          return (
+            <div
+              key={zone}
+              className={cn('space-y-3', zone === 'admin' && 'border-t border-line pt-4')}
+            >
+              <p className="px-3 font-display text-sm font-extrabold text-ink">
+                {zoneLabels[zone]}
+              </p>
+              {zoneGroups.map((group) => (
+                <NavGroup
+                  key={group.id}
+                  group={group}
+                  pathname={pathname}
+                  onNavigate={closeMobile}
+                />
+              ))}
+            </div>
+          );
+        })}
       </nav>
     </aside>
   );

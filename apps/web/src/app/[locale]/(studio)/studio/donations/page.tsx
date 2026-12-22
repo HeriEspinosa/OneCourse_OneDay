@@ -1,7 +1,16 @@
 import { Heart, RefreshCw } from 'lucide-react';
 import { getDb, listDonationsAdmin } from '@one/db';
+import { Pagination } from '@/components/studio/pagination';
 import { PageHeader, Panel } from '@/components/studio/ui';
 import { getT } from '@/i18n/server';
+import {
+  DEFAULT_ADMIN_PAGE_SIZE,
+  buildPageHref,
+  getPageInfo,
+  pageParam,
+  parsePageParam,
+} from '@/lib/pagination';
+import { routes } from '@/lib/routes';
 import { getStudioUser } from '@/lib/studio-auth';
 
 export const instant = false;
@@ -12,15 +21,29 @@ const STATUS_STYLE = {
   CANCELED: 'bg-paper text-muted',
 } as const;
 
-/** Panel administrativo de donaciones voluntarias recibidas vía Stripe (solo ADMIN). */
-export default async function StudioDonationsPage() {
+const HISTORY_ID = 'donations-history';
+
+/** Panel administrativo de donaciones voluntarias recibidas vía Stripe (solo ADMIN), paginado en el servidor. */
+export default async function StudioDonationsPage({
+  searchParams,
+}: PageProps<'/[locale]/studio/donations'>) {
   const { locale, t: messages } = await getT();
   const isEn = locale === 'en';
   const user = await getStudioUser();
   if (user?.role !== 'ADMIN')
     return <p className="text-muted">{messages.studio.apiKeys.adminOnly}</p>;
 
-  const { items, summary } = await listDonationsAdmin(getDb(), 100);
+  const requestedPage = parsePageParam((await searchParams).page);
+  const pageSize = DEFAULT_ADMIN_PAGE_SIZE;
+  const db = getDb();
+  const fetchPage = (skip: number) => listDonationsAdmin(db, { take: pageSize, skip });
+  const firstTry = await fetchPage((requestedPage - 1) * pageSize);
+  const pageInfo = getPageInfo(requestedPage, pageSize, firstTry.total);
+  // Página fuera de rango (p. ej. ?page=999): se muestra la última existente.
+  const { items, summary } =
+    pageInfo.page === requestedPage ? firstTry : await fetchPage(pageInfo.skip);
+  const baseHref = routes.studio(locale, 'donations');
+  const pageUrl = (p: number) => buildPageHref(baseHref, { page: pageParam(p) }, HISTORY_ID);
   const fmtMoney = (cents: number, currency = 'usd') =>
     new Intl.NumberFormat(isEn ? 'en-US' : 'es-DO', {
       style: 'currency',
@@ -79,11 +102,13 @@ export default async function StudioDonationsPage() {
       </div>
 
       <Panel
-        title={isEn ? 'Recent donations' : 'Historial de donaciones'}
+        id={HISTORY_ID}
+        className="scroll-mt-20"
+        title={isEn ? 'Donation history' : 'Historial de donaciones'}
         description={
           isEn
-            ? 'Synced automatically from /api/webhooks/stripe (last 100 records).'
-            : 'Sincronizadas automáticamente desde /api/webhooks/stripe (últimos 100 registros).'
+            ? 'Synced automatically from /api/webhooks/stripe, newest first.'
+            : 'Sincronizadas automáticamente desde /api/webhooks/stripe, de la más reciente a la más antigua.'
         }
       >
         {!items.length ? (
@@ -150,6 +175,12 @@ export default async function StudioDonationsPage() {
             </table>
           </div>
         )}
+        <Pagination
+          info={pageInfo}
+          hrefFor={pageUrl}
+          labels={messages.studio.pagination}
+          className="mt-4 border-t border-line pt-4"
+        />
       </Panel>
     </div>
   );

@@ -1,16 +1,20 @@
-import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { getDb, isSuperAdminEmail, type Role } from '@one/db';
+import { Pagination } from '@/components/studio/pagination';
 import { PageHeader } from '@/components/studio/ui';
 import { UsersManager, type StudioUserRow } from '@/components/studio/users-manager';
-import { fmt } from '@/i18n';
 import { getT } from '@/i18n/server';
+import {
+  DEFAULT_ADMIN_PAGE_SIZE,
+  buildPageHref,
+  getPageInfo,
+  pageParam,
+  parsePageParam,
+} from '@/lib/pagination';
 import { routes } from '@/lib/routes';
 import { getStudioUser } from '@/lib/studio-auth';
 
 export const instant = false;
-
-const PAGE_SIZE = 50;
 
 export default async function StudioUsersPage({
   searchParams,
@@ -27,7 +31,7 @@ export default async function StudioUsersPage({
   const roleFilter = (['LEARNER', 'EDITOR', 'ADMIN'] as const).includes(roleParam as Role)
     ? (roleParam as Role)
     : undefined;
-  const page = Math.max(1, Number(typeof sp.page === 'string' ? sp.page : 1) || 1);
+  const requestedPage = parsePageParam(sp.page);
 
   const where = {
     ...(roleFilter ? { role: roleFilter } : {}),
@@ -42,24 +46,24 @@ export default async function StudioUsersPage({
   };
 
   const db = getDb();
-  const [total, users] = await Promise.all([
-    db.user.count({ where }),
-    db.user.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        createdAt: true,
-        sessions: { orderBy: { updatedAt: 'desc' }, take: 1, select: { updatedAt: true } },
-        _count: { select: { enrollments: true, certificates: true } },
-      },
-    }),
-  ]);
+  // Primero se cuenta para acotar la página pedida al rango existente (p. ej. ?page=999).
+  const total = await db.user.count({ where });
+  const pageInfo = getPageInfo(requestedPage, DEFAULT_ADMIN_PAGE_SIZE, total);
+  const users = await db.user.findMany({
+    where,
+    orderBy: { createdAt: 'desc' },
+    skip: pageInfo.skip,
+    take: pageInfo.pageSize,
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      createdAt: true,
+      sessions: { orderBy: { updatedAt: 'desc' }, take: 1, select: { updatedAt: true } },
+      _count: { select: { enrollments: true, certificates: true } },
+    },
+  });
 
   const rows: StudioUserRow[] = users.map((u) => ({
     id: u.id,
@@ -74,16 +78,8 @@ export default async function StudioUsersPage({
     isSelf: u.id === user.id,
   }));
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const baseHref = routes.studio(locale, 'users');
-  const pageUrl = (p: number) => {
-    const params = new URLSearchParams();
-    if (q) params.set('q', q);
-    if (roleFilter) params.set('role', roleFilter);
-    if (p > 1) params.set('page', String(p));
-    const qs = params.toString();
-    return qs ? `${baseHref}?${qs}` : baseHref;
-  };
+  const pageUrl = (p: number) => buildPageHref(baseHref, { q, role: roleFilter, page: pageParam(p) });
 
   return (
     <div className="space-y-6">
@@ -127,23 +123,7 @@ export default async function StudioUsersPage({
         common={messages.studio.common}
       />
 
-      {totalPages > 1 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
-          <span>{fmt(t.pageInfo, { page, totalPages, total })}</span>
-          <div className="flex gap-2">
-            {page > 1 ? (
-              <Link href={pageUrl(page - 1)} className="btn btn-ghost !py-1.5 text-xs">
-                ← {t.prev}
-              </Link>
-            ) : null}
-            {page < totalPages ? (
-              <Link href={pageUrl(page + 1)} className="btn btn-ghost !py-1.5 text-xs">
-                {t.next} →
-              </Link>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
+      <Pagination info={pageInfo} hrefFor={pageUrl} labels={messages.studio.pagination} />
     </div>
   );
 }

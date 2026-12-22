@@ -1,51 +1,88 @@
 ---
-title: Functions
+title: Pure functions, defaults, and boundaries
 slug: functions
-objective: Write functions that take data and return a calculated result.
-minutes: 40
+objective: Write pure JavaScript functions with default parameters, boundary checks, and predictable rounding.
+minutes: 50
 ---
 
-## A function is a named recipe
+## Real-world situation
 
-A **function** groups steps under a name so you can use them again and again. It receives input data (the **parameters**), does some work and hands back a result with `return`. If cooking were programming, the function would be the recipe: the ingredients are the parameters and the finished dish is the value it returns.
+You work on the checkout team of an online retailer handling 60,000 orders a month. On Monday morning, support escalates two costly bugs in the promotion calculator: a misconfigured `120%` coupon generated negative invoice totals (`-20.00`), and a `19.99` item with a `15%` discount was saved to the database as `16.991499999999998`, causing the payment gateway to reject the charge.
+
+Opening the file reveals an even deeper issue: the function mutates a module-level `lastTotal` variable on every call, making parallel unit tests flake unpredictably. Your task is to rewrite that business rule as a **pure function** with explicit defaults, strict boundary clamping, and deterministic rounding.
+
+## The concept
+
+In modern JavaScript (ES2025/ES2026), a **function** is the primary building block for reusable business logic. A function is **pure** when it obeys two strict rules:
+
+1. **Determinism:** given the exact same arguments, it **always** produces the exact same return value—never reading mutable globals, system clocks, or random generators.
+2. **No side effects:** it never mutates outer state, never mutates incoming arguments, and performs no hidden network or disk I/O.
+
+Production-ready functions rely on three native JavaScript safeguards:
+
+- **Default parameters:** writing `function applyDiscount(price, percent = 0)` prevents `NaN` when callers omit optional inputs while preserving explicit `0` values.
+- **Guard clauses and clamping:** check boundary conditions early (`price <= 0`, percentages below `0` or above `100`) so invalid inputs never propagate corrupt numbers downstream.
+- **Explicit numeric rounding:** JavaScript numbers use IEEE 754 double-precision floating point, where `0.1 + 0.2 === 0.30000000000000004`. Scaling and rounding with `Math.round(value * 100) / 100` (or computing directly in integer cents) guarantees clean two-decimal numbers.
+
+As for syntax, **function declarations** (`function compute(...) {}`) are hoisted and produce clear stack-trace names, whereas **arrow functions** (`const compute = (a, b) => a + b`) shine for concise callbacks and lexically inherit `this`.
+
+## Worked example
+
+Let's design a pure pricing function that applies a percentage discount while enforcing every boundary contract cleanly:
 
 ```js
-function priceWithTax(price) {
-  return price * 1.16;
+/**
+ * Computes the final price after a discount percentage clamped to [0, 100].
+ * Always returns a number rounded to 2 decimal places and never below 0.
+ */
+function applyDiscount(price, percent = 0) {
+  if (price <= 0) {
+    return 0;
+  }
+
+  const clampedPercent = Math.min(100, Math.max(0, percent));
+  const rawTotal = price * (1 - clampedPercent / 100);
+  return Math.round(rawTotal * 100) / 100;
 }
 
-priceWithTax(100); // 116
+applyDiscount(100, 20);    // 80
+applyDiscount(19.99, 15);  // 16.99 (not 16.9915)
+applyDiscount(50, 120);    // 0 (clamped to 100%)
+applyDiscount(-10, 20);    // 0 (guarded invalid price)
+applyDiscount(59.99);      // 59.99 (percent defaults to 0)
 ```
 
-Notice three things: the name describes **what it does** (`priceWithTax`), the `price` parameter is a value that comes from outside, and `return` hands the result back to whoever called the function. Anything after `return` does not run.
+Notice how each line neutralizes a concrete production failure mode:
 
-## Arrow functions
+1. The early guard `if (price <= 0) return 0` stops zero or negative prices before arithmetic runs.
+2. `Math.min(100, Math.max(0, percent))` ensures a negative percentage never inflates a price and a discount above 100% never produces a negative bill.
+3. `Math.round(rawTotal * 100) / 100` returns a genuine `number`—not a string like `.toFixed(2)`—ready for further math or JSON serialization.
+4. Defaulting `percent = 0` in the signature ensures calling `applyDiscount(59.99)` without a coupon still produces a valid total instead of `NaN`, while explicit `0` arguments never get clobbered by falsy checks.
 
-Modern JavaScript offers a shorter way to write functions: **arrow functions**. They are ideal for small operations.
+## Common mistakes and antipatterns
 
-```js
-const priceWithTax = (price) => price * 1.16;
-```
+| Mistake | How to spot it | How to fix it |
+| --- | --- | --- |
+| Returning `total.toFixed(2)` expecting a numeric result | Adding two prices yields `'16.9910.00'` (string concatenation) instead of `26.99` | Use `Math.round(total * 100) / 100` to keep type `number`, reserving `.toFixed()` strictly for UI display |
+| Using `percent \|\| 10` for fallback defaults | Passing `0` (falsy) silently turns a 0% discount into 10% | Use default parameters (`percent = 10`) or nullish coalescing (`??`) |
+| Forgetting `return` inside a braced arrow function `() => { a + b }` | Every test receives `undefined` without throwing an error | Add an explicit `return` inside `{ ... }` or use a single-expression body `() => a + b` |
+| Reading or mutating module-level globals during calculations | Tests pass in isolation yet fail randomly when reordered | Pass every input explicitly as a parameter and return a fresh value |
+| Assuming callers will always send in-range numbers | Coupons over 100% or negative prices slip into billing records | Add explicit guard clauses and clamp numeric ranges with `Math.min` and `Math.max` |
 
-When the body is a single expression, the `return` is implicit. If you need several lines, use braces and write `return` explicitly.
+## Professional judgment
 
-## Multiple parameters and default values
+Keep **core business rules in pure functions** completely decoupled from UI rendering, databases, and HTTP calls. That separation lets your team test hundreds of edge cases in milliseconds with zero mocks or test containers, and makes refactoring safe months later.
 
-A function can receive several pieces of data. You can also give them a default value for when they are not provided:
+Avoid signatures with four or five positional boolean arguments (`calculate(100, 20, true, false, true)`); once a function needs more than three inputs, group optional settings into a named options object with defaults (`calculate(100, { percent: 20, includeTax: true })`). Finally, pick crisp verb-based names (`applyDiscount`, `calculateTax`, `isEligible`) so callers immediately know what the function computes without reading its body.
 
-```js
-const total = (price, quantity = 1) => price * quantity;
+## Checklist
 
-total(25, 4); // 100
-total(25);    // 25
-```
+- [ ] The function returns identical outputs for identical inputs without touching external state.
+- [ ] Optional arguments use default parameters (or `??`) instead of `||` so `0` is preserved.
+- [ ] Boundary values (zero, negatives, upper caps) are explicitly guarded or clamped.
+- [ ] Monetary or decimal math rounds with `Math.round(x * 100) / 100` and returns a `number`.
+- [ ] Each function has one clear responsibility verified with normal and edge-case tests.
 
-:::callout[The golden rule]{type="key"}
-A function should do **one thing** and do it well. If you need the word "and" to describe it, it is probably two functions.
+:::callout[Key takeaway]{type="key"}
+A production-grade business function is **pure, predictable, and defensive**: it guards its boundaries, returns the exact data type it promises, and never relies on or mutates hidden outer state.
 :::
-
-## Pure functions
-
-A **pure** function always returns the same result for the same inputs and does not change anything outside itself. Pure functions are easy to test, reuse and understand, and they are exactly what you will write in the practice: the system will run your function with data you have never seen and check that the result is correct.
-
-Your turn: write a function that calculates the final price of a product after applying a discount.

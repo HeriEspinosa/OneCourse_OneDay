@@ -1,104 +1,325 @@
 type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
-    title: Objetos en acción
-    itemsPerAttempt: 4
+    title: Objetos, referencias y copias seguras en producción
+    intro: Responde 10 casos seleccionados al azar sobre modelado de datos, desestructuración y referencias en JavaScript.
+    itemsPerAttempt: 10
     items:
-      - id: missing-key
+      - id: missing-key-read
         kind: single
-        prompt: "Dado `const user = { name: 'Ana', age: 30 }`, ¿qué devuelve `user.email`?"
+        prompt: "En un servicio de facturación recibes `const user = { id: 42, name: 'Ana' }` y ejecutas `user.email`. ¿Qué devuelve JavaScript?"
         options:
-          - { text: '`undefined`', correct: true }
-          - { text: '`null`' }
-          - { text: "`''` (cadena vacía)" }
-          - { text: 'Lanza un error' }
-        explanation: Leer una clave inexistente devuelve `undefined`; no lanza error.
-      - id: destructuring
-        kind: fill
-        prompt: "Completa para extraer `name` con desestructuración: `const { ____ } = user;`"
-        accept: [name]
-        caseSensitive: true
-        explanation: 'La desestructuración usa el nombre exacto de la clave: `const { name } = user;`.'
-      - id: shallow-copy
+          - { text: '`undefined`, sin lanzar ninguna excepción', correct: true }
+          - { text: '`null`, indicando ausencia explícita de dato' }
+          - { text: 'Una cadena vacía `""` para evitar fallos' }
+          - { text: 'Un `ReferenceError` porque la propiedad no existe' }
+        explanation: Leer una clave directa inexistente en un objeto devuelve `undefined`. El `TypeError` solo ocurre si intentas leer una subpropiedad sobre `undefined` (por ejemplo, `user.email.trim()`).
+      - id: nested-crash-optional
+        kind: single
+        prompt: "Las cuentas recién creadas llegan del backend como `{ id: 'a1', name: 'Norte' }` sin clave `address`. Al renderizar `account.address.city` la página falla. ¿Qué expresión lo resuelve de forma segura devolviendo `'Pendiente'`?"
+        options:
+          - { text: "`account.address?.city ?? 'Pendiente'`", correct: true }
+          - { text: "`account.address.city || 'Pendiente'`" }
+          - { text: "`account?.address.city ?? 'Pendiente'`" }
+          - { text: "`Object.keys(account.address) ?? 'Pendiente'`" }
+        explanation: '`account.address?.city` detiene la evaluación y devuelve `undefined` cuando `address` falta, y `??` sustituye ese `undefined` por `''Pendiente''`. Las demás opciones siguen accediendo a `.city` o `Object.keys` sobre `undefined`.'
+      - id: nullish-vs-or
+        kind: single
+        prompt: "Un plan gratuito llega con `{ seats: 0, discount: 0 }`. Si escribes `const seats = account.seats || 5` frente a `const seats = account.seats ?? 5`, ¿qué ocurre?"
+        options:
+          - { text: '`||` devuelve `5` por error porque `0` es falsy; `??` conserva `0`', correct: true }
+          - { text: 'Ambos devuelven `0` porque la clave `seats` existe en el objeto' }
+          - { text: 'Ambos devuelven `5` porque `0` se trata igual que `null`' }
+          - { text: '`??` lanza un `TypeError` cuando el valor izquierdo es numérico' }
+        explanation: El operador `||` cae en el valor derecho ante cualquier falsy (`0`, `''`, `false`, `NaN`). En cambio, `??` solo actúa ante `null` o `undefined`, protegiendo cantidades legítimas en cero.
+      - id: reference-aliasing
+        kind: single
+        prompt: "Un modal de edición hace `const draft = account; draft.plan = 'enterprise';` y el usuario pulsa Cancelar. ¿Por qué la pantalla principal muestra ahora `'enterprise'`?"
+        options:
+          - { text: 'Porque `draft` y `account` apuntan a la misma referencia en memoria', correct: true }
+          - { text: 'Porque `const` guarda los objetos en almacenamiento global compartido' }
+          - { text: 'Porque JavaScript sincroniza automáticamente variables con las mismas claves' }
+          - { text: 'Porque solo `let` permite aislar copias de objetos al asignar' }
+        explanation: Asignar un objeto a otra variable copia únicamente la referencia, no los datos. Para aislar el borrador debes crear un objeto nuevo con spread o `structuredClone`.
+      - id: shallow-copy-trap
+        kind: single
+        prompt: "Haces `const copy = { ...account }; copy.billing.plan = 'pro';` donde `account = { name: 'Sol', billing: { plan: 'free' } }`. ¿Cuál es el valor de `account.billing.plan` después?"
+        options:
+          - { text: "`'pro'`, porque `{ ...account }` hace copia superficial y `billing` sigue compartido", correct: true }
+          - { text: "`'free'`, porque el operador spread clona todos los niveles anidados" }
+          - { text: '`undefined`, porque el subobjeto `billing` se pierde al expandir' }
+          - { text: 'Lanza `TypeError` por intentar mutar un objeto clonado con spread' }
+        explanation: El operador spread solo crea un nuevo contenedor de primer nivel; las referencias de propiedades anidadas (`billing`) se copian tal cual. Debes clonar `billing` explícitamente o usar `structuredClone`.
+      - id: deep-update-pattern
+        kind: single
+        prompt: "Necesitas cambiar `account.billing.plan` a `'pro'` sin mutar `account` ni `account.billing` y sin clonar todo el árbol innecesariamente. ¿Cuál es la forma idiomática?"
+        options:
+          - { text: "`{ ...account, billing: { ...account.billing, plan: 'pro' } }`", correct: true }
+          - { text: "`Object.assign(account, { billing: { plan: 'pro' } })`" }
+          - { text: "`{ ...account, 'billing.plan': 'pro' }`" }
+          - { text: "`{ billing: { plan: 'pro' }, ...account }`" }
+        explanation: Propagar ambos niveles crea nuevas referencias en la ruta modificada sin tocar el original. `Object.assign(account, ...)` muta `account`, y poner `...account` al final sobrescribe el cambio.
+      - id: spread-order
+        kind: single
+        prompt: "Se ejecuta `const merged = { role: 'admin', ...defaults, role: 'viewer' }` donde `defaults = { role: 'editor', active: true }`. ¿Cuál es `merged.role`?"
+        options:
+          - { text: "`'viewer'`, porque en literales de objeto gana la última clave repetida", correct: true }
+          - { text: "`'admin'`, porque la primera declaración fija el valor inicial" }
+          - { text: "`'editor'`, porque el spread tiene prioridad sobre propiedades literales" }
+          - { text: 'Error de sintaxis por declarar `role` dos veces en el mismo literal' }
+        explanation: En un objeto literal con spread, las propiedades se evalúan de izquierda a derecha y cada coincidencia sobrescribe a la anterior. Por eso los defaults van primero y los overrides al final.
+      - id: destructuring-rename-default
+        kind: single
+        prompt: "Recibes `const cfg = { host: 'api.local' }` y ejecutas `const { host: serverHost, port = 8080 } = cfg;`. ¿Qué variables quedan definidas?"
+        options:
+          - { text: "`serverHost` vale `'api.local'` y `port` vale `8080` (y `host` no existe)", correct: true }
+          - { text: "`host` vale `'api.local'`, `serverHost` es `undefined` y `port` vale `8080`" }
+          - { text: "`serverHost` vale `'host'` y `port` queda en `undefined`" }
+          - { text: 'Lanza `ReferenceError` porque `port` no existe en `cfg`' }
+        explanation: 'En desestructuración, `clave: nuevoNombre` crea la variable `nuevoNombre` (no `clave`), y `= 8080` actúa solo cuando la clave es `undefined`.'
+      - id: shallow-clone-methods
         kind: multiple
-        prompt: '¿Cuáles crean un objeto **nuevo** con las propiedades de `user`?'
+        prompt: "En una revisión de código te piden confirmar qué expresiones crean un **objeto nuevo de primer nivel** a partir de `user` sin devolver la misma referencia. ¿Cuáles cumplen?"
         options:
           - { text: '`{ ...user }`', correct: true }
           - { text: '`Object.assign({}, user)`', correct: true }
+          - { text: '`structuredClone(user)`', correct: true }
           - { text: '`const copy = user`' }
-          - { text: '`user`' }
-        explanation: Asignar la variable solo copia la referencia; spread y Object.assign crean un objeto nuevo.
-      - id: const-mutation
-        kind: truefalse
-        prompt: Si declaras un objeto con `const`, no puedes cambiar sus propiedades.
-        answer: false
-        explanation: '`const` impide reasignar la variable, pero el contenido del objeto sí puede cambiar.'
-      - id: keys
-        kind: single
-        prompt: '¿Qué devuelve `Object.keys({ a: 1, b: 2 })`?'
+          - { text: '`Object.assign(user, {})`' }
+        explanation: '`{ ...user }`, `Object.assign({}, user)` y `structuredClone(user)` devuelven un objeto distinto en memoria. `const copy = user` y `Object.assign(user, {})` devuelven la misma referencia original.'
+      - id: introspection-helpers
+        kind: multiple
+        prompt: "Debes transformar un diccionario de precios `{ sku1: 10, sku2: 25 }` ignorando propiedades heredadas del prototipo. ¿Qué métodos estáticos de `Object` operan solo sobre propiedades propias enumerables?"
         options:
-          - { text: "`['a', 'b']`", correct: true }
-          - { text: '`[1, 2]`' }
-          - { text: '`2`' }
-          - { text: "`[['a', 1], ['b', 2]]`" }
-        explanation: '`Object.keys` devuelve las claves; `Object.values` los valores y `Object.entries` los pares.'
-      - id: cart-total
+          - { text: '`Object.keys(prices)`', correct: true }
+          - { text: '`Object.entries(prices)`', correct: true }
+          - { text: '`Object.values(prices)`', correct: true }
+          - { text: 'Un bucle `for (const k in prices)` sin ningún filtro adicional' }
+        explanation: '`Object.keys`, `Object.values` y `Object.entries` devuelven únicamente propiedades propias enumerables. En cambio, `for...in` recorre también la cadena de prototipos salvo que filtres con `Object.hasOwn`.'
+      - id: object-entries-transform
+        kind: single
+        prompt: "Ejecutas `Object.entries({ mx: 16, es: 21 })`. ¿Qué estructura devuelve exactamente?"
+        options:
+          - { text: "`[['mx', 16], ['es', 21]]` (array de pares `[clave, valor]`)", correct: true }
+          - { text: "`['mx', 'es']` (solo las claves del objeto)" }
+          - { text: '`[16, 21]` (solo los valores numéricos)' }
+          - { text: '`[{ mx: 16 }, { es: 21 }]` (array de objetos individuales)' }
+        explanation: '`Object.entries` devuelve pares `[clave, valor]`, formato ideal para encadenar `.filter()` o `.map()` y reconstruir el objeto luego con `Object.fromEntries()`.'
+      - id: cart-line-calc
         kind: numeric
-        prompt: 'Con `const cart = { items: {n}, price: {p} }`, ¿cuánto vale `cart.items * cart.price`?'
+        prompt: "Dado `const line = { qty: {q}, unitPrice: {p}, discount: {d} }`, donde `discount` es un monto fijo que se resta al subtotal, ¿cuánto vale `line.qty * line.unitPrice - line.discount`?"
         vars:
-          n: { min: 2, max: 9 }
-          p: { min: 3, max: 25 }
-        answer: n * p
+          q: { min: 2, max: 8, step: 1 }
+          p: { min: 15, max: 60, step: 5 }
+          d: { min: 5, max: 20, step: 5 }
+        answer: q * p - d
         tolerance: 0
-        explanation: Lees cada propiedad con la notación de punto y multiplicas sus valores.
+        explanation: Se leen las propiedades con notación de punto (`qty * unitPrice`) y se resta `discount` sobre el subtotal.
+      - id: keys-merge-count
+        kind: numeric
+        prompt: "Tienes `base` con `{a}` claves únicas y `extra` con `{b}` claves únicas, de las cuales `{c}` coinciden exactamente en nombre con claves de `base`. ¿Cuántas claves tendrá `Object.keys({ ...base, ...extra }).length`?"
+        vars:
+          a: { min: 4, max: 10, step: 1 }
+          b: { min: 3, max: 8, step: 1 }
+          c: { min: 1, max: 3, step: 1 }
+        answer: a + b - c
+        tolerance: 0
+        explanation: Al combinar con spread, las `{c}` claves repetidas se sobrescriben en vez de duplicarse, por lo que el total es `a + b - c`.
+      - id: safe-edit-order
+        kind: order
+        prompt: Ordena el flujo seguro para editar un perfil con datos anidados (`billing`) en un formulario sin corromper el estado actual si el usuario cancela.
+        steps:
+          - Leer los valores iniciales de forma segura con `?.` y `??`
+          - Crear un borrador aislado con `structuredClone(account)`
+          - Aplicar los cambios del usuario únicamente sobre el borrador
+          - Al confirmar, sustituir el estado con el borrador validado (o descartarlo al cancelar)
+        explanation: Clonar antes de editar garantiza que cancelar el modal deje el estado original completamente intacto.
+      - id: dict-transform-order
+        kind: order
+        prompt: 'Ordena los pasos para duplicar los precios de un objeto `{ skuA: 10, skuB: 20 }` y obtener un nuevo objeto sin mutar el original.'
+        steps:
+          - Convertir el objeto a pares `[clave, valor]` con `Object.entries(prices)`
+          - Transformar cada par con `.map(([sku, price]) => [sku, price * 2])`
+          - Reconstruir el nuevo objeto con `Object.fromEntries(...)`
+          - Devolver el objeto nuevo dejando `prices` intacto
+        explanation: El patrón `Object.entries → map/filter → Object.fromEntries` permite transformar diccionarios de forma declarativa e inmutable.
+      - id: fill-structured-clone
+        kind: fill
+        prompt: 'Completa la función nativa de JavaScript para crear una copia profunda de un objeto anidado: `const draft = ____(account);`'
+        accept: [structuredClone]
+        caseSensitive: true
+        explanation: '`structuredClone` forma parte del estándar web y de Node.js y clona de forma profunda objetos, arrays, fechas y mapas anidados.'
+      - id: fill-destructuring
+        kind: fill
+        prompt: 'Completa la desestructuración para extraer la propiedad `email` del objeto `user`: `const { ____ } = user;`'
+        accept: [email]
+        caseSensitive: true
+        explanation: La desestructuración por objeto empareja por nombre exacto de clave (`const { email } = user;`).
+      - id: const-object-myth
+        kind: truefalse
+        prompt: 'Declarar un objeto con `const config = { retries: 3 }` impide modificar `config.retries = 5` en tiempo de ejecución.'
+        answer: false
+        explanation: '`const` solo impide reasignar la variable `config` a otro valor; las propiedades internas del objeto siguen siendo mutables salvo que se congele con `Object.freeze`.'
   en:
-    title: Objects in action
-    itemsPerAttempt: 4
+    title: Objects, references, and safe cloning in production
+    intro: Answer 10 randomly selected questions on business data modeling, destructuring, and object references in JavaScript.
+    itemsPerAttempt: 10
     items:
-      - id: missing-key
+      - id: missing-key-read
         kind: single
-        prompt: "Given `const user = { name: 'Ana', age: 30 }`, what does `user.email` return?"
+        prompt: "In a billing service you receive `const user = { id: 42, name: 'Ana' }` and evaluate `user.email`. What does JavaScript return?"
         options:
-          - { text: '`undefined`', correct: true }
-          - { text: '`null`' }
-          - { text: "`''` (empty string)" }
-          - { text: 'It throws an error' }
-        explanation: Reading a missing key returns `undefined`; it does not throw.
-      - id: destructuring
-        kind: fill
-        prompt: "Complete it to extract `name` with destructuring: `const { ____ } = user;`"
-        accept: [name]
-        caseSensitive: true
-        explanation: 'Destructuring uses the exact key name: `const { name } = user;`.'
-      - id: shallow-copy
+          - { text: '`undefined`, without throwing any exception', correct: true }
+          - { text: '`null`, signaling an explicitly missing value' }
+          - { text: 'An empty string `""` to prevent runtime crashes' }
+          - { text: 'A `ReferenceError` because the property does not exist' }
+        explanation: Reading a missing top-level property on an object returns `undefined`. A `TypeError` only occurs if you try to access a sub-property on `undefined` (such as `user.email.trim()`).
+      - id: nested-crash-optional
+        kind: single
+        prompt: "Newly registered accounts arrive from the backend as `{ id: 'a1', name: 'North' }` without an `address` key. Rendering `account.address.city` crashes the page. Which expression safely returns `'Pending'`?"
+        options:
+          - { text: "`account.address?.city ?? 'Pending'`", correct: true }
+          - { text: "`account.address.city || 'Pending'`" }
+          - { text: "`account?.address.city ?? 'Pending'`" }
+          - { text: "`Object.keys(account.address) ?? 'Pending'`" }
+        explanation: '`account.address?.city` short-circuits to `undefined` when `address` is absent, and `??` replaces `undefined` with `''Pending''`. The other expressions still access `.city` or `Object.keys` on `undefined`.'
+      - id: nullish-vs-or
+        kind: single
+        prompt: "A free-tier account arrives with `{ seats: 0, discount: 0 }`. Comparing `const seats = account.seats || 5` against `const seats = account.seats ?? 5`, what happens?"
+        options:
+          - { text: '`||` mistakenly returns `5` because `0` is falsy; `??` keeps `0`', correct: true }
+          - { text: 'Both return `0` because the `seats` key exists on the object' }
+          - { text: 'Both return `5` because `0` is treated identically to `null`' }
+          - { text: '`??` throws a `TypeError` when the left operand is numeric' }
+        explanation: Logical OR (`||`) falls back on any falsy value (`0`, `''`, `false`, `NaN`). Nullish coalescing (`??`) only triggers for `null` or `undefined`, preserving valid zeros.
+      - id: reference-aliasing
+        kind: single
+        prompt: "An edit modal runs `const draft = account; draft.plan = 'enterprise';` and the user clicks Cancel. Why does the main screen now display `'enterprise'`?"
+        options:
+          - { text: 'Because `draft` and `account` point to the exact same object in memory', correct: true }
+          - { text: 'Because `const` stores objects in shared global memory' }
+          - { text: 'Because JavaScript automatically syncs variables that share key names' }
+          - { text: 'Because only `let` creates isolated object copies on assignment' }
+        explanation: Assigning an object copies its reference, not its contents. To isolate an editable draft, construct a new object via spread or `structuredClone`.
+      - id: shallow-copy-trap
+        kind: single
+        prompt: "You run `const copy = { ...account }; copy.billing.plan = 'pro';` where `account = { name: 'Sun', billing: { plan: 'free' } }`. What is `account.billing.plan` afterward?"
+        options:
+          - { text: "`'pro'`, because `{ ...account }` is a shallow copy and `billing` is still shared", correct: true }
+          - { text: "`'free'`, because object spread deep-clones every nested level" }
+          - { text: '`undefined`, because nested objects are dropped during spread' }
+          - { text: 'Throws a `TypeError` for mutating a spread-cloned object' }
+        explanation: Object spread only allocates a new top-level container; nested object references (`billing`) are copied verbatim. Clone `billing` explicitly or call `structuredClone`.
+      - id: deep-update-pattern
+        kind: single
+        prompt: "You need to update `account.billing.plan` to `'pro'` without mutating `account` or `account.billing` and without deep-cloning unrelated fields. What is the idiomatic expression?"
+        options:
+          - { text: "`{ ...account, billing: { ...account.billing, plan: 'pro' } }`", correct: true }
+          - { text: "`Object.assign(account, { billing: { plan: 'pro' } })`" }
+          - { text: "`{ ...account, 'billing.plan': 'pro' }`" }
+          - { text: "`{ billing: { plan: 'pro' }, ...account }`" }
+        explanation: Spreading both levels allocates fresh objects along the modified path while leaving the source intact. `Object.assign(account, ...)` mutates `account`, and placing `...account` last overwrites the update.
+      - id: spread-order
+        kind: single
+        prompt: "Code runs `const merged = { role: 'admin', ...defaults, role: 'viewer' }` where `defaults = { role: 'editor', active: true }`. What is `merged.role`?"
+        options:
+          - { text: "`'viewer'`, because the rightmost matching key wins in an object literal", correct: true }
+          - { text: "`'admin'`, because the first declaration locks the initial value" }
+          - { text: "`'editor'`, because spread properties always override literal keys" }
+          - { text: 'A syntax error for declaring `role` twice in the same literal' }
+        explanation: Properties in an object literal evaluate left to right, with later keys overwriting earlier ones. Always spread defaults first and explicit overrides last.
+      - id: destructuring-rename-default
+        kind: single
+        prompt: "Given `const cfg = { host: 'api.local' }`, you run `const { host: serverHost, port = 8080 } = cfg;`. Which variables are created?"
+        options:
+          - { text: "`serverHost` is `'api.local'` and `port` is `8080` (`host` is not defined)", correct: true }
+          - { text: "`host` is `'api.local'`, `serverHost` is `undefined`, and `port` is `8080`" }
+          - { text: "`serverHost` is `'host'` and `port` remains `undefined`" }
+          - { text: 'Throws `ReferenceError` because `port` is missing from `cfg`' }
+        explanation: 'In object destructuring, `key: alias` declares `alias` (not `key`), and `= 8080` supplies a fallback only when the property is `undefined`.'
+      - id: shallow-clone-methods
         kind: multiple
-        prompt: 'Which ones create a **new** object with the properties of `user`?'
+        prompt: "During code review you must verify which expressions allocate a **brand-new top-level object** from `user` instead of returning the same reference. Which qualify?"
         options:
           - { text: '`{ ...user }`', correct: true }
           - { text: '`Object.assign({}, user)`', correct: true }
+          - { text: '`structuredClone(user)`', correct: true }
           - { text: '`const copy = user`' }
-          - { text: '`user`' }
-        explanation: Assigning the variable only copies the reference; spread and Object.assign create a new object.
-      - id: const-mutation
-        kind: truefalse
-        prompt: If you declare an object with `const`, you cannot change its properties.
-        answer: false
-        explanation: '`const` prevents reassigning the variable, but the object contents can still change.'
-      - id: keys
-        kind: single
-        prompt: 'What does `Object.keys({ a: 1, b: 2 })` return?'
+          - { text: '`Object.assign(user, {})`' }
+        explanation: '`{ ...user }`, `Object.assign({}, user)`, and `structuredClone(user)` all return a fresh object reference. Both `const copy = user` and `Object.assign(user, {})` return the original reference.'
+      - id: introspection-helpers
+        kind: multiple
+        prompt: "You need to transform a price map `{ sku1: 10, sku2: 25 }` while ignoring inherited prototype keys. Which approaches operate strictly on own enumerable properties?"
         options:
-          - { text: "`['a', 'b']`", correct: true }
-          - { text: '`[1, 2]`' }
-          - { text: '`2`' }
-          - { text: "`[['a', 1], ['b', 2]]`" }
-        explanation: '`Object.keys` returns the keys; `Object.values` the values and `Object.entries` the pairs.'
-      - id: cart-total
+          - { text: '`Object.keys(prices)`', correct: true }
+          - { text: '`Object.entries(prices)`', correct: true }
+          - { text: '`Object.values(prices)`', correct: true }
+          - { text: 'A bare `for (const k in prices)` loop with no additional guard' }
+        explanation: '`Object.keys`, `Object.values`, and `Object.entries` return own enumerable properties only. By contrast, `for...in` walks the prototype chain unless filtered with `Object.hasOwn`.'
+      - id: object-entries-transform
+        kind: single
+        prompt: "What exact structure does `Object.entries({ us: 8, uk: 20 })` return?"
+        options:
+          - { text: "`[['us', 8], ['uk', 20]]` (array of `[key, value]` pairs)", correct: true }
+          - { text: "`['us', 'uk']` (the object keys only)" }
+          - { text: '`[8, 20]` (the numeric values only)' }
+          - { text: '`[{ us: 8 }, { uk: 20 }]` (an array of single-key objects)' }
+        explanation: '`Object.entries` yields `[key, value]` tuples, making it easy to chain `.filter()` or `.map()` and rebuild an object with `Object.fromEntries()`.'
+      - id: cart-line-calc
         kind: numeric
-        prompt: 'With `const cart = { items: {n}, price: {p} }`, what is `cart.items * cart.price`?'
+        prompt: "Given `const line = { qty: {q}, unitPrice: {p}, discount: {d} }`, where `discount` is a flat amount subtracted from the subtotal, what is `line.qty * line.unitPrice - line.discount`?"
         vars:
-          n: { min: 2, max: 9 }
-          p: { min: 3, max: 25 }
-        answer: n * p
+          q: { min: 2, max: 8, step: 1 }
+          p: { min: 15, max: 60, step: 5 }
+          d: { min: 5, max: 20, step: 5 }
+        answer: q * p - d
         tolerance: 0
-        explanation: You read each property with dot notation and multiply their values.
+        explanation: Read each property with dot notation (`qty * unitPrice`) and subtract the flat `discount`.
+      - id: keys-merge-count
+        kind: numeric
+        prompt: "Object `base` has `{a}` unique keys and `extra` has `{b}` unique keys, of which `{c}` share the exact same key names as `base`. How many keys are in `Object.keys({ ...base, ...extra }).length`?"
+        vars:
+          a: { min: 4, max: 10, step: 1 }
+          b: { min: 3, max: 8, step: 1 }
+          c: { min: 1, max: 3, step: 1 }
+        answer: a + b - c
+        tolerance: 0
+        explanation: Spreading merges matching keys by overwriting rather than duplicating them, leaving `a + b - c` unique keys.
+      - id: safe-edit-order
+        kind: order
+        prompt: Order the safe workflow for editing a profile with nested `billing` data in a modal without corrupting live state if the user cancels.
+        steps:
+          - Read initial fields defensively using `?.` and `??`
+          - Create an isolated draft copy via `structuredClone(account)`
+          - Apply user form edits exclusively to the draft object
+          - On confirm, replace live state with the validated draft (or discard it on cancel)
+        explanation: Deep-cloning before editing ensures canceling the dialog leaves live application state completely untouched.
+      - id: dict-transform-order
+        kind: order
+        prompt: 'Order the steps to double every price in `{ skuA: 10, skuB: 20 }` and return a new object without mutating the source.'
+        steps:
+          - Convert the object into `[key, value]` pairs with `Object.entries(prices)`
+          - Transform each entry via `.map(([sku, price]) => [sku, price * 2])`
+          - Rebuild a brand-new object using `Object.fromEntries(...)`
+          - Return the new object while leaving `prices` unchanged
+        explanation: The `Object.entries → map/filter → Object.fromEntries` pipeline transforms key-value maps declaratively and immutably.
+      - id: fill-structured-clone
+        kind: fill
+        prompt: 'Fill in the built-in JavaScript function used to create a deep clone of a nested object: `const draft = ____(account);`'
+        accept: [structuredClone]
+        caseSensitive: true
+        explanation: '`structuredClone` is built into modern browsers and Node.js and deep-clones nested objects, arrays, Dates, and Maps.'
+      - id: fill-destructuring
+        kind: fill
+        prompt: 'Complete the object destructuring to extract the `email` property from `user`: `const { ____ } = user;`'
+        accept: [email]
+        caseSensitive: true
+        explanation: Object destructuring matches by exact property key name (`const { email } = user;`).
+      - id: const-object-myth
+        kind: truefalse
+        prompt: 'Declaring an object with `const config = { retries: 3 }` prevents running `config.retries = 5` at runtime.'
+        answer: false
+        explanation: '`const` only prevents reassigning the variable `config` to another value; its internal properties remain mutable unless frozen with `Object.freeze`.'

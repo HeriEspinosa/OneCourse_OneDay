@@ -63,6 +63,7 @@ export default async function TaxonomyStudio({
         labels={st}
         termLabels={t.terms}
         common={t.studio.common}
+        paginationLabels={t.studio.pagination}
       />
     </div>
   );

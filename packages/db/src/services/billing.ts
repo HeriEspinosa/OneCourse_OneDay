@@ -113,12 +113,19 @@ export async function getDonationStats(db: Db): Promise<{ count: number; totalCe
   return { count: agg._count._all, totalCentsUsd: agg._sum.amountCents ?? 0 };
 }
 
-/** Lista de donaciones y resumen para administradores en Studio (`/studio/donations`). */
-export async function listDonationsAdmin(db: Db, take = 100) {
+/**
+ * Página de donaciones y resumen para administradores en Studio (`/studio/donations`).
+ * `total` cuenta todas las donaciones registradas (cualquier estado) para la paginación.
+ */
+export async function listDonationsAdmin(
+  db: Db,
+  options: { take?: number; skip?: number } = {},
+) {
   const [items, completedUsd, byFrequency, byStatus] = await Promise.all([
     db.donation.findMany({
       orderBy: { createdAt: 'desc' },
-      take: Math.min(Math.max(take, 1), 200),
+      skip: Math.max(options.skip ?? 0, 0),
+      take: Math.min(Math.max(options.take ?? 100, 1), 200),
       include: {
         user: { select: { name: true, email: true } },
       },
@@ -147,6 +154,7 @@ export async function listDonationsAdmin(db: Db, take = 100) {
 
   return {
     items,
+    total: statusCounts.COMPLETED + statusCounts.REFUNDED + statusCounts.CANCELED,
     summary: {
       totalCentsUsd: completedUsd._sum.amountCents ?? 0,
       completedCount: completedUsd._count._all,

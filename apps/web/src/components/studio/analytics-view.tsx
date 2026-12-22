@@ -6,6 +6,8 @@ import type { Locale } from '@one/core';
 import type { CourseAnalyticsRow, HardConceptRow } from '@one/db';
 import type { Messages } from '@/i18n';
 import { routes } from '@/lib/routes';
+import { usePagination } from '@/lib/use-pagination';
+import { Pagination } from './pagination';
 import { EmptyState, Panel, ProgressMeter, StatusBadge } from './ui';
 
 interface Props {
@@ -14,12 +16,23 @@ interface Props {
   hardConcepts: HardConceptRow[];
   labels: Messages['studio']['analytics'];
   statusLabels: Messages['studio']['status'];
+  paginationLabels: Messages['studio']['pagination'];
 }
 
 type SortBy = 'enrolled' | 'passRate' | 'attempts';
 
-/** Tabla ordenable de rendimiento por curso y listado de conceptos con menor tasa de aprobación. */
-export function AnalyticsView({ locale, courses, hardConcepts, labels: t, statusLabels }: Props) {
+/**
+ * Tabla ordenable y paginada de rendimiento por curso y listado de conceptos con menor tasa de aprobación.
+ * Ambas secciones se pueden contraer; cambiar el orden vuelve a la página 1.
+ */
+export function AnalyticsView({
+  locale,
+  courses,
+  hardConcepts,
+  labels: t,
+  statusLabels,
+  paginationLabels,
+}: Props) {
   const [sortBy, setSortBy] = useState<SortBy>('enrolled');
 
   const sortedCourses = useMemo(() => {
@@ -36,14 +49,21 @@ export function AnalyticsView({ locale, courses, hardConcepts, labels: t, status
     return list;
   }, [courses, sortBy]);
 
+  const { info, pageItems, setPage, setPageSize } = usePagination(sortedCourses, {
+    resetKey: sortBy,
+  });
+
   return (
     <div className="space-y-6">
       <Panel
+        collapsible
+        id="analytics-courses"
         title={t.courseTableTitle}
         actions={
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortBy)}
+            aria-label={t.courseTableTitle}
             className="input !w-auto !py-1.5 text-xs"
           >
             <option value="enrolled">{t.sortEnrolled}</option>
@@ -65,7 +85,7 @@ export function AnalyticsView({ locale, courses, hardConcepts, labels: t, status
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {sortedCourses.map((c) => {
+              {pageItems.map((c) => {
                 const passPct = Math.round(c.passRate * 100);
                 const avgPct = Math.round(c.avgScore * 100);
                 return (
@@ -109,9 +129,16 @@ export function AnalyticsView({ locale, courses, hardConcepts, labels: t, status
             </tbody>
           </table>
         </div>
+        <Pagination
+          info={info}
+          labels={paginationLabels}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          className="mt-4 border-t border-line pt-4"
+        />
       </Panel>
 
-      <Panel title={t.hardTitle} description={t.hardDesc}>
+      <Panel collapsible id="analytics-hard" title={t.hardTitle} description={t.hardDesc}>
         {!hardConcepts.length ? (
           <EmptyState title={t.hardEmpty} />
         ) : (

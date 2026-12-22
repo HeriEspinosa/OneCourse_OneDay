@@ -1,0 +1,319 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Asincronía, fetch y concurrencia en producción
+    intro: Evalúa 10 escenarios aleatorios sobre Event Loop, manejo de errores HTTP con fetch, concurrencia y timeouts.
+    itemsPerAttempt: 10
+    items:
+      - id: event-loop-order
+        kind: order
+        prompt: "Ordena la salida exacta en consola de: `console.log('A'); setTimeout(() => console.log('B'), 0); Promise.resolve().then(() => console.log('C')); console.log('D');`"
+        steps:
+          - A
+          - D
+          - C
+          - B
+        explanation: Primero corre todo el código síncrono (A y D), luego se vacía la cola de microtareas de promesas (C) y al final la macrotarea del temporizador (B), aunque tenga retraso 0 ms.
+      - id: safe-fetch-order
+        kind: order
+        prompt: Ordena los pasos de un flujo seguro para consultar una API JSON con `fetch`, timeout y estado de carga.
+        steps:
+          - Activar el estado de carga en la interfaz
+          - 'Ejecutar `const res = await fetch(url, { signal: AbortSignal.timeout(5000) })` dentro de `try`'
+          - 'Comprobar `if (!res.ok) throw new Error(res.status)`'
+          - 'Leer el cuerpo con `const data = await res.json()`'
+          - Mostrar los datos o gestionar el error en `catch`, apagando la carga en `finally`
+        explanation: Validar `res.ok` antes de `res.json()` evita errores de parseo ante respuestas 404/500, y `finally` asegura que el indicador de carga siempre se cierre.
+      - id: missing-await
+        kind: single
+        prompt: "En un controlador escribes `const orders = fetch('/api/orders'); console.log(orders);` olvidando `await`. ¿Qué imprime exactamente `console.log`?"
+        options:
+          - { text: 'Una `Promise` en estado pendiente (`Promise { <pending> }`)', correct: true }
+          - { text: 'El array JSON de pedidos ya decodificado' }
+          - { text: '`undefined` hasta que responda el servidor' }
+          - { text: 'Un `SyntaxError` porque `fetch` obliga a escribir `await`' }
+        explanation: '`fetch` siempre devuelve una `Promise` de forma inmediata; sin `await` (o `.then()`), manipulas la promesa pendiente y no la respuesta.'
+      - id: fetch-http-404
+        kind: truefalse
+        prompt: '`fetch` rechaza automáticamente su promesa cuando el servidor responde con un código HTTP `404` o `500`.'
+        answer: false
+        explanation: Para `fetch`, recibir un `404` o `500` significa que la petición HTTP se completó y el servidor respondió; solo rechaza ante errores de red, DNS o abortos. Debes comprobar `res.ok`.
+      - id: async-always-promise
+        kind: single
+        prompt: "Declaras `async function getTaxRate() { return 0.16; }` sin usar `await` dentro. ¿Qué recibe quien llama a `getTaxRate()`?"
+        options:
+          - { text: 'Una `Promise` resuelta con el valor `0.16`', correct: true }
+          - { text: 'El número `0.16` directamente porque no hubo `await`' }
+          - { text: '`undefined` porque toda función `async` exige al menos un `await`' }
+          - { text: 'Un error en tiempo de ejecución al no devolver una promesa explícita' }
+        explanation: La palabra clave `async` envuelve automáticamente cualquier valor retornado en una `Promise` resuelta (y cualquier `throw` en una promesa rechazada).
+      - id: parallel-calls
+        kind: multiple
+        prompt: Para renderizar el perfil necesitas cargar `/api/user` y `/api/invoices`, que no dependen entre sí. ¿Qué opciones disparan **ambas peticiones al mismo tiempo**?
+        options:
+          - { text: '`await Promise.all([loadUser(), loadInvoices()])`', correct: true }
+          - { text: '`await Promise.allSettled([loadUser(), loadInvoices()])`', correct: true }
+          - { text: '`const u = await loadUser(); const i = await loadInvoices();`' }
+          - { text: 'Un bucle `for...of` que ejecuta `await` en cada iteración' }
+        explanation: '`Promise.all` y `Promise.allSettled` inician todas las promesas a la vez. Dos `await` consecutivos o un `for...of` con `await` ejecutan en serie y suman las latencias.'
+      - id: all-vs-allsettled
+        kind: single
+        prompt: Un dashboard carga 4 widgets independientes. Si falla el widget de recomendaciones, los otros 3 deben mostrarse normalmente. ¿Qué combinador de promesas corresponde usar?
+        options:
+          - { text: '`Promise.allSettled`, porque devuelve el estado (`fulfilled` o `rejected`) de cada widget sin abortar los demás', correct: true }
+          - { text: '`Promise.all`, porque sustituye automáticamente las promesas fallidas por `null`' }
+          - { text: '`Promise.race`, porque entrega únicamente los tres widgets que respondan primero' }
+          - { text: '`Promise.any`, porque devuelve un array con todas las promesas exitosas' }
+        explanation: '`Promise.all` rechaza todo en cuanto falla uno solo, mientras `Promise.race` y `Promise.any` resuelven un único valor. `Promise.allSettled` permite degradación elegante por widget.'
+      - id: promise-all-rejection
+        kind: single
+        prompt: Lanzas `await Promise.all([reqA(), reqB(), reqC()])` donde `reqA` tarda 500 ms y `reqB` falla a los 80 ms. ¿Qué ocurre?
+        options:
+          - { text: '`Promise.all` rechaza de inmediato (a los 80 ms) con el error de `reqB`', correct: true }
+          - { text: 'Espera 500 ms a `reqA` y luego devuelve los dos resultados válidos más `undefined`' }
+          - { text: 'Reintenta `reqB` automáticamente hasta tres veces antes de fallar' }
+          - { text: 'Cancela las conexiones TCP de `reqA` y `reqC` automáticamente en el servidor' }
+        explanation: '`Promise.all` tiene comportamiento *fail-fast*: rechaza en cuanto cualquiera falla, sin esperar a las demás (y tampoco cancela automáticamente las otras peticiones salvo que pases un `AbortSignal`).'
+      - id: foreach-async-bug
+        kind: single
+        prompt: "En una migración escribes `ids.forEach(async (id) => { await syncUser(id); }); console.log('Listo');`. ¿Qué problema ocurre en producción?"
+        options:
+          - { text: 'Se imprime `Listo` antes de que terminen las llamadas y los rechazos pueden quedar sin capturar', correct: true }
+          - { text: 'Se ejecutan secuencialmente uno tras otro y `Listo` sale al final' }
+          - { text: 'JavaScript lanza un `SyntaxError` porque `forEach` no admite funciones `async`' }
+          - { text: 'Solo se procesa el primer elemento del array y los demás se omiten' }
+        explanation: '`Array.prototype.forEach` ignora las promesas devueltas por su callback. Usa `for...of` con `await` para ejecución secuencial o `await Promise.all(ids.map(syncUser))` para paralelo.'
+      - id: timeout-signal
+        kind: single
+        prompt: Un microservicio externo de terceros a veces deja conexiones abiertas sin responder, congelando el checkout. ¿Cuál es la forma estándar en JavaScript moderno de abortar `fetch` tras 4 segundos?
+        options:
+          - { text: 'Pasar `{ signal: AbortSignal.timeout(4000) }` en el segundo argumento de `fetch`', correct: true }
+          - { text: 'Pasar `{ timeout: 4000 }` en el objeto de opciones de `fetch`' }
+          - { text: 'Envolver `fetch` en `setTimeout(fetch, 4000)`' }
+          - { text: 'Configurar `res.timeout = 4000` después del `await fetch`' }
+        explanation: '`fetch` no tiene opción `timeout` nativa; el estándar moderno es pasar un `AbortSignal` mediante `AbortSignal.timeout(ms)` (o un `AbortController` manual).'
+      - id: parallel-latency-numeric
+        kind: numeric
+        prompt: 'Dos peticiones HTTP independientes tardan `{a}` ms y `{b}` ms. Si las lanzas en paralelo con `Promise.all`, ¿cuántos ms tarda aproximadamente el lote completo?'
+        vars:
+          a: { min: 150, max: 850, step: 50 }
+          b: { min: 150, max: 850, step: 50 }
+        answer: max(a, b)
+        tolerance: 0
+        unit: ms
+        explanation: En paralelo con `Promise.all`, el tiempo total queda determinado por la petición más lenta (`max(a, b)`), no por la suma de ambas.
+      - id: waterfall-savings-numeric
+        kind: numeric
+        prompt: 'Tres peticiones independientes tardan `{a}` ms, `{b}` ms y `{c}` ms. Si pasan de tres `await` secuenciales a un único `Promise.all`, ¿cuántos ms de espera ahorras?'
+        vars:
+          a: { min: 100, max: 400, step: 50 }
+          b: { min: 150, max: 500, step: 50 }
+          c: { min: 200, max: 600, step: 50 }
+        answer: (a + b + c) - max(a, max(b, c))
+        tolerance: 0
+        unit: ms
+        explanation: En serie tardan `a + b + c`; en paralelo tardan `max(a, b, c)`. El ahorro exacto es la diferencia entre ambos tiempos.
+      - id: catch-missing-await-return
+        kind: single
+        prompt: "Dentro de una función `async` escribes `try { return fetchUser(id); } catch (e) { return null; }` (sin `await` antes de `fetchUser`). Si `fetchUser(id)` rechaza, ¿qué sucede?"
+        options:
+          - { text: 'El `catch` NO se ejecuta y la función devuelve la promesa rechazada', correct: true }
+          - { text: 'El `catch` atrapa el rechazo y devuelve `null` normalmente' }
+          - { text: 'JavaScript añade `await` automáticamente al detectar un `try/catch`' }
+          - { text: 'La función devuelve `undefined` sin entrar al `catch`' }
+        explanation: Sin `await`, el `try` retorna la promesa todavía pendiente y sale del bloque antes de que se rechace. Para capturar rechazos dentro de `try/catch`, debes escribir `return await fetchUser(id);`.'
+      - id: rate-limit-batching
+        kind: single
+        prompt: Debes enriquecer 800 registros llamando a una API externa con límite de 15 peticiones simultáneas. ¿Por qué `await Promise.all(records.map(fetchItem))` es un antipatrón aquí?
+        options:
+          - { text: 'Dispara las 800 peticiones a la vez, saturando conexiones y provocando errores `429 Too Many Requests`', correct: true }
+          - { text: 'Porque `Promise.all` solo acepta arrays de hasta 100 promesas como máximo' }
+          - { text: 'Porque `Promise.all` ejecuta los 800 elementos de uno en uno en serie' }
+          - { text: 'Porque `map` no puede recibir funciones `async`' }
+        explanation: '`Promise.all` no limita concurrencia: inicia todas las promesas simultáneamente. Con cientos de ítems debes procesar en lotes controlados o usar un endpoint batch.'
+      - id: fill-res-ok
+        kind: fill
+        prompt: 'Completa la comprobación estándar de `fetch` para detectar respuestas HTTP fuera del rango 200–299: `if (!res.____) throw new Error(res.status);`'
+        accept: [ok]
+        caseSensitive: true
+        explanation: '`res.ok` es `true` únicamente cuando `res.status` está entre 200 y 299.'
+      - id: fill-allsettled
+        kind: fill
+        prompt: 'Completa el combinador que espera a todas las promesas sin abortar si alguna falla: `const results = await Promise.____([p1, p2, p3]);`'
+        accept: [allSettled]
+        caseSensitive: true
+        explanation: '`Promise.allSettled` siempre se resuelve con un array de objetos `{ status: ''fulfilled'', value }` o `{ status: ''rejected'', reason }`.'
+      - id: try-catch-async-truth
+        kind: truefalse
+        prompt: Un bloque `try/catch` dentro de una función `async` captura tanto errores síncronos como rechazos de promesas esperadas con `await`.
+        answer: true
+        explanation: 'Ese es uno de los mayores beneficios de `async/await`: unifica el manejo de errores síncronos y asíncronos esperados dentro del mismo `try/catch`.'
+      - id: body-read-twice
+        kind: single
+        prompt: "En depuración escribes `console.log(await res.text()); const data = await res.json();` sobre el mismo objeto `Response` de `fetch`. ¿Qué pasa?"
+        options:
+          - { text: 'Lanza `TypeError` porque el stream del cuerpo de `Response` solo puede leerse una vez', correct: true }
+          - { text: 'Funciona sin problema porque `Response` guarda el cuerpo en caché automáticamente' }
+          - { text: '`res.json()` devuelve `null` silenciosamente' }
+          - { text: 'Vuelve a ejecutar la petición HTTP al servidor una segunda vez' }
+        explanation: El cuerpo de una `Response` es un flujo (*ReadableStream*) de un solo uso. Si necesitas leerlo dos veces, clona primero con `res.clone()` o parsea el texto ya leído con `JSON.parse`.
+  en:
+    title: Asynchrony, fetch, and concurrency in production
+    intro: Tackle 10 randomly selected production scenarios covering the Event Loop, fetch error handling, concurrency, and timeouts.
+    itemsPerAttempt: 10
+    items:
+      - id: event-loop-order
+        kind: order
+        prompt: "Order the exact console output of: `console.log('A'); setTimeout(() => console.log('B'), 0); Promise.resolve().then(() => console.log('C')); console.log('D');`"
+        steps:
+          - A
+          - D
+          - C
+          - B
+        explanation: All synchronous code runs first (A and D), then the promise microtask queue drains completely (C), and finally the timer macrotask runs (B), even with a 0 ms delay.
+      - id: safe-fetch-order
+        kind: order
+        prompt: Order the steps of a safe workflow for querying a JSON API with `fetch`, a timeout, and a loading indicator.
+        steps:
+          - Show the loading state in the UI
+          - 'Run `const res = await fetch(url, { signal: AbortSignal.timeout(5000) })` inside `try`'
+          - 'Check `if (!res.ok) throw new Error(res.status)`'
+          - 'Parse the body with `const data = await res.json()`'
+          - Render data or handle the error in `catch`, clearing loading state in `finally`
+        explanation: Checking `res.ok` before `res.json()` prevents parse crashes on 404/500 pages, and `finally` guarantees the loading spinner always stops.
+      - id: missing-await
+        kind: single
+        prompt: "In a handler you write `const orders = fetch('/api/orders'); console.log(orders);` forgetting `await`. What does `console.log` print?"
+        options:
+          - { text: 'A pending `Promise` (`Promise { <pending> }`)', correct: true }
+          - { text: 'The decoded JSON array of orders' }
+          - { text: '`undefined` until the server responds' }
+          - { text: 'A `SyntaxError` because `fetch` requires `await`' }
+        explanation: '`fetch` always returns a `Promise` immediately; without `await` (or `.then()`), you inspect the pending promise rather than the response.'
+      - id: fetch-http-404
+        kind: truefalse
+        prompt: '`fetch` automatically rejects its promise whenever the server responds with HTTP `404` or `500`.'
+        answer: false
+        explanation: To `fetch`, an HTTP `404` or `500` is still a completed server response; it only rejects on network, DNS, or abort failures. Always check `res.ok`.
+      - id: async-always-promise
+        kind: single
+        prompt: "You declare `async function getTaxRate() { return 0.16; }` with no `await` inside. What does calling `getTaxRate()` return?"
+        options:
+          - { text: 'A fulfilled `Promise` resolving to `0.16`', correct: true }
+          - { text: 'The raw number `0.16` because no `await` was used' }
+          - { text: '`undefined` because every `async` function requires at least one `await`' }
+          - { text: 'A runtime error for failing to return an explicit promise' }
+        explanation: The `async` keyword always wraps a returned value in a resolved `Promise` (and converts any thrown error into a rejected promise).
+      - id: parallel-calls
+        kind: multiple
+        prompt: To render an account screen you must fetch `/api/user` and `/api/invoices`, which do not depend on each other. Which options launch **both requests concurrently**?
+        options:
+          - { text: '`await Promise.all([loadUser(), loadInvoices()])`', correct: true }
+          - { text: '`await Promise.allSettled([loadUser(), loadInvoices()])`', correct: true }
+          - { text: '`const u = await loadUser(); const i = await loadInvoices();`' }
+          - { text: 'A `for...of` loop that executes `await` on each iteration' }
+        explanation: '`Promise.all` and `Promise.allSettled` start every promise immediately. Consecutive `await`s or `for...of` with `await` run sequentially and add latencies together.'
+      - id: all-vs-allsettled
+        kind: single
+        prompt: A dashboard loads 4 independent widgets. If the recommendations widget fails, the other 3 must still render normally. Which promise combinator fits?
+        options:
+          - { text: '`Promise.allSettled`, because it reports each widget''s status (`fulfilled` or `rejected`) without aborting the rest', correct: true }
+          - { text: '`Promise.all`, because it automatically substitutes `null` for failed promises' }
+          - { text: '`Promise.race`, because it returns the first three widgets that resolve' }
+          - { text: '`Promise.any`, because it returns an array of every succeeded promise' }
+        explanation: '`Promise.all` rejects the whole batch on a single failure, while `Promise.race` and `Promise.any` resolve to a single value. `Promise.allSettled` enables graceful partial degradation.'
+      - id: promise-all-rejection
+        kind: single
+        prompt: You run `await Promise.all([reqA(), reqB(), reqC()])` where `reqA` takes 500 ms and `reqB` fails at 80 ms. What happens?
+        options:
+          - { text: '`Promise.all` rejects immediately (at 80 ms) with `reqB`''s error', correct: true }
+          - { text: 'It waits 500 ms for `reqA` and returns two values plus `undefined`' }
+          - { text: 'It automatically retries `reqB` up to three times before failing' }
+          - { text: 'It automatically aborts the server-side TCP sockets for `reqA` and `reqC`' }
+        explanation: '`Promise.all` is fail-fast: it rejects as soon as any promise rejects without waiting for the rest (and it does not cancel the remaining requests unless you pass an `AbortSignal`).'
+      - id: foreach-async-bug
+        kind: single
+        prompt: "In a sync script you write `ids.forEach(async (id) => { await syncUser(id); }); console.log('Done');`. What bug happens in production?"
+        options:
+          - { text: '`Done` logs before the async calls finish and rejections can escape unhandled', correct: true }
+          - { text: 'Items run sequentially one by one and `Done` logs at the end' }
+          - { text: 'JavaScript throws a `SyntaxError` because `forEach` forbids `async` callbacks' }
+          - { text: 'Only the first element is processed and the rest are skipped' }
+        explanation: '`Array.prototype.forEach` ignores returned promises. Use `for...of` with `await` for sequential execution or `await Promise.all(ids.map(syncUser))` for parallel execution.'
+      - id: timeout-signal
+        kind: single
+        prompt: A third-party microservice occasionally leaves connections hanging open, freezing checkout. What is the modern standard way to abort `fetch` after 4 seconds?
+        options:
+          - { text: 'Pass `{ signal: AbortSignal.timeout(4000) }` in `fetch` options', correct: true }
+          - { text: 'Pass `{ timeout: 4000 }` in the `fetch` options object' }
+          - { text: 'Wrap `fetch` inside `setTimeout(fetch, 4000)`' }
+          - { text: 'Set `res.timeout = 4000` right after `await fetch`' }
+        explanation: '`fetch` has no built-in `timeout` property; the modern web and Node.js standard is passing an `AbortSignal` via `AbortSignal.timeout(ms)` (or an `AbortController`).'
+      - id: parallel-latency-numeric
+        kind: numeric
+        prompt: 'Two independent HTTP requests take `{a}` ms and `{b}` ms. If you launch them concurrently with `Promise.all`, approximately how many ms does the batch take?'
+        vars:
+          a: { min: 150, max: 850, step: 50 }
+          b: { min: 150, max: 850, step: 50 }
+        answer: max(a, b)
+        tolerance: 0
+        unit: ms
+        explanation: In parallel with `Promise.all`, total elapsed time is governed by the slowest request (`max(a, b)`), not the sum of both.
+      - id: waterfall-savings-numeric
+        kind: numeric
+        prompt: 'Three independent requests take `{a}` ms, `{b}` ms, and `{c}` ms. Moving them from three sequential `await` calls to a single `Promise.all`, how many ms of waiting do you save?'
+        vars:
+          a: { min: 100, max: 400, step: 50 }
+          b: { min: 150, max: 500, step: 50 }
+          c: { min: 200, max: 600, step: 50 }
+        answer: (a + b + c) - max(a, max(b, c))
+        tolerance: 0
+        unit: ms
+        explanation: Sequential execution takes `a + b + c`; parallel execution takes `max(a, b, c)`. The exact savings is the difference between the two.
+      - id: catch-missing-await-return
+        kind: single
+        prompt: "Inside an `async` function you write `try { return fetchUser(id); } catch (e) { return null; }` (omitting `await` before `fetchUser`). If `fetchUser(id)` rejects, what happens?"
+        options:
+          - { text: 'The `catch` block does NOT run and the function returns a rejected promise', correct: true }
+          - { text: 'The `catch` block intercepts the rejection and returns `null`' }
+          - { text: 'JavaScript automatically inserts `await` inside `try/catch` blocks' }
+          - { text: 'The function returns `undefined` without entering `catch`' }
+        explanation: Without `await`, `try` immediately returns the still-pending promise and exits before rejection occurs. Write `return await fetchUser(id);` when you want `catch` to handle it.
+      - id: rate-limit-batching
+        kind: single
+        prompt: You must enrich 800 records via an external API limited to 15 concurrent requests. Why is `await Promise.all(records.map(fetchItem))` an antipattern here?
+        options:
+          - { text: 'It fires all 800 requests at once, saturating sockets and triggering `429 Too Many Requests` errors', correct: true }
+          - { text: 'Because `Promise.all` rejects arrays containing more than 100 promises' }
+          - { text: 'Because `Promise.all` runs the 800 items one at a time in sequence' }
+          - { text: 'Because `map` cannot accept `async` callback functions' }
+        explanation: '`Promise.all` has no built-in concurrency limit: it starts every promise simultaneously. For hundreds of records, process controlled batches or use a bulk API endpoint.'
+      - id: fill-res-ok
+        kind: fill
+        prompt: 'Complete the standard `fetch` guard to detect HTTP responses outside 200–299: `if (!res.____) throw new Error(res.status);`'
+        accept: [ok]
+        caseSensitive: true
+        explanation: '`res.ok` is `true` only when `res.status` falls in the 200–299 range.'
+      - id: fill-allsettled
+        kind: fill
+        prompt: 'Complete the combinator that waits for every promise without aborting on failure: `const results = await Promise.____([p1, p2, p3]);`'
+        accept: [allSettled]
+        caseSensitive: true
+        explanation: '`Promise.allSettled` always resolves to an array of `{ status: ''fulfilled'', value }` or `{ status: ''rejected'', reason }` outcomes.'
+      - id: try-catch-async-truth
+        kind: truefalse
+        prompt: A `try/catch` block inside an `async` function catches both synchronous throws and rejections from awaited promises.
+        answer: true
+        explanation: 'That is a primary advantage of `async/await`: it unifies synchronous and awaited asynchronous error handling inside one `try/catch` block.'
+      - id: body-read-twice
+        kind: single
+        prompt: "While debugging you write `console.log(await res.text()); const data = await res.json();` on the same `fetch` `Response`. What happens?"
+        options:
+          - { text: 'It throws a `TypeError` because a `Response` body stream can only be consumed once', correct: true }
+          - { text: 'It succeeds because `Response` automatically caches its body in memory' }
+          - { text: '`res.json()` silently returns `null`' }
+          - { text: 'It automatically replays the HTTP request against the server' }
+        explanation: A `Response` body is a single-use `ReadableStream`. If you need to read it twice, call `res.clone()` first or pass the text string to `JSON.parse`.

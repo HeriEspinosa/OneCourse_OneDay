@@ -1,134 +1,317 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
-    title: ¿Compila o no compila?
-    intro: Piensa como el compilador de TypeScript en modo estricto.
-    itemsPerAttempt: 5
+    title: 'Modo estricto, inferencia y contratos en TypeScript'
+    intro: 'Responde 10 casos seleccionados al azar actuando como el compilador de TypeScript en modo estricto.'
+    itemsPerAttempt: 10
     items:
-      - id: const-literal
+      - id: const-literal-inference
         kind: single
-        prompt: "¿Qué tipo infiere TypeScript para `const estado = 'activo';`?"
+        prompt: 'Declaras `const status = ''active'';` dentro de un servicio de suscripciones. ¿Qué tipo exacto infiere TypeScript?'
         options:
-          - { text: "El tipo literal `\"activo\"`", correct: true }
-          - { text: '`string`' }
-          - { text: '`any`' }
-          - { text: '`unknown`' }
-        explanation: Una const no puede cambiar, así que conserva el valor literal como tipo.
-      - id: let-widen
+          - { text: 'El tipo literal `"active"`', correct: true }
+          - { text: '`string` genérico' }
+          - { text: '`any` hasta que se asigne a una función' }
+          - { text: '`readonly string`' }
+        explanation: 'Como una variable `const` no puede reasignarse, TypeScript conserva el valor exacto como tipo literal (`"active"`), lo que permite usarla directamente en uniones de literales.'
+      - id: let-widening
         kind: single
-        prompt: "¿Qué tipo infiere TypeScript para `let contador = 0;`?"
+        prompt: 'En un controlador escribes `let retries = 0;` sin anotación explícita. ¿Qué tipo infiere TypeScript?'
         options:
-          - { text: '`number`', correct: true }
+          - { text: '`number`, porque `let` permite reasignar otros valores numéricos', correct: true }
           - { text: 'El tipo literal `0`' }
-          - { text: '`any`' }
           - { text: '`number | undefined`' }
-        explanation: Con let la variable puede cambiar, así que el tipo se ensancha a number.
-      - id: unknown-use
-        kind: truefalse
-        prompt: "Con `const dato: unknown = JSON.parse(texto);`, la línea `dato.toUpperCase();` compila sin errores."
-        answer: false
-        explanation: unknown obliga a estrechar el tipo (por ejemplo con typeof) antes de usarlo.
-      - id: runtime
-        kind: truefalse
-        prompt: Las anotaciones de tipo de TypeScript validan los datos que llegan de una API mientras la aplicación se ejecuta.
-        answer: false
-        explanation: Los tipos se borran al compilar. Para validar en ejecución hace falta una librería como Zod o comprobaciones manuales.
-      - id: compiles
-        kind: multiple
-        prompt: 'Dada `function total(precio: number, cantidad?: number) { … }`, ¿qué llamadas compilan?'
-        options:
-          - { text: '`total(10)`', correct: true }
-          - { text: '`total(10, 2)`', correct: true }
-          - { text: "`total('10', 2)`" }
-          - { text: '`total()`' }
-        explanation: cantidad es opcional, pero precio es obligatorio y debe ser number.
-      - id: optional-type
+          - { text: '`unknown` hasta el primer incremento' }
+        explanation: 'Al declararse con `let`, el compilador ensancha (*widens*) el literal `0` a `number` para permitir reasignaciones como `retries = 1`.'
+      - id: unknown-vs-any
         kind: single
-        prompt: "En `type Usuario = { email?: string }`, ¿cuál es el tipo de `usuario.email`?"
+        prompt: 'Recibes la respuesta cruda de un webhook en `const raw: unknown = JSON.parse(body);`. ¿Por qué el equipo exige `unknown` en lugar de `any`?'
+        options:
+          - { text: 'Porque `unknown` obliga a comprobar la forma del dato antes de acceder a sus propiedades, mientras `any` apaga al compilador', correct: true }
+          - { text: 'Porque `unknown` valida automáticamente el JSON en tiempo de ejecución y lanza un error si falta un campo' }
+          - { text: 'Porque `any` está eliminado en TypeScript 5 y provoca error de sintaxis' }
+          - { text: 'Porque `unknown` ocupa menos memoria en el motor V8 que `any`' }
+        explanation: '`unknown` es el tipo superior seguro: acepta cualquier valor, pero impide invocar métodos o leer claves hasta estrechar el tipo. `any` desactiva el chequeo y oculta errores.'
+      - id: runtime-erasure-myth
+        kind: truefalse
+        prompt: 'Activar `"strict": true` en `tsconfig.json` hace que TypeScript valide automáticamente en tiempo de ejecución los objetos JSON que devuelve una API externa.'
+        answer: false
+        explanation: 'Las anotaciones de TypeScript se eliminan por completo al compilar o al hacer *type stripping*. Para validar datos externos en ejecución necesitas esquemas como Zod o type guards manuales.'
+      - id: unknown-method-myth
+        kind: truefalse
+        prompt: 'Con `const data: unknown = JSON.parse(payload);`, la instrucción `data.toUpperCase();` compila sin errores en modo estricto.'
+        answer: false
+        explanation: 'TypeScript rechaza cualquier acceso sobre `unknown` hasta que estreches el tipo (por ejemplo, `if (typeof data === ''string'')`).'
+      - id: optional-param-calls
+        kind: multiple
+        prompt: 'Dada la firma `function calculateTotal(price: number, quantity?: number): number`, ¿cuáles de estas llamadas compilan en modo estricto?'
+        options:
+          - { text: '`calculateTotal(100)`', correct: true }
+          - { text: '`calculateTotal(100, 3)`', correct: true }
+          - { text: '`calculateTotal(100, undefined)`', correct: true }
+          - { text: '`calculateTotal(''100'', 3)`' }
+          - { text: '`calculateTotal()`' }
+        explanation: '`price` es obligatorio de tipo `number`; `quantity?` acepta `number` o `undefined` (u omitirse). Pasar un string o cero argumentos falla en compilación.'
+      - id: optional-property-type
+        kind: single
+        prompt: 'En `interface Customer { email?: string; }`, bajo `"strict": true`, ¿cuál es el tipo efectivo al leer `customer.email`?'
         options:
           - { text: '`string | undefined`', correct: true }
           - { text: '`string`' }
           - { text: '`string | null`' }
-          - { text: '`any`' }
-        explanation: Una propiedad opcional puede no existir, así que su tipo incluye undefined.
-      - id: strict
+          - { text: '`string | null | undefined`' }
+        explanation: 'Una propiedad opcional (`?`) incluye `undefined`, pero NO `null`. Si el backend puede enviar `null`, debes declararlo explícitamente como `email?: string | null`.'
+      - id: strict-flags-bundle
         kind: multiple
-        prompt: '¿Qué comprobaciones activa `"strict": true` en tsconfig.json?'
+        prompt: '¿Qué comprobaciones del compilador se activan automáticamente al declarar `"strict": true` en `tsconfig.json`?'
         options:
           - { text: '`strictNullChecks`', correct: true }
           - { text: '`noImplicitAny`', correct: true }
-          - { text: 'Validar en ejecución los datos de las APIs' }
-          - { text: 'Minificar el JavaScript generado' }
-        explanation: strict agrupa varias comprobaciones del compilador; no afecta a la ejecución ni a la minificación.
-      - id: array-type
+          - { text: '`strictFunctionTypes`', correct: true }
+          - { text: 'Validación automática en runtime de peticiones `fetch`' }
+          - { text: 'Minificación del código JavaScript de salida' }
+        explanation: '`"strict": true` activa la familia de flags estrictos del verificador de tipos (`strictNullChecks`, `noImplicitAny`, `strictFunctionTypes`, etc.); nunca añade código de runtime ni minificación.'
+      - id: structural-typing-case
+        kind: single
+        prompt: 'Tienes `interface Printable { id: string; }` y pasas un objeto `const order = { id: ''ORD-1'', total: 50 }` a `function printDoc(doc: Printable)`. ¿Qué hace TypeScript?'
+        options:
+          - { text: 'Compila sin error porque TypeScript usa tipado estructural y `order` cumple con `id: string`', correct: true }
+          - { text: 'Falla porque `order` no declaró `implements Printable`' }
+          - { text: 'Falla porque la propiedad `total` sobra aunque se pase mediante una variable' }
+          - { text: 'Elimina la propiedad `total` automáticamente al compilar' }
+        explanation: 'TypeScript es estructural (*duck typing* estático): cualquier variable que posea las propiedades requeridas satisface la interfaz. La comprobación de propiedades extra solo aplica a objetos literales pasados directamente.'
+      - id: excess-property-literal
+        kind: single
+        prompt: 'Dada `interface Config { timeoutMs: number; }`, pasas directamente un objeto literal `init({ timeoutMs: 3000, timout: 1000 })` con un error tipográfico en `timout`. ¿Qué detecta TypeScript?'
+        options:
+          - { text: 'Reporta error de propiedad desconocida en objeto literal (*excess property check*), atrapando el typo', correct: true }
+          - { text: 'Lo ignora siempre porque TypeScript permite propiedades extra en cualquier contexto' }
+          - { text: 'Convierte `timout` automáticamente en `timeoutMs`' }
+          - { text: 'Solo falla en tiempo de ejecución al correr Node.js' }
+        explanation: 'Cuando pasas un objeto literal directamente a un tipo esperado, TypeScript ejecuta una comprobación estricta de propiedades sobrantes, ideal para cazar errores tipográficos en opciones.'
+      - id: readonly-compile-check
+        kind: single
+        prompt: 'Declaras `interface Account { readonly id: string; seats: number; }`. Si un desarrollador escribe `account.id = ''new'';`, ¿qué ocurre?'
+        options:
+          - { text: 'Error en tiempo de compilación impidiendo reasignar la propiedad `readonly`', correct: true }
+          - { text: 'Compila normal y lanza `TypeError` solo en tiempo de ejecución' }
+          - { text: 'Congela también todas las demás propiedades como `seats`' }
+          - { text: 'Genera automáticamente `Object.freeze(account)` en el JavaScript compilado' }
+        explanation: '`readonly` es una restricción exclusivamente de compilación para esa propiedad concreta; no afecta a `seats` ni emite `Object.freeze` en el JavaScript final.'
+      - id: unchecked-index-access
+        kind: single
+        prompt: 'En un repositorio con `noUncheckedIndexedAccess: true`, tienes `const roles: string[] = []; const first = roles[0];`. ¿Cuál es el tipo de `first`?'
+        options:
+          - { text: '`string | undefined`, obligándote a verificar que el elemento existe', correct: true }
+          - { text: '`string`, confiando en que el índice 0 siempre estará poblado' }
+          - { text: '`never` porque el array está vacío' }
+          - { text: '`unknown` hasta hacer un cast' }
+        explanation: 'Sin `noUncheckedIndexedAccess`, `roles[0]` se tipa peligrosamente como `string`. Activarlo refleja la realidad de JavaScript: cualquier acceso por índice puede devolver `undefined`.'
+      - id: boundary-annotation-judgment
+        kind: single
+        prompt: 'En una revisión de PR ves una función `export function parsePrice(raw) { ... }` en modo estricto y 12 variables internas con anotaciones redundantes `const x: number = 1;`. ¿Qué cambio debes pedir?'
+        options:
+          - { text: 'Tipar los parámetros y el retorno público de `parsePrice`, y retirar las anotaciones redundantes en variables locales inferidas', correct: true }
+          - { text: 'Añadir `: any` al parámetro `raw` y mantener todas las anotaciones locales' }
+          - { text: 'Desactivar `noImplicitAny` para no tener que anotar `raw`' }
+          - { text: 'Anotar absolutamente cada variable y constante aunque su tipo sea evidente' }
+        explanation: 'La práctica profesional es anotar las fronteras (parámetros, contratos y retornos públicos) y confiar en la inferencia del compilador para variables locales.'
+      - id: strict-migration-order
+        kind: order
+        prompt: 'Ordena el procedimiento profesional para incorporar un campo proveniente de una API externa en un servicio TypeScript estricto.'
+        steps:
+          - 'Definir el contrato de dominio (`interface` o `type`) con tipos exactos y `readonly` donde proceda'
+          - 'Recibir la respuesta cruda en la frontera tipada como `unknown`'
+          - 'Validar la estructura en tiempo de ejecución (con Zod o comprobaciones explícitas)'
+          - 'Pasar el objeto ya validado a las funciones internas tipadas de negocio'
+        explanation: 'Validar en la frontera a partir de `unknown` permite que todo el dominio interno trabaje con garantías estrictas de compilación sin repetir comprobaciones.'
+      - id: ts-build-order
+        kind: order
+        prompt: 'Ordena qué ocurre desde que escribes un archivo `.ts` hasta que se ejecuta en producción con Node.js o el navegador.'
+        steps:
+          - 'El verificador de tipos de TypeScript analiza contratos, nulidad y llamadas en modo estricto'
+          - 'Si hay errores de tipos, el build o CI detiene el despliegue antes de publicar'
+          - 'El compilador o bundler elimina las anotaciones de tipo y emite JavaScript estándar'
+          - 'El motor JavaScript ejecuta el código sin ningún overhead de tipos en memoria'
+        explanation: 'TypeScript actúa en tiempo de compilación y CI; sus tipos no existen en runtime ni degradan el rendimiento de ejecución.'
+      - id: fill-array-type
         kind: fill
-        prompt: 'Escribe el tipo que infiere TypeScript para `const precios = [10, 20, 30];` (usa la forma corta con corchetes).'
+        prompt: 'Escribe el tipo corto con corchetes que infiere TypeScript para `const prices = [10, 20, 30];`: `____`'
         accept: ['number[]']
-        explanation: Un arreglo de números se infiere como number[] (equivalente a Array<number>).
+        caseSensitive: true
+        explanation: 'Un arreglo homogéneo de números se infiere como `number[]` (forma corta equivalente a `Array<number>`).'
+      - id: fill-unknown-keyword
+        kind: fill
+        prompt: 'Escribe el tipo seguro que debe recibir cualquier dato externo sin validar (en lugar de `any`): `function parseWebhook(payload: ____) { ... }`'
+        accept: [unknown]
+        caseSensitive: true
+        explanation: '`unknown` fuerza a comprobar el tipo en tiempo de ejecución antes de operar sobre el valor.'
+      - id: strict-errors-count
+        kind: numeric
+        prompt: 'Al activar `"strict": true` en un módulo heredado aparecen `{a}` errores por parámetros con `any` implícito y `{b}` errores por posibles `undefined` (`strictNullChecks`). Si ya resolviste `{c}` de ellos, ¿cuántos errores de compilación quedan pendientes para dejar el build en cero?'
+        vars:
+          a: { min: 4, max: 14, step: 1 }
+          b: { min: 5, max: 15, step: 1 }
+          c: { min: 2, max: 8, step: 1 }
+        answer: a + b - c
+        tolerance: 0
+        explanation: 'El total inicial de errores detectados por el compilador es `a + b`; al resolver `c`, restan `a + b - c` errores antes de declarar limpio el módulo.'
   en:
-    title: Does it compile or not?
-    intro: Think like the TypeScript compiler in strict mode.
-    itemsPerAttempt: 5
+    title: 'Strict mode, inference, and TypeScript contracts'
+    intro: 'Answer 10 randomly selected questions thinking like the TypeScript compiler in strict mode.'
+    itemsPerAttempt: 10
     items:
-      - id: const-literal
+      - id: const-literal-inference
         kind: single
-        prompt: "What type does TypeScript infer for `const status = 'active';`?"
+        prompt: 'You declare `const status = ''active'';` inside a subscriptions service. What exact type does TypeScript infer?'
         options:
-          - { text: "The literal type `\"active\"`", correct: true }
-          - { text: '`string`' }
-          - { text: '`any`' }
-          - { text: '`unknown`' }
-        explanation: A const cannot change, so it keeps the literal value as its type.
-      - id: let-widen
+          - { text: 'The literal type `"active"`', correct: true }
+          - { text: 'Generic `string`' }
+          - { text: '`any` until passed into a function' }
+          - { text: '`readonly string`' }
+        explanation: 'Because a `const` binding cannot be reassigned, TypeScript preserves its exact literal type (`"active"`), letting you assign it directly to string-literal unions.'
+      - id: let-widening
         kind: single
-        prompt: "What type does TypeScript infer for `let counter = 0;`?"
+        prompt: 'In a handler you write `let retries = 0;` without an explicit annotation. What type does TypeScript infer?'
         options:
-          - { text: '`number`', correct: true }
+          - { text: '`number`, because `let` allows reassigning other numeric values', correct: true }
           - { text: 'The literal type `0`' }
-          - { text: '`any`' }
           - { text: '`number | undefined`' }
-        explanation: With let the variable can change, so the type is widened to number.
-      - id: unknown-use
-        kind: truefalse
-        prompt: "With `const data: unknown = JSON.parse(text);`, the line `data.toUpperCase();` compiles without errors."
-        answer: false
-        explanation: unknown forces you to narrow the type (for example with typeof) before using it.
-      - id: runtime
-        kind: truefalse
-        prompt: TypeScript type annotations validate the data coming from an API while the application runs.
-        answer: false
-        explanation: Types are erased when compiling. Runtime validation needs a library such as Zod or manual checks.
-      - id: compiles
-        kind: multiple
-        prompt: 'Given `function total(price: number, quantity?: number) { … }`, which calls compile?'
-        options:
-          - { text: '`total(10)`', correct: true }
-          - { text: '`total(10, 2)`', correct: true }
-          - { text: "`total('10', 2)`" }
-          - { text: '`total()`' }
-        explanation: quantity is optional, but price is required and must be a number.
-      - id: optional-type
+          - { text: '`unknown` until the first increment' }
+        explanation: 'With `let`, the compiler widens the literal `0` to `number` so subsequent reassignments like `retries = 1` remain valid.'
+      - id: unknown-vs-any
         kind: single
-        prompt: "In `type User = { email?: string }`, what is the type of `user.email`?"
+        prompt: 'You receive a raw webhook payload as `const raw: unknown = JSON.parse(body);`. Why does the team mandate `unknown` instead of `any`?'
+        options:
+          - { text: 'Because `unknown` forces you to check the shape before accessing properties, whereas `any` disables type checking', correct: true }
+          - { text: 'Because `unknown` automatically validates JSON at runtime and throws if a field is missing' }
+          - { text: 'Because `any` was removed in TypeScript 5 and causes a syntax error' }
+          - { text: 'Because `unknown` consumes less RAM in the V8 engine than `any`' }
+        explanation: '`unknown` is the type-safe top type: it accepts any value yet blocks property access or calls until narrowed. `any` turns off compiler checks and hides bugs.'
+      - id: runtime-erasure-myth
+        kind: truefalse
+        prompt: 'Turning on `"strict": true` in `tsconfig.json` makes TypeScript automatically validate external API JSON payloads at runtime.'
+        answer: false
+        explanation: 'TypeScript annotations are completely erased during compilation or native type stripping. Runtime validation still requires schemas such as Zod or custom type guards.'
+      - id: unknown-method-myth
+        kind: truefalse
+        prompt: 'Given `const data: unknown = JSON.parse(payload);`, calling `data.toUpperCase();` compiles cleanly in strict mode.'
+        answer: false
+        explanation: 'TypeScript rejects any operation on `unknown` until you narrow its type (for example, `if (typeof data === ''string'')`).'
+      - id: optional-param-calls
+        kind: multiple
+        prompt: 'Given `function calculateTotal(price: number, quantity?: number): number`, which calls compile in strict mode?'
+        options:
+          - { text: '`calculateTotal(100)`', correct: true }
+          - { text: '`calculateTotal(100, 3)`', correct: true }
+          - { text: '`calculateTotal(100, undefined)`', correct: true }
+          - { text: '`calculateTotal(''100'', 3)`' }
+          - { text: '`calculateTotal()`' }
+        explanation: '`price` is a required `number`; `quantity?` accepts `number`, `undefined`, or omission. Passing a string or zero arguments fails at compile time.'
+      - id: optional-property-type
+        kind: single
+        prompt: 'In `interface Customer { email?: string; }` under `"strict": true`, what is the effective type of `customer.email`?'
         options:
           - { text: '`string | undefined`', correct: true }
           - { text: '`string`' }
           - { text: '`string | null`' }
-          - { text: '`any`' }
-        explanation: An optional property may not exist, so its type includes undefined.
-      - id: strict
+          - { text: '`string | null | undefined`' }
+        explanation: 'An optional property (`?`) includes `undefined`, NOT `null`. If an API can send `null`, declare `email?: string | null` explicitly.'
+      - id: strict-flags-bundle
         kind: multiple
-        prompt: 'Which checks does `"strict": true` enable in tsconfig.json?'
+        prompt: 'Which compiler checks are automatically enabled when you set `"strict": true` in `tsconfig.json`?'
         options:
           - { text: '`strictNullChecks`', correct: true }
           - { text: '`noImplicitAny`', correct: true }
-          - { text: 'Validating API data at runtime' }
-          - { text: 'Minifying the generated JavaScript' }
-        explanation: strict groups several compiler checks; it does not affect runtime or minification.
-      - id: array-type
+          - { text: '`strictFunctionTypes`', correct: true }
+          - { text: 'Automatic runtime validation of `fetch` payloads' }
+          - { text: 'Minification of the emitted JavaScript bundle' }
+        explanation: '`"strict": true` enables the family of strict type-checking flags (`strictNullChecks`, `noImplicitAny`, `strictFunctionTypes`, etc.); it never adds runtime code or minification.'
+      - id: structural-typing-case
+        kind: single
+        prompt: 'You have `interface Printable { id: string; }` and pass `const order = { id: ''ORD-1'', total: 50 }` to `function printDoc(doc: Printable)`. What does TypeScript do?'
+        options:
+          - { text: 'It compiles cleanly because TypeScript is structurally typed and `order` provides `id: string`', correct: true }
+          - { text: 'It fails because `order` did not declare `implements Printable`' }
+          - { text: 'It fails because extra field `total` is forbidden even through a variable' }
+          - { text: 'It automatically strips `total` from the object at compile time' }
+        explanation: 'TypeScript uses structural typing: any variable supplying the required fields satisfies the interface. Excess property checks apply specifically to fresh object literals.'
+      - id: excess-property-literal
+        kind: single
+        prompt: 'Given `interface Config { timeoutMs: number; }`, you pass an object literal directly: `init({ timeoutMs: 3000, timout: 1000 })` containing a typo in `timout`. What does TypeScript catch?'
+        options:
+          - { text: 'It reports an excess property error on the object literal, catching the typo at compile time', correct: true }
+          - { text: 'It always ignores extra keys in every context' }
+          - { text: 'It silently renames `timout` to `timeoutMs`' }
+          - { text: 'It only surfaces as a runtime exception in Node.js' }
+        explanation: 'Passing an object literal directly into a typed target triggers excess property checking, catching misspelled configuration keys immediately.'
+      - id: readonly-compile-check
+        kind: single
+        prompt: 'You declare `interface Account { readonly id: string; seats: number; }`. If a teammate writes `account.id = ''new'';`, what happens?'
+        options:
+          - { text: 'A compile-time error blocks reassigning the `readonly` property', correct: true }
+          - { text: 'It compiles cleanly and throws a `TypeError` only at runtime' }
+          - { text: 'It freezes every other property on `account`, including `seats`' }
+          - { text: 'TypeScript automatically emits `Object.freeze(account)` in output JS' }
+        explanation: '`readonly` is purely a compile-time safeguard for that specific property; it does not freeze sibling fields or emit `Object.freeze`.'
+      - id: unchecked-index-access
+        kind: single
+        prompt: 'In a repo with `noUncheckedIndexedAccess: true`, you write `const roles: string[] = []; const first = roles[0];`. What is the type of `first`?'
+        options:
+          - { text: '`string | undefined`, forcing you to verify the item exists', correct: true }
+          - { text: '`string`, assuming index 0 is always populated' }
+          - { text: '`never` because the array starts empty' }
+          - { text: '`unknown` until manually cast' }
+        explanation: 'Without `noUncheckedIndexedAccess`, `roles[0]` is optimistically typed as `string`. Enabling it matches runtime reality: any indexed lookup may return `undefined`.'
+      - id: boundary-annotation-judgment
+        kind: single
+        prompt: 'In a PR review you spot `export function parsePrice(raw) { ... }` in strict mode alongside 12 redundant local annotations like `const x: number = 1;`. What feedback should you give?'
+        options:
+          - { text: 'Annotate the public parameters and return type of `parsePrice`, and remove redundant annotations on trivially inferred locals', correct: true }
+          - { text: 'Add `: any` to `raw` and keep every redundant local annotation' }
+          - { text: 'Disable `noImplicitAny` so `raw` does not require a type' }
+          - { text: 'Annotate every single local constant even when inference is obvious' }
+        explanation: 'Professional TypeScript annotates boundaries (parameters, domain contracts, public returns) while relying on inference for local variables.'
+      - id: strict-migration-order
+        kind: order
+        prompt: 'Order the professional workflow for bringing an external API payload into a strict TypeScript service.'
+        steps:
+          - 'Define the domain contract (`interface` or `type`) with exact types and `readonly` where appropriate'
+          - 'Receive the raw payload at the boundary typed as `unknown`'
+          - 'Validate the runtime shape explicitly (with Zod or custom checks)'
+          - 'Pass the validated object into strictly typed internal business functions'
+        explanation: 'Validating at the boundary from `unknown` lets internal business logic rely cleanly on compile-time guarantees without repeating defensive checks.'
+      - id: ts-build-order
+        kind: order
+        prompt: 'Order what happens from authoring a `.ts` file to running it in production on Node.js or a browser.'
+        steps:
+          - 'The TypeScript type checker verifies contracts, nullability, and calls in strict mode'
+          - 'If type errors exist, the build or CI pipeline blocks deployment'
+          - 'The compiler or bundler strips type annotations and emits standard JavaScript'
+          - 'The JavaScript engine executes the code with zero runtime type overhead'
+        explanation: 'TypeScript operates at compile time and in CI; types are completely erased before execution and add zero runtime cost.'
+      - id: fill-array-type
         kind: fill
-        prompt: 'Write the type TypeScript infers for `const prices = [10, 20, 30];` (use the short bracket form).'
+        prompt: 'Write the short bracket type TypeScript infers for `const prices = [10, 20, 30];`: `____`'
         accept: ['number[]']
-        explanation: An array of numbers is inferred as number[] (equivalent to Array<number>).
+        caseSensitive: true
+        explanation: 'A homogeneous array of numbers is inferred as `number[]` (shorthand for `Array<number>`).'
+      - id: fill-unknown-keyword
+        kind: fill
+        prompt: 'Write the safe type every untrusted external payload should enter as (instead of `any`): `function parseWebhook(payload: ____) { ... }`'
+        accept: [unknown]
+        caseSensitive: true
+        explanation: '`unknown` forces runtime verification before any property access or method call compiles.'
+      - id: strict-errors-count
+        kind: numeric
+        prompt: 'Enabling `"strict": true` on a legacy module surfaces `{a}` implicit-`any` errors and `{b}` potential `undefined` (`strictNullChecks`) errors. After fixing `{c}` of them, how many compiler errors remain to reach a clean build?'
+        vars:
+          a: { min: 4, max: 14, step: 1 }
+          b: { min: 5, max: 15, step: 1 }
+          c: { min: 2, max: 8, step: 1 }
+        answer: a + b - c
+        tolerance: 0
+        explanation: 'Total surfaced errors are `a + b`; subtracting the `{c}` resolved errors leaves `a + b - c` remaining.'

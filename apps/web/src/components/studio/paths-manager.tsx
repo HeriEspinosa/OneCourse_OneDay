@@ -7,7 +7,9 @@ import { Plus, Save, Trash2 } from 'lucide-react';
 import { LOCALES, type Locale } from '@one/core';
 import { deletePath, deleteSpecialization, saveSequence } from '@/app/actions/studio';
 import { fmt, type Messages } from '@/i18n';
+import { usePagination } from '@/lib/use-pagination';
 import { ConfirmDialog } from './dialog';
+import { Pagination } from './pagination';
 import { SequenceBuilder, type SequenceOption } from './sequence-builder';
 import { useToast } from './toast';
 import { Field, Panel } from './ui';
@@ -41,6 +43,59 @@ interface Props {
   editingParam?: string;
   labels: Messages['studio']['paths'];
   common: Messages['studio']['common'];
+  paginationLabels: Messages['studio']['pagination'];
+}
+
+/** Rutas o especializaciones visibles por página en cada sección. */
+const SEQUENCE_PAGE_SIZE = 6;
+
+/** Lista paginada de rutas o especializaciones; cada elemento abre su edición con un clic. */
+function SequenceList({
+  records,
+  activeId,
+  hrefFor,
+  describe,
+  paginationLabels,
+}: {
+  records: SequenceRecord[];
+  activeId?: string;
+  hrefFor: (record: SequenceRecord) => string;
+  describe: (record: SequenceRecord) => string;
+  paginationLabels: Messages['studio']['pagination'];
+}) {
+  // Si se abre la pantalla editando un elemento (?edit=…), la lista arranca en su página.
+  const activeIndex = records.findIndex((record) => record.id === activeId);
+  const { info, pageItems, setPage } = usePagination(records, {
+    initialPageSize: SEQUENCE_PAGE_SIZE,
+    initialPage: activeIndex > 0 ? Math.floor(activeIndex / SEQUENCE_PAGE_SIZE) + 1 : 1,
+  });
+
+  return (
+    <div className="mb-5 space-y-3">
+      <ul className="space-y-2 text-sm">
+        {pageItems.map((record) => {
+          const active = record.id === activeId;
+          return (
+            <li key={record.id}>
+              <Link
+                href={hrefFor(record)}
+                aria-current={active ? 'true' : undefined}
+                className={`block rounded-xl border p-3 transition ${
+                  active ? 'border-ink bg-paper' : 'border-line hover:border-ink'
+                }`}
+              >
+                <p className="font-semibold">{record.title}</p>
+                <p className="mt-0.5 font-mono text-xs text-muted">{describe(record)}</p>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {info.totalPages > 1 ? (
+        <Pagination info={info} labels={paginationLabels} onPageChange={setPage} />
+      ) : null}
+    </div>
+  );
 }
 
 function SequenceEditorForm({
@@ -202,6 +257,7 @@ export function PathsManager({
   editingParam,
   labels: t,
   common,
+  paginationLabels,
 }: Props) {
   const router = useRouter();
   const { notify } = useToast();
@@ -240,28 +296,17 @@ export function PathsManager({
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Panel title={`${t.paths} (${paths.length})`}>
-        <ul className="mb-5 space-y-2 text-sm">
-          {paths.map((p) => {
-            const active = editingPath?.id === p.id;
-            return (
-              <li key={p.id}>
-                <Link
-                  href={`${baseHref}?edit=path:${p.id}`}
-                  className={`block rounded-xl border p-3 transition ${
-                    active ? 'border-ink bg-paper' : 'border-line hover:border-ink'
-                  }`}
-                >
-                  <p className="font-semibold">{p.title}</p>
-                  <p className="mt-0.5 font-mono text-xs text-muted">
-                    {p.key}: {p.items.map((k, i) => `${fmt(t.day, { n: i + 1 })} ${k}`).join(' → ')}
-                  </p>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+    <div className="grid items-start gap-6 lg:grid-cols-2">
+      <Panel collapsible id="paths-list" title={`${t.paths} (${paths.length})`}>
+        <SequenceList
+          records={paths}
+          activeId={editingPath?.id}
+          hrefFor={(p) => `${baseHref}?edit=path:${p.id}`}
+          describe={(p) =>
+            `${p.key}: ${p.items.map((k, i) => `${fmt(t.day, { n: i + 1 })} ${k}`).join(' → ')}`
+          }
+          paginationLabels={paginationLabels}
+        />
         <SequenceEditorForm
           kind="path"
           editing={editingPath}
@@ -273,27 +318,18 @@ export function PathsManager({
         />
       </Panel>
 
-      <Panel title={`${t.specializations} (${specializations.length})`}>
-        <ul className="mb-5 space-y-2 text-sm">
-          {specializations.map((s) => {
-            const active = editingSpec?.id === s.id;
-            return (
-              <li key={s.id}>
-                <Link
-                  href={`${baseHref}?edit=spec:${s.id}`}
-                  className={`block rounded-xl border p-3 transition ${
-                    active ? 'border-ink bg-paper' : 'border-line hover:border-ink'
-                  }`}
-                >
-                  <p className="font-semibold">{s.title}</p>
-                  <p className="mt-0.5 font-mono text-xs text-muted">
-                    {s.key}: {s.items.join(' → ')}
-                  </p>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+      <Panel
+        collapsible
+        id="specializations-list"
+        title={`${t.specializations} (${specializations.length})`}
+      >
+        <SequenceList
+          records={specializations}
+          activeId={editingSpec?.id}
+          hrefFor={(s) => `${baseHref}?edit=spec:${s.id}`}
+          describe={(s) => `${s.key}: ${s.items.join(' → ')}`}
+          paginationLabels={paginationLabels}
+        />
         <SequenceEditorForm
           kind="specialization"
           editing={editingSpec}

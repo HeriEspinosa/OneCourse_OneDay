@@ -62,6 +62,7 @@ export default async function StudioAnalyticsPage() {
         hardConcepts={analytics.hardConcepts}
         labels={messages.studio.analytics}
         statusLabels={messages.studio.status}
+        paginationLabels={messages.studio.pagination}
       />
     </div>
   );

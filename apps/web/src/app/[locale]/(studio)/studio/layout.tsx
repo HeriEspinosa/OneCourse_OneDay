@@ -9,12 +9,13 @@ import { Logo } from '@one/ui';
 import { LocaleSwitcher } from '@/components/site/locale-switcher';
 import { ThemeToggle } from '@/components/site/theme-toggle';
 import { CommandPalette, type CommandSection } from '@/components/studio/command-palette';
-import { StudioSidebar, type StudioNavGroup } from '@/components/studio/sidebar';
+import { StudioSidebar } from '@/components/studio/sidebar';
 import { ToastProvider } from '@/components/studio/toast';
 import { fmt, getMessages } from '@/i18n';
 import { getT } from '@/i18n/server';
 import { routes } from '@/lib/routes';
 import { canEdit } from '@/lib/session';
+import { buildStudioNav } from '@/lib/studio-nav';
 import { getStudioUser } from '@/lib/studio-auth';
 
 export const metadata: Metadata = { title: 'Studio', robots: { index: false, follow: false } };
@@ -43,11 +44,10 @@ async function Gate({ children, locale }: { children: React.ReactNode; locale: L
   return <>{children}</>;
 }
 
-/** Construye la barra lateral con los grupos Editorial y Administración y el contador de pendientes. */
+/** Construye la barra lateral (zonas Editorial y Administración) con los contadores de pendientes. */
 async function StudioNav({ locale }: { locale: Locale }) {
-  const t = getMessages(locale);
-  const labels = t.studio.nav;
-  const [user, pendingCount, openFeedbackCount] = await Promise.all([
+  const labels = getMessages(locale).studio.nav;
+  const [user, pendingReview, openFeedback] = await Promise.all([
     getStudioUser(),
     getDb()
       .course.count({ where: { status: 'REVIEW' } })
@@ -56,64 +56,18 @@ async function StudioNav({ locale }: { locale: Locale }) {
       .conceptFeedback.count({ where: { status: 'OPEN' } })
       .catch(() => 0),
   ]);
-  const isAdmin = user?.role === 'ADMIN';
-  const feedbackLabel = locale === 'en' ? 'Feedback' : 'Feedback';
 
-  const groups: StudioNavGroup[] = [
-    {
-      title: labels.editorialGroup,
-      items: [
-        {
-          href: routes.studio(locale),
-          label: labels.courses,
-          icon: 'courses',
-          exact: true,
-          badge: pendingCount,
-        },
-        { href: routes.studio(locale, 'import'), label: labels.import, icon: 'import' },
-        { href: routes.studio(locale, 'media'), label: labels.media, icon: 'media' },
-        { href: routes.studio(locale, 'taxonomy'), label: labels.graph, icon: 'graph' },
-        { href: routes.studio(locale, 'paths'), label: labels.paths, icon: 'paths' },
-        { href: routes.studio(locale, 'analytics'), label: labels.analytics, icon: 'analytics' },
-        {
-          href: routes.studio(locale, 'feedback'),
-          label: feedbackLabel,
-          icon: 'feedback',
-          badge: openFeedbackCount,
-        },
-      ],
-    },
-    {
-      title: labels.adminGroup,
-      items: isAdmin
-        ? [
-            { href: routes.studio(locale, 'users'), label: labels.users, icon: 'users' },
-            {
-              href: routes.studio(locale, 'certificates'),
-              label: labels.certificates,
-              icon: 'certificates',
-            },
-            {
-              href: routes.studio(locale, 'donations'),
-              label: locale === 'en' ? 'Donations' : 'Donaciones',
-              icon: 'donations',
-            },
-            {
-              href: routes.studio(locale, 'donations'),
-              label: locale === 'en' ? 'Donations' : 'Donaciones',
-              icon: 'donations',
-            },
-            { href: routes.studio(locale, 'api-keys'), label: labels.apiKeys, icon: 'apiKeys' },
-            { href: routes.studio(locale, 'site'), label: labels.site, icon: 'site' },
-            { href: routes.studio(locale, 'system'), label: labels.system, icon: 'system' },
-          ]
-        : [{ href: routes.studio(locale, 'api-keys'), label: labels.apiKeys, icon: 'apiKeys' }],
-    },
-  ];
+  const groups = buildStudioNav({
+    locale,
+    labels,
+    isAdmin: user?.role === 'ADMIN',
+    badges: { pendingReview, openFeedback },
+  });
 
   return (
     <StudioSidebar
       groups={groups}
+      zoneLabels={{ editorial: labels.editorialGroup, admin: labels.adminGroup }}
       navLabel={labels.navLabel}
       openLabel={labels.openMenu}
       closeLabel={labels.closeMenu}
@@ -144,28 +98,10 @@ async function StudioRoleBadge({ locale }: { locale: Locale }) {
 export default async function StudioLayout({ children }: LayoutProps<'/[locale]'>) {
   const { locale, t } = await getT();
   const labels = t.studio.nav;
-  const sections: CommandSection[] = [
-    { href: routes.studio(locale), label: labels.courses },
-    { href: routes.studio(locale, 'import'), label: labels.import },
-    { href: routes.studio(locale, 'media'), label: labels.media },
-    { href: routes.studio(locale, 'taxonomy'), label: labels.graph },
-    { href: routes.studio(locale, 'paths'), label: labels.paths },
-    { href: routes.studio(locale, 'analytics'), label: labels.analytics },
-    { href: routes.studio(locale, 'feedback'), label: 'Feedback' },
-    { href: routes.studio(locale, 'users'), label: labels.users },
-    { href: routes.studio(locale, 'certificates'), label: labels.certificates },
-    {
-      href: routes.studio(locale, 'donations'),
-      label: locale === 'en' ? 'Donations' : 'Donaciones',
-    },
-    {
-      href: routes.studio(locale, 'donations'),
-      label: locale === 'en' ? 'Donations' : 'Donaciones',
-    },
-    { href: routes.studio(locale, 'api-keys'), label: labels.apiKeys },
-    { href: routes.studio(locale, 'site'), label: labels.site },
-    { href: routes.studio(locale, 'system'), label: labels.system },
-  ];
+  // La paleta lista todas las pantallas: cada página de administración valida el rol por sí misma.
+  const sections: CommandSection[] = buildStudioNav({ locale, labels, isAdmin: true }).flatMap(
+    (group) => group.items.map(({ href, label }) => ({ href, label })),
+  );
 
   return (
     <ToastProvider>

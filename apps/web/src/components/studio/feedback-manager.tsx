@@ -30,14 +30,14 @@ const KIND_BADGE: Record<FeedbackRow['kind'], { es: string; en: string; cls: str
   OUTDATED: { es: 'Desactualizado', en: 'Outdated', cls: 'bg-warn-soft text-warn' },
 };
 
-/** Gestor editorial de reportes y feedback de conceptos en Studio. */
+/**
+ * Gestor editorial de reportes y feedback de conceptos en Studio.
+ * Recibe ya filtrada y paginada la página actual (el filtro por estado vive en la URL).
+ */
 export function FeedbackManager({ items, locale }: { items: FeedbackRow[]; locale: Locale }) {
   const isEn = locale === 'en';
-  const [filter, setFilter] = useState<'ALL' | 'OPEN' | 'RESOLVED' | 'DISMISSED'>('OPEN');
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [pending, startTransition] = useTransition();
-
-  const visible = filter === 'ALL' ? items : items.filter((item) => item.status === filter);
 
   const updateStatus = (id: string, status: 'OPEN' | 'RESOLVED' | 'DISMISSED') => {
     startTransition(async () => {
@@ -47,44 +47,13 @@ export function FeedbackManager({ items, locale }: { items: FeedbackRow[]; local
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        {(['OPEN', 'RESOLVED', 'DISMISSED', 'ALL'] as const).map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => setFilter(tab)}
-            className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold ${
-              filter === tab
-                ? 'border-ink bg-ink text-paper'
-                : 'border-line bg-card text-muted hover:text-ink'
-            }`}
-          >
-            {tab === 'OPEN'
-              ? isEn
-                ? 'Open'
-                : 'Abiertos'
-              : tab === 'RESOLVED'
-                ? isEn
-                  ? 'Resolved'
-                  : 'Resueltos'
-                : tab === 'DISMISSED'
-                  ? isEn
-                    ? 'Dismissed'
-                    : 'Descartados'
-                  : isEn
-                    ? 'All'
-                    : 'Todos'}
-          </button>
-        ))}
-      </div>
-
-      {!visible.length ? (
+      {!items.length ? (
         <div className="card p-8 text-center text-muted">
           {isEn ? 'No feedback items in this view.' : 'No hay reportes en esta vista.'}
         </div>
       ) : (
         <ul className="space-y-3">
-          {visible.map((item) => {
+          {items.map((item) => {
             const badge = KIND_BADGE[item.kind];
             return (
               <li key={item.id} className="card p-5 space-y-3">

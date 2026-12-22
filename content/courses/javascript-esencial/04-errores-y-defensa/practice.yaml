@@ -1,0 +1,101 @@
+type: CODE
+shared:
+  language: javascript
+  entry: parseOrderPayload
+  visibleTests:
+    - name: 'JSON válido con espacios alrededor del id'
+      args: ['{"id":" ORD-101 ","amount":49.95}']
+      expected: { ok: true, id: 'ORD-101', amount: 49.95 }
+    - name: 'JSON malformado devuelve INVALID_JSON'
+      args: ['{"id":"ORD-102", amount: 20']
+      expected: { ok: false, error: 'INVALID_JSON' }
+    - name: 'JSON válido pero null devuelve INVALID_PAYLOAD'
+      args: ['null']
+      expected: { ok: false, error: 'INVALID_PAYLOAD' }
+    - name: 'Importe negativo o cero devuelve INVALID_PAYLOAD'
+      args: ['{"id":"ORD-103","amount":0}']
+      expected: { ok: false, error: 'INVALID_PAYLOAD' }
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values:
+          - '{"id":"ORD-201","amount":120}'
+          - '{"id":" ORD-202 ","amount":0.5}'
+          - '{"id":"ORD-203","amount":999.99,"currency":"USD"}'
+          - '{"id":"ORD-204","amount":15.25}'
+          - '{"id":"ORD-205","amount":42}'
+          - '{broken'
+          - ''
+          - '{"id":'
+          - '[]'
+          - '"solo texto"'
+          - '42'
+          - '{"id":"","amount":10}'
+          - '{"id":"   ","amount":25}'
+          - '{"id":123,"amount":25}'
+          - '{"id":"ORD-206","amount":"25"}'
+          - '{"id":"ORD-207","amount":-10}'
+          - '{"id":"ORD-208"}'
+          - '{"amount":50}'
+    edgeCases:
+      - args: ['null']
+      - args: ['[]']
+      - args: ['{"id":"   ","amount":10}']
+      - args: ['{"id":"ORD-999","amount":"99.9"}']
+    reference: |
+      function parseOrderPayload(rawJson) {
+        if (typeof rawJson !== 'string') {
+          return { ok: false, error: 'INVALID_JSON' };
+        }
+        let parsed;
+        try {
+          parsed = JSON.parse(rawJson);
+        } catch {
+          return { ok: false, error: 'INVALID_JSON' };
+        }
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+          return { ok: false, error: 'INVALID_PAYLOAD' };
+        }
+        const { id, amount } = parsed;
+        if (typeof id !== 'string' || id.trim().length === 0) {
+          return { ok: false, error: 'INVALID_PAYLOAD' };
+        }
+        if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) {
+          return { ok: false, error: 'INVALID_PAYLOAD' };
+        }
+        return { ok: true, id: id.trim(), amount };
+      }
+content:
+  es:
+    title: 'Ticket webhooks: parser defensivo de pedidos JSON'
+    instructions: |
+      **Contexto:** el consumidor de webhooks de pagos se cayó al recibir cuerpos JSON rotos y campos con tipos inválidos. Implementa `parseOrderPayload(rawJson)` para que **nunca lance excepciones** y devuelva siempre un resultado estructurado.
+
+      **Requisitos:**
+      1. Recibes `rawJson` (cadena de texto). Si no es un `string` o `JSON.parse` falla, devuelve `{ ok: false, error: 'INVALID_JSON' }`.
+      2. Si el resultado parseado no es un objeto plano (`null`, array, número, texto o booleano), devuelve `{ ok: false, error: 'INVALID_PAYLOAD' }`.
+      3. Verifica que `id` sea un `string` no vacío (tras `.trim()`) y que `amount` sea un `number` finito estrictamente mayor que `0` (rechaza cadenas como `"25"`, `0` y negativos).
+      4. Si falla cualquier validación del punto 3, devuelve `{ ok: false, error: 'INVALID_PAYLOAD' }`.
+      5. Si todo es válido, devuelve `{ ok: true, id: id.trim(), amount }`.
+    starter: |
+      // Analiza rawJson con try/catch y valida id (string no vacío) y amount (number > 0).
+      // Devuelve { ok: true, id, amount } o { ok: false, error: 'INVALID_JSON' | 'INVALID_PAYLOAD' }.
+      function parseOrderPayload(rawJson) {
+      }
+  en:
+    title: 'Webhooks ticket: defensive JSON order payload parser'
+    instructions: |
+      **Context:** the payments webhook consumer crashed on malformed JSON bodies and invalid field types. Implement `parseOrderPayload(rawJson)` so it **never throws** and always returns a structured result object.
+
+      **Requirements:**
+      1. You receive `rawJson` (string). If it is not a `string` or `JSON.parse` throws, return `{ ok: false, error: 'INVALID_JSON' }`.
+      2. If the parsed value is not a plain object (`null`, array, number, string, or boolean), return `{ ok: false, error: 'INVALID_PAYLOAD' }`.
+      3. Verify that `id` is a non-empty `string` (after `.trim()`) and that `amount` is a finite `number` strictly greater than `0` (reject numeric strings like `"25"`, `0`, and negative numbers).
+      4. If any check in requirement 3 fails, return `{ ok: false, error: 'INVALID_PAYLOAD' }`.
+      5. When valid, return `{ ok: true, id: id.trim(), amount }`.
+    starter: |
+      // Parse rawJson inside try/catch and validate id (non-empty string) and amount (finite number > 0).
+      // Return { ok: true, id, amount } or { ok: false, error: 'INVALID_JSON' | 'INVALID_PAYLOAD' }.
+      function parseOrderPayload(rawJson) {
+      }

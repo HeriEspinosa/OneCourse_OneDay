@@ -1,5 +1,6 @@
 import { cn } from '@one/ui';
 import type { Messages } from '@/i18n';
+import { CollapsiblePanel } from './collapsible-panel';
 
 export function Field({
   label,
@@ -21,21 +22,37 @@ export function Field({
   );
 }
 
-export function Panel({
-  id,
-  title,
-  description,
-  children,
-  actions,
-  className,
-}: {
-  id?: string;
+interface PanelBaseProps {
   title: string;
   description?: string;
   children: React.ReactNode;
   actions?: React.ReactNode;
   className?: string;
-}) {
+}
+
+/** Panel fijo (siempre visible). */
+interface StaticPanelProps extends PanelBaseProps {
+  id?: string;
+  collapsible?: false;
+}
+
+/** Panel que se contrae/expande; necesita `id` para el ancla y para recordar su estado. */
+interface CollapsiblePanelOptions extends PanelBaseProps {
+  id: string;
+  collapsible: true;
+  defaultOpen?: boolean;
+}
+
+/**
+ * Sección con título, descripción y acciones. Con `collapsible` se convierte en una
+ * sección plegable accesible cuyo estado se recuerda por navegador.
+ */
+export function Panel(props: StaticPanelProps | CollapsiblePanelOptions) {
+  if (props.collapsible) {
+    const { collapsible: _collapsible, ...rest } = props;
+    return <CollapsiblePanel {...rest} />;
+  }
+  const { id, title, description, children, actions, className } = props;
   return (
     <section id={id} className={cn('card p-5', className)}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">

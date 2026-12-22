@@ -146,6 +146,8 @@ export function CourseSettingsForm({
   return (
     <form action={formAction} className="space-y-6">
       <Panel
+        collapsible
+        id="course-settings"
         title={st.course}
         actions={
           <button type="submit" disabled={pending} className="btn btn-primary !py-2 text-sm">
@@ -328,6 +330,8 @@ export function CourseSettingsForm({
       </Panel>
 
       <Panel
+        collapsible
+        id="course-graph"
         title={st.graph}
         description={st.graphLead}
         actions={

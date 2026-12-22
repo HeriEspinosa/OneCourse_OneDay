@@ -118,7 +118,7 @@ export default async function StudioHome() {
       </div>
 
       {pending.length ? (
-        <Panel title={fmt(t.home.pending, { n: pending.length })}>
+        <Panel collapsible id="home-pending" title={fmt(t.home.pending, { n: pending.length })}>
           <ul className="divide-y divide-line">
             {pending.map((course) => {
               const sent = course.events[0];
@@ -146,7 +146,7 @@ export default async function StudioHome() {
         </Panel>
       ) : null}
 
-      <Panel id="new-course-panel" title={t.home.newCourse}>
+      <Panel collapsible id="new-course-panel" title={t.home.newCourse}>
         <NewCourseForm
           locale={locale}
           editorBase={routes.studio(locale, 'courses')}
@@ -163,6 +163,7 @@ export default async function StudioHome() {
         levelLabels={messages.course.level}
         labels={t.home.directory}
         common={t.common}
+        paginationLabels={t.pagination}
       />
     </div>
   );

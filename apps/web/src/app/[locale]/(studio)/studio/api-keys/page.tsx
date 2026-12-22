@@ -2,23 +2,48 @@ import { getDb } from '@one/db';
 import { createOrganization, revokeApiKey } from '@/app/actions/studio';
 import { ApiKeyIssuer } from '@/components/studio/api-key-issuer';
 import { DistributionSnippets, OrgActions } from '@/components/studio/org-manager';
+import { Pagination } from '@/components/studio/pagination';
 import { Field, PageHeader, Panel } from '@/components/studio/ui';
+import { fmt } from '@/i18n';
 import { getT } from '@/i18n/server';
+import { buildPageHref, getPageInfo, pageParam, parsePageParam } from '@/lib/pagination';
+import { routes } from '@/lib/routes';
 import { SITE_URL } from '@/lib/site';
 import { getStudioUser } from '@/lib/studio-auth';
 
 export const instant = false;
 
-export default async function ApiKeysStudio() {
+/** Organizaciones por página: cada una es una sección con sus claves. */
+const ORG_PAGE_SIZE = 5;
+
+/**
+ * Pantalla de API y MCP (solo ADMIN).
+ *
+ * Paso a paso (guion de video):
+ * 1. Columna principal: una sección plegable por organización con sus claves y el emisor de claves nuevas.
+ * 2. Las organizaciones se paginan de 5 en 5 (las más recientes primero).
+ * 3. Columna lateral: crear organización y fragmentos de distribución, también plegables.
+ */
+export default async function ApiKeysStudio({
+  searchParams,
+}: PageProps<'/[locale]/studio/api-keys'>) {
   const { locale, t: messages } = await getT();
   const t = messages.studio.apiKeys;
   const common = messages.studio.common;
   const user = await getStudioUser();
   if (user?.role !== 'ADMIN') return <p className="text-muted">{t.adminOnly}</p>;
-  const orgs = await getDb().organization.findMany({
+
+  const db = getDb();
+  const total = await db.organization.count();
+  const pageInfo = getPageInfo(parsePageParam((await searchParams).page), ORG_PAGE_SIZE, total);
+  const orgs = await db.organization.findMany({
     orderBy: { createdAt: 'desc' },
+    skip: pageInfo.skip,
+    take: pageInfo.pageSize,
     include: { apiKeys: { orderBy: { createdAt: 'desc' } } },
   });
+  const baseHref = routes.studio(locale, 'api-keys');
+  const pageUrl = (p: number) => buildPageHref(baseHref, { page: pageParam(p) });
 
   return (
     <div className="space-y-6">
@@ -28,13 +53,27 @@ export default async function ApiKeysStudio() {
         lead={`REST: ${SITE_URL}/api/v1 · MCP: ${SITE_URL}/mcp · ${t.docs}: ${SITE_URL}/api/v1/docs`}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+      <div className="grid items-start gap-6 lg:grid-cols-[1.5fr_1fr]">
         <div className="space-y-4">
-          {orgs.map((org) => (
+          {orgs.map((org, index) => (
             <Panel
               key={org.id}
+              collapsible
+              id={`org-${org.slug}`}
+              // Con pocas organizaciones se ven todas; con muchas, solo la primera arranca abierta.
+              defaultOpen={orgs.length <= 2 || index === 0}
               title={org.name}
-              actions={<OrgActions org={org} labels={t} common={common} />}
+              actions={
+                <>
+                  <span className="rounded-full bg-paper px-2.5 py-1 text-xs font-semibold text-muted">
+                    {fmt(t.activeKeys, {
+                      active: org.apiKeys.filter((key) => !key.revokedAt).length,
+                      total: org.apiKeys.length,
+                    })}
+                  </span>
+                  <OrgActions org={org} labels={t} common={common} />
+                </>
+              }
             >
               <p className="mb-3 text-xs text-muted">
                 <code className="font-mono">{org.slug}</code> · {t.domains}:{' '}
@@ -70,10 +109,11 @@ export default async function ApiKeysStudio() {
             </Panel>
           ))}
           {!orgs.length ? <p className="text-muted">{t.noOrgs}</p> : null}
+          <Pagination info={pageInfo} hrefFor={pageUrl} labels={messages.studio.pagination} />
         </div>
 
         <div className="space-y-6">
-          <Panel title={t.newOrg}>
+          <Panel collapsible id="api-new-org" title={t.newOrg}>
             <form action={createOrganization} className="space-y-3">
               <Field label={t.name}>
                 <input name="name" required className="input" placeholder="Acme Corp" />
@@ -92,7 +132,7 @@ export default async function ApiKeysStudio() {
             </form>
           </Panel>
 
-          <Panel title={t.snippets}>
+          <Panel collapsible id="api-snippets" title={t.snippets}>
             <DistributionSnippets siteUrl={SITE_URL} locale={locale} labels={t} common={common} />
           </Panel>
         </div>

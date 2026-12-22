@@ -1,0 +1,136 @@
+type: CODE
+shared:
+  language: typescript
+  entry: extractValidInvoices
+  visibleTests:
+    - name: 'Filtra facturas válidas y recorta espacios del id'
+      args:
+        - - { id: ' INV-01 ', total: 120.5 }
+          - null
+          - { id: 'INV-02', total: '50' }
+          - { id: 'INV-03', total: 45 }
+      expected:
+        - { id: 'INV-01', total: 120.5 }
+        - { id: 'INV-03', total: 45 }
+    - name: 'Rechaza ids vacíos, totales <= 0 y arrays'
+      args:
+        - - { id: '   ', total: 20 }
+          - { id: 'INV-04', total: 0 }
+          - { id: 'INV-05', total: -10 }
+          - []
+      expected: []
+    - name: 'Lote vacío devuelve array vacío'
+      args: [[]]
+      expected: []
+    - name: 'Conserva solo id y total aunque el objeto traiga campos extra'
+      args:
+        - - { id: 'INV-06', total: 99.9, currency: 'USD', ignored: true }
+      expected:
+        - { id: 'INV-06', total: 99.9 }
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 10
+        of:
+          type: pick
+          values:
+            - { id: 'INV-101', total: 250 }
+            - { id: ' INV-102 ', total: 19.99 }
+            - { id: 'INV-103', total: 0.5, extra: 'ok' }
+            - { id: 'INV-104', total: 1500 }
+            - null
+            - 'invalid-string'
+            - 42
+            - []
+            - { id: '', total: 30 }
+            - { id: '   ', total: 15 }
+            - { id: 105, total: 40 }
+            - { id: 'INV-106', total: '40' }
+            - { id: 'INV-107', total: 0 }
+            - { id: 'INV-108', total: -25 }
+            - { id: 'INV-109' }
+            - { total: 80 }
+    edgeCases:
+      - args: [[null, [], 'text', 0, false]]
+      - args: [[{ id: 'INV-A', total: 0.01 }, { id: 'INV-B', total: -0.01 }]]
+      - args: [[{ id: '  INV-C  ', total: 100, note: 'vip' }]]
+      - args: [[]]
+    reference: |
+      interface Invoice {
+        id: string;
+        total: number;
+      }
+
+      function isInvoice(value: unknown): value is Invoice {
+        if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+          return false;
+        }
+        if (!('id' in value) || !('total' in value)) {
+          return false;
+        }
+        const { id, total } = value;
+        const validId = typeof id === 'string' && id.trim().length > 0;
+        const validTotal = typeof total === 'number' && Number.isFinite(total) && total > 0;
+        return validId && validTotal;
+      }
+
+      function extractValidInvoices(rawItems: unknown[]): Invoice[] {
+        return rawItems
+          .filter(isInvoice)
+          .map((item) => ({ id: item.id.trim(), total: item.total }));
+      }
+content:
+  es:
+    title: 'Ticket facturación: validar lote unknown con type guard'
+    instructions: |
+      **Contexto:** el conector de facturación recibe lotes JSON heterogéneos (`unknown[]`) con registros corruptos intercalados. Implementa un type guard `isInvoice(value: unknown): value is Invoice` y la función `extractValidInvoices(rawItems: unknown[]): Invoice[]` sin usar `any` ni aserciones `as`.
+
+      **Requisitos:**
+      1. Define `interface Invoice { id: string; total: number; }`.
+      2. Un elemento es una factura válida si y solo si:
+         - es un objeto plano no nulo (no `null` ni array);
+         - posee `id` de tipo `string` no vacío tras `.trim()`;
+         - posee `total` de tipo `number` finito estrictamente mayor que `0` (rechaza strings numéricos, `0` y negativos).
+      3. `extractValidInvoices(rawItems)` filtra el lote usando tu type guard y devuelve un nuevo array de objetos normalizados `{ id: item.id.trim(), total: item.total }` (sin propiedades extra) en el orden original.
+      4. No mutes `rawItems` ni uses `as` o `any`.
+    starter: |
+      interface Invoice {
+        id: string;
+        total: number;
+      }
+
+      function isInvoice(value: unknown): value is Invoice {
+        // Valida en ejecución sin usar as ni any
+      }
+
+      function extractValidInvoices(rawItems: unknown[]): Invoice[] {
+        // Filtra con isInvoice y devuelve { id: trimmed, total }
+      }
+  en:
+    title: 'Billing ticket: validate an unknown batch with a type guard'
+    instructions: |
+      **Context:** the billing connector ingests heterogeneous JSON batches (`unknown[]`) containing occasional corrupted entries. Implement a type guard `isInvoice(value: unknown): value is Invoice` and `extractValidInvoices(rawItems: unknown[]): Invoice[]` without using `any` or `as` assertions.
+
+      **Requirements:**
+      1. Define `interface Invoice { id: string; total: number; }`.
+      2. An item qualifies as a valid invoice if and only if:
+         - it is a non-null plain object (neither `null` nor an array);
+         - it has an `id` of type `string` that is non-empty after `.trim()`;
+         - it has a `total` of type `number` that is finite and strictly greater than `0` (reject numeric strings, `0`, and negatives).
+      3. `extractValidInvoices(rawItems)` filters the batch with your type guard and returns a new array of normalized `{ id: item.id.trim(), total: item.total }` objects (stripping extra keys) in their original order.
+      4. Do not mutate `rawItems` and do not use `as` or `any`.
+    starter: |
+      interface Invoice {
+        id: string;
+        total: number;
+      }
+
+      function isInvoice(value: unknown): value is Invoice {
+        // Validate at runtime without using as or any
+      }
+
+      function extractValidInvoices(rawItems: unknown[]): Invoice[] {
+        // Filter with isInvoice and return normalized { id: trimmed, total }
+      }

@@ -1,18 +1,23 @@
-import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { getDb } from '@one/db';
 import {
   CertificatesManager,
   type StudioCertificateRow,
 } from '@/components/studio/certificates-manager';
+import { Pagination } from '@/components/studio/pagination';
 import { PageHeader } from '@/components/studio/ui';
 import { getT } from '@/i18n/server';
+import {
+  DEFAULT_ADMIN_PAGE_SIZE,
+  buildPageHref,
+  getPageInfo,
+  pageParam,
+  parsePageParam,
+} from '@/lib/pagination';
 import { routes } from '@/lib/routes';
 import { getStudioUser } from '@/lib/studio-auth';
 
 export const instant = false;
-
-const PAGE_SIZE = 50;
 
 export default async function StudioCertificatesPage({
   searchParams,
@@ -29,7 +34,7 @@ export default async function StudioCertificatesPage({
   const kindParam = typeof sp.kind === 'string' ? sp.kind : '';
   const kindFilter: 'PATH' | 'SPECIALIZATION' | undefined =
     kindParam === 'PATH' || kindParam === 'SPECIALIZATION' ? kindParam : undefined;
-  const page = Math.max(1, Number(typeof sp.page === 'string' ? sp.page : 1) || 1);
+  const requestedPage = parsePageParam(sp.page);
 
   const where = {
     ...(statusParam === 'active'
@@ -50,27 +55,27 @@ export default async function StudioCertificatesPage({
   };
 
   const db = getDb();
-  const [total, certs] = await Promise.all([
-    db.certificate.count({ where }),
-    db.certificate.findMany({
-      where,
-      orderBy: { issuedAt: 'desc' },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-      select: {
-        id: true,
-        code: true,
-        kind: true,
-        refKey: true,
-        recipientName: true,
-        score: true,
-        issuedAt: true,
-        revokedAt: true,
-        revokedReason: true,
-        user: { select: { email: true } },
-      },
-    }),
-  ]);
+  // Primero se cuenta para acotar la página pedida al rango existente (p. ej. ?page=999).
+  const total = await db.certificate.count({ where });
+  const pageInfo = getPageInfo(requestedPage, DEFAULT_ADMIN_PAGE_SIZE, total);
+  const certs = await db.certificate.findMany({
+    where,
+    orderBy: { issuedAt: 'desc' },
+    skip: pageInfo.skip,
+    take: pageInfo.pageSize,
+    select: {
+      id: true,
+      code: true,
+      kind: true,
+      refKey: true,
+      recipientName: true,
+      score: true,
+      issuedAt: true,
+      revokedAt: true,
+      revokedReason: true,
+      user: { select: { email: true } },
+    },
+  });
 
   const rows: StudioCertificateRow[] = certs.map((c) => ({
     id: c.id,
@@ -86,17 +91,9 @@ export default async function StudioCertificatesPage({
     verifyUrl: routes.certificate(locale, c.code),
   }));
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const baseHref = routes.studio(locale, 'certificates');
-  const pageUrl = (p: number) => {
-    const params = new URLSearchParams();
-    if (q) params.set('q', q);
-    if (statusParam) params.set('status', statusParam);
-    if (kindParam) params.set('kind', kindParam);
-    if (p > 1) params.set('page', String(p));
-    const qs = params.toString();
-    return qs ? `${baseHref}?${qs}` : baseHref;
-  };
+  const pageUrl = (p: number) =>
+    buildPageHref(baseHref, { q, status: statusParam, kind: kindParam, page: pageParam(p) });
 
   return (
     <div className="space-y-6">
@@ -134,20 +131,7 @@ export default async function StudioCertificatesPage({
 
       <CertificatesManager locale={locale} rows={rows} labels={t} common={messages.studio.common} />
 
-      {totalPages > 1 ? (
-        <div className="flex justify-end gap-2">
-          {page > 1 ? (
-            <Link href={pageUrl(page - 1)} className="btn btn-ghost !py-1.5 text-xs">
-              ← {messages.studio.users.prev}
-            </Link>
-          ) : null}
-          {page < totalPages ? (
-            <Link href={pageUrl(page + 1)} className="btn btn-ghost !py-1.5 text-xs">
-              {messages.studio.users.next} →
-            </Link>
-          ) : null}
-        </div>
-      ) : null}
+      <Pagination info={pageInfo} hrefFor={pageUrl} labels={messages.studio.pagination} />
     </div>
   );
 }

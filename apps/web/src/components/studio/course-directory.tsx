@@ -17,7 +17,9 @@ import {
 import { ONE_LAWS } from '@one/core';
 import { deleteCourseAction, duplicateCourseAction } from '@/app/actions/studio-courses';
 import { fmt, type Messages } from '@/i18n';
+import { usePagination } from '@/lib/use-pagination';
 import { ConfirmDialog } from './dialog';
+import { Pagination } from './pagination';
 import { useToast } from './toast';
 import { EmptyState, StatusBadge } from './ui';
 
@@ -46,11 +48,15 @@ interface Props {
   levelLabels: Messages['course']['level'];
   labels: Messages['studio']['home']['directory'];
   common: Messages['studio']['common'];
+  paginationLabels: Messages['studio']['pagination'];
 }
 
 type SortKey = 'updated' | 'title' | 'concepts' | 'minutes';
 
-/** Directorio profesional de cursos con búsqueda, filtros combinados y acciones rápidas. */
+/**
+ * Directorio profesional de cursos con búsqueda, filtros combinados, acciones rápidas y paginación.
+ * Al cambiar cualquier filtro u orden se vuelve a la página 1.
+ */
 export function CourseDirectory({
   rows,
   editedLabel,
@@ -59,6 +65,7 @@ export function CourseDirectory({
   levelLabels,
   labels: t,
   common,
+  paginationLabels,
 }: Props) {
   const router = useRouter();
   const { notify } = useToast();
@@ -91,6 +98,10 @@ export function CourseDirectory({
     });
     return list;
   }, [rows, query, statusFilter, levelFilter, langFilter, sortBy]);
+
+  const { info, pageItems, setPage, setPageSize } = usePagination(filtered, {
+    resetKey: [query.trim(), statusFilter, levelFilter, langFilter, sortBy].join('|'),
+  });
 
   const handleDuplicate = async (row: CourseDirectoryRow) => {
     setBusyId(row.id);
@@ -193,7 +204,7 @@ export function CourseDirectory({
           <option value="concepts">{t.sortConcepts}</option>
           <option value="minutes">{t.sortMinutes}</option>
         </select>
-        <span className="ml-auto text-xs font-medium text-muted">
+        <span className="ml-auto text-xs font-medium text-muted" aria-live="polite">
           {fmt(t.showing, { shown: filtered.length, total: rows.length })}
         </span>
       </div>
@@ -202,7 +213,7 @@ export function CourseDirectory({
         <EmptyState title={t.noMatches} />
       ) : (
         <div className="card divide-y divide-line">
-          {filtered.map((row) => {
+          {pageItems.map((row) => {
             const oneOk =
               row.conceptCount >= ONE_LAWS.minConcepts &&
               row.conceptCount <= ONE_LAWS.maxConcepts &&
@@ -300,6 +311,13 @@ export function CourseDirectory({
           })}
         </div>
       )}
+
+      <Pagination
+        info={info}
+        labels={paginationLabels}
+        onPageChange={setPage}
+        onPageSizeChange={setPageSize}
+      />
 
       <ConfirmDialog
         open={Boolean(deleting)}

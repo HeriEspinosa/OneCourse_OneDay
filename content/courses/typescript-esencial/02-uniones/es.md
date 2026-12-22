@@ -1,87 +1,108 @@
 ---
-title: Uniones discriminadas y narrowing
-slug: uniones-discriminadas
-objective: Modelar variantes de datos con una unión discriminada y escribir una función que trate cada caso con switch y narrowing.
-minutes: 50
+title: Uniones discriminadas y exhaustividad con never
+slug: uniones
+objective: Modelar variantes excluyentes con uniones discriminadas y verificación exhaustiva mediante never.
+minutes: 55
 ---
 
-## Un valor, varias formas posibles
+## Situación real
 
-Una **unión** (`|`) dice que un valor puede ser de uno de varios tipos:
+Desarrollas el módulo de geometría y presupuestos de una herramienta CAD para arquitectura. El equipo anterior modeló las figuras con una única interfaz llena de campos opcionales:
 
 ```ts
-type Id = number | string;
-type Estado = 'pendiente' | 'pagado' | 'cancelado';  // unión de literales
+interface Shape {
+  kind: string;
+  radius?: number;
+  width?: number;
+  height?: number;
+  base?: number;
+}
 ```
 
-La unión de literales es mucho más segura que un `string` cualquiera: escribir `'pagdo'` es un error de compilación, no un bug silencioso.
+Ese diseño permite estados imposibles —como un círculo con `base` pero sin `radius`— y obliga a escribir comprobaciones `if (shape.radius !== undefined)` por todas partes. Peor aún: cuando producto añade una cuarta figura (`trapezoid`) seis meses después, tres funciones olvidan manejar el nuevo caso y devuelven `NaN` en producción sin que el compilador avise. La solución canónica en TypeScript son las **uniones discriminadas** combinadas con una **comprobación exhaustiva mediante `never`**.
 
-## Uniones discriminadas
+## El concepto
 
-Cuando cada variante tiene **datos distintos**, se añade una propiedad común con un valor literal —el **discriminante**— que dice cuál es:
+Una **unión discriminada** (*discriminated union* o *tagged union*) une dos o más tipos de objeto que comparten una propiedad literal común —el **discriminante** (habitualmente `kind`, `type` o `status`)— con un valor único por variante:
 
 ```ts
-type Figura =
+type Shape =
   | { kind: 'circle'; radius: number }
   | { kind: 'rect'; width: number; height: number }
   | { kind: 'triangle'; base: number; height: number };
 ```
 
-Así es imposible crear un círculo sin radio o un rectángulo con radio: el tipo describe exactamente qué combinaciones son válidas.
+Este patrón desbloquea dos superpoderes inmediatos del compilador:
 
-## Narrowing: TypeScript sigue tu lógica
+1. **Estados imposibles irrepresentables:** un `{ kind: 'circle' }` exige `radius: number` y prohíbe leer `width` o `base`. Ya no necesitas signos de interrogación `?` para compensar variantes distintas.
+2. **Estrechamiento automático (*narrowing*) y exhaustividad con `never`:** dentro de cada `case` de un `switch (shape.kind)`, TypeScript reduce el tipo exactamente a esa variante. Si en la rama `default` asignas `const _exhaustive: never = shape;`, el compilador **garantiza** que cubriste todas las variantes: el día que alguien añada `| { kind: 'trapezoid'; ... }` a `Shape`, cada `switch` incompleto dejará de compilar de inmediato señalando la línea exacta que falta actualizar.
 
-Al comprobar el discriminante, TypeScript **estrecha** el tipo dentro de cada rama:
+El mismo patrón modela estados de peticiones HTTP (`idle | loading | success | error`), eventos de pagos (`paid | refunded | failed`) y resultados de negocio (`{ ok: true; data: T } | { ok: false; error: string }`).
+
+## Ejemplo trabajado
+
+Veamos cómo modelar `Shape` y calcular el área redondeada a dos decimales con un `switch` 100 % exhaustivo protegido por `never`:
 
 ```ts
-function area(f: Figura): number {
-  switch (f.kind) {
+type Shape =
+  | { kind: 'circle'; radius: number }
+  | { kind: 'rect'; width: number; height: number }
+  | { kind: 'triangle'; base: number; height: number };
+
+function assertNever(value: never): never {
+  throw new Error(`Variante no manejada: ${JSON.stringify(value)}`);
+}
+
+function area(shape: Shape): number {
+  let raw: number;
+
+  switch (shape.kind) {
     case 'circle':
-      return Math.PI * f.radius ** 2;   // aquí f es el círculo
+      // Aquí shape es estrictamente { kind: 'circle'; radius: number }
+      raw = Math.PI * shape.radius ** 2;
+      break;
     case 'rect':
-      return f.width * f.height;        // aquí f es el rectángulo
+      // Aquí shape es estrictamente { kind: 'rect'; width: number; height: number }
+      raw = shape.width * shape.height;
+      break;
     case 'triangle':
-      return (f.base * f.height) / 2;
+      // Aquí shape es estrictamente { kind: 'triangle'; base: number; height: number }
+      raw = (shape.base * shape.height) / 2;
+      break;
+    default:
+      return assertNever(shape);
   }
+
+  return Math.round(raw * 100) / 100;
 }
 ```
 
-Dentro de `case 'circle'`, escribir `f.width` es un error: el compilador sabe que un círculo no tiene ancho. El narrowing también funciona con `typeof x === 'string'`, `Array.isArray(x)`, `'campo' in x` e `instanceof`.
+Piensa en lo que acabas de lograr: primero, dentro de cada `case` dispones de autocompletado exacto y cero propiedades opcionales que comprobar; segundo, si otro ingeniero añade `{ kind: 'ellipse'; rx: number; ry: number }` a `Shape`, la línea `return assertNever(shape)` marcará error de compilación porque `shape` ya no será `never` sino `{ kind: 'ellipse'; ... }`. El compilador trabaja como tu lista de verificación automática durante cada refactor.
 
-## Exhaustividad: que no se te olvide un caso
+## Errores frecuentes y antipatrones
 
-Si mañana alguien añade `{ kind: 'square'; side: number }`, ¿cómo te enteras de que `area` no lo maneja? Con el tipo `never`:
+| Error | Cómo detectarlo | Cómo corregirlo |
+| --- | --- | --- |
+| Agrupar todas las variantes en una interfaz con bolsas de campos opcionales (`loading?: boolean; data?: T; error?: string`) | Puedes construir `{ loading: true, error: 'fallo', data: [...] }` simultáneamente | Sustitúyelo por una unión discriminada por `status: 'loading' \| 'success' \| 'error'` |
+| Usar `kind: string` en vez de literales (`'circle' \| 'rect'`) | TypeScript no estrecha las propiedades dentro del `switch` | Declara el discriminante siempre con tipos literales exactos (`'circle'`, `'rect'`, `'triangle'`) |
+| Escribir `default: return 0;` en el `switch` | Al añadir una variante nueva al tipo, el código sigue compilando y devuelve `0` en silencio | Usa `const _exhaustive: never = shape;` o un helper `assertNever(shape)` en el `default` |
+| Usar aserciones `(shape as Circle).radius` en lugar de estrechar con `switch` | Anulas la protección del compilador y provocas `NaN` si la figura no era un círculo | Comprueba el discriminante `shape.kind` y deja que TypeScript estreche automáticamente |
+| Nombrar el discriminante de forma distinta en cada rama (`type` en una, `kind` en otra) | El `switch` no compila y obliga a usar operadores `in` más frágiles | Usa exactamente el mismo nombre de propiedad literal en todas las variantes de la unión |
 
-```ts
-default: {
-  const imposible: never = f;   // ✗ si queda algún caso sin tratar
-  throw new Error(`Figura desconocida: ${JSON.stringify(imposible)}`);
-}
-```
+## Criterio profesional
 
-## El caso de todos los días: el estado de una petición
+Aplica uniones discriminadas siempre que un dato tenga **estados o variantes mutuamente excluyentes**: máquinas de estado de UI, eventos de dominio, acciones de un reducer, respuestas `{ ok: true } | { ok: false }` y métodos de pago (tarjeta, transferencia, factura).
 
-Una pantalla que carga datos suele modelarse con banderas sueltas: `cargando: boolean`, `error?: string`, `datos?: Pedido[]`. Eso permite combinaciones absurdas, como `cargando: true` **y** un error a la vez. Con una unión discriminada solo existen los estados reales:
+Evita crear uniones discriminadas gigantes cuando las variantes comparten el 95 % de sus campos y solo cambia una bandera menor: en ese caso separa la base común (`interface BaseOrder { id: string; createdAt: string }`) e intersécala con la unión pequeña que modela únicamente la parte variable (`type Order = BaseOrder & (PaidState | PendingState)`). Así mantienes la legibilidad sin duplicar diez campos comunes en cada rama.
 
-```ts
-type Carga<T> =
-  | { estado: 'cargando' }
-  | { estado: 'error'; mensaje: string }
-  | { estado: 'listo'; datos: T };
+## Checklist
 
-function titulo(c: Carga<Pedido[]>): string {
-  switch (c.estado) {
-    case 'cargando': return 'Cargando…';
-    case 'error':    return `No se pudo cargar: ${c.mensaje}`;
-    case 'listo':    return `${c.datos.length} pedidos`;   // datos solo existe aquí
-  }
-}
-```
+- [ ] Eliminaste interfaces con combinaciones imposibles de campos opcionales en favor de una unión discriminada.
+- [ ] Todas las variantes comparten exactamente el mismo nombre de discriminante con valores literales únicos.
+- [ ] El `switch` sobre el discriminante incluye un `default` que verifica exhaustividad con `never`.
+- [ ] No usaste aserciones `as` dentro de las ramas: el compilador estrecha cada propiedad automáticamente.
+- [ ] Probaste que añadir una variante nueva al tipo hace fallar inmediatamente los `switch` que falten por actualizar.
 
-No puedes leer `datos` sin haber comprobado antes que el estado es `'listo'`: el olvido que en JavaScript provoca «Cannot read properties of undefined» aquí es un error de compilación.
-
-:::callout[Haz que los estados imposibles sean irrepresentables]{type="key"}
-En lugar de un objeto con muchas propiedades opcionales (`radius?`, `width?`, `side?`…), modela cada variante por separado. El compilador hará el resto.
+:::callout[Idea clave]{type="key"}
+Una **unión discriminada** hace irrepresentables los estados inválidos, y el chequeo exhaustivo con **`never`** convierte al compilador en tu guardia automático cada vez que evoluciona el dominio.
 :::
-
-En la práctica implementarás `area` para tres figuras y redondearás a 2 decimales. Los tests usan figuras aleatorias de los tres tipos.

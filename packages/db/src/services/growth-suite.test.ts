@@ -116,6 +116,13 @@ describe('product growth suite (@one/db)', () => {
     expect(resolved.status).toBe('RESOLVED');
     const list = await listConceptFeedback(db, { status: 'RESOLVED', take: 5 });
     expect(list.items.some((i) => i.id === fb.id)).toBe(true);
+    // `total` respeta el filtro de estado y `skip` pagina sin repetir elementos.
+    expect(list.total).toBe(list.counts.RESOLVED);
+    const firstPage = await listConceptFeedback(db, { status: 'RESOLVED', take: 1, skip: 0 });
+    const secondPage = await listConceptFeedback(db, { status: 'RESOLVED', take: 1, skip: 1 });
+    expect(firstPage.items).toHaveLength(1);
+    if (list.total > 1) expect(secondPage.items[0]?.id).not.toBe(firstPage.items[0]?.id);
+    else expect(secondPage.items).toHaveLength(0);
   });
 
   it('equipos B2B (miembros, asignación de rutas) y sincronización Stripe idempotente', async () => {

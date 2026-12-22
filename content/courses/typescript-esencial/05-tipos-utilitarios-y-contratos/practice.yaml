@@ -1,0 +1,315 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: 'Tipos utilitarios, keyof y satisfies en contratos reales'
+    intro: 'Resuelve 10 casos seleccionados al azar sobre derivación de DTOs, seguridad de contratos y uso de satisfies.'
+    itemsPerAttempt: 10
+    items:
+      - id: pick-vs-omit-security
+        kind: single
+        prompt: 'La entidad `User` tiene 14 campos y la API pública solo debe devolver `id`, `displayName` y `role`. El próximo mes se añadirá el campo sensible `mfaSecret` a `User`. ¿Por qué `Pick<User, ''id'' | ''displayName'' | ''role''>` es más seguro que `Omit<User, ''passwordHash''>`?'
+        options:
+          - { text: 'Porque `Pick` actúa como lista blanca y nunca expondrá `mfaSecret` automáticamente cuando se añada a `User`', correct: true }
+          - { text: 'Porque `Omit` no funciona con interfaces que contienen propiedades `readonly`' }
+          - { text: 'Porque `Pick` elimina físicamente las propiedades sobrantes en tiempo de ejecución' }
+          - { text: 'Porque `Omit` está obsoleto en TypeScript 5 y solo se mantiene por compatibilidad' }
+        explanation: '`Pick` selecciona explícitamente solo las claves permitidas (lista blanca). `Omit` excluye solo lo que listaste hoy, así que cualquier campo sensible nuevo en `User` se colaría en el tipo público.'
+      - id: patch-dto-pattern
+        kind: single
+        prompt: 'Un endpoint `PATCH /users/:id` solo debe permitir editar opcionalmente `displayName` y `role` de la entidad `User` (jamás `id`, `email` ni `passwordHash`). ¿Qué tipo expresa exactamente ese contrato?'
+        options:
+          - { text: '`Partial<Pick<User, ''displayName'' | ''role''>>`', correct: true }
+          - { text: '`Partial<User>`' }
+          - { text: '`Required<Omit<User, ''id''>>`' }
+          - { text: '`Readonly<Pick<User, ''displayName'' | ''role''>>`' }
+        explanation: 'Primero restringes las claves editables con `Pick` y después las vuelves opcionales con `Partial`. `Partial<User>` permitiría enviar `id` o `passwordHash` en el payload.'
+      - id: satisfies-advantage
+        kind: single
+        prompt: 'Tienes `type Role = ''admin'' | ''viewer'';`. Comparas `const labels: Record<Role, string> = { admin: ''Admin'', viewer: ''Lector'' }` frente a `const labels = { admin: ''Admin'', viewer: ''Lector'' } as const satisfies Record<Role, string>`. ¿Qué ventaja clave aporta `satisfies`?'
+        options:
+          - { text: 'Valida que estén todas las claves de `Role` y a la vez conserva el tipo literal exacto `"Admin"` en `labels.admin` en lugar de ensancharlo a `string`', correct: true }
+          - { text: 'Congela el objeto en tiempo de ejecución añadiendo `Object.freeze` en el JavaScript emitido' }
+          - { text: 'Permite omitir claves obligatorias de `Role` sin producir error de compilación' }
+          - { text: 'Convierte las claves de `labels` en opcionales automáticamente' }
+        explanation: 'Una anotación explícita `: Record<Role, string>` ensancha los valores a `string`. `satisfies` verifica el contrato manteniendo la inferencia más estrecha posible.'
+      - id: record-exhaustiveness
+        kind: single
+        prompt: 'Declaras `const permissions: Record<Role, string[]> = { admin: [''all''], editor: [''write''] }` y semanas después alguien añade `''auditor''` al tipo `Role`. ¿Qué hace TypeScript?'
+        options:
+          - { text: 'Marca error de compilación en `permissions` indicando que falta la propiedad `auditor`', correct: true }
+          - { text: 'Asigna automáticamente un array vacío `[]` a `permissions.auditor`' }
+          - { text: 'Compila sin avisos porque `Record` solo valida claves existentes' }
+          - { text: 'Elimina `''auditor''` de `Role` si no aparece en `permissions`' }
+        explanation: '`Record<Keys, Value>` exige todas las claves de la unión `Keys`, convirtiendo tus tablas de permisos o configuración en chequeos exhaustivos automáticos.'
+      - id: readonly-shallow-myth
+        kind: truefalse
+        prompt: 'Aplicar `Readonly<Account>` impide en compilación modificar también propiedades anidadas como `account.billing.plan = ''pro''`.'
+        answer: false
+        explanation: '`Readonly<T>` solo marca como `readonly` las propiedades de primer nivel (`account.billing = ...` falla, pero `account.billing.plan = ...` compila salvo que `billing` también sea `Readonly`).'
+      - id: utility-runtime-myth
+        kind: truefalse
+        prompt: 'Usar `Omit<User, ''passwordHash''>` elimina automáticamente la clave `passwordHash` del objeto JSON antes de enviarlo en una respuesta HTTP.'
+        answer: false
+        explanation: 'Los tipos utilitarios existen solo en compilación y no alteran el objeto en tiempo de ejecución. Debes proyectar o desestructurar explícitamente el objeto (`const { passwordHash, ...safe } = user`) para no filtrar datos reales.'
+      - id: exclude-union-case
+        kind: single
+        prompt: 'Dado `type OrderStatus = ''draft'' | ''paid'' | ''shipped'' | ''cancelled'';`, necesitas un tipo para los estados activos (todos excepto `''cancelled''`). ¿Qué utilitario corresponde?'
+        options:
+          - { text: '`Exclude<OrderStatus, ''cancelled''>`', correct: true }
+          - { text: '`Omit<OrderStatus, ''cancelled''>`' }
+          - { text: '`Pick<OrderStatus, ''draft'' | ''paid'' | ''shipped''>`' }
+          - { text: '`Partial<OrderStatus>`' }
+        explanation: '`Exclude<Union, Excluded>` filtra miembros de un tipo unión; `Omit` y `Pick` operan sobre propiedades de tipos de objeto, no sobre uniones de strings.'
+      - id: extract-union-case
+        kind: single
+        prompt: 'Tienes `type Event = { type: ''click''; x: number } | { type: ''keypress''; key: string } | { type: ''resize''; width: number }`. ¿Qué devuelve `Extract<Event, { type: ''keypress'' }>`?'
+        options:
+          - { text: 'Únicamente la variante `{ type: ''keypress''; key: string }`', correct: true }
+          - { text: 'El literal de texto `"keypress"`' }
+          - { text: 'Todas las variantes excepto `keypress`' }
+          - { text: '`never` porque `Extract` solo acepta strings' }
+        explanation: '`Extract<U, V>` conserva los miembros de la unión `U` asignables a `V`, ideal para extraer una rama concreta de una unión discriminada.'
+      - id: returntype-sync
+        kind: single
+        prompt: 'Un servicio exporta `export function buildSummary(orders: Order[]) { return { count: orders.length, total: ... }; }` con retorno inferido. Otro archivo necesita tipar una variable con ese mismo retorno sin duplicar la interfaz. ¿Qué tipo usa?'
+        options:
+          - { text: '`ReturnType<typeof buildSummary>`', correct: true }
+          - { text: '`ReturnType<buildSummary>`' }
+          - { text: '`Parameters<typeof buildSummary>`' }
+          - { text: '`Awaited<typeof buildSummary>`' }
+        explanation: '`ReturnType` opera sobre tipos de función, por eso requiere `typeof buildSummary` para pasar el tipo de la función (no el valor en runtime).'
+      - id: required-config-case
+        kind: single
+        prompt: 'El usuario pasa opciones parciales `interface ClientOptions { timeoutMs?: number; retries?: number; }` y una función interna rellena los valores por defecto. ¿Qué utilitario garantiza que la configuración resuelta tenga todas las claves definidas?'
+        options:
+          - { text: '`Required<ClientOptions>`', correct: true }
+          - { text: '`NonNullable<ClientOptions>`' }
+          - { text: '`Partial<ClientOptions>`' }
+          - { text: '`Readonly<ClientOptions>`' }
+        explanation: '`Required<T>` elimina el modificador `?` de todas las propiedades de primer nivel, garantizando que `timeoutMs` y `retries` son `number` y nunca `undefined`.'
+      - id: keyof-union-result
+        kind: single
+        prompt: 'Dada `interface Invoice { id: string; total: number; paid: boolean; }`, ¿cuál es exactamente el tipo `keyof Invoice`?'
+        options:
+          - { text: '`''id'' | ''total'' | ''paid''`', correct: true }
+          - { text: '`string[]`' }
+          - { text: '`string | number | boolean`' }
+          - { text: '`[''id'', ''total'', ''paid'']`' }
+        explanation: '`keyof T` produce la unión de los tipos literales de las claves públicas de `T`, no un array en runtime ni la unión de sus valores.'
+      - id: object-utility-selection
+        kind: multiple
+        prompt: '¿Cuáles de estos tipos utilitarios están diseñados para transformar **propiedades de objetos** (y NO miembros de una unión simple de strings)?'
+        options:
+          - { text: '`Pick<T, K>`', correct: true }
+          - { text: '`Omit<T, K>`', correct: true }
+          - { text: '`Partial<T>`', correct: true }
+          - { text: '`Exclude<U, V>`' }
+          - { text: '`Extract<U, V>`' }
+        explanation: '`Pick`, `Omit`, `Partial`, `Required` y `Readonly` operan sobre propiedades de tipos objeto; `Exclude` y `Extract` filtran miembros de uniones.'
+      - id: awaited-returntype-async
+        kind: single
+        prompt: 'Tienes `async function fetchProfile(): Promise<UserProfile>`. ¿Qué tipo obtiene el valor resuelto `UserProfile` sin envolverlo en `Promise`?'
+        options:
+          - { text: '`Awaited<ReturnType<typeof fetchProfile>>`', correct: true }
+          - { text: '`ReturnType<typeof fetchProfile>`' }
+          - { text: '`Required<typeof fetchProfile>`' }
+          - { text: '`NonNullable<typeof fetchProfile>`' }
+        explanation: '`ReturnType<typeof fetchProfile>` devuelve `Promise<UserProfile>`; envolverlo con `Awaited<...>` extrae el tipo resuelto `UserProfile`.'
+      - id: dto-order-design
+        kind: order
+        prompt: 'Ordena el proceso limpio para introducir un nuevo endpoint `PATCH` en TypeScript sin duplicar interfaces ni filtrar campos internos.'
+        steps:
+          - 'Partir de la entidad canónica de dominio (`User`) como única fuente de verdad'
+          - 'Seleccionar solo los campos editables con `Pick<User, ...>`'
+          - 'Envolver esa selección en `Partial<...>` para aceptar actualizaciones parciales'
+          - 'Validar el cuerpo HTTP entrante en tiempo de ejecución antes de pasarlo al servicio'
+        explanation: 'Primero acotas la superficie editable con `Pick`, luego habilitas opcionalidad con `Partial` y finalmente validas el payload real en ejecución.'
+      - id: config-satisfies-order
+        kind: order
+        prompt: 'Ordena los pasos para declarar un mapa de tarifas por plan (`''free'' | ''pro'' | ''enterprise''`) que falle si falta un plan y conserve literales inmutables.'
+        steps:
+          - 'Definir la unión de planes `type Plan = ''free'' | ''pro'' | ''enterprise''`'
+          - 'Declarar el objeto literal con las entradas de cada plan'
+          - 'Añadir `as const` para conservar los valores literales como `readonly`'
+          - 'Añadir `satisfies Record<Plan, number>` para exigir cobertura exhaustiva de todos los planes'
+        explanation: 'Combinar `as const` con `satisfies Record<Plan, number>` te da inmutabilidad, tipos literales estrechos y comprobación exhaustiva de claves.'
+      - id: fill-satisfies
+        kind: fill
+        prompt: 'Completa el operador de TypeScript que verifica un contrato sin ensanchar la inferencia de literales: `const routes = { home: ''/'', billing: ''/billing'' } as const ____ Record<string, string>;`'
+        accept: [satisfies]
+        caseSensitive: true
+        explanation: '`satisfies` valida compatibilidad contra el tipo objetivo conservando el tipo más específico inferido del objeto literal.'
+      - id: fill-omit
+        kind: fill
+        prompt: 'Completa el tipo utilitario para crear `NewOrder` con todas las propiedades de `Order` excepto `id`: `type NewOrder = ____<Order, ''id''>;`'
+        accept: [Omit]
+        caseSensitive: true
+        explanation: '`Omit<T, K>` construye un nuevo tipo excluyendo las propiedades indicadas en `K`.'
+      - id: derived-fields-count
+        kind: numeric
+        prompt: 'La entidad `User` tiene `{total}` propiedades. El DTO `CreateUserInput` omite `{omitted}` campos autogenerados por el servidor y añade `{added}` campos propios del formulario de registro. ¿Cuántas propiedades tendrá `CreateUserInput`?'
+        vars:
+          total: { min: 8, max: 16, step: 1 }
+          omitted: { min: 2, max: 5, step: 1 }
+          added: { min: 1, max: 3, step: 1 }
+        answer: total - omitted + added
+        tolerance: 0
+        explanation: '`Omit` resta `{omitted}` propiedades de `{total}`, y la intersección `& { ... }` suma `{added}` campos nuevos: `total - omitted + added`.'
+  en:
+    title: 'Utility types, keyof, and satisfies in production contracts'
+    intro: 'Solve 10 randomly selected questions on DTO composition, contract safety, and using satisfies.'
+    itemsPerAttempt: 10
+    items:
+      - id: pick-vs-omit-security
+        kind: single
+        prompt: 'Your `User` entity has 14 fields, and the public API must return only `id`, `displayName`, and `role`. Next month a sensitive `mfaSecret` field will be added to `User`. Why is `Pick<User, ''id'' | ''displayName'' | ''role''>` safer than `Omit<User, ''passwordHash''>`?'
+        options:
+          - { text: 'Because `Pick` acts as an allowlist and will never expose `mfaSecret` automatically when added to `User`', correct: true }
+          - { text: 'Because `Omit` fails to compile on interfaces containing `readonly` properties' }
+          - { text: 'Because `Pick` strips extra keys from JSON objects automatically at runtime' }
+          - { text: 'Because `Omit` is deprecated in TypeScript 5 and kept only for legacy apps' }
+        explanation: '`Pick` explicitly lists every allowed field (allowlist). `Omit` only removes what you listed today, so any new secret added to `User` silently slips into the public type.'
+      - id: patch-dto-pattern
+        kind: single
+        prompt: 'A `PATCH /users/:id` endpoint may optionally update only `displayName` and `role` on `User` (never `id`, `email`, or `passwordHash`). Which type expresses this contract accurately?'
+        options:
+          - { text: '`Partial<Pick<User, ''displayName'' | ''role''>>`', correct: true }
+          - { text: '`Partial<User>`' }
+          - { text: '`Required<Omit<User, ''id''>>`' }
+          - { text: '`Readonly<Pick<User, ''displayName'' | ''role''>>`' }
+        explanation: 'First narrow editable keys with `Pick`, then make them optional with `Partial`. Plain `Partial<User>` would allow callers to pass `id` or `passwordHash`.'
+      - id: satisfies-advantage
+        kind: single
+        prompt: 'Given `type Role = ''admin'' | ''viewer'';`, compare `const labels: Record<Role, string> = { admin: ''Admin'', viewer: ''Viewer'' }` against `const labels = { admin: ''Admin'', viewer: ''Viewer'' } as const satisfies Record<Role, string>`. What key benefit does `satisfies` provide?'
+        options:
+          - { text: 'It verifies every `Role` key is present while keeping the narrow literal type `"Admin"` on `labels.admin` instead of widening to `string`', correct: true }
+          - { text: 'It emits `Object.freeze` in JavaScript so the object is immutable at runtime' }
+          - { text: 'It lets you omit required `Role` entries without triggering a compiler error' }
+          - { text: 'It automatically converts all properties of `labels` into optional keys' }
+        explanation: 'An explicit `: Record<Role, string>` annotation widens every value to `string`. `satisfies` enforces the contract while preserving narrow literal inference.'
+      - id: record-exhaustiveness
+        kind: single
+        prompt: 'You define `const permissions: Record<Role, string[]> = { admin: [''all''], editor: [''write''] }` and weeks later someone adds `''auditor''` to `Role`. What does TypeScript do?'
+        options:
+          - { text: 'It reports a compile-time error on `permissions` flagging the missing `auditor` property', correct: true }
+          - { text: 'It automatically populates `permissions.auditor` with an empty array `[]`' }
+          - { text: 'It compiles silently because `Record` only validates keys that already exist' }
+          - { text: 'It removes `''auditor''` from `Role` unless present in `permissions`' }
+        explanation: '`Record<Keys, Value>` requires every member of the `Keys` union, turning permission and config maps into automatic exhaustiveness checks.'
+      - id: readonly-shallow-myth
+        kind: truefalse
+        prompt: 'Applying `Readonly<Account>` also prevents mutating nested properties like `account.billing.plan = ''pro''` at compile time.'
+        answer: false
+        explanation: '`Readonly<T>` only marks top-level properties as `readonly` (`account.billing = ...` fails, but `account.billing.plan = ...` compiles unless `billing` is also `Readonly`).'
+      - id: utility-runtime-myth
+        kind: truefalse
+        prompt: 'Using `Omit<User, ''passwordHash''>` automatically removes the `passwordHash` property from the runtime JSON object before sending an HTTP response.'
+        answer: false
+        explanation: 'Utility types are erased at compile time and never strip runtime properties. You must explicitly project or destructure (`const { passwordHash, ...safe } = user`) to avoid leaking real data.'
+      - id: exclude-union-case
+        kind: single
+        prompt: 'Given `type OrderStatus = ''draft'' | ''paid'' | ''shipped'' | ''cancelled'';`, you need a type for active statuses (everything except `''cancelled''`). Which utility fits?'
+        options:
+          - { text: '`Exclude<OrderStatus, ''cancelled''>`', correct: true }
+          - { text: '`Omit<OrderStatus, ''cancelled''>`' }
+          - { text: '`Pick<OrderStatus, ''draft'' | ''paid'' | ''shipped''>`' }
+          - { text: '`Partial<OrderStatus>`' }
+        explanation: '`Exclude<Union, Excluded>` removes members from a union type; `Omit` and `Pick` operate on object properties, not string-literal unions.'
+      - id: extract-union-case
+        kind: single
+        prompt: 'You have `type Event = { type: ''click''; x: number } | { type: ''keypress''; key: string } | { type: ''resize''; width: number }`. What does `Extract<Event, { type: ''keypress'' }>` evaluate to?'
+        options:
+          - { text: 'Only the `{ type: ''keypress''; key: string }` variant', correct: true }
+          - { text: 'The string literal `"keypress"`' }
+          - { text: 'Every variant except `keypress`' }
+          - { text: '`never` because `Extract` only works on strings' }
+        explanation: '`Extract<U, V>` retains union members of `U` assignable to `V`, making it ideal for pulling a single variant out of a discriminated union.'
+      - id: returntype-sync
+        kind: single
+        prompt: 'A service exports `export function buildSummary(orders: Order[]) { return { count: orders.length, total: ... }; }` with an inferred return type. Another module wants to type a variable with that exact result without duplicating an interface. Which type should it use?'
+        options:
+          - { text: '`ReturnType<typeof buildSummary>`', correct: true }
+          - { text: '`ReturnType<buildSummary>`' }
+          - { text: '`Parameters<typeof buildSummary>`' }
+          - { text: '`Awaited<typeof buildSummary>`' }
+        explanation: '`ReturnType` expects a function type, so you must pass `typeof buildSummary` to lift the runtime function into type space.'
+      - id: required-config-case
+        kind: single
+        prompt: 'Callers pass partial options `interface ClientOptions { timeoutMs?: number; retries?: number; }`, and an initializer fills defaults. Which utility guarantees that the resolved config has every key defined?'
+        options:
+          - { text: '`Required<ClientOptions>`', correct: true }
+          - { text: '`NonNullable<ClientOptions>`' }
+          - { text: '`Partial<ClientOptions>`' }
+          - { text: '`Readonly<ClientOptions>`' }
+        explanation: '`Required<T>` removes the `?` modifier from all top-level properties so `timeoutMs` and `retries` are guaranteed `number`, never `undefined`.'
+      - id: keyof-union-result
+        kind: single
+        prompt: 'Given `interface Invoice { id: string; total: number; paid: boolean; }`, what exact type does `keyof Invoice` produce?'
+        options:
+          - { text: '`''id'' | ''total'' | ''paid''`', correct: true }
+          - { text: '`string[]`' }
+          - { text: '`string | number | boolean`' }
+          - { text: '`[''id'', ''total'', ''paid'']`' }
+        explanation: '`keyof T` evaluates to the union of literal property names of `T`—neither a runtime array nor the union of property value types.'
+      - id: object-utility-selection
+        kind: multiple
+        prompt: 'Which utility types operate on **object properties** (rather than filtering members of a plain string union)?'
+        options:
+          - { text: '`Pick<T, K>`', correct: true }
+          - { text: '`Omit<T, K>`', correct: true }
+          - { text: '`Partial<T>`', correct: true }
+          - { text: '`Exclude<U, V>`' }
+          - { text: '`Extract<U, V>`' }
+        explanation: '`Pick`, `Omit`, `Partial`, `Required`, and `Readonly` transform object property maps; `Exclude` and `Extract` filter union members.'
+      - id: awaited-returntype-async
+        kind: single
+        prompt: 'Given `async function fetchProfile(): Promise<UserProfile>`, which type extracts the resolved `UserProfile` without the `Promise` wrapper?'
+        options:
+          - { text: '`Awaited<ReturnType<typeof fetchProfile>>`', correct: true }
+          - { text: '`ReturnType<typeof fetchProfile>`' }
+          - { text: '`Required<typeof fetchProfile>`' }
+          - { text: '`NonNullable<typeof fetchProfile>`' }
+        explanation: '`ReturnType<typeof fetchProfile>` yields `Promise<UserProfile>`; wrapping it in `Awaited<...>` unwraps the resolved `UserProfile`.'
+      - id: dto-order-design
+        kind: order
+        prompt: 'Order the clean workflow for adding a new `PATCH` endpoint in TypeScript without duplicating interfaces or exposing internal fields.'
+        steps:
+          - 'Start from the canonical domain entity (`User`) as the single source of truth'
+          - 'Select strictly editable fields with `Pick<User, ...>`'
+          - 'Wrap that selection in `Partial<...>` to accept partial updates'
+          - 'Validate the incoming HTTP body at runtime before passing it to the service'
+        explanation: 'Narrow editable fields with `Pick` first, make them optional with `Partial`, and validate the real payload at runtime.'
+      - id: config-satisfies-order
+        kind: order
+        prompt: 'Order the steps to declare a plan-pricing lookup (`''free'' | ''pro'' | ''enterprise''`) that errors if a plan is missing while keeping immutable literal types.'
+        steps:
+          - 'Define the plan union `type Plan = ''free'' | ''pro'' | ''enterprise''`'
+          - 'Declare the object literal containing an entry for every plan'
+          - 'Append `as const` to keep literal values narrow and `readonly`'
+          - 'Append `satisfies Record<Plan, number>` to enforce exhaustive coverage of every plan'
+        explanation: 'Combining `as const` with `satisfies Record<Plan, number>` delivers immutability, narrow literal types, and exhaustive key verification.'
+      - id: fill-satisfies
+        kind: fill
+        prompt: 'Fill in the TypeScript operator that checks a contract without widening literal inference: `const routes = { home: ''/'', billing: ''/billing'' } as const ____ Record<string, string>;`'
+        accept: [satisfies]
+        caseSensitive: true
+        explanation: '`satisfies` validates compatibility with the target type while preserving the narrow inferred literal type.'
+      - id: fill-omit
+        kind: fill
+        prompt: 'Fill in the utility type to build `NewOrder` with every property of `Order` except `id`: `type NewOrder = ____<Order, ''id''>;`'
+        accept: [Omit]
+        caseSensitive: true
+        explanation: '`Omit<T, K>` creates a new type removing the properties specified in `K`.'
+      - id: derived-fields-count
+        kind: numeric
+        prompt: 'Your `User` entity has `{total}` properties. `CreateUserInput` omits `{omitted}` server-generated fields and adds `{added}` signup-only fields. How many properties does `CreateUserInput` have?'
+        vars:
+          total: { min: 8, max: 16, step: 1 }
+          omitted: { min: 2, max: 5, step: 1 }
+          added: { min: 1, max: 3, step: 1 }
+        answer: total - omitted + added
+        tolerance: 0
+        explanation: '`Omit` removes `{omitted}` keys from `{total}`, and intersecting `& { ... }` adds `{added}` new fields: `total - omitted + added`.'

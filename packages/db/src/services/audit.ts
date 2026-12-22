@@ -40,15 +40,19 @@ export async function recordAudit(db: Db, input: AuditEntryInput): Promise<void>
   });
 }
 
-/** Lista las últimas entradas de la bitácora administrativa (opcionalmente filtradas por acción). */
+/**
+ * Lista las entradas de la bitácora administrativa, de la más reciente a la más antigua
+ * (opcionalmente filtradas por acción). `skip` permite paginar junto con `countAudit`.
+ */
 export async function listAudit(
   db: Db,
-  options: { take?: number; action?: string } = {},
+  options: { take?: number; skip?: number; action?: string } = {},
 ): Promise<AuditEntryView[]> {
   const take = Math.min(Math.max(options.take ?? 50, 1), 200);
   return db.auditLog.findMany({
     where: options.action ? { action: options.action } : undefined,
     orderBy: { createdAt: 'desc' },
+    skip: Math.max(options.skip ?? 0, 0),
     take,
     select: {
       id: true,
@@ -61,4 +65,9 @@ export async function listAudit(
       actor: { select: { id: true, name: true, email: true } },
     },
   });
+}
+
+/** Total de entradas de la bitácora (con el mismo filtro que `listAudit`), para paginar. */
+export async function countAudit(db: Db, options: { action?: string } = {}): Promise<number> {
+  return db.auditLog.count({ where: options.action ? { action: options.action } : undefined });
 }

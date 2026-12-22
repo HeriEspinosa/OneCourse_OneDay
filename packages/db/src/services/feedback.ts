@@ -30,15 +30,19 @@ export async function submitConceptFeedback(db: Db, input: SubmitFeedbackInput) 
   });
 }
 
-/** Lista los reportes de conceptos para Studio, con conteos por estado. */
+/**
+ * Lista los reportes de conceptos para Studio, con conteos por estado.
+ * `total` es la cantidad que coincide con el filtro de estado (para paginar con `skip`).
+ */
 export async function listConceptFeedback(
   db: Db,
-  options?: { status?: FeedbackStatus; take?: number },
+  options?: { status?: FeedbackStatus; take?: number; skip?: number },
 ) {
   const [items, counts] = await Promise.all([
     db.conceptFeedback.findMany({
       where: options?.status ? { status: options.status } : {},
       orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+      skip: Math.max(options?.skip ?? 0, 0),
       take: options?.take ?? 100,
       include: {
         user: { select: { name: true, email: true } },
@@ -69,7 +73,11 @@ export async function listConceptFeedback(
   const byStatus: Record<FeedbackStatus, number> = { OPEN: 0, RESOLVED: 0, DISMISSED: 0 };
   for (const row of counts) byStatus[row.status] = row._count._all;
 
-  return { items, counts: byStatus };
+  const total = options?.status
+    ? byStatus[options.status]
+    : byStatus.OPEN + byStatus.RESOLVED + byStatus.DISMISSED;
+
+  return { items, counts: byStatus, total };
 }
 
 /** Resuelve o descarta un reporte desde Studio dejando trazabilidad de autor y nota. */

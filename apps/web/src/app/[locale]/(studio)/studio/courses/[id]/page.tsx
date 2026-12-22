@@ -127,7 +127,7 @@ export default async function CourseEditor({ params }: PageProps<'/[locale]/stud
         labels={st.course.health}
       />
 
-      <Panel title={st.course.publishPanel}>
+      <Panel collapsible id="course-publish" title={st.course.publishPanel}>
         <PublishPanel
           courseId={course.id}
           locale={locale}
@@ -145,8 +145,10 @@ export default async function CourseEditor({ params }: PageProps<'/[locale]/stud
         />
       </Panel>
 
-      <div className="grid gap-6 xl:grid-cols-[1.25fr_1fr]">
+      <div className="grid items-start gap-6 xl:grid-cols-[1.25fr_1fr]">
         <Panel
+          collapsible
+          id="course-concepts"
           title={st.course.concepts}
           actions={
             <span className="rounded-full bg-paper px-2.5 py-1 text-xs font-semibold text-muted">

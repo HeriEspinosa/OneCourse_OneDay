@@ -181,7 +181,7 @@ export function SiteManager({
 
   return (
     <div className="space-y-8">
-      <Panel title={t.bannerTitle} description={t.bannerDesc}>
+      <Panel collapsible id="site-banner" title={t.bannerTitle} description={t.bannerDesc}>
         <form onSubmit={(e) => void handleSaveBanner(e)} className="space-y-4">
           <div className="flex flex-wrap items-center gap-5">
             <label className="flex items-center gap-2 text-sm font-semibold">
@@ -318,6 +318,8 @@ export function SiteManager({
       </Panel>
 
       <Panel
+        collapsible
+        id="site-legal"
         title={t.legalTitle}
         description={t.legalDesc}
         actions={

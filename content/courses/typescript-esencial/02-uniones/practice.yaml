@@ -3,28 +3,33 @@ shared:
   language: typescript
   entry: area
   visibleTests:
-    - name: "Círculo de radio 1 → 3.14"
+    - name: 'Círculo de radio 1 → 3.14'
       args: [{ kind: circle, radius: 1 }]
       expected: 3.14
-    - name: "Rectángulo 3 × 4 → 12"
+    - name: 'Rectángulo 3 × 4 → 12'
       args: [{ kind: rect, width: 3, height: 4 }]
       expected: 12
-    - name: "Triángulo base 5, altura 3 → 7.5"
+    - name: 'Triángulo base 5, altura 3 → 7.5'
       args: [{ kind: triangle, base: 5, height: 3 }]
       expected: 7.5
+    - name: 'Círculo de radio 7 → 153.94'
+      args: [{ kind: circle, radius: 7 }]
+      expected: 153.94
   hidden:
     count: 12
     args:
       - type: object
         fields:
           kind: { type: pick, values: [circle, rect, triangle] }
-          radius: { type: int, min: 1, max: 20 }
+          radius: { type: int, min: 1, max: 25 }
           width: { type: int, min: 1, max: 50 }
           height: { type: int, min: 1, max: 50 }
           base: { type: int, min: 1, max: 50 }
     edgeCases:
-      - args: [{ kind: circle, radius: 7 }]
+      - args: [{ kind: circle, radius: 10 }]
+      - args: [{ kind: rect, width: 1, height: 1 }]
       - args: [{ kind: triangle, base: 1, height: 1 }]
+      - args: [{ kind: triangle, base: 9, height: 7 }]
     reference: |
       type Shape =
         | { kind: 'circle'; radius: number }
@@ -43,47 +48,53 @@ shared:
           case 'triangle':
             value = (shape.base * shape.height) / 2;
             break;
+          default: {
+            const exhaustive: never = shape;
+            throw new Error(`Unexpected shape: ${String(exhaustive)}`);
+          }
         }
         return Math.round(value * 100) / 100;
       }
 content:
   es:
-    title: El área de cualquier figura
+    title: 'Ticket CAD: cálculo exhaustivo de áreas con unión discriminada'
     instructions: |
-      Completa el tipo `Shape` como **unión discriminada** por `kind` y escribe `area(shape)`:
+      **Contexto:** el motor de presupuestos de un software CAD sustituye una interfaz frágil llena de campos opcionales por una unión discriminada `Shape` con verificación exhaustiva.
 
-      - `circle` → π × radius²
-      - `rect` → width × height
-      - `triangle` → base × height ÷ 2
-
-      Devuelve el área **redondeada a 2 decimales** (`Math.round(x * 100) / 100`). Usa `Math.PI`.
+      **Requisitos:**
+      1. Define el tipo `Shape` como unión discriminada por `kind` con exactamente tres variantes:
+         - `{ kind: 'circle'; radius: number }` → área = `Math.PI * radius ** 2`
+         - `{ kind: 'rect'; width: number; height: number }` → área = `width * height`
+         - `{ kind: 'triangle'; base: number; height: number }` → área = `(base * height) / 2`
+      2. Implementa `area(shape: Shape): number` usando un `switch (shape.kind)` con comprobación exhaustiva mediante `never` en la rama `default`.
+      3. Devuelve el resultado redondeado a **2 decimales** (`Math.round(valor * 100) / 100`).
+      4. No uses `any` ni aserciones `as`.
     starter: |
       type Shape =
-        | { kind: 'circle'; radius: number }
-        // añade rect y triangle
+        | { kind: 'circle'; radius: number };
+      // Completa las variantes rect y triangle en Shape
 
       function area(shape: Shape): number {
-        switch (shape.kind) {
-          // un case por figura
-        }
+        // Calcula el área con un switch exhaustivo sobre shape.kind y redondea a 2 decimales
       }
   en:
-    title: The area of any shape
+    title: 'CAD ticket: exhaustive area calculation with a discriminated union'
     instructions: |
-      Complete the `Shape` type as a **discriminated union** on `kind` and write `area(shape)`:
+      **Context:** a CAD quoting engine is replacing a fragile optional-field interface with a discriminated union `Shape` guarded by exhaustiveness checks.
 
-      - `circle` → π × radius²
-      - `rect` → width × height
-      - `triangle` → base × height ÷ 2
-
-      Return the area **rounded to 2 decimals** (`Math.round(x * 100) / 100`). Use `Math.PI`.
+      **Requirements:**
+      1. Define `Shape` as a discriminated union on `kind` with exactly three variants:
+         - `{ kind: 'circle'; radius: number }` → area = `Math.PI * radius ** 2`
+         - `{ kind: 'rect'; width: number; height: number }` → area = `width * height`
+         - `{ kind: 'triangle'; base: number; height: number }` → area = `(base * height) / 2`
+      2. Implement `area(shape: Shape): number` using a `switch (shape.kind)` with an exhaustive `never` check in `default`.
+      3. Return the area rounded to **2 decimal places** (`Math.round(value * 100) / 100`).
+      4. Do not use `any` or `as` assertions.
     starter: |
       type Shape =
-        | { kind: 'circle'; radius: number }
-        // add rect and triangle
+        | { kind: 'circle'; radius: number };
+      // Complete the rect and triangle variants in Shape
 
       function area(shape: Shape): number {
-        switch (shape.kind) {
-          // one case per shape
-        }
+        // Compute the area with an exhaustive switch on shape.kind and round to 2 decimals
       }

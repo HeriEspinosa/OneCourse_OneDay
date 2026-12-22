@@ -7,7 +7,9 @@ import { Plus, Save, Search, Trash2 } from 'lucide-react';
 import { LOCALES, TAXONOMY_KINDS, type Locale, type TaxonomyKind } from '@one/core';
 import { deleteTerm, saveTerm } from '@/app/actions/studio';
 import { fmt, type Messages } from '@/i18n';
+import { usePagination } from '@/lib/use-pagination';
 import { ConfirmDialog } from './dialog';
+import { Pagination } from './pagination';
 import { useToast } from './toast';
 import { Field, Panel } from './ui';
 
@@ -35,6 +37,77 @@ interface Props {
   labels: Messages['studio']['taxonomy'];
   termLabels: Messages['terms'];
   common: Messages['studio']['common'];
+  paginationLabels: Messages['studio']['pagination'];
+}
+
+/** Términos visibles por página dentro de cada tipo. */
+const TERMS_PAGE_SIZE = 30;
+
+/**
+ * Sección plegable de un tipo de término (ramas, tecnologías…) con sus etiquetas paginadas.
+ * Una búsqueda nueva vuelve a la página 1.
+ */
+function TermKindPanel({
+  kind,
+  title,
+  list,
+  editingId,
+  baseHref,
+  resetKey,
+  paginationLabels,
+}: {
+  kind: TaxonomyKind;
+  title: string;
+  list: TermManagerItem[];
+  editingId?: string;
+  baseHref: string;
+  resetKey: string;
+  paginationLabels: Messages['studio']['pagination'];
+}) {
+  const { info, pageItems, setPage } = usePagination(list, {
+    initialPageSize: TERMS_PAGE_SIZE,
+    resetKey,
+  });
+
+  return (
+    <Panel collapsible id={`taxonomy-${kind.toLowerCase()}`} title={`${title} (${list.length})`}>
+      <ul className="flex flex-wrap gap-2">
+        {pageItems.map((term) => {
+          const selected = editingId === term.id;
+          return (
+            <li key={term.id}>
+              <Link
+                href={`${baseHref}?edit=${term.id}`}
+                title={term.key}
+                aria-current={selected ? 'true' : undefined}
+                className={`chip ${
+                  selected ? 'border-ink bg-ink text-paper' : 'hover:border-ink hover:text-ink'
+                }`}
+              >
+                <span>{term.displayName}</span>
+                <span className={selected ? 'text-paper/70' : 'text-muted'}>
+                  · {term.courseCount}
+                </span>
+                {term.parentName ? (
+                  <span className={selected ? 'text-paper/70' : 'text-muted'}>
+                    ↳ {term.parentName}
+                  </span>
+                ) : null}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {info.totalPages > 1 ? (
+        <Pagination
+          info={info}
+          labels={paginationLabels}
+          onPageChange={setPage}
+          className="mt-4 border-t border-line pt-4"
+        />
+      ) : null}
+    </Panel>
+  );
 }
 
 /** Gestor completo del grafo de aprendizaje: búsqueda, edición en un clic y eliminación segura. */
@@ -45,6 +118,7 @@ export function TaxonomyManager({
   labels: st,
   termLabels,
   common,
+  paginationLabels,
 }: Props) {
   const router = useRouter();
   const { notify } = useToast();
@@ -144,36 +218,16 @@ export function TaxonomyManager({
           const list = filteredTerms.filter((term) => term.kind === kind);
           if (!list.length && normQ) return null;
           return (
-            <Panel key={kind} title={`${termLabels.plural[kind]} (${list.length})`}>
-              <ul className="flex flex-wrap gap-2">
-                {list.map((term) => {
-                  const selected = editing?.id === term.id;
-                  return (
-                    <li key={term.id}>
-                      <Link
-                        href={`${baseHref}?edit=${term.id}`}
-                        title={term.key}
-                        className={`chip ${
-                          selected
-                            ? 'border-ink bg-ink text-paper'
-                            : 'hover:border-ink hover:text-ink'
-                        }`}
-                      >
-                        <span>{term.displayName}</span>
-                        <span className={selected ? 'text-paper/70' : 'text-muted'}>
-                          · {term.courseCount}
-                        </span>
-                        {term.parentName ? (
-                          <span className={selected ? 'text-paper/70' : 'text-muted'}>
-                            ↳ {term.parentName}
-                          </span>
-                        ) : null}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </Panel>
+            <TermKindPanel
+              key={kind}
+              kind={kind}
+              title={termLabels.plural[kind]}
+              list={list}
+              editingId={editing?.id}
+              baseHref={baseHref}
+              resetKey={normQ}
+              paginationLabels={paginationLabels}
+            />
           );
         })}
       </div>
