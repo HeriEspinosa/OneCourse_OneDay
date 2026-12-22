@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useActionState, useEffect, useMemo, useState } from 'react';
+import { useActionState, useMemo, useState } from 'react';
 import { Plus, Save, Search, Trash2 } from 'lucide-react';
 import { LOCALES, TAXONOMY_KINDS, type Locale, type TaxonomyKind } from '@one/core';
 import { deleteTerm, saveTerm } from '@/app/actions/studio';
 import { fmt, type Messages } from '@/i18n';
 import { usePagination } from '@/lib/use-pagination';
-import { ConfirmDialog } from './dialog';
+import { ConfirmDialog, Dialog } from './dialog';
 import { Pagination } from './pagination';
 import { useToast } from './toast';
 import { Field, Panel } from './ui';
@@ -110,7 +110,11 @@ function TermKindPanel({
   );
 }
 
-/** Gestor completo del grafo de aprendizaje: búsqueda, edición en un clic y eliminación segura. */
+/**
+ * Gestor completo del grafo de aprendizaje: búsqueda, edición en un clic y eliminación segura.
+ * Los tipos de nodo se muestran en dos columnas en pantallas grandes y el formulario de
+ * alta/edición se abre en un diálogo (botón «Nuevo nodo» o clic sobre un nodo, vía `?edit=`).
+ */
 export function TaxonomyManager({
   baseHref,
   terms,
@@ -126,26 +130,29 @@ export function TaxonomyManager({
   const [kindFilter, setKindFilter] = useState<'ALL' | TaxonomyKind>('ALL');
   const [deleting, setDeleting] = useState<TermManagerItem | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  // Alta nueva abierta desde el botón; la edición la gobierna la URL (?edit=…).
+  const [creating, setCreating] = useState(false);
 
   const editing = useMemo(() => terms.find((t) => t.id === editingId) ?? null, [terms, editingId]);
   const branches = useMemo(() => terms.filter((t) => t.kind === 'BRANCH'), [terms]);
 
-  const [state, formAction, pending] = useActionState<
-    { ok: boolean; error?: string; seq: number },
-    FormData
-  >(
-    async (_prev, formData) => {
-      const res = await saveTerm(formData);
-      return { ok: res.ok, error: res.ok ? undefined : res.error, seq: Date.now() };
-    },
-    { ok: false, error: undefined, seq: 0 },
-  );
+  /** Cierra el diálogo; si se estaba editando, limpia `?edit=` de la URL sin desplazar la página. */
+  const closeEditor = () => {
+    setCreating(false);
+    if (editing) router.replace(baseHref, { scroll: false });
+  };
 
-  useEffect(() => {
-    if (!state.seq) return;
-    if (state.ok) notify(common.saved, 'ok');
-    else notify(state.error ?? common.error, 'error');
-  }, [state, notify, common.saved, common.error]);
+  // El aviso y el cierre se hacen en la propia acción: el formulario se desmonta al cerrar el diálogo.
+  const [, formAction, pending] = useActionState<null, FormData>(async (_prev, formData) => {
+    const res = await saveTerm(formData);
+    if (res.ok) {
+      notify(common.saved, 'ok');
+      closeEditor();
+    } else {
+      notify(res.error ?? common.error, 'error');
+    }
+    return null;
+  }, null);
 
   const normQ = query.trim().toLowerCase();
   const filteredTerms = useMemo(
@@ -182,38 +189,45 @@ export function TaxonomyManager({
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
-      <div className="space-y-4">
-        <div className="card flex flex-wrap items-center gap-2.5 p-3">
-          <div className="relative min-w-48 flex-1">
-            <Search
-              className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted"
-              aria-hidden
-            />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={st.searchPlaceholder}
-              aria-label={st.searchPlaceholder}
-              className="input !py-1.5 !pl-9 text-sm"
-            />
-          </div>
-          <select
-            value={kindFilter}
-            onChange={(e) => setKindFilter(e.target.value as 'ALL' | TaxonomyKind)}
-            aria-label={st.kind}
-            className="input !w-auto !py-1.5 text-sm"
-          >
-            <option value="ALL">{common.all}</option>
-            {TAXONOMY_KINDS.map((kind) => (
-              <option key={kind} value={kind}>
-                {termLabels.plural[kind]}
-              </option>
-            ))}
-          </select>
+    <div className="space-y-4">
+      <div className="card flex flex-wrap items-center gap-2.5 p-3">
+        <div className="relative min-w-48 flex-1">
+          <Search
+            className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted"
+            aria-hidden
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={st.searchPlaceholder}
+            aria-label={st.searchPlaceholder}
+            className="input !py-1.5 !pl-9 text-sm"
+          />
         </div>
+        <select
+          value={kindFilter}
+          onChange={(e) => setKindFilter(e.target.value as 'ALL' | TaxonomyKind)}
+          aria-label={st.kind}
+          className="input !w-auto !py-1.5 text-sm"
+        >
+          <option value="ALL">{common.all}</option>
+          {TAXONOMY_KINDS.map((kind) => (
+            <option key={kind} value={kind}>
+              {termLabels.plural[kind]}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={() => setCreating(true)}
+          className="btn btn-primary !px-3 !py-1.5 text-sm"
+        >
+          <Plus className="size-4" aria-hidden /> {st.newNode}
+        </button>
+      </div>
 
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         {TAXONOMY_KINDS.filter((k) => kindFilter === 'ALL' || kindFilter === k).map((kind) => {
           const list = filteredTerms.filter((term) => term.kind === kind);
           if (!list.length && normQ) return null;
@@ -232,25 +246,12 @@ export function TaxonomyManager({
         })}
       </div>
 
-      <Panel
+      <Dialog
+        open={creating || Boolean(editing)}
+        onClose={closeEditor}
         title={editing ? fmt(st.editing, { key: editing.key }) : st.form}
-        actions={
-          editing ? (
-            <div className="flex items-center gap-1.5">
-              <Link href={baseHref} className="btn btn-ghost !px-3 !py-1 text-xs">
-                <Plus className="size-3.5" aria-hidden /> {st.newNode}
-              </Link>
-              <button
-                type="button"
-                onClick={() => setDeleting(editing)}
-                aria-label={common.delete}
-                className="grid size-8 place-items-center rounded-lg text-danger hover:bg-danger-soft"
-              >
-                <Trash2 className="size-4" aria-hidden />
-              </button>
-            </div>
-          ) : null
-        }
+        closeLabel={common.close}
+        size="lg"
       >
         <form key={editing?.id ?? 'new'} action={formAction} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -355,11 +356,24 @@ export function TaxonomyManager({
             );
           })}
 
-          <button type="submit" disabled={pending} className="btn btn-primary w-full">
-            <Save className="size-4" aria-hidden /> {pending ? common.saving : st.save}
-          </button>
+          <div className="flex items-center gap-2 pt-1">
+            {editing ? (
+              <button
+                type="button"
+                onClick={() => setDeleting(editing)}
+                aria-label={common.delete}
+                title={common.delete}
+                className="grid size-10 shrink-0 place-items-center rounded-lg text-danger hover:bg-danger-soft"
+              >
+                <Trash2 className="size-4" aria-hidden />
+              </button>
+            ) : null}
+            <button type="submit" disabled={pending} className="btn btn-primary flex-1">
+              <Save className="size-4" aria-hidden /> {pending ? common.saving : st.save}
+            </button>
+          </div>
         </form>
-      </Panel>
+      </Dialog>
 
       <ConfirmDialog
         open={Boolean(deleting)}

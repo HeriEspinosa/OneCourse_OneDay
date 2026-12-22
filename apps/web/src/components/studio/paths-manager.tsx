@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useState } from 'react';
 import { Plus, Save, Trash2 } from 'lucide-react';
 import { LOCALES, type Locale } from '@one/core';
 import { deletePath, deleteSpecialization, saveSequence } from '@/app/actions/studio';
 import { fmt, type Messages } from '@/i18n';
 import { usePagination } from '@/lib/use-pagination';
-import { ConfirmDialog } from './dialog';
+import { ConfirmDialog, Dialog } from './dialog';
 import { Pagination } from './pagination';
 import { SequenceBuilder, type SequenceOption } from './sequence-builder';
 import { useToast } from './toast';
@@ -49,6 +49,8 @@ interface Props {
 /** Rutas o especializaciones visibles por página en cada sección. */
 const SEQUENCE_PAGE_SIZE = 6;
 
+type SequenceKind = 'path' | 'specialization';
+
 /** Lista paginada de rutas o especializaciones; cada elemento abre su edición con un clic. */
 function SequenceList({
   records,
@@ -71,7 +73,7 @@ function SequenceList({
   });
 
   return (
-    <div className="mb-5 space-y-3">
+    <div className="space-y-3">
       <ul className="space-y-2 text-sm">
         {pageItems.map((record) => {
           const active = record.id === activeId;
@@ -98,68 +100,43 @@ function SequenceList({
   );
 }
 
+/**
+ * Formulario de alta/edición de una ruta o especialización. Vive dentro de un diálogo:
+ * al guardar con éxito notifica y llama a `onSaved` para que el diálogo se cierre.
+ * El aviso se lanza desde la propia acción (no desde un efecto) porque el formulario
+ * se desmonta en el mismo commit en que se cierra el diálogo.
+ */
 function SequenceEditorForm({
   kind,
   editing,
-  baseHref,
   options,
   labels: t,
   common,
   onRequestDelete,
+  onSaved,
 }: {
-  kind: 'path' | 'specialization';
+  kind: SequenceKind;
   editing: SequenceRecord | null;
-  baseHref: string;
   options: SequenceOption[];
   labels: Messages['studio']['paths'];
   common: Messages['studio']['common'];
   onRequestDelete: (record: SequenceRecord) => void;
+  onSaved: () => void;
 }) {
   const { notify } = useToast();
-  const [state, formAction, pending] = useActionState<
-    { ok: boolean; error?: string; seq: number },
-    FormData
-  >(
-    async (_prev, formData) => {
-      const res = await saveSequence(kind, formData);
-      return { ok: res.ok, error: res.ok ? undefined : res.error, seq: Date.now() };
-    },
-    { ok: false, error: undefined, seq: 0 },
-  );
-
-  useEffect(() => {
-    if (!state.seq) return;
-    if (state.ok) notify(common.saved, 'ok');
-    else notify(state.error ?? common.error, 'error');
-  }, [state, notify, common.saved, common.error]);
+  const [, formAction, pending] = useActionState<null, FormData>(async (_prev, formData) => {
+    const res = await saveSequence(kind, formData);
+    if (res.ok) {
+      notify(common.saved, 'ok');
+      onSaved();
+    } else {
+      notify(res.error ?? common.error, 'error');
+    }
+    return null;
+  }, null);
 
   return (
-    <form
-      key={editing?.id ?? `new-${kind}`}
-      action={formAction}
-      className="space-y-3 border-t border-line pt-4"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-bold">
-          {editing ? fmt(t.editing, { key: editing.key }) : kind === 'path' ? t.newPath : t.newSpec}
-        </p>
-        {editing ? (
-          <div className="flex items-center gap-1.5">
-            <Link href={baseHref} className="btn btn-ghost !px-2.5 !py-1 text-xs">
-              <Plus className="size-3.5" aria-hidden /> {kind === 'path' ? t.newPath : t.newSpec}
-            </Link>
-            <button
-              type="button"
-              onClick={() => onRequestDelete(editing)}
-              aria-label={common.delete}
-              className="grid size-7 place-items-center rounded-lg text-danger hover:bg-danger-soft"
-            >
-              <Trash2 className="size-4" aria-hidden />
-            </button>
-          </div>
-        ) : null}
-      </div>
-
+    <form key={editing?.id ?? `new-${kind}`} action={formAction} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label={t.key} hint={editing ? undefined : t.keyHint} className="sm:col-span-2">
           <input
@@ -240,9 +217,22 @@ function SequenceEditorForm({
         </div>
       </div>
 
-      <button type="submit" disabled={pending} className="btn btn-primary w-full">
-        <Save className="size-4" aria-hidden /> {pending ? common.saving : t.save}
-      </button>
+      <div className="flex items-center gap-2 pt-1">
+        {editing ? (
+          <button
+            type="button"
+            onClick={() => onRequestDelete(editing)}
+            aria-label={common.delete}
+            title={common.delete}
+            className="grid size-10 shrink-0 place-items-center rounded-lg text-danger hover:bg-danger-soft"
+          >
+            <Trash2 className="size-4" aria-hidden />
+          </button>
+        ) : null}
+        <button type="submit" disabled={pending} className="btn btn-primary flex-1">
+          <Save className="size-4" aria-hidden /> {pending ? common.saving : t.save}
+        </button>
+      </div>
     </form>
   );
 }
@@ -262,9 +252,11 @@ export function PathsManager({
   const router = useRouter();
   const { notify } = useToast();
   const [deleting, setDeleting] = useState<{
-    kind: 'path' | 'specialization';
+    kind: SequenceKind;
     record: SequenceRecord;
   } | null>(null);
+  // Alta nueva abierta desde el botón de cada panel; la edición la gobierna la URL (?edit=…).
+  const [creating, setCreating] = useState<SequenceKind | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
   const editingPath = editingParam?.startsWith('path:')
@@ -273,6 +265,28 @@ export function PathsManager({
   const editingSpec = editingParam?.startsWith('spec:')
     ? (specializations.find((s) => s.id === editingParam.slice(5)) ?? null)
     : null;
+  const editingRecord = editingPath ?? editingSpec;
+  const editorKind: SequenceKind | null = editingPath
+    ? 'path'
+    : editingSpec
+      ? 'specialization'
+      : creating;
+
+  /** Cierra el diálogo; si se estaba editando, limpia `?edit=` de la URL sin desplazar la página. */
+  const closeEditor = () => {
+    setCreating(null);
+    if (editingRecord) router.replace(baseHref, { scroll: false });
+  };
+
+  const newButton = (kind: SequenceKind) => (
+    <button
+      type="button"
+      onClick={() => setCreating(kind)}
+      className="btn btn-primary !px-3 !py-1.5 text-xs"
+    >
+      <Plus className="size-3.5" aria-hidden /> {kind === 'path' ? t.newPath : t.newSpec}
+    </button>
+  );
 
   const handleDelete = async () => {
     if (!deleting) return;
@@ -297,7 +311,12 @@ export function PathsManager({
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2">
-      <Panel collapsible id="paths-list" title={`${t.paths} (${paths.length})`}>
+      <Panel
+        collapsible
+        id="paths-list"
+        title={`${t.paths} (${paths.length})`}
+        actions={newButton('path')}
+      >
         <SequenceList
           records={paths}
           activeId={editingPath?.id}
@@ -307,21 +326,13 @@ export function PathsManager({
           }
           paginationLabels={paginationLabels}
         />
-        <SequenceEditorForm
-          kind="path"
-          editing={editingPath}
-          baseHref={baseHref}
-          options={courseOptions}
-          labels={t}
-          common={common}
-          onRequestDelete={(record) => setDeleting({ kind: 'path', record })}
-        />
       </Panel>
 
       <Panel
         collapsible
         id="specializations-list"
         title={`${t.specializations} (${specializations.length})`}
+        actions={newButton('specialization')}
       >
         <SequenceList
           records={specializations}
@@ -330,16 +341,33 @@ export function PathsManager({
           describe={(s) => `${s.key}: ${s.items.join(' → ')}`}
           paginationLabels={paginationLabels}
         />
-        <SequenceEditorForm
-          kind="specialization"
-          editing={editingSpec}
-          baseHref={baseHref}
-          options={pathOptions}
-          labels={t}
-          common={common}
-          onRequestDelete={(record) => setDeleting({ kind: 'specialization', record })}
-        />
       </Panel>
+
+      <Dialog
+        open={editorKind !== null}
+        onClose={closeEditor}
+        title={
+          editingRecord
+            ? fmt(t.editing, { key: editingRecord.key })
+            : editorKind === 'specialization'
+              ? t.newSpec
+              : t.newPath
+        }
+        closeLabel={common.close}
+        size="lg"
+      >
+        {editorKind ? (
+          <SequenceEditorForm
+            kind={editorKind}
+            editing={editingRecord}
+            options={editorKind === 'path' ? courseOptions : pathOptions}
+            labels={t}
+            common={common}
+            onRequestDelete={(record) => setDeleting({ kind: editorKind, record })}
+            onSaved={closeEditor}
+          />
+        ) : null}
+      </Dialog>
 
       <ConfirmDialog
         open={Boolean(deleting)}
