@@ -1,0 +1,290 @@
+type: SIMULATION
+content:
+  es:
+    title: El modelo de cancelaciones
+    intro: 'Una empresa de telefonía quiere predecir qué clientes cancelarán el mes siguiente para ofrecerles una promoción. Tienes datos de enero de 2024 a octubre de 2026; cancela el 6 % de los clientes cada mes. Cada decisión cambia lo que pasa después.'
+    competencies:
+      - { id: rigor, label: Rigor metodológico }
+      - { id: negocio, label: Utilidad para el negocio }
+      - { id: stakeholders, label: Comunicación con stakeholders }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'El primer modelo obtiene un AUC de 0,99. La variable más importante es `llamadas_al_departamento_de_bajas`, que se registra cuando el cliente ya pidió la baja. ¿Qué haces?'
+        choices:
+          - text: 'Eliminar esa variable y revisar todas las demás con la pregunta «¿la conoceré en el momento de predecir?».'
+            next: particion
+            effects: { rigor: 2 }
+            feedback: 'Era una fuga del objetivo; el AUC real será más bajo, pero honesto.'
+          - text: 'Celebrarlo y presentar el modelo a dirección.'
+            next: final_fuga
+            effects: { rigor: -2, stakeholders: -1 }
+            feedback: 'Presentas un resultado que no se repetirá en producción.'
+          - text: 'Confirmarlo con validación cruzada de 5 particiones antes de decidir nada.'
+            next: cv_fuga
+            effects: { rigor: -1 }
+            feedback: 'Comprobar está bien, pero la validación cruzada no revela si una variable viene del futuro.'
+      cv_fuga:
+        text: 'La validación cruzada da un AUC de 0,99 ± 0,003 en las cinco particiones. El equipo dice que «el modelo es robusto».'
+        choices:
+          - text: 'Revisar la importancia de las variables, comprobar cuándo se registra cada una y quitar las que no existirán al predecir.'
+            next: particion
+            effects: { rigor: 1 }
+            feedback: 'La fuga está en todas las particiones; solo se ve mirando qué usa el modelo y cuándo existe ese dato.'
+          - text: 'Concluir que es robusto y presentarlo.'
+            next: final_fuga
+            effects: { rigor: -2 }
+            feedback: 'Un resultado estable puede ser estable en su error.'
+          - text: 'Añadir datos de 2023 para confirmar el resultado.'
+            next: final_fuga
+            effects: { rigor: -1 }
+            feedback: 'Más datos con la misma fuga dan el mismo espejismo.'
+      particion:
+        text: 'Sin la fuga, el AUC baja a 0,81. ¿Cómo divides los datos para validar?'
+        choices:
+          - text: 'Entrenar con enero de 2024 a junio de 2026 y validar con julio a octubre de 2026, con validación cruzada temporal de cortes sucesivos.'
+            next: preprocesado
+            effects: { rigor: 2 }
+            feedback: 'La partición temporal reproduce cómo se usará el modelo: entrenar con el pasado y predecir el futuro.'
+          - text: 'Mezclar todos los meses y tomar un 20 % al azar para validar.'
+            next: aleatoria
+            effects: { rigor: -1 }
+            feedback: 'Con datos temporales, una partición aleatoria deja ver el futuro y sobreestima el rendimiento.'
+          - text: 'Validación cruzada aleatoria de 5 particiones sobre todos los meses.'
+            next: aleatoria
+            effects: { rigor: -1 }
+            feedback: 'Más particiones no arreglan el problema: todas mezclan pasado y futuro.'
+      aleatoria:
+        text: 'La validación daba un AUC de 0,83. En el piloto de noviembre, el AUC real es 0,72. Dirección pregunta qué ha pasado.'
+        choices:
+          - text: 'Explicar que la partición aleatoria filtraba el futuro, rehacer la validación de forma temporal y reestimar el rendimiento.'
+            next: preprocesado
+            effects: { rigor: 1, stakeholders: 1 }
+            feedback: 'Reconoces el fallo, lo explicas y corriges el método.'
+          - text: 'Reentrenar con noviembre incluido y mantener la partición aleatoria.'
+            next: final_optimista
+            effects: { rigor: -2 }
+            feedback: 'Repites el mismo error con un mes más de datos.'
+          - text: 'Atribuirlo a la deriva de los datos y dejarlo estar.'
+            next: final_optimista
+            effects: { rigor: -1, stakeholders: -1 }
+            feedback: 'Puede haber algo de deriva, pero el método de validación explica la mayor parte de la diferencia.'
+      preprocesado:
+        text: 'Revisando el código, ves que los nulos se rellenan con la media de todo el conjunto y que la tarifa se codifica con su tasa media de bajas calculada con todos los meses, antes de dividir.'
+        choices:
+          - text: 'Meter todo el preprocesado en un pipeline que se ajuste solo con el periodo de entrenamiento de cada corte.'
+            next: metrica
+            effects: { rigor: 2 }
+            feedback: 'Cada paso aprende solo de lo que estaría disponible en ese momento.'
+          - text: 'Dejarlo así: es un detalle menor.'
+            next: final_optimista
+            effects: { rigor: -2 }
+            feedback: 'La codificación con la tasa de bajas es una fuga del objetivo encubierta, no un detalle.'
+          - text: 'Preprocesar entrenamiento y validación por separado, cada uno con sus propias estadísticas.'
+            next: final_optimista
+            effects: { rigor: -1 }
+            feedback: 'La validación debe usar las estadísticas aprendidas en entrenamiento, igual que hará producción.'
+      metrica:
+        text: 'Marketing puede llamar a 2 000 clientes al mes con una promoción que cuesta 15 USD; perder un cliente cuesta 400 USD. ¿Cómo decides el umbral y la métrica?'
+        choices:
+          - text: 'Ordenar por probabilidad, medir la precisión en los 2 000 primeros y estimar el beneficio con el coste real de cada error.'
+            next: comunicacion
+            effects: { negocio: 2, rigor: 1 }
+            feedback: 'La métrica refleja la decisión real: a quién llamar con un presupuesto limitado.'
+          - text: 'Usar el umbral 0,5 por defecto y reportar la exactitud.'
+            next: final_exactitud
+            effects: { negocio: -2 }
+            feedback: 'Con un 94 % de clientes que no cancelan, la exactitud apenas informa.'
+          - text: 'Optimizar solo el AUC y dejar que marketing decida a quién llama.'
+            next: final_exactitud
+            effects: { negocio: -1, stakeholders: -1 }
+            feedback: 'El AUC compara modelos, pero no dice cuánto vale llamar a los 2 000 primeros.'
+      comunicacion:
+        text: 'Con una precisión del 25 % en los 2 000 primeros, el director comercial pide «un único número de ahorro» para el consejo.'
+        choices:
+          - text: 'Dar un rango según la variación entre periodos, explicar que depende de la eficacia de la promoción y proponer un piloto con grupo de control.'
+            next: final_ideal
+            effects: { stakeholders: 2, negocio: 1 }
+            feedback: 'Comunicas la incertidumbre y propones cómo medirla.'
+          - text: 'Dar la cifra del mejor periodo como compromiso.'
+            next: final_promesa
+            effects: { stakeholders: -2 }
+            feedback: 'Prometes el mejor caso; cualquier mes normal parecerá un fracaso.'
+          - text: 'Negarte a dar ninguna estimación hasta tener datos de producción.'
+            next: final_promesa
+            effects: { stakeholders: -1 }
+            feedback: 'Sin una estimación razonada, la decisión se tomará con intuiciones.'
+      final_ideal:
+        text: Fin del proyecto.
+        ending:
+          title: Un modelo que se puede usar
+          text: 'Sin fugas, validado como se usará, con un umbral decidido por el coste real y una estimación honesta del impacto. El piloto con grupo de control medirá el ahorro de verdad.'
+          score: 1
+      final_promesa:
+        text: Fin del proyecto.
+        ending:
+          title: Buen modelo, expectativas mal gestionadas
+          text: 'El modelo es sólido, pero la comunicación no: el consejo esperará un ahorro que no llegará o decidirá sin datos. La confianza en el equipo se resiente.'
+          score: 0.7
+      final_exactitud:
+        text: Fin del proyecto.
+        ending:
+          title: Métricas que no responden a la pregunta
+          text: 'La validación es correcta, pero la métrica no refleja que solo se puede llamar a 2 000 clientes. La campaña se dimensiona a ciegas y su rentabilidad es una incógnita.'
+          score: 0.4
+      final_optimista:
+        text: Fin del proyecto.
+        ending:
+          title: Estimaciones infladas
+          text: 'Sin la fuga más evidente, el modelo funciona algo, pero la validación sigue dejando pasar información del futuro. El rendimiento en producción será peor del prometido.'
+          score: 0.3
+      final_fuga:
+        text: Fin del proyecto.
+        ending:
+          title: Fuga del objetivo en producción
+          text: 'En producción esa variable no existe hasta que el cliente ya se fue: el modelo no avisa a tiempo de nada. Un AUC de 0,99 en el primer intento casi siempre es una fuga.'
+          score: 0.1
+  en:
+    title: The cancellation model
+    intro: 'A telecom company wants to predict which customers will cancel next month so it can offer them a promotion. You have data from January 2024 to October 2026; 6% of customers cancel each month. Every decision changes what happens next.'
+    competencies:
+      - { id: rigor, label: Methodological rigor }
+      - { id: negocio, label: Business usefulness }
+      - { id: stakeholders, label: Stakeholder communication }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'The first model reaches an AUC of 0.99. The most important feature is `calls_to_cancellations_department`, which is recorded when the customer has already asked to cancel. What do you do?'
+        choices:
+          - text: 'Remove that feature and review all the others with the question "will I know it at prediction time?".'
+            next: particion
+            effects: { rigor: 2 }
+            feedback: 'It was target leakage; the real AUC will be lower, but honest.'
+          - text: 'Celebrate and present the model to leadership.'
+            next: final_fuga
+            effects: { rigor: -2, stakeholders: -1 }
+            feedback: 'You present a result that will not repeat in production.'
+          - text: 'Confirm it with 5-fold cross-validation before deciding anything.'
+            next: cv_fuga
+            effects: { rigor: -1 }
+            feedback: 'Checking is good, but cross-validation does not reveal whether a feature comes from the future.'
+      cv_fuga:
+        text: 'Cross-validation gives an AUC of 0.99 ± 0.003 across the five folds. The team says "the model is robust".'
+        choices:
+          - text: 'Review feature importance, check when each feature is recorded, and remove those that will not exist at prediction time.'
+            next: particion
+            effects: { rigor: 1 }
+            feedback: 'The leakage is in every fold; you only see it by looking at what the model uses and when that data exists.'
+          - text: 'Conclude it is robust and present it.'
+            next: final_fuga
+            effects: { rigor: -2 }
+            feedback: 'A stable result can be stable in its error.'
+          - text: 'Add data from 2023 to confirm the result.'
+            next: final_fuga
+            effects: { rigor: -1 }
+            feedback: 'More data with the same leakage gives the same mirage.'
+      particion:
+        text: 'Without the leakage, AUC drops to 0.81. How do you split the data for validation?'
+        choices:
+          - text: 'Train on January 2024 to June 2026 and validate on July to October 2026, with temporal cross-validation over successive cutoffs.'
+            next: preprocesado
+            effects: { rigor: 2 }
+            feedback: 'A temporal split reproduces how the model will be used: train on the past and predict the future.'
+          - text: 'Shuffle all months and take a random 20% for validation.'
+            next: aleatoria
+            effects: { rigor: -1 }
+            feedback: 'With temporal data, a random split lets the future leak in and overestimates performance.'
+          - text: 'Random 5-fold cross-validation over all months.'
+            next: aleatoria
+            effects: { rigor: -1 }
+            feedback: 'More folds do not fix the problem: every one of them mixes past and future.'
+      aleatoria:
+        text: 'Validation gave an AUC of 0.83. In the November pilot, the real AUC is 0.72. Leadership asks what happened.'
+        choices:
+          - text: 'Explain that the random split leaked the future, redo the validation temporally, and re-estimate performance.'
+            next: preprocesado
+            effects: { rigor: 1, stakeholders: 1 }
+            feedback: 'You acknowledge the mistake, explain it, and fix the method.'
+          - text: 'Retrain with November included and keep the random split.'
+            next: final_optimista
+            effects: { rigor: -2 }
+            feedback: 'You repeat the same mistake with one more month of data.'
+          - text: 'Blame data drift and leave it there.'
+            next: final_optimista
+            effects: { rigor: -1, stakeholders: -1 }
+            feedback: 'There may be some drift, but the validation method explains most of the gap.'
+      preprocesado:
+        text: 'Reviewing the code, you see that nulls are filled with the mean of the whole dataset and that the plan is encoded with its average cancellation rate computed over all months, before splitting.'
+        choices:
+          - text: 'Move all preprocessing into a pipeline fitted only on the training period of each cutoff.'
+            next: metrica
+            effects: { rigor: 2 }
+            feedback: 'Each step learns only from what would be available at that moment.'
+          - text: 'Leave it: it is a minor detail.'
+            next: final_optimista
+            effects: { rigor: -2 }
+            feedback: 'Encoding with the cancellation rate is hidden target leakage, not a detail.'
+          - text: 'Preprocess training and validation separately, each with its own statistics.'
+            next: final_optimista
+            effects: { rigor: -1 }
+            feedback: 'Validation must use the statistics learned on training, just as production will.'
+      metrica:
+        text: 'Marketing can call 2,000 customers a month with a promotion that costs $15; losing a customer costs $400. How do you decide the threshold and the metric?'
+        choices:
+          - text: 'Rank by probability, measure precision on the top 2,000, and estimate the benefit with the real cost of each error.'
+            next: comunicacion
+            effects: { negocio: 2, rigor: 1 }
+            feedback: 'The metric reflects the real decision: whom to call on a limited budget.'
+          - text: 'Use the default 0.5 threshold and report accuracy.'
+            next: final_exactitud
+            effects: { negocio: -2 }
+            feedback: 'With 94% of customers not canceling, accuracy says almost nothing.'
+          - text: 'Optimize only AUC and let marketing decide whom to call.'
+            next: final_exactitud
+            effects: { negocio: -1, stakeholders: -1 }
+            feedback: 'AUC compares models, but it does not say what calling the top 2,000 is worth.'
+      comunicacion:
+        text: 'With 25% precision on the top 2,000, the sales director asks for "a single savings number" for the board.'
+        choices:
+          - text: 'Give a range based on the variation between periods, explain that it depends on the promotion''s effectiveness, and propose a pilot with a control group.'
+            next: final_ideal
+            effects: { stakeholders: 2, negocio: 1 }
+            feedback: 'You communicate the uncertainty and propose how to measure it.'
+          - text: 'Give the best period''s figure as a commitment.'
+            next: final_promesa
+            effects: { stakeholders: -2 }
+            feedback: 'You promise the best case; any normal month will look like a failure.'
+          - text: 'Refuse to give any estimate until there is production data.'
+            next: final_promesa
+            effects: { stakeholders: -1 }
+            feedback: 'Without a reasoned estimate, the decision will be made on gut feeling.'
+      final_ideal:
+        text: End of the project.
+        ending:
+          title: A model you can use
+          text: 'No leakage, validated the way it will be used, with a threshold set by real cost and an honest estimate of impact. The pilot with a control group will measure the real savings.'
+          score: 1
+      final_promesa:
+        text: End of the project.
+        ending:
+          title: A good model, badly managed expectations
+          text: 'The model is solid, but the communication is not: the board will expect savings that will not come, or will decide without data. Trust in the team suffers.'
+          score: 0.7
+      final_exactitud:
+        text: End of the project.
+        ending:
+          title: Metrics that do not answer the question
+          text: 'The validation is correct, but the metric does not reflect that only 2,000 customers can be called. The campaign is sized blindly and its profitability is unknown.'
+          score: 0.4
+      final_optimista:
+        text: End of the project.
+        ending:
+          title: Inflated estimates
+          text: 'Without the most obvious leakage, the model works somewhat, but validation still lets future information through. Production performance will be worse than promised.'
+          score: 0.3
+      final_fuga:
+        text: End of the project.
+        ending:
+          title: Target leakage in production
+          text: 'In production that feature does not exist until the customer has already left: the model warns about nothing in time. An AUC of 0.99 on the first attempt is almost always leakage.'
+          score: 0.1

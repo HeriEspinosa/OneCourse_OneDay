@@ -1,114 +1,321 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
-    title: El modelo de fraude seis meses después
-    intro: Un banco usa un modelo de detección de fraude y un asistente con LLM para sus clientes. Te piden revisar cómo se vigilan.
-    itemsPerAttempt: 5
+    title: El modelo de fraude ya no es el que era
+    intro: Responde 10 preguntas al azar sobre conjuntos de evaluación, LLM como juez, puertas de calidad y deriva de datos y de concepto.
+    itemsPerAttempt: 10
     items:
-      - id: data-drift
+      - id: late-labels
         kind: single
-        prompt: 'Tras lanzarse en un país nuevo, la distribución de importes y horarios de las operaciones cambia mucho, aunque la tasa de fraude real aún no se conoce. ¿Qué es?'
+        prompt: 'Las etiquetas de fraude (contracargos) llegan entre 30 y 60 días tarde. ¿Cómo detectas un problema del modelo antes de que llegue a los resultados financieros?'
         options:
-          - { text: 'Deriva de datos', correct: true }
-          - { text: 'Deriva de concepto' }
-          - { text: 'Sobreajuste' }
-          - { text: 'Fuga de datos' }
-        explanation: Cambian las entradas; se detecta comparando distribuciones sin esperar a las etiquetas.
-      - id: concept-drift
+          - { text: 'Monitorizando la deriva de datos y la distribución de puntuaciones, que no necesitan etiquetas, con umbrales y responsables.', correct: true }
+          - { text: 'Esperando a las etiquetas y revisando el recall cada trimestre.' }
+          - { text: 'Reentrenando el modelo cada noche por si acaso.' }
+          - { text: 'Pidiendo a finanzas que avise si suben los contracargos.' }
+        explanation: 'La deriva de datos se detecta con las entradas, sin esperar etiquetas. Reentrenar a ciegas o depender de finanzas llega tarde o introduce riesgo.'
+      - id: psi-interpret
         kind: single
-        prompt: 'Los estafadores adoptan una técnica nueva y el recall del modelo cae del 80 % al 55 % con entradas de aspecto similar. ¿Qué es?'
+        prompt: 'El PSI semanal del importe de las operaciones marca 0,31. ¿Qué haces?'
         options:
-          - { text: 'Deriva de concepto', correct: true }
-          - { text: 'Deriva de datos' }
-          - { text: 'Un error de latencia' }
-          - { text: 'Una inyección de prompts' }
-        explanation: Cambió la relación entre variables y resultado; se detecta midiendo el rendimiento con etiquetas reales.
-      - id: gate
-        kind: truefalse
-        prompt: 'Un cambio de prompt del asistente puede publicarse sin pasar el conjunto de evaluación porque «no es código».'
-        answer: false
-        explanation: Prompts, modelos y datos cambian el comportamiento tanto como el código; todos pasan la puerta de calidad.
-      - id: judge
+          - { text: 'Tratarlo como un cambio importante: comprobar si es un fallo en los datos y evaluar el modelo con las etiquetas más recientes.', correct: true }
+          - { text: 'Ignorarlo: el PSI solo es relevante por encima de 1.' }
+          - { text: 'Reentrenar de inmediato y desplegar sin evaluar.' }
+          - { text: 'Eliminar la variable del modelo para que deje de generar alertas.' }
+        explanation: 'Por encima de 0,25 el cambio es importante. Primero se descarta un error de datos y se mide el impacto; reentrenar sin evaluar o borrar la variable son reacciones a ciegas.'
+      - id: drift-type
         kind: single
-        prompt: 'Usas un LLM como juez para puntuar 10 000 respuestas al día. ¿Qué debes hacer?'
+        prompt: 'La distribución de importes, países y horas no ha cambiado, pero los defraudadores usan una técnica nueva y el modelo deja pasar más fraude. ¿Qué tipo de deriva es?'
         options:
-          - { text: 'Calibrarlo contra una muestra revisada por personas y vigilar sus sesgos', correct: true }
-          - { text: 'Confiar en él porque es un modelo más grande' }
-          - { text: 'Usar el mismo modelo y prompt que genera las respuestas, sin más' }
-          - { text: 'Revisar solo las respuestas con nota máxima' }
-        explanation: Los jueces automáticos tienen sesgos (longitud, posición, estilo propio); la calibración humana los hace fiables.
-      - id: monitor
+          - { text: 'Deriva de concepto: cambió la relación entre las entradas y el resultado.', correct: true }
+          - { text: 'Deriva de datos: cambió la distribución de las entradas.' }
+          - { text: 'Sobreajuste: el modelo memorizó los datos de entrenamiento.' }
+          - { text: 'Fuga de datos: el modelo ve información del futuro.' }
+        explanation: 'Si las entradas son iguales pero su significado cambió, es deriva de concepto. Solo se detecta midiendo el rendimiento con etiquetas.'
+      - id: pipeline-bug
+        kind: single
+        prompt: 'De un día para otro, el PSI de la variable «país» salta a 0,9: todas las operaciones llegan con «ES». ¿Qué es lo primero?'
+        options:
+          - { text: 'Revisar el pipeline de datos: un cambio de formato o un valor por defecto es más probable que un cambio real del negocio.', correct: true }
+          - { text: 'Reentrenar el modelo con los datos de hoy.' }
+          - { text: 'Subir el umbral de alerta del PSI a 1.' }
+          - { text: 'Avisar a dirección de que el negocio se ha concentrado en España.' }
+        explanation: 'Un salto brusco y uniforme suele ser un error de datos. Reentrenar con datos rotos estropearía el modelo.'
+      - id: judge-bias
+        kind: single
+        prompt: 'Tu LLM juez puntúa más alto los resúmenes largos, aunque los analistas prefieren los breves. ¿Qué haces?'
+        options:
+          - { text: 'Calibrar el juez con una muestra revisada por analistas, ajustar la rúbrica y medir su acuerdo antes de usarlo.', correct: true }
+          - { text: 'Aceptarlo: un resumen largo suele contener más información.' }
+          - { text: 'Sustituir el juez por un modelo más grande sin más cambios.' }
+          - { text: 'Pedir al asistente que escriba resúmenes más largos para mejorar la nota.' }
+        explanation: 'Los jueces LLM tienen sesgos conocidos, como preferir la longitud. Se calibran contra personas; optimizar para el juez sesgado empeora el producto.'
+      - id: golden-set
+        kind: single
+        prompt: 'El conjunto de evaluación del asistente tiene 150 casos, todos alertas sencillas, y el modelo acierta el 98 %. En producción falla con frecuencia. ¿Qué cambias?'
+        options:
+          - { text: 'Añadir casos difíciles, raros, límite y ataques conocidos que representen la realidad.', correct: true }
+          - { text: 'Duplicar los 150 casos para que la métrica sea más estable.' }
+          - { text: 'Eliminar los casos en los que falla para no sesgar la métrica.' }
+          - { text: 'Cambiar la métrica de exactitud por otra que dé mejor resultado.' }
+        explanation: 'Un conjunto de evaluación fácil da métricas brillantes y falsa confianza. Debe incluir los casos que realmente cuestan.'
+      - id: quality-gate
+        kind: single
+        prompt: 'Un nuevo prompt mejora espectacularmente los tres casos de la demo, pero baja 4 puntos en el conjunto de evaluación. Producto quiere publicarlo hoy. ¿Qué decides?'
+        options:
+          - { text: 'No publicarlo: la puerta de calidad exige no empeorar el conjunto de evaluación; se analizan los casos que empeoraron.', correct: true }
+          - { text: 'Publicarlo: la demo representa lo que verá el cliente.' }
+          - { text: 'Publicarlo y revisar la evaluación la semana que viene.' }
+          - { text: 'Eliminar del conjunto los casos que empeoraron.' }
+        explanation: 'Tres casos no son una muestra. La puerta de calidad existe precisamente para frenar estas decisiones.'
+      - id: segment-metric
+        kind: single
+        prompt: 'El recall global del modelo se mantiene en 0,84, pero el canal de comercio electrónico de México ha bajado a 0,52. ¿Qué lo habría detectado antes?'
+        options:
+          - { text: 'Métricas y alertas por segmento (país, canal, rango de importe).', correct: true }
+          - { text: 'Una métrica global con más decimales.' }
+          - { text: 'Reentrenar más a menudo con todos los datos juntos.' }
+          - { text: 'Un panel con el recall global en tiempo real.' }
+        explanation: 'El promedio esconde los segmentos pequeños. Las métricas por segmento revelan dónde se degrada el modelo.'
+      - id: ab-test
+        kind: single
+        prompt: 'Un modelo nuevo mejora 2 puntos el AUC en el conjunto de evaluación. ¿Cómo confirmas que mejora el negocio?'
+        options:
+          - { text: 'Con una prueba A/B sobre una parte del tráfico, midiendo fraude detectado y falsos positivos.', correct: true }
+          - { text: 'Dando por confirmada la mejora: 2 puntos de AUC es mucho.' }
+          - { text: 'Repitiendo la evaluación offline con otra semilla aleatoria.' }
+          - { text: 'Preguntando a los analistas si notan la diferencia.' }
+        explanation: 'La mejora offline es una hipótesis; la métrica de negocio en tráfico real la confirma o la desmiente.'
+      - id: auto-retrain
+        kind: single
+        prompt: 'El equipo reentrena y despliega el modelo automáticamente cada noche. Un día, un lote de datos corrupto produce un modelo que bloquea el 20 % de las operaciones legítimas. ¿Qué faltaba?'
+        options:
+          - { text: 'Una puerta de calidad automática que compare el candidato con el modelo actual antes de desplegarlo.', correct: true }
+          - { text: 'Reentrenar cada hora en lugar de cada noche.' }
+          - { text: 'Usar más datos en cada reentrenamiento.' }
+          - { text: 'Revisar los registros del modelo una vez al mes.' }
+        explanation: 'Automatizar el reentrenamiento sin evaluar automatiza también los errores. La puerta de calidad lo frena.'
+      - id: golden-contents
         kind: multiple
-        prompt: '¿Qué conviene monitorizar en producción para el asistente con LLM?'
+        prompt: '¿Qué debe incluir el conjunto de evaluación de un modelo en producción?'
         options:
-          - { text: 'Coste y tokens por conversación', correct: true }
-          - { text: 'Tasa de escalado a una persona', correct: true }
-          - { text: 'Intentos de inyección de prompts', correct: true }
-          - { text: 'Solo si el servidor está encendido' }
-        explanation: Operación, calidad, entradas y seguridad; la disponibilidad sola no dice si responde bien.
-      - id: golden
-        kind: single
-        prompt: '¿Qué debe incluir un buen conjunto de evaluación?'
-        options:
-          - { text: 'Casos reales representativos, casos difíciles y raros, y ataques conocidos, versionado como el código', correct: true }
-          - { text: 'Los mismos ejemplos que se usaron para entrenar' }
-          - { text: 'Solo preguntas fáciles para que la nota sea alta' }
-          - { text: 'Casos nuevos aleatorios cada vez, sin guardar' }
-        explanation: Un conjunto fijo y representativo permite comparar versiones y detectar regresiones.
+          - { text: 'Casos difíciles y límite', correct: true }
+          - { text: 'Casos raros pero importantes para el negocio', correct: true }
+          - { text: 'Ataques y errores conocidos de versiones anteriores', correct: true }
+          - { text: 'Solo los casos que el modelo actual ya acierta' }
+        explanation: 'El conjunto debe poner a prueba el modelo. Incluir solo aciertos garantiza métricas altas y no detecta nada.'
+      - id: drift-response
+        kind: order
+        prompt: 'Ordena la respuesta a una alerta de deriva de datos.'
+        steps:
+          - 'Confirmar la alerta y descartar un error en el pipeline de datos'
+          - 'Cuantificar el impacto en el rendimiento con las etiquetas disponibles y por segmento'
+          - 'Preparar un modelo candidato o un ajuste'
+          - 'Evaluarlo con la puerta de calidad'
+          - 'Desplegarlo de forma gradual y seguir monitorizando'
+        explanation: 'Primero se confirma que el problema es real, después se mide y se corrige, y nada llega a producción sin pasar la puerta de calidad.'
+      - id: judge-setup
+        kind: order
+        prompt: 'Ordena los pasos para usar un LLM como juez con garantías.'
+        steps:
+          - 'Escribir una rúbrica con criterios claros'
+          - 'Pedir a personas expertas que valoren una muestra'
+          - 'Medir el acuerdo entre el juez y las personas'
+          - 'Ajustar la rúbrica o el juez hasta un acuerdo aceptable'
+          - 'Usarlo a escala y recalibrarlo periódicamente'
+        explanation: 'Sin comparación con personas no sabes si el juez mide lo que importa. La recalibración periódica detecta cambios del propio juez.'
+      - id: golden-name
+        kind: fill
+        prompt: 'El conjunto fijo de casos con respuesta esperada que se usa antes de cada cambio se llama conjunto de ____ (en inglés, *golden set*).'
+        accept: [evaluación, evaluacion, referencia, golden set]
+        explanation: 'El conjunto de evaluación se versiona como el código y es la base de la puerta de calidad.'
+      - id: concept-drift-name
+        kind: fill
+        prompt: 'Cuando cambia la relación entre las entradas y el resultado, hablamos de deriva de ____.'
+        accept: [concepto, concept]
+        explanation: 'La deriva de concepto solo se detecta midiendo el rendimiento real con etiquetas.'
+      - id: psi-calc
+        kind: numeric
+        prompt: 'Una variable tiene dos tramos. Referencia: **{e} %** en el primero y el resto en el segundo. Semana actual: **{a} %** en el primero y el resto en el segundo. ¿Cuál es el PSI? (3 decimales; usa logaritmo natural)'
+        vars:
+          e: { min: 20, max: 80, step: 5 }
+          a: { min: 20, max: 80, step: 5 }
+        answer: round((a / 100 - e / 100) * log(a / e) + ((100 - a) / 100 - (100 - e) / 100) * log((100 - a) / (100 - e)), 3)
+        tolerance: 0.002
+        explanation: 'PSI = Σ (a − e) × ln(a ÷ e) sumado en los dos tramos, con proporciones entre 0 y 1. Si a = e, el PSI es 0.'
+      - id: recall-calc
+        kind: numeric
+        prompt: 'En el último mes se confirmaron **{total}** fraudes y el modelo había marcado **{vp}** de ellos. ¿Cuál es el recall? (%, 1 decimal)'
+        vars:
+          vp: { min: 50, max: 300, step: 5 }
+          total: { min: 300, max: 500, step: 10 }
+        answer: round(vp / max(total, 1) * 100, 1)
+        tolerance: 0.1
+        unit: '%'
+        explanation: 'Recall = fraudes detectados ÷ fraudes reales. Compararlo con el de la validación inicial revela la deriva de concepto.'
+      - id: static-code-myth
+        kind: truefalse
+        prompt: 'Si el código y los pesos del modelo no cambian, su rendimiento en producción tampoco cambia.'
+        answer: false
+        explanation: 'El mundo cambia por debajo del modelo: entradas y patrones evolucionan aunque el modelo sea el mismo.'
   en:
-    title: The fraud model six months later
-    intro: A bank uses a fraud detection model and an LLM assistant for its customers. You are asked to review how they are monitored.
-    itemsPerAttempt: 5
+    title: The fraud model is not what it used to be
+    intro: Answer 10 random questions about evaluation sets, LLM judges, quality gates, and data and concept drift.
+    itemsPerAttempt: 10
     items:
-      - id: data-drift
+      - id: late-labels
         kind: single
-        prompt: 'After launching in a new country, the distribution of transaction amounts and times changes a lot, though the real fraud rate is not yet known. What is it?'
+        prompt: 'Fraud labels (chargebacks) arrive 30 to 60 days late. How do you detect a model problem before it reaches the financial results?'
         options:
-          - { text: 'Data drift', correct: true }
-          - { text: 'Concept drift' }
-          - { text: 'Overfitting' }
-          - { text: 'Data leakage' }
-        explanation: The inputs change; it is detected by comparing distributions without waiting for labels.
-      - id: concept-drift
+          - { text: 'By monitoring data drift and the score distribution, which need no labels, with thresholds and owners.', correct: true }
+          - { text: 'By waiting for labels and reviewing recall every quarter.' }
+          - { text: 'By retraining the model every night just in case.' }
+          - { text: 'By asking finance to warn you if chargebacks go up.' }
+        explanation: 'Data drift is detected from inputs, without waiting for labels. Blind retraining or relying on finance comes too late or adds risk.'
+      - id: psi-interpret
         kind: single
-        prompt: 'Fraudsters adopt a new technique and the model''s recall drops from 80% to 55% with similar-looking inputs. What is it?'
+        prompt: 'The weekly PSI of transaction amounts reads 0.31. What do you do?'
         options:
-          - { text: 'Concept drift', correct: true }
-          - { text: 'Data drift' }
-          - { text: 'A latency issue' }
-          - { text: 'A prompt injection' }
-        explanation: The relationship between features and outcome changed; it is detected by measuring performance with real labels.
-      - id: gate
-        kind: truefalse
-        prompt: 'A change to the assistant''s prompt can ship without passing the evaluation set because "it is not code".'
-        answer: false
-        explanation: Prompts, models and data change behavior as much as code; all of them go through the quality gate.
-      - id: judge
+          - { text: 'Treat it as a major shift: check whether it is a data bug and evaluate the model with the most recent labels.', correct: true }
+          - { text: 'Ignore it: PSI only matters above 1.' }
+          - { text: 'Retrain immediately and deploy without evaluating.' }
+          - { text: 'Remove the feature from the model so it stops triggering alerts.' }
+        explanation: 'Above 0.25 the shift is major. First rule out a data bug and measure the impact; retraining without evaluation or deleting the feature are blind reactions.'
+      - id: drift-type
         kind: single
-        prompt: 'You use an LLM as a judge to score 10,000 answers a day. What should you do?'
+        prompt: 'The distribution of amounts, countries, and hours has not changed, but fraudsters use a new technique and the model lets more fraud through. What type of drift is this?'
         options:
-          - { text: 'Calibrate it against a human-reviewed sample and watch its biases', correct: true }
-          - { text: 'Trust it because it is a bigger model' }
-          - { text: 'Use the same model and prompt that generate the answers, nothing else' }
-          - { text: 'Only review answers with the top score' }
-        explanation: Automatic judges have biases (length, position, own style); human calibration makes them reliable.
-      - id: monitor
+          - { text: 'Concept drift: the relationship between inputs and outcome changed.', correct: true }
+          - { text: 'Data drift: the input distribution changed.' }
+          - { text: 'Overfitting: the model memorized the training data.' }
+          - { text: 'Data leakage: the model sees information from the future.' }
+        explanation: 'If inputs look the same but their meaning changed, it is concept drift. It can only be detected by measuring performance with labels.'
+      - id: pipeline-bug
+        kind: single
+        prompt: 'Overnight, the PSI of the "country" feature jumps to 0.9: every transaction arrives with "ES". What comes first?'
+        options:
+          - { text: 'Check the data pipeline: a format change or a default value is more likely than a real business change.', correct: true }
+          - { text: 'Retrain the model with today''s data.' }
+          - { text: 'Raise the PSI alert threshold to 1.' }
+          - { text: 'Tell leadership the business has concentrated in Spain.' }
+        explanation: 'A sudden, uniform jump is usually a data bug. Retraining on broken data would ruin the model.'
+      - id: judge-bias
+        kind: single
+        prompt: 'Your LLM judge scores long summaries higher, even though analysts prefer short ones. What do you do?'
+        options:
+          - { text: 'Calibrate the judge against an analyst-reviewed sample, adjust the rubric, and measure its agreement before using it.', correct: true }
+          - { text: 'Accept it: a long summary usually contains more information.' }
+          - { text: 'Replace the judge with a larger model with no other changes.' }
+          - { text: 'Ask the assistant to write longer summaries to improve the score.' }
+        explanation: 'LLM judges have known biases, such as favoring length. They are calibrated against people; optimizing for a biased judge makes the product worse.'
+      - id: golden-set
+        kind: single
+        prompt: 'The assistant''s evaluation set has 150 cases, all simple alerts, and the model gets 98% right. In production it fails often. What do you change?'
+        options:
+          - { text: 'Add hard, rare, edge, and known-attack cases that represent reality.', correct: true }
+          - { text: 'Duplicate the 150 cases so the metric is more stable.' }
+          - { text: 'Remove the cases it fails so the metric is not biased.' }
+          - { text: 'Swap accuracy for another metric that looks better.' }
+        explanation: 'An easy evaluation set gives brilliant metrics and false confidence. It must include the cases that are actually hard.'
+      - id: quality-gate
+        kind: single
+        prompt: 'A new prompt dramatically improves the three demo cases but drops 4 points on the evaluation set. Product wants to ship it today. What do you decide?'
+        options:
+          - { text: 'Do not ship it: the quality gate requires not degrading the evaluation set; analyze the cases that got worse.', correct: true }
+          - { text: 'Ship it: the demo represents what the customer will see.' }
+          - { text: 'Ship it and review the evaluation next week.' }
+          - { text: 'Remove the cases that got worse from the set.' }
+        explanation: 'Three cases are not a sample. The quality gate exists precisely to stop decisions like this.'
+      - id: segment-metric
+        kind: single
+        prompt: 'The model''s global recall holds at 0.84, but the e-commerce channel in Mexico has dropped to 0.52. What would have caught this earlier?'
+        options:
+          - { text: 'Metrics and alerts per segment (country, channel, amount range).', correct: true }
+          - { text: 'A global metric with more decimals.' }
+          - { text: 'Retraining more often with all the data together.' }
+          - { text: 'A real-time dashboard of global recall.' }
+        explanation: 'The average hides small segments. Per-segment metrics reveal where the model is degrading.'
+      - id: ab-test
+        kind: single
+        prompt: 'A new model improves AUC by 2 points on the evaluation set. How do you confirm it improves the business?'
+        options:
+          - { text: 'With an A/B test on part of the traffic, measuring detected fraud and false positives.', correct: true }
+          - { text: 'By treating the improvement as confirmed: 2 AUC points is a lot.' }
+          - { text: 'By repeating the offline evaluation with another random seed.' }
+          - { text: 'By asking analysts whether they notice a difference.' }
+        explanation: 'An offline improvement is a hypothesis; the business metric on real traffic confirms or refutes it.'
+      - id: auto-retrain
+        kind: single
+        prompt: 'The team automatically retrains and deploys the model every night. One day a corrupted data batch produces a model that blocks 20% of legitimate transactions. What was missing?'
+        options:
+          - { text: 'An automated quality gate comparing the candidate with the current model before deploying it.', correct: true }
+          - { text: 'Retraining every hour instead of every night.' }
+          - { text: 'Using more data in each retraining.' }
+          - { text: 'Reviewing the model logs once a month.' }
+        explanation: 'Automating retraining without evaluation also automates mistakes. The quality gate stops them.'
+      - id: golden-contents
         kind: multiple
-        prompt: 'What should you monitor in production for the LLM assistant?'
+        prompt: 'What should a production model''s evaluation set include?'
         options:
-          - { text: 'Cost and tokens per conversation', correct: true }
-          - { text: 'Escalation rate to a person', correct: true }
-          - { text: 'Prompt injection attempts', correct: true }
-          - { text: 'Only whether the server is up' }
-        explanation: Operations, quality, inputs and security; availability alone says nothing about answer quality.
-      - id: golden
-        kind: single
-        prompt: 'What should a good evaluation set include?'
-        options:
-          - { text: 'Representative real cases, hard and rare cases, and known attacks, versioned like code', correct: true }
-          - { text: 'The same examples used for training' }
-          - { text: 'Only easy questions so the score is high' }
-          - { text: 'New random cases each time, never stored' }
-        explanation: A fixed, representative set lets you compare versions and catch regressions.
+          - { text: 'Hard and edge cases', correct: true }
+          - { text: 'Rare cases that matter to the business', correct: true }
+          - { text: 'Known attacks and errors from previous versions', correct: true }
+          - { text: 'Only cases the current model already gets right' }
+        explanation: 'The set must challenge the model. Including only successes guarantees high metrics and detects nothing.'
+      - id: drift-response
+        kind: order
+        prompt: 'Put the response to a data drift alert in order.'
+        steps:
+          - 'Confirm the alert and rule out a data pipeline bug'
+          - 'Quantify the performance impact with available labels and by segment'
+          - 'Prepare a candidate model or an adjustment'
+          - 'Evaluate it with the quality gate'
+          - 'Deploy it gradually and keep monitoring'
+        explanation: 'First confirm the problem is real, then measure and fix it, and nothing reaches production without passing the quality gate.'
+      - id: judge-setup
+        kind: order
+        prompt: 'Put the steps for using an LLM as a judge with guarantees in order.'
+        steps:
+          - 'Write a rubric with clear criteria'
+          - 'Have experts rate a sample'
+          - 'Measure agreement between the judge and the experts'
+          - 'Adjust the rubric or the judge until agreement is acceptable'
+          - 'Use it at scale and recalibrate periodically'
+        explanation: 'Without comparing against people you do not know whether the judge measures what matters. Periodic recalibration catches changes in the judge itself.'
+      - id: golden-name
+        kind: fill
+        prompt: 'The fixed set of cases with expected answers used before every change is called the ____ set (also known as the golden set).'
+        accept: [evaluation, golden, reference]
+        explanation: 'The evaluation set is versioned like code and is the basis of the quality gate.'
+      - id: concept-drift-name
+        kind: fill
+        prompt: 'When the relationship between inputs and outcome changes, we call it ____ drift.'
+        accept: [concept]
+        explanation: 'Concept drift can only be detected by measuring real performance with labels.'
+      - id: psi-calc
+        kind: numeric
+        prompt: 'A feature has two bins. Reference: **{e}%** in the first and the rest in the second. Current week: **{a}%** in the first and the rest in the second. What is the PSI? (3 decimals; use the natural log)'
+        vars:
+          e: { min: 20, max: 80, step: 5 }
+          a: { min: 20, max: 80, step: 5 }
+        answer: round((a / 100 - e / 100) * log(a / e) + ((100 - a) / 100 - (100 - e) / 100) * log((100 - a) / (100 - e)), 3)
+        tolerance: 0.002
+        explanation: 'PSI = Σ (a − e) × ln(a ÷ e) summed over both bins, with shares between 0 and 1. If a = e, the PSI is 0.'
+      - id: recall-calc
+        kind: numeric
+        prompt: 'Last month **{total}** frauds were confirmed, and the model had flagged **{vp}** of them. What is the recall? (%, 1 decimal)'
+        vars:
+          vp: { min: 50, max: 300, step: 5 }
+          total: { min: 300, max: 500, step: 10 }
+        answer: round(vp / max(total, 1) * 100, 1)
+        tolerance: 0.1
+        unit: '%'
+        explanation: 'Recall = detected frauds ÷ real frauds. Comparing it with the initial validation reveals concept drift.'
+      - id: static-code-myth
+        kind: truefalse
+        prompt: 'If the model''s code and weights do not change, its production performance does not change either.'
+        answer: false
+        explanation: 'The world changes underneath the model: inputs and patterns evolve even if the model stays the same.'

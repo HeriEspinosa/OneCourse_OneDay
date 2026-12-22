@@ -1,0 +1,110 @@
+type: CODE
+shared:
+  language: python
+  entry: forecast_metrics
+  visibleTests:
+    - name: Cuatro días sin ceros
+      args: [[10, 20, 30, 40], [12, 18, 33, 40]]
+      expected: { mae: 1.75, rmse: 2.0616, bias: 0.75, mape: 10.0, wape: 7.0, zero_actuals: 0 }
+    - name: Un día sin ventas queda fuera del MAPE
+      args: [[0, 5, 10], [2, 5, 8]]
+      expected: { mae: 1.3333, rmse: 1.633, bias: 0.0, mape: 10.0, wape: 26.67, zero_actuals: 1 }
+    - name: Un error grande dispara el RMSE
+      args: [[100, 100, 100, 100], [101, 99, 100, 120]]
+      expected: { mae: 5.5, rmse: 10.025, bias: 5.0, mape: 5.5, wape: 5.5, zero_actuals: 0 }
+    - name: Sin datos devuelve un error
+      args: [[], []]
+      expected: { error: invalid_input }
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 6
+        maxLength: 6
+        of: { type: pick, values: [0, 5, 10, 20, 35, 50, 80] }
+      - type: array
+        minLength: 6
+        maxLength: 6
+        of: { type: pick, values: [0, 4, 8, 12, 25, 40, 60, 90] }
+    edgeCases:
+      - args: [[0, 0], [1, 0]]
+      - args: [[10, 20], [10]]
+      - args: [[50], [40]]
+      - args: [[3, 7, 0, 12, 5], [2.5, 8, 1, 10, 5]]
+    reference: |
+      import math
+
+      def forecast_metrics(actual, predicted):
+          if not actual or len(actual) != len(predicted):
+              return {"error": "invalid_input"}
+
+          errors = [p - a for a, p in zip(actual, predicted)]
+          n = len(errors)
+          abs_errors = [abs(e) for e in errors]
+          mae = sum(abs_errors) / n
+          rmse = math.sqrt(sum(e * e for e in errors) / n)
+          bias = sum(errors) / n
+
+          nonzero = [(a, p) for a, p in zip(actual, predicted) if a != 0]
+          mape = None
+          if nonzero:
+              mape = round(sum(abs(p - a) / abs(a) for a, p in nonzero) / len(nonzero) * 100, 2)
+
+          total_actual = sum(abs(a) for a in actual)
+          wape = round(sum(abs_errors) / total_actual * 100, 2) if total_actual else None
+
+          return {
+              "mae": round(mae, 4),
+              "rmse": round(rmse, 4),
+              "bias": round(bias, 4) + 0.0,
+              "mape": mape,
+              "wape": wape,
+              "zero_actuals": n - len(nonzero),
+          }
+content:
+  es:
+    title: El informe de previsión de ventas
+    instructions: |
+      **Contexto:** compras se queja de roturas de stock aunque el modelo de previsión presume de un «MAPE del 9 %», y el informe excluye sin avisar los días sin ventas. Necesitas una función que calcule todas las métricas de la misma forma y diga cuántos días quedaron fuera del MAPE.
+
+      Implementa `forecast_metrics(actual, predicted)`, donde `actual` son las ventas reales y `predicted` la previsión, día a día. El error de cada día es `predicho − real`.
+
+      **Requisitos:**
+
+      1. Si `actual` está vacía o las dos listas no tienen la misma longitud, devuelve `{"error": "invalid_input"}`.
+      2. `mae`: media de los errores absolutos, con **4 decimales**.
+      3. `rmse`: raíz cuadrada de la media de los errores al cuadrado, con **4 decimales**.
+      4. `bias`: media de los errores (positivo si sobreestima), con **4 decimales**.
+      5. `mape`: media de `|error| ÷ |real| × 100` solo en los días con real distinto de 0, con **2 decimales**. Si no hay ninguno, `None`.
+      6. `wape`: `Σ|error| ÷ Σ|real| × 100`, con **2 decimales**. Si `Σ|real|` es 0, `None`.
+      7. `zero_actuals`: número de días con venta real 0, que el MAPE no usa.
+    starter: |
+      import math
+
+      def forecast_metrics(actual, predicted):
+          # Valida las listas, calcula los errores (predicho - real)
+          # y devuelve mae, rmse, bias, mape, wape y zero_actuals.
+          pass
+  en:
+    title: The sales forecast report
+    instructions: |
+      **Context:** buyers complain about stockouts even though the forecasting model boasts a "9% MAPE", and the report silently excludes days with no sales. You need a function that computes every metric the same way and reports how many days were left out of MAPE.
+
+      Implement `forecast_metrics(actual, predicted)`, where `actual` is real sales and `predicted` is the forecast, day by day. Each day's error is `predicted − actual`.
+
+      **Requirements:**
+
+      1. If `actual` is empty or the two lists have different lengths, return `{"error": "invalid_input"}`.
+      2. `mae`: the mean of the absolute errors, with **4 decimals**.
+      3. `rmse`: the square root of the mean of the squared errors, with **4 decimals**.
+      4. `bias`: the mean of the errors (positive if it overestimates), with **4 decimals**.
+      5. `mape`: the mean of `|error| ÷ |actual| × 100` only on days where actual is not 0, with **2 decimals**. If there are none, `None`.
+      6. `wape`: `Σ|error| ÷ Σ|actual| × 100`, with **2 decimals**. If `Σ|actual|` is 0, `None`.
+      7. `zero_actuals`: the number of days with actual sales of 0, which MAPE does not use.
+    starter: |
+      import math
+
+      def forecast_metrics(actual, predicted):
+          # Validate the lists, compute the errors (predicted - actual),
+          # and return mae, rmse, bias, mape, wape, and zero_actuals.
+          pass

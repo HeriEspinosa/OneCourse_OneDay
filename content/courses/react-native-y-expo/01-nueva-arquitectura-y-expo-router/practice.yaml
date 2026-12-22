@@ -1,124 +1,319 @@
 type: QUIZ
 settings:
-  minTimeSec: 35
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
-    title: Arquitectura moderna y rutas en Expo SDK 55+
-    intro: Tu equipo migra una app comercial de React Native a Expo SDK 55 con Expo Router y enlaces profundos verificados.
-    itemsPerAttempt: 5
+    title: Migración a la Nueva Arquitectura y rutas con Expo Router
+    intro: Responde 10 preguntas al azar sobre la Nueva Arquitectura, la subida de SDK y el diseño de rutas y deep links con Expo Router.
+    itemsPerAttempt: 10
     items:
-      - id: sdk55-mandatory
+      - id: legacy-dependency
         kind: single
-        prompt: 'Al actualizar a Expo SDK 55 (React Native 0.83), una librería antigua de escáner falla porque depende del puente legado. ¿Qué afirmación es correcta?'
+        prompt: 'Subes la app de pedidos de Expo SDK 54 a SDK 58 y una librería de escáner de códigos falla al compilar porque solo funciona con el puente heredado. Marketing necesita el escáner para la campaña de enero. ¿Qué haces?'
         options:
-          - { text: 'La arquitectura heredada se retiró por completo en SDK 55; debes reemplazar o migrar el módulo a la Nueva Arquitectura', correct: true }
-          - { text: 'Basta con añadir newArchEnabled: false en app.config.ts para reactivar el puente JSON' }
-          - { text: 'Puedes mezclar el renderizador Paper para esa pantalla y Fabric para el resto de la app' }
-          - { text: 'Solo necesitas desactivar Hermes para volver a habilitar el puente legado' }
-        explanation: Expo SDK 54 (RN 0.81) fue la última versión con arquitectura heredada; desde SDK 55 (RN 0.83) el modo bridgeless es obligatorio y no existe bandera para desactivarlo.
-      - id: pillars-multiple
-        kind: multiple
-        prompt: '¿Qué beneficios aportan directamente las piezas de la Nueva Arquitectura frente al puente heredado?'
-        options:
-          - { text: 'JSI permite invocaciones directas en C++ entre JS y objetos nativos sin serializar a JSON', correct: true }
-          - { text: 'TurboModules carga los módulos nativos de forma perezosa bajo demanda con contratos generados por Codegen', correct: true }
-          - { text: 'Fabric habilita lecturas síncronas de layout antes del pintado y compatibilidad con React 19 concurrente', correct: true }
-          - { text: 'Elimina la necesidad de compilar binarios nativos al añadir nuevos permisos del sistema operativo' }
-        explanation: JSI elimina la serialización JSON, TurboModules evita inicializar todos los módulos en el arranque y Fabric unifica el árbol de sombras en C++ con layout síncrono. Los permisos nativos siguen requiriendo compilación nativa.
-      - id: jsi-fill
-        kind: fill
-        prompt: 'La capa en C++ que permite a JavaScript mantener referencias directas a objetos nativos sin pasar por el puente JSON se llama ________.'
-        accept: [JSI, JavaScript Interface, javascript interface]
-        explanation: JSI (JavaScript Interface) es la interfaz en C++ que reemplaza al puente asíncrono JSON y sostiene tanto a TurboModules como a Fabric.
-      - id: route-groups
+          - { text: 'Sustituirla por una librería mantenida o por un módulo propio con Expo Modules API, tras auditar el resto con `npx expo-doctor`.', correct: true }
+          - { text: 'Añadir `newArchEnabled: false` en `app.config.ts` solo para esa librería y subir el resto del proyecto.' }
+          - { text: 'Quedarte en SDK 54 de forma indefinida y seguir publicando actualizaciones sin subir de versión.' }
+          - { text: 'Envolver la importación de la librería en un `try/catch` para que el error de compilación no detenga el build.' }
+        explanation: 'Desde SDK 55 no existe modo heredado, así que la dependencia se reemplaza o se reescribe. Quedarse en SDK 54 congela la app en una arquitectura sin correcciones, y un `try/catch` no arregla un fallo de compilación nativa.'
+      - id: legacy-flag
         kind: single
-        prompt: 'En Expo Router creas el archivo `app/(tabs)/catalog/[sku].tsx`. ¿Qué ruta de deep link corresponde a esa pantalla?'
+        prompt: 'Un compañero propone desactivar la Nueva Arquitectura en SDK 58 con `newArchEnabled: false` para ganar dos semanas. ¿Qué le respondes?'
         options:
-          - { text: '/catalog/SKU-42 (el grupo entre paréntesis no aparece en la URL)', correct: true }
-          - { text: '/(tabs)/catalog/SKU-42' }
-          - { text: '/tabs/catalog/SKU-42' }
-          - { text: '/app/tabs/catalog/SKU-42' }
-        explanation: Los directorios entre paréntesis en Expo Router agrupan layouts compartidos y se omiten de la URL pública del deep link.
-      - id: legacy-flag-tf
+          - { text: 'Esa opción desapareció en SDK 55; la única forma de usar la arquitectura heredada es quedarse en SDK 54 o anterior.', correct: true }
+          - { text: 'Funciona, pero solo en Android; en iOS la Nueva Arquitectura es obligatoria.' }
+          - { text: 'Funciona si además se desactiva Hermes y se vuelve a JavaScriptCore.' }
+          - { text: 'Funciona en los development builds, aunque en producción se ignora.' }
+        explanation: 'SDK 55 eliminó `newArchEnabled`: toda app desde entonces es *bridgeless*. Las otras opciones describen interruptores que ya no existen en ninguna plataforma ni tipo de build.'
+      - id: jsi-benefit
+        kind: single
+        prompt: 'Tu capa de almacenamiento hace unas 2 000 lecturas pequeñas en el arranque. Con el puente heredado tardaba 600 ms; tras migrar a una librería basada en JSI tarda 40 ms. ¿Qué explica la mejora?'
+        options:
+          - { text: 'JSI permite llamadas síncronas con referencias directas a objetos C++, sin serializar cada mensaje a JSON.', correct: true }
+          - { text: 'JSI ejecuta todo el JavaScript en el hilo UI, así que ya no hay cambio de hilo.' }
+          - { text: 'JSI comprime los mensajes JSON del puente para que viajen más rápido.' }
+          - { text: 'JSI precarga los datos del disco en memoria antes de que arranque JavaScript.' }
+        explanation: 'El coste del puente era la serialización y la asincronía de cada mensaje. JSI no mueve JavaScript al hilo UI ni comprime JSON: elimina la serialización.'
+      - id: turbomodules-lazy
+        kind: single
+        prompt: 'El arranque en frío tarda 2,8 s y el perfil muestra que 14 módulos nativos se inicializan al inicio, aunque la primera pantalla solo usa 3. ¿Qué pieza de la Nueva Arquitectura permite cargarlos bajo demanda?'
+        options:
+          - { text: 'TurboModules, que se inicializan la primera vez que JavaScript los usa.', correct: true }
+          - { text: 'Fabric, que pospone el renderizado de las pantallas que aún no se ven.' }
+          - { text: 'El bytecode precompilado de Hermes, que omite los módulos no importados.' }
+          - { text: 'Las rutas tipadas de Expo Router, que eliminan los módulos de pantallas no visitadas.' }
+        explanation: 'La carga perezosa de módulos nativos es la propiedad de TurboModules. Fabric es el renderizador y Hermes compila JavaScript, no decide cuándo se inicializa código nativo.'
+      - id: fabric-layout
+        kind: single
+        prompt: 'Debes posicionar un tooltip encima de una tarjeta y hoy se ve un salto de un fotograma porque la medición llega tarde por `onLayout`. ¿Qué enfoque permite la Nueva Arquitectura?'
+        options:
+          - { text: 'Medir la vista en `useLayoutEffect`, que con Fabric se ejecuta con layout síncrono antes del pintado.', correct: true }
+          - { text: 'Mantener `onLayout` y animar el salto con una transición de 200 ms para disimularlo.' }
+          - { text: 'Retrasar el render del tooltip con `setTimeout(..., 16)` hasta el siguiente fotograma.' }
+          - { text: 'Calcular la posición en el servidor y enviarla junto con los datos de la tarjeta.' }
+        explanation: 'Fabric hace posible leer el layout de forma síncrona antes de pintar. Animar o retrasar solo esconde el salto, y el servidor no conoce el tamaño real de la pantalla.'
+      - id: deep-link-validation
+        kind: single
+        prompt: 'Un enlace de campaña `/orders/48213` abre `app/orders/[id].tsx`. En la auditoría de seguridad alguien envía `/orders/abc%20OR%201=1`. ¿Qué debe hacer la pantalla?'
+        options:
+          - { text: 'Validar `id` con un esquema (por ejemplo, solo dígitos) y redirigir si no cumple, antes de llamar a la API.', correct: true }
+          - { text: 'Pasar el `id` tal cual, porque Expo Router ya sanea los parámetros de la URL.' }
+          - { text: 'Codificarlo con `encodeURIComponent` y enviarlo a la API, que ya valida sus entradas.' }
+          - { text: 'Mostrar un error genérico solo si la API devuelve 500 al consultar ese pedido.' }
+        explanation: 'Un deep link es entrada externa: se valida en el borde, antes de cualquier efecto. Expo Router no sanea parámetros y codificar no es validar.'
+      - id: group-url
+        kind: single
+        prompt: 'En tu proyecto existe el archivo `app/(tabs)/orders.tsx`. ¿Qué URL abre esa pantalla desde un deep link?'
+        options:
+          - { text: '`/orders`', correct: true }
+          - { text: '`/(tabs)/orders`' }
+          - { text: '`/tabs/orders`' }
+          - { text: '`/orders/index`' }
+        explanation: 'Los grupos entre paréntesis organizan layouts y no forman parte de la URL.'
+      - id: protected-routes
+        kind: single
+        prompt: 'Tras cerrar sesión, una usuaria puede volver con el gesto atrás a la lista de pedidos y ve datos en caché. ¿Qué patrón de Expo Router lo resuelve de raíz?'
+        options:
+          - { text: 'Declarar las pantallas privadas dentro de `Stack.Protected` con `guard` ligado a la sesión, para que dejen de existir al cerrarla.', correct: true }
+          - { text: 'Comprobar la sesión en un `useEffect` de cada pantalla y navegar a `/login` si falta.' }
+          - { text: 'Desactivar el gesto atrás en toda la app para que nadie vuelva a pantallas anteriores.' }
+          - { text: 'Ocultar la pestaña de pedidos con un estilo condicional cuando no hay sesión.' }
+        explanation: 'Con `Stack.Protected`, las rutas protegidas desaparecen del historial cuando el guard es falso. Un `useEffect` llega tarde (la pantalla ya se pintó) y desactivar gestos daña la usabilidad.'
+      - id: protected-not-security
         kind: truefalse
-        prompt: 'En Expo SDK 55, los paquetes oficiales del SDK adoptan el mismo número de versión mayor (55.x.x) y ya no admiten volver a la arquitectura heredada.'
-        answer: true
-        explanation: Expo SDK 55 unificó las versiones mayores de sus paquetes principales al ciclo 55.x.x y retiró definitivamente la arquitectura heredada tras SDK 54.
-      - id: deep-link-order
-        kind: order
-        prompt: 'Ordena el flujo seguro desde que el usuario pulsa un Universal Link o App Link hasta mostrar un pedido en `app/orders/[id].tsx`.'
-        steps:
-          - El sistema operativo verifica la asociación del dominio y abre la app con la URL
-          - Expo Router resuelve el archivo `app/orders/[id].tsx` y pasa el segmento dinámico
-          - La pantalla valida y sanitiza el parámetro `id` y comprueba la sesión antes de consultar la API
-          - Se renderiza el detalle del pedido o se redirige a `+not-found` / `(auth)/login` si corresponde
-        explanation: Primero el SO valida el dominio, luego Expo Router resuelve la pantalla, después tu código valida parámetros y autorización como entrada externa no confiable, y finalmente renderiza o redirige.
-      - id: cng-workflow
+        prompt: 'Si una ruta está dentro de `Stack.Protected`, la API ya no necesita comprobar permisos para los datos que muestra esa pantalla.'
+        answer: false
+        explanation: 'Las rutas protegidas mejoran la experiencia en el cliente, pero cualquier petición puede fabricarse fuera de la app: la autorización real siempre está en el servidor.'
+      - id: cng-manifest
         kind: single
-        prompt: 'Tu equipo trabaja en flujo gestionado con Continuous Native Generation (CNG) y necesita configurar un permiso nativo nuevo. ¿Cuál es la práctica correcta?'
+        prompt: 'Un compañero añadió a mano un permiso en `android/app/src/main/AndroidManifest.xml` y, tras `npx expo prebuild --clean`, el cambio desapareció. ¿Cuál es la corrección en un proyecto CNG?'
         options:
-          - { text: 'Declararlo en `app.config.ts` o mediante un config plugin y regenerar con `npx expo prebuild --clean`', correct: true }
-          - { text: 'Editar manualmente `Info.plist` dentro de `ios/` sin registrarlo en la configuración de Expo' }
-          - { text: 'Añadir una variable `EXPO_PUBLIC_PERMISSION` en el archivo `.env`' }
-          - { text: 'Desactivar Expo Router para modificar el proyecto de Xcode por separado' }
-        explanation: Con CNG, `ios/` y `android/` son salidas generadas; cualquier cambio nativo debe quedar declarado en `app.config.ts` o en config plugins para mantenerse reproducible.
+          - { text: 'Declarar el permiso en `app.config.ts` (o en un *config plugin*) para que se genere en cada prebuild.', correct: true }
+          - { text: 'Dejar de ejecutar `prebuild --clean` y mantener las carpetas nativas editadas a mano.' }
+          - { text: 'Volver a editar el manifiesto después de cada prebuild como paso manual del release.' }
+          - { text: 'Solicitar el permiso desde JavaScript en tiempo de ejecución sin declararlo en el manifiesto.' }
+        explanation: 'En CNG, `ios/` y `android/` son artefactos generados. La configuración es la fuente de verdad; un paso manual se olvida y Android exige declarar el permiso en el manifiesto.'
+      - id: legacy-campaign-link
+        kind: single
+        prompt: 'Hace dos años las campañas usaban `https://tienda.example.com/pedido?id=48213`; hoy la ruta es `/orders/48213`. Miles de correos antiguos siguen circulando. ¿Dónde resuelves la compatibilidad?'
+        options:
+          - { text: 'En `app/+native-intent.tsx`, reescribiendo la ruta entrante antigua a la nueva antes de navegar.', correct: true }
+          - { text: 'Creando una pantalla duplicada `app/pedido.tsx` con la misma lógica que el detalle.' }
+          - { text: 'Pidiendo a marketing que reenvíe los correos con el enlace nuevo.' }
+          - { text: 'Con una redirección HTTP en el servidor web, que la app recibirá ya transformada.' }
+        explanation: 'Los Universal y App Links abren la app sin pasar por el servidor, así que la redirección HTTP no llega. `+native-intent` reescribe la ruta en un solo sitio, sin duplicar pantallas.'
+      - id: expo-go-native-module
+        kind: truefalse
+        prompt: 'Expo Go es suficiente para probar una app que incluye un módulo nativo propio escrito con Expo Modules API.'
+        answer: false
+        explanation: 'Expo Go solo contiene los módulos del SDK. Para código nativo propio necesitas un *development build* con `expo-dev-client`.'
+      - id: upgrade-order
+        kind: order
+        prompt: 'Ordena los pasos para subir la app de un SDK de Expo al siguiente.'
+        steps:
+          - 'Leer la guía de migración y el changelog del SDK de destino'
+          - 'Actualizar `expo` y ejecutar `npx expo install --fix` para alinear paquetes'
+          - 'Ejecutar `npx expo-doctor` y resolver las dependencias incompatibles'
+          - 'Regenerar nativos con `npx expo prebuild --clean` y compilar un development build'
+          - 'Probar los flujos críticos en dispositivos reales antes de publicar'
+        explanation: 'Primero se conocen los cambios incompatibles, después se alinean versiones y se detectan problemas, y solo entonces se regenera, compila y prueba. Compilar antes de alinear produce errores difíciles de interpretar.'
+      - id: new-screen-order
+        kind: order
+        prompt: 'Ordena los pasos para añadir una pantalla de producto que se pueda abrir desde un enlace externo.'
+        steps:
+          - 'Crear el archivo de ruta `app/products/[sku].tsx`'
+          - 'Validar el parámetro `sku` con un esquema'
+          - 'Delegar la carga de datos en un caso de uso de `src/core`'
+          - 'Probar el enlace externo en iOS y en Android'
+        explanation: 'La ruta define la URL; la validación protege el borde antes de cualquier efecto; el dominio queda fuera de `app/`; y el enlace se prueba en ambas plataformas porque Universal Links y App Links se configuran por separado.'
+      - id: doctor-command
+        kind: fill
+        prompt: 'El comando que revisa el proyecto y señala dependencias incompatibles con tu SDK de Expo es `npx ____`.'
+        accept: [expo-doctor]
+        explanation: '`npx expo-doctor` detecta versiones desalineadas y paquetes sin soporte antes de que falle la compilación.'
+      - id: prebuild-flag
+        kind: fill
+        prompt: 'Para regenerar `ios/` y `android/` desde cero a partir de la configuración ejecutas `npx expo prebuild ____`.'
+        accept: ['--clean', clean]
+        explanation: '`--clean` borra las carpetas nativas y las genera de nuevo, garantizando que no quedan cambios manuales.'
+      - id: params-hook
+        kind: fill
+        prompt: 'El hook de Expo Router que lee los parámetros de la ruta actual, como `id` en `orders/[id].tsx`, es `____`.'
+        accept: [useLocalSearchParams, 'useLocalSearchParams()']
+        explanation: '`useLocalSearchParams` devuelve los parámetros de la pantalla actual; su valor es entrada no confiable y se valida.'
+      - id: outside-app-folder
+        kind: multiple
+        prompt: 'Revisas un PR que añade la pantalla de devoluciones. ¿Qué debería vivir fuera de `app/`?'
+        options:
+          - { text: 'El esquema de validación de una devolución', correct: true }
+          - { text: 'El cliente HTTP que llama a la API de devoluciones', correct: true }
+          - { text: 'El caso de uso que calcula el importe reembolsable', correct: true }
+          - { text: 'La declaración de la pantalla y su título en el layout' }
+        explanation: '`app/` describe pantallas, layouts y navegación. Validación, acceso a red y reglas de negocio viven en `src/` para poder probarlas y reutilizarlas sin la navegación.'
+      - id: native-tabs-benefits
+        kind: multiple
+        prompt: '¿Qué ventajas aportan las pestañas nativas de Expo Router (`expo-router/native-tabs`) frente a una barra dibujada en JavaScript?'
+        options:
+          - { text: 'Usan el componente del sistema, con su accesibilidad y sus gestos', correct: true }
+          - { text: 'Adoptan el aspecto visual de cada versión del sistema operativo sin trabajo extra', correct: true }
+          - { text: 'Permiten publicar cambios de código nativo mediante actualizaciones OTA' }
+          - { text: 'Eliminan la necesidad de declarar las pantallas en el layout' }
+        explanation: 'Las pestañas nativas delegan en el componente del sistema. No cambian las reglas de las actualizaciones OTA ni sustituyen la declaración de rutas.'
   en:
-    title: Modern architecture and routing in Expo SDK 55+
-    intro: Your team is upgrading a commercial React Native app to Expo SDK 55 with Expo Router and verified deep links.
-    itemsPerAttempt: 5
+    title: New Architecture migration and Expo Router routes
+    intro: Answer 10 random questions about the New Architecture, SDK upgrades, and route and deep link design with Expo Router.
+    itemsPerAttempt: 10
     items:
-      - id: sdk55-mandatory
+      - id: legacy-dependency
         kind: single
-        prompt: 'After upgrading to Expo SDK 55 (React Native 0.83), an old barcode scanner library fails because it relies on the legacy bridge. Which statement is accurate?'
+        prompt: 'You are upgrading the ordering app from Expo SDK 54 to SDK 58 and a barcode scanner library fails to build because it only works with the legacy bridge. Marketing needs the scanner for the January campaign. What do you do?'
         options:
-          - { text: 'The legacy architecture was removed in SDK 55; you must replace or migrate the module to the New Architecture', correct: true }
-          - { text: 'Setting newArchEnabled: false in app.config.ts restores the legacy JSON bridge' }
-          - { text: 'You can run Paper for that screen while keeping Fabric on the rest of the app' }
-          - { text: 'Disabling Hermes re-enables the legacy bridge automatically' }
-        explanation: Expo SDK 54 (RN 0.81) was the last release supporting the legacy architecture; from SDK 55 (RN 0.83) onward bridgeless mode is mandatory with no opt-out flag.
-      - id: pillars-multiple
-        kind: multiple
-        prompt: 'Which direct benefits do the New Architecture pillars provide over the legacy bridge?'
-        options:
-          - { text: 'JSI enables direct C++ calls between JS and native host objects without JSON serialization', correct: true }
-          - { text: 'TurboModules load native modules lazily on demand with Codegen-typed contracts', correct: true }
-          - { text: 'Fabric enables synchronous layout reads before paint and React 19 concurrent features', correct: true }
-          - { text: 'They eliminate native binary rebuilds when adding new operating-system permissions' }
-        explanation: JSI removes JSON serialization overhead, TurboModules avoid eager startup loading, and Fabric provides a C++ shadow tree with synchronous layout. OS permissions still require a native build.
-      - id: jsi-fill
-        kind: fill
-        prompt: 'The C++ layer that lets JavaScript hold direct references to native host objects without passing through a JSON bridge is called ________.'
-        accept: [JSI, JavaScript Interface, javascript interface]
-        explanation: JSI (JavaScript Interface) is the C++ interoperability layer replacing the async JSON bridge and powering both TurboModules and Fabric.
-      - id: route-groups
+          - { text: 'Replace it with a maintained library or your own Expo Modules API module, after auditing the rest with `npx expo-doctor`.', correct: true }
+          - { text: 'Add `newArchEnabled: false` in `app.config.ts` just for that library and upgrade the rest of the project.' }
+          - { text: 'Stay on SDK 54 indefinitely and keep shipping updates without upgrading.' }
+          - { text: 'Wrap the library import in a `try/catch` so the build error does not stop the build.' }
+        explanation: 'Since SDK 55 there is no legacy mode, so the dependency must be replaced or rewritten. Staying on SDK 54 freezes the app on an architecture with no fixes, and a `try/catch` cannot fix a native build failure.'
+      - id: legacy-flag
         kind: single
-        prompt: 'In Expo Router you create `app/(tabs)/catalog/[sku].tsx`. Which deep-link path resolves to that screen?'
+        prompt: 'A teammate suggests turning off the New Architecture on SDK 58 with `newArchEnabled: false` to buy two weeks. What do you tell them?'
         options:
-          - { text: '/catalog/SKU-42 (the parenthesized group is omitted from the URL)', correct: true }
-          - { text: '/(tabs)/catalog/SKU-42' }
-          - { text: '/tabs/catalog/SKU-42' }
-          - { text: '/app/tabs/catalog/SKU-42' }
-        explanation: Parenthesized directories in Expo Router group shared layouts without adding a segment to the external deep-link URL.
-      - id: legacy-flag-tf
+          - { text: 'That option was removed in SDK 55; the only way to use the legacy architecture is to stay on SDK 54 or earlier.', correct: true }
+          - { text: 'It works, but only on Android; the New Architecture is mandatory on iOS.' }
+          - { text: 'It works if you also turn off Hermes and go back to JavaScriptCore.' }
+          - { text: 'It works in development builds, although production ignores it.' }
+        explanation: 'SDK 55 removed `newArchEnabled`: every app since then is bridgeless. The other options describe switches that no longer exist on any platform or build type.'
+      - id: jsi-benefit
+        kind: single
+        prompt: 'Your storage layer performs about 2,000 small reads at startup. On the legacy bridge it took 600 ms; after moving to a JSI-based library it takes 40 ms. What explains the improvement?'
+        options:
+          - { text: 'JSI allows synchronous calls with direct references to C++ objects, without serializing every message to JSON.', correct: true }
+          - { text: 'JSI runs all JavaScript on the UI thread, so there is no thread switch anymore.' }
+          - { text: 'JSI compresses the bridge JSON messages so they travel faster.' }
+          - { text: 'JSI preloads data from disk into memory before JavaScript starts.' }
+        explanation: 'The bridge cost was the serialization and asynchrony of every message. JSI does not move JavaScript to the UI thread or compress JSON: it removes serialization.'
+      - id: turbomodules-lazy
+        kind: single
+        prompt: 'Cold start takes 2.8 s and the profile shows 14 native modules initializing at launch, even though the first screen only uses 3. Which New Architecture piece lets you load them on demand?'
+        options:
+          - { text: 'TurboModules, which initialize the first time JavaScript uses them.', correct: true }
+          - { text: 'Fabric, which postpones rendering of screens that are not visible yet.' }
+          - { text: 'Hermes precompiled bytecode, which skips modules that are not imported.' }
+          - { text: 'Expo Router typed routes, which strip modules from unvisited screens.' }
+        explanation: 'Lazy loading of native modules is a TurboModules property. Fabric is the renderer and Hermes compiles JavaScript; neither decides when native code initializes.'
+      - id: fabric-layout
+        kind: single
+        prompt: 'You must position a tooltip above a card, and today there is a one-frame jump because the measurement arrives late through `onLayout`. What approach does the New Architecture enable?'
+        options:
+          - { text: 'Measure the view in `useLayoutEffect`, which runs with synchronous layout before paint under Fabric.', correct: true }
+          - { text: 'Keep `onLayout` and animate the jump with a 200 ms transition to hide it.' }
+          - { text: 'Delay rendering the tooltip with `setTimeout(..., 16)` until the next frame.' }
+          - { text: 'Compute the position on the server and send it with the card data.' }
+        explanation: 'Fabric makes synchronous layout reads possible before paint. Animating or delaying only hides the jump, and the server does not know the real screen size.'
+      - id: deep-link-validation
+        kind: single
+        prompt: 'A campaign link `/orders/48213` opens `app/orders/[id].tsx`. During a security audit someone sends `/orders/abc%20OR%201=1`. What should the screen do?'
+        options:
+          - { text: 'Validate `id` with a schema (for example, digits only) and redirect when it fails, before calling the API.', correct: true }
+          - { text: 'Pass the `id` through as is, because Expo Router already sanitizes URL parameters.' }
+          - { text: 'Encode it with `encodeURIComponent` and send it to the API, which validates its own input.' }
+          - { text: 'Show a generic error only if the API returns 500 for that order.' }
+        explanation: 'A deep link is external input: validate it at the edge, before any side effect. Expo Router does not sanitize parameters, and encoding is not validation.'
+      - id: group-url
+        kind: single
+        prompt: 'Your project has the file `app/(tabs)/orders.tsx`. Which URL opens that screen from a deep link?'
+        options:
+          - { text: '`/orders`', correct: true }
+          - { text: '`/(tabs)/orders`' }
+          - { text: '`/tabs/orders`' }
+          - { text: '`/orders/index`' }
+        explanation: 'Groups in parentheses organize layouts and are not part of the URL.'
+      - id: protected-routes
+        kind: single
+        prompt: 'After signing out, a user can swipe back to the order list and still see cached data. Which Expo Router pattern fixes this at the root?'
+        options:
+          - { text: 'Declare private screens inside `Stack.Protected` with a `guard` tied to the session, so they stop existing on sign-out.', correct: true }
+          - { text: 'Check the session in a `useEffect` on every screen and navigate to `/login` when it is missing.' }
+          - { text: 'Disable the back gesture across the app so nobody returns to previous screens.' }
+          - { text: 'Hide the orders tab with a conditional style when there is no session.' }
+        explanation: 'With `Stack.Protected`, protected routes leave the history when the guard is false. A `useEffect` runs too late (the screen already painted), and disabling gestures hurts usability.'
+      - id: protected-not-security
         kind: truefalse
-        prompt: 'In Expo SDK 55, core SDK packages share the unified 55.x.x major version and no longer support falling back to the legacy architecture.'
-        answer: true
-        explanation: Expo SDK 55 unified major versions across core SDK packages (55.x.x) and permanently removed the legacy architecture after SDK 54.
-      - id: deep-link-order
-        kind: order
-        prompt: 'Order the safe flow from tapping a Universal Link or App Link to rendering an order in `app/orders/[id].tsx`.'
-        steps:
-          - The OS verifies domain association and launches the app with the incoming URL
-          - Expo Router matches `app/orders/[id].tsx` and supplies the dynamic segment
-          - The screen validates and sanitizes the `id` param and verifies session state before querying the API
-          - The screen renders the order details or redirects to `+not-found` / `(auth)/login` when appropriate
-        explanation: The OS verifies the domain first, Expo Router matches the route file, your code validates untrusted link parameters and auth state, and only then renders or redirects.
-      - id: cng-workflow
+        prompt: 'If a route sits inside `Stack.Protected`, the API no longer needs to check permissions for the data that screen shows.'
+        answer: false
+        explanation: 'Protected routes improve the client experience, but any request can be crafted outside the app: real authorization always lives on the server.'
+      - id: cng-manifest
         kind: single
-        prompt: 'Your team uses Continuous Native Generation (CNG) and needs to declare a new native OS permission. What is the right workflow?'
+        prompt: 'A teammate hand-added a permission to `android/app/src/main/AndroidManifest.xml`, and after `npx expo prebuild --clean` the change was gone. What is the fix in a CNG project?'
         options:
-          - { text: 'Declare it in `app.config.ts` or a config plugin and regenerate with `npx expo prebuild --clean`', correct: true }
-          - { text: 'Edit `Info.plist` manually inside `ios/` without updating Expo configuration' }
-          - { text: 'Add an `EXPO_PUBLIC_PERMISSION` variable to `.env`' }
-          - { text: 'Disable Expo Router so you can maintain the Xcode project separately' }
-        explanation: Under CNG, `ios/` and `android/` are generated artifacts; every native configuration change belongs in `app.config.ts` or config plugins so builds stay reproducible.
+          - { text: 'Declare the permission in `app.config.ts` (or a config plugin) so every prebuild generates it.', correct: true }
+          - { text: 'Stop running `prebuild --clean` and keep hand-edited native folders.' }
+          - { text: 'Re-edit the manifest after each prebuild as a manual release step.' }
+          - { text: 'Request the permission from JavaScript at runtime without declaring it in the manifest.' }
+        explanation: 'In CNG, `ios/` and `android/` are generated artifacts. Configuration is the source of truth; a manual step gets forgotten, and Android requires the permission in the manifest.'
+      - id: legacy-campaign-link
+        kind: single
+        prompt: 'Two years ago campaigns used `https://store.example.com/order?id=48213`; today the route is `/orders/48213`. Thousands of old emails are still out there. Where do you handle compatibility?'
+        options:
+          - { text: 'In `app/+native-intent.tsx`, rewriting the incoming legacy path to the new one before navigating.', correct: true }
+          - { text: 'By creating a duplicate `app/order.tsx` screen with the same logic as the detail screen.' }
+          - { text: 'By asking marketing to resend the emails with the new link.' }
+          - { text: 'With an HTTP redirect on the web server, which the app will receive already transformed.' }
+        explanation: 'Universal Links and App Links open the app without hitting the server, so an HTTP redirect never applies. `+native-intent` rewrites the path in one place without duplicating screens.'
+      - id: expo-go-native-module
+        kind: truefalse
+        prompt: 'Expo Go is enough to test an app that includes your own native module written with the Expo Modules API.'
+        answer: false
+        explanation: 'Expo Go only ships the SDK modules. Custom native code needs a development build with `expo-dev-client`.'
+      - id: upgrade-order
+        kind: order
+        prompt: 'Put the steps for upgrading the app from one Expo SDK to the next in order.'
+        steps:
+          - 'Read the migration guide and changelog for the target SDK'
+          - 'Update `expo` and run `npx expo install --fix` to align packages'
+          - 'Run `npx expo-doctor` and resolve incompatible dependencies'
+          - 'Regenerate native folders with `npx expo prebuild --clean` and build a development build'
+          - 'Test critical flows on real devices before releasing'
+        explanation: 'First learn the breaking changes, then align versions and detect problems, and only then regenerate, build, and test. Building before aligning versions produces errors that are hard to interpret.'
+      - id: new-screen-order
+        kind: order
+        prompt: 'Put the steps for adding a product screen that can be opened from an external link in order.'
+        steps:
+          - 'Create the route file `app/products/[sku].tsx`'
+          - 'Validate the `sku` parameter with a schema'
+          - 'Delegate data loading to a use case in `src/core`'
+          - 'Test the external link on iOS and Android'
+        explanation: 'The route defines the URL; validation protects the edge before any side effect; the domain stays outside `app/`; and the link is tested on both platforms because Universal Links and App Links are configured separately.'
+      - id: doctor-command
+        kind: fill
+        prompt: 'The command that checks the project and flags dependencies incompatible with your Expo SDK is `npx ____`.'
+        accept: [expo-doctor]
+        explanation: '`npx expo-doctor` detects misaligned versions and unsupported packages before the build fails.'
+      - id: prebuild-flag
+        kind: fill
+        prompt: 'To regenerate `ios/` and `android/` from scratch from your configuration, you run `npx expo prebuild ____`.'
+        accept: ['--clean', clean]
+        explanation: '`--clean` deletes the native folders and generates them again, guaranteeing no manual changes remain.'
+      - id: params-hook
+        kind: fill
+        prompt: 'The Expo Router hook that reads the current route parameters, such as `id` in `orders/[id].tsx`, is `____`.'
+        accept: [useLocalSearchParams, 'useLocalSearchParams()']
+        explanation: '`useLocalSearchParams` returns the current screen parameters; the value is untrusted input and must be validated.'
+      - id: outside-app-folder
+        kind: multiple
+        prompt: 'You are reviewing a PR that adds the returns screen. What should live outside `app/`?'
+        options:
+          - { text: 'The validation schema for a return', correct: true }
+          - { text: 'The HTTP client that calls the returns API', correct: true }
+          - { text: 'The use case that computes the refundable amount', correct: true }
+          - { text: 'The screen declaration and its title in the layout' }
+        explanation: '`app/` describes screens, layouts, and navigation. Validation, network access, and business rules live in `src/` so you can test and reuse them without navigation.'
+      - id: native-tabs-benefits
+        kind: multiple
+        prompt: 'What advantages do Expo Router native tabs (`expo-router/native-tabs`) have over a tab bar drawn in JavaScript?'
+        options:
+          - { text: 'They use the system component, with its accessibility and gestures', correct: true }
+          - { text: 'They adopt each OS version''s visual style without extra work', correct: true }
+          - { text: 'They let you ship native code changes through OTA updates' }
+          - { text: 'They remove the need to declare screens in the layout' }
+        explanation: 'Native tabs delegate to the system component. They do not change OTA update rules or replace route declarations.'

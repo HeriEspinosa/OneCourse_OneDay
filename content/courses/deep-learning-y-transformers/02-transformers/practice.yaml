@@ -1,15 +1,16 @@
 type: QUIZ
 settings:
-  minTimeSec: 40
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Dentro del transformer
-    intro: Los números cambian en cada intento. Responde con 4 decimales.
-    itemsPerAttempt: 5
+    intro: Responde 10 preguntas al azar sobre embeddings, atención, softmax y generación. Los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: softmax2
         kind: numeric
-        prompt: 'Un token tiene puntuaciones de atención **{a}** y **{b}** sobre dos tokens. ¿Qué peso recibe el primero tras el softmax?'
+        prompt: 'Un token tiene puntuaciones de atención **{a}** y **{b}** sobre dos tokens. ¿Qué peso recibe el primero tras el softmax? (4 decimales)'
         vars:
           a: { min: -2, max: 3, step: 0.5 }
           b: { min: -2, max: 3, step: 0.5 }
@@ -18,27 +19,60 @@ content:
         explanation: 'softmax = e^a / (e^a + e^b). Si a = b, cada uno recibe 0,5.'
       - id: temperature
         kind: numeric
-        prompt: 'Con puntuaciones **{a}** y 0 y temperatura **{t}**, ¿qué probabilidad recibe el primer token? (divide las puntuaciones entre la temperatura antes del softmax)'
+        prompt: 'Con puntuaciones **{a}** y 0 y temperatura **{t}**, ¿qué probabilidad recibe el primer token? Divide las puntuaciones entre la temperatura antes del softmax. (4 decimales)'
         vars:
           a: { min: 1, max: 4, step: 0.5 }
           t: { min: 0.5, max: 2, step: 0.5 }
         answer: round(exp(a / t) / (exp(a / t) + 1), 4)
         tolerance: 0.0005
         explanation: 'Con temperatura baja la probabilidad se concentra; con temperatura alta se reparte.'
+      - id: quadratic-ratio
+        kind: numeric
+        prompt: 'El contexto pasa de **{a}** mil a **{b}** mil tokens. ¿Por cuánto se multiplica aproximadamente el número de comparaciones de la atención estándar? (2 decimales)'
+        vars:
+          a: { min: 10, max: 50, step: 10 }
+          b: { min: 20, max: 200, step: 20 }
+        answer: round(pow(b / max(a, 1), 2), 2)
+        tolerance: 0.01
+        explanation: 'Cada token se compara con todos: las comparaciones crecen con el cuadrado de la longitud, (b ÷ a)².'
+      - id: scaled-score
+        kind: numeric
+        prompt: 'El producto escalar entre una consulta y una clave es **{s}** y la dimensión de los vectores es **{d}**. ¿Cuál es la puntuación escalada que entra en el softmax? (4 decimales)'
+        vars:
+          s: { min: 1, max: 20, step: 1 }
+          d: { min: 16, max: 256, step: 16 }
+        answer: round(s / sqrt(max(d, 1)), 4)
+        tolerance: 0.0005
+        explanation: 'Puntuación escalada = producto escalar ÷ √d. Evita que el softmax se sature con vectores grandes.'
       - id: qkv
         kind: order
         prompt: Ordena los pasos de la autoatención para un token.
         steps:
           - Calcular su consulta, y las claves y valores de todos los tokens
-          - Comparar la consulta con cada clave para obtener puntuaciones
+          - Multiplicar la consulta por cada clave y dividir entre √d
           - Aplicar softmax para convertir las puntuaciones en pesos que suman 1
           - Promediar los valores ponderados por esos pesos
-        explanation: 'Consulta × claves → softmax → media ponderada de los valores.'
+        explanation: 'Consulta × claves ÷ √d → softmax → media ponderada de los valores.'
+      - id: generation-order
+        kind: order
+        prompt: Ordena lo que ocurre para generar un token en un LLM.
+        steps:
+          - Dividir el texto en tokens
+          - Convertir los tokens en embeddings con información de posición
+          - Pasar por las capas de atención y redes densas
+          - Obtener una distribución de probabilidad sobre el vocabulario
+          - Elegir el siguiente token con temperatura y top-p
+        explanation: 'El token elegido se añade a la entrada y el ciclo se repite para el siguiente.'
       - id: position
         kind: truefalse
         prompt: 'Sin información de posición, un transformer no podría distinguir el orden de las palabras.'
         answer: true
-        explanation: La atención trata los tokens como un conjunto; la posición se añade a los embeddings.
+        explanation: 'La atención trata los tokens como un conjunto; la posición se añade, por ejemplo, con RoPE.'
+      - id: temp-zero
+        kind: truefalse
+        prompt: 'Con temperatura 0, un LLM servido por API devuelve siempre exactamente la misma respuesta.'
+        answer: false
+        explanation: 'Elige el token más probable, pero el procesamiento en lotes y la aritmética de las GPU pueden introducir pequeñas diferencias.'
       - id: decoder
         kind: single
         prompt: '¿Qué hace un LLM decodificador en cada paso de generación?'
@@ -47,7 +81,7 @@ content:
           - { text: 'Busca la respuesta en una base de datos interna' }
           - { text: 'Genera la frase completa de una vez' }
           - { text: 'Traduce la pregunta a reglas lógicas' }
-        explanation: Genera token a token; cada token elegido se añade al contexto del siguiente paso.
+        explanation: 'Genera token a token; cada token elegido se añade al contexto del siguiente paso.'
       - id: quadratic
         kind: single
         prompt: 'Si duplicas la longitud del contexto, ¿cómo crece aproximadamente el cómputo de la atención estándar?'
@@ -56,15 +90,79 @@ content:
           - { text: 'El doble' }
           - { text: 'No cambia' }
           - { text: 'Se reduce a la mitad' }
-        explanation: Cada token se compara con todos los demás, así que el coste crece con el cuadrado de la longitud.
+        explanation: 'Cada token se compara con todos los demás, así que el coste crece con el cuadrado de la longitud.'
+      - id: scaling
+        kind: single
+        prompt: '¿Por qué se dividen las puntuaciones de atención entre √d?'
+        options:
+          - { text: 'Para que no crezcan con la dimensión de los vectores y el softmax no se sature', correct: true }
+          - { text: 'Para ahorrar memoria en la GPU' }
+          - { text: 'Para que las puntuaciones sean siempre positivas' }
+          - { text: 'Para ordenar los tokens por posición' }
+        explanation: 'Con puntuaciones muy grandes, el softmax da casi todo el peso a un solo token y los gradientes se vuelven pequeños.'
+      - id: multihead
+        kind: single
+        prompt: '¿Para qué sirven varias cabezas de atención en paralelo?'
+        options:
+          - { text: 'Cada una puede capturar un tipo de relación distinta entre tokens', correct: true }
+          - { text: 'Para procesar varios usuarios a la vez' }
+          - { text: 'Para guardar copias de seguridad de los pesos' }
+          - { text: 'Para traducir a varios idiomas' }
+        explanation: 'Unas cabezas siguen la sintaxis, otras las referencias o el tema; sus resultados se combinan.'
+      - id: causal-mask
+        kind: single
+        prompt: 'En un transformer decodificador, ¿qué hace la máscara causal?'
+        options:
+          - { text: 'Impide que cada token atienda a los tokens posteriores', correct: true }
+          - { text: 'Oculta los datos personales del prompt' }
+          - { text: 'Elimina los tokens poco frecuentes' }
+          - { text: 'Reduce la temperatura' }
+        explanation: 'Así el modelo aprende a predecir el siguiente token sin «ver» la respuesta.'
+      - id: rope
+        kind: single
+        prompt: '¿Qué hace RoPE, la codificación de posición más usada en los LLM actuales?'
+        options:
+          - { text: 'Rota los vectores según la posición para codificar distancias relativas entre tokens', correct: true }
+          - { text: 'Ordena alfabéticamente los tokens' }
+          - { text: 'Comprime el vocabulario' }
+          - { text: 'Elige el siguiente token' }
+        explanation: 'Codificar la distancia relativa ayuda a generalizar y a extender la ventana de contexto.'
+      - id: top-p
+        kind: single
+        prompt: '¿Qué hace el muestreo top-p con p = 0,9?'
+        options:
+          - { text: 'Elige solo entre los tokens más probables cuya probabilidad acumulada llega a 0,9', correct: true }
+          - { text: 'Elige siempre el token más probable' }
+          - { text: 'Descarta el 90 % del vocabulario al azar' }
+          - { text: 'Multiplica la temperatura por 0,9' }
+        explanation: 'Evita los tokens muy improbables manteniendo algo de variedad.'
+      - id: lost-middle
+        kind: multiple
+        prompt: 'El modelo pasa por alto cláusulas que están en mitad de un contrato largo. ¿Qué ayuda?'
+        options:
+          - { text: 'Recuperar solo los fragmentos relevantes', correct: true }
+          - { text: 'Colocar la información clave al principio o al final', correct: true }
+          - { text: 'Evaluar con documentos largos reales del dominio', correct: true }
+          - { text: 'Subir la temperatura para que explore más' }
+        explanation: 'La información en mitad de contextos muy largos se aprovecha peor; menos contexto y mejor ordenado funciona mejor.'
+      - id: softmax-fill
+        kind: fill
+        prompt: 'La función que convierte las puntuaciones en pesos positivos que suman 1 se llama ____.'
+        accept: [softmax]
+        explanation: 'También se usa en la última capa para obtener la distribución sobre el vocabulario.'
+      - id: decoder-fill
+        kind: fill
+        prompt: 'Los LLM actuales son, en su mayoría, transformers solo ____.'
+        accept: [decodificador, decoder, decodificadores]
+        explanation: 'Generan texto token a token con una máscara causal.'
   en:
     title: Inside the transformer
-    intro: The numbers change on each attempt. Answer with 4 decimals.
-    itemsPerAttempt: 5
+    intro: Answer 10 random questions on embeddings, attention, softmax, and generation. The numbers change on each attempt.
+    itemsPerAttempt: 10
     items:
       - id: softmax2
         kind: numeric
-        prompt: 'A token has attention scores **{a}** and **{b}** over two tokens. What weight does the first one get after softmax?'
+        prompt: 'A token has attention scores **{a}** and **{b}** over two tokens. What weight does the first one get after softmax? (4 decimals)'
         vars:
           a: { min: -2, max: 3, step: 0.5 }
           b: { min: -2, max: 3, step: 0.5 }
@@ -73,27 +171,60 @@ content:
         explanation: 'softmax = e^a / (e^a + e^b). If a = b, each gets 0.5.'
       - id: temperature
         kind: numeric
-        prompt: 'With scores **{a}** and 0 and temperature **{t}**, what probability does the first token get? (divide the scores by the temperature before the softmax)'
+        prompt: 'With scores **{a}** and 0 and temperature **{t}**, what probability does the first token get? Divide the scores by the temperature before the softmax. (4 decimals)'
         vars:
           a: { min: 1, max: 4, step: 0.5 }
           t: { min: 0.5, max: 2, step: 0.5 }
         answer: round(exp(a / t) / (exp(a / t) + 1), 4)
         tolerance: 0.0005
         explanation: 'At low temperature probability concentrates; at high temperature it spreads out.'
+      - id: quadratic-ratio
+        kind: numeric
+        prompt: 'The context grows from **{a}** thousand to **{b}** thousand tokens. Roughly how many times more comparisons does standard attention make? (2 decimals)'
+        vars:
+          a: { min: 10, max: 50, step: 10 }
+          b: { min: 20, max: 200, step: 20 }
+        answer: round(pow(b / max(a, 1), 2), 2)
+        tolerance: 0.01
+        explanation: 'Every token is compared with every other one: comparisons grow with the square of the length, (b ÷ a)².'
+      - id: scaled-score
+        kind: numeric
+        prompt: 'The dot product between a query and a key is **{s}**, and the vector dimension is **{d}**. What is the scaled score that goes into the softmax? (4 decimals)'
+        vars:
+          s: { min: 1, max: 20, step: 1 }
+          d: { min: 16, max: 256, step: 16 }
+        answer: round(s / sqrt(max(d, 1)), 4)
+        tolerance: 0.0005
+        explanation: 'Scaled score = dot product ÷ √d. It keeps the softmax from saturating with large vectors.'
       - id: qkv
         kind: order
         prompt: Put the steps of self-attention for one token in order.
         steps:
           - Compute its query, and the keys and values of every token
-          - Compare the query with each key to get scores
+          - Multiply the query by each key and divide by √d
           - Apply softmax to turn the scores into weights that add up to 1
           - Average the values weighted by those weights
-        explanation: 'Query × keys → softmax → weighted average of the values.'
+        explanation: 'Query × keys ÷ √d → softmax → weighted average of the values.'
+      - id: generation-order
+        kind: order
+        prompt: Put in order what happens to generate one token in an LLM.
+        steps:
+          - Split the text into tokens
+          - Turn the tokens into embeddings with position information
+          - Pass through the attention and dense layers
+          - Get a probability distribution over the vocabulary
+          - Pick the next token with temperature and top-p
+        explanation: 'The chosen token is appended to the input, and the cycle repeats for the next one.'
       - id: position
         kind: truefalse
         prompt: 'Without position information, a transformer could not tell the order of words.'
         answer: true
-        explanation: Attention treats tokens as a set; position is added to the embeddings.
+        explanation: 'Attention treats tokens as a set; position is added, for example with RoPE.'
+      - id: temp-zero
+        kind: truefalse
+        prompt: 'At temperature 0, an LLM served through an API always returns exactly the same answer.'
+        answer: false
+        explanation: 'It picks the most likely token, but batching and GPU arithmetic can introduce small differences.'
       - id: decoder
         kind: single
         prompt: 'What does a decoder LLM do at each generation step?'
@@ -102,7 +233,7 @@ content:
           - { text: 'It looks the answer up in an internal database' }
           - { text: 'It generates the whole sentence at once' }
           - { text: 'It translates the question into logical rules' }
-        explanation: It generates token by token; each chosen token is added to the context for the next step.
+        explanation: 'It generates token by token; each chosen token is added to the context for the next step.'
       - id: quadratic
         kind: single
         prompt: 'If you double the context length, roughly how does standard attention compute grow?'
@@ -111,4 +242,68 @@ content:
           - { text: 'Twice' }
           - { text: 'It does not change' }
           - { text: 'It halves' }
-        explanation: Each token is compared with every other one, so cost grows with the square of the length.
+        explanation: 'Each token is compared with every other one, so cost grows with the square of the length.'
+      - id: scaling
+        kind: single
+        prompt: 'Why are attention scores divided by √d?'
+        options:
+          - { text: 'So they do not grow with the vector dimension and the softmax does not saturate', correct: true }
+          - { text: 'To save GPU memory' }
+          - { text: 'To make scores always positive' }
+          - { text: 'To sort tokens by position' }
+        explanation: 'With very large scores, the softmax gives almost all the weight to one token and gradients become tiny.'
+      - id: multihead
+        kind: single
+        prompt: 'What are several attention heads in parallel for?'
+        options:
+          - { text: 'Each one can capture a different kind of relationship between tokens', correct: true }
+          - { text: 'To serve several users at once' }
+          - { text: 'To keep backup copies of the weights' }
+          - { text: 'To translate into several languages' }
+        explanation: 'Some heads track syntax, others references or topic; their results are combined.'
+      - id: causal-mask
+        kind: single
+        prompt: 'In a decoder transformer, what does the causal mask do?'
+        options:
+          - { text: 'It prevents each token from attending to later tokens', correct: true }
+          - { text: 'It hides personal data in the prompt' }
+          - { text: 'It removes rare tokens' }
+          - { text: 'It lowers the temperature' }
+        explanation: 'That way the model learns to predict the next token without "seeing" the answer.'
+      - id: rope
+        kind: single
+        prompt: 'What does RoPE, the most widely used position encoding in today''s LLMs, do?'
+        options:
+          - { text: 'It rotates vectors according to position to encode relative distances between tokens', correct: true }
+          - { text: 'It sorts tokens alphabetically' }
+          - { text: 'It compresses the vocabulary' }
+          - { text: 'It picks the next token' }
+        explanation: 'Encoding relative distance helps generalization and context window extension.'
+      - id: top-p
+        kind: single
+        prompt: 'What does top-p sampling with p = 0.9 do?'
+        options:
+          - { text: 'It chooses only among the most likely tokens whose cumulative probability reaches 0.9', correct: true }
+          - { text: 'It always picks the most likely token' }
+          - { text: 'It randomly discards 90% of the vocabulary' }
+          - { text: 'It multiplies the temperature by 0.9' }
+        explanation: 'It avoids very unlikely tokens while keeping some variety.'
+      - id: lost-middle
+        kind: multiple
+        prompt: 'The model misses clauses in the middle of a long contract. What helps?'
+        options:
+          - { text: 'Retrieving only the relevant passages', correct: true }
+          - { text: 'Placing key information at the start or end', correct: true }
+          - { text: 'Evaluating with real long documents from the domain', correct: true }
+          - { text: 'Raising the temperature so it explores more' }
+        explanation: 'Information in the middle of very long contexts is used less well; less, better-ordered context works better.'
+      - id: softmax-fill
+        kind: fill
+        prompt: 'The function that turns scores into positive weights that add up to 1 is called ____.'
+        accept: [softmax]
+        explanation: 'It is also used in the last layer to get the distribution over the vocabulary.'
+      - id: decoder-fill
+        kind: fill
+        prompt: 'Today''s LLMs are mostly ____-only transformers.'
+        accept: [decoder]
+        explanation: 'They generate text token by token with a causal mask.'

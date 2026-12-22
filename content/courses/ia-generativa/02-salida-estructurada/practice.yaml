@@ -1,0 +1,178 @@
+type: CODE
+shared:
+  language: python
+  entry: parse_invoice
+  visibleTests:
+    - name: Factura válida envuelta en un bloque de código Markdown
+      args:
+        - |-
+          ```json
+          {"invoice_number": "F-2026-0187", "total": 1250.5, "currency": "EUR", "due_date": "2027-01-15"}
+          ```
+      expected: { ok: true, data: { invoice_number: F-2026-0187, total: 1250.5, currency: EUR, due_date: '2027-01-15' } }
+    - name: Cuatro campos inválidos se informan en orden
+      args:
+        - '{"invoice_number": "  ", "total": "1.250,50", "currency": "eur", "due_date": "15/01/2027"}'
+      expected: { ok: false, errors: [invoice_number, total, currency, due_date] }
+    - name: Texto libre en lugar de JSON
+      args:
+        - 'Claro, aquí tienes la factura: número F-88, total 300 €'
+      expected: { ok: false, errors: [invalid_json] }
+    - name: Fecha imposible y campo no previsto
+      args:
+        - '{"invoice_number": "A-1", "total": 99, "currency": "USD", "due_date": "2027-02-30", "notes": "pagar pronto"}'
+      expected: { ok: false, errors: [due_date, 'unexpected_field:notes'] }
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values:
+          - '{"invoice_number": "B-77", "total": true, "currency": "USD", "due_date": "2027-03-01"}'
+          - '{"invoice_number": "C-9", "total": -15.2, "currency": "EUR", "due_date": "2027-03-01"}'
+          - '{"invoice_number": "D-10", "total": 1999.999, "currency": "GBP", "due_date": "2027-06-30"}'
+          - '{"invoice_number": 4512, "total": 10, "currency": "USD", "due_date": "20270101"}'
+          - '{"invoice_number": "E-5", "total": 480, "currency": "MXN", "due_date": "2027-04-10"}'
+          - '{"invoice_number": "F-1", "total": 12.345, "currency": "EUR", "due_date": "2026-12-31", "vat": 21, "approved": true}'
+          - '[{"invoice_number": "G-2", "total": 10}]'
+          - 'null'
+          - '{}'
+          - '{"invoice_number": "H-3", "total": 75.5, "currency": "JPY", "due_date": "2027-01-31"}'
+          - |-
+            ```json
+            {"invoice_number": "K-8", "total": 0.5, "currency": "USD", "due_date": "2027-12-01"}
+            ```
+          - '{"invoice_number": "L-4", "total": 310, "currency": "EUR", "due_date": "2027-13-01"'
+    edgeCases:
+      - args: ['']
+      - args: ["  ```\n{\"invoice_number\": \" Ñ-2026/ü \", \"total\": 0, \"currency\": \"MXN\", \"due_date\": \"2028-02-29\"}\n```  "]
+      - args: ['{"invoice_number": "F-1", "total": NaN, "currency": "GBP", "due_date": "2026-12-31"}']
+      - args: ['{"invoice_number": "F-2", "total": Infinity, "currency": "EUR", "due_date": "2026-12-31"}']
+    reference: |
+      import json
+      import math
+      from datetime import date
+
+      ALLOWED_CURRENCIES = ("EUR", "USD", "MXN", "GBP")
+      FIELDS = ("invoice_number", "total", "currency", "due_date")
+
+
+      def parse_invoice(raw):
+          text = raw.strip()
+          if text.startswith("```"):
+              lines = text.split("\n")
+              if len(lines) >= 2 and lines[-1].strip() == "```":
+                  text = "\n".join(lines[1:-1]).strip()
+          try:
+              value = json.loads(text)
+          except ValueError:
+              return {"ok": False, "errors": ["invalid_json"]}
+          if not isinstance(value, dict):
+              return {"ok": False, "errors": ["not_an_object"]}
+
+          errors = []
+          number = value.get("invoice_number")
+          if not isinstance(number, str) or not number.strip():
+              errors.append("invoice_number")
+          total = value.get("total")
+          if (
+              isinstance(total, bool)
+              or not isinstance(total, (int, float))
+              or not math.isfinite(total)
+              or total < 0
+          ):
+              errors.append("total")
+          currency = value.get("currency")
+          if not isinstance(currency, str) or currency not in ALLOWED_CURRENCIES:
+              errors.append("currency")
+          due_date = value.get("due_date")
+          if not _is_iso_date(due_date):
+              errors.append("due_date")
+          for key in sorted(value):
+              if key not in FIELDS:
+                  errors.append("unexpected_field:" + key)
+
+          if errors:
+              return {"ok": False, "errors": errors}
+          return {
+              "ok": True,
+              "data": {
+                  "invoice_number": number.strip(),
+                  "total": round(float(total), 2),
+                  "currency": currency,
+                  "due_date": due_date,
+              },
+          }
+
+
+      def _is_iso_date(value):
+          if not isinstance(value, str) or len(value) != 10:
+              return False
+          try:
+              return date.fromisoformat(value).isoformat() == value
+          except ValueError:
+              return False
+content:
+  es:
+    title: Validador de facturas extraídas por un LLM
+    instructions: |
+      **Contexto:** un LLM extrae datos de 12 000 facturas de proveedores al mes y los envía al ERP. Hasta ahora, cualquier respuesta llegaba sin comprobar: importes en texto, monedas en minúsculas y fechas imposibles. Necesitas la capa de validación que decide qué pasa y qué va a revisión.
+
+      Implementa `parse_invoice(raw)`, donde `raw` es el texto tal como lo devolvió el modelo. Devuelve un diccionario.
+
+      **Requisitos (en este orden):**
+
+      1. Quita los espacios al principio y al final. Si el texto empieza por ```` ``` ```` y su última línea es ```` ``` ````, descarta la primera y la última línea (el bloque de código Markdown) y vuelve a quitar espacios.
+      2. Interpreta el texto con `json.loads`. Si falla, devuelve `{"ok": False, "errors": ["invalid_json"]}`.
+      3. Si el resultado no es un objeto JSON (diccionario), devuelve `{"ok": False, "errors": ["not_an_object"]}`.
+      4. Comprueba los campos en este orden y añade a `errors` el nombre de cada uno que no cumpla (un campo ausente no cumple):
+         - `invoice_number`: texto que no queda vacío tras quitar espacios.
+         - `total`: número (`int` o `float`, nunca booleano), finito y mayor o igual que 0.
+         - `currency`: exactamente uno de `EUR`, `USD`, `MXN` o `GBP`.
+         - `due_date`: texto con formato `AAAA-MM-DD` que corresponde a una fecha real del calendario.
+      5. Después, por cada clave no prevista, en orden alfabético, añade `"unexpected_field:<clave>"`.
+      6. Si hay errores, devuelve `{"ok": False, "errors": errors}`. Si no, devuelve `{"ok": True, "data": {...}}` con `invoice_number` sin espacios en los extremos, `total` como `float` redondeado a 2 decimales con `round`, y `currency` y `due_date` sin cambios.
+    starter: |
+      import json
+      import math
+      from datetime import date
+
+      ALLOWED_CURRENCIES = ("EUR", "USD", "MXN", "GBP")
+      FIELDS = ("invoice_number", "total", "currency", "due_date")
+
+
+      def parse_invoice(raw):
+          # Devuelve {"ok": True, "data": {...}} o {"ok": False, "errors": [...]}
+          # siguiendo los requisitos del enunciado, en su orden.
+          pass
+  en:
+    title: Validator for LLM-extracted invoices
+    instructions: |
+      **Context:** an LLM extracts data from 12,000 supplier invoices a month and sends it to the ERP. Until now, every response went through unchecked: amounts as text, lowercase currencies, and impossible dates. You need the validation layer that decides what passes and what goes to review.
+
+      Implement `parse_invoice(raw)`, where `raw` is the text exactly as the model returned it. Return a dictionary.
+
+      **Requirements (in this order):**
+
+      1. Strip whitespace at the start and end. If the text starts with ```` ``` ```` and its last line is ```` ``` ````, drop the first and last lines (the Markdown code block) and strip whitespace again.
+      2. Parse the text with `json.loads`. If that fails, return `{"ok": False, "errors": ["invalid_json"]}`.
+      3. If the result is not a JSON object (dictionary), return `{"ok": False, "errors": ["not_an_object"]}`.
+      4. Check the fields in this order and append the name of each one that fails to `errors` (a missing field fails):
+         - `invoice_number`: text that is not empty after stripping whitespace.
+         - `total`: a number (`int` or `float`, never a boolean), finite, and greater than or equal to 0.
+         - `currency`: exactly one of `EUR`, `USD`, `MXN`, or `GBP`.
+         - `due_date`: text in `YYYY-MM-DD` format that is a real calendar date.
+      5. Then, for each unexpected key, in alphabetical order, append `"unexpected_field:<key>"`.
+      6. If there are errors, return `{"ok": False, "errors": errors}`. Otherwise, return `{"ok": True, "data": {...}}` with `invoice_number` stripped, `total` as a `float` rounded to 2 decimals with `round`, and `currency` and `due_date` unchanged.
+    starter: |
+      import json
+      import math
+      from datetime import date
+
+      ALLOWED_CURRENCIES = ("EUR", "USD", "MXN", "GBP")
+      FIELDS = ("invoice_number", "total", "currency", "due_date")
+
+
+      def parse_invoice(raw):
+          # Return {"ok": True, "data": {...}} or {"ok": False, "errors": [...]}
+          # following the requirements in order.
+          pass

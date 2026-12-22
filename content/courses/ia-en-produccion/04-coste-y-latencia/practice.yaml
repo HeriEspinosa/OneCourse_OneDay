@@ -1,0 +1,329 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: El asistente legal que costaba más de lo que facturaba
+    intro: Responde 10 preguntas al azar sobre el coste por token, la caché de prompts, el enrutado entre modelos, los lotes y la latencia.
+    itemsPerAttempt: 10
+    items:
+      - id: cost-drivers
+        kind: multiple
+        prompt: '¿Qué aumenta el coste de una petición a un LLM de pago por token?'
+        options:
+          - { text: 'Un prompt de entrada más largo', correct: true }
+          - { text: 'Una respuesta más larga', correct: true }
+          - { text: 'Un esfuerzo de razonamiento más alto, porque esos tokens se cobran como salida', correct: true }
+          - { text: 'Mostrar la respuesta con *streaming*' }
+        explanation: 'El coste sale de los tokens de entrada y de salida, incluidos los de razonamiento. El *streaming* cambia cómo se entrega la respuesta, no cuánto cuesta.'
+      - id: cache-order
+        kind: single
+        prompt: '¿Cómo debes estructurar un prompt para aprovechar la caché de prompts?'
+        options:
+          - { text: 'Contenido estable primero (instrucciones, herramientas, documentos) y lo variable al final', correct: true }
+          - { text: 'La pregunta del usuario primero y las instrucciones al final' }
+          - { text: 'Cambiar el orden de las instrucciones en cada petición' }
+          - { text: 'Da igual el orden: la caché compara el significado' }
+        explanation: 'La caché reutiliza el prefijo idéntico más largo: cualquier cambio al principio invalida todo lo que viene detrás.'
+      - id: cache-break
+        kind: single
+        prompt: 'La tasa de acierto de la caché de prompts es casi cero. El prompt empieza con «Hoy es 22/12/2026, 10:41. Usuario: Ana Pérez», donde la fecha y el nombre cambian en cada petición, y sigue con 5 000 tokens de instrucciones fijas. ¿Qué pasa?'
+        options:
+          - { text: 'El contenido variable al principio cambia el prefijo en cada petición; hay que moverlo al final', correct: true }
+          - { text: 'Las instrucciones son demasiado largas para la caché' }
+          - { text: 'La caché solo funciona con el modelo pequeño' }
+          - { text: 'Hay que repetir las instrucciones dos veces' }
+        explanation: 'Con la fecha y el nombre al final, los 5 000 tokens fijos forman un prefijo idéntico que se reutiliza.'
+      - id: routing
+        kind: single
+        prompt: '¿Cómo se implanta con seguridad un enrutado entre un modelo pequeño y uno grande?'
+        options:
+          - { text: 'Validar por categoría con el conjunto de evaluación qué resuelve bien el pequeño y escalar al grande cuando la respuesta no supera la validación', correct: true }
+          - { text: 'Mandar todo al pequeño y volver al grande si hay quejas' }
+          - { text: 'Elegir el modelo al azar para repartir el coste' }
+          - { text: 'Usar siempre el grande para no arriesgar' }
+        explanation: 'El enrutado ahorra solo si la calidad se mantiene, y eso se demuestra con evaluación y una vía de escalado.'
+      - id: batch
+        kind: single
+        prompt: '¿Qué tarea encaja mejor en una API de lotes?'
+        options:
+          - { text: 'Clasificar cada noche los 200 000 correos recibidos durante el día', correct: true }
+          - { text: 'Responder en un chat a un cliente que espera' }
+          - { text: 'Autocompletar el texto mientras el usuario escribe' }
+          - { text: 'Un asistente de voz en una llamada en directo' }
+        explanation: 'Los lotes devuelven los resultados en horas a cambio de un descuento habitual del 50 %: solo sirven para lo que no es interactivo.'
+      - id: semantic-cache
+        kind: multiple
+        prompt: '¿Qué controles necesita una caché semántica en un producto con varios clientes?'
+        options:
+          - { text: 'Un umbral de similitud validado para no devolver respuestas a preguntas distintas', correct: true }
+          - { text: 'Aislamiento por cliente y por permisos', correct: true }
+          - { text: 'Invalidación cuando cambian los documentos de origen', correct: true }
+          - { text: 'Compartirla entre todos los clientes para maximizar los aciertos' }
+        explanation: 'Una caché compartida puede filtrar datos de un cliente a otro y una similitud laxa devuelve respuestas equivocadas.'
+      - id: ttft
+        kind: single
+        prompt: '¿Qué reduce sobre todo el tiempo hasta el primer token (TTFT)?'
+        options:
+          - { text: 'Una entrada más corta o cacheada, porque el prellenado procesa toda la entrada antes de generar', correct: true }
+          - { text: 'Pedir una respuesta más larga' }
+          - { text: 'Subir el esfuerzo de razonamiento' }
+          - { text: 'Añadir más ejemplos al prompt' }
+        explanation: 'El TTFT depende de la cola y del prellenado. La longitud de la salida afecta al tiempo total, no al primer token.'
+      - id: streaming
+        kind: single
+        prompt: '¿Qué consigue el *streaming* de la respuesta?'
+        options:
+          - { text: 'Mejora la latencia percibida: el usuario empieza a leer antes, aunque el tiempo total y el coste sean iguales', correct: true }
+          - { text: 'Reduce el coste a la mitad' }
+          - { text: 'Hace que el modelo genere más rápido' }
+          - { text: 'Elimina la necesidad de limitar la salida' }
+        explanation: 'Es una mejora de experiencia, no de eficiencia: combínala con otras palancas.'
+      - id: reasoning-effort
+        kind: single
+        prompt: 'Una clasificación sencilla de tickets en cinco categorías usa un modelo de razonamiento con esfuerzo alto. ¿Qué haces?'
+        options:
+          - { text: 'Bajar el esfuerzo de razonamiento o usar un modelo sin razonamiento, y comprobar la precisión con el conjunto de evaluación', correct: true }
+          - { text: 'Subir aún más el esfuerzo para asegurar la precisión' }
+          - { text: 'Nada: los tokens de razonamiento son gratis' }
+          - { text: 'Quitar la evaluación para ahorrar' }
+        explanation: 'Los tokens de razonamiento se cobran como salida y añaden latencia; las tareas simples no los necesitan.'
+      - id: self-host
+        kind: single
+        prompt: '¿Cuándo suele compensar servir un modelo abierto propio (por ejemplo, con vLLM)?'
+        options:
+          - { text: 'Con un volumen alto y estable, requisitos de residencia de datos y un equipo capaz de operarlo', correct: true }
+          - { text: 'Siempre: las GPU propias son gratis' }
+          - { text: 'Cuando el volumen es bajo e irregular' }
+          - { text: 'Cuando no hay nadie para mantener la infraestructura' }
+        explanation: 'Las GPU cuestan aunque estén ociosas. Calcula el punto de equilibrio con tu volumen real.'
+      - id: quantization-myth
+        kind: truefalse
+        prompt: 'Cuantizar un modelo a 4 bits nunca afecta a la calidad de sus respuestas.'
+        answer: false
+        explanation: 'La cuantización reduce memoria y coste, pero puede degradar la calidad: se valida con el conjunto de evaluación como cualquier cambio.'
+      - id: optimize-order
+        kind: order
+        prompt: Ordena un proceso seguro de optimización de coste.
+        steps:
+          - Medir la línea base de coste y latencia por funcionalidad
+          - Definir la puerta de calidad con el conjunto de evaluación
+          - Aplicar una palanca, por ejemplo la caché de prompts
+          - Comprobar la calidad y el ahorro con la evaluación
+          - Desplegarla de forma gradual vigilando las métricas
+        explanation: 'Sin línea base no sabes si mejoraste, y sin puerta de calidad no sabes qué rompiste.'
+      - id: latency-order
+        kind: order
+        prompt: Ordena las etapas de la latencia de una petición a un LLM.
+        steps:
+          - Cola y red hasta el proveedor
+          - Prellenado de toda la entrada
+          - Primer token generado
+          - Generación del resto de tokens
+          - Validación de la respuesta
+        explanation: 'El TTFT abarca hasta el primer token; después, la latencia crece con cada token de salida.'
+      - id: ttft-fill
+        kind: fill
+        prompt: 'El tiempo hasta el primer token se suele abreviar con la sigla ____.'
+        accept: [TTFT]
+        explanation: 'Del inglés *time to first token*. Es la métrica clave de la latencia percibida en interfaces con *streaming*.'
+      - id: batch-fill
+        kind: fill
+        prompt: 'Las tareas no interactivas pueden enviarse a la API de ____, que devuelve los resultados en horas con un descuento habitual del 50 %.'
+        accept: [lotes, batch]
+        explanation: 'En inglés, *batch API*.'
+      - id: cost-calc
+        kind: numeric
+        prompt: 'Un modelo cuesta 3 USD por millón de tokens de entrada y 15 USD por millón de salida. Cada petición usa **{i}** tokens de entrada y **{o}** de salida. ¿Cuánto cuestan **{n}** mil peticiones? (USD, 2 decimales)'
+        vars:
+          i: { min: 1000, max: 8000, step: 500 }
+          o: { min: 100, max: 1000, step: 50 }
+          n: { min: 10, max: 100, step: 10 }
+        answer: round((i * 3 + o * 15) / 1000000 * n * 1000, 2)
+        tolerance: 0.01
+        unit: USD
+        explanation: 'Coste por petición = entrada × 3 ÷ 1 000 000 + salida × 15 ÷ 1 000 000; después se multiplica por el número de peticiones.'
+      - id: cache-calc
+        kind: numeric
+        prompt: 'Cada petición usa **{i}** tokens de entrada a 3 USD por millón. El **{c} %** es un prefijo cacheado que se cobra al 10 % del precio (0,3 USD por millón). ¿Cuánto cuesta la entrada de mil peticiones? (USD, 3 decimales)'
+        vars:
+          i: { min: 2000, max: 10000, step: 1000 }
+          c: { min: 50, max: 95, step: 5 }
+        answer: round(1000 * (i * (1 - c / 100) * 3 + i * c / 100 * 0.3) / 1000000, 3)
+        tolerance: 0.001
+        unit: USD
+        explanation: 'Coste = tokens sin caché × 3 + tokens cacheados × 0,3, dividido entre un millón y multiplicado por mil peticiones.'
+      - id: routing-calc
+        kind: numeric
+        prompt: 'Mil peticiones cuestan **{g}** USD con el modelo grande y **{s}** USD con el pequeño. El enrutador envía el **{p} %** al pequeño. ¿Cuánto cuestan ahora mil peticiones? (USD, 2 decimales)'
+        vars:
+          g: { min: 10, max: 30, step: 1 }
+          s: { min: 0.5, max: 3, step: 0.5 }
+          p: { min: 50, max: 90, step: 5 }
+        answer: round(p / 100 * s + (1 - p / 100) * g, 2)
+        tolerance: 0.01
+        unit: USD
+        explanation: 'Coste mezclado = proporción al pequeño × su coste + proporción al grande × su coste.'
+  en:
+    title: The legal assistant that cost more than it billed
+    intro: Answer 10 random questions on per-token cost, prompt caching, model routing, batching, and latency.
+    itemsPerAttempt: 10
+    items:
+      - id: cost-drivers
+        kind: multiple
+        prompt: 'What increases the cost of a request to a pay-per-token LLM?'
+        options:
+          - { text: 'A longer input prompt', correct: true }
+          - { text: 'A longer answer', correct: true }
+          - { text: 'Higher reasoning effort, because those tokens are billed as output', correct: true }
+          - { text: 'Showing the answer with streaming' }
+        explanation: 'Cost comes from input and output tokens, reasoning tokens included. Streaming changes how the answer is delivered, not what it costs.'
+      - id: cache-order
+        kind: single
+        prompt: 'How should you structure a prompt to take advantage of prompt caching?'
+        options:
+          - { text: 'Stable content first (instructions, tools, documents) and variable content at the end', correct: true }
+          - { text: 'The user''s question first and the instructions at the end' }
+          - { text: 'Change the order of the instructions on every request' }
+          - { text: 'Order does not matter: the cache compares meaning' }
+        explanation: 'The cache reuses the longest identical prefix: any change at the start invalidates everything after it.'
+      - id: cache-break
+        kind: single
+        prompt: 'The prompt cache hit rate is almost zero. The prompt starts with "Today is 12/22/2026, 10:41. User: Ana Pérez", where the date and name change on every request, followed by 5,000 tokens of fixed instructions. What is happening?'
+        options:
+          - { text: 'The variable content at the start changes the prefix on every request; move it to the end', correct: true }
+          - { text: 'The instructions are too long for the cache' }
+          - { text: 'Caching only works with the small model' }
+          - { text: 'The instructions must be repeated twice' }
+        explanation: 'With the date and name at the end, the 5,000 fixed tokens form an identical prefix that gets reused.'
+      - id: routing
+        kind: single
+        prompt: 'How do you safely introduce routing between a small and a large model?'
+        options:
+          - { text: 'Validate per category with the evaluation set what the small model handles well, and escalate to the large one when the answer fails validation', correct: true }
+          - { text: 'Send everything to the small model and switch back if there are complaints' }
+          - { text: 'Pick the model at random to spread the cost' }
+          - { text: 'Always use the large model to avoid risk' }
+        explanation: 'Routing only saves money if quality holds, and that is proven with evaluation and an escalation path.'
+      - id: batch
+        kind: single
+        prompt: 'Which task fits a batch API best?'
+        options:
+          - { text: 'Classifying every night the 200,000 emails received during the day', correct: true }
+          - { text: 'Answering a waiting customer in a chat' }
+          - { text: 'Autocompleting text while the user types' }
+          - { text: 'A voice assistant on a live call' }
+        explanation: 'Batches return results within hours in exchange for a usual 50% discount: they only suit non-interactive work.'
+      - id: semantic-cache
+        kind: multiple
+        prompt: 'Which controls does a semantic cache need in a multi-customer product?'
+        options:
+          - { text: 'A validated similarity threshold so it does not return answers to different questions', correct: true }
+          - { text: 'Isolation per customer and per permissions', correct: true }
+          - { text: 'Invalidation when source documents change', correct: true }
+          - { text: 'Sharing it across all customers to maximize hits' }
+        explanation: 'A shared cache can leak one customer''s data to another, and a loose similarity returns wrong answers.'
+      - id: ttft
+        kind: single
+        prompt: 'What mainly reduces time to first token (TTFT)?'
+        options:
+          - { text: 'A shorter or cached input, because prefill processes the whole input before generating', correct: true }
+          - { text: 'Asking for a longer answer' }
+          - { text: 'Raising the reasoning effort' }
+          - { text: 'Adding more examples to the prompt' }
+        explanation: 'TTFT depends on queueing and prefill. Output length affects total time, not the first token.'
+      - id: streaming
+        kind: single
+        prompt: 'What does streaming the answer achieve?'
+        options:
+          - { text: 'It improves perceived latency: the user starts reading sooner, even though total time and cost stay the same', correct: true }
+          - { text: 'It cuts the cost in half' }
+          - { text: 'It makes the model generate faster' }
+          - { text: 'It removes the need to limit output' }
+        explanation: 'It is an experience improvement, not an efficiency one: combine it with other levers.'
+      - id: reasoning-effort
+        kind: single
+        prompt: 'A simple classification of tickets into five categories uses a reasoning model at high effort. What do you do?'
+        options:
+          - { text: 'Lower the reasoning effort or use a non-reasoning model, and check accuracy with the evaluation set', correct: true }
+          - { text: 'Raise the effort even more to ensure accuracy' }
+          - { text: 'Nothing: reasoning tokens are free' }
+          - { text: 'Drop the evaluation to save money' }
+        explanation: 'Reasoning tokens are billed as output and add latency; simple tasks do not need them.'
+      - id: self-host
+        kind: single
+        prompt: 'When does serving your own open model (for example, with vLLM) usually pay off?'
+        options:
+          - { text: 'With high, stable volume, data residency requirements, and a team able to run it', correct: true }
+          - { text: 'Always: your own GPUs are free' }
+          - { text: 'When volume is low and irregular' }
+          - { text: 'When nobody is available to maintain the infrastructure' }
+        explanation: 'GPUs cost money even when idle. Compute the break-even point with your real volume.'
+      - id: quantization-myth
+        kind: truefalse
+        prompt: 'Quantizing a model to 4 bits never affects the quality of its answers.'
+        answer: false
+        explanation: 'Quantization reduces memory and cost, but it can degrade quality: validate it with the evaluation set like any other change.'
+      - id: optimize-order
+        kind: order
+        prompt: Put a safe cost optimization process in order.
+        steps:
+          - Measure the cost and latency baseline per feature
+          - Define the quality gate with the evaluation set
+          - Apply one lever, for example prompt caching
+          - Check quality and savings with the evaluation
+          - Roll it out gradually while monitoring the metrics
+        explanation: 'Without a baseline you do not know whether you improved, and without a quality gate you do not know what you broke.'
+      - id: latency-order
+        kind: order
+        prompt: Put the latency stages of an LLM request in order.
+        steps:
+          - Queueing and network to the provider
+          - Prefill of the whole input
+          - First token generated
+          - Generation of the remaining tokens
+          - Validation of the answer
+        explanation: 'TTFT covers everything up to the first token; after that, latency grows with each output token.'
+      - id: ttft-fill
+        kind: fill
+        prompt: 'Time to first token is usually abbreviated as ____.'
+        accept: [TTFT]
+        explanation: 'It is the key perceived-latency metric in streaming interfaces.'
+      - id: batch-fill
+        kind: fill
+        prompt: 'Non-interactive tasks can be sent to the ____ API, which returns results within hours at a usual 50% discount.'
+        accept: [batch]
+        explanation: 'Batch processing trades immediacy for price.'
+      - id: cost-calc
+        kind: numeric
+        prompt: 'A model costs $3 per million input tokens and $15 per million output tokens. Each request uses **{i}** input tokens and **{o}** output tokens. How much do **{n}** thousand requests cost? (USD, 2 decimals)'
+        vars:
+          i: { min: 1000, max: 8000, step: 500 }
+          o: { min: 100, max: 1000, step: 50 }
+          n: { min: 10, max: 100, step: 10 }
+        answer: round((i * 3 + o * 15) / 1000000 * n * 1000, 2)
+        tolerance: 0.01
+        unit: USD
+        explanation: 'Cost per request = input × 3 ÷ 1,000,000 + output × 15 ÷ 1,000,000; then multiply by the number of requests.'
+      - id: cache-calc
+        kind: numeric
+        prompt: 'Each request uses **{i}** input tokens at $3 per million. **{c}%** of them is a cached prefix billed at 10% of the price ($0.30 per million). How much does the input of one thousand requests cost? (USD, 3 decimals)'
+        vars:
+          i: { min: 2000, max: 10000, step: 1000 }
+          c: { min: 50, max: 95, step: 5 }
+        answer: round(1000 * (i * (1 - c / 100) * 3 + i * c / 100 * 0.3) / 1000000, 3)
+        tolerance: 0.001
+        unit: USD
+        explanation: 'Cost = uncached tokens × 3 + cached tokens × 0.3, divided by one million and multiplied by one thousand requests.'
+      - id: routing-calc
+        kind: numeric
+        prompt: 'One thousand requests cost **{g}** USD with the large model and **{s}** USD with the small one. The router sends **{p}%** to the small model. How much do one thousand requests cost now? (USD, 2 decimals)'
+        vars:
+          g: { min: 10, max: 30, step: 1 }
+          s: { min: 0.5, max: 3, step: 0.5 }
+          p: { min: 50, max: 90, step: 5 }
+        answer: round(p / 100 * s + (1 - p / 100) * g, 2)
+        tolerance: 0.01
+        unit: USD
+        explanation: 'Blended cost = share to the small model × its cost + share to the large model × its cost.'

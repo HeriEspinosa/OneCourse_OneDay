@@ -1,0 +1,410 @@
+type: SIMULATION
+content:
+  es:
+    title: 'Black Friday: el checkout falla en la versión 5.3.0'
+    intro: 'Eres responsable de lanzamientos de una app de moda con 2,1 millones de usuarios. Es lunes de la semana del Black Friday y el checkout está fallando. Cada decisión cambia lo que pasa después.'
+    competencies:
+      - { id: riesgo, label: Gestión de riesgo }
+      - { id: rigor, label: Rigor técnico }
+      - { id: stakeholders, label: Comunicación con stakeholders }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'Lunes, 9:10. La versión 5.3.0 lleva tres días publicada: 100 % del *staged rollout* en Google Play y fase del 20 % del *phased release* en App Store. Las sesiones sin fallos han caído del 99,6 % al 97,1 % y soporte suma 180 tickets sobre el código de descuento. ¿Qué haces primero?'
+        choices:
+          - text: 'Pausar el *phased release* de App Store y el *staged rollout* de Google Play, y abrir un incidente con los datos de Sentry.'
+            next: diagnostico
+            effects: { riesgo: 2, rigor: 1 }
+            feedback: 'Contienes el daño: ninguna instalación nueva recibe 5.3.0 mientras investigas.'
+          - text: 'Analizar Sentry con calma durante una hora antes de tocar ningún despliegue.'
+            next: diagnostico_tarde
+            effects: { riesgo: -1, rigor: 1 }
+            feedback: 'El análisis es necesario, pero mientras tanto el fallo sigue llegando a usuarios nuevos.'
+          - text: 'Publicar ya una OTA al 100 % que revierte el último commit del checkout.'
+            next: ota_a_ciegas
+            effects: { riesgo: -2 }
+            feedback: 'Actúas rápido, pero sin saber qué revierte el commit ni validarlo en `preview`.'
+      diagnostico:
+        text: 'Sentry muestra un `TypeError` en `applyCoupon` (JavaScript) cuando el cupón no trae divisa. La huella de la rama del arreglo coincide con la del binario 5.3.0. Producto pide incluir en el mismo arreglo el nuevo SDK nativo de pagos v9. ¿Cómo lo planteas?'
+        choices:
+          - text: 'Separar: el arreglo JS irá por OTA sobre la huella actual y el SDK nativo, en su propio build 5.3.1.'
+            next: plan_ota
+            effects: { rigor: 2, riesgo: 1 }
+            feedback: 'El arreglo urgente no queda atado a la revisión de tiendas ni a los riesgos del SDK.'
+          - text: 'Incluir el SDK y el arreglo en un build nativo urgente y pedir revisión acelerada.'
+            next: build_mixto
+            effects: { riesgo: -1, stakeholders: 1 }
+            feedback: 'Contentas a producto, pero un arreglo de minutos pasa a depender de un build y de la revisión.'
+          - text: 'Publicar ambos cambios en la misma OTA: el SDK nuevo se inicializa desde JavaScript.'
+            next: ota_incompatible
+            effects: { rigor: -2 }
+            feedback: 'Un SDK nativo cambia la huella: no puede llegar a un binario que no lo contiene.'
+      diagnostico_tarde:
+        text: 'Una hora después tienes la causa: un error JS en `applyCoupon`. En ese tiempo 41 000 sesiones más fallaron en el checkout y soporte ya suma 300 tickets. La directora de e-commerce pide una explicación. ¿Qué haces?'
+        choices:
+          - text: 'Pausar ya los despliegues de tienda, informar a la directora con los datos y preparar el arreglo por OTA.'
+            next: plan_ota
+            effects: { riesgo: 1, stakeholders: 1 }
+            feedback: 'Recuperas el control, aunque la hora sin contener tuvo un coste.'
+          - text: 'Preparar un build nativo completo con el arreglo y el SDK de pagos.'
+            next: build_mixto
+            effects: { riesgo: -1 }
+            feedback: 'Eliges el canal más lento para un arreglo que podía ir por OTA.'
+          - text: 'Responder que el problema está en la pasarela del banco y que se resolverá solo.'
+            next: final_deficiente
+            effects: { stakeholders: -2, rigor: -1 }
+            feedback: 'Culpar a un tercero sin datos destruye la confianza y retrasa el arreglo.'
+      ota_a_ciegas:
+        text: 'La OTA llegó al 100 % en cuatro minutos. El revert también deshizo un cambio de textos legales: ahora 8 000 sesiones ven precios sin IVA. El checkout sigue fallando con cupones sin divisa. ¿Qué haces?'
+        choices:
+          - text: 'Republicar la actualización anterior, pausar los despliegues de tienda y rehacer el arreglo con diagnóstico y `preview`.'
+            next: plan_ota
+            effects: { riesgo: 1, rigor: 1 }
+            feedback: 'Vuelves a un estado conocido y recuperas un proceso controlado.'
+          - text: 'Corregir los textos con otra OTA directa al 100 %.'
+            next: final_deficiente
+            effects: { riesgo: -1 }
+            feedback: 'Encadenas parches a ciegas: el checkout sigue roto y el riesgo de otro error crece.'
+          - text: 'Esperar al build nativo programado para la semana que viene.'
+            next: final_fallido
+            effects: { riesgo: -2, stakeholders: -1 }
+            feedback: 'Dejas precios incorrectos y un checkout roto durante la semana de más ventas.'
+      ota_incompatible:
+        text: 'EAS detecta que la huella cambió y no entrega la OTA a los binarios 5.3.0. Un desarrollador propone forzar el `runtimeVersion` antiguo para que la actualización llegue igualmente. ¿Qué decides?'
+        choices:
+          - text: 'Respetar la huella: el SDK irá en un build propio y el arreglo JS, solo, por OTA.'
+            next: plan_ota
+            effects: { rigor: 2 }
+            feedback: 'La huella cumplió su función: evitar que un JS que llama a código nativo ausente llegue a producción.'
+          - text: 'Forzar el `runtimeVersion` antiguo para publicar hoy ambos cambios.'
+            next: final_fallido
+            effects: { riesgo: -3, rigor: -2 }
+            feedback: 'El JS llamará a un módulo nativo que no existe en el binario: cierres al arrancar.'
+          - text: 'Abandonar el arreglo y dejarlo todo para la próxima versión de tienda.'
+            next: final_lento
+            effects: { riesgo: -1, stakeholders: -1 }
+            feedback: 'Evitas el riesgo técnico, pero el checkout sigue fallando días.'
+      plan_ota:
+        text: 'El arreglo de `applyCoupon` tiene prueba unitaria y pasa la CI. ¿Cómo lo despliegas?'
+        choices:
+          - text: 'Publicarlo en el canal `preview`, validarlo con QA y desplegar en `production` al 10 % vigilando las sesiones sin fallos.'
+            next: rollout_10
+            effects: { rigor: 2, riesgo: 1 }
+            feedback: 'Validas en condiciones reales y limitas el impacto si algo falla.'
+          - text: 'Publicarlo directamente al 100 % en `production`: las pruebas automáticas ya pasaron.'
+            next: full_push
+            effects: { riesgo: -1 }
+            feedback: 'Ganas minutos, pero cualquier caso no cubierto llegará a todos a la vez.'
+          - text: 'Generar un build nativo para el mismo arreglo JS y esperar la revisión de tiendas.'
+            next: final_lento
+            effects: { stakeholders: -1 }
+            feedback: 'Un arreglo de minutos tarda días en llegar sin ningún beneficio de seguridad.'
+      rollout_10:
+        text: 'Al 10 %, las sesiones sin fallos en checkout suben al 99,7 %. El panel muestra que un 2 % de usuarios sigue en binarios 5.2.x, que no reciben la OTA porque su huella es otra. ¿Qué haces?'
+        choices:
+          - text: 'Comprobar que 5.2.x no contiene el fallo (llegó en 5.3.0) y ampliar al 50 % y después al 100 %.'
+            next: reanudar_tiendas
+            effects: { rigor: 1, riesgo: 1 }
+            feedback: 'La huella protege a 5.2.x de un bundle incompatible, y esos usuarios no tienen el error.'
+          - text: 'Forzar el `runtimeVersion` de 5.2.x para que también reciban la OTA.'
+            next: final_fallido
+            effects: { riesgo: -3, rigor: -2 }
+            feedback: 'Envías un bundle preparado para otro binario: riesgo de cierres en usuarios que estaban bien.'
+          - text: 'Detener el despliegue hasta que todos los usuarios tengan 5.3.0.'
+            next: final_aceptable
+            effects: { stakeholders: -1 }
+            feedback: 'Prudente en exceso: el 90 % de usuarios con 5.3.0 sigue con el checkout roto.'
+      full_push:
+        text: 'Al 100 % en minutos. En iOS todo va bien, pero en Android un 3 % de sesiones sigue fallando: los cupones con divisa en minúsculas no estaban cubiertos por la prueba. ¿Qué haces?'
+        choices:
+          - text: 'Republicar la actualización anterior, añadir la prueba del caso y volver a desplegar por porcentajes.'
+            next: rollout_10
+            effects: { rigor: 1, riesgo: 1 }
+            feedback: 'Corriges el proceso además del código.'
+          - text: 'Publicar otra OTA directa al 100 % con el caso corregido.'
+            next: final_deficiente
+            effects: { riesgo: -1 }
+            feedback: 'Puede funcionar, pero repites la apuesta que acaba de fallar.'
+          - text: 'Dejarlo así: el 97 % de los casos ya funciona.'
+            next: final_fallido
+            effects: { riesgo: -2, stakeholders: -1 }
+            feedback: 'Un 3 % de checkouts rotos en Black Friday son miles de pedidos perdidos.'
+      build_mixto:
+        text: 'El build 5.3.1 con el SDK v9 compila. En `preview`, el pago falla solo en Android *release*: desde SDK 58, R8 minifica por defecto y elimina clases que el SDK carga por reflexión. ¿Qué haces?'
+        choices:
+          - text: 'Sacar el SDK del arreglo, enviar el arreglo JS por OTA y añadir las reglas de R8 del SDK en su propio build.'
+            next: plan_ota
+            effects: { rigor: 2, riesgo: 1 }
+            feedback: 'Desacoplas lo urgente de lo arriesgado y tratas la causa en el build que le corresponde.'
+          - text: 'Desactivar la minificación y enviar el build a las tiendas hoy mismo.'
+            next: espera_tiendas
+            effects: { riesgo: -1 }
+            feedback: 'Desbloqueas el build a cambio de un binario más grande y menos protegido, y sigues dependiendo de la revisión.'
+          - text: 'Enviar el build tal cual: en *debug* el pago funcionaba.'
+            next: final_fallido
+            effects: { riesgo: -3, rigor: -2 }
+            feedback: 'Publicas un pago roto en Android: *debug* no usa R8.'
+      espera_tiendas:
+        text: 'El build espera revisión en ambas tiendas y puede tardar hasta 48 horas. El checkout sigue fallando para el 2,9 % de las sesiones. La directora de e-commerce pregunta qué puede decir a dirección general. ¿Qué haces?'
+        choices:
+          - text: 'Explicar el plan con cifras y publicar en paralelo el arreglo JS por OTA sobre la huella de 5.3.0.'
+            next: plan_ota
+            effects: { stakeholders: 1, rigor: 1 }
+            feedback: 'Das visibilidad y desbloqueas el arreglo sin esperar a la revisión.'
+          - text: 'Pedir revisión acelerada a Apple y esperar sin más acciones.'
+            next: final_lento
+            effects: { riesgo: -1 }
+            feedback: 'La revisión acelerada no está garantizada y el arreglo ya podía estar en producción.'
+          - text: 'Recomendar a los usuarios afectados que desinstalen y reinstalen la app.'
+            next: final_deficiente
+            effects: { stakeholders: -2 }
+            feedback: 'Trasladas el problema al cliente y no lo resuelves: reinstalar no cambia el binario.'
+      reanudar_tiendas:
+        text: 'El arreglo está al 100 %: las sesiones sin fallos vuelven al 99,7 %. Los despliegues de tienda siguen pausados y producto pregunta por el SDK de pagos. ¿Cómo cierras?'
+        choices:
+          - text: 'Reanudar los despliegues de tienda, planificar 5.3.1 con el SDK y publicar un postmortem con causa raíz y acciones.'
+            next: final_ideal
+            effects: { stakeholders: 2, rigor: 1 }
+            feedback: 'Cierras el incidente y conviertes lo aprendido en prevención.'
+          - text: 'Reanudar los despliegues y seguir con el trabajo pendiente, sin postmortem.'
+            next: final_aceptable
+            effects: { stakeholders: -1 }
+            feedback: 'El incidente se cierra, pero nadie aprende por qué ocurrió.'
+          - text: 'Mantener pausados los despliegues de tienda hasta enero por precaución.'
+            next: final_lento
+            effects: { riesgo: -1, stakeholders: -1 }
+            feedback: 'Bloqueas correcciones y mejoras durante semanas sin una razón técnica.'
+      final_ideal:
+        text: Fin del escenario.
+        ending:
+          title: Incidente contenido y aprendido
+          text: 'Contuviste el despliegue, separaste el arreglo JS del cambio nativo, lo desplegaste por porcentajes y cerraste con un postmortem. El checkout se recuperó en horas, no en días.'
+          score: 1
+      final_aceptable:
+        text: Fin del escenario.
+        ending:
+          title: Resuelto con deuda
+          text: 'El checkout se recuperó, pero dejaste decisiones a medias: sin postmortem o con un despliegue más lento de lo necesario. El riesgo de repetir el incidente sigue ahí.'
+          score: 0.7
+      final_lento:
+        text: Fin del escenario.
+        ending:
+          title: Arreglo demasiado lento
+          text: 'Evitaste romper más cosas, pero elegiste el canal o el ritmo equivocado: el checkout falló días en la semana de más ventas del año.'
+          score: 0.4
+      final_deficiente:
+        text: Fin del escenario.
+        ending:
+          title: Parches sin control
+          text: 'Encadenaste cambios sin diagnóstico ni validación, o trasladaste el problema a otros. El checkout siguió fallando y la confianza del negocio en el equipo cayó.'
+          score: 0.3
+      final_fallido:
+        text: Fin del escenario.
+        ending:
+          title: Incidente agravado
+          text: 'Forzaste un bundle incompatible, publicaste un build sin probar en *release* o dejaste el fallo en producción. El resultado: cierres al arrancar o pedidos perdidos a gran escala.'
+          score: 0.1
+  en:
+    title: 'Black Friday: checkout fails in version 5.3.0'
+    intro: 'You are the release manager for a fashion app with 2.1 million users. It is Monday of Black Friday week and checkout is failing. Every decision changes what happens next.'
+    competencies:
+      - { id: riesgo, label: Risk management }
+      - { id: rigor, label: Technical rigor }
+      - { id: stakeholders, label: Stakeholder communication }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'Monday, 9:10 a.m. Version 5.3.0 has been out for three days: 100% of the Google Play staged rollout and the 20% phase of the App Store phased release. Crash-free sessions dropped from 99.6% to 97.1%, and support has 180 tickets about the discount code. What do you do first?'
+        choices:
+          - text: 'Pause the App Store phased release and the Google Play staged rollout, and open an incident with the Sentry data.'
+            next: diagnostico
+            effects: { riesgo: 2, rigor: 1 }
+            feedback: 'You contain the damage: no new install gets 5.3.0 while you investigate.'
+          - text: 'Analyze Sentry calmly for an hour before touching any rollout.'
+            next: diagnostico_tarde
+            effects: { riesgo: -1, rigor: 1 }
+            feedback: 'Analysis is necessary, but meanwhile the bug keeps reaching new users.'
+          - text: 'Ship a 100% OTA right now that reverts the last checkout commit.'
+            next: ota_a_ciegas
+            effects: { riesgo: -2 }
+            feedback: 'You act fast, but without knowing what the commit reverts or validating it in `preview`.'
+      diagnostico:
+        text: 'Sentry shows a `TypeError` in `applyCoupon` (JavaScript) when the coupon has no currency. The fix branch fingerprint matches the 5.3.0 binary. Product asks to include the new native payments SDK v9 in the same fix. How do you approach it?'
+        choices:
+          - text: 'Split: the JS fix ships over the air on the current fingerprint, and the native SDK goes in its own 5.3.1 build.'
+            next: plan_ota
+            effects: { rigor: 2, riesgo: 1 }
+            feedback: 'The urgent fix is not tied to store review or to the SDK''s risks.'
+          - text: 'Put the SDK and the fix in an urgent native build and request expedited review.'
+            next: build_mixto
+            effects: { riesgo: -1, stakeholders: 1 }
+            feedback: 'You please product, but a minutes-long fix now depends on a build and a review.'
+          - text: 'Ship both changes in the same OTA: the new SDK is initialized from JavaScript.'
+            next: ota_incompatible
+            effects: { rigor: -2 }
+            feedback: 'A native SDK changes the fingerprint: it cannot reach a binary that does not contain it.'
+      diagnostico_tarde:
+        text: 'An hour later you have the cause: a JS error in `applyCoupon`. In that time 41,000 more sessions failed at checkout and support now has 300 tickets. The e-commerce director asks for an explanation. What do you do?'
+        choices:
+          - text: 'Pause store rollouts now, brief the director with the data, and prepare the fix over the air.'
+            next: plan_ota
+            effects: { riesgo: 1, stakeholders: 1 }
+            feedback: 'You regain control, although the uncontained hour had a cost.'
+          - text: 'Prepare a full native build with the fix and the payments SDK.'
+            next: build_mixto
+            effects: { riesgo: -1 }
+            feedback: 'You pick the slowest channel for a fix that could ship over the air.'
+          - text: 'Reply that the problem is in the bank''s gateway and will resolve itself.'
+            next: final_deficiente
+            effects: { stakeholders: -2, rigor: -1 }
+            feedback: 'Blaming a third party without data destroys trust and delays the fix.'
+      ota_a_ciegas:
+        text: 'The OTA reached 100% in four minutes. The revert also undid a legal copy change: now 8,000 sessions see prices without VAT. Checkout still fails with coupons that have no currency. What do you do?'
+        choices:
+          - text: 'Republish the previous update, pause store rollouts, and redo the fix with a diagnosis and `preview`.'
+            next: plan_ota
+            effects: { riesgo: 1, rigor: 1 }
+            feedback: 'You return to a known state and get back to a controlled process.'
+          - text: 'Fix the copy with another direct 100% OTA.'
+            next: final_deficiente
+            effects: { riesgo: -1 }
+            feedback: 'You chain blind patches: checkout is still broken and the risk of another bug grows.'
+          - text: 'Wait for the native build scheduled for next week.'
+            next: final_fallido
+            effects: { riesgo: -2, stakeholders: -1 }
+            feedback: 'You leave wrong prices and a broken checkout during the biggest sales week.'
+      ota_incompatible:
+        text: 'EAS detects that the fingerprint changed and does not deliver the OTA to 5.3.0 binaries. A developer proposes forcing the old `runtimeVersion` so the update gets through anyway. What do you decide?'
+        choices:
+          - text: 'Respect the fingerprint: the SDK goes in its own build, and the JS fix ships alone over the air.'
+            next: plan_ota
+            effects: { rigor: 2 }
+            feedback: 'The fingerprint did its job: it stopped JS that calls missing native code from reaching production.'
+          - text: 'Force the old `runtimeVersion` to ship both changes today.'
+            next: final_fallido
+            effects: { riesgo: -3, rigor: -2 }
+            feedback: 'The JS will call a native module that does not exist in the binary: crashes at launch.'
+          - text: 'Drop the fix and leave everything for the next store release.'
+            next: final_lento
+            effects: { riesgo: -1, stakeholders: -1 }
+            feedback: 'You avoid the technical risk, but checkout keeps failing for days.'
+      plan_ota:
+        text: 'The `applyCoupon` fix has a unit test and passes CI. How do you roll it out?'
+        choices:
+          - text: 'Publish it to the `preview` channel, validate it with QA, and roll out to `production` at 10% while watching crash-free sessions.'
+            next: rollout_10
+            effects: { rigor: 2, riesgo: 1 }
+            feedback: 'You validate in real conditions and limit the impact if something goes wrong.'
+          - text: 'Publish it straight to 100% on `production`: automated tests already passed.'
+            next: full_push
+            effects: { riesgo: -1 }
+            feedback: 'You gain minutes, but any uncovered case reaches everyone at once.'
+          - text: 'Build a native release for the same JS fix and wait for store review.'
+            next: final_lento
+            effects: { stakeholders: -1 }
+            feedback: 'A minutes-long fix takes days to arrive with no safety benefit.'
+      rollout_10:
+        text: 'At 10%, checkout crash-free sessions rise to 99.7%. The dashboard shows 2% of users still on 5.2.x binaries, which do not get the OTA because their fingerprint is different. What do you do?'
+        choices:
+          - text: 'Confirm that 5.2.x does not contain the bug (it arrived in 5.3.0) and expand to 50% and then 100%.'
+            next: reanudar_tiendas
+            effects: { rigor: 1, riesgo: 1 }
+            feedback: 'The fingerprint protects 5.2.x from an incompatible bundle, and those users do not have the bug.'
+          - text: 'Force the 5.2.x `runtimeVersion` so they also receive the OTA.'
+            next: final_fallido
+            effects: { riesgo: -3, rigor: -2 }
+            feedback: 'You send a bundle built for another binary: crash risk for users who were fine.'
+          - text: 'Stop the rollout until every user is on 5.3.0.'
+            next: final_aceptable
+            effects: { stakeholders: -1 }
+            feedback: 'Overly cautious: 90% of users on 5.3.0 still have a broken checkout.'
+      full_push:
+        text: 'At 100% within minutes. iOS looks fine, but on Android 3% of sessions still fail: coupons with a lowercase currency code were not covered by the test. What do you do?'
+        choices:
+          - text: 'Republish the previous update, add a test for the case, and roll out again by percentages.'
+            next: rollout_10
+            effects: { rigor: 1, riesgo: 1 }
+            feedback: 'You fix the process as well as the code.'
+          - text: 'Ship another direct 100% OTA with the case fixed.'
+            next: final_deficiente
+            effects: { riesgo: -1 }
+            feedback: 'It might work, but you repeat the bet that just failed.'
+          - text: 'Leave it: 97% of cases already work.'
+            next: final_fallido
+            effects: { riesgo: -2, stakeholders: -1 }
+            feedback: '3% of broken checkouts on Black Friday means thousands of lost orders.'
+      build_mixto:
+        text: 'Build 5.3.1 with SDK v9 compiles. In `preview`, payment fails only on Android release builds: since SDK 58, R8 minifies by default and strips classes the SDK loads through reflection. What do you do?'
+        choices:
+          - text: 'Take the SDK out of the fix, ship the JS fix over the air, and add the SDK''s R8 rules in its own build.'
+            next: plan_ota
+            effects: { rigor: 2, riesgo: 1 }
+            feedback: 'You decouple the urgent from the risky and treat the cause in the build where it belongs.'
+          - text: 'Turn off minification and submit the build to the stores today.'
+            next: espera_tiendas
+            effects: { riesgo: -1 }
+            feedback: 'You unblock the build at the cost of a larger, less protected binary, and you still depend on review.'
+          - text: 'Submit the build as is: payment worked in debug.'
+            next: final_fallido
+            effects: { riesgo: -3, rigor: -2 }
+            feedback: 'You ship a broken payment flow on Android: debug builds do not use R8.'
+      espera_tiendas:
+        text: 'The build is waiting for review in both stores and may take up to 48 hours. Checkout still fails for 2.9% of sessions. The e-commerce director asks what she can tell the executive team. What do you do?'
+        choices:
+          - text: 'Explain the plan with numbers and, in parallel, ship the JS fix over the air on the 5.3.0 fingerprint.'
+            next: plan_ota
+            effects: { stakeholders: 1, rigor: 1 }
+            feedback: 'You provide visibility and unblock the fix without waiting for review.'
+          - text: 'Request expedited review from Apple and wait with no further action.'
+            next: final_lento
+            effects: { riesgo: -1 }
+            feedback: 'Expedited review is not guaranteed, and the fix could already be in production.'
+          - text: 'Advise affected users to uninstall and reinstall the app.'
+            next: final_deficiente
+            effects: { stakeholders: -2 }
+            feedback: 'You push the problem onto customers without solving it: reinstalling does not change the binary.'
+      reanudar_tiendas:
+        text: 'The fix is at 100%: crash-free sessions are back to 99.7%. Store rollouts are still paused, and product asks about the payments SDK. How do you close?'
+        choices:
+          - text: 'Resume store rollouts, plan 5.3.1 with the SDK, and publish a postmortem with the root cause and actions.'
+            next: final_ideal
+            effects: { stakeholders: 2, rigor: 1 }
+            feedback: 'You close the incident and turn what you learned into prevention.'
+          - text: 'Resume rollouts and move on with pending work, without a postmortem.'
+            next: final_aceptable
+            effects: { stakeholders: -1 }
+            feedback: 'The incident is closed, but nobody learns why it happened.'
+          - text: 'Keep store rollouts paused until January as a precaution.'
+            next: final_lento
+            effects: { riesgo: -1, stakeholders: -1 }
+            feedback: 'You block fixes and improvements for weeks without a technical reason.'
+      final_ideal:
+        text: End of the scenario.
+        ending:
+          title: Incident contained and learned from
+          text: 'You contained the rollout, split the JS fix from the native change, rolled it out by percentages, and closed with a postmortem. Checkout recovered in hours, not days.'
+          score: 1
+      final_aceptable:
+        text: End of the scenario.
+        ending:
+          title: Solved, with debt
+          text: 'Checkout recovered, but you left decisions half done: no postmortem or a slower rollout than needed. The risk of a repeat is still there.'
+          score: 0.7
+      final_lento:
+        text: End of the scenario.
+        ending:
+          title: Fix too slow
+          text: 'You avoided breaking more things, but chose the wrong channel or pace: checkout failed for days during the biggest sales week of the year.'
+          score: 0.4
+      final_deficiente:
+        text: End of the scenario.
+        ending:
+          title: Uncontrolled patches
+          text: 'You chained changes without diagnosis or validation, or pushed the problem onto others. Checkout kept failing and the business lost trust in the team.'
+          score: 0.3
+      final_fallido:
+        text: End of the scenario.
+        ending:
+          title: Incident made worse
+          text: 'You forced an incompatible bundle, shipped a build untested in release, or left the bug in production. The result: crashes at launch or lost orders at scale.'
+          score: 0.1

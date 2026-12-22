@@ -1,0 +1,332 @@
+type: SIMULATION
+content:
+  es:
+    title: El modelo que pensaba demasiado
+    intro: 'Eres responsable técnico de IA en una empresa de software financiero. Cuatro funciones usan LLM: clasificar tickets, extraer facturas, conciliar cuentas y corregir tests que fallan. El director de tecnología quiere pasarlo todo a un modelo de razonamiento. Cada decisión cambia lo que pasa después.'
+    competencies:
+      - { id: rigor, label: Rigor técnico }
+      - { id: eficiencia, label: Eficiencia en coste y latencia }
+      - { id: stakeholders, label: Comunicación con stakeholders }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'Lunes. El director de tecnología: «El nuevo modelo de razonamiento encabeza todos los rankings. Migramos las cuatro funciones esta semana con esfuerzo máximo». ¿Qué propones?'
+        choices:
+          - text: 'Evaluar antes cada función con su conjunto de casos, comparando calidad, coste y latencia del modelo estándar y del de razonamiento con distintos esfuerzos.'
+            next: evaluacion
+            effects: { rigor: 2, stakeholders: 1 }
+            feedback: 'Un ranking público no dice cómo rinde el modelo con tus tareas; la evaluación sí.'
+          - text: 'Migrar todo esta semana: si es el mejor modelo, será mejor en todo.'
+            next: migracion_total
+            effects: { rigor: -2, eficiencia: -2 }
+            feedback: 'Asumes que más capacidad siempre compensa su coste y su latencia.'
+          - text: 'Descartar los modelos de razonamiento: son demasiado caros para producción.'
+            next: rechazo
+            effects: { rigor: -1 }
+            feedback: 'Descartas sin medir una herramienta que puede resolver tus tareas más difíciles.'
+      migracion_total:
+        text: 'Una semana después: la factura de salida se ha multiplicado por 7, clasificar un ticket tarda 7 segundos en lugar de 0,4 y soporte se queja. La calidad de clasificación y extracción no ha cambiado.'
+        choices:
+          - text: 'Volver al modelo estándar en las tareas sencillas y hacer la evaluación por función antes de decidir nada más.'
+            next: evaluacion
+            effects: { rigor: 1, eficiencia: 1 }
+            feedback: 'Reconoces el error rápido y vuelves al método correcto.'
+          - text: 'Negociar un descuento con el proveedor y mantenerlo todo igual.'
+            next: final_caro
+            effects: { eficiencia: -2 }
+            feedback: 'Un descuento no arregla pagar por razonar en tareas que no lo necesitan ni la latencia añadida.'
+          - text: 'Bajar el esfuerzo a «bajo» en todas las funciones sin evaluar.'
+            next: final_caro
+            effects: { rigor: -1 }
+            feedback: 'Sigues pagando razonamiento donde no aporta y puedes perder calidad donde sí aportaba, sin saberlo.'
+      rechazo:
+        text: 'Seis meses después, el agente de conciliación sigue resolviendo solo el 58 % de los casos y el equipo financiero cuadra el resto a mano. Un competidor anuncia conciliación automática.'
+        choices:
+          - text: 'Evaluar ahora por función el modelo estándar frente al de razonamiento.'
+            next: evaluacion
+            effects: { rigor: 1 }
+            feedback: 'Tarde, pero vuelves a decidir con datos.'
+          - text: 'Añadir «piensa paso a paso» al prompt del modelo estándar y darlo por resuelto.'
+            next: final_estancado
+            effects: { rigor: -1 }
+            feedback: 'Puede ayudar algo, pero no sustituye a un modelo entrenado para razonar en problemas de muchos pasos.'
+          - text: 'Ajustar el modelo estándar con 200 ejemplos de conciliaciones.'
+            next: final_estancado
+            effects: { rigor: -1, eficiencia: -1 }
+            feedback: 'Pocos ejemplos no enseñan a resolver problemas de 12 pasos que varían en cada caso.'
+      evaluacion:
+        text: 'Resultados. Clasificar: 96 % en ambos (0,4 s frente a 7 s). Extraer: 97 % en ambos. Conciliar: 58 % frente a 89 %. Corregir tests: 41 % frente a 78 %. Con esfuerzo medio, la conciliación llega al 87 % con la mitad de tokens que con el alto. ¿Cómo asignas los modelos?'
+        choices:
+          - text: 'Clasificación y extracción en el modelo estándar; conciliación con razonamiento de esfuerzo medio; corrección de código con esfuerzo alto.'
+            next: presupuesto
+            effects: { eficiencia: 2, rigor: 1 }
+            feedback: 'Cada tarea usa el modelo y el esfuerzo que su evaluación justifica.'
+          - text: 'Razonamiento con esfuerzo alto en todo: la calidad nunca es peor.'
+            next: final_caro
+            effects: { eficiencia: -2 }
+            feedback: 'La calidad no empeora, pero pagas y esperas mucho más donde no gana nada.'
+          - text: 'Modelo estándar en todo: la media de las cuatro tareas solo baja 17 puntos.'
+            next: final_estancado
+            effects: { rigor: -2 }
+            feedback: 'La media esconde que las tareas complejas fallan en casi la mitad de los casos.'
+      presupuesto:
+        text: 'Primera semana en producción. Un 6 % de las conciliaciones llega vacía. Las trazas muestran que el límite de tokens de salida es 1 000 y el modelo lo agota razonando.'
+        choices:
+          - text: 'Ampliar el límite para que cubra razonamiento y respuesta, fijar un presupuesto de razonamiento por esfuerzo y alertar sobre la tasa de respuestas cortadas por el límite.'
+            next: prompt_razonamiento
+            effects: { rigor: 2 }
+            feedback: 'Atacas la causa y la vigilas: el límite incluye los tokens de razonamiento.'
+          - text: 'Reintentar automáticamente hasta obtener una respuesta no vacía.'
+            next: final_caro
+            effects: { eficiencia: -2 }
+            feedback: 'Cada reintento repite todo el razonamiento: multiplicas coste y latencia sin arreglar la causa.'
+          - text: 'Devolver la conciliación al modelo estándar para evitar problemas.'
+            next: final_estancado
+            effects: { rigor: -1 }
+            feedback: 'Renuncias a 29 puntos de calidad por un problema de configuración.'
+      prompt_razonamiento:
+        text: 'Para mejorar la conciliación, el equipo ha escrito un prompt de 60 líneas que dicta cada paso («primero suma la columna A, luego…») y termina con «piensa paso a paso». La precisión baja del 87 % al 81 %.'
+        choices:
+          - text: 'Reescribirlo con el objetivo, las restricciones y el criterio de éxito (el saldo final debe cuadrar al céntimo) y dejar que el modelo planifique, evaluándolo de nuevo.'
+            next: verificacion
+            effects: { rigor: 2 }
+            feedback: 'Con estos modelos funciona mejor el qué y el cómo comprobarlo que el paso a paso.'
+          - text: 'Añadir todavía más pasos detallados para cubrir los casos que fallan.'
+            next: final_prompt_rigido
+            effects: { rigor: -1 }
+            feedback: 'Microgestionar limita la estrategia del modelo y el prompt se vuelve imposible de mantener.'
+          - text: 'Subir el esfuerzo a alto para compensar el prompt.'
+            next: final_caro
+            effects: { eficiencia: -1 }
+            feedback: 'Pagas más cómputo para compensar un problema que está en el prompt.'
+      verificacion:
+        text: 'En la corrección de código, el modelo propone a veces parches que no compilan o que rompen otros tests. ¿Cómo eliges qué parche se propone al equipo?'
+        choices:
+          - text: 'Generar tres candidatos y elegir el que supera toda la batería de tests; medir pass^k para conocer la fiabilidad real.'
+            next: transparencia
+            effects: { rigor: 2, eficiencia: 1 }
+            feedback: 'Los tests convierten el cómputo extra en fiabilidad comprobable.'
+          - text: 'Confiar en la primera respuesta: el modelo ya ha razonado.'
+            next: final_fallo
+            effects: { rigor: -2 }
+            feedback: 'Razonar no garantiza acertar: sin verificación, los parches rotos llegan al repositorio.'
+          - text: 'Generar diez candidatos y quedarse con el más repetido, sin ejecutar los tests.'
+            next: final_caro
+            effects: { eficiencia: -2, rigor: -1 }
+            feedback: 'Multiplicas el coste por diez y el parche más repetido puede seguir rompiendo los tests.'
+      transparencia:
+        text: 'El equipo de cumplimiento pide que cada conciliación muestre al usuario «el razonamiento del modelo» como explicación auditable.'
+        choices:
+          - text: 'Devolver una justificación basada en evidencia comprobable (apuntes emparejados y diferencias encontradas) y guardar el razonamiento interno solo para depuración, con registros.'
+            next: final_ideal
+            effects: { stakeholders: 2, rigor: 1 }
+            feedback: 'La auditoría se apoya en datos que se pueden comprobar, no en un texto que puede no reflejar el proceso real.'
+          - text: 'Mostrar al usuario el razonamiento completo como explicación.'
+            next: final_explicacion_fragil
+            effects: { rigor: -1 }
+            feedback: 'El razonamiento puede no reflejar cómo se llegó al resultado y confunde más que aclara.'
+          - text: 'No mostrar ninguna explicación ni guardar registros, para simplificar.'
+            next: final_explicacion_fragil
+            effects: { stakeholders: -2 }
+            feedback: 'Sin evidencia ni registros, nadie puede auditar ni corregir una conciliación errónea.'
+      final_ideal:
+        text: Fin del proyecto.
+        ending:
+          title: Razonamiento donde aporta
+          text: 'Cada función usa el modelo y el esfuerzo que su evaluación justifica. El coste total baja respecto a la migración propuesta, la conciliación pasa del 58 % al 87 %, los parches se validan con tests y cada resultado se explica con evidencia comprobable.'
+          score: 1
+      final_explicacion_fragil:
+        text: Fin del proyecto.
+        ending:
+          title: Buen sistema, explicación frágil
+          text: 'La arquitectura es sólida y la calidad sube donde importa, pero las explicaciones no sirven como evidencia. La primera auditoría pedirá rehacer cómo se justifican las conciliaciones.'
+          score: 0.7
+      final_prompt_rigido:
+        text: Fin del proyecto.
+        ending:
+          title: Un prompt que frena al modelo
+          text: 'El reparto de modelos es correcto, pero el prompt microgestionado deja la conciliación por debajo de lo que el modelo puede dar y cada caso nuevo exige más líneas que nadie quiere mantener.'
+          score: 0.6
+      final_caro:
+        text: Fin del proyecto.
+        ending:
+          title: Calidad a precio de oro
+          text: 'El producto funciona, pero paga razonamiento, reintentos o muestras de más donde no aportan. El coste y la latencia hacen que la funcionalidad no sea rentable y los usuarios esperan demasiado.'
+          score: 0.4
+      final_estancado:
+        text: Fin del proyecto.
+        ending:
+          title: Las tareas difíciles siguen sin resolverse
+          text: 'Las tareas sencillas van bien, pero la conciliación y la corrección de código siguen fallando en casi la mitad de los casos. El equipo financiero continúa trabajando a mano y la ventaja se la lleva la competencia.'
+          score: 0.3
+      final_fallo:
+        text: Fin del proyecto.
+        ending:
+          title: Parches rotos en producción
+          text: 'Sin verificación, varios parches que rompían otros tests llegaron al repositorio y provocaron una caída. El equipo deja de confiar en la herramienta.'
+          score: 0.2
+  en:
+    title: The model that thought too much
+    intro: 'You are the AI technical lead at a financial software company. Four features use LLMs: classifying tickets, extracting invoices, reconciling accounts, and fixing failing tests. The CTO wants to move everything to a reasoning model. Every decision changes what happens next.'
+    competencies:
+      - { id: rigor, label: Technical rigor }
+      - { id: eficiencia, label: Cost and latency efficiency }
+      - { id: stakeholders, label: Stakeholder communication }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'Monday. The CTO: "The new reasoning model tops every leaderboard. We migrate all four features this week at maximum effort". What do you propose?'
+        choices:
+          - text: 'First evaluate each feature with its case set, comparing quality, cost, and latency of the standard model and the reasoning model at different efforts.'
+            next: evaluacion
+            effects: { rigor: 2, stakeholders: 1 }
+            feedback: 'A public leaderboard does not tell you how the model performs on your tasks; evaluation does.'
+          - text: 'Migrate everything this week: if it is the best model, it will be better at everything.'
+            next: migracion_total
+            effects: { rigor: -2, eficiencia: -2 }
+            feedback: 'You assume more capability always pays for its cost and latency.'
+          - text: 'Rule out reasoning models: they are too expensive for production.'
+            next: rechazo
+            effects: { rigor: -1 }
+            feedback: 'You rule out, without measuring, a tool that may solve your hardest tasks.'
+      migracion_total:
+        text: 'One week later: the output bill has gone up 7 times, classifying a ticket takes 7 seconds instead of 0.4, and support is complaining. Classification and extraction quality has not changed.'
+        choices:
+          - text: 'Return simple tasks to the standard model and run the per-feature evaluation before deciding anything else.'
+            next: evaluacion
+            effects: { rigor: 1, eficiencia: 1 }
+            feedback: 'You acknowledge the mistake quickly and go back to the right method.'
+          - text: 'Negotiate a discount with the provider and keep everything as is.'
+            next: final_caro
+            effects: { eficiencia: -2 }
+            feedback: 'A discount does not fix paying for reasoning on tasks that do not need it, or the added latency.'
+          - text: 'Lower the effort to "low" on every feature without evaluating.'
+            next: final_caro
+            effects: { rigor: -1 }
+            feedback: 'You keep paying for reasoning where it adds nothing and may lose quality where it helped, without knowing.'
+      rechazo:
+        text: 'Six months later, the reconciliation agent still solves only 58% of cases, and the finance team balances the rest by hand. A competitor announces automatic reconciliation.'
+        choices:
+          - text: 'Evaluate the standard model against the reasoning model per feature now.'
+            next: evaluacion
+            effects: { rigor: 1 }
+            feedback: 'Late, but you go back to deciding with data.'
+          - text: 'Add "think step by step" to the standard model''s prompt and call it solved.'
+            next: final_estancado
+            effects: { rigor: -1 }
+            feedback: 'It may help a little, but it does not replace a model trained to reason through many-step problems.'
+          - text: 'Fine-tune the standard model with 200 reconciliation examples.'
+            next: final_estancado
+            effects: { rigor: -1, eficiencia: -1 }
+            feedback: 'A few examples do not teach how to solve 12-step problems that vary every time.'
+      evaluacion:
+        text: 'Results. Classify: 96% for both (0.4 s versus 7 s). Extract: 97% for both. Reconcile: 58% versus 89%. Fix tests: 41% versus 78%. At medium effort, reconciliation reaches 87% with half the tokens of high effort. How do you assign the models?'
+        choices:
+          - text: 'Classification and extraction on the standard model; reconciliation with reasoning at medium effort; code fixes at high effort.'
+            next: presupuesto
+            effects: { eficiencia: 2, rigor: 1 }
+            feedback: 'Each task uses the model and effort its evaluation justifies.'
+          - text: 'Reasoning at high effort everywhere: quality is never worse.'
+            next: final_caro
+            effects: { eficiencia: -2 }
+            feedback: 'Quality does not get worse, but you pay and wait much more where nothing is gained.'
+          - text: 'The standard model everywhere: the average over the four tasks only drops 17 points.'
+            next: final_estancado
+            effects: { rigor: -2 }
+            feedback: 'The average hides that complex tasks fail in almost half the cases.'
+      presupuesto:
+        text: 'First week in production. 6% of reconciliations come back empty. The traces show that the output token limit is 1,000 and the model uses it all up reasoning.'
+        choices:
+          - text: 'Raise the limit so it covers reasoning and answer, set a reasoning budget per effort, and alert on the rate of answers cut off by the limit.'
+            next: prompt_razonamiento
+            effects: { rigor: 2 }
+            feedback: 'You fix the cause and monitor it: the limit includes reasoning tokens.'
+          - text: 'Retry automatically until you get a non-empty answer.'
+            next: final_caro
+            effects: { eficiencia: -2 }
+            feedback: 'Each retry repeats all the reasoning: you multiply cost and latency without fixing the cause.'
+          - text: 'Move reconciliation back to the standard model to avoid problems.'
+            next: final_estancado
+            effects: { rigor: -1 }
+            feedback: 'You give up 29 points of quality over a configuration problem.'
+      prompt_razonamiento:
+        text: 'To improve reconciliation, the team wrote a 60-line prompt that dictates every step ("first add up column A, then…") and ends with "think step by step". Accuracy drops from 87% to 81%.'
+        choices:
+          - text: 'Rewrite it with the goal, the constraints, and the success criteria (the final balance must match to the cent), let the model plan, and evaluate again.'
+            next: verificacion
+            effects: { rigor: 2 }
+            feedback: 'With these models, the what and how to check it work better than step-by-step instructions.'
+          - text: 'Add even more detailed steps to cover the failing cases.'
+            next: final_prompt_rigido
+            effects: { rigor: -1 }
+            feedback: 'Micromanaging limits the model''s strategy, and the prompt becomes impossible to maintain.'
+          - text: 'Raise the effort to high to compensate for the prompt.'
+            next: final_caro
+            effects: { eficiencia: -1 }
+            feedback: 'You pay for more compute to compensate for a problem that lives in the prompt.'
+      verificacion:
+        text: 'For code fixes, the model sometimes proposes patches that do not compile or that break other tests. How do you choose which patch to propose to the team?'
+        choices:
+          - text: 'Generate three candidates and pick the one that passes the whole test suite; measure pass^k to know the real reliability.'
+            next: transparencia
+            effects: { rigor: 2, eficiencia: 1 }
+            feedback: 'Tests turn extra compute into checkable reliability.'
+          - text: 'Trust the first answer: the model has already reasoned.'
+            next: final_fallo
+            effects: { rigor: -2 }
+            feedback: 'Reasoning does not guarantee being right: without verification, broken patches reach the repository.'
+          - text: 'Generate ten candidates and keep the most repeated one, without running the tests.'
+            next: final_caro
+            effects: { eficiencia: -2, rigor: -1 }
+            feedback: 'You multiply cost by ten, and the most repeated patch can still break the tests.'
+      transparencia:
+        text: 'The compliance team asks for each reconciliation to show the user "the model''s reasoning" as an auditable explanation.'
+        choices:
+          - text: 'Return a justification based on checkable evidence (matched entries and differences found) and keep internal reasoning for debugging only, with logs.'
+            next: final_ideal
+            effects: { stakeholders: 2, rigor: 1 }
+            feedback: 'The audit relies on data that can be checked, not on text that may not reflect the real process.'
+          - text: 'Show the user the full reasoning as the explanation.'
+            next: final_explicacion_fragil
+            effects: { rigor: -1 }
+            feedback: 'The reasoning may not reflect how the result was reached, and it confuses more than it clarifies.'
+          - text: 'Show no explanation and keep no logs, to keep things simple.'
+            next: final_explicacion_fragil
+            effects: { stakeholders: -2 }
+            feedback: 'Without evidence or logs, nobody can audit or correct a wrong reconciliation.'
+      final_ideal:
+        text: End of the project.
+        ending:
+          title: Reasoning where it helps
+          text: 'Each feature uses the model and effort its evaluation justifies. Total cost drops compared with the proposed migration, reconciliation goes from 58% to 87%, patches are validated with tests, and each result is explained with checkable evidence.'
+          score: 1
+      final_explicacion_fragil:
+        text: End of the project.
+        ending:
+          title: A good system, a fragile explanation
+          text: 'The architecture is solid and quality rises where it matters, but the explanations do not work as evidence. The first audit will require reworking how reconciliations are justified.'
+          score: 0.7
+      final_prompt_rigido:
+        text: End of the project.
+        ending:
+          title: A prompt that holds the model back
+          text: 'The model assignment is right, but the micromanaged prompt keeps reconciliation below what the model can deliver, and every new case demands more lines nobody wants to maintain.'
+          score: 0.6
+      final_caro:
+        text: End of the project.
+        ending:
+          title: Quality at a premium
+          text: 'The product works, but it pays for reasoning, retries, or extra samples where they add nothing. Cost and latency make the feature unprofitable, and users wait too long.'
+          score: 0.4
+      final_estancado:
+        text: End of the project.
+        ending:
+          title: The hard tasks remain unsolved
+          text: 'Simple tasks work well, but reconciliation and code fixes still fail in almost half the cases. The finance team keeps working by hand, and the competition takes the advantage.'
+          score: 0.3
+      final_fallo:
+        text: End of the project.
+        ending:
+          title: Broken patches in production
+          text: 'Without verification, several patches that broke other tests reached the repository and caused an outage. The team stops trusting the tool.'
+          score: 0.2

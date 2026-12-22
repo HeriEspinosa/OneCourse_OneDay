@@ -1,0 +1,317 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: El modelo de entregas que nadie podía reproducir
+    intro: Responde 10 preguntas al azar sobre versionado, registro de modelos, puertas de evaluación, despliegue gradual y LLMOps.
+    itemsPerAttempt: 10
+    items:
+      - id: version
+        kind: multiple
+        prompt: '¿Qué hay que versionar juntos para poder reproducir un sistema de IA en producción?'
+        options:
+          - { text: 'El código de entrenamiento y de servicio', correct: true }
+          - { text: 'Los datos de entrenamiento', correct: true }
+          - { text: 'El modelo entrenado o el *snapshot* exacto del proveedor', correct: true }
+          - { text: 'Los prompts y la configuración', correct: true }
+          - { text: 'El tema de color del editor de quien lo entrenó' }
+        explanation: 'Código, datos, modelo y prompts determinan el comportamiento: si falta uno, no puedes reproducir ni depurar.'
+      - id: rollout
+        kind: order
+        prompt: Ordena un despliegue prudente de un modelo nuevo.
+        steps:
+          - Superar la puerta de evaluación en la CI
+          - Desplegar en sombra y comparar con el modelo actual
+          - Abrirlo a un pequeño porcentaje de usuarios (canario)
+          - Ampliarlo a todo el tráfico si las métricas se mantienen
+        explanation: Cada paso expone el cambio a más riesgo solo cuando el anterior salió bien.
+      - id: pipeline-order
+        kind: order
+        prompt: Ordena los pasos de un pipeline de entrenamiento reproducible.
+        steps:
+          - Extraer los datos versionados
+          - Validar el esquema y la calidad de los datos
+          - Entrenar el modelo
+          - Evaluarlo contra el campeón
+          - Registrar el candidato con sus métricas y su linaje
+        explanation: 'Validar antes de entrenar evita modelos construidos sobre datos rotos; registrar al final deja la trazabilidad completa.'
+      - id: shadow
+        kind: single
+        prompt: '¿Qué caracteriza a un despliegue en sombra?'
+        options:
+          - { text: 'El modelo nuevo procesa tráfico real, pero sus respuestas no se muestran a los usuarios', correct: true }
+          - { text: 'Solo lo usan los empleados por la noche' }
+          - { text: 'Se despliega sin monitorización para no afectar al rendimiento' }
+          - { text: 'Sustituye al modelo actual para todos los usuarios' }
+        explanation: Permite comparar con datos reales sin ningún riesgo para los usuarios.
+      - id: registry
+        kind: single
+        prompt: 'En el registro de modelos, ¿para qué sirve un alias como `champion`?'
+        options:
+          - { text: 'Indica qué versión está en producción y permite volver atrás moviendo el alias a otra versión', correct: true }
+          - { text: 'Acelera el entrenamiento del modelo' }
+          - { text: 'Sustituye al conjunto de evaluación' }
+          - { text: 'Cifra los pesos del modelo' }
+        explanation: 'El servicio carga «el campeón» y no un número fijo: promover o revertir es mover el alias.'
+      - id: gate-slices
+        kind: single
+        prompt: 'Un candidato mejora el MAE global de 6,8 a 6,1 minutos, pero en zonas rurales empeora un 9 % y la regla permite como mucho un 5 %. ¿Qué hace la puerta?'
+        options:
+          - { text: 'Bloquea el candidato hasta corregir el segmento que empeora', correct: true }
+          - { text: 'Lo aprueba porque la métrica global mejora' }
+          - { text: 'Lo aprueba y deja la revisión de las zonas rurales para el siguiente trimestre' }
+          - { text: 'Elimina las zonas rurales del conjunto de evaluación' }
+        explanation: 'La media puede esconder a un grupo perjudicado. Las reglas por segmento existen justo para esto.'
+      - id: rollback-criteria
+        kind: single
+        prompt: '¿Cuándo se deben definir los criterios de vuelta atrás de un canario?'
+        options:
+          - { text: 'Antes de empezar el despliegue, y aplicarlos de forma automática', correct: true }
+          - { text: 'Cuando aparezcan las primeras quejas de usuarios' }
+          - { text: 'En una reunión al final del despliegue' }
+          - { text: 'No hacen falta si la puerta de evaluación fue superada' }
+        explanation: 'Con criterios previos y automáticos no hay debate mientras los usuarios sufren el problema.'
+      - id: retrain
+        kind: single
+        prompt: '¿Qué debería disparar un reentrenamiento?'
+        options:
+          - { text: 'Un calendario definido o la deriva detectada en la monitorización, siempre pasando por la evaluación', correct: true }
+          - { text: 'Cada vez que alguien del equipo tiene tiempo libre' }
+          - { text: 'Nunca: un modelo entrenado sirve para siempre' }
+          - { text: 'Cada fila nueva en la base de datos, publicando sin evaluar' }
+        explanation: 'El reentrenamiento es un cambio más: pasa por la misma puerta de evaluación y el mismo despliegue gradual.'
+      - id: skew
+        kind: single
+        prompt: 'Un modelo tiene un rendimiento excelente en validación, pero malo en producción. Descubres que la variable «distancia» se calcula en kilómetros al entrenar y en millas en el servicio. ¿Cómo se llama el problema y cómo se evita?'
+        options:
+          - { text: 'Desajuste entre entrenamiento y servicio; se evita compartiendo el código de las variables o con un *feature store*', correct: true }
+          - { text: 'Sobreajuste; se evita con más regularización' }
+          - { text: 'Deriva de concepto; se evita reentrenando cada día' }
+          - { text: 'Fuga de datos; se evita borrando la variable' }
+        explanation: 'Si las transformaciones no son las mismas en ambos lados, el modelo recibe en producción algo distinto de lo que aprendió.'
+      - id: prompt-versioning
+        kind: multiple
+        prompt: '¿Qué prácticas corresponden a gestionar prompts como código?'
+        options:
+          - { text: 'Guardarlos en un repositorio o registro con historial', correct: true }
+          - { text: 'Revisar cada cambio antes de publicarlo', correct: true }
+          - { text: 'Evaluar cada versión contra el conjunto de casos antes de desplegarla', correct: true }
+          - { text: 'Editarlos directamente en producción para ir más rápido' }
+        explanation: 'Un prompt cambia el comportamiento tanto como el código: necesita historial, revisión y evaluación.'
+      - id: pin
+        kind: truefalse
+        prompt: 'En un LLM de un proveedor es buena práctica usar el alias «latest» para tener siempre el mejor modelo.'
+        answer: false
+        explanation: 'Un alias puede cambiar el comportamiento sin aviso; fija el *snapshot* y actualiza tras evaluarlo.'
+      - id: notebook-myth
+        kind: truefalse
+        prompt: 'Un modelo con buena métrica en el cuaderno de su autora ya está listo para producción.'
+        answer: false
+        explanation: 'Sin datos versionados, pipeline, registro ni puerta de evaluación, no se puede reproducir, auditar ni reentrenar con seguridad.'
+      - id: retirement
+        kind: single
+        prompt: 'El proveedor anuncia que retirará dentro de 90 días el *snapshot* que usa tu asistente. ¿Qué haces?'
+        options:
+          - { text: 'Evaluar ya el nuevo *snapshot* y el modelo alternativo con el conjunto de casos y migrar con despliegue gradual', correct: true }
+          - { text: 'Esperar al día 89 y cambiar el nombre del modelo en la configuración' }
+          - { text: 'Cambiar al alias «latest» para no volver a preocuparte' }
+          - { text: 'Nada: el proveedor garantiza que el nuevo modelo se comporta igual' }
+        explanation: 'Un cambio de modelo es un despliegue: necesita evaluación y margen para corregir regresiones.'
+      - id: gateway
+        kind: single
+        prompt: '¿Qué aporta una pasarela (*gateway*) de LLM en producción?'
+        options:
+          - { text: 'Centraliza claves, cuotas, rutas entre modelos, modelos alternativos y registro de llamadas', correct: true }
+          - { text: 'Entrena el modelo con los datos de la empresa' }
+          - { text: 'Elimina la necesidad de evaluar los cambios' }
+          - { text: 'Garantiza que el modelo nunca alucina' }
+        explanation: 'Es el punto único donde aplicar políticas de acceso, coste y resiliencia a todas las llamadas.'
+      - id: champion-fill
+        kind: fill
+        prompt: 'En el registro, el alias del modelo que sirve el tráfico de producción suele llamarse ____ (en inglés, *champion*).'
+        accept: [campeón, campeon, champion]
+        explanation: 'El candidato que lo desafía se suele llamar *challenger* (aspirante).'
+      - id: skew-fill
+        kind: fill
+        prompt: 'Cuando las variables se calculan distinto al entrenar y en producción, hay un desajuste entre entrenamiento y ____.'
+        accept: [servicio, serving, inferencia, producción, produccion]
+        explanation: 'En inglés se llama *training-serving skew*.'
+      - id: rollback-threshold
+        kind: numeric
+        prompt: 'El MAE del campeón es **{m}** minutos y la regla de vuelta atrás permite que el canario sea como mucho un **{t} %** peor. ¿A partir de qué MAE se revierte? (minutos, 2 decimales)'
+        vars:
+          m: { min: 4, max: 9, step: 0.5 }
+          t: { min: 5, max: 20, step: 5 }
+        answer: round(m * (1 + t / 100), 2)
+        tolerance: 0.01
+        unit: min
+        explanation: 'Umbral = MAE del campeón × (1 + tolerancia). Por ejemplo, 6,7 × 1,1 = 7,37 minutos.'
+      - id: canary-traffic
+        kind: numeric
+        prompt: 'El servicio recibe **{n}** mil peticiones al día y el canario recibe el **{p} %** del tráfico. ¿Cuántas peticiones procesa el modelo nuevo en **{d}** días?'
+        vars:
+          n: { min: 20, max: 200, step: 10 }
+          p: { min: 1, max: 10, step: 1 }
+          d: { min: 1, max: 7, step: 1 }
+        answer: round(n * 1000 * p / 100 * d, 0)
+        tolerance: 1
+        unit: peticiones
+        explanation: 'Peticiones = tráfico diario × porcentaje del canario × días. Así sabes si la muestra basta para decidir.'
+  en:
+    title: The delivery model nobody could reproduce
+    intro: Answer 10 random questions on versioning, model registries, evaluation gates, gradual rollout, and LLMOps.
+    itemsPerAttempt: 10
+    items:
+      - id: version
+        kind: multiple
+        prompt: 'What must be versioned together to reproduce an AI system in production?'
+        options:
+          - { text: 'The training and serving code', correct: true }
+          - { text: 'The training data', correct: true }
+          - { text: 'The trained model or the provider''s exact snapshot', correct: true }
+          - { text: 'The prompts and configuration', correct: true }
+          - { text: 'The editor color theme of whoever trained it' }
+        explanation: 'Code, data, model, and prompts determine behavior: if one is missing, you cannot reproduce or debug.'
+      - id: rollout
+        kind: order
+        prompt: Put a careful rollout of a new model in order.
+        steps:
+          - Pass the evaluation gate in CI
+          - Deploy in shadow mode and compare with the current model
+          - Open it to a small percentage of users (canary)
+          - Extend it to all traffic if the metrics hold
+        explanation: Each step exposes the change to more risk only when the previous one went well.
+      - id: pipeline-order
+        kind: order
+        prompt: Put the steps of a reproducible training pipeline in order.
+        steps:
+          - Extract the versioned data
+          - Validate the data schema and quality
+          - Train the model
+          - Evaluate it against the champion
+          - Register the candidate with its metrics and lineage
+        explanation: 'Validating before training avoids models built on broken data; registering at the end leaves full traceability.'
+      - id: shadow
+        kind: single
+        prompt: 'What characterizes a shadow deployment?'
+        options:
+          - { text: 'The new model processes real traffic, but its answers are not shown to users', correct: true }
+          - { text: 'Only employees use it at night' }
+          - { text: 'It is deployed without monitoring so it does not affect performance' }
+          - { text: 'It replaces the current model for all users' }
+        explanation: It lets you compare on real data with no risk to users.
+      - id: registry
+        kind: single
+        prompt: 'In the model registry, what is an alias such as `champion` for?'
+        options:
+          - { text: 'It marks which version is in production and lets you roll back by moving the alias to another version', correct: true }
+          - { text: 'It speeds up model training' }
+          - { text: 'It replaces the evaluation set' }
+          - { text: 'It encrypts the model weights' }
+        explanation: 'The service loads "the champion", not a fixed number: promoting or reverting means moving the alias.'
+      - id: gate-slices
+        kind: single
+        prompt: 'A candidate improves global MAE from 6.8 to 6.1 minutes, but in rural areas it is 9% worse, and the rule allows at most 5%. What does the gate do?'
+        options:
+          - { text: 'It blocks the candidate until the worsening segment is fixed', correct: true }
+          - { text: 'It approves it because the global metric improves' }
+          - { text: 'It approves it and leaves the rural review for next quarter' }
+          - { text: 'It removes rural areas from the evaluation set' }
+        explanation: 'An average can hide a harmed group. Per-segment rules exist precisely for this.'
+      - id: rollback-criteria
+        kind: single
+        prompt: 'When should a canary''s rollback criteria be defined?'
+        options:
+          - { text: 'Before the rollout starts, and applied automatically', correct: true }
+          - { text: 'When the first user complaints arrive' }
+          - { text: 'In a meeting at the end of the rollout' }
+          - { text: 'They are not needed if the evaluation gate was passed' }
+        explanation: 'With criteria set in advance and applied automatically, there is no debate while users suffer the problem.'
+      - id: retrain
+        kind: single
+        prompt: 'What should trigger a retrain?'
+        options:
+          - { text: 'A defined schedule or drift detected by monitoring, always going through evaluation', correct: true }
+          - { text: 'Whenever someone on the team has free time' }
+          - { text: 'Never: a trained model works forever' }
+          - { text: 'Every new row in the database, publishing without evaluation' }
+        explanation: 'A retrain is just another change: it goes through the same evaluation gate and the same gradual rollout.'
+      - id: skew
+        kind: single
+        prompt: 'A model performs excellently in validation but poorly in production. You discover that the "distance" feature is computed in kilometers during training and in miles in serving. What is the problem called, and how do you prevent it?'
+        options:
+          - { text: 'Training-serving skew; prevent it by sharing the feature code or using a feature store', correct: true }
+          - { text: 'Overfitting; prevent it with more regularization' }
+          - { text: 'Concept drift; prevent it by retraining every day' }
+          - { text: 'Data leakage; prevent it by deleting the feature' }
+        explanation: 'If the transformations differ between the two sides, in production the model receives something different from what it learned.'
+      - id: prompt-versioning
+        kind: multiple
+        prompt: 'Which practices are part of managing prompts as code?'
+        options:
+          - { text: 'Storing them in a repository or registry with history', correct: true }
+          - { text: 'Reviewing every change before publishing it', correct: true }
+          - { text: 'Evaluating each version against the case set before deploying it', correct: true }
+          - { text: 'Editing them directly in production to move faster' }
+        explanation: 'A prompt changes behavior as much as code does: it needs history, review, and evaluation.'
+      - id: pin
+        kind: truefalse
+        prompt: 'With a provider''s LLM, it is good practice to use the "latest" alias to always have the best model.'
+        answer: false
+        explanation: 'An alias can change behavior without notice; pin the snapshot and upgrade after evaluating it.'
+      - id: notebook-myth
+        kind: truefalse
+        prompt: 'A model with a good metric in its author''s notebook is ready for production.'
+        answer: false
+        explanation: 'Without versioned data, a pipeline, a registry, and an evaluation gate, it cannot be reproduced, audited, or retrained safely.'
+      - id: retirement
+        kind: single
+        prompt: 'The provider announces that the snapshot your assistant uses will be retired in 90 days. What do you do?'
+        options:
+          - { text: 'Evaluate the new snapshot and the fallback model against the case set now, and migrate with a gradual rollout', correct: true }
+          - { text: 'Wait until day 89 and change the model name in the configuration' }
+          - { text: 'Switch to the "latest" alias so you never worry again' }
+          - { text: 'Nothing: the provider guarantees the new model behaves the same' }
+        explanation: 'A model change is a deployment: it needs evaluation and time to fix regressions.'
+      - id: gateway
+        kind: single
+        prompt: 'What does an LLM gateway provide in production?'
+        options:
+          - { text: 'It centralizes keys, quotas, routing between models, fallback models, and call logging', correct: true }
+          - { text: 'It trains the model on company data' }
+          - { text: 'It removes the need to evaluate changes' }
+          - { text: 'It guarantees the model never hallucinates' }
+        explanation: 'It is the single point where access, cost, and resilience policies apply to every call.'
+      - id: champion-fill
+        kind: fill
+        prompt: 'In the registry, the alias of the model serving production traffic is usually called the ____.'
+        accept: [champion]
+        explanation: 'The candidate that challenges it is usually called the challenger.'
+      - id: skew-fill
+        kind: fill
+        prompt: 'When features are computed differently in training and in production, there is training-____ skew.'
+        accept: [serving, inference, production]
+        explanation: 'It is a classic cause of models that look good offline and fail in production.'
+      - id: rollback-threshold
+        kind: numeric
+        prompt: 'The champion''s MAE is **{m}** minutes, and the rollback rule allows the canary to be at most **{t}%** worse. Above which MAE do you roll back? (minutes, 2 decimals)'
+        vars:
+          m: { min: 4, max: 9, step: 0.5 }
+          t: { min: 5, max: 20, step: 5 }
+        answer: round(m * (1 + t / 100), 2)
+        tolerance: 0.01
+        unit: min
+        explanation: 'Threshold = champion MAE × (1 + tolerance). For example, 6.7 × 1.1 = 7.37 minutes.'
+      - id: canary-traffic
+        kind: numeric
+        prompt: 'The service receives **{n}** thousand requests per day, and the canary gets **{p}%** of traffic. How many requests does the new model process in **{d}** days?'
+        vars:
+          n: { min: 20, max: 200, step: 10 }
+          p: { min: 1, max: 10, step: 1 }
+          d: { min: 1, max: 7, step: 1 }
+        answer: round(n * 1000 * p / 100 * d, 0)
+        tolerance: 1
+        unit: requests
+        explanation: 'Requests = daily traffic × canary share × days. This tells you whether the sample is large enough to decide.'

@@ -1,0 +1,159 @@
+type: CODE
+shared:
+  language: javascript
+  entry: compactContext
+  visibleTests:
+    - name: Si cabe en el presupuesto, no se toca nada
+      args:
+        - - { id: sys, role: system, tokens: 800 }
+          - { id: u1, role: user, tokens: 200 }
+          - { id: t1, role: tool, tokens: 1500 }
+          - { id: t2, role: tool, tokens: 300 }
+          - { id: u2, role: user, tokens: 100 }
+        - 5000
+      expected: { kept: [sys, u1, t1, t2, u2], cleared: [], dropped: [], tokens: 2900, fits: true }
+    - name: Limpia resultados antiguos y conserva los dos más recientes
+      args:
+        - - { id: sys, role: system, tokens: 800 }
+          - { id: u1, role: user, tokens: 200 }
+          - { id: t1, role: tool, tokens: 2500 }
+          - { id: a1, role: assistant, tokens: 300 }
+          - { id: t2, role: tool, tokens: 1800 }
+          - { id: t3, role: tool, tokens: 900 }
+          - { id: t4, role: tool, tokens: 700 }
+          - { id: u2, role: user, tokens: 150 }
+        - 4000
+      expected: { kept: [sys, u1, t1, a1, t2, t3, t4, u2], cleared: [t1, t2], dropped: [], tokens: 3090, fits: true }
+    - name: Descarta los mensajes más antiguos sin tocar el objetivo fijado
+      args:
+        - - { id: sys, role: system, tokens: 1000 }
+          - { id: goal, role: user, tokens: 400, pinned: true }
+          - { id: a1, role: assistant, tokens: 900 }
+          - { id: t1, role: tool, tokens: 600 }
+          - { id: a2, role: assistant, tokens: 700 }
+          - { id: t2, role: tool, tokens: 500 }
+          - { id: u2, role: user, tokens: 200 }
+        - 2500
+      expected: { kept: [sys, goal, t2, u2], cleared: [], dropped: [a1, t1, a2], tokens: 2100, fits: true }
+    - name: Lo protegido no cabe y se informa sin romperlo
+      args:
+        - - { id: sys, role: system, tokens: 3000 }
+          - { id: u1, role: user, tokens: 500 }
+        - 2000
+      expected: { kept: [sys, u1], cleared: [], dropped: [], tokens: 3500, fits: false }
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 9
+        of:
+          type: object
+          fields:
+            id: { type: index, offset: 1 }
+            role: { type: pick, values: [system, user, assistant, tool, tool, tool] }
+            tokens: { type: int, min: 5, max: 3000 }
+            pinned: { type: pick, values: [false, false, false, true] }
+      - type: pick
+        values: [500, 2000, 4000, 8000]
+    edgeCases:
+      - args: [[], 1000]
+      - args:
+          - - { id: sys, role: system, tokens: 500 }
+            - { id: t1, role: tool, tokens: 15 }
+            - { id: t2, role: tool, tokens: 15 }
+            - { id: t3, role: tool, tokens: 15 }
+            - { id: a1, role: assistant, tokens: 400 }
+            - { id: u1, role: user, tokens: 100 }
+          - 900
+      - args:
+          - - { id: sys, role: system, tokens: 200 }
+            - { id: t1, role: tool, tokens: 3000 }
+            - { id: u1, role: user, tokens: 2000 }
+            - { id: t2, role: tool, tokens: 40 }
+            - { id: t3, role: tool, tokens: 40 }
+            - { id: u2, role: user, tokens: 100 }
+          - 500
+      - args:
+          - - { id: t1, role: tool, tokens: 2500, pinned: true }
+            - { id: t2, role: tool, tokens: 2500 }
+            - { id: t3, role: tool, tokens: 50 }
+            - { id: t4, role: tool, tokens: 50 }
+            - { id: t5, role: tool, tokens: 2500 }
+          - 3000
+    reference: |
+      function compactContext(messages, budget) {
+        const PLACEHOLDER_TOKENS = 20;
+        const items = messages.map((m) => ({ ...m }));
+        const lastIndex = items.length - 1;
+        const isProtected = (m, i) => m.role === 'system' || m.pinned === true || i === lastIndex;
+        let total = items.reduce((sum, m) => sum + m.tokens, 0);
+
+        const toolIndexes = items.flatMap((m, i) => (m.role === 'tool' ? [i] : []));
+        const recentTools = new Set(toolIndexes.slice(-2));
+        const cleared = [];
+        for (const i of toolIndexes) {
+          if (total <= budget) break;
+          const m = items[i];
+          if (isProtected(m, i) || recentTools.has(i) || m.tokens <= PLACEHOLDER_TOKENS) continue;
+          total -= m.tokens - PLACEHOLDER_TOKENS;
+          m.tokens = PLACEHOLDER_TOKENS;
+          cleared.push(m.id);
+        }
+
+        const droppedIndexes = new Set();
+        for (let i = 0; i < items.length && total > budget; i++) {
+          if (isProtected(items[i], i)) continue;
+          total -= items[i].tokens;
+          droppedIndexes.add(i);
+        }
+        const dropped = items.filter((_, i) => droppedIndexes.has(i)).map((m) => m.id);
+        return {
+          kept: items.filter((_, i) => !droppedIndexes.has(i)).map((m) => m.id),
+          cleared: cleared.filter((id) => !dropped.includes(id)),
+          dropped,
+          tokens: total,
+          fits: total <= budget,
+        };
+      }
+content:
+  es:
+    title: Gestor de contexto para un agente de diagnóstico
+    instructions: |
+      **Contexto:** el agente de diagnóstico de incidencias hace unas 180 llamadas a herramientas por investigación. Hacia la llamada 60, la ventana se llena de registros, el agente olvida lo que ya descartó y el coste se dispara. Necesitas la función que decide qué se limpia y qué se descarta antes de cada llamada al modelo.
+
+      Implementa `compactContext(messages, budget)`, que **no modifica** sus entradas. Cada mensaje es `{ id, role, tokens, pinned? }`, con `role` igual a `'system'`, `'user'`, `'assistant'` o `'tool'`.
+
+      **Requisitos:**
+
+      1. **Protegidos:** los mensajes con `role: 'system'`, los que tienen `pinned: true` y el **último** mensaje nunca se limpian ni se descartan.
+      2. Calcula el total de tokens. Si ya es menor o igual que `budget`, no cambies nada.
+      3. **Limpieza:** recorre los mensajes `'tool'` del más antiguo al más reciente, **excepto los dos `'tool'` más recientes**. Mientras el total supere `budget`, sustituye los tokens de cada uno no protegido y con más de 20 tokens por **20** (el marcador) y añade su `id` a `cleared`.
+      4. **Descarte:** si aún supera `budget`, recorre los mensajes del más antiguo al más reciente y descarta los no protegidos (con sus tokens actuales) hasta que el total sea menor o igual que `budget`. Añade su `id` a `dropped`.
+      5. Un mensaje descartado no aparece en `cleared`.
+      6. Devuelve `{ kept, cleared, dropped, tokens, fits }`: `kept` son los `id` que quedan en su orden original, `tokens` el total final y `fits` indica si `tokens <= budget`.
+    starter: |
+      function compactContext(messages, budget) {
+        // Devuelve { kept, cleared, dropped, tokens, fits } aplicando, en orden,
+        // la protección, la limpieza de resultados y el descarte del enunciado.
+      }
+  en:
+    title: Context manager for a diagnostics agent
+    instructions: |
+      **Context:** the incident diagnostics agent makes about 180 tool calls per investigation. Around call 60, the window fills with logs, the agent forgets what it already ruled out, and the cost spikes. You need the function that decides what gets cleared and what gets dropped before each model call.
+
+      Implement `compactContext(messages, budget)`, which **does not modify** its inputs. Each message is `{ id, role, tokens, pinned? }`, with `role` equal to `'system'`, `'user'`, `'assistant'`, or `'tool'`.
+
+      **Requirements:**
+
+      1. **Protected:** messages with `role: 'system'`, messages with `pinned: true`, and the **last** message are never cleared or dropped.
+      2. Compute the total tokens. If it is already less than or equal to `budget`, change nothing.
+      3. **Clearing:** go through the `'tool'` messages from oldest to newest, **except the two most recent `'tool'` messages**. While the total exceeds `budget`, replace the tokens of each unprotected one with more than 20 tokens by **20** (the placeholder) and add its `id` to `cleared`.
+      4. **Dropping:** if it still exceeds `budget`, go through the messages from oldest to newest and drop the unprotected ones (with their current tokens) until the total is less than or equal to `budget`. Add their `id` to `dropped`.
+      5. A dropped message does not appear in `cleared`.
+      6. Return `{ kept, cleared, dropped, tokens, fits }`: `kept` are the remaining `id`s in their original order, `tokens` is the final total, and `fits` says whether `tokens <= budget`.
+    starter: |
+      function compactContext(messages, budget) {
+        // Return { kept, cleared, dropped, tokens, fits } applying, in order,
+        // the protection, result clearing, and dropping rules.
+      }

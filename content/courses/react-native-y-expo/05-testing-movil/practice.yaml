@@ -1,0 +1,333 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Estrategia de pruebas de una app de pagos
+    intro: Responde 10 preguntas al azar sobre capas de pruebas, React Native Testing Library, Maestro y pruebas inestables en la CI.
+    itemsPerAttempt: 10
+    items:
+      - id: layer-choice
+        kind: single
+        prompt: 'Debes proteger la función `calculateLoyaltyPoints(order)`, que aplica seis reglas de puntos según importe, categoría y nivel del cliente. ¿En qué capa la pruebas principalmente?'
+        options:
+          - { text: 'Pruebas unitarias con Jest y una tabla de casos, sin renderizar ninguna pantalla.', correct: true }
+          - { text: 'Un flujo Maestro por cada regla, sobre un build de `preview`.' }
+          - { text: 'Una prueba de componente que renderiza la pantalla de pedido y lee los puntos mostrados.' }
+          - { text: 'Una sesión de pruebas manuales antes de cada lanzamiento.' }
+        explanation: 'La lógica pura se prueba donde es más barato y preciso: en unitarias. Un flujo E2E por regla tardaría minutos y fallaría por causas ajenas a la regla.'
+      - id: query-choice
+        kind: single
+        prompt: 'En una prueba de componente necesitas pulsar el botón «Pagar 42,50 €». ¿Qué consulta usas?'
+        options:
+          - { text: '`screen.getByRole(''button'', { name: ''Pagar 42,50 €'' })`', correct: true }
+          - { text: '`screen.getByTestId(''pay-button'')` añadiendo un `testID` al botón' }
+          - { text: '`screen.UNSAFE_getByType(Pressable)` y tomar el primero' }
+          - { text: 'Leer el estado interno del componente y llamar a su manejador directamente' }
+        explanation: 'Consultar por rol y nombre accesible prueba lo que ve la persona y, de paso, que el botón es accesible. `testID` es un último recurso y las consultas por tipo o estado interno acoplan la prueba a la implementación.'
+      - id: async-findby
+        kind: single
+        prompt: 'Tras pulsar «Pagar», el mensaje de rechazo aparece cuando llega la respuesta simulada de la API. La prueba falla de forma intermitente con `getByText`. ¿Qué cambias?'
+        options:
+          - { text: 'Usar `await screen.findByText(...)`, que espera a que el texto aparezca.', correct: true }
+          - { text: 'Añadir `await new Promise((r) => setTimeout(r, 500))` antes de `getByText`.' }
+          - { text: 'Aumentar el *timeout* global de Jest a 30 segundos.' }
+          - { text: 'Marcar la prueba con `test.skip` hasta estabilizar la API.' }
+        explanation: '`findBy*` espera por condición. Una pausa fija es lenta y sigue fallando en máquinas lentas; subir el timeout no cambia que se consulte demasiado pronto.'
+      - id: mock-boundary
+        kind: single
+        prompt: 'Un compañero simula el *hook* `usePayment` para que siempre devuelva éxito, y las pruebas de la pantalla de pago pasan, pero producción falla al parsear la respuesta. ¿Qué propones?'
+        options:
+          - { text: 'Simular la red con MSW y dejar que el *hook* real procese las respuestas.', correct: true }
+          - { text: 'Añadir más casos al *mock* de `usePayment` para cubrir el error de parseo.' }
+          - { text: 'Sustituir todas las pruebas de componente por flujos E2E.' }
+          - { text: 'Ejecutar las pruebas contra la API de producción con una tarjeta real.' }
+        explanation: 'Al simular tu propio *hook* pruebas el *mock*, no la app. En el borde de la red, el código real de parseo se ejecuta. Probar contra producción es inseguro y E2E para todo es caro.'
+      - id: flaky-retries
+        kind: single
+        prompt: 'Un flujo E2E del carrito falla una de cada tres ejecuciones sin cambios de código. El equipo propone configurar tres reintentos automáticos. ¿Qué haces?'
+        options:
+          - { text: 'Mover el flujo a una cuarentena que no bloquee, asignar responsable y corregir la causa antes de devolverlo.', correct: true }
+          - { text: 'Aceptar los tres reintentos: si pasa una vez, el flujo funciona.' }
+          - { text: 'Borrar el flujo: si es inestable, no aporta información.' }
+          - { text: 'Mantenerlo bloqueante y pedir a cada desarrollador que relance la CI cuando falle.' }
+        explanation: 'Los reintentos esconden fallos reales y borrar el flujo deja el carrito sin protección. La cuarentena mantiene la CI fiable mientras se corrige la causa.'
+      - id: e2e-scope
+        kind: single
+        prompt: 'La suite E2E tiene 140 pruebas y tarda 55 minutos por PR. ¿Qué reorganización es más profesional?'
+        options:
+          - { text: 'Dejar 10–15 flujos críticos en E2E, pasar el resto a pruebas de componente y ejecutar un subconjunto de humo en cada PR.', correct: true }
+          - { text: 'Ejecutar las 140 pruebas solo una vez por semana.' }
+          - { text: 'Paralelizar las 140 pruebas en 20 dispositivos sin cambiar su contenido.' }
+          - { text: 'Eliminar las pruebas E2E y confiar en las unitarias.' }
+        explanation: 'La pirámide reduce coste e inestabilidad sin perder protección. Paralelizar acelera pero mantiene la fragilidad, y quitar E2E deja sin verificar el código nativo.'
+      - id: maestro-wait
+        kind: single
+        prompt: 'Un flujo Maestro espera 5 segundos fijos tras iniciar sesión y falla en el Android más lento del laboratorio. ¿Qué cambias?'
+        options:
+          - { text: 'Sustituir la pausa por `assertVisible` (o `extendedWaitUntil`) sobre el elemento de la pantalla siguiente.', correct: true }
+          - { text: 'Subir la pausa a 15 segundos para cubrir todos los dispositivos.' }
+          - { text: 'Excluir el Android lento de la matriz de dispositivos.' }
+          - { text: 'Repetir el paso de inicio de sesión dos veces seguidas.' }
+        explanation: 'Esperar por condición se adapta a cada dispositivo. Pausas más largas ralentizan todo y excluir el dispositivo lento oculta problemas reales de tus usuarios.'
+      - id: giant-snapshot
+        kind: single
+        prompt: 'La pantalla de pedido tiene un snapshot de 600 líneas que cambia en casi todos los PR y los revisores lo aprueban sin leer. ¿Qué haces?'
+        options:
+          - { text: 'Sustituirlo por afirmaciones explícitas del comportamiento que importa (importe, estado y botón disponible).', correct: true }
+          - { text: 'Actualizar el snapshot automáticamente en la CI con `--updateSnapshot`.' }
+          - { text: 'Dividirlo en seis snapshots de 100 líneas cada uno.' }
+          - { text: 'Mantenerlo: cualquier cambio visual debe quedar registrado.' }
+        explanation: 'Un snapshot que nadie lee no protege nada. Actualizarlo en la CI anula la prueba y dividirlo no cambia el problema.'
+      - id: native-module-mock
+        kind: single
+        prompt: 'Una prueba de componente falla con `Cannot find native module ''ExpoSecureStore''`. ¿Cuál es la corrección adecuada?'
+        options:
+          - { text: 'Usar el preset `jest-expo`, que incluye *mocks* de los módulos nativos del SDK, o simular ese módulo en el borde.', correct: true }
+          - { text: 'Ejecutar las pruebas de componente dentro de un emulador Android.' }
+          - { text: 'Eliminar `expo-secure-store` de la pantalla para poder probarla.' }
+          - { text: 'Envolver la llamada nativa en un `try/catch` dentro del código de producción.' }
+        explanation: 'Jest corre en Node, sin código nativo: los módulos nativos se simulan en el borde. Cambiar el código de producción para que pase una prueba es el antipatrón contrario.'
+      - id: router-test
+        kind: single
+        prompt: 'Quieres comprobar que tocar «Pedido 48213» en la lista navega a `/orders/48213`. ¿Qué herramienta encaja?'
+        options:
+          - { text: '`renderRouter` de `expo-router/testing-library` y la afirmación `toHavePathname(''/orders/48213'')`.', correct: true }
+          - { text: 'Un snapshot de la pantalla de detalle tras la navegación.' }
+          - { text: 'Espiar `console.log` para ver qué ruta imprime el componente.' }
+          - { text: 'Comprobar que el componente de lista llama a `useState` con el id.' }
+        explanation: '`renderRouter` monta las rutas en memoria y permite afirmar la ruta actual. Las otras opciones no verifican la navegación o prueban detalles internos.'
+      - id: implementation-details
+        kind: multiple
+        prompt: 'Revisas pruebas de componente. ¿Qué señales indican que prueban detalles de implementación?'
+        options:
+          - { text: 'Afirman el valor de un estado interno del componente', correct: true }
+          - { text: 'Añaden un `testID` a cada elemento para poder encontrarlo', correct: true }
+          - { text: 'Llaman directamente a funciones internas del componente', correct: true }
+          - { text: 'Buscan los botones por su rol y su nombre accesible' }
+        explanation: 'Estado interno, funciones internas y `testID` por todas partes acoplan la prueba al código. Buscar por rol es justo lo que hace una persona usuaria.'
+      - id: flaky-suite-pass
+        kind: numeric
+        prompt: 'La suite E2E tiene **{flujos}** flujos independientes y cada uno falla al azar el **{p} %** de las veces. ¿Qué porcentaje de ejecuciones completas pasará sin fallos? (1 decimal)'
+        vars:
+          flujos: { min: 10, max: 40, step: 5 }
+          p: { min: 1, max: 5, step: 0.5 }
+        answer: round(pow(1 - p / 100, flujos) * 100, 1)
+        tolerance: 0.1
+        unit: '%'
+        explanation: 'Probabilidad de que todo pase = (1 − p)^n. Pocas pruebas inestables bastan para que la suite falle la mitad de las veces.'
+      - id: e2e-duration
+        kind: numeric
+        prompt: 'Tienes **{flujos}** flujos Maestro de **{segundos}** segundos cada uno y la CI los reparte por igual entre **{dispositivos}** dispositivos en paralelo. ¿Cuántos minutos tarda la suite como mínimo? (1 decimal)'
+        vars:
+          flujos: { min: 6, max: 40, step: 2 }
+          segundos: { min: 40, max: 180, step: 10 }
+          dispositivos: { min: 2, max: 6, step: 1 }
+        answer: round(ceil(round(flujos / dispositivos, 6)) * segundos / 60, 1)
+        tolerance: 0.1
+        unit: min
+        explanation: 'Cada dispositivo ejecuta techo(flujos ÷ dispositivos) flujos seguidos; la suite dura lo que tarda el dispositivo más cargado.'
+      - id: pr-pipeline
+        kind: order
+        prompt: 'Ordena los pasos del pipeline de un *pull request* en la app de pagos.'
+        steps:
+          - 'Lint y typecheck'
+          - 'Pruebas unitarias y de componente con Jest'
+          - 'Build de `preview` de la app'
+          - 'Flujos Maestro de humo sobre ese build'
+          - 'Revisión y fusión del PR'
+        explanation: 'Lo barato y rápido falla primero; el build solo se genera si el código es válido, y los flujos E2E necesitan ese build.'
+      - id: flaky-process
+        kind: order
+        prompt: 'Ordena el tratamiento de una prueba inestable.'
+        steps:
+          - 'Detectarla con el historial de ejecuciones de la CI'
+          - 'Moverla a una cuarentena que no bloquee la CI'
+          - 'Encontrar la causa raíz (esperas fijas, estado compartido, datos de prueba)'
+          - 'Corregirla y devolverla a la suite bloqueante'
+        explanation: 'Sin detección no sabes qué está fallando; la cuarentena protege la confianza en la CI mientras se corrige, y la prueba vuelve solo cuando la causa está resuelta.'
+      - id: user-event-setup
+        kind: fill
+        prompt: 'En React Native Testing Library, las interacciones realistas se preparan con `const user = userEvent.____();`.'
+        accept: [setup]
+        explanation: '`userEvent.setup()` crea una instancia que simula la secuencia completa de eventos de una pulsación o escritura.'
+      - id: jest-preset
+        kind: fill
+        prompt: 'El preset de Jest que configura transformaciones y *mocks* para proyectos Expo es `preset: ''____''`.'
+        accept: [jest-expo]
+        explanation: '`jest-expo` configura Babel, la resolución de módulos y *mocks* de los módulos nativos del SDK.'
+      - id: maestro-assert
+        kind: fill
+        prompt: 'En un flujo Maestro, el comando que comprueba que un texto está en pantalla esperando a que aparezca es `- ____: "Mis pedidos"`.'
+        accept: [assertVisible]
+        explanation: '`assertVisible` espera a que el elemento aparezca antes de fallar, por eso evita las pausas fijas.'
+      - id: coverage-myth
+        kind: truefalse
+        prompt: 'Un 100 % de cobertura de líneas garantiza que la app no tendrá regresiones en producción.'
+        answer: false
+        explanation: 'La cobertura mide qué líneas se ejecutaron, no si las afirmaciones comprueban el comportamiento correcto ni si el código nativo funciona en un dispositivo.'
+  en:
+    title: Testing strategy for a payments app
+    intro: Answer 10 random questions about test layers, React Native Testing Library, Maestro, and flaky tests in CI.
+    itemsPerAttempt: 10
+    items:
+      - id: layer-choice
+        kind: single
+        prompt: 'You must protect `calculateLoyaltyPoints(order)`, which applies six point rules based on amount, category, and customer tier. Which layer do you mainly test it in?'
+        options:
+          - { text: 'Unit tests with Jest and a case table, without rendering any screen.', correct: true }
+          - { text: 'One Maestro flow per rule, against a `preview` build.' }
+          - { text: 'A component test that renders the order screen and reads the points shown.' }
+          - { text: 'A manual testing session before every release.' }
+        explanation: 'Pure logic is tested where it is cheapest and most precise: in unit tests. One E2E flow per rule would take minutes and fail for reasons unrelated to the rule.'
+      - id: query-choice
+        kind: single
+        prompt: 'In a component test you need to press the "Pay $42.50" button. Which query do you use?'
+        options:
+          - { text: '`screen.getByRole(''button'', { name: ''Pay $42.50'' })`', correct: true }
+          - { text: '`screen.getByTestId(''pay-button'')`, after adding a `testID` to the button' }
+          - { text: '`screen.UNSAFE_getByType(Pressable)` and take the first one' }
+          - { text: 'Read the component''s internal state and call its handler directly' }
+        explanation: 'Querying by role and accessible name tests what the person sees and also that the button is accessible. `testID` is a last resort, and type or internal-state queries couple the test to the implementation.'
+      - id: async-findby
+        kind: single
+        prompt: 'After pressing "Pay", the decline message appears when the mocked API response arrives. The test fails intermittently with `getByText`. What do you change?'
+        options:
+          - { text: 'Use `await screen.findByText(...)`, which waits for the text to appear.', correct: true }
+          - { text: 'Add `await new Promise((r) => setTimeout(r, 500))` before `getByText`.' }
+          - { text: 'Raise the global Jest timeout to 30 seconds.' }
+          - { text: 'Mark the test with `test.skip` until the API is stable.' }
+        explanation: '`findBy*` waits on a condition. A fixed pause is slow and still fails on slow machines; a higher timeout does not change that the query runs too early.'
+      - id: mock-boundary
+        kind: single
+        prompt: 'A teammate mocks the `usePayment` hook so it always returns success, and the checkout screen tests pass, but production fails when parsing the response. What do you propose?'
+        options:
+          - { text: 'Mock the network with MSW and let the real hook process the responses.', correct: true }
+          - { text: 'Add more cases to the `usePayment` mock to cover the parsing error.' }
+          - { text: 'Replace all component tests with E2E flows.' }
+          - { text: 'Run the tests against the production API with a real card.' }
+        explanation: 'Mocking your own hook tests the mock, not the app. At the network edge, the real parsing code runs. Testing against production is unsafe, and E2E for everything is expensive.'
+      - id: flaky-retries
+        kind: single
+        prompt: 'A cart E2E flow fails one out of three runs with no code changes. The team proposes three automatic retries. What do you do?'
+        options:
+          - { text: 'Move the flow to a non-blocking quarantine, assign an owner, and fix the cause before bringing it back.', correct: true }
+          - { text: 'Accept the three retries: if it passes once, the flow works.' }
+          - { text: 'Delete the flow: if it is flaky, it gives no information.' }
+          - { text: 'Keep it blocking and ask every developer to rerun CI when it fails.' }
+        explanation: 'Retries hide real failures, and deleting the flow leaves the cart unprotected. Quarantine keeps CI trustworthy while the cause gets fixed.'
+      - id: e2e-scope
+        kind: single
+        prompt: 'The E2E suite has 140 tests and takes 55 minutes per PR. Which reorganization is most professional?'
+        options:
+          - { text: 'Keep 10–15 critical flows in E2E, move the rest to component tests, and run a smoke subset on every PR.', correct: true }
+          - { text: 'Run all 140 tests only once a week.' }
+          - { text: 'Parallelize the 140 tests across 20 devices without changing them.' }
+          - { text: 'Remove E2E tests and rely on unit tests.' }
+        explanation: 'The pyramid reduces cost and flakiness without losing protection. Parallelizing speeds things up but keeps the fragility, and removing E2E leaves native code unverified.'
+      - id: maestro-wait
+        kind: single
+        prompt: 'A Maestro flow waits a fixed 5 seconds after sign-in and fails on the slowest Android in the lab. What do you change?'
+        options:
+          - { text: 'Replace the pause with `assertVisible` (or `extendedWaitUntil`) on an element of the next screen.', correct: true }
+          - { text: 'Raise the pause to 15 seconds to cover every device.' }
+          - { text: 'Drop the slow Android from the device matrix.' }
+          - { text: 'Repeat the sign-in step twice in a row.' }
+        explanation: 'Waiting on a condition adapts to each device. Longer pauses slow everything down, and dropping the slow device hides real problems your users have.'
+      - id: giant-snapshot
+        kind: single
+        prompt: 'The order screen has a 600-line snapshot that changes in almost every PR, and reviewers approve it without reading. What do you do?'
+        options:
+          - { text: 'Replace it with explicit assertions about the behavior that matters (amount, status, and available button).', correct: true }
+          - { text: 'Update the snapshot automatically in CI with `--updateSnapshot`.' }
+          - { text: 'Split it into six 100-line snapshots.' }
+          - { text: 'Keep it: every visual change should be recorded.' }
+        explanation: 'A snapshot nobody reads protects nothing. Updating it in CI cancels the test, and splitting it does not change the problem.'
+      - id: native-module-mock
+        kind: single
+        prompt: 'A component test fails with `Cannot find native module ''ExpoSecureStore''`. What is the right fix?'
+        options:
+          - { text: 'Use the `jest-expo` preset, which includes mocks for SDK native modules, or mock that module at the edge.', correct: true }
+          - { text: 'Run component tests inside an Android emulator.' }
+          - { text: 'Remove `expo-secure-store` from the screen so it can be tested.' }
+          - { text: 'Wrap the native call in a `try/catch` in production code.' }
+        explanation: 'Jest runs in Node, without native code: native modules are mocked at the edge. Changing production code to make a test pass is the opposite anti-pattern.'
+      - id: router-test
+        kind: single
+        prompt: 'You want to check that tapping "Order 48213" in the list navigates to `/orders/48213`. Which tool fits?'
+        options:
+          - { text: '`renderRouter` from `expo-router/testing-library` and the `toHavePathname(''/orders/48213'')` assertion.', correct: true }
+          - { text: 'A snapshot of the detail screen after navigating.' }
+          - { text: 'Spy on `console.log` to see which route the component prints.' }
+          - { text: 'Check that the list component calls `useState` with the id.' }
+        explanation: '`renderRouter` mounts routes in memory and lets you assert the current route. The other options do not verify navigation or test internal details.'
+      - id: implementation-details
+        kind: multiple
+        prompt: 'You are reviewing component tests. Which signs show they test implementation details?'
+        options:
+          - { text: 'They assert the value of an internal component state', correct: true }
+          - { text: 'They add a `testID` to every element to find it', correct: true }
+          - { text: 'They call internal component functions directly', correct: true }
+          - { text: 'They find buttons by role and accessible name' }
+        explanation: 'Internal state, internal functions, and `testID` everywhere couple the test to the code. Finding by role is exactly what a user does.'
+      - id: flaky-suite-pass
+        kind: numeric
+        prompt: 'The E2E suite has **{flujos}** independent flows, and each one fails randomly **{p}%** of the time. What percentage of full runs will pass with no failures? (1 decimal)'
+        vars:
+          flujos: { min: 10, max: 40, step: 5 }
+          p: { min: 1, max: 5, step: 0.5 }
+        answer: round(pow(1 - p / 100, flujos) * 100, 1)
+        tolerance: 0.1
+        unit: '%'
+        explanation: 'Probability that everything passes = (1 − p)^n. A few flaky tests are enough for the suite to fail half the time.'
+      - id: e2e-duration
+        kind: numeric
+        prompt: 'You have **{flujos}** Maestro flows of **{segundos}** seconds each, and CI splits them evenly across **{dispositivos}** devices in parallel. What is the minimum suite duration in minutes? (1 decimal)'
+        vars:
+          flujos: { min: 6, max: 40, step: 2 }
+          segundos: { min: 40, max: 180, step: 10 }
+          dispositivos: { min: 2, max: 6, step: 1 }
+        answer: round(ceil(round(flujos / dispositivos, 6)) * segundos / 60, 1)
+        tolerance: 0.1
+        unit: min
+        explanation: 'Each device runs ceiling(flows ÷ devices) flows back to back; the suite lasts as long as the busiest device.'
+      - id: pr-pipeline
+        kind: order
+        prompt: 'Put the steps of a pull request pipeline for the payments app in order.'
+        steps:
+          - 'Lint and typecheck'
+          - 'Unit and component tests with Jest'
+          - 'App `preview` build'
+          - 'Maestro smoke flows on that build'
+          - 'PR review and merge'
+        explanation: 'Cheap, fast checks fail first; the build is only produced if the code is valid, and E2E flows need that build.'
+      - id: flaky-process
+        kind: order
+        prompt: 'Put the handling of a flaky test in order.'
+        steps:
+          - 'Detect it from the CI run history'
+          - 'Move it to a quarantine that does not block CI'
+          - 'Find the root cause (fixed waits, shared state, test data)'
+          - 'Fix it and bring it back to the blocking suite'
+        explanation: 'Without detection you do not know what is failing; quarantine protects trust in CI while it is fixed, and the test returns only when the cause is solved.'
+      - id: user-event-setup
+        kind: fill
+        prompt: 'In React Native Testing Library, realistic interactions are prepared with `const user = userEvent.____();`.'
+        accept: [setup]
+        explanation: '`userEvent.setup()` creates an instance that simulates the full event sequence of a press or typing.'
+      - id: jest-preset
+        kind: fill
+        prompt: 'The Jest preset that configures transforms and mocks for Expo projects is `preset: ''____''`.'
+        accept: [jest-expo]
+        explanation: '`jest-expo` configures Babel, module resolution, and mocks for SDK native modules.'
+      - id: maestro-assert
+        kind: fill
+        prompt: 'In a Maestro flow, the command that checks a text is on screen, waiting for it to appear, is `- ____: "My orders"`.'
+        accept: [assertVisible]
+        explanation: '`assertVisible` waits for the element to appear before failing, which is why it avoids fixed pauses.'
+      - id: coverage-myth
+        kind: truefalse
+        prompt: '100% line coverage guarantees the app will have no regressions in production.'
+        answer: false
+        explanation: 'Coverage measures which lines ran, not whether assertions check the right behavior or whether native code works on a device.'

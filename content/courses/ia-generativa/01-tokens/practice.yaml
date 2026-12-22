@@ -1,128 +1,323 @@
 type: QUIZ
 settings:
-  minTimeSec: 40
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
-    title: Presupuesta la funcionalidad
-    intro: Los precios de estos ejercicios son hipotéticos y cambian en cada intento.
-    itemsPerAttempt: 5
+    title: Presupuesta una funcionalidad con LLM
+    intro: 'Responde 10 preguntas al azar sobre tokens, ventana de contexto y costes. Los precios son hipotéticos y cambian en cada intento.'
+    itemsPerAttempt: 10
     items:
       - id: cost-request
         kind: numeric
-        prompt: 'Una petición usa **{entrada}** tokens de entrada y **{salida}** de salida. El modelo cobra **{pe} USD** por millón de tokens de entrada y **{ps} USD** por millón de salida. ¿Cuánto cuesta la petición? (4 decimales)'
+        prompt: 'Una petición envía **{entrada}** tokens de entrada normal y **{cache}** desde caché, y el modelo genera **{visibles}** tokens visibles y **{razon}** de razonamiento. Precios por millón: entrada **{pe} USD**, caché **{pc} USD**, salida **{ps} USD**. ¿Cuánto cuesta la petición? (4 decimales)'
         vars:
-          entrada: { min: 500, max: 8000, step: 500 }
-          salida: { min: 100, max: 2000, step: 100 }
+          entrada: { min: 1000, max: 9000, step: 500 }
+          cache: { min: 1000, max: 6000, step: 500 }
+          visibles: { min: 100, max: 800, step: 100 }
+          razon: { min: 0, max: 3000, step: 200 }
           pe: { min: 1, max: 5 }
+          pc: { min: 0.1, max: 0.5, step: 0.1 }
           ps: { min: 5, max: 25, step: 5 }
-        answer: round((entrada * pe + salida * ps) / 1000000, 4)
+        answer: round((entrada * pe + cache * pc + (visibles + razon) * ps) / 1000000, 4)
         tolerance: 0.0001
         unit: USD
-        explanation: 'Coste = (entrada × precio de entrada + salida × precio de salida) ÷ 1 000 000.'
+        explanation: 'Coste = (entrada × p_entrada + caché × p_caché + (visibles + razonamiento) × p_salida) ÷ 1 000 000. El error típico es olvidar que el razonamiento se cobra como salida.'
       - id: cost-month
         kind: numeric
-        prompt: 'Cada petición cuesta **{centimos}** centavos de dólar y recibes **{diarias}** peticiones al día. ¿Cuánto gastas en un mes de 30 días? (USD, 2 decimales)'
+        prompt: 'Cada turno cuesta **{centimos}** centavos de dólar, cada conversación tiene **{turnos}** turnos y hay **{conversaciones}** conversaciones al día. ¿Cuánto cuesta un mes de 30 días? (USD, 2 decimales)'
         vars:
-          centimos: { min: 0.2, max: 3, step: 0.1 }
-          diarias: { min: 1000, max: 50000, step: 1000 }
-        answer: round(centimos / 100 * diarias * 30, 2)
+          centimos: { min: 0.5, max: 6, step: 0.5 }
+          turnos: { min: 2, max: 8, step: 1 }
+          conversaciones: { min: 1000, max: 50000, step: 1000 }
+        answer: round(centimos / 100 * turnos * conversaciones * 30, 2)
         tolerance: 0.5
         unit: USD
-        explanation: 'Mensual = coste unitario × peticiones diarias × 30.'
-      - id: budget
+        explanation: 'Mensual = coste por turno × turnos × conversaciones diarias × 30. Olvidar los turnos es el error más común: cada turno es una petición completa.'
+      - id: input-budget
         kind: numeric
-        prompt: 'La ventana de contexto es de **{ventana}** tokens. Las instrucciones ocupan **{sistema}**, el historial **{historial}** y los documentos recuperados **{docs}**. ¿Cuántos tokens quedan como máximo para la respuesta?'
+        prompt: 'La ventana es de **{ventana}** tokens y reservas **{salida}** para la respuesta (razonamiento incluido). Las instrucciones ocupan **{sistema}** y el historial **{historial}**. ¿Cuántos tokens quedan como máximo para documentos recuperados?'
         vars:
-          ventana: { min: 128000, max: 200000, step: 8000 }
-          sistema: { min: 1000, max: 4000, step: 500 }
+          ventana: { min: 128000, max: 400000, step: 8000 }
+          salida: { min: 8000, max: 32000, step: 4000 }
+          sistema: { min: 1000, max: 6000, step: 500 }
           historial: { min: 5000, max: 40000, step: 1000 }
-          docs: { min: 10000, max: 60000, step: 2000 }
-        answer: ventana - sistema - historial - docs
+        answer: ventana - salida - sistema - historial
         tolerance: 0
         unit: tokens
-        explanation: La ventana incluye entrada y salida; lo que no ocupa la entrada es el máximo para la respuesta.
-      - id: stateless
-        kind: truefalse
-        prompt: Las APIs de LLM recuerdan la conversación entre peticiones, así que no hace falta reenviar el historial.
-        answer: false
-        explanation: Son sin estado; el historial se reenvía en cada turno y cuenta como tokens de entrada.
-      - id: levers
-        kind: multiple
-        prompt: '¿Qué medidas reducen el coste sin cambiar de proveedor?'
-        options:
-          - { text: 'Limitar la respuesta con `max_tokens`', correct: true }
-          - { text: 'Enviar solo los fragmentos relevantes en lugar del manual completo', correct: true }
-          - { text: 'Aprovechar la caché de prompts para el prefijo repetido', correct: true }
-          - { text: 'Subir la temperatura' }
-        explanation: La temperatura cambia la variedad de la respuesta, no su coste.
-      - id: extraction
+        explanation: 'La ventana incluye entrada y salida. Lo que reservas para responder no puede usarse para documentos; si no lo reservas, la respuesta se corta.'
+      - id: history-growth
+        kind: numeric
+        prompt: 'Las instrucciones ocupan **{sistema}** tokens y cada turno añade unos **{porturno}** tokens (pregunta y respuesta) al historial, que se reenvía completo. ¿Cuántos tokens de entrada lleva la petición del turno **{n}**, sin contar la nueva pregunta?'
+        vars:
+          sistema: { min: 1000, max: 5000, step: 500 }
+          porturno: { min: 300, max: 1500, step: 100 }
+          n: { min: 2, max: 20, step: 1 }
+        answer: sistema + (n - 1) * porturno
+        tolerance: 0
+        unit: tokens
+        explanation: 'En el turno n se reenvían los n − 1 turnos anteriores más las instrucciones. Por eso el coste por turno crece y conviene resumir el historial antiguo.'
+      - id: reasoning-bill
         kind: single
-        prompt: 'Extraes el importe y la fecha de miles de facturas para guardarlos en la base de datos. ¿Qué configuración eliges?'
+        prompt: 'Tras cambiar a un modelo de razonamiento, la factura se triplica aunque las respuestas visibles tienen la misma longitud y el número de peticiones no cambió. ¿Qué lo explica?'
         options:
-          - { text: 'Temperatura baja y salida estructurada con JSON Schema, validada en tu código', correct: true }
-          - { text: 'Temperatura alta para que sea creativo' }
-          - { text: 'Texto libre y una expresión regular sobre la respuesta' }
-          - { text: 'Confiar en la respuesta sin validar' }
-        explanation: La salida estructurada y la validación hacen la integración fiable; la baja temperatura reduce la variación.
+          - { text: 'El modelo genera tokens de razonamiento que se facturan como salida aunque no se muestren.', correct: true }
+          - { text: 'Los modelos de razonamiento cobran también por cada segundo de cómputo, aparte de los tokens.' }
+          - { text: 'El nuevo modelo usa un tokenizador que cuenta cada carácter como un token.' }
+          - { text: 'La caché de prompts no funciona con modelos de razonamiento.' }
+        explanation: 'El razonamiento interno se cobra como tokens de salida y suele ser varias veces más largo que la respuesta. Se controla con el esfuerzo de razonamiento o un presupuesto de pensamiento.'
+      - id: stateful-api
+        kind: single
+        prompt: 'Migras a una API que guarda la conversación en el servidor y encadenas cada petición con el identificador de la respuesta anterior. Finanzas pregunta si el historial deja de costar. ¿Qué respondes?'
+        options:
+          - { text: 'No: el historial ya no se reenvía, pero sigue contando como tokens de entrada en cada turno, aunque pueda salir de caché.', correct: true }
+          - { text: 'Sí: el proveedor solo cobra los tokens nuevos de cada turno.' }
+          - { text: 'Sí, salvo que la conversación supere la ventana de contexto.' }
+          - { text: 'No: el historial pasa a cobrarse como tokens de salida.' }
+        explanation: 'Guardar el estado en el servidor ahorra ancho de banda y código, no tokens: el modelo sigue procesando el historial como entrada.'
+      - id: cache-breaker
+        kind: single
+        prompt: 'Las instrucciones del sistema (4 000 tokens) empiezan con la línea «Fecha y hora actual: 2026-12-22 10:41:07». La tasa de aciertos de la caché es del 0 %. ¿Qué cambias?'
+        options:
+          - { text: 'Mover los datos variables, como la hora, al final de la petición y dejar fijo el prefijo.', correct: true }
+          - { text: 'Redondear la hora a segundos pares para que coincida más a menudo.' }
+          - { text: 'Activar la caché solo en las peticiones de más de 10 000 tokens.' }
+          - { text: 'Repetir las instrucciones dos veces para que el proveedor detecte el patrón.' }
+        explanation: 'La caché funciona por prefijo idéntico: cualquier cambio al principio invalida todo lo que viene después. Lo estable va primero y lo variable al final.'
+      - id: batch-job
+        kind: single
+        prompt: 'Cada noche debes clasificar 2 millones de tickets del día anterior; el resultado se consulta a las 8:00. ¿Qué opción reduce más el coste sin perder calidad?'
+        options:
+          - { text: 'Usar la API por lotes del proveedor, que procesa de forma asíncrona a aproximadamente la mitad de precio.', correct: true }
+          - { text: 'Lanzar 2 millones de peticiones en paralelo para terminar antes.' }
+          - { text: 'Clasificar solo una muestra del 10 % y extrapolar el resto.' }
+          - { text: 'Usar el modelo más grande para no tener que repetir clasificaciones.' }
+        explanation: 'Si no necesitas respuesta inmediata, las APIs por lotes cuestan cerca de la mitad. Paralelizar no abarata y muestrear cambia el resultado.'
+      - id: model-routing
+        kind: single
+        prompt: 'El 60 % de las preguntas del asistente son frecuentes (saldo, horarios) y el 40 % son disputas complejas. Hoy todo usa el modelo de razonamiento con esfuerzo alto. ¿Qué propones?'
+        options:
+          - { text: 'Enrutar por intención: esfuerzo bajo o un modelo pequeño para lo frecuente, y el modelo de razonamiento para disputas, validado con evaluaciones.', correct: true }
+          - { text: 'Pasar todo al modelo pequeño: si falla, el usuario volverá a preguntar.' }
+          - { text: 'Mantener el modelo actual y limitar `max_tokens` a 100 en todas las respuestas.' }
+          - { text: 'Responder las frecuentes con el modelo grande y temperatura alta para variar las respuestas.' }
+        explanation: 'El enrutamiento por intención ataca el coste donde no aporta calidad. Recortar `max_tokens` a ciegas trunca respuestas y bajar todo al modelo pequeño degrada las disputas.'
+      - id: words-estimate
+        kind: single
+        prompt: 'Para presupuestar un asistente en español, un compañero calcula tokens como «palabras × 0,75». La factura real es un 40 % mayor. ¿Qué método recomiendas?'
+        options:
+          - { text: 'Medir con el tokenizador del proveedor o con el campo `usage` sobre conversaciones reales.', correct: true }
+          - { text: 'Usar «palabras × 0,5», porque el español es más compacto que el inglés.' }
+          - { text: 'Contar caracteres y dividir entre 10.' }
+          - { text: 'Pedir al modelo que diga cuántos tokens ha usado al final de cada respuesta.' }
+        explanation: 'La regla de las tres cuartas partes vale para inglés; el español suele necesitar más tokens. El modelo no conoce su propio consumo: lo informa la API en `usage`.'
+      - id: truncated-json
+        kind: single
+        prompt: 'El 3 % de las extracciones llega con el JSON cortado a mitad y la API indica que la generación paró por longitud. ¿Qué haces?'
+        options:
+          - { text: 'Detectar el motivo de parada, ajustar el máximo de salida al tamaño real esperado y reservarlo en el presupuesto de contexto.', correct: true }
+          - { text: 'Reparar el JSON cerrando las llaves que falten antes de guardarlo.' }
+          - { text: 'Subir la temperatura para que el modelo genere respuestas más cortas.' }
+          - { text: 'Reintentar la misma petición hasta que el JSON llegue completo.' }
+        explanation: 'Una parada por longitud significa que no había espacio para terminar. Reparar el JSON inventa datos y reintentar sin cambios repite el corte.'
+      - id: cost-levers
+        kind: multiple
+        prompt: '¿Qué medidas reducen el coste de un asistente sin cambiar de proveedor ni empeorar la calidad en las tareas difíciles?'
+        options:
+          - { text: 'Mantener estable el prefijo de las peticiones para aprovechar la caché', correct: true }
+          - { text: 'Resumir el historial antiguo de las conversaciones largas', correct: true }
+          - { text: 'Bajar el esfuerzo de razonamiento solo en las intenciones simples', correct: true }
+          - { text: 'Enviar siempre el manual completo para evitar que el usuario repregunte' }
+        explanation: 'Caché, historial resumido y razonamiento ajustado por intención recortan tokens sin tocar los casos difíciles. Enviar el manual completo multiplica los tokens de entrada.'
+      - id: estimate-steps
+        kind: order
+        prompt: 'Ordena los pasos para estimar el coste mensual de una funcionalidad con LLM.'
+        steps:
+          - 'Medir los tokens por tipo en una muestra de peticiones reales'
+          - 'Calcular el coste por petición con el precio de cada tipo de token'
+          - 'Multiplicar por peticiones por conversación, conversaciones al día y días del mes'
+          - 'Añadir un margen y configurar alertas de presupuesto'
+        explanation: 'Sin medición real, el resto es una suposición; sin volumen no hay mes; y sin alertas no sabrás cuándo la realidad se aparta de la estimación.'
+      - id: prompt-order
+        kind: order
+        prompt: 'Ordena las partes de la petición para aprovechar al máximo la caché de prompts.'
+        steps:
+          - 'Instrucciones del sistema fijas'
+          - 'Definiciones de herramientas y ejemplos fijos'
+          - 'Documentos recuperados para esta pregunta'
+          - 'Mensaje actual del usuario'
+        explanation: 'La caché reutiliza el prefijo idéntico más largo. Lo que nunca cambia va primero; lo que cambia en cada petición, al final.'
+      - id: output-param
+        kind: fill
+        prompt: 'El parámetro que limita la longitud máxima de la respuesta en la mayoría de APIs se llama `____` (o una variante con «output» o «completion»).'
+        accept: [max_tokens, max_output_tokens, max_completion_tokens]
+        explanation: 'Limitar la salida controla el coste y la latencia, pero debe dejar espacio suficiente para la respuesta completa.'
+      - id: reasoning-billing
+        kind: fill
+        prompt: 'Los tokens que un modelo de razonamiento genera antes de la respuesta visible se facturan como tokens de ____.'
+        accept: [salida, output, 'tokens de salida']
+        explanation: 'El razonamiento es generación: se cobra al precio de salida aunque no se muestre al usuario.'
+      - id: token-word-myth
+        kind: truefalse
+        prompt: 'Un token equivale siempre a una palabra, sea cual sea el idioma.'
+        answer: false
+        explanation: 'Un token puede ser una palabra, una parte de palabra o un signo, y la proporción cambia según el idioma y el tokenizador.'
   en:
-    title: Budget the feature
-    intro: Prices in these exercises are hypothetical and change on each attempt.
-    itemsPerAttempt: 5
+    title: Budget an LLM feature
+    intro: 'Answer 10 random questions about tokens, the context window, and costs. Prices are hypothetical and change on every attempt.'
+    itemsPerAttempt: 10
     items:
       - id: cost-request
         kind: numeric
-        prompt: 'A request uses **{entrada}** input tokens and **{salida}** output tokens. The model charges **{pe} USD** per million input tokens and **{ps} USD** per million output tokens. How much does the request cost? (4 decimals)'
+        prompt: 'A request sends **{entrada}** regular input tokens and **{cache}** cached tokens, and the model generates **{visibles}** visible tokens and **{razon}** reasoning tokens. Prices per million: input **${pe}**, cached **${pc}**, output **${ps}**. How much does the request cost? (4 decimals, USD)'
         vars:
-          entrada: { min: 500, max: 8000, step: 500 }
-          salida: { min: 100, max: 2000, step: 100 }
+          entrada: { min: 1000, max: 9000, step: 500 }
+          cache: { min: 1000, max: 6000, step: 500 }
+          visibles: { min: 100, max: 800, step: 100 }
+          razon: { min: 0, max: 3000, step: 200 }
           pe: { min: 1, max: 5 }
+          pc: { min: 0.1, max: 0.5, step: 0.1 }
           ps: { min: 5, max: 25, step: 5 }
-        answer: round((entrada * pe + salida * ps) / 1000000, 4)
+        answer: round((entrada * pe + cache * pc + (visibles + razon) * ps) / 1000000, 4)
         tolerance: 0.0001
         unit: USD
-        explanation: 'Cost = (input × input price + output × output price) ÷ 1,000,000.'
+        explanation: 'Cost = (input × p_input + cached × p_cached + (visible + reasoning) × p_output) ÷ 1,000,000. The typical mistake is forgetting that reasoning is billed as output.'
       - id: cost-month
         kind: numeric
-        prompt: 'Each request costs **{centimos}** US cents and you receive **{diarias}** requests a day. How much do you spend in a 30-day month? (USD, 2 decimals)'
+        prompt: 'Each turn costs **{centimos}** cents, each conversation has **{turnos}** turns, and there are **{conversaciones}** conversations a day. How much does a 30-day month cost? (USD, 2 decimals)'
         vars:
-          centimos: { min: 0.2, max: 3, step: 0.1 }
-          diarias: { min: 1000, max: 50000, step: 1000 }
-        answer: round(centimos / 100 * diarias * 30, 2)
+          centimos: { min: 0.5, max: 6, step: 0.5 }
+          turnos: { min: 2, max: 8, step: 1 }
+          conversaciones: { min: 1000, max: 50000, step: 1000 }
+        answer: round(centimos / 100 * turnos * conversaciones * 30, 2)
         tolerance: 0.5
         unit: USD
-        explanation: 'Monthly = unit cost × daily requests × 30.'
-      - id: budget
+        explanation: 'Monthly = cost per turn × turns × daily conversations × 30. Forgetting the turns is the most common mistake: every turn is a full request.'
+      - id: input-budget
         kind: numeric
-        prompt: 'The context window is **{ventana}** tokens. Instructions take **{sistema}**, history **{historial}** and retrieved documents **{docs}**. How many tokens are left at most for the answer?'
+        prompt: 'The window is **{ventana}** tokens and you reserve **{salida}** for the answer (reasoning included). Instructions take **{sistema}** and history **{historial}**. What is the maximum number of tokens left for retrieved documents?'
         vars:
-          ventana: { min: 128000, max: 200000, step: 8000 }
-          sistema: { min: 1000, max: 4000, step: 500 }
+          ventana: { min: 128000, max: 400000, step: 8000 }
+          salida: { min: 8000, max: 32000, step: 4000 }
+          sistema: { min: 1000, max: 6000, step: 500 }
           historial: { min: 5000, max: 40000, step: 1000 }
-          docs: { min: 10000, max: 60000, step: 2000 }
-        answer: ventana - sistema - historial - docs
+        answer: ventana - salida - sistema - historial
         tolerance: 0
         unit: tokens
-        explanation: The window covers input and output; whatever the input does not use is the maximum for the answer.
-      - id: stateless
-        kind: truefalse
-        prompt: LLM APIs remember the conversation between requests, so there is no need to resend the history.
-        answer: false
-        explanation: They are stateless; the history is resent each turn and counts as input tokens.
-      - id: levers
-        kind: multiple
-        prompt: 'Which measures cut cost without switching providers?'
-        options:
-          - { text: 'Limit the answer with `max_tokens`', correct: true }
-          - { text: 'Send only the relevant chunks instead of the whole manual', correct: true }
-          - { text: 'Use prompt caching for the repeated prefix', correct: true }
-          - { text: 'Raise the temperature' }
-        explanation: Temperature changes the answer's variety, not its cost.
-      - id: extraction
+        explanation: 'The window includes input and output. What you reserve for the answer cannot be used for documents; if you do not reserve it, the answer gets cut off.'
+      - id: history-growth
+        kind: numeric
+        prompt: 'Instructions take **{sistema}** tokens, and each turn adds about **{porturno}** tokens (question and answer) to the history, which is resent in full. How many input tokens does the request for turn **{n}** carry, not counting the new question?'
+        vars:
+          sistema: { min: 1000, max: 5000, step: 500 }
+          porturno: { min: 300, max: 1500, step: 100 }
+          n: { min: 2, max: 20, step: 1 }
+        answer: sistema + (n - 1) * porturno
+        tolerance: 0
+        unit: tokens
+        explanation: 'Turn n resends the n − 1 previous turns plus the instructions. That is why cost per turn grows and old history should be summarized.'
+      - id: reasoning-bill
         kind: single
-        prompt: 'You extract the amount and date from thousands of invoices to store them in the database. Which setup do you choose?'
+        prompt: 'After switching to a reasoning model, the bill triples even though visible answers are the same length and the number of requests did not change. What explains it?'
         options:
-          - { text: 'Low temperature and structured output with JSON Schema, validated in your code', correct: true }
-          - { text: 'High temperature so it is creative' }
-          - { text: 'Free text and a regular expression over the answer' }
-          - { text: 'Trust the answer without validating' }
-        explanation: Structured output and validation make the integration reliable; low temperature reduces variation.
+          - { text: 'The model generates reasoning tokens that are billed as output even though they are not shown.', correct: true }
+          - { text: 'Reasoning models also charge for every second of compute, on top of tokens.' }
+          - { text: 'The new model uses a tokenizer that counts every character as a token.' }
+          - { text: 'Prompt caching does not work with reasoning models.' }
+        explanation: 'Internal reasoning is billed as output tokens and is often several times longer than the answer. You control it with reasoning effort or a thinking budget.'
+      - id: stateful-api
+        kind: single
+        prompt: 'You migrate to an API that stores the conversation on the server and you chain each request with the previous response''s identifier. Finance asks whether the history stops costing money. What do you say?'
+        options:
+          - { text: 'No: the history is no longer resent, but it still counts as input tokens on every turn, although it may be served from cache.', correct: true }
+          - { text: 'Yes: the provider only charges for the new tokens in each turn.' }
+          - { text: 'Yes, unless the conversation exceeds the context window.' }
+          - { text: 'No: the history is now billed as output tokens.' }
+        explanation: 'Server-side state saves bandwidth and code, not tokens: the model still processes the history as input.'
+      - id: cache-breaker
+        kind: single
+        prompt: 'The system instructions (4,000 tokens) start with the line "Current date and time: 2026-12-22 10:41:07". The cache hit rate is 0%. What do you change?'
+        options:
+          - { text: 'Move variable data, such as the time, to the end of the request and keep the prefix fixed.', correct: true }
+          - { text: 'Round the time to even seconds so it matches more often.' }
+          - { text: 'Enable caching only for requests over 10,000 tokens.' }
+          - { text: 'Repeat the instructions twice so the provider detects the pattern.' }
+        explanation: 'Caching works on an identical prefix: any change at the start invalidates everything after it. Stable content goes first and variable content last.'
+      - id: batch-job
+        kind: single
+        prompt: 'Every night you must classify 2 million tickets from the previous day; results are read at 8 a.m. Which option cuts cost the most without losing quality?'
+        options:
+          - { text: 'Use the provider''s batch API, which processes asynchronously at roughly half price.', correct: true }
+          - { text: 'Fire 2 million requests in parallel to finish sooner.' }
+          - { text: 'Classify only a 10% sample and extrapolate the rest.' }
+          - { text: 'Use the largest model so classifications never need to be repeated.' }
+        explanation: 'When you do not need an immediate answer, batch APIs cost about half. Parallelizing does not make it cheaper, and sampling changes the result.'
+      - id: model-routing
+        kind: single
+        prompt: '60% of the assistant''s questions are FAQs (balance, opening hours) and 40% are complex disputes. Today everything uses the reasoning model with high effort. What do you propose?'
+        options:
+          - { text: 'Route by intent: low effort or a small model for FAQs, and the reasoning model for disputes, validated with evaluations.', correct: true }
+          - { text: 'Move everything to the small model: if it fails, the user will ask again.' }
+          - { text: 'Keep the current model and cap `max_tokens` at 100 for every answer.' }
+          - { text: 'Answer FAQs with the large model and high temperature to vary the answers.' }
+        explanation: 'Routing by intent cuts cost where it adds no quality. Blindly capping `max_tokens` truncates answers, and moving everything to the small model degrades disputes.'
+      - id: words-estimate
+        kind: single
+        prompt: 'To budget a Spanish-language assistant, a teammate estimates tokens as "words × 0.75". The real bill is 40% higher. Which method do you recommend?'
+        options:
+          - { text: 'Measure with the provider''s tokenizer or with the `usage` field on real conversations.', correct: true }
+          - { text: 'Use "words × 0.5", because Spanish is more compact than English.' }
+          - { text: 'Count characters and divide by 10.' }
+          - { text: 'Ask the model to report how many tokens it used at the end of each answer.' }
+        explanation: 'The three-quarters rule holds for English; Spanish usually needs more tokens. The model does not know its own usage: the API reports it in `usage`.'
+      - id: truncated-json
+        kind: single
+        prompt: '3% of extractions arrive with the JSON cut off halfway, and the API says generation stopped because of length. What do you do?'
+        options:
+          - { text: 'Detect the stop reason, set the maximum output to the real expected size, and reserve it in the context budget.', correct: true }
+          - { text: 'Repair the JSON by closing any missing braces before saving it.' }
+          - { text: 'Raise the temperature so the model produces shorter answers.' }
+          - { text: 'Retry the same request until the JSON arrives complete.' }
+        explanation: 'A length stop means there was no room to finish. Repairing the JSON invents data, and retrying unchanged repeats the cutoff.'
+      - id: cost-levers
+        kind: multiple
+        prompt: 'Which measures reduce an assistant''s cost without switching providers or hurting quality on hard tasks?'
+        options:
+          - { text: 'Keep the request prefix stable so the cache can work', correct: true }
+          - { text: 'Summarize old history in long conversations', correct: true }
+          - { text: 'Lower reasoning effort only for simple intents', correct: true }
+          - { text: 'Always send the full manual so the user never has to ask again' }
+        explanation: 'Caching, summarized history, and per-intent reasoning effort cut tokens without touching hard cases. Sending the full manual multiplies input tokens.'
+      - id: estimate-steps
+        kind: order
+        prompt: 'Put the steps for estimating the monthly cost of an LLM feature in order.'
+        steps:
+          - 'Measure tokens by type on a sample of real requests'
+          - 'Compute cost per request using each token type''s price'
+          - 'Multiply by requests per conversation, conversations per day, and days per month'
+          - 'Add a margin and set budget alerts'
+        explanation: 'Without real measurement the rest is a guess; without volume there is no month; and without alerts you will not know when reality drifts from the estimate.'
+      - id: prompt-order
+        kind: order
+        prompt: 'Put the parts of the request in order to make the most of prompt caching.'
+        steps:
+          - 'Fixed system instructions'
+          - 'Fixed tool definitions and examples'
+          - 'Documents retrieved for this question'
+          - 'The user''s current message'
+        explanation: 'Caching reuses the longest identical prefix. What never changes goes first; what changes on every request goes last.'
+      - id: output-param
+        kind: fill
+        prompt: 'The parameter that caps the maximum answer length in most APIs is called `____` (or a variant with "output" or "completion").'
+        accept: [max_tokens, max_output_tokens, max_completion_tokens]
+        explanation: 'Capping output controls cost and latency, but it must leave enough room for the complete answer.'
+      - id: reasoning-billing
+        kind: fill
+        prompt: 'The tokens a reasoning model generates before the visible answer are billed as ____ tokens.'
+        accept: [output, salida, 'output tokens']
+        explanation: 'Reasoning is generation: it is billed at the output price even though the user never sees it.'
+      - id: token-word-myth
+        kind: truefalse
+        prompt: 'A token always equals one word, whatever the language.'
+        answer: false
+        explanation: 'A token can be a word, part of a word, or a symbol, and the ratio changes with the language and the tokenizer.'

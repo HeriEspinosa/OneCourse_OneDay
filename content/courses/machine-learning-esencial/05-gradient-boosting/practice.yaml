@@ -1,0 +1,317 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Las devoluciones del marketplace
+    intro: Responde 10 preguntas al azar sobre árboles de decisión, random forest, gradient boosting, parada temprana y sus límites. Los números cambian en cada intento.
+    itemsPerAttempt: 10
+    items:
+      - id: tree-split
+        kind: single
+        prompt: '¿Cómo decide un árbol de decisión dónde dividir los datos?'
+        options:
+          - { text: 'Prueba preguntas sobre las variables y elige la que mejor separa los resultados', correct: true }
+          - { text: 'Divide siempre por la mitad de las filas' }
+          - { text: 'Elige una variable al azar sin medir nada' }
+          - { text: 'Ordena las filas alfabéticamente' }
+        explanation: 'En cada nodo busca la división que más reduce la impureza o el error.'
+      - id: bagging-boosting
+        kind: single
+        prompt: '¿En qué se diferencian random forest y gradient boosting?'
+        options:
+          - { text: 'Random forest entrena árboles en paralelo y promedia; el boosting los añade en secuencia y cada uno corrige los errores de los anteriores', correct: true }
+          - { text: 'Son el mismo algoritmo con distinto nombre' }
+          - { text: 'Random forest solo sirve para regresión y el boosting solo para clasificación' }
+          - { text: 'El boosting usa un único árbol muy profundo' }
+        explanation: 'El bagging reduce la varianza; el boosting reduce el error paso a paso.'
+      - id: lr-tradeoff
+        kind: single
+        prompt: 'Si bajas la tasa de aprendizaje de 0,3 a 0,05, ¿qué suele ocurrir?'
+        options:
+          - { text: 'Hacen falta más árboles, el entrenamiento es más lento y la generalización suele mejorar', correct: true }
+          - { text: 'Hacen falta menos árboles' }
+          - { text: 'El modelo deja de aprender' }
+          - { text: 'Ya no se necesita validación' }
+        explanation: 'Cada árbol corrige menos error, así que el ajuste es más fino y más gradual.'
+      - id: early-stopping
+        kind: single
+        prompt: '¿Qué hace la parada temprana en el gradient boosting?'
+        options:
+          - { text: 'Deja de añadir árboles cuando la métrica de validación no mejora durante un número de rondas', correct: true }
+          - { text: 'Detiene el entrenamiento al primer error' }
+          - { text: 'Limita la profundidad de cada árbol' }
+          - { text: 'Usa el conjunto de prueba para decidir cuándo parar' }
+        explanation: 'Elige el número de árboles de forma automática y evita el sobreajuste.'
+      - id: depth
+        kind: single
+        prompt: 'La AUC de entrenamiento es 0,99 y la de validación 0,74 con árboles de profundidad 16. ¿Qué cambias primero?'
+        options:
+          - { text: 'Reducir la profundidad y exigir un mínimo de ejemplos por hoja', correct: true }
+          - { text: 'Aumentar la profundidad a 32' }
+          - { text: 'Quitar la parada temprana' }
+          - { text: 'Subir la tasa de aprendizaje' }
+        explanation: 'Árboles tan profundos memorizan; el boosting funciona mejor con árboles pequeños.'
+      - id: tabular-why
+        kind: multiple
+        prompt: '¿Por qué el gradient boosting funciona tan bien con datos tabulares?'
+        options:
+          - { text: 'Combina variables numéricas y categóricas sin necesidad de escalarlas', correct: true }
+          - { text: 'Gestiona los valores nulos', correct: true }
+          - { text: 'Captura interacciones no lineales entre variables', correct: true }
+          - { text: 'Necesita millones de filas y varias GPU para funcionar' }
+        explanation: 'Funciona bien con tablas medianas y en CPU, lo que lo convierte en la primera referencia.'
+      - id: extrapolation
+        kind: single
+        prompt: 'El modelo de precios se entrenó con artículos de hasta 200 €. ¿Qué predecirá para un artículo de 500 €?'
+        options:
+          - { text: 'Algo parecido a lo que predice para los más caros del histórico: los árboles no extrapolan', correct: true }
+          - { text: 'Un valor proporcionalmente mayor, siguiendo la tendencia' }
+          - { text: 'Un error de ejecución' }
+          - { text: 'Siempre cero' }
+        explanation: 'Fuera del rango de entrenamiento, las hojas devuelven los valores de los extremos que conocen.'
+      - id: categorical
+        kind: single
+        prompt: 'La variable «vendedor» tiene 5 000 valores distintos. ¿Cómo la tratas?'
+        options:
+          - { text: 'Como categórica nativa del algoritmo o con una codificación calculada dentro de la validación', correct: true }
+          - { text: 'Con one-hot: 5 000 columnas nuevas' }
+          - { text: 'Numerando los vendedores del 1 al 5 000' }
+          - { text: 'Eliminándola sin evaluar si aporta' }
+        explanation: 'LightGBM y CatBoost aceptan categóricas directamente; cualquier codificación con el objetivo debe hacerse sin fugas.'
+      - id: imbalance
+        kind: single
+        prompt: 'Solo el 2 % de los pedidos son fraudulentos. ¿Qué haces con el modelo de boosting?'
+        options:
+          - { text: 'Usar pesos por clase o ajustar el umbral, y evaluar con precisión, recall y área bajo la curva precisión-recall', correct: true }
+          - { text: 'Nada: la exactitud ya lo dirá' }
+          - { text: 'Borrar el 98 % de los pedidos legítimos sin evaluar el efecto' }
+          - { text: 'Duplicar los datos de prueba' }
+        explanation: 'Con clases desbalanceadas, la métrica y el umbral importan tanto como el algoritmo.'
+      - id: importance-myth
+        kind: truefalse
+        prompt: 'Si «vendedor» es la variable más importante por ganancia, el vendedor es la causa de las devoluciones.'
+        answer: false
+        explanation: 'La importancia mide cuánto ayuda una variable a predecir, no por qué ocurre el resultado.'
+      - id: nn-myth
+        kind: truefalse
+        prompt: 'Con una tabla de 200 000 filas y 40 columnas, una red neuronal profunda casi siempre supera al gradient boosting.'
+        answer: false
+        explanation: 'En datos tabulares medianos, el gradient boosting suele ganar con menos esfuerzo; las redes brillan con imágenes, texto o audio.'
+      - id: tune-order
+        kind: order
+        prompt: Ordena un ajuste razonable de un modelo de gradient boosting.
+        steps:
+          - Entrenar con valores por defecto y parada temprana como línea base
+          - Ajustar la tasa de aprendizaje y dejar que la parada temprana fije los árboles
+          - Ajustar la profundidad y el mínimo de ejemplos por hoja
+          - Ajustar el submuestreo y la regularización
+          - Evaluar una sola vez el modelo final con el conjunto de prueba
+        explanation: 'Primero lo que más pesa; la prueba solo al final.'
+      - id: boosting-order
+        kind: order
+        prompt: Ordena cómo construye el gradient boosting su modelo.
+        steps:
+          - Empezar con una predicción constante, como la media
+          - Calcular los residuos del modelo actual
+          - Ajustar un árbol pequeño a esos residuos
+          - Sumar el árbol multiplicado por la tasa de aprendizaje
+          - Repetir hasta que la parada temprana lo detenga
+        explanation: 'Cada árbol corrige una parte del error que queda.'
+      - id: forest-fill
+        kind: fill
+        prompt: 'El método que entrena muchos árboles en paralelo sobre muestras con reemplazo y promedia sus predicciones se llama ____.'
+        accept: [random forest, bosque aleatorio, bagging]
+        explanation: 'Reduce la varianza de un único árbol profundo.'
+      - id: lr-fill
+        kind: fill
+        prompt: 'El parámetro que multiplica la aportación de cada árbol nuevo se llama tasa de ____.'
+        accept: [aprendizaje, learning rate]
+        explanation: 'En inglés, *learning rate*.'
+      - id: boost-step
+        kind: numeric
+        prompt: 'La predicción actual es **{m}**, el valor real es **{y}** y el nuevo árbol aprende exactamente el residuo. Con una tasa de aprendizaje de **{lr}**, ¿cuál es la nueva predicción? (2 decimales)'
+        vars:
+          m: { min: 100, max: 300, step: 50 }
+          y: { min: 150, max: 400, step: 50 }
+          lr: { min: 0.05, max: 0.3, step: 0.05 }
+        answer: round(m + lr * (y - m), 2)
+        tolerance: 0.01
+        explanation: 'Nueva predicción = actual + tasa × (real − actual).'
+      - id: residual-left
+        kind: numeric
+        prompt: 'El residuo inicial es **{r}** y cada árbol aprende exactamente el residuo que queda. Con una tasa de aprendizaje de **{lr}**, ¿qué residuo queda tras **{k}** rondas? (2 decimales)'
+        vars:
+          r: { min: 50, max: 200, step: 10 }
+          lr: { min: 0.1, max: 0.5, step: 0.1 }
+          k: { min: 1, max: 5, step: 1 }
+        answer: round(r * pow(max(1 - lr, 0), k), 2)
+        tolerance: 0.01
+        explanation: 'Cada ronda deja un (1 − tasa) del error anterior: residuo = r × (1 − tasa)^k.'
+      - id: trees-trained
+        kind: numeric
+        prompt: 'La parada temprana tiene una paciencia de **{p}** rondas y la mejor métrica de validación se alcanzó en el árbol **{b}**. ¿Cuántos árboles se entrenaron antes de parar?'
+        vars:
+          b: { min: 100, max: 900, step: 50 }
+          p: { min: 10, max: 100, step: 10 }
+        answer: b + p
+        tolerance: 0
+        unit: árboles
+        explanation: 'Se siguen entrenando árboles durante la paciencia sin mejora; el modelo final se queda con los primeros b.'
+  en:
+    title: The marketplace returns
+    intro: Answer 10 random questions on decision trees, random forests, gradient boosting, early stopping, and their limits. The numbers change on each attempt.
+    itemsPerAttempt: 10
+    items:
+      - id: tree-split
+        kind: single
+        prompt: 'How does a decision tree decide where to split the data?'
+        options:
+          - { text: 'It tries questions about the features and picks the one that best separates the outcomes', correct: true }
+          - { text: 'It always splits the rows in half' }
+          - { text: 'It picks a feature at random without measuring anything' }
+          - { text: 'It sorts the rows alphabetically' }
+        explanation: 'At each node it looks for the split that most reduces impurity or error.'
+      - id: bagging-boosting
+        kind: single
+        prompt: 'How do random forest and gradient boosting differ?'
+        options:
+          - { text: 'Random forest trains trees in parallel and averages; boosting adds them in sequence, each correcting the previous errors', correct: true }
+          - { text: 'They are the same algorithm under different names' }
+          - { text: 'Random forest is only for regression and boosting only for classification' }
+          - { text: 'Boosting uses a single very deep tree' }
+        explanation: 'Bagging reduces variance; boosting reduces error step by step.'
+      - id: lr-tradeoff
+        kind: single
+        prompt: 'If you lower the learning rate from 0.3 to 0.05, what usually happens?'
+        options:
+          - { text: 'More trees are needed, training is slower, and generalization usually improves', correct: true }
+          - { text: 'Fewer trees are needed' }
+          - { text: 'The model stops learning' }
+          - { text: 'Validation is no longer needed' }
+        explanation: 'Each tree corrects less error, so fitting is finer and more gradual.'
+      - id: early-stopping
+        kind: single
+        prompt: 'What does early stopping do in gradient boosting?'
+        options:
+          - { text: 'It stops adding trees when the validation metric has not improved for a number of rounds', correct: true }
+          - { text: 'It stops training at the first error' }
+          - { text: 'It limits the depth of each tree' }
+          - { text: 'It uses the test set to decide when to stop' }
+        explanation: 'It chooses the number of trees automatically and prevents overfitting.'
+      - id: depth
+        kind: single
+        prompt: 'Training AUC is 0.99 and validation AUC is 0.74 with trees of depth 16. What do you change first?'
+        options:
+          - { text: 'Reduce the depth and require a minimum number of examples per leaf', correct: true }
+          - { text: 'Increase the depth to 32' }
+          - { text: 'Remove early stopping' }
+          - { text: 'Raise the learning rate' }
+        explanation: 'Trees that deep memorize; boosting works better with small trees.'
+      - id: tabular-why
+        kind: multiple
+        prompt: 'Why does gradient boosting work so well on tabular data?'
+        options:
+          - { text: 'It combines numeric and categorical features without scaling them', correct: true }
+          - { text: 'It handles null values', correct: true }
+          - { text: 'It captures non-linear interactions between features', correct: true }
+          - { text: 'It needs millions of rows and several GPUs to work' }
+        explanation: 'It works well on medium-sized tables and on CPUs, which makes it the first reference.'
+      - id: extrapolation
+        kind: single
+        prompt: 'The pricing model was trained on items up to €200. What will it predict for a €500 item?'
+        options:
+          - { text: 'Something similar to what it predicts for the most expensive items in the history: trees do not extrapolate', correct: true }
+          - { text: 'A proportionally higher value, following the trend' }
+          - { text: 'A runtime error' }
+          - { text: 'Always zero' }
+        explanation: 'Outside the training range, leaves return the values of the extremes they know.'
+      - id: categorical
+        kind: single
+        prompt: 'The "seller" feature has 5,000 distinct values. How do you handle it?'
+        options:
+          - { text: 'As a native categorical in the algorithm, or with an encoding computed inside validation', correct: true }
+          - { text: 'With one-hot encoding: 5,000 new columns' }
+          - { text: 'By numbering sellers from 1 to 5,000' }
+          - { text: 'By dropping it without evaluating whether it helps' }
+        explanation: 'LightGBM and CatBoost accept categoricals directly; any target-based encoding must avoid leakage.'
+      - id: imbalance
+        kind: single
+        prompt: 'Only 2% of orders are fraudulent. What do you do with the boosting model?'
+        options:
+          - { text: 'Use class weights or adjust the threshold, and evaluate with precision, recall, and area under the precision-recall curve', correct: true }
+          - { text: 'Nothing: accuracy will tell you' }
+          - { text: 'Delete 98% of legitimate orders without evaluating the effect' }
+          - { text: 'Duplicate the test data' }
+        explanation: 'With imbalanced classes, the metric and threshold matter as much as the algorithm.'
+      - id: importance-myth
+        kind: truefalse
+        prompt: 'If "seller" is the most important feature by gain, the seller is the cause of the returns.'
+        answer: false
+        explanation: 'Importance measures how much a feature helps predict, not why the outcome happens.'
+      - id: nn-myth
+        kind: truefalse
+        prompt: 'With a table of 200,000 rows and 40 columns, a deep neural network almost always beats gradient boosting.'
+        answer: false
+        explanation: 'On medium-sized tabular data, gradient boosting usually wins with less effort; networks shine with images, text, or audio.'
+      - id: tune-order
+        kind: order
+        prompt: Put a sensible tuning of a gradient boosting model in order.
+        steps:
+          - Train with default values and early stopping as a baseline
+          - Tune the learning rate and let early stopping set the number of trees
+          - Tune the depth and the minimum examples per leaf
+          - Tune subsampling and regularization
+          - Evaluate the final model once on the test set
+        explanation: 'What matters most comes first; the test set only at the end.'
+      - id: boosting-order
+        kind: order
+        prompt: Put in order how gradient boosting builds its model.
+        steps:
+          - Start with a constant prediction, such as the mean
+          - Compute the current model's residuals
+          - Fit a small tree to those residuals
+          - Add the tree multiplied by the learning rate
+          - Repeat until early stopping halts it
+        explanation: 'Each tree corrects part of the remaining error.'
+      - id: forest-fill
+        kind: fill
+        prompt: 'The method that trains many trees in parallel on samples drawn with replacement and averages their predictions is called ____.'
+        accept: [random forest, bagging]
+        explanation: 'It reduces the variance of a single deep tree.'
+      - id: lr-fill
+        kind: fill
+        prompt: 'The parameter that multiplies the contribution of each new tree is called the learning ____.'
+        accept: [rate]
+        explanation: 'Lower values need more trees but usually generalize better.'
+      - id: boost-step
+        kind: numeric
+        prompt: 'The current prediction is **{m}**, the actual value is **{y}**, and the new tree learns the residual exactly. With a learning rate of **{lr}**, what is the new prediction? (2 decimals)'
+        vars:
+          m: { min: 100, max: 300, step: 50 }
+          y: { min: 150, max: 400, step: 50 }
+          lr: { min: 0.05, max: 0.3, step: 0.05 }
+        answer: round(m + lr * (y - m), 2)
+        tolerance: 0.01
+        explanation: 'New prediction = current + rate × (actual − current).'
+      - id: residual-left
+        kind: numeric
+        prompt: 'The initial residual is **{r}**, and each tree learns the remaining residual exactly. With a learning rate of **{lr}**, what residual is left after **{k}** rounds? (2 decimals)'
+        vars:
+          r: { min: 50, max: 200, step: 10 }
+          lr: { min: 0.1, max: 0.5, step: 0.1 }
+          k: { min: 1, max: 5, step: 1 }
+        answer: round(r * pow(max(1 - lr, 0), k), 2)
+        tolerance: 0.01
+        explanation: 'Each round leaves (1 − rate) of the previous error: residual = r × (1 − rate)^k.'
+      - id: trees-trained
+        kind: numeric
+        prompt: 'Early stopping has a patience of **{p}** rounds, and the best validation metric was reached at tree **{b}**. How many trees were trained before stopping?'
+        vars:
+          b: { min: 100, max: 900, step: 50 }
+          p: { min: 10, max: 100, step: 10 }
+        answer: b + p
+        tolerance: 0
+        unit: trees
+        explanation: 'Trees keep being trained during the patience window without improvement; the final model keeps the first b.'

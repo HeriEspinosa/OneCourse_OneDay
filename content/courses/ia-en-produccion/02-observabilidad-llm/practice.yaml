@@ -1,0 +1,172 @@
+type: CODE
+shared:
+  language: python
+  entry: summarize_traces
+  visibleTests:
+    - name: Dos funcionalidades con coste, error y p95
+      args:
+        - - { feature: chat, model: m-grande, latency_ms: 1200, input_tokens: 2000, output_tokens: 400, status: ok, error_type: null }
+          - { feature: chat, model: m-grande, latency_ms: 3400, input_tokens: 2500, output_tokens: 600, status: ok, error_type: null }
+          - { feature: chat, model: m-pequeno, latency_ms: 800, input_tokens: 1000, output_tokens: 200, status: error, error_type: timeout }
+          - { feature: resumen, model: m-pequeno, latency_ms: 950, input_tokens: 4000, output_tokens: 300, status: ok, error_type: null }
+        - { m-grande: { input: 3, output: 15 }, m-pequeno: { input: 0.25, output: 1.25 } }
+      expected:
+        - { feature: chat, requests: 3, error_rate: 0.3333, p95_latency_ms: 3400, cost_usd: 0.029, top_error: timeout, unpriced_models: [] }
+        - { feature: resumen, requests: 1, error_rate: 0.0, p95_latency_ms: 950, cost_usd: 0.001375, top_error: null, unpriced_models: [] }
+    - name: El error más frecuente gana
+      args:
+        - - { feature: extraccion, model: m-pequeno, latency_ms: 500, input_tokens: 800, output_tokens: 100, status: error, error_type: invalid_json }
+          - { feature: extraccion, model: m-pequeno, latency_ms: 450, input_tokens: 800, output_tokens: 100, status: error, error_type: rate_limit }
+          - { feature: extraccion, model: m-pequeno, latency_ms: 700, input_tokens: 800, output_tokens: 100, status: error, error_type: invalid_json }
+          - { feature: extraccion, model: m-grande, latency_ms: 2100, input_tokens: 900, output_tokens: 150, status: ok, error_type: null }
+        - { m-grande: { input: 3, output: 15 }, m-pequeno: { input: 0.25, output: 1.25 } }
+      expected:
+        - { feature: extraccion, requests: 4, error_rate: 0.75, p95_latency_ms: 2100, cost_usd: 0.005925, top_error: invalid_json, unpriced_models: [] }
+    - name: Un modelo sin precio se señala y no suma coste
+      args:
+        - - { feature: chat, model: m-nuevo, latency_ms: 1500, input_tokens: 3000, output_tokens: 500, status: ok, error_type: null }
+          - { feature: chat, model: m-grande, latency_ms: 900, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+        - { m-grande: { input: 3, output: 15 }, m-pequeno: { input: 0.25, output: 1.25 } }
+      expected:
+        - { feature: chat, requests: 2, error_rate: 0.0, p95_latency_ms: 1500, cost_usd: 0.0045, top_error: null, unpriced_models: [m-nuevo] }
+    - name: Sin trazas devuelve una lista vacía
+      args:
+        - []
+        - { m-grande: { input: 3, output: 15 } }
+      expected: []
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 1
+        maxLength: 12
+        of:
+          type: object
+          fields:
+            feature: { type: pick, values: [chat, resumen, extraccion] }
+            model: { type: pick, values: [m-grande, m-pequeno, m-pequeno, m-nuevo] }
+            latency_ms: { type: int, min: 200, max: 9000 }
+            input_tokens: { type: int, min: 100, max: 8000 }
+            output_tokens: { type: int, min: 10, max: 2000 }
+            status: { type: pick, values: [ok, ok, ok, error] }
+            error_type: { type: pick, values: [timeout, rate_limit, invalid_json, null] }
+      - type: pick
+        values:
+          - { m-grande: { input: 3, output: 15 }, m-pequeno: { input: 0.25, output: 1.25 } }
+    edgeCases:
+      - args:
+          - - { feature: chat, model: m-grande, latency_ms: 100, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 200, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 300, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 400, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 500, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 600, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 700, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 800, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 900, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 1000, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 1100, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 1200, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 1300, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 1400, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 1500, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 1600, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 1700, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 1800, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 1900, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 2000, input_tokens: 1000, output_tokens: 100, status: ok, error_type: null }
+          - { m-grande: { input: 3, output: 15 } }
+      - args:
+          - - { feature: chat, model: m-grande, latency_ms: 1000, input_tokens: 10, output_tokens: 10, status: error, error_type: null }
+            - { feature: chat, model: m-grande, latency_ms: 2000, input_tokens: 10, output_tokens: 10, status: error, error_type: timeout }
+          - { m-grande: { input: 3, output: 15 } }
+      - args:
+          - - { feature: resumen, model: m-nuevo, latency_ms: 5000, input_tokens: 9000, output_tokens: 900, status: error, error_type: rate_limit }
+            - { feature: chat, model: m-otro, latency_ms: 300, input_tokens: 50, output_tokens: 20, status: ok, error_type: null }
+            - { feature: resumen, model: m-otro, latency_ms: 4000, input_tokens: 9000, output_tokens: 900, status: ok, error_type: null }
+          - {}
+    reference: |
+      def summarize_traces(spans, prices):
+          by_feature = {}
+          for span in spans:
+              by_feature.setdefault(span["feature"], []).append(span)
+
+          summary = []
+          for feature in sorted(by_feature):
+              items = by_feature[feature]
+              latencies = sorted(span["latency_ms"] for span in items)
+              rank = (95 * len(latencies) + 99) // 100
+              cost = 0.0
+              unpriced = set()
+              errors = {}
+              for span in items:
+                  price = prices.get(span["model"])
+                  if price is None:
+                      unpriced.add(span["model"])
+                  else:
+                      cost += (
+                          span["input_tokens"] * price["input"]
+                          + span["output_tokens"] * price["output"]
+                      ) / 1_000_000
+                  if span["status"] == "error":
+                      error_type = span.get("error_type") or "unknown"
+                      errors[error_type] = errors.get(error_type, 0) + 1
+              error_count = sum(errors.values())
+              top_error = min(errors, key=lambda name: (-errors[name], name)) if errors else None
+              summary.append({
+                  "feature": feature,
+                  "requests": len(items),
+                  "error_rate": round(error_count / len(items), 4),
+                  "p95_latency_ms": latencies[rank - 1],
+                  "cost_usd": round(cost, 6),
+                  "top_error": top_error,
+                  "unpriced_models": sorted(unpriced),
+              })
+          return summary
+content:
+  es:
+    title: Informe de observabilidad por funcionalidad
+    instructions: |
+      **Contexto:** la factura del proveedor de LLM subió un 60 % y los usuarios se quejan de lentitud, pero el panel solo muestra la latencia media global. Necesitas un informe por funcionalidad a partir de las trazas.
+
+      Implementa `summarize_traces(spans, prices)`:
+
+      - `spans` es una lista de diccionarios con `feature`, `model`, `latency_ms`, `input_tokens`, `output_tokens`, `status` (`"ok"` o `"error"`) y `error_type` (texto o `None`).
+      - `prices` asocia cada modelo a `{"input": ..., "output": ...}`, en USD por millón de tokens.
+
+      **Requisitos:** devuelve una lista con un diccionario por funcionalidad, **ordenada por nombre de funcionalidad**, con:
+
+      1. `feature` y `requests` (número de *spans* de esa funcionalidad).
+      2. `error_rate`: *spans* con `status == "error"` ÷ `requests`, redondeado a **4 decimales**.
+      3. `p95_latency_ms`: percentil 95 por **rango más cercano**: ordena las latencias de menor a mayor y toma la de la posición `techo(0,95 × n)` (contando desde 1).
+      4. `cost_usd`: suma de `(input_tokens × precio_entrada + output_tokens × precio_salida) ÷ 1 000 000` de **todos** sus *spans*, incluidos los de error, redondeada a **6 decimales**. Un modelo que no está en `prices` no suma coste.
+      5. `top_error`: el `error_type` más frecuente entre los *spans* con error (un `error_type` vacío o `None` cuenta como `"unknown"`); en empate, el primero en orden alfabético; `None` si no hay errores.
+      6. `unpriced_models`: lista ordenada, sin repetidos, de los modelos de esa funcionalidad que no están en `prices`.
+    starter: |
+      def summarize_traces(spans, prices):
+          # Devuelve un resumen por funcionalidad, ordenado por nombre,
+          # con requests, error_rate, p95_latency_ms, cost_usd, top_error y unpriced_models.
+          pass
+  en:
+    title: Per-feature observability report
+    instructions: |
+      **Context:** the LLM provider's bill rose 60% and users complain about slowness, but the dashboard only shows global average latency. You need a per-feature report built from traces.
+
+      Implement `summarize_traces(spans, prices)`:
+
+      - `spans` is a list of dictionaries with `feature`, `model`, `latency_ms`, `input_tokens`, `output_tokens`, `status` (`"ok"` or `"error"`), and `error_type` (text or `None`).
+      - `prices` maps each model to `{"input": ..., "output": ...}`, in USD per million tokens.
+
+      **Requirements:** return a list with one dictionary per feature, **sorted by feature name**, containing:
+
+      1. `feature` and `requests` (the number of spans for that feature).
+      2. `error_rate`: spans with `status == "error"` ÷ `requests`, rounded to **4 decimals**.
+      3. `p95_latency_ms`: the 95th percentile by **nearest rank**: sort latencies in ascending order and take the one at position `ceiling(0.95 × n)` (counting from 1).
+      4. `cost_usd`: the sum of `(input_tokens × input_price + output_tokens × output_price) ÷ 1,000,000` over **all** its spans, including errors, rounded to **6 decimals**. A model missing from `prices` adds no cost.
+      5. `top_error`: the most frequent `error_type` among failed spans (an empty or `None` `error_type` counts as `"unknown"`); on ties, the first in alphabetical order; `None` if there are no errors.
+      6. `unpriced_models`: a sorted list, without duplicates, of the feature's models that are not in `prices`.
+    starter: |
+      def summarize_traces(spans, prices):
+          # Return one summary per feature, sorted by name,
+          # with requests, error_rate, p95_latency_ms, cost_usd, top_error, and unpriced_models.
+          pass

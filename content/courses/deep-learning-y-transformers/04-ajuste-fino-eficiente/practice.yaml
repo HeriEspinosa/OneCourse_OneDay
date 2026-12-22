@@ -1,0 +1,171 @@
+type: CODE
+shared:
+  language: python
+  entry: plan_lora
+  visibleTests:
+    - name: QLoRA en la atención de un modelo de 8 000 millones
+      args:
+        - 8000000000
+        - 4
+        - 32
+        - - { name: q_proj, in: 4096, out: 4096 }
+          - { name: k_proj, in: 4096, out: 1024 }
+          - { name: v_proj, in: 4096, out: 1024 }
+          - { name: o_proj, in: 4096, out: 4096 }
+        - 16
+      expected: { trainable_params: 13631488, trainable_pct: 0.1704, adapter_mb: 27.26, base_memory_gb: 4.0, training_memory_gb: 4.22, full_finetune_memory_gb: 128.0 }
+    - name: LoRA en 16 bits sobre atención y red densa
+      args:
+        - 8000000000
+        - 16
+        - 32
+        - - { name: q_proj, in: 4096, out: 4096 }
+          - { name: k_proj, in: 4096, out: 1024 }
+          - { name: v_proj, in: 4096, out: 1024 }
+          - { name: o_proj, in: 4096, out: 4096 }
+          - { name: gate_proj, in: 4096, out: 14336 }
+          - { name: up_proj, in: 4096, out: 14336 }
+          - { name: down_proj, in: 14336, out: 4096 }
+        - 16
+      expected: { trainable_params: 41943040, trainable_pct: 0.5243, adapter_mb: 83.89, base_memory_gb: 16.0, training_memory_gb: 16.67, full_finetune_memory_gb: 128.0 }
+    - name: Modelo pequeño con rango 8
+      args:
+        - 1000000000
+        - 16
+        - 16
+        - - { name: q_proj, in: 2048, out: 2048 }
+          - { name: v_proj, in: 2048, out: 512 }
+        - 8
+      expected: { trainable_params: 851968, trainable_pct: 0.0852, adapter_mb: 1.7, base_memory_gb: 2.0, training_memory_gb: 2.01, full_finetune_memory_gb: 16.0 }
+    - name: Un rango 0 no es válido
+      args:
+        - 8000000000
+        - 4
+        - 32
+        - - { name: q_proj, in: 4096, out: 4096 }
+        - 0
+      expected: { error: invalid_rank }
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values: [1000000000, 3000000000, 8000000000, 14000000000, 70000000000]
+      - type: pick
+        values: [4, 8, 16, 16]
+      - type: int
+        min: 1
+        max: 80
+      - type: array
+        minLength: 0
+        maxLength: 5
+        of:
+          type: object
+          fields:
+            name: { type: pick, values: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj] }
+            in: { type: pick, values: [1024, 2048, 4096, 8192, 14336] }
+            out: { type: pick, values: [512, 1024, 2048, 4096, 8192, 14336] }
+      - type: pick
+        values: [4, 8, 16, 32, 64]
+    edgeCases:
+      - args:
+          - 8000000000
+          - 3
+          - 32
+          - - { name: q_proj, in: 4096, out: 4096 }
+          - 16
+      - args:
+          - 8000000000
+          - 4
+          - 32
+          - []
+          - 16
+      - args:
+          - 0
+          - 16
+          - 32
+          - - { name: q_proj, in: 4096, out: 4096 }
+          - 16
+      - args:
+          - 70000000000
+          - 4
+          - 80
+          - - { name: q_proj, in: 8192, out: 8192 }
+            - { name: v_proj, in: 8192, out: 1024 }
+          - 64
+    reference: |
+      def plan_lora(base_params, base_bits, num_layers, modules, rank):
+          if base_params <= 0:
+              return {"error": "invalid_base_params"}
+          if base_bits not in (4, 8, 16):
+              return {"error": "invalid_bits"}
+          if rank < 1:
+              return {"error": "invalid_rank"}
+
+          per_layer = sum(rank * (module["in"] + module["out"]) for module in modules)
+          trainable = per_layer * max(num_layers, 0)
+          base_gb = base_params * base_bits / 8 / 1e9
+          return {
+              "trainable_params": trainable,
+              "trainable_pct": round(trainable / base_params * 100, 4),
+              "adapter_mb": round(trainable * 2 / 1e6, 2),
+              "base_memory_gb": round(base_gb, 2),
+              "training_memory_gb": round(base_gb + trainable * 16 / 1e9, 2),
+              "full_finetune_memory_gb": round(base_params * 16 / 1e9, 2),
+          }
+content:
+  es:
+    title: Planificador de LoRA y QLoRA
+    instructions: |
+      **Contexto:** el equipo de datos quiere ajustar un modelo abierto para clasificar siniestros y pide alquilar un clúster. Antes de reservar hardware, necesitas una herramienta que calcule cuánto se entrena y cuánta memoria hace falta con LoRA o QLoRA, comparado con el ajuste completo.
+
+      Implementa `plan_lora(base_params, base_bits, num_layers, modules, rank)`:
+
+      - `base_params`: parámetros del modelo base (entero).
+      - `base_bits`: bits con los que se carga el modelo base: `4` (QLoRA), `8` o `16`.
+      - `num_layers`: número de capas del modelo.
+      - `modules`: lista de matrices adaptadas **en cada capa**, como `{"name": "q_proj", "in": 4096, "out": 4096}`.
+      - `rank`: rango `r` de LoRA.
+
+      **Validación, en este orden:** si `base_params <= 0`, devuelve `{"error": "invalid_base_params"}`; si `base_bits` no es 4, 8 ni 16, `{"error": "invalid_bits"}`; si `rank < 1`, `{"error": "invalid_rank"}`.
+
+      **Si todo es válido,** devuelve un diccionario con:
+
+      1. `trainable_params`: `rank × (in + out)` sumado sobre los módulos y multiplicado por `num_layers`.
+      2. `trainable_pct`: `trainable_params ÷ base_params × 100`, redondeado a **4 decimales**.
+      3. `adapter_mb`: tamaño del adaptador en bf16, `trainable_params × 2 ÷ 10⁶`, con **2 decimales**.
+      4. `base_memory_gb`: `base_params × base_bits ÷ 8 ÷ 10⁹`, con **2 decimales**.
+      5. `training_memory_gb`: memoria base (sin redondear) + `trainable_params × 16 ÷ 10⁹` (peso, gradiente y estado de AdamW), con **2 decimales**. No incluye activaciones.
+      6. `full_finetune_memory_gb`: `base_params × 16 ÷ 10⁹`, con **2 decimales**.
+    starter: |
+      def plan_lora(base_params, base_bits, num_layers, modules, rank):
+          # Valida en orden: base_params, base_bits y rank.
+          # Después calcula parámetros entrenables, porcentaje, tamaño del adaptador y memorias.
+          pass
+  en:
+    title: LoRA and QLoRA planner
+    instructions: |
+      **Context:** the data team wants to fine-tune an open model to classify claims and is asking to rent a cluster. Before booking hardware, you need a tool that calculates how much is trained and how much memory is needed with LoRA or QLoRA, compared with full fine-tuning.
+
+      Implement `plan_lora(base_params, base_bits, num_layers, modules, rank)`:
+
+      - `base_params`: the base model's parameters (integer).
+      - `base_bits`: the bits the base model is loaded with: `4` (QLoRA), `8`, or `16`.
+      - `num_layers`: the model's number of layers.
+      - `modules`: the list of adapted matrices **in each layer**, such as `{"name": "q_proj", "in": 4096, "out": 4096}`.
+      - `rank`: the LoRA rank `r`.
+
+      **Validation, in this order:** if `base_params <= 0`, return `{"error": "invalid_base_params"}`; if `base_bits` is not 4, 8, or 16, `{"error": "invalid_bits"}`; if `rank < 1`, `{"error": "invalid_rank"}`.
+
+      **If everything is valid,** return a dictionary with:
+
+      1. `trainable_params`: `rank × (in + out)` summed over the modules and multiplied by `num_layers`.
+      2. `trainable_pct`: `trainable_params ÷ base_params × 100`, rounded to **4 decimals**.
+      3. `adapter_mb`: the adapter size in bf16, `trainable_params × 2 ÷ 10⁶`, with **2 decimals**.
+      4. `base_memory_gb`: `base_params × base_bits ÷ 8 ÷ 10⁹`, with **2 decimals**.
+      5. `training_memory_gb`: base memory (unrounded) + `trainable_params × 16 ÷ 10⁹` (weight, gradient, and AdamW state), with **2 decimals**. It excludes activations.
+      6. `full_finetune_memory_gb`: `base_params × 16 ÷ 10⁹`, with **2 decimals**.
+    starter: |
+      def plan_lora(base_params, base_bits, num_layers, modules, rank):
+          # Validate in order: base_params, base_bits, and rank.
+          # Then compute trainable parameters, percentage, adapter size, and memory figures.
+          pass

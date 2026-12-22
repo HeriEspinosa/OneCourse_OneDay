@@ -1,0 +1,422 @@
+type: SIMULATION
+content:
+  es:
+    title: El filtro de currículos
+    intro: 'Una empresa de software de recursos humanos con clientes en España, Francia y Alemania quiere lanzar una IA que puntúa currículos y preselecciona candidatos. Eres la persona responsable de IA del producto. Cada decisión cambia lo que pasa después.'
+    competencies:
+      - { id: cumplimiento, label: Cumplimiento normativo }
+      - { id: etica, label: Uso responsable }
+      - { id: stakeholders, label: Comunicación con stakeholders }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'Reunión de lanzamiento. El director de producto dice: «La IA solo ayuda a los reclutadores, es riesgo mínimo». ¿Cómo clasificas el sistema según el AI Act?'
+        choices:
+          - text: 'Alto riesgo: la selección de personal está en el Anexo III y, como el sistema elabora perfiles de candidatos, no cabe la excepción del artículo 6.3.'
+            next: rol
+            effects: { cumplimiento: 2 }
+            feedback: 'Clasificas por la finalidad: puntuar y ordenar personas para un empleo es alto riesgo.'
+          - text: 'Acogernos a la excepción del artículo 6.3, porque el sistema solo prepara una lista que luego revisa un humano.'
+            next: excepcion
+            effects: { cumplimiento: -1 }
+            feedback: 'La excepción existe, pero tiene una condición que este sistema no cumple.'
+          - text: 'Riesgo mínimo, como dice el director: la decisión final es humana.'
+            next: final_incumple
+            effects: { cumplimiento: -2 }
+            feedback: 'Que haya un humano al final no cambia la clasificación de un caso del Anexo III.'
+      excepcion:
+        text: 'La asesoría jurídica revisa tu informe: «El sistema puntúa y ordena candidatos, es decir, elabora perfiles de personas. En ese caso la excepción del artículo 6.3 no aplica».'
+        choices:
+          - text: 'Rectificar: clasificarlo como alto riesgo y replanificar el proyecto antes de seguir construyendo.'
+            next: rol
+            effects: { cumplimiento: 1 }
+            feedback: 'Corregir en la fase de diseño cuesta poco; hacerlo después del lanzamiento cuesta mucho.'
+          - text: 'Mantener la excepción con un informe interno que justifique que la lista es «solo orientativa».'
+            next: final_incumple
+            effects: { cumplimiento: -2 }
+            feedback: 'Un informe no cambia lo que hace el sistema: sigue perfilando personas.'
+          - text: 'Dejar que cada cliente decida cómo clasificarlo, ya que es quien lo usa.'
+            next: final_incumple
+            effects: { cumplimiento: -1, stakeholders: -1 }
+            feedback: 'La clasificación depende del sistema y de su finalidad, y la responsabilidad del proveedor no se traspasa.'
+      rol:
+        text: 'Vuestra empresa desarrolla el sistema y lo vende a empresas que contratan personal. ¿Cómo repartes las obligaciones?'
+        choices:
+          - text: 'Somos proveedores: gestión de riesgos, gobierno de datos, documentación, registros, instrucciones de uso, diseño de la supervisión humana, evaluación de conformidad, registro en la UE y seguimiento. Los clientes, como responsables del despliegue, deben seguir las instrucciones, asignar supervisión, conservar registros e informar a sus trabajadores.'
+            next: emociones
+            effects: { cumplimiento: 2, stakeholders: 1 }
+            feedback: 'Cada rol tiene sus obligaciones y el contrato las deja por escrito.'
+          - text: 'Todas las obligaciones son de los clientes, porque son ellos quienes deciden a quién contratar.'
+            next: contrato
+            effects: { cumplimiento: -2 }
+            feedback: 'Quien desarrolla y comercializa el sistema es el proveedor, con obligaciones propias.'
+          - text: 'Somos proveedores, pero la documentación técnica y la evaluación de conformidad las haremos cuando algún cliente las pida.'
+            next: contrato
+            effects: { cumplimiento: -1 }
+            feedback: 'Esas obligaciones no dependen de que un cliente las pida: son condición para comercializar el sistema.'
+      contrato:
+        text: 'El equipo legal del mayor cliente se niega a firmar: exige la documentación técnica, las instrucciones de uso y la declaración de conformidad del sistema.'
+        choices:
+          - text: 'Asumir el rol de proveedor completo y preparar la documentación, aunque retrase la venta unas semanas.'
+            next: emociones
+            effects: { cumplimiento: 1, stakeholders: 1 }
+            feedback: 'Pierdes unas semanas, pero el producto se puede vender legalmente a cualquier cliente.'
+          - text: 'Ofrecer un descuento a cambio de que firme sin la documentación.'
+            next: final_incumple
+            effects: { cumplimiento: -2, stakeholders: -1 }
+            feedback: 'Un descuento no sustituye obligaciones legales y expone a ambas partes.'
+          - text: 'Enviar la ficha comercial del producto como si fuera la documentación técnica.'
+            next: final_incumple
+            effects: { cumplimiento: -2 }
+            feedback: 'La documentación técnica describe datos, diseño, pruebas y riesgos; un folleto no la sustituye.'
+      emociones:
+        text: 'Un cliente grande pide añadir análisis de emociones en las videoentrevistas para medir el «entusiasmo» del candidato. Un comercial ya se lo ha prometido.'
+        choices:
+          - text: 'Rechazarlo y explicárselo al cliente: el reconocimiento de emociones en el ámbito laboral está prohibido desde febrero de 2025.'
+            next: datos
+            effects: { cumplimiento: 2, etica: 1, stakeholders: 1 }
+            feedback: 'Lo prohibido no se construye, y explicarlo bien evita perder la confianza del cliente.'
+          - text: 'Añadirlo como módulo opcional que active cada cliente bajo su responsabilidad.'
+            next: final_prohibido
+            effects: { cumplimiento: -2, etica: -2 }
+            feedback: 'Comercializar una práctica prohibida es la infracción más grave del reglamento.'
+          - text: 'Ofrecer en su lugar un análisis del «tono de voz» que mida la seguridad del candidato.'
+            next: emociones_disfraz
+            effects: { cumplimiento: -1 }
+            feedback: 'Cambiar la etiqueta no cambia lo que el sistema infiere.'
+      emociones_disfraz:
+        text: 'La asesoría jurídica avisa: inferir estados como la seguridad o el entusiasmo a partir de la voz sigue siendo reconocimiento de emociones con datos biométricos.'
+        choices:
+          - text: 'Retirar la funcionalidad y avisar al comercial y al cliente del motivo.'
+            next: datos
+            effects: { cumplimiento: 1, stakeholders: 1 }
+            feedback: 'Corriges a tiempo y dejas claro el límite para futuras peticiones.'
+          - text: 'Mantenerla con otro nombre, por ejemplo «análisis de comunicación».'
+            next: final_prohibido
+            effects: { cumplimiento: -2, etica: -1 }
+            feedback: 'La prohibición se aplica a lo que el sistema hace, no a cómo se llama.'
+          - text: 'Mantenerla solo para los candidatos que den su consentimiento.'
+            next: final_prohibido
+            effects: { cumplimiento: -2, etica: -1 }
+            feedback: 'El consentimiento no levanta la prohibición, y en un proceso de selección difícilmente es libre.'
+      datos:
+        text: 'Para entrenar el modelo tenéis diez años de decisiones de contratación de vuestros clientes. ¿Cómo los preparas?'
+        choices:
+          - text: 'Auditar su representatividad y los sesgos históricos, documentar el origen y la base legal según el RGPD, quitar variables innecesarias y medir la equidad por grupo.'
+            next: sesgo
+            effects: { etica: 2, cumplimiento: 1 }
+            feedback: 'El gobierno de los datos es una obligación del alto riesgo y la mejor defensa contra el sesgo.'
+          - text: 'Usarlos tal cual y lanzar un piloto cuanto antes: los problemas se verán en producción.'
+            next: sesgo_produccion
+            effects: { etica: -2, cumplimiento: -1 }
+            feedback: 'Las decisiones históricas arrastran los sesgos del pasado, y en producción los sufren personas reales.'
+          - text: 'Eliminar la variable «sexo» y dar el problema del sesgo por resuelto.'
+            next: sesgo
+            effects: { etica: -1 }
+            feedback: 'Otras variables pueden actuar como sustitutas: hay que medir, no suponer.'
+      sesgo:
+        text: 'En las pruebas, para puestos técnicos el sistema preselecciona al 18 % de las candidatas y al 30 % de los candidatos con perfiles equivalentes: un ratio de 0,6.'
+        choices:
+          - text: 'Detener el lanzamiento, buscar las variables que actúan como sustitutas del género, corregir, volver a medir por grupo y documentarlo.'
+            next: supervision
+            effects: { etica: 2, cumplimiento: 1 }
+            feedback: 'Atacas la causa y dejas evidencia de cómo lo detectaste y corregiste.'
+          - text: 'Lanzar con un aviso de que las decisiones finales son de los reclutadores.'
+            next: final_sesgo
+            effects: { etica: -2 }
+            feedback: 'Un aviso no corrige un sesgo: solo traslada el problema a las personas descartadas.'
+          - text: 'Ajustar el umbral de puntuación por género hasta igualar las tasas, sin analizar la causa ni documentarlo.'
+            next: sesgo_produccion
+            effects: { etica: -1, cumplimiento: -1 }
+            feedback: 'Igualas una cifra, pero la causa sigue ahí y no puedes explicar ni justificar el ajuste.'
+      supervision:
+        text: 'Un cliente pide que los descartes se envíen automáticamente para ahorrar tiempo a sus reclutadores.'
+        choices:
+          - text: 'Mantener la revisión humana de cada descarte, con capacidad de anular, explicación de la puntuación, formación contra el sesgo de automatización y registros. Avisar a los candidatos y, en el cliente, a los representantes de los trabajadores.'
+            next: plazo
+            effects: { cumplimiento: 2, etica: 1, stakeholders: 1 }
+            feedback: 'La supervisión humana real es un requisito del alto riesgo y protege a las personas de los errores del modelo.'
+          - text: 'Permitir los descartes automáticos con un botón de revisión que el reclutador puede usar si quiere.'
+            next: sesgo_produccion
+            effects: { cumplimiento: -2, etica: -1 }
+            feedback: 'Una revisión opcional que nadie usa es supervisión solo sobre el papel.'
+          - text: 'Mostrar a los reclutadores solo la lista final ordenada, sin puntuaciones ni explicaciones, para no influirles.'
+            next: sesgo_produccion
+            effects: { cumplimiento: -1 }
+            feedback: 'Sin información sobre la puntuación, el humano no puede detectar errores ni anularlos con criterio.'
+      sesgo_produccion:
+        text: 'Tres meses después del piloto, una candidata reclama y un periodista publica que el sistema descarta de forma sistemática a ciertos perfiles. El cliente te llama.'
+        choices:
+          - text: 'Suspender el piloto, avisar al cliente, investigar con los registros, corregir, documentar y comunicar con transparencia lo ocurrido y las medidas.'
+            next: final_reactivo
+            effects: { etica: 1, stakeholders: 2 }
+            feedback: 'Limitas el daño y recuperas parte de la confianza, aunque el problema ya afectó a personas.'
+          - text: 'Negarlo públicamente: la decisión final la toman los reclutadores.'
+            next: final_sesgo
+            effects: { stakeholders: -2, etica: -2 }
+            feedback: 'Negar un problema documentado agrava el daño reputacional y legal.'
+          - text: 'Ajustar el modelo en silencio sin avisar al cliente ni a las personas afectadas.'
+            next: final_sesgo
+            effects: { etica: -2, stakeholders: -1 }
+            feedback: 'Ocultar el incidente impide reparar a las personas afectadas y rompe la confianza cuando se descubre.'
+      plazo:
+        text: 'El consejero delegado lee que el Digital Omnibus aplazó las obligaciones de alto riesgo al 2 de diciembre de 2027 y propone «no hacer nada de cumplimiento hasta entonces».'
+        choices:
+          - text: 'Adoptar ya un sistema de gestión con ISO/IEC 42001 y el NIST AI RMF, con responsables, documentación viva y plan de seguimiento: el aplazamiento da tiempo, no exime.'
+            next: final_ideal
+            effects: { cumplimiento: 2, stakeholders: 1 }
+            feedback: 'Llegas a la fecha con la evidencia construida a la vez que el producto.'
+          - text: 'Esperar a 2027 y adaptarlo todo entonces.'
+            next: final_tarde
+            effects: { cumplimiento: -1 }
+            feedback: 'El producto es responsable, pero reconstruir la evidencia a última hora es caro y arriesgado.'
+          - text: 'Contratar a una consultora que prepare los documentos en 2027 mientras el equipo de producto sigue igual.'
+            next: final_tarde
+            effects: { cumplimiento: -1, stakeholders: -1 }
+            feedback: 'La gobernanza no se externaliza: los documentos deben reflejar cómo trabaja de verdad el equipo.'
+      final_ideal:
+        text: Fin de la planificación.
+        ending:
+          title: IA de alto riesgo, bien gobernada
+          text: 'Clasificaste bien el riesgo, asumiste el rol de proveedor, rechazaste una práctica prohibida, corregiste un sesgo antes de que afectara a personas, diseñaste una supervisión humana real y empezaste el cumplimiento a tiempo. El producto llega a 2027 listo y con la confianza de sus clientes.'
+          score: 1
+      final_tarde:
+        text: Fin de la planificación.
+        ending:
+          title: Cumplimiento a contrarreloj
+          text: 'El producto es responsable, pero reconstruir en 2027 la documentación, la trazabilidad de los datos y los registros de un sistema ya en uso será caro y arriesgado.'
+          score: 0.7
+      final_reactivo:
+        text: Fin de la planificación.
+        ending:
+          title: Un incidente bien gestionado, pero evitable
+          text: 'Respondiste con transparencia y corregiste el sistema, pero el sesgo llegó a afectar a candidatas y candidatos reales. Un buen gobierno de los datos o una supervisión humana real lo habrían detectado antes del lanzamiento.'
+          score: 0.4
+      final_sesgo:
+        text: Fin de la planificación.
+        ending:
+          title: Discriminación a escala
+          text: 'Miles de personas fueron descartadas por un patrón aprendido de datos históricos. El daño a las personas y el riesgo legal, también bajo la normativa antidiscriminación y el RGPD, son graves.'
+          score: 0.2
+      final_prohibido:
+        text: Fin de la planificación.
+        ending:
+          title: Práctica prohibida
+          text: 'El reconocimiento de emociones en el trabajo está prohibido en la UE desde febrero de 2025, se llame como se llame, con multas de hasta 35 millones de euros o el 7 % de la facturación mundial.'
+          score: 0.1
+      final_incumple:
+        text: Fin de la planificación.
+        ending:
+          title: Obligaciones ignoradas
+          text: 'Un sistema que puntúa candidatos es de alto riesgo y su proveedor tiene obligaciones propias. Sin ellas, el producto no puede comercializarse legalmente y queda expuesto a sanciones y a decisiones injustas.'
+          score: 0.2
+  en:
+    title: The résumé filter
+    intro: 'An HR software company with customers in Spain, France, and Germany wants to launch an AI that scores résumés and shortlists candidates. You are the product''s AI lead. Every decision changes what happens next.'
+    competencies:
+      - { id: cumplimiento, label: Regulatory compliance }
+      - { id: etica, label: Responsible use }
+      - { id: stakeholders, label: Stakeholder communication }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'Launch meeting. The product director says: "The AI only helps recruiters, it is minimal risk". How do you classify the system under the AI Act?'
+        choices:
+          - text: 'High risk: recruitment is in Annex III and, because the system profiles candidates, the Article 6(3) exception does not apply.'
+            next: rol
+            effects: { cumplimiento: 2 }
+            feedback: 'You classify by purpose: scoring and ranking people for a job is high risk.'
+          - text: 'Claim the Article 6(3) exception, because the system only prepares a list that a human then reviews.'
+            next: excepcion
+            effects: { cumplimiento: -1 }
+            feedback: 'The exception exists, but it has a condition this system does not meet.'
+          - text: 'Minimal risk, as the director says: the final decision is human.'
+            next: final_incumple
+            effects: { cumplimiento: -2 }
+            feedback: 'Having a human at the end does not change the classification of an Annex III use case.'
+      excepcion:
+        text: 'Legal counsel reviews your report: "The system scores and ranks candidates, which means it profiles people. In that case the Article 6(3) exception does not apply".'
+        choices:
+          - text: 'Correct course: classify it as high risk and replan the project before building further.'
+            next: rol
+            effects: { cumplimiento: 1 }
+            feedback: 'Fixing it at the design stage is cheap; fixing it after launch is expensive.'
+          - text: 'Keep the exception with an internal report arguing that the list is "only a guide".'
+            next: final_incumple
+            effects: { cumplimiento: -2 }
+            feedback: 'A report does not change what the system does: it still profiles people.'
+          - text: 'Let each customer decide how to classify it, since they are the ones using it.'
+            next: final_incumple
+            effects: { cumplimiento: -1, stakeholders: -1 }
+            feedback: 'Classification depends on the system and its purpose, and the provider''s responsibility cannot be handed over.'
+      rol:
+        text: 'Your company develops the system and sells it to companies that hire staff. How do you split the obligations?'
+        choices:
+          - text: 'We are the provider: risk management, data governance, documentation, logging, instructions for use, human oversight design, conformity assessment, EU registration, and monitoring. Customers, as deployers, must follow the instructions, assign oversight, keep logs, and inform their workers.'
+            next: emociones
+            effects: { cumplimiento: 2, stakeholders: 1 }
+            feedback: 'Each role has its obligations, and the contract puts them in writing.'
+          - text: 'All obligations belong to the customers, because they decide whom to hire.'
+            next: contrato
+            effects: { cumplimiento: -2 }
+            feedback: 'Whoever develops and markets the system is the provider, with obligations of its own.'
+          - text: 'We are the provider, but we will produce the technical documentation and conformity assessment when a customer asks for them.'
+            next: contrato
+            effects: { cumplimiento: -1 }
+            feedback: 'Those obligations do not depend on a customer asking: they are a condition for placing the system on the market.'
+      contrato:
+        text: 'The largest customer''s legal team refuses to sign: it demands the system''s technical documentation, instructions for use, and declaration of conformity.'
+        choices:
+          - text: 'Take on the full provider role and prepare the documentation, even if it delays the sale by a few weeks.'
+            next: emociones
+            effects: { cumplimiento: 1, stakeholders: 1 }
+            feedback: 'You lose a few weeks, but the product can be sold legally to any customer.'
+          - text: 'Offer a discount in exchange for signing without the documentation.'
+            next: final_incumple
+            effects: { cumplimiento: -2, stakeholders: -1 }
+            feedback: 'A discount does not replace legal obligations and exposes both parties.'
+          - text: 'Send the product''s sales sheet as if it were the technical documentation.'
+            next: final_incumple
+            effects: { cumplimiento: -2 }
+            feedback: 'Technical documentation describes data, design, testing, and risks; a brochure does not replace it.'
+      emociones:
+        text: 'A large customer asks to add emotion analysis to video interviews to measure the candidate''s "enthusiasm". A salesperson has already promised it.'
+        choices:
+          - text: 'Refuse and explain it to the customer: emotion recognition in the workplace has been prohibited since February 2025.'
+            next: datos
+            effects: { cumplimiento: 2, etica: 1, stakeholders: 1 }
+            feedback: 'Prohibited practices are never built, and explaining it well keeps the customer''s trust.'
+          - text: 'Add it as an optional module each customer can enable at its own risk.'
+            next: final_prohibido
+            effects: { cumplimiento: -2, etica: -2 }
+            feedback: 'Marketing a prohibited practice is the most serious infringement of the regulation.'
+          - text: 'Offer a "tone of voice" analysis that measures the candidate''s confidence instead.'
+            next: emociones_disfraz
+            effects: { cumplimiento: -1 }
+            feedback: 'Changing the label does not change what the system infers.'
+      emociones_disfraz:
+        text: 'Legal counsel warns: inferring states such as confidence or enthusiasm from the voice is still emotion recognition based on biometric data.'
+        choices:
+          - text: 'Remove the feature and explain the reason to the salesperson and the customer.'
+            next: datos
+            effects: { cumplimiento: 1, stakeholders: 1 }
+            feedback: 'You correct course in time and make the limit clear for future requests.'
+          - text: 'Keep it under another name, for example "communication analysis".'
+            next: final_prohibido
+            effects: { cumplimiento: -2, etica: -1 }
+            feedback: 'The ban applies to what the system does, not to what it is called.'
+          - text: 'Keep it only for candidates who give their consent.'
+            next: final_prohibido
+            effects: { cumplimiento: -2, etica: -1 }
+            feedback: 'Consent does not lift the ban, and in a hiring process it is hardly freely given.'
+      datos:
+        text: 'To train the model you have ten years of hiring decisions from your customers. How do you prepare them?'
+        choices:
+          - text: 'Audit their representativeness and historical biases, document their origin and GDPR legal basis, remove unnecessary features, and measure fairness per group.'
+            next: sesgo
+            effects: { etica: 2, cumplimiento: 1 }
+            feedback: 'Data governance is a high-risk obligation and the best defense against bias.'
+          - text: 'Use them as they are and launch a pilot as soon as possible: problems will show up in production.'
+            next: sesgo_produccion
+            effects: { etica: -2, cumplimiento: -1 }
+            feedback: 'Historical decisions carry past biases, and in production real people suffer them.'
+          - text: 'Remove the "sex" feature and consider the bias problem solved.'
+            next: sesgo
+            effects: { etica: -1 }
+            feedback: 'Other features can act as proxies: you have to measure, not assume.'
+      sesgo:
+        text: 'In testing, for technical roles the system shortlists 18% of women and 30% of men with equivalent profiles: a ratio of 0.6.'
+        choices:
+          - text: 'Stop the launch, find the features acting as proxies for gender, fix them, measure again per group, and document it.'
+            next: supervision
+            effects: { etica: 2, cumplimiento: 1 }
+            feedback: 'You attack the cause and leave evidence of how you detected and fixed it.'
+          - text: 'Launch with a notice that final decisions belong to recruiters.'
+            next: final_sesgo
+            effects: { etica: -2 }
+            feedback: 'A notice does not fix a bias: it only shifts the problem onto the rejected people.'
+          - text: 'Adjust the score threshold by gender until the rates match, without analyzing the cause or documenting it.'
+            next: sesgo_produccion
+            effects: { etica: -1, cumplimiento: -1 }
+            feedback: 'You match a number, but the cause remains and you cannot explain or justify the adjustment.'
+      supervision:
+        text: 'A customer asks for rejections to be sent automatically to save its recruiters time.'
+        choices:
+          - text: 'Keep human review of every rejection, with the power to override, an explanation of the score, training against automation bias, and logs. Inform candidates and, at the customer, workers'' representatives.'
+            next: plazo
+            effects: { cumplimiento: 2, etica: 1, stakeholders: 1 }
+            feedback: 'Real human oversight is a high-risk requirement and protects people from the model''s errors.'
+          - text: 'Allow automatic rejections with a review button the recruiter can use if they want.'
+            next: sesgo_produccion
+            effects: { cumplimiento: -2, etica: -1 }
+            feedback: 'An optional review nobody uses is oversight on paper only.'
+          - text: 'Show recruiters only the final ranked list, without scores or explanations, so as not to influence them.'
+            next: sesgo_produccion
+            effects: { cumplimiento: -1 }
+            feedback: 'Without information about the score, the human cannot spot errors or override them with judgment.'
+      sesgo_produccion:
+        text: 'Three months into the pilot, a candidate files a complaint and a journalist reports that the system systematically rejects certain profiles. The customer calls you.'
+        choices:
+          - text: 'Suspend the pilot, notify the customer, investigate with the logs, fix, document, and communicate openly what happened and the measures taken.'
+            next: final_reactivo
+            effects: { etica: 1, stakeholders: 2 }
+            feedback: 'You limit the damage and recover some trust, although the problem already affected people.'
+          - text: 'Deny it publicly: recruiters make the final decision.'
+            next: final_sesgo
+            effects: { stakeholders: -2, etica: -2 }
+            feedback: 'Denying a documented problem worsens the reputational and legal damage.'
+          - text: 'Adjust the model quietly without telling the customer or the affected people.'
+            next: final_sesgo
+            effects: { etica: -2, stakeholders: -1 }
+            feedback: 'Hiding the incident prevents redress for the affected people and breaks trust when it comes out.'
+      plazo:
+        text: 'The CEO reads that the Digital Omnibus postponed high-risk obligations to 2 December 2027 and proposes "doing nothing on compliance until then".'
+        choices:
+          - text: 'Adopt a management system now with ISO/IEC 42001 and the NIST AI RMF, with owners, living documentation, and a monitoring plan: the postponement buys time, it does not exempt.'
+            next: final_ideal
+            effects: { cumplimiento: 2, stakeholders: 1 }
+            feedback: 'You reach the deadline with evidence built alongside the product.'
+          - text: 'Wait until 2027 and adapt everything then.'
+            next: final_tarde
+            effects: { cumplimiento: -1 }
+            feedback: 'The product is responsible, but rebuilding the evidence at the last minute is costly and risky.'
+          - text: 'Hire a consultancy to prepare the documents in 2027 while the product team carries on as before.'
+            next: final_tarde
+            effects: { cumplimiento: -1, stakeholders: -1 }
+            feedback: 'Governance cannot be outsourced: the documents must reflect how the team really works.'
+      final_ideal:
+        text: End of the planning.
+        ending:
+          title: High-risk AI, well governed
+          text: 'You classified the risk correctly, took on the provider role, refused a prohibited practice, fixed a bias before it affected people, designed real human oversight, and started compliance on time. The product reaches 2027 ready and with its customers'' trust.'
+          score: 1
+      final_tarde:
+        text: End of the planning.
+        ending:
+          title: Compliance against the clock
+          text: 'The product is responsible, but rebuilding in 2027 the documentation, data traceability, and logs of a system already in use will be costly and risky.'
+          score: 0.7
+      final_reactivo:
+        text: End of the planning.
+        ending:
+          title: A well-handled but avoidable incident
+          text: 'You responded openly and fixed the system, but the bias reached real candidates. Good data governance or real human oversight would have caught it before launch.'
+          score: 0.4
+      final_sesgo:
+        text: End of the planning.
+        ending:
+          title: Discrimination at scale
+          text: 'Thousands of people were rejected by a pattern learned from historical data. The harm to people and the legal risk, also under anti-discrimination law and the GDPR, are serious.'
+          score: 0.2
+      final_prohibido:
+        text: End of the planning.
+        ending:
+          title: Prohibited practice
+          text: 'Emotion recognition in the workplace has been prohibited in the EU since February 2025, whatever it is called, with fines of up to 35 million euros or 7% of worldwide turnover.'
+          score: 0.1
+      final_incumple:
+        text: End of the planning.
+        ending:
+          title: Obligations ignored
+          text: 'A system that scores candidates is high risk, and its provider has obligations of its own. Without them, the product cannot be marketed legally and is exposed to penalties and unfair decisions.'
+          score: 0.2

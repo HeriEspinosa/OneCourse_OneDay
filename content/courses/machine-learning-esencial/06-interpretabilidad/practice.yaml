@@ -1,0 +1,317 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: El crédito denegado
+    intro: Responde 10 preguntas al azar sobre importancia por permutación, valores SHAP y métricas de equidad por grupo. Los números cambian en cada intento.
+    itemsPerAttempt: 10
+    items:
+      - id: global-local
+        kind: single
+        prompt: 'Una clienta pregunta por qué se le denegó su préstamo. ¿Qué tipo de explicación necesitas?'
+        options:
+          - { text: 'Una explicación local de su predicción concreta', correct: true }
+          - { text: 'Solo la importancia global de las variables del modelo' }
+          - { text: 'El AUC del modelo' }
+          - { text: 'El código fuente del modelo' }
+        explanation: 'Las explicaciones globales describen el modelo en general; la clienta necesita saber qué pesó en su caso.'
+      - id: permutation
+        kind: single
+        prompt: '¿Cómo se calcula la importancia por permutación de una variable?'
+        options:
+          - { text: 'Se desordena al azar esa variable en validación y se mide cuánto empeora la métrica', correct: true }
+          - { text: 'Se cuenta cuántas veces aparece la variable en los datos' }
+          - { text: 'Se elimina la variable y se mira su correlación con la etiqueta' }
+          - { text: 'Se pregunta a los expertos de negocio' }
+        explanation: 'Si romper la relación de la variable con el resto apenas cambia la métrica, el modelo no depende de ella.'
+      - id: shap-additive
+        kind: single
+        prompt: '¿Qué propiedad clave tienen los valores SHAP?'
+        options:
+          - { text: 'Son aditivos: el valor base más la suma de los valores SHAP da la predicción', correct: true }
+          - { text: 'Siempre son positivos' }
+          - { text: 'Indican la causa real del resultado' }
+          - { text: 'Solo funcionan con redes neuronales' }
+        explanation: 'Reparten exactamente la diferencia entre la predicción media y la de ese caso.'
+      - id: correlated
+        kind: single
+        prompt: '«Ingresos anuales» e «ingresos mensuales» están casi perfectamente correlacionadas. ¿Qué pasa con su importancia por permutación?'
+        options:
+          - { text: 'Se reparten la importancia y cada una puede parecer menos relevante de lo que es', correct: true }
+          - { text: 'Ambas aparecen con importancia máxima' }
+          - { text: 'La permutación da error' }
+          - { text: 'No influye en nada' }
+        explanation: 'Al desordenar una, el modelo usa la otra: conviene interpretar las variables correlacionadas como grupo.'
+      - id: proxy
+        kind: single
+        prompt: 'El modelo no usa la variable «grupo», pero las tasas de aprobación por grupo siguen siendo muy distintas. ¿Qué es lo más probable?'
+        options:
+          - { text: 'Otras variables, como el código postal, actúan como sustitutas del grupo', correct: true }
+          - { text: 'Es imposible: sin la variable no puede haber diferencias' }
+          - { text: 'Es un error de redondeo' }
+          - { text: 'La métrica de equidad está mal definida por definición' }
+        explanation: 'Quitar el atributo protegido no elimina la información si otras variables la contienen.'
+      - id: metrics-conflict
+        kind: single
+        prompt: 'Los dos grupos tienen tasas reales de impago distintas. ¿Qué es cierto sobre las métricas de equidad?'
+        options:
+          - { text: 'No se pueden cumplir todas a la vez: hay que elegir según el contexto y documentarlo', correct: true }
+          - { text: 'Siempre se pueden cumplir todas con suficiente ajuste' }
+          - { text: 'Basta con maximizar el AUC global' }
+          - { text: 'La equidad solo depende del algoritmo elegido' }
+        explanation: 'Con tasas base distintas, paridad de selección, igualdad de oportunidades y calibración entran en conflicto.'
+      - id: measure-need
+        kind: single
+        prompt: 'Para auditar la equidad del modelo por grupo, ¿qué necesitas?'
+        options:
+          - { text: 'Conocer el grupo de cada caso, con base legal y usándolo solo para auditar', correct: true }
+          - { text: 'Nada: basta con no usar la variable en el modelo' }
+          - { text: 'Que el modelo use el grupo como variable' }
+          - { text: 'Preguntar a los clientes si se sienten bien tratados' }
+        explanation: 'Sin saber a qué grupo pertenece cada caso, no se pueden calcular las métricas por grupo.'
+      - id: customer-explanation
+        kind: single
+        prompt: '¿Qué debe recibir una clienta a la que se le deniega el crédito?'
+        options:
+          - { text: 'Los motivos principales en lenguaje claro y cómo aportar información o pedir revisión humana', correct: true }
+          - { text: 'La tabla completa de valores SHAP' }
+          - { text: 'El código del modelo' }
+          - { text: 'Nada: la decisión es automática' }
+        explanation: 'Una buena explicación es comprensible y abre una vía para impugnar la decisión.'
+      - id: fairness-metrics
+        kind: multiple
+        prompt: '¿Cuáles son métricas de equidad por grupo?'
+        options:
+          - { text: 'Tasa de aprobación por grupo', correct: true }
+          - { text: 'Tasa de verdaderos positivos por grupo', correct: true }
+          - { text: 'Tasa de falsos positivos por grupo', correct: true }
+          - { text: 'Exactitud global del modelo' }
+        explanation: 'Las métricas de equidad comparan grupos; una métrica global puede esconder diferencias.'
+      - id: shap-causal
+        kind: truefalse
+        prompt: 'Si el valor SHAP del código postal es alto, cambiar de domicilio reduciría el riesgo real de impago.'
+        answer: false
+        explanation: 'SHAP explica cómo usa el modelo la variable, no qué causa el impago.'
+      - id: remove-attr
+        kind: truefalse
+        prompt: 'Si el modelo no usa la variable «sexo», no puede discriminar por sexo.'
+        answer: false
+        explanation: 'Las variables sustitutas pueden reproducir la discriminación: hay que medir por grupo.'
+      - id: audit-order
+        kind: order
+        prompt: Ordena una auditoría de equidad.
+        steps:
+          - Definir los grupos y las métricas de equidad relevantes
+          - Medir las métricas por grupo en datos de validación
+          - Investigar las causas, como datos o variables sustitutas
+          - Mitigar y volver a medir
+          - Documentar y monitorizar en producción
+        explanation: 'La equidad se comprueba antes del lanzamiento y se sigue vigilando después.'
+      - id: explain-order
+        kind: order
+        prompt: Ordena el trabajo de interpretación de un modelo.
+        steps:
+          - Entrenar y validar el modelo
+          - Calcular la importancia global por permutación
+          - Explicar casos concretos con valores SHAP
+          - Revisar con expertos del dominio que las explicaciones tengan sentido
+          - Documentar los límites de las explicaciones
+        explanation: 'Primero la vista general, después los casos y, al final, el contraste con quien conoce el negocio.'
+      - id: shap-fill
+        kind: fill
+        prompt: 'Los valores que reparten una predicción entre las variables, basados en la teoría de juegos, se llaman valores ____.'
+        accept: [SHAP, Shapley]
+        explanation: 'Se basan en los valores de Shapley de la teoría de juegos cooperativos.'
+      - id: fifths-fill
+        kind: fill
+        prompt: 'La referencia que considera sospechoso un ratio de tasas de selección inferior a 0,8 es la regla de los cuatro ____.'
+        accept: [quintos]
+        explanation: 'Es un umbral de alerta, no una prueba definitiva de discriminación.'
+      - id: shap-sum
+        kind: numeric
+        prompt: 'El valor base es **{b}**. Los valores SHAP de un caso son **{c1}**, **{c2}** y **{c3}**. ¿Cuál es la predicción del modelo para ese caso? (2 decimales)'
+        vars:
+          b: { min: 0.05, max: 0.3, step: 0.05 }
+          c1: { min: 0, max: 0.2, step: 0.05 }
+          c2: { min: -0.1, max: 0.1, step: 0.05 }
+          c3: { min: -0.1, max: 0.1, step: 0.05 }
+        answer: round(b + c1 + c2 + c3, 2)
+        tolerance: 0.01
+        explanation: 'Predicción = valor base + suma de los valores SHAP.'
+      - id: selection-ratio
+        kind: numeric
+        prompt: 'Se aprueba al **{a} %** de las solicitudes del grupo A y al **{r} %** de las del grupo B. ¿Cuál es el ratio de tasas de selección B ÷ A? (3 decimales)'
+        vars:
+          a: { min: 50, max: 90, step: 5 }
+          r: { min: 30, max: 70, step: 5 }
+        answer: round(r / max(a, 1), 3)
+        tolerance: 0.001
+        explanation: 'Ratio = tasa del grupo B ÷ tasa del grupo A. Por debajo de 0,8, la regla de los cuatro quintos pide investigar.'
+      - id: tpr-group
+        kind: numeric
+        prompt: 'Del grupo B, **{p}** solicitantes habrían devuelto el préstamo y el modelo aprobó a **{k}** de ellos. ¿Cuál es la tasa de verdaderos positivos del grupo? (%, 1 decimal)'
+        vars:
+          p: { min: 100, max: 400, step: 50 }
+          k: { min: 50, max: 100, step: 10 }
+        answer: round(k / max(p, 1) * 100, 1)
+        tolerance: 0.1
+        unit: '%'
+        explanation: 'Tasa de verdaderos positivos = aprobados que habrían pagado ÷ todos los que habrían pagado. Compararla entre grupos mide la igualdad de oportunidades.'
+  en:
+    title: The denied loan
+    intro: Answer 10 random questions on permutation importance, SHAP values, and per-group fairness metrics. The numbers change on each attempt.
+    itemsPerAttempt: 10
+    items:
+      - id: global-local
+        kind: single
+        prompt: 'A customer asks why her loan was denied. What kind of explanation do you need?'
+        options:
+          - { text: 'A local explanation of her specific prediction', correct: true }
+          - { text: 'Only the model''s global feature importance' }
+          - { text: 'The model''s AUC' }
+          - { text: 'The model''s source code' }
+        explanation: 'Global explanations describe the model in general; the customer needs to know what weighed in her case.'
+      - id: permutation
+        kind: single
+        prompt: 'How is a feature''s permutation importance computed?'
+        options:
+          - { text: 'Shuffle that feature randomly in validation and measure how much the metric gets worse', correct: true }
+          - { text: 'Count how often the feature appears in the data' }
+          - { text: 'Remove the feature and look at its correlation with the label' }
+          - { text: 'Ask the business experts' }
+        explanation: 'If breaking the feature''s relationship with the rest barely changes the metric, the model does not depend on it.'
+      - id: shap-additive
+        kind: single
+        prompt: 'What key property do SHAP values have?'
+        options:
+          - { text: 'They are additive: the base value plus the sum of SHAP values gives the prediction', correct: true }
+          - { text: 'They are always positive' }
+          - { text: 'They indicate the real cause of the outcome' }
+          - { text: 'They only work with neural networks' }
+        explanation: 'They split exactly the difference between the average prediction and this case''s prediction.'
+      - id: correlated
+        kind: single
+        prompt: '"Annual income" and "monthly income" are almost perfectly correlated. What happens to their permutation importance?'
+        options:
+          - { text: 'They split the importance, and each may look less relevant than it is', correct: true }
+          - { text: 'Both show maximum importance' }
+          - { text: 'Permutation throws an error' }
+          - { text: 'It has no effect' }
+        explanation: 'When one is shuffled, the model uses the other: interpret correlated features as a group.'
+      - id: proxy
+        kind: single
+        prompt: 'The model does not use the "group" feature, but approval rates by group are still very different. What is most likely?'
+        options:
+          - { text: 'Other features, such as the postal code, act as proxies for the group', correct: true }
+          - { text: 'It is impossible: without the feature there can be no differences' }
+          - { text: 'It is a rounding error' }
+          - { text: 'The fairness metric is badly defined by definition' }
+        explanation: 'Removing the protected attribute does not remove the information if other features contain it.'
+      - id: metrics-conflict
+        kind: single
+        prompt: 'The two groups have different real default rates. What is true about fairness metrics?'
+        options:
+          - { text: 'They cannot all be met at once: you must choose by context and document it', correct: true }
+          - { text: 'They can always all be met with enough tuning' }
+          - { text: 'Maximizing global AUC is enough' }
+          - { text: 'Fairness depends only on the chosen algorithm' }
+        explanation: 'With different base rates, selection parity, equal opportunity, and calibration conflict.'
+      - id: measure-need
+        kind: single
+        prompt: 'To audit the model''s fairness by group, what do you need?'
+        options:
+          - { text: 'To know each case''s group, with a legal basis, and use it only for auditing', correct: true }
+          - { text: 'Nothing: not using the feature in the model is enough' }
+          - { text: 'For the model to use the group as a feature' }
+          - { text: 'To ask customers whether they feel well treated' }
+        explanation: 'Without knowing which group each case belongs to, per-group metrics cannot be computed.'
+      - id: customer-explanation
+        kind: single
+        prompt: 'What should a customer whose loan is denied receive?'
+        options:
+          - { text: 'The main reasons in plain language, and how to provide information or request human review', correct: true }
+          - { text: 'The full table of SHAP values' }
+          - { text: 'The model''s code' }
+          - { text: 'Nothing: the decision is automatic' }
+        explanation: 'A good explanation is understandable and opens a path to contest the decision.'
+      - id: fairness-metrics
+        kind: multiple
+        prompt: 'Which of these are per-group fairness metrics?'
+        options:
+          - { text: 'Approval rate by group', correct: true }
+          - { text: 'True positive rate by group', correct: true }
+          - { text: 'False positive rate by group', correct: true }
+          - { text: 'The model''s global accuracy' }
+        explanation: 'Fairness metrics compare groups; a global metric can hide differences.'
+      - id: shap-causal
+        kind: truefalse
+        prompt: 'If the postal code''s SHAP value is high, moving house would reduce the real risk of default.'
+        answer: false
+        explanation: 'SHAP explains how the model uses the feature, not what causes default.'
+      - id: remove-attr
+        kind: truefalse
+        prompt: 'If the model does not use the "sex" feature, it cannot discriminate by sex.'
+        answer: false
+        explanation: 'Proxy features can reproduce discrimination: you have to measure by group.'
+      - id: audit-order
+        kind: order
+        prompt: Put a fairness audit in order.
+        steps:
+          - Define the groups and the relevant fairness metrics
+          - Measure the metrics by group on validation data
+          - Investigate causes, such as data or proxy features
+          - Mitigate and measure again
+          - Document and monitor in production
+        explanation: 'Fairness is checked before launch and kept under watch afterwards.'
+      - id: explain-order
+        kind: order
+        prompt: Put the work of interpreting a model in order.
+        steps:
+          - Train and validate the model
+          - Compute global permutation importance
+          - Explain specific cases with SHAP values
+          - Review with domain experts that the explanations make sense
+          - Document the limits of the explanations
+        explanation: 'First the overall view, then the cases, and finally a check with people who know the business.'
+      - id: shap-fill
+        kind: fill
+        prompt: 'The values that split a prediction among the features, based on game theory, are called ____ values.'
+        accept: [SHAP, Shapley]
+        explanation: 'They are based on Shapley values from cooperative game theory.'
+      - id: fifths-fill
+        kind: fill
+        prompt: 'The reference that flags a selection-rate ratio below 0.8 as suspicious is the four-____ rule.'
+        accept: [fifths]
+        explanation: 'It is a warning threshold, not definitive proof of discrimination.'
+      - id: shap-sum
+        kind: numeric
+        prompt: 'The base value is **{b}**. A case''s SHAP values are **{c1}**, **{c2}**, and **{c3}**. What is the model''s prediction for that case? (2 decimals)'
+        vars:
+          b: { min: 0.05, max: 0.3, step: 0.05 }
+          c1: { min: 0, max: 0.2, step: 0.05 }
+          c2: { min: -0.1, max: 0.1, step: 0.05 }
+          c3: { min: -0.1, max: 0.1, step: 0.05 }
+        answer: round(b + c1 + c2 + c3, 2)
+        tolerance: 0.01
+        explanation: 'Prediction = base value + sum of SHAP values.'
+      - id: selection-ratio
+        kind: numeric
+        prompt: '**{a}%** of group A''s applications are approved and **{r}%** of group B''s. What is the B ÷ A selection-rate ratio? (3 decimals)'
+        vars:
+          a: { min: 50, max: 90, step: 5 }
+          r: { min: 30, max: 70, step: 5 }
+        answer: round(r / max(a, 1), 3)
+        tolerance: 0.001
+        explanation: 'Ratio = group B''s rate ÷ group A''s rate. Below 0.8, the four-fifths rule calls for investigation.'
+      - id: tpr-group
+        kind: numeric
+        prompt: 'In group B, **{p}** applicants would have repaid the loan, and the model approved **{k}** of them. What is the group''s true positive rate? (%, 1 decimal)'
+        vars:
+          p: { min: 100, max: 400, step: 50 }
+          k: { min: 50, max: 100, step: 10 }
+        answer: round(k / max(p, 1) * 100, 1)
+        tolerance: 0.1
+        unit: '%'
+        explanation: 'True positive rate = approved who would have repaid ÷ all who would have repaid. Comparing it across groups measures equal opportunity.'

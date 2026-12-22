@@ -12,8 +12,11 @@ shared:
     - name: Dos neuronas con ReLU
       args: [[2, -1, 0.5], [[1, 0, 2], [-1, 1, 0]], [0, 0.5], relu]
       expected: [3, 0]
+    - name: Tres neuronas con sigmoide
+      args: [[1, -1], [[2, 1], [0, 0], [-1, 0.5]], [0, 0, 0.5], sigmoid]
+      expected: [0.7311, 0.5, 0.2689]
   hidden:
-    count: 14
+    count: 12
     args:
       - type: array
         minLength: 3
@@ -32,51 +35,77 @@ shared:
         maxLength: 2
         of: { type: pick, values: [-1, 0, 0.5, 1] }
       - type: pick
-        values: [relu, linear]
+        values: [relu, linear, sigmoid]
     edgeCases:
       - args: [[0, 0, 0], [[1, 1, 1], [2, 2, 2]], [0, -1], relu]
       - args: [[0.1, 0.2, 0.3], [[0.1, 0.2, 0.3], [-0.3, 0.2, -0.1]], [0, 0], linear]
+      - args: [[100], [[-10], [10]], [0, 0], sigmoid]
+      - args: [[], [], [], relu]
     reference: |
+      import math
+
       def dense_layer(inputs, weights, biases, activation):
           outputs = []
           for neuron_weights, bias in zip(weights, biases):
               z = sum(w * x for w, x in zip(neuron_weights, inputs)) + bias
               if activation == "relu":
                   z = max(0.0, z)
+              elif activation == "sigmoid":
+                  if z >= 0:
+                      z = 1 / (1 + math.exp(-z))
+                  else:
+                      e = math.exp(z)
+                      z = e / (1 + e)
               outputs.append(round(z, 4) + 0.0)
           return outputs
 content:
   es:
     title: Una capa densa a mano
     instructions: |
+      **Contexto:** el equipo de visión de una fábrica va a ejecutar un modelo pequeño de detección de defectos en un dispositivo sin librerías de deep learning. Antes de portarlo, necesitas una implementación de referencia en Python puro para comprobar que cada capa da exactamente lo mismo que el modelo exportado.
+
       Escribe `dense_layer(inputs, weights, biases, activation)`:
 
       - `inputs`: lista de números (las entradas).
       - `weights`: una lista por neurona; cada una tiene un peso por entrada.
       - `biases`: un sesgo por neurona.
-      - `activation`: `'relu'` (`max(0, z)`) o `'linear'` (deja `z` igual).
+      - `activation`: `'relu'` (`max(0, z)`), `'linear'` (deja `z` igual) o `'sigmoid'` (`1 / (1 + e^−z)`).
 
-      Para cada neurona calcula `z = Σ peso·entrada + sesgo`, aplica la activación y **redondea a 4 decimales**. Devuelve la lista de salidas, una por neurona, en el mismo orden.
+      **Requisitos:**
+
+      1. Para cada neurona calcula `z = Σ peso·entrada + sesgo` y aplica la activación.
+      2. La sigmoide debe ser **numéricamente estable**: si `z ≥ 0`, usa `1 / (1 + e^−z)`; si `z < 0`, usa `e^z / (1 + e^z)`. Con `z = −1000`, la fórmula directa desborda.
+      3. **Redondea a 4 decimales** y devuelve la lista de salidas, una por neurona, en el mismo orden. Una capa sin neuronas devuelve `[]`.
 
       Ejemplo: entradas `[1, 2, 0]`, pesos `[[0.5, -1, 2]]`, sesgo `[1]` → z = −0,5 → con ReLU, `[0]`.
     starter: |
+      import math
+
       def dense_layer(inputs, weights, biases, activation):
-          # Para cada neurona: suma ponderada + sesgo, activación y redondeo
+          # Para cada neurona: suma ponderada + sesgo, activación y redondeo a 4 decimales
           pass
   en:
     title: A dense layer by hand
     instructions: |
+      **Context:** a factory's vision team will run a small defect-detection model on a device with no deep learning libraries. Before porting it, you need a pure Python reference implementation to check that each layer produces exactly the same result as the exported model.
+
       Write `dense_layer(inputs, weights, biases, activation)`:
 
       - `inputs`: a list of numbers (the inputs).
       - `weights`: one list per neuron; each has one weight per input.
       - `biases`: one bias per neuron.
-      - `activation`: `'relu'` (`max(0, z)`) or `'linear'` (leaves `z` unchanged).
+      - `activation`: `'relu'` (`max(0, z)`), `'linear'` (leaves `z` unchanged), or `'sigmoid'` (`1 / (1 + e^−z)`).
 
-      For each neuron compute `z = Σ weight·input + bias`, apply the activation and **round to 4 decimals**. Return the list of outputs, one per neuron, in the same order.
+      **Requirements:**
+
+      1. For each neuron compute `z = Σ weight·input + bias` and apply the activation.
+      2. The sigmoid must be **numerically stable**: if `z ≥ 0`, use `1 / (1 + e^−z)`; if `z < 0`, use `e^z / (1 + e^z)`. With `z = −1000`, the direct formula overflows.
+      3. **Round to 4 decimals** and return the list of outputs, one per neuron, in the same order. A layer with no neurons returns `[]`.
 
       Example: inputs `[1, 2, 0]`, weights `[[0.5, -1, 2]]`, bias `[1]` → z = −0.5 → with ReLU, `[0]`.
     starter: |
+      import math
+
       def dense_layer(inputs, weights, biases, activation):
-          # For each neuron: weighted sum + bias, activation and rounding
+          # For each neuron: weighted sum + bias, activation, and rounding to 4 decimals
           pass

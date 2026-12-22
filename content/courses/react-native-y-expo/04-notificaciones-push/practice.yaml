@@ -1,0 +1,325 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Notificaciones push de extremo a extremo
+    intro: Responde 10 preguntas al azar sobre permisos, canales, tokens, envío con recibos y apertura segura de notificaciones push.
+    itemsPerAttempt: 10
+    items:
+      - id: permission-timing
+        kind: single
+        prompt: 'La app de la farmacia pide el permiso de notificaciones en el primer arranque y solo el 31 % de los usuarios de iOS acepta. ¿Qué cambio tiene más impacto?'
+        options:
+          - { text: 'Mostrar una pantalla propia tras el primer pedido explicando el aviso de recogida y lanzar el diálogo del sistema solo si la persona acepta.', correct: true }
+          - { text: 'Volver a lanzar el diálogo del sistema en cada arranque hasta que la persona acepte.' }
+          - { text: 'Mantener el diálogo en el primer arranque y cambiar el texto del `Info.plist` para que sea más persuasivo.' }
+          - { text: 'Enviar las notificaciones igualmente y confiar en que iOS las muestre en el Centro de notificaciones.' }
+        explanation: 'iOS muestra el diálogo una sola vez, así que hay que gastarlo cuando la persona entiende el valor. Repetirlo no funciona y sin permiso iOS no entrega alertas.'
+      - id: android13-channel
+        kind: single
+        prompt: 'En un Android 14, el diálogo de permiso de notificaciones nunca aparece, aunque el código llama a `requestPermissionsAsync()`. ¿Cuál es la causa más probable?'
+        options:
+          - { text: 'No se creó ningún canal con `setNotificationChannelAsync` antes de solicitar el permiso.', correct: true }
+          - { text: 'Falta declarar el texto de uso de notificaciones en el `Info.plist`.' }
+          - { text: 'El dispositivo necesita reiniciarse tras instalar la app para registrar el permiso.' }
+          - { text: 'Hay que usar `getDevicePushTokenAsync()` en lugar de pedir el permiso.' }
+        explanation: 'En Android 13 o superior el diálogo no se muestra hasta que existe al menos un canal. El `Info.plist` es de iOS y pedir el token no sustituye al permiso.'
+      - id: denied-ios
+        kind: single
+        prompt: 'Una usuaria rechazó las notificaciones en iOS hace un mes. Hoy activa en la app el interruptor «Avisarme cuando mi pedido esté listo». ¿Qué haces?'
+        options:
+          - { text: 'Explicar que debe activarlas en Ajustes y ofrecer un botón que llame a `Linking.openSettings()`.', correct: true }
+          - { text: 'Llamar otra vez a `requestPermissionsAsync()`, que mostrará el diálogo del sistema.' }
+          - { text: 'Pedirle que desinstale y reinstale la app para que vuelva a salir el diálogo.' }
+          - { text: 'Enviar una notificación silenciosa que reactive el permiso en segundo plano.' }
+        explanation: 'Tras un rechazo, iOS no vuelve a mostrar el diálogo: la vía correcta es llevar a Ajustes. Reinstalar es una mala experiencia y ninguna notificación reactiva permisos.'
+      - id: device-not-registered
+        kind: single
+        prompt: 'Los recibos de la última campaña muestran que el 18 % de los mensajes falló con `DeviceNotRegistered`. ¿Qué debe hacer el backend?'
+        options:
+          - { text: 'Dejar de enviar a esos tokens y eliminarlos de la tabla de dispositivos.', correct: true }
+          - { text: 'Reintentar esos mensajes con backoff exponencial durante 24 horas.' }
+          - { text: 'Regenerar los tokens desde el servidor con las credenciales de APNs y FCM.' }
+          - { text: 'Marcar a esos usuarios para enviarles la notificación por correo sin avisarles.' }
+        explanation: '`DeviceNotRegistered` indica que el token ya no es válido (app desinstalada o token cambiado). Reintentar no sirve y el servidor no puede generar tokens: solo el dispositivo puede.'
+      - id: multi-device
+        kind: single
+        prompt: 'Un cliente con iPhone y iPad recibe los avisos solo en el iPad, el último dispositivo en el que abrió la app. ¿Qué diseño lo corrige?'
+        options:
+          - { text: 'Guardar los tokens por dispositivo (`user_id`, `device_id`, `token`) con *upsert* en cada arranque y enviar a todos los del usuario.', correct: true }
+          - { text: 'Guardar el token en la fila del usuario y sobrescribirlo cada vez que abre la app.' }
+          - { text: 'Pedir al usuario que elija en ajustes un único dispositivo para recibir avisos.' }
+          - { text: 'Usar el mismo token en todos los dispositivos del usuario para simplificar el envío.' }
+        explanation: 'Cada dispositivo tiene su propio token. Guardar uno por usuario es exactamente el error que describe el caso, y un token no puede compartirse entre dispositivos.'
+      - id: sensitive-payload
+        kind: single
+        prompt: 'Un laboratorio clínico quiere avisar de que hay un resultado disponible. El borrador dice: «Tu resultado de glucosa: 182 mg/dL (alto)». ¿Qué texto envías?'
+        options:
+          - { text: '«Tienes un resultado nuevo disponible» y el detalle solo dentro de la app, tras iniciar sesión.', correct: true }
+          - { text: 'El mismo texto, pero codificado en base64 para que no se lea en la pantalla de bloqueo.' }
+          - { text: 'El mismo texto, enviado con prioridad alta para que llegue antes.' }
+          - { text: 'El mismo texto, enviado de madrugada para que nadie más vea el teléfono.' }
+        explanation: 'El texto de una notificación puede verse en la pantalla de bloqueo. Base64 no es cifrado y ni la prioridad ni la hora protegen un dato de salud.'
+      - id: route-validation
+        kind: single
+        prompt: 'La herramienta de marketing permite rellenar `data.url` en cada campaña y la app navega a ese valor con `router.push`. ¿Qué control añades?'
+        options:
+          - { text: 'Validar `data.url` contra una lista de patrones de ruta permitidos antes de navegar.', correct: true }
+          - { text: 'Ninguno: solo tu backend puede enviar notificaciones a tus usuarios.' }
+          - { text: 'Abrir siempre `data.url` en un WebView para aislarla de la app.' }
+          - { text: 'Navegar solo si `data.url` empieza por `/`.' }
+        explanation: 'Una herramienta mal configurada o una cuenta comprometida pueden enviar rutas internas. Empezar por `/` no limita a qué pantalla se llega y un WebView no es el destino esperado.'
+      - id: expo-go-android
+        kind: single
+        prompt: 'Un compañero prueba push en Expo Go sobre Android con SDK 58 y nunca obtiene un token. ¿Qué le indicas?'
+        options:
+          - { text: 'Expo Go en Android no admite push remotas desde SDK 53: debe usar un *development build*.', correct: true }
+          - { text: 'Debe añadir `POST_NOTIFICATIONS` al `app.json` y volver a abrir Expo Go.' }
+          - { text: 'Debe usar el emulador de Android en lugar de un dispositivo físico.' }
+          - { text: 'Debe pedir el token antes de pedir el permiso para que Expo Go lo genere.' }
+        explanation: 'Desde SDK 53 las push remotas en Android requieren un *development build*. El permiso, el emulador o el orden de llamadas no cambian esa limitación.'
+      - id: cold-start
+        kind: single
+        prompt: 'Si la app está en segundo plano, tocar el aviso abre el pedido. Si la app estaba cerrada, se abre la pantalla de inicio. ¿Qué falta?'
+        options:
+          - { text: 'Leer también la última respuesta al arrancar, por ejemplo con `useLastNotificationResponse`, y navegar tras validarla.', correct: true }
+          - { text: 'Enviar la notificación con prioridad alta para que despierte la app antes.' }
+          - { text: 'Retrasar el *listener* con un `setTimeout` de dos segundos para dar tiempo al arranque.' }
+          - { text: 'Enviar dos notificaciones seguidas para que una llegue con la app abierta.' }
+        explanation: 'Un *listener* registrado después del arranque no recibe la respuesta que abrió la app. La API de última respuesta la recupera; los retrasos y duplicados no son fiables.'
+      - id: foreground-handler
+        kind: single
+        prompt: 'Con la app abierta en primer plano, las notificaciones de «pedido listo» no se muestran. ¿Qué configuras?'
+        options:
+          - { text: '`setNotificationHandler`, devolviendo que se muestre el banner y la entrada en la lista para ese tipo de aviso.', correct: true }
+          - { text: 'Un canal de Android con importancia máxima, que también afecta a iOS.' }
+          - { text: 'El permiso `POST_NOTIFICATIONS` en tiempo de ejecución, otra vez.' }
+          - { text: 'Una notificación local duplicada cada vez que llega una remota.' }
+        explanation: 'En primer plano, la presentación la decide el manejador de `setNotificationHandler`. Los canales son de Android y duplicar avisos genera ruido.'
+      - id: reduce-opt-outs
+        kind: multiple
+        prompt: 'Producto quiere enviar promociones sin perder usuarios que hoy aceptan los avisos de pedidos. ¿Qué prácticas aplicas?'
+        options:
+          - { text: 'Separar pedidos y promociones en canales distintos que la persona pueda silenciar por separado', correct: true }
+          - { text: 'Limitar el número de promociones por semana', correct: true }
+          - { text: 'Respetar la zona horaria y un horario de silencio', correct: true }
+          - { text: 'Enviar todo por el canal de pedidos, que tiene importancia alta' }
+        explanation: 'Si las promociones van por el canal de pedidos, quien quiera silenciarlas perderá también los avisos importantes. Frecuencia y horario son las causas más comunes de desactivación.'
+      - id: batch-requests
+        kind: numeric
+        prompt: 'Debes avisar a **{tokens}** dispositivos. El servicio de push de Expo acepta como máximo 100 mensajes por petición. ¿Cuántas peticiones HTTP necesitas como mínimo?'
+        vars:
+          tokens: { min: 1200, max: 250000, step: 100 }
+        answer: ceil(round(tokens / 100, 6))
+        tolerance: 0
+        unit: peticiones
+        explanation: 'Peticiones = techo(dispositivos ÷ 100). Enviar de uno en uno multiplica las peticiones por 100.'
+      - id: send-duration
+        kind: numeric
+        prompt: 'Una campaña llega a **{tokens}** dispositivos y tu proyecto tiene un límite de **600** notificaciones por segundo. ¿Cuántos segundos dura el envío como mínimo? (redondea hacia arriba)'
+        vars:
+          tokens: { min: 6000, max: 600000, step: 1000 }
+        answer: ceil(round(tokens / 600, 6))
+        tolerance: 0
+        unit: s
+        explanation: 'Duración mínima = techo(dispositivos ÷ 600). Superar el límite produce errores `MessageRateExceeded` que obligan a reintentar.'
+      - id: registration-order
+        kind: order
+        prompt: 'Ordena los pasos para registrar un dispositivo Android 14 para notificaciones push.'
+        steps:
+          - 'Crear el canal de notificación con `setNotificationChannelAsync`'
+          - 'Consultar y, si hace falta, solicitar el permiso'
+          - 'Obtener el token con `getExpoPushTokenAsync({ projectId })`'
+          - 'Enviar el token al backend asociado al dispositivo'
+        explanation: 'Sin canal no aparece el diálogo en Android 13+, sin permiso no hay token útil y el token no sirve hasta que el backend lo guarda.'
+      - id: sending-order
+        kind: order
+        prompt: 'Ordena los pasos que sigue el backend en una campaña.'
+        steps:
+          - 'Construir los mensajes para los tokens de destino'
+          - 'Agrupar los mensajes en bloques de 100'
+          - 'Enviar cada bloque y guardar los tickets'
+          - 'Consultar los recibos y eliminar los tokens con `DeviceNotRegistered`'
+        explanation: 'Los tickets solo confirman que el servicio aceptó el mensaje; los recibos, consultados después, dicen si se entregó y qué tokens hay que borrar.'
+      - id: token-function
+        kind: fill
+        prompt: 'La función de `expo-notifications` que devuelve un token con formato `ExponentPushToken[...]` es `Notifications.____`.'
+        accept: [getExpoPushTokenAsync, 'getExpoPushTokenAsync()']
+        explanation: '`getExpoPushTokenAsync` envuelve el token de APNs o FCM para el servicio de push de Expo; `getDevicePushTokenAsync` devuelve el token nativo.'
+      - id: android-permission
+        kind: fill
+        prompt: 'En Android 13 o superior, el permiso de tiempo de ejecución para mostrar notificaciones es `android.permission.____`.'
+        accept: [POST_NOTIFICATIONS]
+        explanation: '`POST_NOTIFICATIONS` se introdujo en Android 13 (API 33); antes, las notificaciones estaban permitidas por defecto.'
+      - id: open-settings
+        kind: fill
+        prompt: 'Para abrir los ajustes de la app cuando la persona rechazó el permiso usas `Linking.____()`.'
+        accept: [openSettings]
+        explanation: '`Linking.openSettings()` abre la pantalla de ajustes de la app, desde donde se reactivan las notificaciones.'
+      - id: silent-sync
+        kind: truefalse
+        prompt: 'Las notificaciones de solo datos son un mecanismo fiable para sincronizar datos críticos en iOS.'
+        answer: false
+        explanation: 'iOS limita las notificaciones en segundo plano según batería, uso y modo de bajo consumo. Los datos críticos se sincronizan al abrir la app.'
+  en:
+    title: End-to-end push notifications
+    intro: Answer 10 random questions about permissions, channels, tokens, sending with receipts, and safely opening push notifications.
+    itemsPerAttempt: 10
+    items:
+      - id: permission-timing
+        kind: single
+        prompt: 'The pharmacy app asks for notification permission on first launch, and only 31% of iOS users accept. Which change has the most impact?'
+        options:
+          - { text: 'Show your own screen after the first order explaining the pickup alert, and trigger the system dialog only if the person agrees.', correct: true }
+          - { text: 'Trigger the system dialog again on every launch until the person accepts.' }
+          - { text: 'Keep the dialog on first launch and make the `Info.plist` text more persuasive.' }
+          - { text: 'Send notifications anyway and rely on iOS to show them in Notification Center.' }
+        explanation: 'iOS shows the dialog only once, so you must use it when the person understands the value. Repeating it does not work, and without permission iOS delivers no alerts.'
+      - id: android13-channel
+        kind: single
+        prompt: 'On an Android 14 device, the notification permission dialog never appears, even though the code calls `requestPermissionsAsync()`. What is the most likely cause?'
+        options:
+          - { text: 'No channel was created with `setNotificationChannelAsync` before requesting permission.', correct: true }
+          - { text: 'The notification usage text is missing from `Info.plist`.' }
+          - { text: 'The device needs a reboot after installing the app to register the permission.' }
+          - { text: 'You must call `getDevicePushTokenAsync()` instead of requesting permission.' }
+        explanation: 'On Android 13 and later, the dialog is not shown until at least one channel exists. `Info.plist` is for iOS, and requesting a token does not replace the permission.'
+      - id: denied-ios
+        kind: single
+        prompt: 'A user declined notifications on iOS a month ago. Today she turns on the in-app "Tell me when my order is ready" toggle. What do you do?'
+        options:
+          - { text: 'Explain that she must enable them in Settings and offer a button that calls `Linking.openSettings()`.', correct: true }
+          - { text: 'Call `requestPermissionsAsync()` again, which will show the system dialog.' }
+          - { text: 'Ask her to uninstall and reinstall the app so the dialog appears again.' }
+          - { text: 'Send a silent notification that re-enables the permission in the background.' }
+        explanation: 'After a decline, iOS never shows the dialog again: the right path is Settings. Reinstalling is a bad experience, and no notification can re-enable permissions.'
+      - id: device-not-registered
+        kind: single
+        prompt: 'Receipts from the last campaign show that 18% of messages failed with `DeviceNotRegistered`. What should the backend do?'
+        options:
+          - { text: 'Stop sending to those tokens and delete them from the devices table.', correct: true }
+          - { text: 'Retry those messages with exponential backoff for 24 hours.' }
+          - { text: 'Regenerate the tokens on the server using the APNs and FCM credentials.' }
+          - { text: 'Flag those users to receive the notification by email without telling them.' }
+        explanation: '`DeviceNotRegistered` means the token is no longer valid (app uninstalled or token changed). Retrying does not help, and the server cannot create tokens: only the device can.'
+      - id: multi-device
+        kind: single
+        prompt: 'A customer with an iPhone and an iPad only gets alerts on the iPad, the last device where he opened the app. Which design fixes this?'
+        options:
+          - { text: 'Store tokens per device (`user_id`, `device_id`, `token`) with an upsert on every launch, and send to all of the user''s devices.', correct: true }
+          - { text: 'Store the token on the user row and overwrite it every time the app opens.' }
+          - { text: 'Ask the user to pick a single device in settings for receiving alerts.' }
+          - { text: 'Use the same token on all of the user''s devices to simplify sending.' }
+        explanation: 'Each device has its own token. Storing one per user is exactly the bug in this case, and a token cannot be shared across devices.'
+      - id: sensitive-payload
+        kind: single
+        prompt: 'A clinical lab wants to announce that a result is available. The draft says: "Your glucose result: 182 mg/dL (high)". What text do you send?'
+        options:
+          - { text: '"You have a new result available", with details only inside the app after signing in.', correct: true }
+          - { text: 'The same text, base64-encoded so it cannot be read on the lock screen.' }
+          - { text: 'The same text, sent with high priority so it arrives sooner.' }
+          - { text: 'The same text, sent overnight so nobody else sees the phone.' }
+        explanation: 'Notification text can appear on the lock screen. Base64 is not encryption, and neither priority nor timing protects health data.'
+      - id: route-validation
+        kind: single
+        prompt: 'The marketing tool lets campaigns fill in `data.url`, and the app navigates to that value with `router.push`. Which control do you add?'
+        options:
+          - { text: 'Validate `data.url` against an allowlist of route patterns before navigating.', correct: true }
+          - { text: 'None: only your backend can send notifications to your users.' }
+          - { text: 'Always open `data.url` in a WebView to isolate it from the app.' }
+          - { text: 'Navigate only if `data.url` starts with `/`.' }
+        explanation: 'A misconfigured tool or a compromised account can send internal routes. Starting with `/` does not restrict which screen is reached, and a WebView is not the expected destination.'
+      - id: expo-go-android
+        kind: single
+        prompt: 'A teammate tests push in Expo Go on Android with SDK 58 and never gets a token. What do you tell him?'
+        options:
+          - { text: 'Expo Go on Android has not supported remote push since SDK 53: he needs a development build.', correct: true }
+          - { text: 'He must add `POST_NOTIFICATIONS` to `app.json` and reopen Expo Go.' }
+          - { text: 'He must use the Android emulator instead of a physical device.' }
+          - { text: 'He must request the token before the permission so Expo Go can generate it.' }
+        explanation: 'Since SDK 53, remote push on Android requires a development build. The permission, the emulator, or the call order do not change that limitation.'
+      - id: cold-start
+        kind: single
+        prompt: 'If the app is in the background, tapping the alert opens the order. If the app was closed, the home screen opens. What is missing?'
+        options:
+          - { text: 'Also read the last response at launch, for example with `useLastNotificationResponse`, and navigate after validating it.', correct: true }
+          - { text: 'Send the notification with high priority so it wakes the app sooner.' }
+          - { text: 'Delay the listener with a two-second `setTimeout` to give the app time to start.' }
+          - { text: 'Send two notifications in a row so one arrives while the app is open.' }
+        explanation: 'A listener registered after launch does not receive the response that opened the app. The last-response API recovers it; delays and duplicates are unreliable.'
+      - id: foreground-handler
+        kind: single
+        prompt: 'With the app open in the foreground, "order ready" notifications are not shown. What do you configure?'
+        options:
+          - { text: '`setNotificationHandler`, returning that the banner and the list entry should be shown for that alert type.', correct: true }
+          - { text: 'An Android channel with maximum importance, which also affects iOS.' }
+          - { text: 'The `POST_NOTIFICATIONS` runtime permission, again.' }
+          - { text: 'A duplicate local notification every time a remote one arrives.' }
+        explanation: 'In the foreground, presentation is decided by the `setNotificationHandler` handler. Channels are Android-only, and duplicating alerts creates noise.'
+      - id: reduce-opt-outs
+        kind: multiple
+        prompt: 'Product wants to send promotions without losing users who currently accept order alerts. Which practices do you apply?'
+        options:
+          - { text: 'Separate orders and promotions into different channels the person can mute independently', correct: true }
+          - { text: 'Cap the number of promotions per week', correct: true }
+          - { text: 'Respect the time zone and quiet hours', correct: true }
+          - { text: 'Send everything through the orders channel, which has high importance' }
+        explanation: 'If promotions use the orders channel, anyone who mutes them also loses the important alerts. Frequency and timing are the most common reasons people turn notifications off.'
+      - id: batch-requests
+        kind: numeric
+        prompt: 'You must notify **{tokens}** devices. The Expo push service accepts at most 100 messages per request. What is the minimum number of HTTP requests?'
+        vars:
+          tokens: { min: 1200, max: 250000, step: 100 }
+        answer: ceil(round(tokens / 100, 6))
+        tolerance: 0
+        unit: requests
+        explanation: 'Requests = ceiling(devices ÷ 100). Sending one by one multiplies the requests by 100.'
+      - id: send-duration
+        kind: numeric
+        prompt: 'A campaign reaches **{tokens}** devices and your project has a limit of **600** notifications per second. What is the minimum send duration in seconds? (round up)'
+        vars:
+          tokens: { min: 6000, max: 600000, step: 1000 }
+        answer: ceil(round(tokens / 600, 6))
+        tolerance: 0
+        unit: s
+        explanation: 'Minimum duration = ceiling(devices ÷ 600). Exceeding the limit produces `MessageRateExceeded` errors that force retries.'
+      - id: registration-order
+        kind: order
+        prompt: 'Put the steps for registering an Android 14 device for push notifications in order.'
+        steps:
+          - 'Create the notification channel with `setNotificationChannelAsync`'
+          - 'Check and, if needed, request the permission'
+          - 'Get the token with `getExpoPushTokenAsync({ projectId })`'
+          - 'Send the token to the backend, linked to the device'
+        explanation: 'Without a channel the dialog does not appear on Android 13+, without permission there is no useful token, and the token is useless until the backend stores it.'
+      - id: sending-order
+        kind: order
+        prompt: 'Put the steps the backend follows in a campaign in order.'
+        steps:
+          - 'Build the messages for the target tokens'
+          - 'Group the messages into batches of 100'
+          - 'Send each batch and store the tickets'
+          - 'Check the receipts and delete tokens with `DeviceNotRegistered`'
+        explanation: 'Tickets only confirm the service accepted the message; receipts, checked later, tell you whether it was delivered and which tokens to delete.'
+      - id: token-function
+        kind: fill
+        prompt: 'The `expo-notifications` function that returns a token in the `ExponentPushToken[...]` format is `Notifications.____`.'
+        accept: [getExpoPushTokenAsync, 'getExpoPushTokenAsync()']
+        explanation: '`getExpoPushTokenAsync` wraps the APNs or FCM token for the Expo push service; `getDevicePushTokenAsync` returns the native token.'
+      - id: android-permission
+        kind: fill
+        prompt: 'On Android 13 and later, the runtime permission for showing notifications is `android.permission.____`.'
+        accept: [POST_NOTIFICATIONS]
+        explanation: '`POST_NOTIFICATIONS` was introduced in Android 13 (API 33); before that, notifications were allowed by default.'
+      - id: open-settings
+        kind: fill
+        prompt: 'To open the app settings when the person declined the permission, you call `Linking.____()`.'
+        accept: [openSettings]
+        explanation: '`Linking.openSettings()` opens the app settings screen, where notifications can be turned back on.'
+      - id: silent-sync
+        kind: truefalse
+        prompt: 'Data-only notifications are a reliable way to sync critical data on iOS.'
+        answer: false
+        explanation: 'iOS throttles background notifications based on battery, usage, and Low Power Mode. Critical data syncs when the app opens.'

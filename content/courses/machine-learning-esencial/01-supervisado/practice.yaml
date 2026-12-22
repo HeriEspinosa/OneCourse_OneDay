@@ -1,11 +1,12 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: ¿Qué tipo de problema es?
-    intro: El equipo de producto te trae ideas para usar machine learning. Clasifícalas.
-    itemsPerAttempt: 5
+    intro: El equipo de producto te trae ideas para usar machine learning. Responde 10 preguntas al azar sobre tipos de problema, etiquetas, variables y generalización.
+    itemsPerAttempt: 10
     items:
       - id: price
         kind: single
@@ -33,16 +34,52 @@ content:
           - { text: 'Clasificación' }
           - { text: 'Regresión' }
           - { text: 'Aprendizaje por refuerzo' }
-        explanation: No hay una etiqueta que predecir; se buscan estructuras en los datos.
+        explanation: 'No hay una etiqueta que predecir; se buscan estructuras en los datos.'
+      - id: multiclass
+        kind: single
+        prompt: 'Asignar cada ticket de soporte a una de 8 categorías (facturación, acceso, rendimiento…), con miles de tickets ya etiquetados.'
+        options:
+          - { text: 'Clasificación multiclase', correct: true }
+          - { text: 'Regresión' }
+          - { text: 'Agrupamiento' }
+          - { text: 'Detección de anomalías' }
+        explanation: 'La etiqueta es una de varias categorías conocidas y hay ejemplos etiquetados.'
+      - id: anomaly
+        kind: single
+        prompt: 'Detectar cuentas con un uso imposible para una sola persona, sin casi ningún caso etiquetado.'
+        options:
+          - { text: 'Detección de anomalías', correct: true }
+          - { text: 'Regresión lineal' }
+          - { text: 'Clasificación supervisada con miles de ejemplos' }
+          - { text: 'No se puede abordar con datos' }
+        explanation: 'Sin etiquetas suficientes, se buscan comportamientos que se alejan mucho de lo normal.'
+      - id: no-ml
+        kind: single
+        prompt: '¿Cuál de estas tareas NO necesita machine learning?'
+        options:
+          - { text: 'Aplicar el tipo de IVA correspondiente a cada factura', correct: true }
+          - { text: 'Predecir la demanda de la próxima semana' }
+          - { text: 'Detectar operaciones fraudulentas' }
+          - { text: 'Recomendar productos a cada cliente' }
+        explanation: 'Si la regla es conocida y exacta, se programa: un modelo solo añadiría error.'
       - id: features
         kind: multiple
-        prompt: 'En el modelo de cancelación, ¿qué son variables (features) válidas para predecir?'
+        prompt: 'En el modelo de cancelación, ¿qué son variables válidas para predecir?'
         options:
           - { text: 'Meses de antigüedad del cliente', correct: true }
           - { text: 'Número de incidencias abiertas el último mes', correct: true }
           - { text: 'Uso semanal de la aplicación', correct: true }
           - { text: 'La fecha en que el cliente canceló' }
-        explanation: La fecha de cancelación solo existe después del resultado; usarla es una fuga de datos.
+        explanation: 'La fecha de cancelación solo existe después del resultado; usarla es una fuga de datos.'
+      - id: label-horizon
+        kind: single
+        prompt: '¿Cuál es la mejor definición de la etiqueta de un modelo de bajas?'
+        options:
+          - { text: 'Si el cliente activo el día 1 se da de baja en los 30 días siguientes', correct: true }
+          - { text: 'Si el cliente se da de baja alguna vez' }
+          - { text: 'Cuántas veces ha abierto la aplicación' }
+          - { text: 'El motivo de baja que indicó el cliente' }
+        explanation: 'Una etiqueta útil tiene unidad y horizonte: qué se predice, para quién y en qué ventana de tiempo.'
       - id: overfit
         kind: single
         prompt: 'Un modelo acierta el 99 % en entrenamiento y el 71 % en validación. ¿Qué ocurre?'
@@ -51,12 +88,35 @@ content:
           - { text: 'Está infraajustado' }
           - { text: 'El conjunto de validación está mal etiquetado' }
           - { text: 'Es el comportamiento ideal' }
-        explanation: Una gran diferencia entre entrenamiento y validación es la señal clásica de sobreajuste.
+        explanation: 'Una gran diferencia entre entrenamiento y validación es la señal clásica de sobreajuste.'
+      - id: underfit
+        kind: single
+        prompt: 'Un modelo acierta el 62 % en entrenamiento y el 61 % en validación, por debajo de lo que el negocio necesita. ¿Qué probarías?'
+        options:
+          - { text: 'Mejores variables o un modelo más capaz, porque está infraajustado', correct: true }
+          - { text: 'Más regularización para evitar el sobreajuste' }
+          - { text: 'Reducir el conjunto de entrenamiento' }
+          - { text: 'Usar el conjunto de prueba para ajustar' }
+        explanation: 'Si falla igual en ambos conjuntos, el modelo no captura el patrón: le falta información o capacidad.'
+      - id: categorical
+        kind: single
+        prompt: '¿Cómo se suele dar a un modelo una variable categórica como «país»?'
+        options:
+          - { text: 'Codificándola, por ejemplo con una columna binaria por categoría (one-hot)', correct: true }
+          - { text: 'Asignando números 1, 2, 3… como si tuvieran orden' }
+          - { text: 'Eliminándola siempre' }
+          - { text: 'Escribiendo el texto en una sola columna numérica' }
+        explanation: 'Numerar categorías sin orden inventa una relación que no existe; los modelos de árboles modernos también aceptan categóricas de forma nativa.'
       - id: test-set
         kind: truefalse
-        prompt: Es correcto ajustar los hiperparámetros mirando el resultado en el conjunto de prueba hasta que mejore.
+        prompt: 'Es correcto ajustar los hiperparámetros mirando el resultado en el conjunto de prueba hasta que mejore.'
         answer: false
-        explanation: Así el conjunto de prueba deja de ser independiente; se ajusta con validación y la prueba se usa una vez al final.
+        explanation: 'Así el conjunto de prueba deja de ser independiente; se ajusta con validación y la prueba se usa una vez al final.'
+      - id: accuracy-myth
+        kind: truefalse
+        prompt: 'Un modelo con un 95 % de exactitud siempre es útil para el negocio.'
+        answer: false
+        explanation: 'Depende de la línea base y del coste de cada error: con un 95 % de casos negativos, ese resultado puede no aportar nada.'
       - id: baseline
         kind: single
         prompt: 'El 92 % de los clientes no cancela. ¿Qué exactitud consigue una línea base que predice siempre «no cancela»?'
@@ -65,15 +125,53 @@ content:
           - { text: '50 %' }
           - { text: '8 %' }
           - { text: '100 %' }
-        explanation: Por eso un modelo con un 93 % de exactitud apenas aporta valor en este problema.
+        explanation: 'Por eso un modelo con un 93 % de exactitud apenas aporta valor en este problema.'
+      - id: framing-order
+        kind: order
+        prompt: Ordena los pasos para plantear un problema de machine learning.
+        steps:
+          - Definir la decisión de negocio que usará la predicción
+          - Definir la unidad y la etiqueta con su horizonte
+          - Reunir las variables disponibles en el momento de predecir
+          - Medir una línea base sencilla
+          - Entrenar y validar modelos
+        explanation: 'El algoritmo es el último paso: antes van la decisión, la etiqueta, los datos y la línea base.'
+      - id: split-order
+        kind: order
+        prompt: Ordena el uso correcto de los conjuntos de datos.
+        steps:
+          - Ajustar los modelos con el conjunto de entrenamiento
+          - Comparar modelos y ajustar hiperparámetros con validación
+          - Elegir el modelo final
+          - Medir una sola vez con el conjunto de prueba
+        explanation: 'La prueba se reserva para estimar el rendimiento real del modelo ya elegido.'
+      - id: label-fill
+        kind: fill
+        prompt: 'En aprendizaje supervisado, el dato que queremos predecir se llama ____.'
+        accept: [etiqueta, label, objetivo, target]
+        explanation: 'Las variables son la entrada; la etiqueta, la salida esperada.'
+      - id: overfit-fill
+        kind: fill
+        prompt: 'Cuando un modelo memoriza el entrenamiento y falla con datos nuevos, decimos que está ____.'
+        accept: [sobreajustado, sobreentrenado, overfitting, sobreajuste]
+        explanation: 'Se combate con más datos, regularización, modelos más simples o parada temprana.'
+      - id: unit
+        kind: single
+        prompt: 'En un modelo que predice el fraude de cada pago con tarjeta, ¿qué es una fila de datos?'
+        options:
+          - { text: 'Una transacción, con las variables conocidas en el momento del pago', correct: true }
+          - { text: 'Un cliente con todo su historial, incluido el futuro' }
+          - { text: 'Un mes de facturación agregada' }
+          - { text: 'Un comercio' }
+        explanation: 'La unidad coincide con el momento en que se toma la decisión: aprobar o bloquear cada pago.'
   en:
     title: What kind of problem is it?
-    intro: The product team brings you ideas for using machine learning. Classify them.
-    itemsPerAttempt: 5
+    intro: The product team brings you ideas for using machine learning. Answer 10 random questions on problem types, labels, features, and generalization.
+    itemsPerAttempt: 10
     items:
       - id: price
         kind: single
-        prompt: Estimate an apartment's sale price from its square meters, neighborhood and floor.
+        prompt: Estimate an apartment's sale price from its size, neighborhood, and floor.
         options:
           - { text: 'Regression', correct: true }
           - { text: 'Classification' }
@@ -91,36 +189,95 @@ content:
         explanation: 'The label is a category (cancels or not): binary classification.'
       - id: segments
         kind: single
-        prompt: Discover groups of customers with similar buying habits, with no prior labels.
+        prompt: Discover groups of customers with similar shopping habits, without prior labels.
         options:
           - { text: 'Clustering (unsupervised)', correct: true }
           - { text: 'Classification' }
           - { text: 'Regression' }
           - { text: 'Reinforcement learning' }
-        explanation: There is no label to predict; you look for structure in the data.
+        explanation: 'There is no label to predict; you look for structure in the data.'
+      - id: multiclass
+        kind: single
+        prompt: 'Assign each support ticket to one of 8 categories (billing, access, performance…), with thousands of tickets already labeled.'
+        options:
+          - { text: 'Multiclass classification', correct: true }
+          - { text: 'Regression' }
+          - { text: 'Clustering' }
+          - { text: 'Anomaly detection' }
+        explanation: 'The label is one of several known categories, and labeled examples exist.'
+      - id: anomaly
+        kind: single
+        prompt: 'Detect accounts with usage impossible for a single person, with almost no labeled cases.'
+        options:
+          - { text: 'Anomaly detection', correct: true }
+          - { text: 'Linear regression' }
+          - { text: 'Supervised classification with thousands of examples' }
+          - { text: 'It cannot be tackled with data' }
+        explanation: 'Without enough labels, you look for behavior that strays far from normal.'
+      - id: no-ml
+        kind: single
+        prompt: 'Which of these tasks does NOT need machine learning?'
+        options:
+          - { text: 'Applying the correct VAT rate to each invoice', correct: true }
+          - { text: 'Predicting next week''s demand' }
+          - { text: 'Detecting fraudulent transactions' }
+          - { text: 'Recommending products to each customer' }
+        explanation: 'If the rule is known and exact, you program it: a model would only add error.'
       - id: features
         kind: multiple
-        prompt: 'In the churn model, which are valid features for prediction?'
+        prompt: 'In the cancellation model, which are valid features for prediction?'
         options:
-          - { text: 'Customer tenure in months', correct: true }
-          - { text: 'Number of tickets opened last month', correct: true }
+          - { text: 'The customer''s tenure in months', correct: true }
+          - { text: 'Number of incidents opened last month', correct: true }
           - { text: 'Weekly app usage', correct: true }
-          - { text: 'The date the customer cancelled' }
-        explanation: The cancellation date only exists after the outcome; using it is data leakage.
+          - { text: 'The date the customer canceled' }
+        explanation: 'The cancellation date only exists after the outcome; using it is data leakage.'
+      - id: label-horizon
+        kind: single
+        prompt: 'What is the best label definition for a cancellation model?'
+        options:
+          - { text: 'Whether a customer active on the 1st cancels within the following 30 days', correct: true }
+          - { text: 'Whether the customer ever cancels' }
+          - { text: 'How many times they opened the app' }
+          - { text: 'The cancellation reason the customer gave' }
+        explanation: 'A useful label has a unit and a horizon: what is predicted, for whom, and in what time window.'
       - id: overfit
         kind: single
-        prompt: 'A model is 99% accurate in training and 71% in validation. What is happening?'
+        prompt: 'A model scores 99% on training and 71% on validation. What is happening?'
         options:
           - { text: 'It is overfitting: it memorized the training data', correct: true }
           - { text: 'It is underfitting' }
           - { text: 'The validation set is mislabeled' }
-          - { text: 'That is ideal behavior' }
-        explanation: A large gap between training and validation is the classic sign of overfitting.
+          - { text: 'It is the ideal behavior' }
+        explanation: 'A large gap between training and validation is the classic sign of overfitting.'
+      - id: underfit
+        kind: single
+        prompt: 'A model scores 62% on training and 61% on validation, below what the business needs. What would you try?'
+        options:
+          - { text: 'Better features or a more capable model, because it is underfitting', correct: true }
+          - { text: 'More regularization to avoid overfitting' }
+          - { text: 'Shrinking the training set' }
+          - { text: 'Using the test set for tuning' }
+        explanation: 'If it fails equally on both sets, the model does not capture the pattern: it lacks information or capacity.'
+      - id: categorical
+        kind: single
+        prompt: 'How is a categorical feature such as "country" usually given to a model?'
+        options:
+          - { text: 'By encoding it, for example with one binary column per category (one-hot)', correct: true }
+          - { text: 'By assigning numbers 1, 2, 3… as if they had an order' }
+          - { text: 'By always removing it' }
+          - { text: 'By writing the text into a single numeric column' }
+        explanation: 'Numbering unordered categories invents a relationship that does not exist; modern tree models also accept categoricals natively.'
       - id: test-set
         kind: truefalse
-        prompt: It is fine to tune hyperparameters by looking at the test set result until it improves.
+        prompt: 'It is fine to tune hyperparameters by looking at the test set result until it improves.'
         answer: false
-        explanation: That way the test set stops being independent; tune with validation and use the test set once at the end.
+        explanation: 'That makes the test set no longer independent; tune on validation and use the test set once at the end.'
+      - id: accuracy-myth
+        kind: truefalse
+        prompt: 'A model with 95% accuracy is always useful to the business.'
+        answer: false
+        explanation: 'It depends on the baseline and the cost of each error: with 95% negative cases, that result may add nothing.'
       - id: baseline
         kind: single
         prompt: '92% of customers do not cancel. What accuracy does a baseline that always predicts "does not cancel" achieve?'
@@ -129,4 +286,42 @@ content:
           - { text: '50%' }
           - { text: '8%' }
           - { text: '100%' }
-        explanation: That is why a model with 93% accuracy barely adds value in this problem.
+        explanation: 'That is why a model with 93% accuracy adds almost no value in this problem.'
+      - id: framing-order
+        kind: order
+        prompt: Put the steps for framing a machine learning problem in order.
+        steps:
+          - Define the business decision that will use the prediction
+          - Define the unit and the label with its horizon
+          - Gather the features available at prediction time
+          - Measure a simple baseline
+          - Train and validate models
+        explanation: 'The algorithm comes last: first the decision, the label, the data, and the baseline.'
+      - id: split-order
+        kind: order
+        prompt: Put the correct use of the data sets in order.
+        steps:
+          - Fit the models on the training set
+          - Compare models and tune hyperparameters on validation
+          - Choose the final model
+          - Measure once on the test set
+        explanation: 'The test set is reserved for estimating the real performance of the chosen model.'
+      - id: label-fill
+        kind: fill
+        prompt: 'In supervised learning, the value we want to predict is called the ____.'
+        accept: [label, target]
+        explanation: 'Features are the input; the label is the expected output.'
+      - id: overfit-fill
+        kind: fill
+        prompt: 'When a model memorizes the training data and fails on new data, we say it is ____.'
+        accept: [overfitting, overfitted, overfit]
+        explanation: 'It is fought with more data, regularization, simpler models, or early stopping.'
+      - id: unit
+        kind: single
+        prompt: 'In a model that predicts fraud on each card payment, what is one row of data?'
+        options:
+          - { text: 'A transaction, with the features known at the time of payment', correct: true }
+          - { text: 'A customer with their whole history, including the future' }
+          - { text: 'One month of aggregated billing' }
+          - { text: 'A merchant' }
+        explanation: 'The unit matches the moment the decision is made: approving or blocking each payment.'

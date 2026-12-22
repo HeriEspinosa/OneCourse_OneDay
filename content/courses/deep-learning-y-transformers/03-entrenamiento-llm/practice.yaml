@@ -1,11 +1,12 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Del modelo base al asistente
-    intro: Tu empresa evalúa cómo aprovechar los modelos de lenguaje. Decide con criterio.
-    itemsPerAttempt: 5
+    intro: 'Tu empresa evalúa cómo aprovechar los modelos de lenguaje. Responde 10 preguntas al azar sobre preentrenamiento, alineación, costes y la elección entre prompting, RAG y ajuste fino.'
+    itemsPerAttempt: 10
     items:
       - id: stages
         kind: order
@@ -13,9 +14,19 @@ content:
         steps:
           - Preentrenamiento prediciendo el siguiente token
           - Ajuste por instrucciones con ejemplos supervisados
-          - Alineación con preferencias (por ejemplo, RLHF)
+          - Alineación con preferencias y aprendizaje por refuerzo
           - Evaluación y red teaming antes de publicar
         explanation: Del modelo base que completa texto al asistente que sigue instrucciones y es seguro.
+      - id: ft-order
+        kind: order
+        prompt: Ordena un proyecto de ajuste fino bien planteado.
+        steps:
+          - Definir la tarea y la métrica de éxito
+          - Preparar ejemplos de calidad y apartar un conjunto de evaluación
+          - Ajustar el modelo
+          - Compararlo con el modelo base bien instruido
+          - Desplegarlo de forma gradual
+        explanation: 'Sin métrica ni línea base no sabes si el ajuste mereció la pena.'
       - id: base-model
         kind: single
         prompt: '¿Qué caracteriza a un modelo base recién preentrenado?'
@@ -24,7 +35,7 @@ content:
           - { text: 'Responde como un asistente pero sin conocimientos' }
           - { text: 'Ya está alineado con preferencias humanas' }
           - { text: 'Solo funciona con datos de la empresa' }
-        explanation: El preentrenamiento enseña a predecir texto; el formato de asistente llega con el ajuste por instrucciones.
+        explanation: 'El preentrenamiento enseña a predecir texto; el formato de asistente llega con el ajuste por instrucciones.'
       - id: rag-or-ft
         kind: single
         prompt: 'El asistente debe responder con el catálogo de productos, que cambia cada semana, y citar la ficha. ¿Qué usas?'
@@ -33,7 +44,7 @@ content:
           - { text: 'Ajuste fino semanal' }
           - { text: 'Volver a preentrenar' }
           - { text: 'Subir la temperatura' }
-        explanation: RAG da datos actuales y citables; el ajuste fino quedaría obsoleto en una semana.
+        explanation: 'RAG da datos actuales y citables; el ajuste fino quedaría obsoleto en una semana.'
       - id: ft-case
         kind: single
         prompt: '¿Cuándo tiene más sentido el ajuste fino?'
@@ -42,12 +53,7 @@ content:
           - { text: 'Para que el modelo conozca los precios de hoy' }
           - { text: 'Para corregir un error de tono en una sola respuesta' }
           - { text: 'Siempre, antes de probar el prompting' }
-        explanation: Primero prompting, luego RAG; el ajuste fino se reserva para comportamientos que lo justifican.
-      - id: quantization
-        kind: truefalse
-        prompt: 'Cuantizar un modelo a 4 bits reduce la memoria que necesita a cambio de una pérdida de calidad normalmente pequeña.'
-        answer: true
-        explanation: Por eso los modelos de pesos abiertos cuantizados pueden ejecutarse en hardware más modesto.
+        explanation: 'Primero prompting, luego RAG; el ajuste fino se reserva para comportamientos que lo justifican.'
       - id: cutoff
         kind: single
         prompt: 'Preguntas al modelo por una normativa aprobada después de su fecha de corte y responde con seguridad algo falso. ¿Por qué?'
@@ -56,11 +62,108 @@ content:
           - { text: 'Porque la temperatura era 0' }
           - { text: 'Porque el modelo está cuantizado' }
           - { text: 'Porque la API está caída' }
-        explanation: Para información posterior o privada hay que darle el contexto con RAG o herramientas.
+        explanation: 'Para información posterior o privada hay que darle el contexto con RAG o herramientas.'
+      - id: data-curation
+        kind: multiple
+        prompt: '¿Qué se hace con los datos de preentrenamiento antes de usarlos?'
+        options:
+          - { text: 'Eliminar duplicados', correct: true }
+          - { text: 'Filtrar el contenido de baja calidad', correct: true }
+          - { text: 'Retirar datos personales y contenido dañino', correct: true }
+          - { text: 'Añadir las preguntas de los conjuntos de evaluación públicos' }
+        explanation: 'Incluir preguntas de evaluación contamina los resultados: el modelo parecería mejor de lo que es.'
+      - id: chinchilla
+        kind: single
+        prompt: 'Si lo óptimo para un presupuesto de cómputo fijo son unos 20 tokens por parámetro, ¿por qué se entrenan modelos pequeños con muchos más?'
+        options:
+          - { text: 'Porque un modelo pequeño y muy entrenado es más barato de servir a millones de usuarios', correct: true }
+          - { text: 'Porque más tokens siempre reducen el coste de entrenamiento' }
+          - { text: 'Porque la ley de escala dejó de cumplirse' }
+          - { text: 'Porque así no necesitan ajuste por instrucciones' }
+        explanation: 'Se paga más cómputo una vez, en el entrenamiento, para ahorrar en cada petición de inferencia.'
+      - id: dpo
+        kind: single
+        prompt: '¿En qué se diferencia DPO de RLHF clásico?'
+        options:
+          - { text: 'Optimiza directamente a partir de pares de respuestas preferidas, sin entrenar un modelo de recompensa aparte', correct: true }
+          - { text: 'No necesita datos de preferencias' }
+          - { text: 'Solo sirve para modelos de imágenes' }
+          - { text: 'Sustituye al preentrenamiento' }
+        explanation: 'Es más simple y estable de entrenar, y por eso se usa mucho en el ajuste de modelos abiertos.'
+      - id: rlvr
+        kind: single
+        prompt: '¿Qué son las recompensas verificables en el aprendizaje por refuerzo de un LLM?'
+        options:
+          - { text: 'Recompensas que se comprueban automáticamente, por ejemplo si los tests pasan o el resultado matemático es correcto', correct: true }
+          - { text: 'Valoraciones de usuarios en la aplicación' }
+          - { text: 'Recompensas que el propio modelo se asigna' }
+          - { text: 'Pagos a los anotadores verificados' }
+        explanation: 'Permiten entrenar a escala sin anotadores humanos y son la base de los modelos de razonamiento.'
+      - id: contamination
+        kind: single
+        prompt: 'Un modelo obtiene una puntuación excelente en un conjunto de evaluación público, pero falla con tus casos. ¿Qué puede estar pasando?'
+        options:
+          - { text: 'Contaminación: las preguntas del conjunto público estaban en sus datos de entrenamiento', correct: true }
+          - { text: 'Tus casos son demasiado fáciles' }
+          - { text: 'La temperatura era demasiado baja' }
+          - { text: 'El modelo es demasiado grande' }
+        explanation: 'Por eso hay que evaluar con un conjunto propio y privado.'
+      - id: sft-data
+        kind: single
+        prompt: 'Para el ajuste por instrucciones, ¿qué suele funcionar mejor?'
+        options:
+          - { text: 'Unos pocos miles de ejemplos excelentes, variados y revisados', correct: true }
+          - { text: 'Un millón de ejemplos sin revisar' }
+          - { text: 'Repetir el mismo ejemplo muchas veces' }
+          - { text: 'Ejemplos generados sin ningún control de calidad' }
+        explanation: 'El modelo imita lo que ve: errores y estilos inconsistentes también se aprenden.'
+      - id: synthetic
+        kind: truefalse
+        prompt: 'Los LLM actuales se entrenan exclusivamente con texto escrito por personas; los datos sintéticos no se usan.'
+        answer: false
+        explanation: 'Los datos sintéticos generados y filtrados por otros modelos son hoy una parte importante del entrenamiento.'
+      - id: pretrain-fill
+        kind: fill
+        prompt: 'La fase en la que el modelo aprende a predecir el siguiente token sobre enormes cantidades de texto se llama ____.'
+        accept: [preentrenamiento, pre-entrenamiento, pretraining]
+        explanation: 'Produce el modelo base y concentra la mayor parte del coste.'
+      - id: rlhf-fill
+        kind: fill
+        prompt: 'La alineación con aprendizaje por refuerzo a partir de comparaciones humanas se abrevia ____.'
+        accept: [RLHF]
+        explanation: 'Del inglés *reinforcement learning from human feedback*.'
+      - id: flops
+        kind: numeric
+        prompt: 'Con la regla FLOPs ≈ 6 × parámetros × tokens, ¿cuántos FLOPs cuesta preentrenar un modelo de **{n}** mil millones de parámetros con **{d}** billones de tokens? Responde en unidades de 10²³. (2 decimales)'
+        vars:
+          n: { min: 1, max: 70, step: 1 }
+          d: { min: 1, max: 20, step: 1 }
+        answer: round(6 * n * d / 100, 2)
+        tolerance: 0.01
+        unit: × 10²³
+        explanation: '6 × n × 10⁹ × d × 10¹² = 6 × n × d × 10²¹ = (6 × n × d ÷ 100) × 10²³.'
+      - id: chinchilla-tokens
+        kind: numeric
+        prompt: 'Con la referencia de Chinchilla de unos 20 tokens por parámetro, ¿cuántos miles de millones de tokens serían óptimos para un modelo de **{n}** mil millones de parámetros?'
+        vars:
+          n: { min: 1, max: 100, step: 1 }
+        answer: 20 * n
+        tolerance: 0
+        unit: mil millones
+        explanation: 'Tokens óptimos ≈ 20 × parámetros. Hoy los modelos pequeños se entrenan con muchos más para abaratar la inferencia.'
+      - id: gpu-hours
+        kind: numeric
+        prompt: 'Un preentrenamiento necesita **{f}** × 10²³ FLOPs y cada GPU rinde de forma efectiva 4 × 10¹⁴ FLOPs por segundo. ¿Cuántos miles de horas de GPU hacen falta? (1 decimal)'
+        vars:
+          f: { min: 1, max: 20, step: 1 }
+        answer: round(f * 1000000000 / 4 / 3600 / 1000, 1)
+        tolerance: 0.1
+        unit: miles de horas
+        explanation: 'Segundos = FLOPs ÷ rendimiento; horas = segundos ÷ 3600. Con 7,2 × 10²³ FLOPs salen unas 500 000 horas.'
   en:
     title: From base model to assistant
-    intro: Your company is evaluating how to use language models. Decide with judgment.
-    itemsPerAttempt: 5
+    intro: 'Your company is evaluating how to use language models. Answer 10 random questions on pretraining, alignment, costs, and choosing between prompting, RAG, and fine-tuning.'
+    itemsPerAttempt: 10
     items:
       - id: stages
         kind: order
@@ -68,47 +171,149 @@ content:
         steps:
           - Pretraining by predicting the next token
           - Instruction tuning with supervised examples
-          - Preference alignment (for example, RLHF)
+          - Preference alignment and reinforcement learning
           - Evaluation and red teaming before release
         explanation: From a base model that completes text to an assistant that follows instructions and is safe.
+      - id: ft-order
+        kind: order
+        prompt: Put a well-planned fine-tuning project in order.
+        steps:
+          - Define the task and the success metric
+          - Prepare quality examples and set aside an evaluation set
+          - Fine-tune the model
+          - Compare it with the well-prompted base model
+          - Roll it out gradually
+        explanation: 'Without a metric and a baseline you do not know whether tuning was worth it.'
       - id: base-model
         kind: single
         prompt: 'What characterizes a freshly pretrained base model?'
         options:
           - { text: 'It completes text but does not follow instructions reliably', correct: true }
-          - { text: 'It answers like an assistant but with no knowledge' }
+          - { text: 'It answers like an assistant but without knowledge' }
           - { text: 'It is already aligned with human preferences' }
           - { text: 'It only works with company data' }
-        explanation: Pretraining teaches it to predict text; the assistant format comes with instruction tuning.
+        explanation: 'Pretraining teaches it to predict text; the assistant format comes with instruction tuning.'
       - id: rag-or-ft
         kind: single
-        prompt: 'The assistant must answer from the product catalog, which changes every week, and cite the product page. What do you use?'
+        prompt: 'The assistant must answer with the product catalog, which changes every week, and cite the product sheet. What do you use?'
         options:
           - { text: 'RAG', correct: true }
           - { text: 'Weekly fine-tuning' }
           - { text: 'Pretraining again' }
           - { text: 'Raising the temperature' }
-        explanation: RAG provides current, citable data; fine-tuning would be stale within a week.
+        explanation: 'RAG provides current, citable data; fine-tuning would be outdated within a week.'
       - id: ft-case
         kind: single
         prompt: 'When does fine-tuning make the most sense?'
         options:
-          - { text: 'For a very specific, repeated format or behavior the prompt cannot achieve, with many quality examples', correct: true }
+          - { text: 'For a very specific, repeated format or behavior that prompting cannot achieve, with many quality examples', correct: true }
           - { text: 'So the model knows today''s prices' }
-          - { text: 'To fix a tone mistake in a single answer' }
+          - { text: 'To fix a tone error in a single answer' }
           - { text: 'Always, before trying prompting' }
-        explanation: Prompting first, then RAG; fine-tuning is reserved for behaviors that justify it.
-      - id: quantization
-        kind: truefalse
-        prompt: 'Quantizing a model to 4 bits reduces the memory it needs in exchange for a usually small quality loss.'
-        answer: true
-        explanation: That is why quantized open-weight models can run on more modest hardware.
+        explanation: 'Prompting first, then RAG; fine-tuning is reserved for behaviors that justify it.'
       - id: cutoff
         kind: single
-        prompt: 'You ask the model about a regulation passed after its cutoff date and it confidently answers something false. Why?'
+        prompt: 'You ask the model about a regulation passed after its knowledge cutoff, and it confidently answers something false. Why?'
         options:
-          - { text: 'Its knowledge ends at the cutoff date and it generates likely, unverified text', correct: true }
+          - { text: 'Its knowledge ends at the cutoff date, and it generates probable, unverified text', correct: true }
           - { text: 'Because the temperature was 0' }
           - { text: 'Because the model is quantized' }
           - { text: 'Because the API is down' }
-        explanation: For later or private information you must provide the context with RAG or tools.
+        explanation: 'For later or private information you must provide the context through RAG or tools.'
+      - id: data-curation
+        kind: multiple
+        prompt: 'What is done to pretraining data before using it?'
+        options:
+          - { text: 'Removing duplicates', correct: true }
+          - { text: 'Filtering low-quality content', correct: true }
+          - { text: 'Removing personal data and harmful content', correct: true }
+          - { text: 'Adding the questions from public evaluation sets' }
+        explanation: 'Including evaluation questions contaminates the results: the model would look better than it is.'
+      - id: chinchilla
+        kind: single
+        prompt: 'If the optimum for a fixed compute budget is about 20 tokens per parameter, why are small models trained on many more?'
+        options:
+          - { text: 'Because a small, heavily trained model is cheaper to serve to millions of users', correct: true }
+          - { text: 'Because more tokens always reduce training cost' }
+          - { text: 'Because the scaling law no longer holds' }
+          - { text: 'Because then they do not need instruction tuning' }
+        explanation: 'You pay more compute once, during training, to save on every inference request.'
+      - id: dpo
+        kind: single
+        prompt: 'How does DPO differ from classic RLHF?'
+        options:
+          - { text: 'It optimizes directly from pairs of preferred answers, without training a separate reward model', correct: true }
+          - { text: 'It needs no preference data' }
+          - { text: 'It only works for image models' }
+          - { text: 'It replaces pretraining' }
+        explanation: 'It is simpler and more stable to train, which is why it is widely used to tune open models.'
+      - id: rlvr
+        kind: single
+        prompt: 'What are verifiable rewards in LLM reinforcement learning?'
+        options:
+          - { text: 'Rewards checked automatically, for example whether tests pass or the math result is correct', correct: true }
+          - { text: 'User ratings in the app' }
+          - { text: 'Rewards the model assigns to itself' }
+          - { text: 'Payments to verified annotators' }
+        explanation: 'They allow training at scale without human annotators and are the foundation of reasoning models.'
+      - id: contamination
+        kind: single
+        prompt: 'A model scores excellently on a public evaluation set but fails on your cases. What may be happening?'
+        options:
+          - { text: 'Contamination: the public set''s questions were in its training data', correct: true }
+          - { text: 'Your cases are too easy' }
+          - { text: 'The temperature was too low' }
+          - { text: 'The model is too large' }
+        explanation: 'That is why you must evaluate with your own private set.'
+      - id: sft-data
+        kind: single
+        prompt: 'For instruction tuning, what usually works best?'
+        options:
+          - { text: 'A few thousand excellent, varied, reviewed examples', correct: true }
+          - { text: 'A million unreviewed examples' }
+          - { text: 'Repeating the same example many times' }
+          - { text: 'Examples generated with no quality control' }
+        explanation: 'The model imitates what it sees: errors and inconsistent styles are learned too.'
+      - id: synthetic
+        kind: truefalse
+        prompt: 'Today''s LLMs are trained exclusively on human-written text; synthetic data is not used.'
+        answer: false
+        explanation: 'Synthetic data generated and filtered by other models is now an important part of training.'
+      - id: pretrain-fill
+        kind: fill
+        prompt: 'The phase in which the model learns to predict the next token over huge amounts of text is called ____.'
+        accept: [pretraining, pre-training]
+        explanation: 'It produces the base model and accounts for most of the cost.'
+      - id: rlhf-fill
+        kind: fill
+        prompt: 'Alignment through reinforcement learning from human comparisons is abbreviated ____.'
+        accept: [RLHF]
+        explanation: 'It stands for reinforcement learning from human feedback.'
+      - id: flops
+        kind: numeric
+        prompt: 'Using FLOPs ≈ 6 × parameters × tokens, how many FLOPs does it take to pretrain a **{n}**-billion-parameter model on **{d}** trillion tokens? Answer in units of 10²³. (2 decimals)'
+        vars:
+          n: { min: 1, max: 70, step: 1 }
+          d: { min: 1, max: 20, step: 1 }
+        answer: round(6 * n * d / 100, 2)
+        tolerance: 0.01
+        unit: × 10²³
+        explanation: '6 × n × 10⁹ × d × 10¹² = 6 × n × d × 10²¹ = (6 × n × d ÷ 100) × 10²³.'
+      - id: chinchilla-tokens
+        kind: numeric
+        prompt: 'Using the Chinchilla reference of about 20 tokens per parameter, how many billion tokens would be optimal for a **{n}**-billion-parameter model?'
+        vars:
+          n: { min: 1, max: 100, step: 1 }
+        answer: 20 * n
+        tolerance: 0
+        unit: billion
+        explanation: 'Optimal tokens ≈ 20 × parameters. Today small models are trained on far more to make inference cheaper.'
+      - id: gpu-hours
+        kind: numeric
+        prompt: 'A pretraining run needs **{f}** × 10²³ FLOPs, and each GPU delivers an effective 4 × 10¹⁴ FLOPs per second. How many thousand GPU hours are needed? (1 decimal)'
+        vars:
+          f: { min: 1, max: 20, step: 1 }
+        answer: round(f * 1000000000 / 4 / 3600 / 1000, 1)
+        tolerance: 0.1
+        unit: thousand hours
+        explanation: 'Seconds = FLOPs ÷ throughput; hours = seconds ÷ 3600. With 7.2 × 10²³ FLOPs you get about 500,000 hours.'

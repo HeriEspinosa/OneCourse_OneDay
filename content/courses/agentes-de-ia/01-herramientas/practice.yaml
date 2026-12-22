@@ -1,116 +1,321 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
-    title: El asistente que consulta pedidos
-    intro: Estás conectando el asistente de soporte de una tienda con el sistema de pedidos.
-    itemsPerAttempt: 5
+    title: Rediseña las herramientas del asistente
+    intro: Responde 10 preguntas al azar sobre el diseño, la validación y la autorización de herramientas para un LLM.
+    itemsPerAttempt: 10
     items:
-      - id: cycle
-        kind: order
-        prompt: Ordena el ciclo de uso de herramientas.
-        steps:
-          - Enviar la conversación y la lista de herramientas con sus esquemas
-          - El modelo responde pidiendo una herramienta con argumentos
-          - Tu código valida, comprueba permisos y ejecuta
-          - Devolver el resultado al modelo
-          - El modelo da la respuesta final o pide otra herramienta
-        explanation: El modelo propone; tu aplicación decide y ejecuta.
+      - id: similar-tools
+        kind: single
+        prompt: 'El asistente tiene `get_order` («obtiene un pedido») y `get_order_v2` («obtiene un pedido, versión nueva»). El modelo alterna entre ambas al azar. ¿Qué haces?'
+        options:
+          - { text: 'Dejar una sola herramienta con una descripción que diga cuándo usarla, cuándo no y el formato del parámetro.', correct: true }
+          - { text: 'Mantener ambas y añadir al prompt «usa preferentemente la v2».' }
+          - { text: 'Renombrar `get_order_v2` como `get_order_better` para que el modelo la prefiera.' }
+          - { text: 'Subir la temperatura para que el modelo explore ambas opciones.' }
+        explanation: 'El modelo elige leyendo nombres y descripciones; dos herramientas casi iguales provocan elecciones aleatorias. La solución es eliminar el solapamiento.'
+      - id: session-authorization
+        kind: single
+        prompt: '`get_order_status` recibe `customer_id` y `order_id` como argumentos generados por el modelo, y el manejador comprueba que el pedido pertenece a ese `customer_id`. ¿Qué problema tiene?'
+        options:
+          - { text: 'La autorización depende de un dato que controla el modelo; debe usar la identidad de la sesión autenticada.', correct: true }
+          - { text: 'Ninguno: el modelo solo conoce el `customer_id` del usuario que habla.' }
+          - { text: 'Debería validar que `customer_id` tenga formato numérico; con eso basta.' }
+          - { text: 'Debería pedir también el correo del cliente como segundo factor.' }
+        explanation: 'Una inyección o un error del modelo puede poner el `customer_id` de otra persona. La identidad sale de la sesión, nunca de los argumentos.'
+      - id: refund-amount
+        kind: single
+        prompt: 'El modelo llamó a `refund` con `{ "order_id": "ORD-104233", "amount": "todo" }` y el sistema intentó reembolsar. ¿Qué controles faltaban?'
+        options:
+          - { text: 'Validar el esquema (importe numérico, positivo y no mayor que el del pedido) y pedir confirmación antes de ejecutar.', correct: true }
+          - { text: 'Explicar en el prompt que los importes deben ser números.' }
+          - { text: 'Convertir «todo» al importe total del pedido para no molestar al cliente.' }
+          - { text: 'Registrar la llamada para revisarla al final del mes.' }
+        explanation: 'Los argumentos son entrada no confiable: se validan en código y las acciones con dinero se confirman. Interpretar «todo» es adivinar y el registro mensual llega tarde.'
+      - id: error-message
+        kind: single
+        prompt: 'Cuando falla la base de datos, la herramienta devuelve al modelo la traza completa de la excepción con la cadena de conexión. ¿Qué devuelves en su lugar?'
+        options:
+          - { text: 'Un error breve y accionable («servicio de pedidos no disponible, prueba en unos minutos») y la traza solo en tus registros internos.', correct: true }
+          - { text: 'La traza sin la cadena de conexión, para que el modelo pueda depurar.' }
+          - { text: 'Una respuesta vacía, para que el modelo invente una alternativa.' }
+          - { text: 'Un resultado de ejemplo para que la conversación no se interrumpa.' }
+        explanation: 'El modelo necesita saber qué hacer después, no detalles internos que pueden filtrarse. Una respuesta vacía o inventada provoca alucinaciones.'
+      - id: large-result
+        kind: single
+        prompt: '`list_orders` devuelve los 400 pedidos de un cliente mayorista, unos 30 000 tokens, y las respuestas empeoran. ¿Qué cambias?'
+        options:
+          - { text: 'Devolver los más recientes con paginación y un resumen («400 pedidos; mostrando 10»), con filtros por fecha o estado.', correct: true }
+          - { text: 'Aumentar la ventana de contexto del modelo para que quepan todos.' }
+          - { text: 'Devolver los 400 pedidos sin los campos de dirección para ahorrar tokens.' }
+          - { text: 'Eliminar la herramienta y pedir al cliente que busque en la web.' }
+        explanation: 'Los resultados enormes llenan el contexto y degradan la respuesta. Paginación, resumen y filtros dan al modelo lo útil.'
+      - id: parallel-calls
+        kind: single
+        prompt: 'Un cliente pregunta por tres pedidos a la vez y el modelo pide tres llamadas a `get_order_status` en la misma respuesta. ¿Cómo las ejecutas?'
+        options:
+          - { text: 'En paralelo, porque son independientes y de solo lectura, y devuelves los tres resultados juntos.', correct: true }
+          - { text: 'Solo la primera, para obligar al modelo a pedir las demás de una en una.' }
+          - { text: 'En serie con una pausa de un segundo entre cada una.' }
+          - { text: 'Ninguna: varias llamadas a la vez indican un error del modelo.' }
+        explanation: 'Las llamadas independientes de lectura se paralelizan para reducir latencia. Ignorarlas o serializarlas solo hace la conversación más lenta.'
+      - id: forced-tool
+        kind: single
+        prompt: 'En un proceso por lotes necesitas que el modelo siempre devuelva los datos de una reclamación mediante la herramienta `record_claim`, nunca texto libre. ¿Qué configuras?'
+        options:
+          - { text: 'Forzar el uso de esa herramienta concreta en la petición (selección de herramienta obligatoria).', correct: true }
+          - { text: 'Dejar la selección automática y añadir «usa siempre record_claim» al prompt.' }
+          - { text: 'Ofrecer diez herramientas para que el modelo tenga más opciones.' }
+          - { text: 'Parsear el texto libre con expresiones regulares si no usa la herramienta.' }
+        explanation: 'Cuando el flujo exige una salida concreta, forzar la herramienta garantiza el formato. Las instrucciones en el prompt no lo garantizan.'
+      - id: task-oriented
+        kind: single
+        prompt: 'Para responder «¿dónde está mi pedido?», hoy el modelo debe encadenar `get_order`, `get_shipment` y `get_carrier_tracking`, y a menudo se salta un paso. ¿Qué diseño es mejor?'
+        options:
+          - { text: 'Una herramienta `get_order_status` que hace las tres consultas en tu código y devuelve el resultado combinado.', correct: true }
+          - { text: 'Explicar en el prompt el orden exacto en que debe llamar a las tres.' }
+          - { text: 'Añadir una cuarta herramienta que liste las tres anteriores.' }
+          - { text: 'Dejar que el modelo aprenda el orden a partir de los errores.' }
+        explanation: 'Las herramientas orientadas a tareas mueven la orquestación determinista a tu código, donde no falla. El modelo solo decide qué tarea pedir.'
+      - id: same-error
+        kind: single
+        prompt: '¿Por qué `get_order_status` devuelve el mismo error tanto si el pedido no existe como si pertenece a otro cliente?'
+        options:
+          - { text: 'Para que nadie pueda averiguar qué números de pedido existen probando valores.', correct: true }
+          - { text: 'Para ahorrar tokens en la respuesta de la herramienta.' }
+          - { text: 'Porque el modelo no distingue entre dos mensajes de error distintos.' }
+          - { text: 'Porque la base de datos no permite saber a quién pertenece un pedido.' }
+        explanation: 'Mensajes distintos permitirían enumerar pedidos ajenos. Es el mismo principio que en un formulario de inicio de sesión.'
       - id: who-executes
-        kind: truefalse
-        prompt: El modelo ejecuta las herramientas directamente en tu servidor cuando decide usarlas.
-        answer: false
-        explanation: El modelo solo devuelve una petición; ejecutar o no es decisión de tu código.
-      - id: schema
         kind: single
-        prompt: '¿Qué formato se usa para describir los parámetros de una herramienta?'
+        prompt: 'Un compañero teme que el modelo «borre la base de datos» si se le da la herramienta `delete_draft`. ¿Qué es cierto?'
         options:
-          - { text: 'JSON Schema', correct: true }
-          - { text: 'Una expresión regular' }
-          - { text: 'SQL' }
-          - { text: 'Texto libre en el prompt del sistema' }
-        explanation: El esquema define tipos, campos obligatorios y valores permitidos, y sirve también para validar.
-      - id: permissions
+          - { text: 'El modelo solo pide la llamada; tu código decide si la ejecuta, con qué permisos y con qué confirmación.', correct: true }
+          - { text: 'El modelo ejecuta la herramienta directamente en el servidor del proveedor.' }
+          - { text: 'El proveedor bloquea automáticamente cualquier herramienta con «delete» en el nombre.' }
+          - { text: 'Basta con no mencionar la herramienta en el prompt para que nunca se use.' }
+        explanation: 'El control está en tu código: validación, permisos y confirmación. El proveedor no ejecuta tus funciones ni filtra por nombre.'
+      - id: write-idempotency
         kind: single
-        prompt: 'El modelo pide `get_order_status({ order_id: "A-981" })`, un pedido de otro cliente. ¿Qué debe pasar?'
+        prompt: '`start_return` sufre un timeout de red, el modelo vuelve a pedir la llamada y el cliente acaba con dos devoluciones abiertas. ¿Qué lo evita?'
         options:
-          - { text: 'Tu código comprueba que el pedido pertenece al usuario autenticado y devuelve un error si no', correct: true }
-          - { text: 'Se devuelve el pedido: el modelo sabrá por qué lo pide' }
-          - { text: 'Se confía en que el prompt del sistema lo impida' }
-          - { text: 'Se ejecuta con permisos de administrador' }
-        explanation: Las herramientas aplican los permisos de la persona que conversa, no los del sistema.
-      - id: confirm
+          - { text: 'Una clave de idempotencia por intención de devolución, que el servidor usa para no duplicar.', correct: true }
+          - { text: 'Prohibir al modelo repetir cualquier llamada.' }
+          - { text: 'Aumentar el timeout a 60 segundos.' }
+          - { text: 'Pedir al cliente que revise sus devoluciones al final.' }
+        explanation: 'Los reintentos son inevitables en sistemas distribuidos; la idempotencia hace que repetir sea seguro.'
+      - id: description-content
         kind: multiple
-        prompt: '¿Qué herramientas deberían pedir confirmación humana antes de ejecutarse?'
+        prompt: '¿Qué debe incluir la descripción de una herramienta para que el modelo la use bien?'
         options:
-          - { text: 'Emitir un reembolso', correct: true }
-          - { text: 'Cancelar una suscripción', correct: true }
-          - { text: 'Enviar un correo a todos los clientes', correct: true }
-          - { text: 'Consultar el estado de un pedido propio' }
-        explanation: Las acciones con efectos irreversibles o masivos merecen aprobación; las consultas propias no.
-      - id: error
-        kind: single
-        prompt: 'El modelo envía `order_id: 123` (número) cuando el esquema pide un texto. ¿Qué haces?'
-        options:
-          - { text: 'Rechazar la llamada con un error claro de validación para que el modelo la corrija', correct: true }
-          - { text: 'Ejecutar igualmente con cualquier conversión' }
-          - { text: 'Terminar la conversación' }
-          - { text: 'Ignorar la llamada sin avisar' }
-        explanation: Un error descriptivo permite al modelo reintentar con los argumentos correctos.
+          - { text: 'Cuándo usarla', correct: true }
+          - { text: 'Cuándo no usarla o qué herramienta usar en su lugar', correct: true }
+          - { text: 'El formato esperado de cada parámetro', correct: true }
+          - { text: 'La consulta SQL interna que ejecuta' }
+        explanation: 'El modelo necesita saber cuándo y cómo usarla. Los detalles de implementación no le ayudan y exponen información interna.'
+      - id: tool-cycle
+        kind: order
+        prompt: 'Ordena el ciclo de uso de herramientas.'
+        steps:
+          - 'Enviar la conversación y las definiciones de herramientas'
+          - 'El modelo responde con una petición de herramienta y sus argumentos'
+          - 'Tu código valida, autoriza y ejecuta'
+          - 'Devolver el resultado al modelo como un nuevo mensaje'
+          - 'El modelo pide otra herramienta o da la respuesta final'
+        explanation: 'El modelo solo participa en la decisión; la ejecución y su control ocurren en tu código entre dos turnos del modelo.'
+      - id: handler-steps
+        kind: order
+        prompt: 'Ordena los pasos dentro del manejador de una herramienta de escritura.'
+        steps:
+          - 'Validar los argumentos contra el esquema'
+          - 'Autorizar con la identidad de la sesión'
+          - 'Pedir confirmación si la acción es irreversible'
+          - 'Ejecutar con clave de idempotencia y devolver un resultado conciso'
+        explanation: 'Validar primero evita trabajar con datos absurdos; autorizar antes de confirmar evita preguntar por algo que no está permitido; la idempotencia protege la ejecución.'
+      - id: schema-format
+        kind: fill
+        prompt: 'Los parámetros de una herramienta se describen al modelo con JSON ____.'
+        accept: [Schema, 'JSON Schema', esquema]
+        explanation: 'JSON Schema define tipos, campos obligatorios, patrones y enumeraciones de los argumentos.'
+      - id: additional-properties
+        kind: fill
+        prompt: 'En JSON Schema, `additionalProperties: ____` prohíbe argumentos que no estén declarados.'
+        accept: ['false']
+        explanation: 'Con `additionalProperties: false`, cualquier campo inventado por el modelo hace fallar la validación.'
+      - id: wrong-tool-rate
+        kind: numeric
+        prompt: 'En **{n}** conversaciones evaluadas, **{antes}** usaron una herramienta equivocada. Tras el rediseño, solo **{despues}**. ¿Cuántos puntos porcentuales bajó la tasa de error? (1 decimal)'
+        vars:
+          n: { min: 200, max: 1000, step: 100 }
+          antes: { min: 30, max: 120, step: 5 }
+          despues: { min: 2, max: 20, step: 1 }
+        answer: round((antes - despues) / max(n, 1) * 100, 1)
+        tolerance: 0.1
+        unit: pp
+        explanation: 'Puntos porcentuales = (tasa antes − tasa después) × 100 = (antes − después) ÷ n × 100.'
+      - id: allowlist-myth
+        kind: truefalse
+        prompt: 'Si el modelo solo puede llamar a herramientas de una lista blanca, sus argumentos ya son seguros.'
+        answer: false
+        explanation: 'La lista blanca limita qué se llama, no con qué argumentos. Cada argumento se valida y se autoriza en el manejador.'
   en:
-    title: The assistant that looks up orders
-    intro: You are connecting a store's support assistant to the order system.
-    itemsPerAttempt: 5
+    title: Redesign the assistant's tools
+    intro: Answer 10 random questions about designing, validating, and authorizing tools for an LLM.
+    itemsPerAttempt: 10
     items:
-      - id: cycle
-        kind: order
-        prompt: Put the tool use cycle in order.
-        steps:
-          - Send the conversation and the list of tools with their schemas
-          - The model answers requesting a tool with arguments
-          - Your code validates, checks permissions and executes
-          - Send the result back to the model
-          - The model gives the final answer or requests another tool
-        explanation: The model proposes; your application decides and executes.
+      - id: similar-tools
+        kind: single
+        prompt: 'The assistant has `get_order` ("gets an order") and `get_order_v2` ("gets an order, new version"). The model alternates between them at random. What do you do?'
+        options:
+          - { text: 'Keep a single tool with a description saying when to use it, when not to, and the parameter format.', correct: true }
+          - { text: 'Keep both and add "prefer v2" to the prompt.' }
+          - { text: 'Rename `get_order_v2` to `get_order_better` so the model prefers it.' }
+          - { text: 'Raise the temperature so the model explores both options.' }
+        explanation: 'The model chooses by reading names and descriptions; two nearly identical tools cause random choices. The fix is to remove the overlap.'
+      - id: session-authorization
+        kind: single
+        prompt: '`get_order_status` receives `customer_id` and `order_id` as model-generated arguments, and the handler checks that the order belongs to that `customer_id`. What is the problem?'
+        options:
+          - { text: 'Authorization depends on data the model controls; it must use the authenticated session identity.', correct: true }
+          - { text: 'None: the model only knows the `customer_id` of the user it is talking to.' }
+          - { text: 'It should check that `customer_id` is numeric; that is enough.' }
+          - { text: 'It should also ask for the customer''s email as a second factor.' }
+        explanation: 'An injection or a model error can supply someone else''s `customer_id`. Identity comes from the session, never from arguments.'
+      - id: refund-amount
+        kind: single
+        prompt: 'The model called `refund` with `{ "order_id": "ORD-104233", "amount": "all" }`, and the system tried to issue the refund. Which controls were missing?'
+        options:
+          - { text: 'Schema validation (numeric, positive amount no greater than the order) and confirmation before running.', correct: true }
+          - { text: 'Explaining in the prompt that amounts must be numbers.' }
+          - { text: 'Converting "all" to the order total so the customer is not bothered.' }
+          - { text: 'Logging the call to review it at the end of the month.' }
+        explanation: 'Arguments are untrusted input: they are validated in code, and money actions are confirmed. Interpreting "all" is guessing, and a monthly review comes too late.'
+      - id: error-message
+        kind: single
+        prompt: 'When the database fails, the tool returns the full exception trace to the model, including the connection string. What do you return instead?'
+        options:
+          - { text: 'A short, actionable error ("order service unavailable, try again in a few minutes"), with the trace only in your internal logs.', correct: true }
+          - { text: 'The trace without the connection string, so the model can debug.' }
+          - { text: 'An empty response, so the model comes up with an alternative.' }
+          - { text: 'A sample result so the conversation is not interrupted.' }
+        explanation: 'The model needs to know what to do next, not internal details that can leak. An empty or fake response causes hallucinations.'
+      - id: large-result
+        kind: single
+        prompt: '`list_orders` returns all 400 orders of a wholesale customer, about 30,000 tokens, and answers get worse. What do you change?'
+        options:
+          - { text: 'Return the most recent ones with pagination and a summary ("400 orders; showing 10"), with filters by date or status.', correct: true }
+          - { text: 'Increase the model''s context window so all of them fit.' }
+          - { text: 'Return all 400 orders without address fields to save tokens.' }
+          - { text: 'Remove the tool and ask the customer to search on the website.' }
+        explanation: 'Huge results fill the context and degrade the answer. Pagination, summaries, and filters give the model what is useful.'
+      - id: parallel-calls
+        kind: single
+        prompt: 'A customer asks about three orders at once, and the model requests three `get_order_status` calls in the same response. How do you run them?'
+        options:
+          - { text: 'In parallel, because they are independent and read-only, and you return all three results together.', correct: true }
+          - { text: 'Only the first one, to force the model to request the rest one at a time.' }
+          - { text: 'Sequentially, with a one-second pause between each.' }
+          - { text: 'None: several calls at once indicate a model error.' }
+        explanation: 'Independent read calls are parallelized to cut latency. Ignoring or serializing them only slows the conversation.'
+      - id: forced-tool
+        kind: single
+        prompt: 'In a batch process, you need the model to always return claim data through the `record_claim` tool, never free text. What do you configure?'
+        options:
+          - { text: 'Force that specific tool in the request (required tool choice).', correct: true }
+          - { text: 'Leave tool choice automatic and add "always use record_claim" to the prompt.' }
+          - { text: 'Offer ten tools so the model has more options.' }
+          - { text: 'Parse the free text with regular expressions if it does not use the tool.' }
+        explanation: 'When the flow requires a specific output, forcing the tool guarantees the format. Prompt instructions do not.'
+      - id: task-oriented
+        kind: single
+        prompt: 'To answer "where is my order?", the model must currently chain `get_order`, `get_shipment`, and `get_carrier_tracking`, and it often skips a step. Which design is better?'
+        options:
+          - { text: 'A `get_order_status` tool that makes the three lookups in your code and returns the combined result.', correct: true }
+          - { text: 'Explain in the prompt the exact order in which to call the three.' }
+          - { text: 'Add a fourth tool that lists the other three.' }
+          - { text: 'Let the model learn the order from its errors.' }
+        explanation: 'Task-oriented tools move deterministic orchestration into your code, where it does not fail. The model only decides which task to request.'
+      - id: same-error
+        kind: single
+        prompt: 'Why does `get_order_status` return the same error whether the order does not exist or belongs to another customer?'
+        options:
+          - { text: 'So nobody can discover which order numbers exist by trying values.', correct: true }
+          - { text: 'To save tokens in the tool response.' }
+          - { text: 'Because the model cannot tell two different error messages apart.' }
+          - { text: 'Because the database cannot tell who owns an order.' }
+        explanation: 'Different messages would allow enumerating other people''s orders. It is the same principle as in a sign-in form.'
       - id: who-executes
-        kind: truefalse
-        prompt: The model runs tools directly on your server when it decides to use them.
-        answer: false
-        explanation: The model only returns a request; executing it or not is your code's decision.
-      - id: schema
         kind: single
-        prompt: 'Which format is used to describe a tool''s parameters?'
+        prompt: 'A teammate fears the model will "wipe the database" if given the `delete_draft` tool. What is true?'
         options:
-          - { text: 'JSON Schema', correct: true }
-          - { text: 'A regular expression' }
-          - { text: 'SQL' }
-          - { text: 'Free text in the system prompt' }
-        explanation: The schema defines types, required fields and allowed values, and also serves for validation.
-      - id: permissions
+          - { text: 'The model only requests the call; your code decides whether to run it, with which permissions, and with what confirmation.', correct: true }
+          - { text: 'The model runs the tool directly on the provider''s servers.' }
+          - { text: 'The provider automatically blocks any tool with "delete" in its name.' }
+          - { text: 'Not mentioning the tool in the prompt is enough to ensure it is never used.' }
+        explanation: 'Control lives in your code: validation, permissions, and confirmation. The provider does not run your functions or filter by name.'
+      - id: write-idempotency
         kind: single
-        prompt: 'The model requests `get_order_status({ order_id: "A-981" })`, an order belonging to another customer. What should happen?'
+        prompt: '`start_return` hits a network timeout, the model requests the call again, and the customer ends up with two open returns. What prevents this?'
         options:
-          - { text: 'Your code checks the order belongs to the authenticated user and returns an error if not', correct: true }
-          - { text: 'Return the order: the model knows why it asks' }
-          - { text: 'Trust the system prompt to prevent it' }
-          - { text: 'Run it with administrator permissions' }
-        explanation: Tools apply the permissions of the person chatting, not the system's.
-      - id: confirm
+          - { text: 'An idempotency key per return intent, which the server uses to avoid duplicates.', correct: true }
+          - { text: 'Forbidding the model from repeating any call.' }
+          - { text: 'Raising the timeout to 60 seconds.' }
+          - { text: 'Asking the customer to review their returns at the end.' }
+        explanation: 'Retries are unavoidable in distributed systems; idempotency makes repeating safe.'
+      - id: description-content
         kind: multiple
-        prompt: 'Which tools should ask for human confirmation before running?'
+        prompt: 'What should a tool description include so the model uses it well?'
         options:
-          - { text: 'Issue a refund', correct: true }
-          - { text: 'Cancel a subscription', correct: true }
-          - { text: 'Email every customer', correct: true }
-          - { text: 'Check the status of one''s own order' }
-        explanation: Irreversible or mass actions deserve approval; reading one's own data does not.
-      - id: error
-        kind: single
-        prompt: 'The model sends `order_id: 123` (a number) when the schema asks for a string. What do you do?'
-        options:
-          - { text: 'Reject the call with a clear validation error so the model corrects it', correct: true }
-          - { text: 'Run it anyway with some conversion' }
-          - { text: 'End the conversation' }
-          - { text: 'Ignore the call silently' }
-        explanation: A descriptive error lets the model retry with the right arguments.
+          - { text: 'When to use it', correct: true }
+          - { text: 'When not to use it, or which tool to use instead', correct: true }
+          - { text: 'The expected format of each parameter', correct: true }
+          - { text: 'The internal SQL query it runs' }
+        explanation: 'The model needs to know when and how to use it. Implementation details do not help and expose internal information.'
+      - id: tool-cycle
+        kind: order
+        prompt: 'Put the tool use cycle in order.'
+        steps:
+          - 'Send the conversation and the tool definitions'
+          - 'The model replies with a tool request and its arguments'
+          - 'Your code validates, authorizes, and executes'
+          - 'Return the result to the model as a new message'
+          - 'The model requests another tool or gives the final answer'
+        explanation: 'The model only takes part in the decision; execution and its controls happen in your code between two model turns.'
+      - id: handler-steps
+        kind: order
+        prompt: 'Put the steps inside a write tool''s handler in order.'
+        steps:
+          - 'Validate the arguments against the schema'
+          - 'Authorize with the session identity'
+          - 'Ask for confirmation if the action is irreversible'
+          - 'Execute with an idempotency key and return a concise result'
+        explanation: 'Validating first avoids working with absurd data; authorizing before confirming avoids asking about something that is not allowed; idempotency protects execution.'
+      - id: schema-format
+        kind: fill
+        prompt: 'A tool''s parameters are described to the model with JSON ____.'
+        accept: [Schema, 'JSON Schema']
+        explanation: 'JSON Schema defines types, required fields, patterns, and enums for the arguments.'
+      - id: additional-properties
+        kind: fill
+        prompt: 'In JSON Schema, `additionalProperties: ____` forbids arguments that are not declared.'
+        accept: ['false']
+        explanation: 'With `additionalProperties: false`, any field the model invents makes validation fail.'
+      - id: wrong-tool-rate
+        kind: numeric
+        prompt: 'Out of **{n}** evaluated conversations, **{antes}** used the wrong tool. After the redesign, only **{despues}** did. By how many percentage points did the error rate drop? (1 decimal)'
+        vars:
+          n: { min: 200, max: 1000, step: 100 }
+          antes: { min: 30, max: 120, step: 5 }
+          despues: { min: 2, max: 20, step: 1 }
+        answer: round((antes - despues) / max(n, 1) * 100, 1)
+        tolerance: 0.1
+        unit: pp
+        explanation: 'Percentage points = (rate before − rate after) × 100 = (before − after) ÷ n × 100.'
+      - id: allowlist-myth
+        kind: truefalse
+        prompt: 'If the model can only call tools on an allowlist, its arguments are already safe.'
+        answer: false
+        explanation: 'The allowlist limits what gets called, not with which arguments. Every argument is validated and authorized in the handler.'

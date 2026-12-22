@@ -1,0 +1,319 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: El servidor que se quedó sin memoria
+    intro: Responde 10 preguntas al azar sobre memoria de pesos, caché KV, cuantización, batching y decodificación especulativa. Los números cambian en cada intento.
+    itemsPerAttempt: 10
+    items:
+      - id: weights-mem
+        kind: numeric
+        prompt: 'Un modelo tiene **{p}** mil millones de parámetros en bf16 (2 bytes por parámetro). ¿Cuántos GB ocupan sus pesos?'
+        vars:
+          p: { min: 1, max: 70, step: 1 }
+        answer: p * 2
+        tolerance: 0
+        unit: GB
+        explanation: 'Memoria de pesos = parámetros × bytes por parámetro. En FP8 sería la mitad y en INT4, la cuarta parte.'
+      - id: kv-per-token
+        kind: numeric
+        prompt: 'Un modelo tiene **{l}** capas, **{h}** cabezas KV y 128 dimensiones por cabeza, con la caché en bf16 (2 bytes). ¿Cuántos KiB ocupa la caché KV por token? (1 decimal)'
+        vars:
+          l: { min: 16, max: 80, step: 8 }
+          h: { min: 4, max: 16, step: 4 }
+        answer: round(2 * l * h * 128 * 2 / 1024, 1)
+        tolerance: 0.1
+        unit: KiB
+        explanation: 'KV por token = 2 (clave y valor) × capas × cabezas KV × dimensión por cabeza × bytes. Divide entre 1024 para pasar a KiB.'
+      - id: kv-total
+        kind: numeric
+        prompt: 'La caché KV ocupa **{k}** KiB por token. ¿Cuántos GB necesitan **{u}** usuarios simultáneos con **{t}** mil tokens de contexto cada uno? (2 decimales)'
+        vars:
+          k: { min: 64, max: 256, step: 64 }
+          u: { min: 1, max: 50, step: 1 }
+          t: { min: 1, max: 32, step: 1 }
+        answer: round(k * 1024 * u * t * 1000 / 1000000000, 2)
+        tolerance: 0.01
+        unit: GB
+        explanation: 'Memoria = bytes por token × usuarios × tokens por usuario. Crece con la concurrencia y con la longitud del contexto.'
+      - id: decode-bound
+        kind: numeric
+        prompt: 'Los pesos ocupan **{g}** GB y la GPU tiene un ancho de banda de memoria de **{bw}** TB/s. ¿Cuál es la cota superior aproximada de tokens por segundo para un solo usuario? (1 decimal)'
+        vars:
+          g: { min: 4, max: 40, step: 4 }
+          bw: { min: 1, max: 8, step: 0.5 }
+        answer: round(bw * 1000 / max(g, 1), 1)
+        tolerance: 0.1
+        unit: tokens/s
+        explanation: 'En la decodificación hay que leer todos los pesos en cada paso: tokens/s ≈ ancho de banda ÷ bytes de pesos.'
+      - id: sizing-order
+        kind: order
+        prompt: Ordena los pasos para dimensionar un despliegue de un modelo propio.
+        steps:
+          - Estimar la memoria de los pesos según la precisión
+          - Calcular la caché KV para la concurrencia y el contexto objetivo
+          - Elegir cuantización y servidor de inferencia
+          - Hacer una prueba de carga midiendo TTFT y tokens/s
+          - Ajustar el tamaño de lote y el número de réplicas
+        explanation: 'Primero se calcula, después se mide con carga real y por último se ajusta.'
+      - id: phases-order
+        kind: order
+        prompt: Ordena lo que ocurre al atender una petición.
+        steps:
+          - Tokenizar el prompt
+          - Prellenado que calcula la caché KV de todo el prompt
+          - Generar el primer token
+          - Decodificar token a token leyendo pesos y caché KV
+          - Parar al llegar al token de fin o al límite
+        explanation: 'El prellenado determina el TTFT; la decodificación, la velocidad de los tokens siguientes.'
+      - id: prefill-decode
+        kind: single
+        prompt: '¿Qué limita principalmente cada fase de la inferencia?'
+        options:
+          - { text: 'El prellenado, el cómputo; la decodificación, el ancho de banda de memoria', correct: true }
+          - { text: 'Las dos, solo la capacidad de disco' }
+          - { text: 'El prellenado, la red; la decodificación, la CPU' }
+          - { text: 'Ninguna: depende solo del número de capas' }
+        explanation: 'El prellenado procesa muchos tokens en paralelo; la decodificación genera uno por paso y relee todos los pesos.'
+      - id: gqa
+        kind: single
+        prompt: '¿Por qué la atención de consultas agrupadas (GQA) reduce la memoria de inferencia?'
+        options:
+          - { text: 'Varias cabezas de consulta comparten las mismas claves y valores, así que la caché KV es más pequeña', correct: true }
+          - { text: 'Elimina la mitad de las capas' }
+          - { text: 'Comprime los pesos a 4 bits' }
+          - { text: 'Reduce el vocabulario' }
+        explanation: 'Con 8 cabezas KV en lugar de 32, la caché KV ocupa la cuarta parte.'
+      - id: paged
+        kind: single
+        prompt: '¿Qué aporta la atención paginada de servidores como vLLM?'
+        options:
+          - { text: 'Gestiona la caché KV en bloques, evita la fragmentación y permite atender más secuencias a la vez', correct: true }
+          - { text: 'Divide el modelo en páginas web' }
+          - { text: 'Cuantiza automáticamente los pesos' }
+          - { text: 'Elimina la necesidad de GPU' }
+        explanation: 'Igual que la memoria virtual de un sistema operativo, asigna la caché bajo demanda.'
+      - id: continuous-batching
+        kind: single
+        prompt: '¿Qué hace el batching continuo?'
+        options:
+          - { text: 'Añade y retira peticiones del lote en cada paso de generación, sin esperar a que termine todo el lote', correct: true }
+          - { text: 'Procesa las peticiones de una en una' }
+          - { text: 'Agrupa las peticiones para procesarlas por la noche' }
+          - { text: 'Repite cada petición varias veces' }
+        explanation: 'Aprovecha que los pesos se leen una vez por paso para todo el lote: sube mucho el rendimiento total.'
+      - id: speculative
+        kind: single
+        prompt: '¿Cómo funciona la decodificación especulativa?'
+        options:
+          - { text: 'Un modelo pequeño propone varios tokens y el grande los verifica en una sola pasada, aceptando los correctos', correct: true }
+          - { text: 'El modelo grande adivina la respuesta sin calcularla' }
+          - { text: 'Se generan respuestas al azar y se elige una' }
+          - { text: 'Se salta la mitad de las capas' }
+        explanation: 'Cuantos más tokens se aceptan, mayor es la aceleración, sin cambiar el resultado del modelo grande.'
+      - id: prefix-caching
+        kind: single
+        prompt: 'Todas las peticiones empiezan con el mismo prompt de sistema de 3 000 tokens. ¿Qué técnica evita recalcularlo cada vez?'
+        options:
+          - { text: 'La caché de prefijos, que reutiliza su caché KV', correct: true }
+          - { text: 'Subir la temperatura' }
+          - { text: 'La decodificación especulativa' }
+          - { text: 'Aumentar el número de capas' }
+        explanation: 'Reduce el prellenado y el TTFT, igual que la caché de prompts de los proveedores.'
+      - id: moe
+        kind: single
+        prompt: 'Un modelo MoE tiene 120 000 millones de parámetros totales y 5 000 millones activos por token. ¿Qué es cierto?'
+        options:
+          - { text: 'El cómputo por token se parece al de un modelo de 5 000 millones, pero en memoria hay que cargar los 120 000 millones', correct: true }
+          - { text: 'Basta con memoria para 5 000 millones de parámetros' }
+          - { text: 'Es igual de lento que un modelo denso de 120 000 millones' }
+          - { text: 'Solo funciona sin GPU' }
+        explanation: 'El enrutador elige qué expertos usar en cada token, pero todos deben estar disponibles.'
+      - id: quant-checks
+        kind: multiple
+        prompt: 'Vas a servir un modelo cuantizado a FP8. ¿Qué compruebas?'
+        options:
+          - { text: 'La calidad con tu conjunto de evaluación', correct: true }
+          - { text: 'Que tu GPU soporta ese formato de forma eficiente', correct: true }
+          - { text: 'La latencia y el rendimiento en una prueba de carga', correct: true }
+          - { text: 'Nada: la cuantización nunca cambia las respuestas' }
+        explanation: 'La cuantización suele perder poca calidad, pero hay que medirlo, y su ventaja depende del hardware.'
+      - id: kv-fill
+        kind: fill
+        prompt: 'La memoria que guarda las claves y los valores de los tokens anteriores se llama caché ____.'
+        accept: [KV]
+        explanation: 'Evita recalcular la atención de todo el contexto en cada token nuevo.'
+      - id: speculative-fill
+        kind: fill
+        prompt: 'La técnica en la que un modelo pequeño propone tokens y el grande los verifica se llama decodificación ____.'
+        accept: [especulativa, speculative]
+        explanation: 'Acelera la generación sin cambiar el resultado del modelo grande.'
+      - id: moe-myth
+        kind: truefalse
+        prompt: 'Un modelo MoE con 120 000 millones de parámetros totales y 5 000 millones activos solo necesita memoria para los 5 000 millones activos.'
+        answer: false
+        explanation: 'Todos los expertos deben estar cargados, porque cada token puede necesitar uno distinto.'
+      - id: speculative-myth
+        kind: truefalse
+        prompt: 'La decodificación especulativa cambia la distribución de las respuestas del modelo grande.'
+        answer: false
+        explanation: 'El modelo grande verifica cada token propuesto: el resultado es el mismo que si generara solo, pero más rápido.'
+  en:
+    title: The server that ran out of memory
+    intro: Answer 10 random questions on weight memory, the KV cache, quantization, batching, and speculative decoding. The numbers change on each attempt.
+    itemsPerAttempt: 10
+    items:
+      - id: weights-mem
+        kind: numeric
+        prompt: 'A model has **{p}** billion parameters in bf16 (2 bytes per parameter). How many GB do its weights take?'
+        vars:
+          p: { min: 1, max: 70, step: 1 }
+        answer: p * 2
+        tolerance: 0
+        unit: GB
+        explanation: 'Weight memory = parameters × bytes per parameter. In FP8 it would be half, and in INT4 a quarter.'
+      - id: kv-per-token
+        kind: numeric
+        prompt: 'A model has **{l}** layers, **{h}** KV heads, and 128 dimensions per head, with the cache in bf16 (2 bytes). How many KiB does the KV cache take per token? (1 decimal)'
+        vars:
+          l: { min: 16, max: 80, step: 8 }
+          h: { min: 4, max: 16, step: 4 }
+        answer: round(2 * l * h * 128 * 2 / 1024, 1)
+        tolerance: 0.1
+        unit: KiB
+        explanation: 'KV per token = 2 (key and value) × layers × KV heads × head dimension × bytes. Divide by 1024 to get KiB.'
+      - id: kv-total
+        kind: numeric
+        prompt: 'The KV cache takes **{k}** KiB per token. How many GB do **{u}** concurrent users need with **{t}** thousand tokens of context each? (2 decimals)'
+        vars:
+          k: { min: 64, max: 256, step: 64 }
+          u: { min: 1, max: 50, step: 1 }
+          t: { min: 1, max: 32, step: 1 }
+        answer: round(k * 1024 * u * t * 1000 / 1000000000, 2)
+        tolerance: 0.01
+        unit: GB
+        explanation: 'Memory = bytes per token × users × tokens per user. It grows with concurrency and with context length.'
+      - id: decode-bound
+        kind: numeric
+        prompt: 'The weights take **{g}** GB and the GPU has **{bw}** TB/s of memory bandwidth. What is the approximate upper bound on tokens per second for a single user? (1 decimal)'
+        vars:
+          g: { min: 4, max: 40, step: 4 }
+          bw: { min: 1, max: 8, step: 0.5 }
+        answer: round(bw * 1000 / max(g, 1), 1)
+        tolerance: 0.1
+        unit: tokens/s
+        explanation: 'Decoding must read all the weights at every step: tokens/s ≈ bandwidth ÷ weight bytes.'
+      - id: sizing-order
+        kind: order
+        prompt: Put the steps for sizing a self-hosted model deployment in order.
+        steps:
+          - Estimate weight memory for the chosen precision
+          - Calculate the KV cache for the target concurrency and context
+          - Choose quantization and an inference server
+          - Run a load test measuring TTFT and tokens/s
+          - Tune batch size and number of replicas
+        explanation: 'First calculate, then measure under real load, and finally tune.'
+      - id: phases-order
+        kind: order
+        prompt: Put in order what happens when serving a request.
+        steps:
+          - Tokenize the prompt
+          - Prefill, which computes the KV cache for the whole prompt
+          - Generate the first token
+          - Decode token by token, reading weights and the KV cache
+          - Stop at the end token or the limit
+        explanation: 'Prefill sets TTFT; decoding sets the speed of the following tokens.'
+      - id: prefill-decode
+        kind: single
+        prompt: 'What mainly limits each phase of inference?'
+        options:
+          - { text: 'Prefill is limited by compute; decoding by memory bandwidth', correct: true }
+          - { text: 'Both only by disk capacity' }
+          - { text: 'Prefill by the network; decoding by the CPU' }
+          - { text: 'Neither: it only depends on the number of layers' }
+        explanation: 'Prefill processes many tokens in parallel; decoding generates one per step and rereads all the weights.'
+      - id: gqa
+        kind: single
+        prompt: 'Why does grouped-query attention (GQA) reduce inference memory?'
+        options:
+          - { text: 'Several query heads share the same keys and values, so the KV cache is smaller', correct: true }
+          - { text: 'It removes half the layers' }
+          - { text: 'It compresses the weights to 4 bits' }
+          - { text: 'It shrinks the vocabulary' }
+        explanation: 'With 8 KV heads instead of 32, the KV cache takes a quarter of the memory.'
+      - id: paged
+        kind: single
+        prompt: 'What does the paged attention in servers such as vLLM provide?'
+        options:
+          - { text: 'It manages the KV cache in blocks, avoids fragmentation, and serves more sequences at once', correct: true }
+          - { text: 'It splits the model into web pages' }
+          - { text: 'It quantizes the weights automatically' }
+          - { text: 'It removes the need for GPUs' }
+        explanation: 'Like an operating system''s virtual memory, it allocates the cache on demand.'
+      - id: continuous-batching
+        kind: single
+        prompt: 'What does continuous batching do?'
+        options:
+          - { text: 'It adds and removes requests from the batch at every generation step, without waiting for the whole batch to finish', correct: true }
+          - { text: 'It processes requests one at a time' }
+          - { text: 'It groups requests to process them overnight' }
+          - { text: 'It repeats each request several times' }
+        explanation: 'It exploits the fact that weights are read once per step for the whole batch: total throughput rises sharply.'
+      - id: speculative
+        kind: single
+        prompt: 'How does speculative decoding work?'
+        options:
+          - { text: 'A small model proposes several tokens and the large one verifies them in a single pass, accepting the correct ones', correct: true }
+          - { text: 'The large model guesses the answer without computing it' }
+          - { text: 'Random answers are generated and one is chosen' }
+          - { text: 'Half the layers are skipped' }
+        explanation: 'The more tokens are accepted, the larger the speedup, without changing the large model''s result.'
+      - id: prefix-caching
+        kind: single
+        prompt: 'Every request starts with the same 3,000-token system prompt. Which technique avoids recomputing it every time?'
+        options:
+          - { text: 'Prefix caching, which reuses its KV cache', correct: true }
+          - { text: 'Raising the temperature' }
+          - { text: 'Speculative decoding' }
+          - { text: 'Adding more layers' }
+        explanation: 'It reduces prefill and TTFT, just like providers'' prompt caching.'
+      - id: moe
+        kind: single
+        prompt: 'An MoE model has 120 billion total parameters and 5 billion active per token. What is true?'
+        options:
+          - { text: 'Compute per token resembles a 5-billion model, but all 120 billion must be loaded in memory', correct: true }
+          - { text: 'Memory for 5 billion parameters is enough' }
+          - { text: 'It is as slow as a dense 120-billion model' }
+          - { text: 'It only works without a GPU' }
+        explanation: 'The router chooses which experts to use for each token, but all of them must be available.'
+      - id: quant-checks
+        kind: multiple
+        prompt: 'You are going to serve a model quantized to FP8. What do you check?'
+        options:
+          - { text: 'Quality against your evaluation set', correct: true }
+          - { text: 'That your GPU supports that format efficiently', correct: true }
+          - { text: 'Latency and throughput in a load test', correct: true }
+          - { text: 'Nothing: quantization never changes the answers' }
+        explanation: 'Quantization usually loses little quality, but it must be measured, and its benefit depends on the hardware.'
+      - id: kv-fill
+        kind: fill
+        prompt: 'The memory that stores the keys and values of previous tokens is called the ____ cache.'
+        accept: [KV]
+        explanation: 'It avoids recomputing attention over the whole context for every new token.'
+      - id: speculative-fill
+        kind: fill
+        prompt: 'The technique in which a small model proposes tokens and the large one verifies them is called ____ decoding.'
+        accept: [speculative]
+        explanation: 'It speeds up generation without changing the large model''s result.'
+      - id: moe-myth
+        kind: truefalse
+        prompt: 'An MoE model with 120 billion total parameters and 5 billion active only needs memory for the 5 billion active ones.'
+        answer: false
+        explanation: 'All experts must be loaded, because each token may need a different one.'
+      - id: speculative-myth
+        kind: truefalse
+        prompt: 'Speculative decoding changes the distribution of the large model''s answers.'
+        answer: false
+        explanation: 'The large model verifies each proposed token: the result is the same as if it generated alone, only faster.'
