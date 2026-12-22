@@ -1,0 +1,270 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 10
+content:
+  es:
+    title: Libro diario consolidado omnicanal
+    instructions: |
+      **Contexto:** tesorería necesita consolidar en un solo listado las ventas completadas de `ventas_web` y `ventas_tienda` para el cierre diario.
+
+      **Requisitos:**
+      1. Devuelve exactamente 3 columnas en orden: `canal`, `sku` y `monto`.
+      2. Asigna el valor `'web'` a `canal` para las filas provenientes de `ventas_web`, y `'tienda'` para las provenientes de `ventas_tienda`.
+      3. Incluye únicamente las filas con `estado = 'completada'` en **ambas** tablas (excluye `'cancelada'` y `'devuelta'`).
+      4. **Conserva todas las transacciones idénticas**: si en tienda se vendió dos veces el mismo `sku` al mismo `monto`, deben aparecer ambas filas en el resultado.
+      5. Ordena el resultado consolidado por `monto` de **mayor a menor**, luego por `canal` **ascendente** y finalmente por `sku` **ascendente**.
+    starter: |
+      -- Consolida las ventas completadas de web y tienda sin perder transacciones idénticas.
+      SELECT 'web' AS canal, sku, monto
+      FROM ventas_web
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE ventas_web (
+          id     int PRIMARY KEY,
+          sku    text NOT NULL,
+          monto  numeric(10,2) NOT NULL,
+          estado text NOT NULL -- 'completada' | 'cancelada'
+        );
+        CREATE TABLE ventas_tienda (
+          id     int PRIMARY KEY,
+          sku    text NOT NULL,
+          monto  numeric(10,2) NOT NULL,
+          estado text NOT NULL -- 'completada' | 'devuelta'
+        );
+    visibleTests:
+      - name: Ambos canales con ventas idénticas en tienda (conserva duplicados)
+        data:
+          ventas_web:
+            - { id: 1, sku: SKU-104, monto: 80, estado: completada }
+            - { id: 2, sku: SKU-200, monto: 150, estado: cancelada }
+            - { id: 3, sku: SKU-305, monto: 45, estado: completada }
+          ventas_tienda:
+            - { id: 1, sku: SKU-104, monto: 80, estado: completada }
+            - { id: 2, sku: SKU-104, monto: 80, estado: completada }
+            - { id: 3, sku: SKU-500, monto: 120, estado: devuelta }
+        expected:
+          - [tienda, SKU-104, 80]
+          - [tienda, SKU-104, 80]
+          - [web, SKU-104, 80]
+          - [web, SKU-305, 45]
+      - name: Desempate por canal y luego por sku con montos iguales
+        data:
+          ventas_web:
+            - { id: 1, sku: SKU-B, monto: 100, estado: completada }
+            - { id: 2, sku: SKU-A, monto: 100, estado: completada }
+          ventas_tienda:
+            - { id: 1, sku: SKU-C, monto: 100, estado: completada }
+            - { id: 2, sku: SKU-A, monto: 100, estado: completada }
+        expected:
+          - [tienda, SKU-A, 100]
+          - [tienda, SKU-C, 100]
+          - [web, SKU-A, 100]
+          - [web, SKU-B, 100]
+      - name: Una de las tablas vacía
+        data:
+          ventas_web:
+            - { id: 1, sku: SKU-10, monto: 60.5, estado: completada }
+            - { id: 2, sku: SKU-10, monto: 60.5, estado: completada }
+          ventas_tienda: []
+        expected:
+          - [web, SKU-10, 60.5]
+          - [web, SKU-10, 60.5]
+      - name: Sin ventas completadas en ninguno de los dos canales
+        data:
+          ventas_web:
+            - { id: 1, sku: SKU-1, monto: 50, estado: cancelada }
+          ventas_tienda:
+            - { id: 1, sku: SKU-2, monto: 90, estado: devuelta }
+        expected: []
+    hidden:
+      data:
+        type: object
+        fields:
+          ventas_web:
+            type: array
+            minLength: 0
+            maxLength: 10
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                sku: { type: pick, values: [SKU-104, SKU-200, SKU-305, SKU-500] }
+                monto: { type: pick, values: [25, 45, 80, 80, 120, 200] }
+                estado: { type: pick, values: [completada, completada, cancelada] }
+          ventas_tienda:
+            type: array
+            minLength: 0
+            maxLength: 10
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                sku: { type: pick, values: [SKU-104, SKU-200, SKU-305, SKU-500] }
+                monto: { type: pick, values: [25, 45, 80, 80, 120, 200] }
+                estado: { type: pick, values: [completada, completada, devuelta] }
+      edgeCases:
+        - data:
+            ventas_web: []
+            ventas_tienda: []
+        - data:
+            ventas_web:
+              - { id: 1, sku: SKU-104, monto: 50, estado: completada }
+              - { id: 2, sku: SKU-104, monto: 50, estado: completada }
+              - { id: 3, sku: SKU-104, monto: 50, estado: completada }
+            ventas_tienda:
+              - { id: 1, sku: SKU-104, monto: 50, estado: completada }
+              - { id: 2, sku: SKU-104, monto: 50, estado: completada }
+        - data:
+            ventas_web: []
+            ventas_tienda:
+              - { id: 1, sku: SKU-99, monto: 199.99, estado: completada }
+              - { id: 2, sku: SKU-99, monto: 199.99, estado: devuelta }
+        - data:
+            ventas_web:
+              - { id: 1, sku: SKU-1, monto: 100, estado: cancelada }
+            ventas_tienda:
+              - { id: 1, sku: SKU-1, monto: 100, estado: completada }
+      reference: |
+        SELECT 'web' AS canal, sku, monto
+        FROM ventas_web
+        WHERE estado = 'completada'
+        UNION ALL
+        SELECT 'tienda' AS canal, sku, monto
+        FROM ventas_tienda
+        WHERE estado = 'completada'
+        ORDER BY monto DESC, canal ASC, sku ASC
+  en:
+    title: Consolidated omnichannel daily sales ledger
+    instructions: |
+      **Context:** treasury needs a single consolidated list of completed sales from `web_sales` and `store_sales` for end-of-day reconciliation.
+
+      **Requirements:**
+      1. Return these 3 columns in exact order: `channel`, `sku`, and `amount`.
+      2. Set `channel` to `'web'` for rows from `web_sales`, and `'store'` for rows from `store_sales`.
+      3. Include only rows with `status = 'completed'` in **both** tables (exclude `'cancelled'` and `'returned'`).
+      4. **Preserve identical transactions**: if a store sold the same `sku` twice at the same `amount`, both rows must appear in the output.
+      5. Sort the combined result by `amount` from **highest to lowest**, then by `channel` **ascending**, and finally by `sku` **ascending**.
+    starter: |
+      -- Consolidate completed web and store sales without dropping identical transactions.
+      SELECT 'web' AS channel, sku, amount
+      FROM web_sales
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE web_sales (
+          id     int PRIMARY KEY,
+          sku    text NOT NULL,
+          amount numeric(10,2) NOT NULL,
+          status text NOT NULL -- 'completed' | 'cancelled'
+        );
+        CREATE TABLE store_sales (
+          id     int PRIMARY KEY,
+          sku    text NOT NULL,
+          amount numeric(10,2) NOT NULL,
+          status text NOT NULL -- 'completed' | 'returned'
+        );
+    visibleTests:
+      - name: Both channels with identical store sales (preserves duplicates)
+        data:
+          web_sales:
+            - { id: 1, sku: SKU-104, amount: 80, status: completed }
+            - { id: 2, sku: SKU-200, amount: 150, status: cancelled }
+            - { id: 3, sku: SKU-305, amount: 45, status: completed }
+          store_sales:
+            - { id: 1, sku: SKU-104, amount: 80, status: completed }
+            - { id: 2, sku: SKU-104, amount: 80, status: completed }
+            - { id: 3, sku: SKU-500, amount: 120, status: returned }
+        expected:
+          - [store, SKU-104, 80]
+          - [store, SKU-104, 80]
+          - [web, SKU-104, 80]
+          - [web, SKU-305, 45]
+      - name: Tie-break by channel then sku on equal amounts
+        data:
+          web_sales:
+            - { id: 1, sku: SKU-B, amount: 100, status: completed }
+            - { id: 2, sku: SKU-A, amount: 100, status: completed }
+          store_sales:
+            - { id: 1, sku: SKU-C, amount: 100, status: completed }
+            - { id: 2, sku: SKU-A, amount: 100, status: completed }
+        expected:
+          - [store, SKU-A, 100]
+          - [store, SKU-C, 100]
+          - [web, SKU-A, 100]
+          - [web, SKU-B, 100]
+      - name: One table empty
+        data:
+          web_sales:
+            - { id: 1, sku: SKU-10, amount: 60.5, status: completed }
+            - { id: 2, sku: SKU-10, amount: 60.5, status: completed }
+          store_sales: []
+        expected:
+          - [web, SKU-10, 60.5]
+          - [web, SKU-10, 60.5]
+      - name: No completed sales in either channel
+        data:
+          web_sales:
+            - { id: 1, sku: SKU-1, amount: 50, status: cancelled }
+          store_sales:
+            - { id: 1, sku: SKU-2, amount: 90, status: returned }
+        expected: []
+    hidden:
+      data:
+        type: object
+        fields:
+          web_sales:
+            type: array
+            minLength: 0
+            maxLength: 10
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                sku: { type: pick, values: [SKU-104, SKU-200, SKU-305, SKU-500] }
+                amount: { type: pick, values: [25, 45, 80, 80, 120, 200] }
+                status: { type: pick, values: [completed, completed, cancelled] }
+          store_sales:
+            type: array
+            minLength: 0
+            maxLength: 10
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                sku: { type: pick, values: [SKU-104, SKU-200, SKU-305, SKU-500] }
+                amount: { type: pick, values: [25, 45, 80, 80, 120, 200] }
+                status: { type: pick, values: [completed, completed, returned] }
+      edgeCases:
+        - data:
+            web_sales: []
+            store_sales: []
+        - data:
+            web_sales:
+              - { id: 1, sku: SKU-104, amount: 50, status: completed }
+              - { id: 2, sku: SKU-104, amount: 50, status: completed }
+              - { id: 3, sku: SKU-104, amount: 50, status: completed }
+            store_sales:
+              - { id: 1, sku: SKU-104, amount: 50, status: completed }
+              - { id: 2, sku: SKU-104, amount: 50, status: completed }
+        - data:
+            web_sales: []
+            store_sales:
+              - { id: 1, sku: SKU-99, amount: 199.99, status: completed }
+              - { id: 2, sku: SKU-99, amount: 199.99, status: returned }
+        - data:
+            web_sales:
+              - { id: 1, sku: SKU-1, amount: 100, status: cancelled }
+            store_sales:
+              - { id: 1, sku: SKU-1, amount: 100, status: completed }
+      reference: |
+        SELECT 'web' AS channel, sku, amount
+        FROM web_sales
+        WHERE status = 'completed'
+        UNION ALL
+        SELECT 'store' AS channel, sku, amount
+        FROM store_sales
+        WHERE status = 'completed'
+        ORDER BY amount DESC, channel ASC, sku ASC

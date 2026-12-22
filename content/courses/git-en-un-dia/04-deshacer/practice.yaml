@@ -1,0 +1,299 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Elegir la herramienta segura para deshacer cambios
+    intro: Responde 10 preguntas al azar aplicando restore, revert, reset y reflog según el alcance del error.
+    itemsPerAttempt: 10
+    items:
+      - id: shared-main-rollback
+        kind: single
+        prompt: 'El commit `a7d4c10` se fusionó en `main` hace diez minutos y provocó errores 500 en producción. Cuatro compañeros ya hicieron `git pull` sobre ese commit. ¿Cuál es la forma profesional de deshacerlo?'
+        options:
+          - { text: 'Crear una rama desde `main`, ejecutar `git revert a7d4c10` y fusionar el nuevo commit inverso vía Pull Request.', correct: true }
+          - { text: 'Ejecutar `git reset --hard a7d4c10~1` en `main` y subirlo con `git push --force` para borrar el error del log.' }
+          - { text: 'Ejecutar `git restore --source=a7d4c10~1 .` y dejar el cambio sin confirmar en el servidor.' }
+          - { text: 'Ejecutar `git commit --amend` sobre `main` eliminando las líneas que introdujo `a7d4c10`.' }
+        explanation: 'Como el commit ya fue compartido, `git revert` deshace el cambio creando un nuevo commit hacia adelante sin reescribir hashes ni romper los clones del equipo.'
+      - id: unstage-keep-edits
+        kind: single
+        prompt: 'Ejecutaste `git add src/config.ts` por error junto con otros archivos, pero quieres conservar las ediciones que hiciste en `src/config.ts` para incluirlas en un segundo commit. ¿Qué comando ejecutas?'
+        options:
+          - { text: '`git restore --staged src/config.ts`, que lo saca del área de preparación manteniendo los cambios en disco.', correct: true }
+          - { text: '`git restore src/config.ts`, que lo saca del área de preparación y conserva tus cambios en disco.' }
+          - { text: '`git reset --hard HEAD`, que únicamente limpia el área de preparación sin tocar el directorio de trabajo.' }
+          - { text: '`git rm --cached src/config.ts`, que lo devuelve al directorio de trabajo como archivo modificado.' }
+        explanation: '`git restore --staged` solo limpia el índice conservando tu edición en disco; `git restore` sin `--staged` descartaría tus cambios locales y `git rm --cached` programaría borrar el archivo del repositorio.'
+      - id: squash-two-local-commits
+        kind: single
+        prompt: 'En tu rama local (aún sin subir al remoto) hiciste dos commits consecutivos: `wip 1` y `wip 2`. Quieres combinarlos en un único commit limpio sin volver a escribir ni preparar nada desde cero. ¿Qué comando te sirve mejor?'
+        options:
+          - { text: '`git reset --soft HEAD~2`, que retrocede el puntero dos commits y deja todos los cambios listos en el área de preparación.', correct: true }
+          - { text: '`git reset --hard HEAD~2`, que retrocede dos commits y deja el código preparado para el nuevo commit.' }
+          - { text: '`git revert HEAD~2..HEAD`, que fusiona ambos commits en uno solo eliminando los mensajes `wip`.' }
+          - { text: '`git restore --staged HEAD~2`, que agrupa automáticamente los dos últimos commits.' }
+        explanation: '`git reset --soft HEAD~2` mueve la rama hacia atrás dejando el resultado combinado en staging, listo para ejecutar `git commit`; `--hard` borraría el trabajo del directorio.'
+      - id: revert-merge-commit
+        kind: single
+        prompt: 'Intentas deshacer un Pull Request recién fusionado en `main` ejecutando `git revert 8f31c90`, pero Git responde: `commit 8f31c90 is a merge but no -m option was given`. ¿Qué debes hacer?'
+        options:
+          - { text: 'Verificar los padres con `git show 8f31c90` y ejecutar `git revert -m 1 8f31c90` para conservar la línea principal de `main`.', correct: true }
+          - { text: 'Cambiar a `git reset --hard 8f31c90~1` porque Git no permite revertir *merge commits*.' }
+          - { text: 'Añadir la opción `--force` a `git revert` para que elija un padre automáticamente.' }
+          - { text: 'Ejecutar `git revert -m 2 8f31c90` siempre, porque el padre 2 representa `main`.' }
+        explanation: 'Un *merge commit* tiene dos padres; `-m 1` indica conservar el primer padre (habitualmente `main` donde se realizó la fusión) y deshacer los cambios entrantes de la rama.'
+      - id: amend-already-pushed
+        kind: single
+        prompt: 'Subiste un commit a la rama compartida `feature/pagos` donde otro compañero ya creó un commit encima del tuyo. Notas una errata en una variable de tu commit. ¿Por qué NO debes usar `git commit --amend`?'
+        options:
+          - { text: 'Porque `--amend` genera un hash nuevo y reescribe historia compartida, rompiendo la base sobre la que trabaja tu compañero.', correct: true }
+          - { text: 'Porque `--amend` únicamente puede cambiar el mensaje del commit y no permite modificar código.' }
+          - { text: 'Porque Git prohíbe ejecutar `--amend` en cualquier rama distinta de `main`.' }
+          - { text: 'Porque `--amend` borra todos los commits anteriores de la rama.' }
+        explanation: '`--amend` reemplaza el último commit por uno nuevo con distinto hash; es útil en commits privados locales, pero sobre commits compartidos crea divergencia de historia.'
+      - id: reflog-limits
+        kind: single
+        prompt: 'Llevabas dos horas editando `report.sql` sin hacer ningún commit ni `git stash`. Por descuido ejecutaste `git restore report.sql`. Un compañero sugiere recuperarlo con `git reflog`. ¿Funcionará?'
+        options:
+          - { text: 'No: `git reflog` solo registra movimientos de `HEAD` entre commits confirmados, nunca ediciones que jamás llegaron a commit.', correct: true }
+          - { text: 'Sí: `git reflog` guarda una copia automática de cada archivo guardado en disco cada cinco minutos.' }
+          - { text: 'Sí: basta ejecutar `git reflog --working-tree` para restaurar archivos sin confirmar.' }
+          - { text: 'Solo si previamente habías ejecutado `git status` sobre `report.sql`.' }
+        explanation: 'Git solo protege en su base de objetos lo que pasó por commit (o `stash`, que internamente crea commits). Los cambios descartados con `git restore` sin haber sido confirmados no existen en `reflog`.'
+      - id: reset-mixed-effect
+        kind: single
+        prompt: 'Ejecutaste `git reset HEAD~1` (modo `--mixed`, el valor por defecto) sobre un commit local que no habías subido. ¿Dónde quedan los cambios que contenía ese commit?'
+        options:
+          - { text: 'Conservados en tu directorio de trabajo como archivos modificados sin preparar (fuera del staging).', correct: true }
+          - { text: 'Eliminados por completo tanto del staging como de tu disco duro.' }
+          - { text: 'Preparados en el área de staging listos para volver a confirmar de inmediato.' }
+          - { text: 'Movidos automáticamente a la pila de `git stash`.' }
+        explanation: 'El modo `--mixed` (por defecto) retrocede la rama y limpia el área de preparación, pero mantiene intactas las modificaciones en el directorio de trabajo.'
+      - id: multi-commit-revert
+        kind: single
+        prompt: 'Tres commits recientes en `main` (`c1`, `c2` y `c3`) introdujeron juntos una regresión en caché y ya fueron descargados por el equipo. Quieres deshacer los tres en un único commit de rollback limpio. ¿Qué opción usas?'
+        options:
+          - { text: '`git revert --no-commit c1^..c3` para acumular el inverso en staging y registrar un solo commit de rollback.', correct: true }
+          - { text: '`git reset --soft c1^` seguido de `git push --force` en `main`.' }
+          - { text: '`git restore --source=c1^ --staged .` sin crear ningún commit nuevo.' }
+          - { text: '`git bisect reset c1` para devolver `main` al estado anterior a `c1`.' }
+        explanation: '`git revert --no-commit` aplica el inverso de un rango de commits en el índice sin confirmar todavía, permitiéndote probar y crear un único commit de reversión atómico.'
+      - id: safe-undo-rules
+        kind: multiple
+        prompt: '¿Qué acciones respetan la regla de historia pública al deshacer errores en un repositorio compartido?'
+        options:
+          - { text: 'Usar `git revert` para deshacer un commit que ya está en `main` o en una rama compartida.', correct: true }
+          - { text: 'Usar `git reset --soft` o `git commit --amend` solo sobre commits locales que nadie más ha descargado.', correct: true }
+          - { text: 'Recuperar un commit perdido tras `reset --hard` buscando su hash en `git reflog` y creando una rama de rescate.', correct: true }
+          - { text: 'Usar `git reset --hard` y `git push --force` sobre `main` si el fallo ocurrió hace menos de una hora.' }
+        explanation: 'El tiempo transcurrido no importa: en cuanto un commit es público, reescribir `main` afecta a todo el equipo. Solo se reescribe historia estrictamente privada.'
+      - id: reset-modes-compare
+        kind: multiple
+        prompt: 'Al comparar los tres modos de `git reset HEAD~1`, ¿qué afirmaciones son verdaderas?'
+        options:
+          - { text: '`--soft` mueve la rama y conserva los cambios en el área de preparación.', correct: true }
+          - { text: '`--mixed` mueve la rama, vacía el área de preparación y conserva los cambios en el directorio de trabajo.', correct: true }
+          - { text: '`--hard` mueve la rama, vacía el área de preparación y sobrescribe los archivos rastreados del directorio de trabajo.', correct: true }
+          - { text: '`--hard` también elimina archivos sin seguimiento (*untracked*) igual que `git clean -fd`.' }
+        explanation: 'Los tres modos mueven el puntero de rama, pero difieren en qué zonas locales tocan; `--hard` solo reinicia archivos rastreados y no borra archivos sin seguimiento.'
+      - id: order-reflog-rescue
+        kind: order
+        prompt: 'Hiciste `git reset --hard HEAD~2` por error y perdiste dos commits locales que ya habías confirmado. Ordena los pasos seguros para rescatarlos.'
+        steps:
+          - 'Ejecutar `git reflog` para listar el historial reciente de posiciones de `HEAD`'
+          - 'Identificar el hash del último commit perdido antes de la entrada `reset: moving to...`'
+          - 'Crear una rama de rescate en ese commit con `git switch -c rescate <hash>`'
+          - 'Verificar con `git log` y pruebas locales que todos los archivos están intactos'
+        explanation: 'Crear una rama nueva sobre el hash del reflog recupera los commits de forma no destructiva antes de decidir cómo integrarlos.'
+      - id: order-shared-revert
+        kind: order
+        prompt: 'Un commit ya fusionado en `main` rompió la exportación PDF en producción. Ordena los pasos seguros para revertirlo en equipo.'
+        steps:
+          - 'Actualizar `main` local con `git switch main` y `git pull --ff-only origin main`'
+          - 'Crear una rama dedicada como `fix/revert-pdf-export` desde `main`'
+          - 'Ejecutar `git revert <hash>` y documentar el motivo del rollback en el mensaje'
+          - 'Ejecutar las pruebas, subir la rama y abrir un Pull Request hacia `main`'
+        explanation: 'Revertir en una rama desde `main` actualizado mantiene la protección de rama, deja trazabilidad del incidente y no altera hashes públicos.'
+      - id: order-clean-local-mistake
+        kind: order
+        prompt: 'Preparaste por error `config.local.ts` con `git add` y además decidiste descartar las pruebas temporales que escribiste en ese mismo archivo. Ordena los pasos.'
+        steps:
+          - 'Comprobar con `git status` que `config.local.ts` figura en el área de preparación'
+          - 'Sacarlo del área de preparación con `git restore --staged config.local.ts`'
+          - 'Confirmar con `git diff config.local.ts` que no hay nada que necesites rescatar'
+          - 'Descartar las ediciones locales del disco con `git restore config.local.ts`'
+        explanation: 'Revisar el diff antes de descartar evita pérdidas irreversibles; primero se limpia el staging y luego el directorio de trabajo.'
+      - id: fill-restore-staged
+        kind: fill
+        prompt: 'Para sacar `app.ts` del área de preparación sin perder los cambios en tu disco ejecutas `git restore --______ app.ts`.'
+        accept: [staged, --staged]
+        explanation: 'La opción `--staged` indica a `git restore` que solo actúe sobre el índice y deje intacto el directorio de trabajo.'
+      - id: fill-revert-command
+        kind: fill
+        prompt: 'Para deshacer de forma segura un commit que ya está en `main` creando un nuevo commit inverso ejecutas `git ______ <hash>`.'
+        accept: [revert]
+        explanation: '`git revert` agrega un commit nuevo que revierte el parche del commit señalado sin reescribir la historia compartida.'
+      - id: fill-reflog-command
+        kind: fill
+        prompt: 'El registro local de movimientos de `HEAD` que te permite encontrar el hash de un commit borrado con `reset --hard` se consulta con `git ______`.'
+        accept: [reflog]
+        explanation: '`git reflog` guarda los hashes previos de `HEAD` durante semanas, funcionando como salvavidas ante resets o rebases accidentales.'
+      - id: tf-revert-rewrites
+        kind: truefalse
+        prompt: '`git revert` elimina el commit problemático del historial para que desaparezca de `git log`.'
+        answer: false
+        explanation: 'Falso: `git revert` conserva el commit original en el historial y añade un commit nuevo que deshace sus cambios.'
+      - id: tf-reset-hard-shared
+        kind: truefalse
+        prompt: 'Es seguro ejecutar `git reset --hard` seguido de `git push --force` en `main` si el bug se fusionó hace pocos minutos.'
+        answer: false
+        explanation: 'Falso: en cuanto otros desarrolladores o pipelines de CI descargan `main`, reescribir su historia genera divergencias y riesgo de pérdida de trabajo.'
+  en:
+    title: Choosing the safe tool to undo changes
+    intro: Answer 10 randomly selected questions applying restore, revert, reset, and reflog based on change scope.
+    itemsPerAttempt: 10
+    items:
+      - id: shared-main-rollback
+        kind: single
+        prompt: 'Commit `a7d4c10` landed on `main` ten minutes ago and triggered HTTP 500 errors in production. Four teammates have already pulled it. What is the professional way to undo it?'
+        options:
+          - { text: 'Branch from `main`, run `git revert a7d4c10`, and merge the new inverse commit through a Pull Request.', correct: true }
+          - { text: 'Run `git reset --hard a7d4c10~1` on `main` and upload it with `git push --force` to erase the mistake from the log.' }
+          - { text: 'Run `git restore --source=a7d4c10~1 .` and leave the restored files uncommitted on the server.' }
+          - { text: 'Run `git commit --amend` on `main` deleting the lines added by `a7d4c10`.' }
+        explanation: 'Because the commit is already shared, `git revert` rolls it back with a new forward commit without rewriting hashes or breaking teammates'' repositories.'
+      - id: unstage-keep-edits
+        kind: single
+        prompt: 'You accidentally ran `git add src/config.ts` alongside other files, yet you want to keep your edits in `src/config.ts` for a follow-up commit. Which command do you run?'
+        options:
+          - { text: '`git restore --staged src/config.ts`, which removes it from staging while keeping your edits on disk.', correct: true }
+          - { text: '`git restore src/config.ts`, which removes it from staging and keeps your edits on disk.' }
+          - { text: '`git reset --hard HEAD`, which only clears the staging area without touching the working tree.' }
+          - { text: '`git rm --cached src/config.ts`, which returns it to the working tree as a modified file.' }
+        explanation: '`git restore --staged` clears only the index while leaving disk edits intact; plain `git restore` discards disk edits and `git rm --cached` schedules deleting the file from Git.'
+      - id: squash-two-local-commits
+        kind: single
+        prompt: 'On a local unpushed branch you made two consecutive commits: `wip 1` and `wip 2`. You want to fold them into one clean commit without rewriting or re-staging anything from scratch. Which command fits best?'
+        options:
+          - { text: '`git reset --soft HEAD~2`, which moves the pointer back two commits and leaves all changes staged for one new commit.', correct: true }
+          - { text: '`git reset --hard HEAD~2`, which moves back two commits and leaves the code staged for the new commit.' }
+          - { text: '`git revert HEAD~2..HEAD`, which combines both commits into one while erasing the `wip` messages.' }
+          - { text: '`git restore --staged HEAD~2`, which automatically squashes the last two commits.' }
+        explanation: '`git reset --soft HEAD~2` rewinds the branch pointer while keeping the combined changes staged and ready for `git commit`; `--hard` would erase the edits from disk.'
+      - id: revert-merge-commit
+        kind: single
+        prompt: 'You try undoing a recently merged Pull Request on `main` with `git revert 8f31c90`, and Git replies: `commit 8f31c90 is a merge but no -m option was given`. What should you do?'
+        options:
+          - { text: 'Inspect the parents with `git show 8f31c90` and run `git revert -m 1 8f31c90` to keep the `main` parent line.', correct: true }
+          - { text: 'Switch to `git reset --hard 8f31c90~1` because Git cannot revert merge commits.' }
+          - { text: 'Pass `--force` to `git revert` so Git picks a parent automatically.' }
+          - { text: 'Always run `git revert -m 2 8f31c90` because parent 2 represents `main`.' }
+        explanation: 'A merge commit has two parents; `-m 1` tells Git to keep parent 1 (typically `main` into which the branch was merged) and undo the incoming branch changes.'
+      - id: amend-already-pushed
+        kind: single
+        prompt: 'You pushed a commit to shared branch `feature/payments`, and a teammate already added a commit on top of yours. You spot a variable typo in your commit. Why should you NOT use `git commit --amend`?'
+        options:
+          - { text: 'Because `--amend` creates a brand-new hash and rewrites shared history, breaking the base your teammate built on.', correct: true }
+          - { text: 'Because `--amend` can only edit the commit message and cannot include code fixes.' }
+          - { text: 'Because Git blocks `--amend` on any branch other than `main`.' }
+          - { text: 'Because `--amend` deletes all preceding commits on the branch.' }
+        explanation: '`--amend` replaces the tip commit with a new commit hash; it is safe for private local commits, but rewriting a shared commit causes history divergence.'
+      - id: reflog-limits
+        kind: single
+        prompt: 'You spent two hours editing `report.sql` without making any commit or `git stash`. By mistake you ran `git restore report.sql`. A teammate suggests recovering it with `git reflog`. Will that work?'
+        options:
+          - { text: 'No: `git reflog` only records `HEAD` movements across committed snapshots, never edits that were never committed.', correct: true }
+          - { text: 'Yes: `git reflog` stores an automatic snapshot of every saved file every five minutes.' }
+          - { text: 'Yes: running `git reflog --working-tree` restores uncommitted files.' }
+          - { text: 'Only if you had previously run `git status` on `report.sql`.' }
+        explanation: 'Git only protects snapshots stored as commits (or stashes, which create internal commits). Uncommitted work discarded with `git restore` does not exist in `reflog`.'
+      - id: reset-mixed-effect
+        kind: single
+        prompt: 'You ran `git reset HEAD~1` (default `--mixed` mode) on a local unpushed commit. Where do the changes from that commit end up?'
+        options:
+          - { text: 'Preserved in your working tree as unstaged modified files (outside the staging area).', correct: true }
+          - { text: 'Completely erased from both the staging area and your disk.' }
+          - { text: 'Staged in the index ready to commit immediately.' }
+          - { text: 'Moved automatically onto the `git stash` stack.' }
+        explanation: 'Default `--mixed` mode rewinds the branch pointer and clears the staging area while keeping all modifications safely in your working tree.'
+      - id: multi-commit-revert
+        kind: single
+        prompt: 'Three recent commits on `main` (`c1`, `c2`, `c3`) together introduced a caching regression and teammates have already pulled them. You want to undo all three in one clean rollback commit. Which option do you use?'
+        options:
+          - { text: '`git revert --no-commit c1^..c3` to stage the combined inverse changes and record one atomic rollback commit.', correct: true }
+          - { text: '`git reset --soft c1^` followed by `git push --force` onto `main`.' }
+          - { text: '`git restore --source=c1^ --staged .` without creating any new commit.' }
+          - { text: '`git bisect reset c1` to return `main` to the state before `c1`.' }
+        explanation: '`git revert --no-commit` applies the inverse of a commit range to the index without committing immediately, letting you test and record one atomic revert commit.'
+      - id: safe-undo-rules
+        kind: multiple
+        prompt: 'Which practices follow the public-history rule when undoing mistakes in a shared repository?'
+        options:
+          - { text: 'Using `git revert` to undo a commit already on `main` or any shared branch.', correct: true }
+          - { text: 'Using `git reset --soft` or `git commit --amend` strictly on local commits nobody else has pulled.', correct: true }
+          - { text: 'Recovering a commit dropped by `reset --hard` via its hash in `git reflog` and a rescue branch.', correct: true }
+          - { text: 'Running `git reset --hard` and `git push --force` on `main` if the bug merged less than an hour ago.' }
+        explanation: 'Elapsed time does not make rewriting public history safe: once shared, `main` is immutable. Rewrite history only for strictly private commits.'
+      - id: reset-modes-compare
+        kind: multiple
+        prompt: 'When comparing the three modes of `git reset HEAD~1`, which statements are accurate?'
+        options:
+          - { text: '`--soft` moves the branch pointer and keeps changes in the staging area.', correct: true }
+          - { text: '`--mixed` moves the branch pointer, clears staging, and keeps changes in the working tree.', correct: true }
+          - { text: '`--hard` moves the branch pointer, clears staging, and overwrites tracked files in the working tree.', correct: true }
+          - { text: '`--hard` also deletes untracked files just like `git clean -fd`.' }
+        explanation: 'All three modes move the branch pointer but differ in which local areas they reset; `--hard` only resets tracked files and leaves untracked files untouched.'
+      - id: order-reflog-rescue
+        kind: order
+        prompt: 'You ran `git reset --hard HEAD~2` by mistake and lost two local commits you had already recorded. Put the safe recovery steps in order.'
+        steps:
+          - 'Run `git reflog` to inspect recent `HEAD` positions'
+          - 'Identify the hash of the lost tip commit right before the `reset: moving to...` entry'
+          - 'Create a rescue branch pointing to that commit with `git switch -c rescue <hash>`'
+          - 'Verify with `git log` and local tests that all files are intact'
+        explanation: 'Creating a new branch at the reflog hash recovers commits non-destructively before deciding how to integrate them.'
+      - id: order-shared-revert
+        kind: order
+        prompt: 'A commit already merged into `main` broke PDF exports in production. Order the safe team workflow to undo it.'
+        steps:
+          - 'Update local `main` with `git switch main` and `git pull --ff-only origin main`'
+          - 'Create a dedicated branch such as `fix/revert-pdf-export` from `main`'
+          - 'Run `git revert <hash>` and document the rollback rationale in the commit message'
+          - 'Run tests, push the branch, and open a Pull Request into `main`'
+        explanation: 'Reverting on a branch cut from fresh `main` respects branch protection, documents the incident, and keeps public hashes intact.'
+      - id: order-clean-local-mistake
+        kind: order
+        prompt: 'You accidentally staged `config.local.ts` with `git add` and also decided to discard the temporary test edits inside that same file. Put the steps in order.'
+        steps:
+          - 'Confirm via `git status` that `config.local.ts` is currently staged'
+          - 'Unstage it with `git restore --staged config.local.ts`'
+          - 'Check `git diff config.local.ts` to make sure nothing worth keeping is lost'
+          - 'Discard the local edits on disk with `git restore config.local.ts`'
+        explanation: 'Inspecting the diff before discarding prevents accidental loss; unstage first, then restore the working tree copy.'
+      - id: fill-restore-staged
+        kind: fill
+        prompt: 'To unstage `app.ts` without losing your edits on disk, you run `git restore --______ app.ts`.'
+        accept: [staged, --staged]
+        explanation: 'The `--staged` option limits `git restore` to the index and leaves your working tree edits untouched.'
+      - id: fill-revert-command
+        kind: fill
+        prompt: 'To safely undo a commit already on `main` by creating a new inverse commit, you run `git ______ <hash>`.'
+        accept: [revert]
+        explanation: '`git revert` adds a new commit applying the inverse patch without rewriting shared history.'
+      - id: fill-reflog-command
+        kind: fill
+        prompt: 'The local log of `HEAD` movements that lets you locate a commit dropped by `reset --hard` is inspected with `git ______`.'
+        accept: [reflog]
+        explanation: '`git reflog` keeps prior `HEAD` hashes for weeks, acting as a safety net after accidental resets or rebases.'
+      - id: tf-revert-rewrites
+        kind: truefalse
+        prompt: '`git revert` deletes the faulty commit from history so it disappears from `git log`.'
+        answer: false
+        explanation: 'False: `git revert` preserves the original commit in history and appends a new commit that reverses its changes.'
+      - id: tf-reset-hard-shared
+        kind: truefalse
+        prompt: 'Running `git reset --hard` followed by `git push --force` on `main` is safe as long as the bug merged only a few minutes ago.'
+        answer: false
+        explanation: 'False: the moment teammates or CI pipelines pull `main`, rewriting its history causes divergence and risks erasing work.'

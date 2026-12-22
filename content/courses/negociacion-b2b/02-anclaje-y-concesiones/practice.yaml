@@ -1,126 +1,321 @@
 type: QUIZ
 settings:
-  minTimeSec: 40
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
-    title: Anclar y conceder
-    intro: Los números cambian en cada intento.
-    itemsPerAttempt: 5
+    title: Estrategia de anclaje y patrón de concesiones
+    intro: Responde 10 preguntas al azar con cálculos variables y escenarios B2B sobre apertura, anclaje y concesiones condicionadas.
+    itemsPerAttempt: 10
     items:
-      - id: final-price
+      - id: cumulative-concessions
         kind: numeric
-        prompt: 'Tu primera oferta es **{oferta} USD**. Haces tres concesiones del **6 %, 3 % y 1 %** calculadas sobre la oferta inicial. ¿En qué precio terminas, en USD?'
+        prompt: 'Tu primera oferta es **{oferta} USD**. Planificas tres concesiones decrecientes del **6 %, 3 % y 1 %**, todas calculadas sobre la oferta inicial. Si llegas al límite de tu plan, ¿en qué precio cierras (en USD)?'
         vars:
           oferta: { min: 40000, max: 90000, step: 2500 }
-        answer: oferta * (1 - 0.10)
+        answer: round(oferta * 0.90, 0)
         tolerance: 1
         unit: USD
-        explanation: 'Las concesiones suman 10 % de la oferta inicial: oferta × 0,90.'
-      - id: midpoint
+        explanation: 'Las concesiones acumuladas suman 10 % de la oferta inicial (6 % + 3 % + 1 %), por lo que el precio final es oferta × 0,90.'
+      - id: midpoint-estimate
         kind: numeric
-        prompt: 'Abres en **{tuya} USD** y el cliente en **{suya} USD**. Si el acuerdo termina en el punto medio, ¿en qué precio cierra?'
+        prompt: 'Abres una propuesta B2B en **{tuya} USD** con criterios de mercado y el cliente contraoferta en **{suya} USD**. Si el acuerdo cierra exactamente en el punto medio entre ambas aperturas, ¿cuál será el precio final en USD?'
         vars:
-          tuya: { min: 50000, max: 80000, step: 1000 }
-          suya: { min: 30000, max: 48000, step: 1000 }
-        answer: (tuya + suya) / 2
+          tuya: { min: 52000, max: 84000, step: 2000 }
+          suya: { min: 32000, max: 48000, step: 2000 }
+        answer: round((tuya + suya) / 2, 0)
         tolerance: 1
         unit: USD
-        explanation: Punto medio = (oferta propia + oferta del cliente) ÷ 2.
-      - id: who-opens
+        explanation: 'El punto medio es (tu oferta + oferta del cliente) ÷ 2; por eso un ancla inicial sólida desplaza el centro esperado a tu favor.'
+      - id: discount-margin-impact
+        kind: numeric
+        prompt: 'Ofreces un contrato anual a **{precio} USD** cuyo coste directo fijo de entrega es **{costo} USD**. Si concedes un descuento del **{desc} %** sobre el precio sin reducir el alcance ni el coste, ¿cuál será tu nuevo margen bruto en USD?'
+        vars:
+          precio: { min: 50000, max: 90000, step: 10000 }
+          costo: { min: 25000, max: 35000, step: 5000 }
+          desc: { min: 5, max: 15, step: 5 }
+        answer: round(precio * (1 - desc / 100) - costo, 0)
+        tolerance: 1
+        unit: USD
+        explanation: 'Nuevo margen bruto = precio × (1 − descuento/100) − coste directo. Como el coste no cambia, cada dólar descontado sale íntegro de tu ganancia.'
+      - id: when-to-open-first
         kind: single
-        prompt: Conoces bien el mercado y el valor de tu servicio. ¿Te conviene hacer la primera oferta?
+        prompt: 'Vendes un servicio de consultoría que conoces al detalle: sabes los precios de mercado, tu coste y el rango presupuestario del cliente. Tu compañero duda si dejar que el cliente diga el primer número. ¿Qué conviene hacer?'
         options:
-          - { text: 'Sí: la primera oferta ancla la negociación a tu favor', correct: true }
-          - { text: 'No: quien abre siempre pierde' }
-          - { text: 'Da igual quién abra' }
-          - { text: 'Solo si la oferta es tu precio de reserva' }
-        explanation: Con buena información, abrir permite fijar el ancla; sin información, mejor escuchar primero.
-      - id: pattern
+          - { text: 'Hacer tú la primera oferta con una cifra ambiciosa, precisa y respaldada por criterios de mercado para fijar el ancla.', correct: true }
+          - { text: 'Esperar siempre a que el comprador abra porque quien habla primero pierde ventaja en toda negociación.' }
+          - { text: 'Abrir directamente en tu precio de reserva mínimo para cerrar en la primera reunión sin regateo.' }
+          - { text: 'Dar un rango amplio sin criterios («entre 40 000 y 90 000 USD») para que el cliente elija.' }
+        explanation: 'Con buena información sobre el valor y el mercado, abrir primero ancla el resultado a tu favor; dar un rango amplio hace que el comprador se ancle de inmediato en el extremo inferior.'
+      - id: when-not-to-open
         kind: single
-        prompt: ¿Qué patrón de concesiones comunica mejor que te acercas a tu límite?
+        prompt: 'Estás vendiendo una patente industrial única a un gran fabricante de un sector que apenas conoces; ellos tienen un equipo entero valorando ese tipo de activos y tú no tienes referencias fiables. ¿Qué conviene respecto a la primera oferta?'
         options:
-          - { text: '6 %, 3 %, 1 %', correct: true }
-          - { text: '5 %, 5 %, 5 %' }
-          - { text: '1 %, 3 %, 6 %' }
-          - { text: '15 % de una vez' }
-        explanation: Las concesiones decrecientes señalan que queda cada vez menos margen.
-      - id: if-then
+          - { text: 'Hacer preguntas exploratorias y dejar que la contraparte abra primero para obtener información antes de anclar.', correct: true }
+          - { text: 'Lanzar una cifra inventada alta sin criterios para probar suerte con el efecto de anclaje.' }
+          - { text: 'Abrir con una cifra conservadora baja para no asustar al comprador.' }
+          - { text: 'Rechazar hablar de precio hasta que envíen el contrato legal redactado.' }
+        explanation: 'Cuando existe fuerte asimetría de información en tu contra, abrir primero conlleva alto riesgo de subvalorar el activo; escuchar primero aporta datos valiosos.'
+      - id: defuse-extreme-anchor
         kind: single
-        prompt: El cliente pide un 5 % de descuento. ¿Cuál es la respuesta más profesional?
+        prompt: 'El valor de mercado de tu proyecto es 75 000 USD y tu suelo es 62 000 USD. El director de compras abre diciendo: «Nuestro presupuesto es 35 000 USD, ¿cuánto puedes bajar?». ¿Cuál es la respuesta profesional?'
         options:
-          - { text: '«Si firmamos un contrato de 24 meses con pago anticipado, puedo ajustar un 3 %.»', correct: true }
-          - { text: '«De acuerdo, 5 %.»' }
-          - { text: '«No hacemos descuentos nunca.»' }
-          - { text: '«Te doy un 7 % si firmas hoy.»' }
-        explanation: Cada concesión se intercambia por algo de valor para ti, y no tiene por qué ser del tamaño pedido.
-      - id: extreme-anchor
+          - { text: 'Nombrar la brecha sin contraofertar al instante, desanclar pidiendo los criterios detrás de 35 000 USD y luego presentar tu cifra con desglose de valor.', correct: true }
+          - { text: 'Contraofertar de inmediato con 115 000 USD para que el punto medio matemático vuelva a 75 000 USD.' }
+          - { text: 'Aceptar el marco de 35 000 USD y ofrecer 62 000 USD explicando que es tu límite mínimo.' }
+          - { text: 'Terminar la reunión de golpe porque una apertura agresiva demuestra mala fe.' }
+        explanation: 'Contraofertar inmediatamente valida el ancla extrema y convierte la charla en regateo absurdo; primero se neutraliza el número pidiendo criterios y se reencuadra el valor.'
+      - id: decreasing-pattern-signal
+        kind: single
+        prompt: 'En tres rondas de negociación, el proveedor A cede 4 000 USD, luego 2 000 USD y finalmente 500 USD; el proveedor B cede 2 500 USD en la primera ronda, 2 500 USD en la segunda y 2 500 USD en la tercera. Ambos bajaron casi lo mismo, pero ¿qué diferencia percibe compras?'
+        options:
+          - { text: 'El patrón decreciente de A señala credibilidad y cercanía a su límite; el patrón constante de B invita a pedir una cuarta rebaja igual.', correct: true }
+          - { text: 'El patrón constante de B transmite mayor estabilidad financiera y cierra antes que A.' }
+          - { text: 'Compras percibe exactamente lo mismo porque solo importa el descuento total acumulado.' }
+          - { text: 'El patrón decreciente de A genera desconfianza porque su primera concesión fue la más grande.' }
+        explanation: 'El ritmo decreciente comunica agotamiento progresivo del margen; ceder siempre en bloques iguales enseña al comprador que presionar una vez más produce otro recorte.'
+      - id: conditional-concession-reply
+        kind: single
+        prompt: 'El cliente te pide un 6 % de descuento en una implementación SaaS de 60 000 USD. Tu plan te permite ceder hasta un 4 % en primera ronda si obtienes mejor flujo de caja o plazo. ¿Qué respondes?'
+        options:
+          - { text: '«Si cerramos contrato a 24 meses con pago anual anticipado, puedo ajustar un 3,5 % el precio del primer año.»', correct: true }
+          - { text: '«Te concedo un 4 % ahora para demostrar buena voluntad y luego vemos las condiciones de pago.»' }
+          - { text: '«Nunca hacemos descuentos bajo ninguna circunstancia, el precio es fijo.»' }
+          - { text: '«De acuerdo con el 6 % si me aseguras verbalmente que renovaremos el próximo año.»' }
+        explanation: 'La fórmula condicional «si tú… entonces yo…» intercambia una concesión menor a la pedida por un compromiso concreto y verificable (plazo y pago), no por promesas vagas.'
+      - id: precise-vs-round-anchor
+        kind: single
+        prompt: 'Vas a enviar una propuesta de servicios anuales. Estás decidiendo entre presentar el precio como «60 000 USD» o como «58 750 USD» respaldado por un desglose de horas y licencias. ¿Qué efecto tiene la cifra precisa?'
+        options:
+          - { text: 'Comunica un cálculo riguroso basado en costes reales y suele producir contraofertas más cercanas a tu ancla.', correct: true }
+          - { text: 'Hace pensar al comprador que ya aplicaste un descuento previo y le lleva a pedir otro mayor.' }
+          - { text: 'Solo sirve en ventas minoristas, mientras que en B2B siempre se prefieren múltiplos de 10 000.' }
+          - { text: 'Reduce el efecto de anclaje porque es más difícil de recordar que un número redondo.' }
+        explanation: 'La investigación empírica (Mason et al.) muestra que las anclas precisas transmiten rigor analítico y reducen la magnitud de las contraofertas.'
+      - id: split-the-difference-trap
+        kind: single
+        prompt: 'Abriste en 80 000 USD (justificado por el mercado) y compras contraofertó en 44 000 USD sin justificación. Luego proponen: «Seamos justos y partamos la diferencia en 62 000 USD». Tu precio de reserva es 65 000 USD. ¿Cómo reaccionas?'
+        options:
+          - { text: 'Rechazar el promedio mecánico porque 44 000 USD carece de criterio objetivo y 62 000 USD cae bajo tu reserva; volver a desglosar valor y alcance.', correct: true }
+          - { text: 'Aceptar 62 000 USD porque partir la diferencia es el estándar de justicia en negociación B2B.' }
+          - { text: 'Proponer partir la diferencia de nuevo entre 80 000 y 62 000 USD sin revisar el alcance.' }
+          - { text: 'Subir tu apertura a 100 000 USD retroactivamente para reequilibrar el promedio.' }
+        explanation: '«Partir la diferencia» solo es justo si ambas cifras iniciales son legítimas; aceptar el centro frente a un ancla extrema premia la arbitrariedad y aquí viola tu reserva.'
+      - id: strong-anchor-traits
+        kind: multiple
+        prompt: '¿Qué características convierten una primera oferta en un ancla profesional y efectiva en B2B?'
+        options:
+          - { text: 'Es ambiciosa dentro del extremo realista de la ZOPA, dejando margen para conceder.', correct: true }
+          - { text: 'Viene respaldada en la misma conversación por criterios externos verificables.', correct: true }
+          - { text: 'Utiliza una cifra precisa derivada de un cálculo explícito en lugar de un número redondo arbitrario.', correct: true }
+          - { text: 'Se coloca deliberadamente al triple del precio de mercado para maximizar el punto medio.' }
+        explanation: 'Un ancla absurda (triple del mercado) destruye credibilidad y bloquea el trato; un ancla profesional combina ambición realista, precisión y criterios objetivos.'
+      - id: low-cost-high-value-concessions
+        kind: multiple
+        prompt: 'Antes de tocar el precio unitario de un contrato SaaS, ¿qué concesiones asimétricas (bajo coste para ti, alto valor para el cliente) conviene ofrecer en el «si tú… entonces yo…»?'
+        options:
+          - { text: 'Incluir dos sesiones extra de capacitación en línea para el equipo del cliente.', correct: true }
+          - { text: 'Ofrecer acceso anticipado de 15 días al entorno de pruebas antes del arranque oficial.', correct: true }
+          - { text: 'Alinear el calendario de facturación con el inicio del año fiscal del comprador.', correct: true }
+          - { text: 'Aplicar un 15 % de descuento directo en la tarifa recurrente sin cambiar nada más.' }
+        explanation: 'Capacitación, onboarding anticipado y calendario de facturación tienen coste marginal bajo pero resuelven fricciones reales del cliente sin erosionar el precio recurrente.'
+      - id: disciplined-concession-habits
+        kind: multiple
+        prompt: '¿Qué hábitos distinguen a un negociador senior al gestionar concesiones en un trato complejo?'
+        options:
+          - { text: 'Llevar un registro escrito de cada concesión hecha y recibida durante todo el proceso.', correct: true }
+          - { text: 'Conceder despacio y con esfuerzo visible para que la contraparte valore lo obtenido.', correct: true }
+          - { text: 'Recalcular el impacto en margen bruto antes de aprobar cualquier descuento de precio.', correct: true }
+          - { text: 'Ofrecer toda la flexibilidad disponible en la primera llamada para cerrar rápido.' }
+        explanation: 'Registrar el intercambio, dosificar el ritmo y cuidar el margen bruto evitan regalar valor; ceder todo en la primera llamada destruye la percepción de valor.'
+      - id: order-defuse-extreme
+        kind: order
+        prompt: 'El comprador abre con un ancla extrema un 45 % por debajo del mercado. Ordena los pasos profesionales para neutralizarla.'
+        steps:
+          - 'Mantener la calma y evitar responder de inmediato con una contraoferta refleja'
+          - 'Nombrar con respeto la distancia entre su número y el alcance requerido'
+          - 'Pedirle los criterios o supuestos en los que basó esa cifra para exponer la brecha'
+          - 'Reencuadrar la conversación con criterios externos de mercado y presentar entonces tu propia ancla fundamentada'
+        explanation: 'Desactivar el ancla ajena mediante preguntas y criterios antes de introducir tu cifra evita que el punto medio quede arrastrado al terreno extremo.'
+      - id: order-concession-plan
+        kind: order
+        prompt: 'Ordena los pasos para construir tu plan de anclaje y concesiones antes de una negociación comercial.'
+        steps:
+          - 'Confirmar tu coste directo, tu precio de reserva y tu objetivo de cierre'
+          - 'Definir una primera oferta precisa y justificable que deje espacio hacia el objetivo'
+          - 'Dividir el margen total disponible en 2 o 3 tramos decrecientes con tope claro'
+          - 'Asociar a cada tramo una contrapartida verificable («si tú… entonces yo…») y registrar cada intercambio en vivo'
+        explanation: 'Un plan ordenado de reserva → apertura → escalera decreciente → contrapartidas impide improvisar descuentos bajo presión.'
+      - id: fill-anchoring-term
+        kind: fill
+        prompt: 'El sesgo cognitivo por el cual el primer número puesto sobre la mesa atrae el resultado final de la negociación se llama efecto de _______.'
+        accept: [anclaje, ancla]
+        explanation: 'El efecto de anclaje (Tversky y Kahneman) explica por qué una primera oferta bien fundamentada influye decisivamente en el cierre.'
+      - id: fill-midpoint-term
+        kind: fill
+        prompt: 'La referencia estadística cercana a la que suelen converger muchos acuerdos entre las dos primeras ofertas razonables se denomina _____ _____.'
+        accept: [punto medio, punto intermedio]
+        explanation: 'Conocer la tendencia hacia el punto medio ayuda a calibrar tu primera oferta y a no legitimar anclas extremas de la contraparte.'
+      - id: tf-quick-concession-trust
         kind: truefalse
-        prompt: Si la otra parte abre con una oferta extrema, lo mejor es contraofertar de inmediato con el extremo opuesto.
+        prompt: 'Conceder rápidamente el primer descuento que pide el cliente sin pedir nada a cambio suele generar reciprocidad automática y detiene futuras peticiones de rebaja.'
         answer: false
-        explanation: Conviene nombrar el ancla extrema y volver a criterios objetivos antes de dar tu número.
-      - id: precise
-        kind: truefalse
-        prompt: Una primera oferta precisa (48 750 USD) suele percibirse como más fundamentada que una redonda (50 000 USD).
-        answer: true
-        explanation: Los números precisos comunican que hay un cálculo detrás y reducen los regateos en bloques grandes.
+        explanation: 'Falso: una concesión rápida y gratuita suele señalar que el precio inicial estaba inflado y anima a la contraparte a pedir descuentos adicionales.'
   en:
-    title: Anchor and concede
-    intro: Numbers change on every attempt.
-    itemsPerAttempt: 5
+    title: Anchoring strategy and concession patterns
+    intro: Answer 10 randomized questions with variable calculations and B2B scenarios on opening anchors and conditional concessions.
+    itemsPerAttempt: 10
     items:
-      - id: final-price
+      - id: cumulative-concessions
         kind: numeric
-        prompt: 'Your first offer is **{oferta} USD**. You make three concessions of **6%, 3% and 1%** computed on the initial offer. At what price do you end, in USD?'
+        prompt: 'Your opening offer is **{oferta} USD**. You plan three decreasing concessions of **6%, 3%, and 1%**, each calculated on the initial offer. If you reach the end of your plan, what is your final price (in USD)?'
         vars:
           oferta: { min: 40000, max: 90000, step: 2500 }
-        answer: oferta * (1 - 0.10)
+        answer: round(oferta * 0.90, 0)
         tolerance: 1
         unit: USD
-        explanation: 'The concessions add up to 10% of the initial offer: offer × 0.90.'
-      - id: midpoint
+        explanation: 'Total concessions sum to 10% of the initial offer (6% + 3% + 1%), leaving offer × 0.90.'
+      - id: midpoint-estimate
         kind: numeric
-        prompt: 'You open at **{tuya} USD** and the customer at **{suya} USD**. If the deal ends at the midpoint, at what price does it close?'
+        prompt: 'You open a B2B proposal at **{tuya} USD** backed by market benchmarks and the buyer counters at **{suya} USD**. If the deal settles right at the midpoint between both openings, what is the closing price in USD?'
         vars:
-          tuya: { min: 50000, max: 80000, step: 1000 }
-          suya: { min: 30000, max: 48000, step: 1000 }
-        answer: (tuya + suya) / 2
+          tuya: { min: 52000, max: 84000, step: 2000 }
+          suya: { min: 32000, max: 48000, step: 2000 }
+        answer: round((tuya + suya) / 2, 0)
         tolerance: 1
         unit: USD
-        explanation: Midpoint = (your offer + the customer's offer) ÷ 2.
-      - id: who-opens
+        explanation: 'Midpoint = (your offer + buyer''s offer) ÷ 2, which is why a solid opening anchor shifts the expected settlement in your favor.'
+      - id: discount-margin-impact
+        kind: numeric
+        prompt: 'You quote an annual contract at **{precio} USD** with fixed direct delivery costs of **{costo} USD**. If you grant a **{desc}%** price discount without reducing scope or cost, what is your new gross profit in USD?'
+        vars:
+          precio: { min: 50000, max: 90000, step: 10000 }
+          costo: { min: 25000, max: 35000, step: 5000 }
+          desc: { min: 5, max: 15, step: 5 }
+        answer: round(precio * (1 - desc / 100) - costo, 0)
+        tolerance: 1
+        unit: USD
+        explanation: 'New gross profit = price × (1 − discount/100) − direct cost. Because delivery cost stays fixed, every discounted dollar comes straight out of profit.'
+      - id: when-to-open-first
         kind: single
-        prompt: You know the market and the value of your service well. Should you make the first offer?
+        prompt: 'You sell a consulting engagement you know inside out: you know market rates, your delivery cost, and the buyer''s likely budget range. A colleague wonders if you should let the buyer name a price first. What should you do?'
         options:
-          - { text: 'Yes: the first offer anchors the negotiation in your favor', correct: true }
-          - { text: 'No: whoever opens always loses' }
-          - { text: 'It does not matter who opens' }
-          - { text: 'Only if the offer is your reservation price' }
-        explanation: With good information, opening lets you set the anchor; without it, listen first.
-      - id: pattern
+          - { text: 'Make the first offer using an ambitious, precise figure backed by market criteria to set the anchor.', correct: true }
+          - { text: 'Always wait for the buyer to open because whoever speaks first loses leverage in every negotiation.' }
+          - { text: 'Open directly at your walk-away floor to close on call one without haggling.' }
+          - { text: 'Quote a wide range without benchmarks ("between $40,000 and $90,000") so the buyer feels comfortable.' }
+        explanation: 'With strong market and value data, opening first pulls outcomes toward your anchor; giving a wide range simply causes the buyer to anchor on the bottom figure.'
+      - id: when-not-to-open
         kind: single
-        prompt: Which concession pattern best signals that you are approaching your limit?
+        prompt: 'You are selling a one-of-a-kind industrial patent to a major manufacturer in an industry you barely know; they employ a full valuation team while you lack reliable comps. How should you handle the opening offer?'
         options:
-          - { text: '6%, 3%, 1%', correct: true }
-          - { text: '5%, 5%, 5%' }
-          - { text: '1%, 3%, 6%' }
-          - { text: '15% at once' }
-        explanation: Decreasing concessions signal that less and less room is left.
-      - id: if-then
+          - { text: 'Ask diagnostic questions and let the counterparty open first to gather valuation data before anchoring.', correct: true }
+          - { text: 'Throw out a made-up high number with no criteria just to test the anchoring effect.' }
+          - { text: 'Open with a modest conservative price so you do not scare the buyer away.' }
+          - { text: 'Refuse to discuss price until they send a completed legal agreement.' }
+        explanation: 'Under severe information asymmetry against you, opening first risks severely underpricing the asset; letting the informed party go first reveals valuable data.'
+      - id: defuse-extreme-anchor
         kind: single
-        prompt: The customer asks for a 5% discount. What is the most professional answer?
+        prompt: 'Fair market value for your project is $75,000 and your floor is $62,000. Procurement opens with: "Our budget is $35,000—how close can you get?" What is the professional response?'
         options:
-          - { text: '"If we sign a 24-month contract with upfront payment, I can adjust 3%."', correct: true }
-          - { text: '"OK, 5%."' }
-          - { text: '"We never give discounts."' }
-          - { text: '"I''ll give you 7% if you sign today."' }
-        explanation: Every concession is traded for something of value to you, and it need not match the size requested.
-      - id: extreme-anchor
+          - { text: 'Name the gap without countering immediately, ask for the criteria behind $35,000, and then re-anchor with your value-backed number.', correct: true }
+          - { text: 'Counter immediately with $115,000 so the mathematical midpoint returns to $75,000.' }
+          - { text: 'Accept their $35,000 frame and offer $62,000 explaining it is your absolute minimum.' }
+          - { text: 'End the meeting abruptly because an aggressive anchor proves bad faith.' }
+        explanation: 'Countering immediately legitimizes an extreme anchor and triggers positional haggling; neutralize it via criteria questions before introducing your number.'
+      - id: decreasing-pattern-signal
+        kind: single
+        prompt: 'Over three rounds, Vendor A concedes $4,000, then $2,000, then $500; Vendor B concedes $2,500, then $2,500, then $2,500. Both gave nearly the same total, yet what difference does procurement read?'
+        options:
+          - { text: 'Vendor A''s shrinking steps credibly signal they are nearing their floor; Vendor B''s flat steps invite a fourth equal demand.', correct: true }
+          - { text: 'Vendor B''s steady steps convey financial discipline and close faster than Vendor A.' }
+          - { text: 'Procurement reads both identically because only total cumulative discount matters.' }
+          - { text: 'Vendor A''s shrinking steps hurt trust because the first concession was largest.' }
+        explanation: 'Decreasing steps signal diminishing room; equal-sized concessions teach the buyer that pushing one more time yields another identical discount.'
+      - id: conditional-concession-reply
+        kind: single
+        prompt: 'A prospect asks for a 6% discount on a $60,000 SaaS rollout. Your plan allows up to 4% in round one if you improve cash flow or contract length. What do you say?'
+        options:
+          - { text: '"If we sign a 24-month agreement with annual upfront payment, I can adjust year-one pricing by 3.5%."', correct: true }
+          - { text: '"I will grant 4% right now as a sign of goodwill, and we can sort out payment terms later."' }
+          - { text: '"We never discount under any circumstances—the price is non-negotiable."' }
+          - { text: '"You have 6% off if you verbally promise to renew next year."' }
+        explanation: 'Conditional "if you… then I…" reciprocity trades a smaller concession than asked for a verifiable business commitment rather than vague promises.'
+      - id: precise-vs-round-anchor
+        kind: single
+        prompt: 'You are preparing an annual services proposal and deciding between quoting "$60,000" or "$58,750" backed by an itemized hours-and-licensing breakdown. What effect does the precise figure create?'
+        options:
+          - { text: 'It signals rigorous bottom-up costing and tends to attract counteroffers closer to your anchor.', correct: true }
+          - { text: 'It makes buyers assume you already discounted and triggers a deeper pushback.' }
+          - { text: 'It works only in consumer retail, whereas B2B always favors multiples of $10,000.' }
+          - { text: 'It weakens anchoring because buyers forget non-round figures.' }
+        explanation: 'Empirical research (Mason et al.) shows precise anchors project analytical credibility and produce smaller counter-adjustments.'
+      - id: split-the-difference-trap
+        kind: single
+        prompt: 'You opened at $80,000 (backed by market benchmarks) and procurement countered at $44,000 with no justification. Next they say, "Let''s be fair and split the difference at $62,000." Your floor is $65,000. How do you respond?'
+        options:
+          - { text: 'Decline the mechanical split since $44,000 lacked objective criteria and $62,000 breaches your floor; return to value and scope breakdown.', correct: true }
+          - { text: 'Accept $62,000 because splitting the difference is the standard norm of fairness in B2B.' }
+          - { text: 'Offer to split the difference again between $80,000 and $62,000 without revisiting scope.' }
+          - { text: 'Raise your opening offer retroactively to $100,000 to rebalance the average.' }
+        explanation: 'Splitting the difference is fair only when both anchors are grounded; averaging against an arbitrary extreme rewards gamesmanship and here violates your reservation price.'
+      - id: strong-anchor-traits
+        kind: multiple
+        prompt: 'Which traits turn an opening offer into a credible, effective B2B anchor?'
+        options:
+          - { text: 'Ambitious near the favorable realistic edge of the ZOPA, leaving room to concede.', correct: true }
+          - { text: 'Paired right away with verifiable external criteria.', correct: true }
+          - { text: 'Expressed as a precise calculated figure rather than an arbitrary round number.', correct: true }
+          - { text: 'Set deliberately at three times market value to pull up the midpoint.' }
+        explanation: 'An absurd anchor (3× market) destroys credibility and stalls talks; effective anchors pair realistic ambition with precision and objective criteria.'
+      - id: low-cost-high-value-concessions
+        kind: multiple
+        prompt: 'Before discounting the recurring unit price on a SaaS deal, which asymmetric concessions (low cost to you, high value to the buyer) work best in "if you… then I…" trades?'
+        options:
+          - { text: 'Including two extra live online training sessions for the client''s team.', correct: true }
+          - { text: 'Granting 15 days of early sandbox access ahead of official go-live.', correct: true }
+          - { text: 'Aligning billing dates with the buyer''s fiscal year cycle.', correct: true }
+          - { text: 'Granting a flat 15% recurring price cut with no offsetting commitment.' }
+        explanation: 'Training, early access, and billing alignment cost little marginally yet solve real buyer friction without eroding recurring price.'
+      - id: disciplined-concession-habits
+        kind: multiple
+        prompt: 'Which habits distinguish senior negotiators managing concessions across complex deals?'
+        options:
+          - { text: 'Maintaining a written concession log tracking every give and get throughout the negotiation.', correct: true }
+          - { text: 'Conceding slowly and visibly so the counterparty values what they earn.', correct: true }
+          - { text: 'Recalculating gross-margin impact before approving any unit-price reduction.', correct: true }
+          - { text: 'Offering your maximum flexibility on call one to speed up signature.' }
+        explanation: 'Logging trades, pacing moves, and watching gross margin preserve value; conceding everything upfront erodes perceived worth.'
+      - id: order-defuse-extreme
+        kind: order
+        prompt: 'The buyer opens with an extreme anchor 45% below market. Order the professional steps to defuse it.'
+        steps:
+          - 'Stay composed and avoid firing back an immediate reflexive counteroffer'
+          - 'Respectfully name the gap between their number and the required scope'
+          - 'Ask for the criteria or assumptions behind their figure to surface the disconnect'
+          - 'Reframe around external market criteria and then present your own justified anchor'
+        explanation: 'Neutralizing an extreme anchor through questions and criteria before stating your figure keeps the midpoint from getting dragged into extreme territory.'
+      - id: order-concession-plan
+        kind: order
+        prompt: 'Order the steps to design your anchoring and concession plan before a commercial negotiation.'
+        steps:
+          - 'Confirm your direct cost, walk-away reservation price, and target closing price'
+          - 'Set a precise, justifiable opening offer leaving deliberate room toward your target'
+          - 'Divide your total concession budget into 2 or 3 decreasing increments with a hard cap'
+          - 'Pair each increment with a verifiable reciprocal ask ("if you… then I…") and log trades live'
+        explanation: 'Working sequentially from floor → anchor → decreasing ladder → give-gets stops you from improvising discounts under pressure.'
+      - id: fill-anchoring-term
+        kind: fill
+        prompt: 'The cognitive bias by which the first number placed on the table pulls the final deal outcome toward it is called the _________ effect.'
+        accept: [anchoring, anchor]
+        explanation: 'The anchoring effect (Tversky & Kahneman) explains why a well-grounded opening offer heavily shapes final settlement.'
+      - id: fill-midpoint-term
+        kind: fill
+        prompt: 'The reference point between two reasonable opening offers where many agreements tend to settle is called the ________.'
+        accept: [midpoint, mid-point, middle point]
+        explanation: 'Tracking the midpoint helps you calibrate your anchor and avoid validating extreme opening bids.'
+      - id: tf-quick-concession-trust
         kind: truefalse
-        prompt: If the other side opens with an extreme offer, it is best to counteroffer immediately with the opposite extreme.
+        prompt: 'Quickly granting the buyer''s first discount request with nothing in return reliably triggers automatic reciprocity and stops further price demands.'
         answer: false
-        explanation: Name the extreme anchor and return to objective criteria before giving your number.
-      - id: precise
-        kind: truefalse
-        prompt: A precise first offer (48,750 USD) tends to be perceived as better grounded than a round one (50,000 USD).
-        answer: true
-        explanation: Precise numbers signal a calculation behind them and reduce haggling in large chunks.
+        explanation: 'False: fast, unconditional concessions signal inflated initial pricing and typically encourage the counterparty to ask for more.'

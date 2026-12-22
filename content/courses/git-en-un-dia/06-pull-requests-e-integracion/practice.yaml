@@ -1,0 +1,338 @@
+type: SIMULATION
+content:
+  es:
+    title: 'PR #482: 840 líneas, revisión bloqueada y cierre de sprint'
+    intro: 'Tu equipo de 8 personas usa Squash and merge con Conventional Commits en `main` para publicar notas de versión automáticas. Tienes listo el trabajo de reembolsos multidivisa, pero mezclaste una actualización de librería de fechas y llevas 9 commits `wip`.'
+    competencies:
+      - { id: revision, label: Calidad y revisabilidad del PR }
+      - { id: historial, label: Limpieza de historial y estrategia }
+      - { id: entrega, label: Gestión de alcance y entrega }
+    start: abrir_pr
+    nodes:
+      abrir_pr:
+        text: 'Martes 10:00. Antes de abrir el PR `#482` revisas `git diff --stat main`: son 840 líneas en 26 archivos (560 del cambio de librería de fechas + 280 de reembolsos multidivisa) y 9 commits con asuntos como `wip` y `fix`. ¿Cómo preparas el PR?'
+        choices:
+          - text: 'Separo la actualización de la librería de fechas en un PR independiente pequeño (`chore(deps): ...`) y abro `#482` solo con las 280 líneas de reembolsos, descripción de contexto y plan de pruebas.'
+            next: revision_diego
+            effects: { revision: 2, entrega: 2 }
+            feedback: 'Dos PRs enfocados se revisan en 15 minutos en lugar de quedar atascados tres días.'
+          - text: 'Abro `#482` con las 840 líneas juntas porque ya está todo probado, pero añado una buena descripción explicando las dos partes.'
+            next: pr_gigante
+            effects: { revision: -1, entrega: -1 }
+            feedback: 'La descripción ayuda, pero un diff de 26 archivos desanima a los revisores y retrasa la aprobación.'
+          - text: 'Abro `#482` con las 840 líneas y el título automático `feature/refunds-wip`, dejando la descripción en blanco para no perder tiempo.'
+            next: pr_sin_contexto
+            effects: { revision: -2, historial: -1 }
+            feedback: 'Sin contexto ni alcance claro, ningún revisor sabe qué verificar ni si el cambio es seguro.'
+      pr_sin_contexto:
+        text: 'Miércoles 14:00. Nadie ha tocado `#482` en 28 horas. Diego (senior) comenta: «Son 26 archivos sin descripción ni pruebas indicadas; no sé qué parte es reembolsos y qué parte es la librería». ¿Qué haces?'
+        choices:
+          - text: 'Extraigo el cambio de librería a un PR previo pequeño, dejo `#482` acotado a reembolsos, hago autorrevisión del diff y añado contexto y comando de pruebas.'
+            next: revision_diego
+            effects: { revision: 2, entrega: 1 }
+            feedback: 'Diego agradece la división y comienza a revisar en diez minutos.'
+          - text: 'Respondo en el comentario diciendo «básicamente añade reembolsos y actualiza fechas, las pruebas están en el repo» sin dividir el PR.'
+            next: pr_gigante
+            effects: { revision: -1 }
+            feedback: 'Diego sigue teniendo que leer 840 líneas mezcladas, así que lo pospone al final del día.'
+          - text: 'Pido a un compañero recién llegado que me dé un «LGTM» rápido para desbloquear el botón de fusión.'
+            next: final_deuda
+            effects: { revision: -3, entrega: -2 }
+            feedback: 'Conseguir una aprobación simbólica en un PR gigante sin revisión real introduce bugs silenciosos en producción.'
+      pr_gigante:
+        text: 'Miércoles 17:00. Diego empieza a revisar las 840 líneas y comenta que la mezcla dificulta aislar riesgos: propone dividir la actualización de librería antes de aprobar reembolsos. ¿Qué decides?'
+        choices:
+          - text: 'Acepto su sugerencia, saco el PR de dependencias primero y actualizo `#482` para que muestre únicamente las 280 líneas de reembolsos.'
+            next: revision_diego
+            effects: { revision: 2, entrega: 1 }
+            feedback: 'Invertir 15 minutos en dividir destraba la revisión y reduce el riesgo de rollback.'
+          - text: 'Insisto en mantenerlo todo unido porque faltan 24 horas para el cierre del sprint y dividir «haría perder tiempo».'
+            next: feedback_revisor
+            effects: { revision: -1, entrega: -1 }
+            feedback: 'Diego accede a seguir revisando a regañadientes, pero tarda el doble y deja observaciones pendientes.'
+          - text: 'Cierro `#482` y fusiono la rama a mano en local sobre `main` si tengo permisos.'
+            next: final_fallido
+            effects: { revision: -3, historial: -2 }
+            feedback: 'Saltarse el Pull Request anula la revisión por pares y rompe el proceso del equipo.'
+      revision_diego:
+        text: 'Miércoles 11:30. Diego revisa tus 280 líneas en 20 minutos y deja dos comentarios técnicos precisos: falta manejar divisas sin decimales (como JPY) y una prueba de exportación vacía. Mientras tanto, Sofía (PM) te escribe: «¿Puedes meter también en este PR un cambio de cabecera CSV del ticket `#510`?». ¿Cómo respondes?'
+        choices:
+          - text: 'Respondo a Sofía que `#510` saldrá limpio en un PR aparte hoy mismo tras cerrar `#482`, y me enfoco en resolver los dos comentarios de Diego.'
+            next: feedback_revisor
+            effects: { entrega: 2, revision: 1 }
+            feedback: 'Mantienes el alcance intacto, proteges la fecha de entrega y no invalidas la revisión ya avanzada de Diego.'
+          - text: 'Meto el cambio del ticket `#510` dentro de `#482` para complacer a Sofía y ahorrar un PR.'
+            next: scope_creep
+            effects: { entrega: -2, revision: -2 }
+            feedback: 'Acabas de mezclar otro módulo con nuevos revisores requeridos dentro de un PR casi aprobado.'
+          - text: 'Ignoro el comentario de JPY de Diego argumentando que hoy casi no tenemos clientes japoneses y le pido aprobar así.'
+            next: final_deuda
+            effects: { revision: -2, entrega: -1 }
+            feedback: 'Descartar un caso límite real de multidivisa sin acuerdo técnico deja un bug latente en facturación.'
+      scope_creep:
+        text: 'Jueves 09:30. Al incluir el ticket `#510`, se activan dos revisores automáticos de otro equipo (`CODEOWNERS`) y el CI falla en una prueba de reportes fiscales que no controlas. El cierre del sprint es a las 16:00. ¿Qué haces?'
+        choices:
+          - text: 'Revierto el cambio de `#510` fuera de `#482` a una rama nueva `feat/csv-headers-510`, dejo `#482` limpio y explico a Sofía por qué así entregamos reembolsos hoy sin bloquearnos.'
+            next: feedback_revisor
+            effects: { entrega: 2, revision: 1 }
+            feedback: 'Corregir el alcance a tiempo salva la entrega principal del sprint.'
+          - text: 'Pido a Sofía que hable con el director para que aprueben `#482` aunque falle la prueba de reportes fiscales.'
+            next: final_fallido
+            effects: { entrega: -3, revision: -2 }
+            feedback: 'Escalar para fusionar con CI roto traslada el fallo directamente a producción.'
+          - text: 'Mantengo ambos cambios y espero hasta el viernes a que el otro equipo pueda revisar `#510`.'
+            next: final_deuda
+            effects: { entrega: -2 }
+            feedback: 'Reembolsos multidivisa, que ya estaba listo, pierde el sprint por culpa de un cambio ajeno.'
+      feedback_revisor:
+        text: 'Jueves 10:15. Ya escribiste el arreglo para divisas sin decimales (JPY) y la prueba de exportación vacía. Diego todavía tiene abierta la pestaña de revisión de `#482`. ¿Cómo subes las correcciones?'
+        choices:
+          - text: 'Añado un commit nuevo hacia adelante (`fix(refunds): handle zero-decimal currencies like JPY`) y hago `git push`, respondiendo en cada hilo de Diego.'
+            next: main_avanzado
+            effects: { revision: 2, historial: 1 }
+            feedback: 'Diego ve en 30 segundos únicamente tus 18 líneas nuevas mediante «cambios desde tu última revisión» y aprueba el PR.'
+          - text: 'Hago `git rebase -i` para reescribir los 9 commits anteriores, los mezclo con el arreglo de JPY y subo con `git push --force-with-lease`.'
+            next: revision_perdida
+            effects: { revision: -1, historial: -1 }
+            feedback: 'Al reescribir la rama en mitad de la revisión, la plataforma perdió el diff incremental y Diego debe releer todo el PR.'
+          - text: 'Modifico los archivos solo en la interfaz web sin correr pruebas locales y marco los comentarios como resueltos sin responder.'
+            next: final_deuda
+            effects: { revision: -2, entrega: -1 }
+            feedback: 'Cerrar hilos sin validar localmente ni confirmar qué cambió erosiona la confianza en el equipo.'
+      revision_perdida:
+        text: 'Diego comenta: «Al forzar el push se perdió el rastro de lo que cambiaste desde ayer; dime exactamente dónde quedó el arreglo de JPY». ¿Cómo respondes?'
+        choices:
+          - text: 'Le indico el enlace directo a las líneas modificadas, le pido disculpas por reescribir durante la revisión y confirmo que en adelante usaré commits hacia adelante porque el repo fusiona con Squash.'
+            next: main_avanzado
+            effects: { revision: 2, historial: 1 }
+            feedback: 'Transparencia y aprendizaje rápido: Diego verifica el bloque de JPY y aprueba.'
+          - text: 'Le digo que lea todo el PR otra vez porque «igual son solo unas 280 líneas».'
+            next: final_aceptable
+            effects: { revision: -2 }
+            feedback: 'Diego aprueba horas después, pero generas fricción innecesaria y retrasas el despliegue.'
+          - text: 'Rehago otro rebase forzado para ver si GitHub reconstruye la vista anterior.'
+            next: final_deuda
+            effects: { historial: -2, revision: -2 }
+            feedback: 'Otro force-push empeora el ruido y reinicia nuevamente las comprobaciones.'
+      main_avanzado:
+        text: 'Jueves 11:20. `#482` está aprobado por Diego, pero `main` avanzó 4 commits esta mañana (uno tocó el archivo compartido `src/currencies.ts`) y el botón de fusión avisa que la rama está desactualizada. ¿Qué haces antes de fusionar?'
+        choices:
+          - text: 'Actualizo mi rama con `git fetch origin && git merge origin/main`, valido que `src/currencies.ts` no choque con mi lógica, subo y espero a que CI vuelva a ponerse en verde.'
+            next: estrategia_fusion
+            effects: { entrega: 2, historial: 1 }
+            feedback: 'CI corre contra el estado real de `main` y pasa al 100 % sin regresiones de integración.'
+          - text: 'Pido a un admin que habilite la fusión sin actualizar contra `main` porque mi CI ya estaba verde hace dos horas.'
+            next: final_aceptable
+            effects: { entrega: -1, revision: -1 }
+            feedback: 'Fusionar sin validar contra los nuevos commits de `src/currencies.ts` arriesga romper `main` para todo el equipo.'
+          - text: 'Ejecuto `git push --force` sobre `main` para sustituir los 4 commits de la mañana.'
+            next: final_fallido
+            effects: { historial: -3, entrega: -3 }
+            feedback: 'Sobrescribir `main` destruye el trabajo fusionado por tus compañeros esa mañana.'
+      estrategia_fusion:
+        text: 'Jueves 11:30. CI está verde sobre `main` actualizado y `#482` tiene 10 commits acumulados (`wip`, `fix lint`, respuestas de revisión). Recuerda que tu equipo usa **Squash and merge** y genera notas de versión desde Conventional Commits. ¿Cómo ejecutas la fusión final?'
+        choices:
+          - text: 'Elijo **Squash and merge**, edito el título a `feat(refunds): export multi-currency refund reports (#482)` con un resumen limpio en el cuerpo, confirmo y borro la rama remota.'
+            next: final_ideal
+            effects: { historial: 2, entrega: 2, revision: 1 }
+            feedback: '`main` recibe un único commit atómico, lineal, compatible con el generador de changelog y fácil de revertir.'
+          - text: 'Elijo **Squash and merge**, pero dejo el título por defecto `feature/refunds-wip` y el cuerpo con los 9 mensajes `wip` sin limpiar.'
+            next: final_aceptable
+            effects: { historial: -1 }
+            feedback: 'La historia es lineal, pero el mensaje sucio queda fuera del changelog automático y dificulta la auditoría futura.'
+          - text: 'Cambio la opción a **Rebase and merge** para meter los 10 commits `wip` y `fix lint` directamente en `main` sin limpiarlos.'
+            next: final_deuda
+            effects: { historial: -2 }
+            feedback: 'Introduces commits intermedios rotos o sin significado en `main`, complicando futuros `git bisect` y `git revert`.'
+      final_ideal:
+        text: Fin del escenario.
+        ending:
+          title: Integración ágil e historial impecable
+          text: 'Dividiste el trabajo en PRs enfocados, protegiste el alcance frente al scope creep, respondiste a la revisión sin romper el diff incremental, sincronizaste contra `main` con CI verde y aplicaste Squash and merge con un mensaje Conventional Commits limpio.'
+          score: 1
+      final_aceptable:
+        text: Fin del escenario.
+        ending:
+          title: PR fusionado con mejoras pendientes
+          text: 'La funcionalidad llegó a `main`, pero quedaron detalles mejorables en la limpieza del mensaje de squash, la verificación previa contra `main` o la agilidad con tu revisor.'
+          score: 0.7
+      final_deuda:
+        text: Fin del escenario.
+        ending:
+          title: Integración lenta o con historial ruidoso
+          text: 'Mezclar cambios ajenos, forzar rebases en mitad de la revisión o subir commits `wip` a `main` encarece futuras auditorías y retrasa las entregas del equipo.'
+          score: 0.4
+      final_fallido:
+        text: Fin del escenario.
+        ending:
+          title: Proceso de integración vulnerado
+          text: 'Saltarse la revisión, fusionar con CI rojo o forzar cambios sobre `main` rompe el contrato de calidad que protege a producción y al resto del equipo.'
+          score: 0.15
+  en:
+    title: 'PR #482: 840 lines, stalled review, and sprint close'
+    intro: 'Your 8-person team uses Squash and merge with Conventional Commits on `main` to generate automated release notes. Your multi-currency refund feature is done, but you bundled a date-library upgrade and have 9 `wip` commits.'
+    competencies:
+      - { id: revision, label: PR quality & reviewability }
+      - { id: historial, label: History hygiene & strategy }
+      - { id: entrega, label: Scope & delivery discipline }
+    start: abrir_pr
+    nodes:
+      abrir_pr:
+        text: 'Tuesday 10:00 a.m. Before opening PR `#482`, `git diff --stat main` shows 840 lines across 26 files (560 from the date-library upgrade + 280 for multi-currency refunds) and 9 commits like `wip` and `fix`. How do you prepare the PR?'
+        choices:
+          - text: 'Split the date-library upgrade into a small standalone PR (`chore(deps): ...`) and open `#482` with only the 280 refund lines, context summary, and test plan.'
+            next: revision_diego
+            effects: { revision: 2, entrega: 2 }
+            feedback: 'Two focused PRs get reviewed in 15 minutes instead of stalling for three days.'
+          - text: 'Open `#482` with all 840 lines together since everything passes, writing a clear description explaining both parts.'
+            next: pr_gigante
+            effects: { revision: -1, entrega: -1 }
+            feedback: 'The description helps, yet a 26-file diff intimidates reviewers and delays approval.'
+          - text: 'Open `#482` with all 840 lines, auto-generated title `feature/refunds-wip`, and a blank description to save time.'
+            next: pr_sin_contexto
+            effects: { revision: -2, historial: -1 }
+            feedback: 'With no context or clear scope, reviewers cannot tell what to verify or whether the change is safe.'
+      pr_sin_contexto:
+        text: 'Wednesday 2:00 p.m. Nobody has touched `#482` in 28 hours. Diego (senior) comments: "This spans 26 files with no description or test steps; I cannot tell what is refunds versus library upgrades." What do you do?'
+        choices:
+          - text: 'Extract the library upgrade into a small prerequisite PR, trim `#482` down to refunds, self-review the diff, and add context plus the exact test command.'
+            next: revision_diego
+            effects: { revision: 2, entrega: 1 }
+            feedback: 'Diego appreciates the split and starts reviewing within ten minutes.'
+          - text: 'Reply in the thread saying "it basically adds refunds and bumps dates, tests are in the repo" without splitting the PR.'
+            next: pr_gigante
+            effects: { revision: -1 }
+            feedback: 'Diego still faces 840 mixed lines and pushes the review to the end of the day.'
+          - text: 'Ask a newly joined teammate for a quick "LGTM" just to unlock the merge button.'
+            next: final_deuda
+            effects: { revision: -3, entrega: -2 }
+            feedback: 'Rubber-stamping a sprawling PR without real review lets silent defects reach production.'
+      pr_gigante:
+        text: 'Wednesday 5:00 p.m. Diego begins reviewing the 840 lines and notes that bundling both changes obscures risk, asking you to split the library upgrade first. What do you decide?'
+        choices:
+          - text: 'Take his advice, ship the dependency PR first, and update `#482` so it shows only the 280 refund lines.'
+            next: revision_diego
+            effects: { revision: 2, entrega: 1 }
+            feedback: 'Fifteen minutes of splitting unblocks review and cuts rollback risk in half.'
+          - text: 'Push back and keep them bundled because sprint close is 24 hours away and splitting would "waste time."'
+            next: feedback_revisor
+            effects: { revision: -1, entrega: -1 }
+            feedback: 'Diego reluctantly continues, taking twice as long and flagging several open concerns.'
+          - text: 'Close `#482` and merge the branch locally into `main` directly if permissions allow.'
+            next: final_fallido
+            effects: { revision: -3, historial: -2 }
+            feedback: 'Bypassing the Pull Request eliminates peer review and breaks team governance.'
+      revision_diego:
+        text: 'Wednesday 11:30 a.m. Diego reviews your 280 lines in 20 minutes and leaves two sharp comments: zero-decimal currencies (such as JPY) are unhandled, and an empty-export test is missing. Meanwhile Sofía (PM) pings you: "Can you also slip in the CSV header tweak from ticket `#510` into this PR?" How do you respond?'
+        choices:
+          - text: 'Tell Sofía `#510` will go out cleanly in its own PR today right after `#482` merges, and focus on Diego''s two comments.'
+            next: feedback_revisor
+            effects: { entrega: 2, revision: 1 }
+            feedback: 'You protect PR scope, keep sprint delivery on track, and avoid invalidating Diego''s completed review.'
+          - text: 'Fold ticket `#510` into `#482` to please Sofía and avoid opening another PR.'
+            next: scope_creep
+            effects: { entrega: -2, revision: -2 }
+            feedback: 'You just pulled an unrelated module and extra required reviewers into an almost-approved PR.'
+          - text: 'Dismiss Diego''s JPY comment arguing we barely have Japanese customers today and ask him to approve as-is.'
+            next: final_deuda
+            effects: { revision: -2, entrega: -1 }
+            feedback: 'Ignoring a concrete multi-currency edge case without technical agreement leaves a billing bug waiting to happen.'
+      scope_creep:
+        text: 'Thursday 9:30 a.m. Adding ticket `#510` triggers two automatic reviewers from another team (`CODEOWNERS`) and breaks a tax-reporting CI test you do not own. Sprint close is at 4:00 p.m. What do you do?'
+        choices:
+          - text: 'Move `#510` out of `#482` onto a fresh `feat/csv-headers-510` branch, restore `#482` cleanly, and explain to Sofía how this gets refunds shipped today.'
+            next: feedback_revisor
+            effects: { entrega: 2, revision: 1 }
+            feedback: 'Correcting scope in time rescues the main sprint deliverable.'
+          - text: 'Ask Sofía to escalate to leadership to override the failing tax-reporting CI check on `#482`.'
+            next: final_fallido
+            effects: { entrega: -3, revision: -2 }
+            feedback: 'Escalating to merge with red CI pushes broken behavior straight into production.'
+          - text: 'Keep both changes together and wait until Friday for the other team to review `#510`.'
+            next: final_deuda
+            effects: { entrega: -2 }
+            feedback: 'Multi-currency refunds, which was ready to ship, misses the sprint because of unrelated scope.'
+      feedback_revisor:
+        text: 'Thursday 10:15 a.m. You finished fixing zero-decimal currencies (JPY) and added the empty-export test. Diego still has the `#482` review tab open. How do you push the updates?'
+        choices:
+          - text: 'Push a new forward commit (`fix(refunds): handle zero-decimal currencies like JPY`) and reply to each of Diego''s threads.'
+            next: main_avanzado
+            effects: { revision: 2, historial: 1 }
+            feedback: 'Diego checks only your 18 new lines in 30 seconds via "changes since last review" and approves.'
+          - text: 'Run `git rebase -i` to rewrite all 9 earlier commits together with the JPY fix and run `git push --force-with-lease`.'
+            next: revision_perdida
+            effects: { revision: -1, historial: -1 }
+            feedback: 'Rewriting branch history mid-review wiped the incremental diff, forcing Diego to re-read the whole PR.'
+          - text: 'Edit files directly in the web UI without running local tests and mark comments resolved without replying.'
+            next: final_deuda
+            effects: { revision: -2, entrega: -1 }
+            feedback: 'Resolving threads without local verification or explanation erodes reviewer trust.'
+      revision_perdida:
+        text: 'Diego writes: "The force-push wiped what changed since yesterday; please point me directly to the JPY fix." How do you respond?'
+        choices:
+          - text: 'Link directly to the updated lines, apologize for rewriting mid-review, and confirm I will push forward commits during review since the repo uses Squash and merge.'
+            next: main_avanzado
+            effects: { revision: 2, historial: 1 }
+            feedback: 'Clear communication recovers momentum quickly: Diego checks the JPY block and approves.'
+          - text: 'Tell him to re-read the whole PR since "it is only about 280 lines anyway."'
+            next: final_aceptable
+            effects: { revision: -2 }
+            feedback: 'Diego approves hours later, adding avoidable friction and delaying release.'
+          - text: 'Run another force-pushed rebase hoping GitHub restores the previous comparison view.'
+            next: final_deuda
+            effects: { historial: -2, revision: -2 }
+            feedback: 'A second force-push adds more noise and resets CI checks yet again.'
+      main_avanzado:
+        text: 'Thursday 11:20 a.m. Diego approved `#482`, yet `main` moved 4 commits ahead this morning (including a change in shared `src/currencies.ts`) and the PR warns your branch is out of date. What do you do before merging?'
+        choices:
+          - text: 'Sync with `git fetch origin && git merge origin/main`, verify `src/currencies.ts` aligns with my logic, push, and wait for green CI.'
+            next: estrategia_fusion
+            effects: { entrega: 2, historial: 1 }
+            feedback: 'CI validates against current `main` and passes 100% with zero integration regressions.'
+          - text: 'Ask an admin to bypass the up-to-date branch check because CI was green two hours ago.'
+            next: final_aceptable
+            effects: { entrega: -1, revision: -1 }
+            feedback: 'Merging without testing against the newer `src/currencies.ts` commits risks breaking `main` for everyone.'
+          - text: 'Run `git push --force` onto `main` to replace this morning''s 4 commits.'
+            next: final_fallido
+            effects: { historial: -3, entrega: -3 }
+            feedback: 'Overwriting `main` destroys work teammates merged earlier today.'
+      estrategia_fusion:
+        text: 'Thursday 11:30 a.m. CI is green on updated `main`, and `#482` has 10 accumulated commits (`wip`, `fix lint`, review fixes). Remember your team uses **Squash and merge** with Conventional Commits for automated release notes. How do you merge?'
+        choices:
+          - text: 'Choose **Squash and merge**, edit the subject to `feat(refunds): export multi-currency refund reports (#482)` with a clean summary body, merge, and delete the remote branch.'
+            next: final_ideal
+            effects: { historial: 2, entrega: 2, revision: 1 }
+            feedback: '`main` gains one clean, linear, changelog-ready atomic commit that can be reverted with a single hash.'
+          - text: 'Choose **Squash and merge**, leaving the default title `feature/refunds-wip` and all 9 noisy `wip` commit lines in the body.'
+            next: final_aceptable
+            effects: { historial: -1 }
+            feedback: 'History stays linear, but the unedited message is skipped by changelog automation and muddies future audits.'
+          - text: 'Switch the button to **Rebase and merge** so all 10 `wip` and `fix lint` commits replay straight onto `main`.'
+            next: final_deuda
+            effects: { historial: -2 }
+            feedback: 'Unpolished intermediate commits pollute `main` and undermine future `git bisect` and `git revert` sessions.'
+      final_ideal:
+        text: End of scenario.
+        ending:
+          title: Fast integration and spotless history
+          text: 'You split work into focused PRs, resisted scope creep, pushed forward commits during active review, synced with `main` until CI turned green, and completed Squash and merge with a clean Conventional Commits message.'
+          score: 1
+      final_aceptable:
+        text: End of scenario.
+        ending:
+          title: PR merged with room to tighten
+          text: 'The feature landed on `main`, yet cleaning up the squash message, re-checking against updated `main`, or smoothing reviewer ergonomics can still improve.'
+          score: 0.7
+      final_deuda:
+        text: End of scenario.
+        ending:
+          title: Slow integration or noisy history
+          text: 'Bundling unrelated changes, rewriting mid-review, or landing raw `wip` commits on `main` increases maintenance cost and slows down team delivery.'
+          score: 0.4
+      final_fallido:
+        text: End of scenario.
+        ending:
+          title: Integration guardrails broken
+          text: 'Skipping review, overriding red CI, or force-pushing `main` undermines the quality contract that protects production and your teammates.'
+          score: 0.15

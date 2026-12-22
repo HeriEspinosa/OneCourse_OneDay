@@ -1,0 +1,325 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Diseño de acuerdos contingentes y cláusulas sostenibles
+    intro: Responde 10 preguntas al azar con cálculos variables y escenarios B2B sobre cláusulas contingentes, bandas de volumen, indexación y gobernanza de cierre.
+    itemsPerAttempt: 10
+    items:
+      - id: contingent-expected-value
+        kind: numeric
+        prompt: 'Negocias un contrato contingente con una tarifa base fija de **{base} USD** más un bono de **{bono} USD** si entregas antes del plazo objetivo. Estimas con datos históricos una probabilidad del **{prob} %** de lograr el bono. ¿Cuál es el valor esperado del contrato para ti (en USD)?'
+        vars:
+          base: { min: 40000, max: 80000, step: 5000 }
+          bono: { min: 10000, max: 30000, step: 5000 }
+          prob: { min: 40, max: 80, step: 10 }
+        answer: round(base + bono * (prob / 100), 0)
+        tolerance: 1
+        unit: USD
+        explanation: 'Valor esperado = tarifa base + (bono × probabilidad / 100).'
+      - id: marginal-volume-band
+        kind: numeric
+        prompt: 'Tu contrato fija un precio de **{tarifa} USD** por unidad para las primeras **1 000 unidades** y un descuento marginal del **{desc} %** únicamente sobre las unidades que superen las 1 000. Si el cliente compra **1 000 + {extra}** unidades este año, ¿cuál será la factura total en USD?'
+        vars:
+          tarifa: { min: 20, max: 50, step: 5 }
+          desc: { min: 10, max: 20, step: 5 }
+          extra: { min: 200, max: 800, step: 100 }
+        answer: round(1000 * tarifa + extra * tarifa * (1 - desc / 100), 0)
+        tolerance: 1
+        unit: USD
+        explanation: 'Las primeras 1 000 unidades se facturan a tarifa completa (1 000 × tarifa) y solo las {extra} unidades adicionales llevan el descuento marginal.'
+      - id: capped-indexation-calc
+        kind: numeric
+        prompt: 'Firmaste un contrato plurianual por **{contrato} USD** anuales con una cláusula de indexación anual ligada al IPC publicado, pero con un **techo (cap) del 5 %**. Al cierre del año 1 el IPC oficial publicado resulta ser **{ipc} %**. ¿Cuál será el precio del año 2 en USD?'
+        vars:
+          contrato: { min: 100000, max: 250000, step: 25000 }
+          ipc: { min: 3, max: 9, step: 1 }
+        answer: round(contrato * (1 + min(ipc, 5) / 100), 0)
+        tolerance: 1
+        unit: USD
+        explanation: 'El ajuste aplicable es min(IPC, 5 %): si el IPC supera el techo, el incremento se limita al 5 %; si es inferior, se aplica el IPC real.'
+      - id: bridge-forecast-gap
+        kind: single
+        prompt: 'Tu consultora cree firmemente que una optimización logística ahorrará al cliente 400 000 USD este año y pides 100 000 USD; el cliente solo cree que ahorrará 150 000 USD y no paga más de 60 000 USD fijos. ¿Qué estructura destraba mejor este impasse?'
+        options:
+          - { text: 'Pactar 55 000 USD fijos más un porcentaje auditable del ahorro real verificado por encima de 180 000 USD, con techo claro.', correct: true }
+          - { text: 'Insistir con presentaciones más largas hasta convencer al cliente de que tu pronóstico de 400 000 USD es exacto.' }
+          - { text: 'Aceptar 60 000 USD fijos esperando que el cliente te dé un bono voluntario si queda contento.' }
+          - { text: 'Partir la diferencia en 80 000 USD fijos aunque exceda el techo que el cliente puede justificar hoy.' }
+        explanation: 'Un contrato contingente convierte dos pronósticos opuestos en un acuerdo rentable para ambos sin obligar a nadie a creer a ciegas el pronóstico del otro.'
+      - id: bluff-detector-use
+        kind: single
+        prompt: 'Un proveedor asegura con rotundidad: «Garantizamos instalar toda la planta en 30 días, somos mucho más rápidos que los demás», pero pide un 15 % más de tarifa por esa velocidad. ¿Cómo pones a prueba si su promesa es real o un farol?'
+        options:
+          - { text: 'Proponer pagar la tarifa estándar si entregan en 45 días y añadir el bono del 15 % exclusivamente si completan la puesta en marcha certificada en ≤ 30 días.', correct: true }
+          - { text: 'Aceptar el sobreprecio del 15 % de inmediato para demostrar confianza en su palabra.' }
+          - { text: 'Exigirle referencias telefónicas sin atar el precio a la fecha real de entrega.' }
+          - { text: 'Acusarlo abiertamente de exagerar sus tiempos durante la reunión.' }
+        explanation: 'Una cláusula contingente funciona como detector objetivo de faroles: quien confía de verdad en su promesa la respalda económicamente; quien exageraba se retracta.'
+      - id: moral-hazard-example
+        kind: single
+        prompt: 'Una agencia de marketing propone cobrar 40 % del contrato como bono si las ventas del trimestre crecen 20 %. Sin embargo, el contrato no fija presupuesto mínimo publicitario del cliente, que podría frenar anuncios las últimas tres semanas para evitar pagar el bono. ¿Qué defecto de diseño tiene esa cláusula?'
+        options:
+          - { text: 'Alto riesgo moral (*moral hazard*): una parte puede manipular o sabotear fácilmente el disparador para alterar el pago.', correct: true }
+          - { text: 'Falta de anclaje inicial en la primera oferta.' }
+          - { text: 'Ausencia de cláusula de indexación al IPC.' }
+          - { text: 'Exceso de paquetes simultáneos en un MESO.' }
+        explanation: 'El riesgo moral aparece cuando una parte tiene control e incentivo económico para distorsionar la métrica contingente; debe mitigarse con obligaciones mutuas verificables.'
+      - id: subjective-trigger-risk
+        kind: single
+        prompt: 'En un contrato de desarrollo de software, legal sugiere redactar el pago final de 25 000 USD así: «Se abonará cuando la plataforma sea satisfactoria para la dirección del cliente». ¿Por qué es peligroso firmar esa redacción?'
+        options:
+          - { text: 'Porque «satisfactoria» es subjetivo y no auditable: puede retener indefinidamente el cobro ante cualquier cambio de criterio interno.', correct: true }
+          - { text: 'Porque la ley prohíbe completamente los pagos ligados a hitos de entrega.' }
+          - { text: 'Porque el pago final siempre debe ser exactamente el 50 % del contrato.' }
+          - { text: 'Porque impide usar la palabra «cliente» en acuerdos B2B.' }
+        explanation: 'Todo disparador contingente exige criterios objetivos y verificables (por ejemplo, pruebas de aceptación aprobadas sobre una lista cerrada de requisitos y plazo máximo de revisión).'
+      - id: upfront-volume-discount-trap
+        kind: single
+        prompt: 'Un cliente nuevo promete comprar 5 000 licencias durante el año si le aplicas hoy un 25 % de descuento desde la licencia 1. Históricamente, clientes similares suelen comprar solo la mitad de lo proyectado. ¿Cómo estructuras el descuento sin perder margen?'
+        options:
+          - { text: 'Usar tramos marginales de volumen (o reembolso retroactivo verificado al cruzar realmente las 5 000 licencias activas).', correct: true }
+          - { text: 'Conceder el 25 % desde la primera licencia confiando en su proyección verbal.' }
+          - { text: 'Rechazar cualquier descuento por volumen aunque efectivamente compre 5 000 licencias.' }
+          - { text: 'Aplicar un 25 % de recargo inicial hasta que termine el año.' }
+        explanation: 'Atar el descuento al volumen realmente facturado (bandas marginales o *rebate* verificado) premia el cumplimiento real y elimina el riesgo de proyecciones infladas.'
+      - id: change-order-governance
+        kind: single
+        prompt: 'Firmaste un contrato de implementación ERP a precio cerrado de 120 000 USD. A la mitad del proyecto el cliente pide tres integraciones adicionales no contempladas al inicio. ¿Qué cláusula previene conflictos y erosión de margen en este punto?'
+        options:
+          - { text: 'Una cláusula de gestión de cambios (*change-order*) con tarifa hora preacordada y aprobación escrita antes de ejecutar trabajo adicional.', correct: true }
+          - { text: 'Una cláusula de buena fe que obligue al proveedor a absorber cambios menores indefinidamente.' }
+          - { text: 'Una cláusula de indexación al IPC aplicada cada semana.' }
+          - { text: 'Una cláusula de confidencialidad estándar (NDA).' }
+        explanation: 'Un proceso claro de *change orders* protege la sostenibilidad del acuerdo y evita que el margen negociado se evapore por expansión silenciosa del alcance.'
+      - id: when-avoid-contingent
+        kind: single
+        prompt: '¿En cuál de estos escenarios conviene **evitar** una cláusula contingente y optar mejor por un precio fijo o un pago por hitos cerrados?'
+        options:
+          - { text: 'Cuando auditar la métrica de desempeño cuesta más que el bono en juego y la contabilidad interna del KPI es opaca y manipulable.', correct: true }
+          - { text: 'Cuando vendedor y comprador discrepan sobre la demanda futura y las ventas quedan registradas en una pasarela auditable.' }
+          - { text: 'Cuando se firma un suministro de 3 años expuesto a un índice público de materia prima.' }
+          - { text: 'Cuando un cliente promete alto volumen futuro y se acuerdan bandas marginales por unidades facturadas.' }
+        explanation: 'Las cláusulas contingentes requieren visibilidad y bajo coste de auditoría; si la métrica es opaca o cara de auditar, generan más litigios que valor.'
+      - id: contingent-design-tests
+        kind: multiple
+        prompt: '¿Qué pruebas de diseño debe superar una cláusula contingente antes de incorporarse a un contrato B2B?'
+        options:
+          - { text: 'La métrica disparadora es objetiva, cuantificable y proviene de una fuente de datos acordada.', correct: true }
+          - { text: 'El diseño minimiza el riesgo moral para que ninguna parte gane saboteando el resultado.', correct: true }
+          - { text: 'Incluye límites claros (techo/suelo) y una fecha exacta de medición y liquidación.', correct: true }
+          - { text: 'Deja la interpretación final de la métrica al criterio subjetivo de quien paga.' }
+        explanation: 'Objetividad auditable, control del riesgo moral y límites/fechas exactos son las columnas de una cláusula contingente ejecutable.'
+      - id: durable-closing-elements
+        kind: multiple
+        prompt: 'Para que un acuerdo verbal sólido se traduzca en un contrato ejecutable sin sorpresas posteriores, ¿qué debe incluir el *term sheet* enviado el mismo día?'
+        options:
+          - { text: 'Resumen exacto de precio, forma de pago, duración y criterios de ajuste o bonos contingentes.', correct: true }
+          - { text: 'Lista explícita tanto de entregables incluidos como de exclusiones clave acordadas.', correct: true }
+          - { text: 'Proceso acordado de aprobaciones, *change orders* y responsables de seguimiento de KPIs.', correct: true }
+          - { text: 'Promesas informales de «ir resolviendo los detalles críticos sobre la marcha».' }
+        explanation: 'Documentar inclusiones, exclusiones, métricas y gobernanza el mismo día del cierre alinea a negocio y legal y previene disputas.'
+      - id: valid-contingent-mechanisms
+        kind: multiple
+        prompt: '¿Qué mecanismos contractuales B2B constituyen formas legítimas de acuerdo contingente?'
+        options:
+          - { text: 'Bandas marginales de descuento que se activan al superar volúmenes reales facturados.', correct: true }
+          - { text: 'Cláusulas de indexación anual ligadas a un índice público con techo (*cap*) y suelo (*floor*).', correct: true }
+          - { text: 'Bonos y créditos SLA verificados sobre disponibilidad medida por una herramienta externa acordada.', correct: true }
+          - { text: 'Descuentos unilaterales de último minuto concedidos sin ninguna condición.' }
+        explanation: 'Bandas de volumen, indexación acotada y bonos/créditos SLA auditable vinculan pagos a eventos futuros objetivos y verificables.'
+      - id: order-design-contingent
+        kind: order
+        prompt: 'Ordena los pasos para convertir un desacuerdo sobre el futuro en una cláusula contingente sólida.'
+        steps:
+          - 'Identificar con claridad en qué evento futuro incierto divergen las expectativas de ambas partes'
+          - 'Seleccionar una métrica cuantitativa auditable, su sistema fuente y la fecha exacta de corte'
+          - 'Revisar posibles incentivos perversos (riesgo moral) y fijar obligaciones mutuas y techos/suelos'
+          - 'Validar con ambas partes el valor esperado de la cláusula y documentarla en el *term sheet* antes de legal'
+        explanation: 'Aislar la discrepancia, elegir una métrica auditable, blindar contra riesgo moral y documentar el *term sheet* garantiza que el acuerdo sobreviva a la ejecución.'
+      - id: order-verbal-to-durable
+        kind: order
+        prompt: 'Acabas de lograr un acuerdo verbal rentable en una reunión B2B. Ordena los pasos para llevarlo a una ejecución sostenible.'
+        steps:
+          - 'Enviar el mismo día un *term sheet* escrito con precio, disparadores contingentes, inclusiones y exclusiones'
+          - 'Obtener confirmación por correo de los decisores clave antes de trasladar el acuerdo a redacción legal'
+          - 'Incorporar la gobernanza de *change orders* y el calendario de auditoría de KPIs en el contrato definitivo'
+          - 'Realizar el traspaso estructurado al equipo de entrega con el resumen exacto de compromisos pactados'
+        explanation: 'El traspaso ordenado del cierre verbal al *term sheet*, al contrato y al equipo de entrega evita que el valor negociado se pierda tras la firma.'
+      - id: fill-contingent-term
+        kind: fill
+        prompt: 'Un contrato que vincula pagos o ajustes futuros a la ocurrencia verificable de un evento incierto se denomina acuerdo __________.'
+        accept: [contingente, condicional]
+        explanation: 'Un acuerdo contingente aprovecha expectativas distintas sobre el futuro en lugar de estancarse discutiendo pronósticos.'
+      - id: fill-moral-hazard
+        kind: fill
+        prompt: 'El riesgo de que una parte manipule o sabotee deliberadamente la métrica de una cláusula para beneficiarse en el pago se denomina ______ _____.'
+        accept: [riesgo moral, moral hazard]
+        explanation: 'Detectar y neutralizar el riesgo moral es indispensable al redactar bonos, earn-outs o penalizaciones SLA.'
+      - id: tf-contingent-replaces-trust
+        kind: truefalse
+        prompt: 'Una cláusula contingente bien diseñada funciona igual de bien aunque ninguna de las dos partes pueda auditar de forma independiente la métrica pactada.'
+        answer: false
+        explanation: 'Falso: sin una métrica objetiva y auditable por ambas partes, la cláusula contingente se convierte en una fuente segura de conflicto y desconfianza.'
+  en:
+    title: Structuring contingent agreements and durable clauses
+    intro: Answer 10 randomized questions with variable calculations and B2B scenarios on contingent contracts, volume bands, indexation, and execution governance.
+    itemsPerAttempt: 10
+    items:
+      - id: contingent-expected-value
+        kind: numeric
+        prompt: 'You negotiate a contingent contract with a fixed base fee of **{base} USD** plus a **{bono} USD** bonus for delivering ahead of target. Based on historical data, you estimate a **{prob}%** chance of earning the bonus. What is your expected contract value (in USD)?'
+        vars:
+          base: { min: 40000, max: 80000, step: 5000 }
+          bono: { min: 10000, max: 30000, step: 5000 }
+          prob: { min: 40, max: 80, step: 10 }
+        answer: round(base + bono * (prob / 100), 0)
+        tolerance: 1
+        unit: USD
+        explanation: 'Expected value = base fee + (bonus × probability / 100).'
+      - id: marginal-volume-band
+        kind: numeric
+        prompt: 'Your agreement sets a unit price of **{tarifa} USD** for the first **1,000 units** and a marginal **{desc}%** discount strictly on units above 1,000. If the client buys **1,000 + {extra}** units this year, what is the total invoice in USD?'
+        vars:
+          tarifa: { min: 20, max: 50, step: 5 }
+          desc: { min: 10, max: 20, step: 5 }
+          extra: { min: 200, max: 800, step: 100 }
+        answer: round(1000 * tarifa + extra * tarifa * (1 - desc / 100), 0)
+        tolerance: 1
+        unit: USD
+        explanation: 'The first 1,000 units bill at list rate (1,000 × rate) and only the {extra} incremental units receive the marginal discount.'
+      - id: capped-indexation-calc
+        kind: numeric
+        prompt: 'You signed a multi-year contract at **{contrato} USD**/year with annual indexation tied to published CPI, **capped at 5%**. At the end of Year 1, official published CPI lands at **{ipc}%**. What is the Year-2 contract price in USD?'
+        vars:
+          contrato: { min: 100000, max: 250000, step: 25000 }
+          ipc: { min: 3, max: 9, step: 1 }
+        answer: round(contrato * (1 + min(ipc, 5) / 100), 0)
+        tolerance: 1
+        unit: USD
+        explanation: 'The applied increase is min(CPI, 5%): when CPI exceeds the cap, the increase stops at 5%; below the cap, actual CPI applies.'
+      - id: bridge-forecast-gap
+        kind: single
+        prompt: 'Your consultancy strongly believes a logistics redesign will save a client $400,000 this year and you ask $100,000; the client believes savings will reach only $150,000 and refuses to pay more than $60,000 fixed. Which structure best bridges this impasse?'
+        options:
+          - { text: 'Agree on $55,000 fixed plus an auditable share of verified savings above $180,000, bounded by an explicit cap.', correct: true }
+          - { text: 'Present longer slide decks until the client accepts that your $400,000 forecast is right.' }
+          - { text: 'Accept $60,000 fixed hoping the client offers a voluntary bonus later if pleased.' }
+          - { text: 'Split the difference at $80,000 fixed even though it exceeds what the client can defend today.' }
+        explanation: 'A contingent contract turns conflicting forecasts into a mutually attractive deal without forcing either side to adopt the other''s prediction.'
+      - id: bluff-detector-use
+        kind: single
+        prompt: 'A vendor claims boldly: "We guarantee full plant commissioning in 30 days—much faster than anyone else," and asks for a 15% price premium for that speed. How do you test whether the claim is solid or a bluff?'
+        options:
+          - { text: 'Offer the standard rate for 45-day delivery and pay the 15% premium exclusively if certified commissioning completes in ≤ 30 days.', correct: true }
+          - { text: 'Pay the 15% premium upfront to signal trust in their word.' }
+          - { text: 'Ask for customer references without linking payment to the actual delivery date.' }
+          - { text: 'Openly accuse the sales rep of exaggerating timelines during the meeting.' }
+        explanation: 'A contingent clause serves as an objective bluff test: a vendor confident in its promise backs it financially, while an exaggerator quickly pulls back.'
+      - id: moral-hazard-example
+        kind: single
+        prompt: 'A marketing agency agrees to tie 40% of its fee to a 20% quarterly sales lift. However, the contract sets no minimum ad-spend commitment, allowing the client to pause ads during the final three weeks to avoid paying the bonus. What design flaw is this?'
+        options:
+          - { text: 'High moral hazard: one party can easily manipulate or sabotage the trigger to avoid payout.', correct: true }
+          - { text: 'Lack of an opening anchor in round one.' }
+          - { text: 'Missing CPI inflation indexation.' }
+          - { text: 'Too many simultaneous options in a MESO.' }
+        explanation: 'Moral hazard occurs whenever one side holds control and financial incentive to distort a trigger; prevent it with verifiable mutual obligations.'
+      - id: subjective-trigger-risk
+        kind: single
+        prompt: 'In a custom software contract, legal proposes wording the final $25,000 milestone as: "Payable upon client leadership being satisfied with the platform." Why is this wording dangerous?'
+        options:
+          - { text: 'Because "satisfied" is subjective and unauditable, allowing payment to be withheld indefinitely if internal priorities shift.', correct: true }
+          - { text: 'Because commercial law prohibits milestone-based payouts altogether.' }
+          - { text: 'Because the final milestone must always equal exactly 50% of total contract value.' }
+          - { text: 'Because leadership cannot legally approve software deliverables.' }
+        explanation: 'Every contingent trigger needs objective, verifiable acceptance criteria (such as passing a defined test checklist within a set review window).'
+      - id: upfront-volume-discount-trap
+        kind: single
+        prompt: 'A new buyer promises to purchase 5,000 licenses over the year if you give them a 25% discount starting on license 1. Historically, comparable buyers end up ordering only half their forecast. How do you structure the discount safely?'
+        options:
+          - { text: 'Use marginal volume bands (or a verified retroactive rebate paid only once active licenses actually pass 5,000).', correct: true }
+          - { text: 'Grant 25% off from unit 1 relying on their verbal projection.' }
+          - { text: 'Refuse any volume discount even if they truly purchase 5,000 licenses.' }
+          - { text: 'Charge a 25% surcharge upfront until year-end.' }
+        explanation: 'Linking discounts to actual invoiced volume (marginal tiers or earned rebates) rewards real scale while shielding margin from optimistic forecasts.'
+      - id: change-order-governance
+        kind: single
+        prompt: 'You signed a fixed-price $120,000 ERP implementation. Midway through delivery, the client requests three additional integrations not scoped originally. Which clause prevents disputes and margin erosion here?'
+        options:
+          - { text: 'A change-order governance clause with pre-agreed hourly rates and written sign-off required before extra work begins.', correct: true }
+          - { text: 'A goodwill clause obligating the vendor to absorb minor requests indefinitely.' }
+          - { text: 'A weekly CPI indexation adjustment.' }
+          - { text: 'A standard mutual non-disclosure agreement (NDA).' }
+        explanation: 'Clear change-order governance keeps execution aligned with negotiated scope and prevents silent margin erosion.'
+      - id: when-avoid-contingent
+        kind: single
+        prompt: 'In which situation should you **avoid** a contingent clause and choose a fixed price or closed milestone instead?'
+        options:
+          - { text: 'When auditing the performance metric costs more than the bonus at stake and internal KPI accounting is opaque and easy to manipulate.', correct: true }
+          - { text: 'When buyer and seller disagree on future demand and sales flow through an auditable payment gateway.' }
+          - { text: 'When signing a 3-year supply deal exposed to a published commodity price index.' }
+          - { text: 'When a buyer forecasts high volume and agrees to marginal volume bands on billed units.' }
+        explanation: 'Contingent clauses require transparent, low-cost verification; opaque metrics invite litigation rather than value.'
+      - id: contingent-design-tests
+        kind: multiple
+        prompt: 'Which design tests must a contingent clause pass before entering a B2B contract?'
+        options:
+          - { text: 'The trigger metric is objective, quantitative, and pulled from an agreed system of record.', correct: true }
+          - { text: 'The structure minimizes moral hazard so neither party profits by sabotaging the outcome.', correct: true }
+          - { text: 'It states explicit caps/floors alongside exact measurement and payout dates.', correct: true }
+          - { text: 'It leaves final metric interpretation solely to the subjective judgment of the paying party.' }
+        explanation: 'Auditable objectivity, moral-hazard protection, and explicit bounds/dates keep contingent clauses enforceable.'
+      - id: durable-closing-elements
+        kind: multiple
+        prompt: 'To ensure a strong verbal agreement becomes a durable contract without redline surprises, what belongs in the same-day written term sheet?'
+        options:
+          - { text: 'Exact summary of price, payment terms, duration, and contingent triggers or indexation rules.', correct: true }
+          - { text: 'Explicit list of both included deliverables and agreed exclusions.', correct: true }
+          - { text: 'Agreed approval steps, change-order rules, and named owners for KPI tracking.', correct: true }
+          - { text: 'Informal assurances to "sort out the tricky details after kickoff."' }
+        explanation: 'Documenting inclusions, exclusions, triggers, and governance on closing day keeps business and legal aligned.'
+      - id: valid-contingent-mechanisms
+        kind: multiple
+        prompt: 'Which B2B contractual mechanisms are valid forms of contingent agreement?'
+        options:
+          - { text: 'Marginal volume discount bands triggered once real billed volume crosses thresholds.', correct: true }
+          - { text: 'Annual rate indexation tied to a published public index with an explicit cap and floor.', correct: true }
+          - { text: 'SLA bonuses or credits verified through an agreed third-party uptime monitor.', correct: true }
+          - { text: 'Unilateral last-minute discounts granted with zero conditions attached.' }
+        explanation: 'Volume bands, capped indexation, and auditable SLA bonuses/credits link financial outcomes to verifiable future events.'
+      - id: order-design-contingent
+        kind: order
+        prompt: 'Order the steps to turn a disagreement over the future into a sound contingent clause.'
+        steps:
+          - 'Pinpoint the exact uncertain future event where the two sides hold different expectations'
+          - 'Select an auditable quantitative metric, its data source, and exact measurement cutoff date'
+          - 'Audit for perverse incentives (moral hazard) and add mutual obligations plus caps/floors'
+          - 'Verify expected value for both sides and record the clause in the written term sheet prior to legal'
+        explanation: 'Isolating the forecast gap, anchoring to an auditable metric, guarding against moral hazard, and putting it in the term sheet produces a durable clause.'
+      - id: order-verbal-to-durable
+        kind: order
+        prompt: 'You just reached a profitable verbal agreement in a B2B meeting. Order the steps to carry it into durable execution.'
+        steps:
+          - 'Send a same-day written term sheet detailing price, contingent triggers, inclusions, and exclusions'
+          - 'Secure email confirmation from key decision-makers before moving to formal legal drafting'
+          - 'Embed change-order governance and the KPI audit schedule into the final contract'
+          - 'Run a structured handoff to the delivery team with the exact negotiated commitments'
+        explanation: 'A disciplined bridge from verbal close → term sheet → final contract → delivery handoff preserves negotiated value after signature.'
+      - id: fill-contingent-term
+        kind: fill
+        prompt: 'A contract that ties future payments or adjustments to the verifiable outcome of an uncertain event is called a __________ agreement.'
+        accept: [contingent, conditional]
+        explanation: 'A contingent agreement leverages differing expectations about the future rather than stalling over competing forecasts.'
+      - id: fill-moral-hazard
+        kind: fill
+        prompt: 'The risk that one party deliberately manipulates or sabotages a contract trigger metric to profit from the payout is called _____ ______.'
+        accept: [moral hazard]
+        explanation: 'Identifying and neutralizing moral hazard is essential when designing bonuses, earn-outs, or SLA credits.'
+      - id: tf-contingent-replaces-trust
+        kind: truefalse
+        prompt: 'A well-written contingent clause works just as effectively even when neither side can independently audit the agreed metric.'
+        answer: false
+        explanation: 'False: without an objective metric auditable by both parties, a contingent clause invites disputes and erodes trust.'

@@ -2,16 +2,22 @@ type: CODE
 shared:
   language: sql
   hidden:
-    count: 6
+    count: 10
 content:
   es:
-    title: Pedidos pagados grandes
+    title: Auditoría de pedidos prioritarios pagados
     instructions: |
-      Lista los pedidos con estado `'pagado'` y total **mayor que 100**, mostrando `id`, `cliente` y `total`.
+      **Contexto:** el equipo de finanzas y operaciones audita diariamente los pedidos prioritarios antes del despacho.
 
-      Ordénalos del **mayor al menor total**; si dos pedidos tienen el mismo total, por `id` ascendente.
+      **Requisitos:**
+      1. Selecciona las columnas `id`, `cliente`, `canal` y `total` (en ese orden) de la tabla `pedidos`.
+      2. Incluye únicamente pedidos con `estado = 'pagado'` que **además** cumplan al menos una de estas condiciones:
+         - su `total` es **estrictamente mayor que 100**, o
+         - pertenecen al canal `'b2b'` (sin importar el importe).
+      3. Ordena el resultado por `total` de **mayor a menor**; en caso de empate, por `id` **ascendente**.
     starter: |
-      SELECT id, cliente, total
+      -- Devuelve los pedidos pagados prioritarios ordenados de forma determinista.
+      SELECT id, cliente, canal, total
       FROM pedidos
     sql:
       orderMatters: true
@@ -19,21 +25,48 @@ content:
         CREATE TABLE pedidos (
           id      int PRIMARY KEY,
           cliente text NOT NULL,
+          canal   text NOT NULL, -- 'web' | 'app' | 'b2b'
           total   numeric(10,2) NOT NULL,
-          estado  text NOT NULL -- 'pagado' | 'pendiente' | 'cancelado'
+          estado  text NOT NULL  -- 'pagado' | 'pendiente' | 'cancelado'
         );
     visibleTests:
-      - name: Cinco pedidos de ejemplo
+      - name: Frontera de 100 y canal b2b pagado
         data:
           pedidos:
-            - { id: 1, cliente: Ana, total: 250, estado: pagado }
-            - { id: 2, cliente: Luis, total: 80, estado: pagado }
-            - { id: 3, cliente: Marta, total: 400, estado: cancelado }
-            - { id: 4, cliente: Diego, total: 120.5, estado: pagado }
-            - { id: 5, cliente: Sofía, total: 100, estado: pagado }
+            - { id: 1, cliente: Ana, canal: web, total: 250, estado: pagado }
+            - { id: 2, cliente: Luis, canal: b2b, total: 80, estado: pagado }
+            - { id: 3, cliente: Marta, canal: web, total: 100, estado: pagado }
+            - { id: 4, cliente: Diego, canal: app, total: 100.01, estado: pagado }
         expected:
-          - [1, Ana, 250]
-          - [4, Diego, 120.5]
+          - [1, Ana, web, 250]
+          - [4, Diego, app, 100.01]
+          - [2, Luis, b2b, 80]
+      - name: Pedidos b2b cancelados y pendientes no deben aparecer
+        data:
+          pedidos:
+            - { id: 1, cliente: Norte SA, canal: b2b, total: 500, estado: cancelado }
+            - { id: 2, cliente: Sur SRL, canal: b2b, total: 45, estado: pendiente }
+            - { id: 3, cliente: Este Ltda, canal: b2b, total: 60, estado: pagado }
+            - { id: 4, cliente: Oeste SA, canal: web, total: 300, estado: cancelado }
+        expected:
+          - [3, Este Ltda, b2b, 60]
+      - name: Empate exacto de total desempatado por id ascendente
+        data:
+          pedidos:
+            - { id: 12, cliente: Sofía, canal: app, total: 150, estado: pagado }
+            - { id: 4, cliente: Pedro, canal: web, total: 150, estado: pagado }
+            - { id: 8, cliente: Clara, canal: b2b, total: 150, estado: pagado }
+        expected:
+          - [4, Pedro, web, 150]
+          - [8, Clara, b2b, 150]
+          - [12, Sofía, app, 150]
+      - name: Sin pedidos que cumplan los requisitos
+        data:
+          pedidos:
+            - { id: 1, cliente: Ana, canal: web, total: 100, estado: pagado }
+            - { id: 2, cliente: Luis, canal: app, total: 40, estado: pagado }
+            - { id: 3, cliente: Marta, canal: b2b, total: 900, estado: pendiente }
+        expected: []
     hidden:
       data:
         type: object
@@ -41,30 +74,52 @@ content:
           pedidos:
             type: array
             minLength: 4
-            maxLength: 15
+            maxLength: 18
             of:
               type: object
               fields:
                 id: { type: index }
-                cliente: { type: pick, values: [Ana, Luis, Marta, Diego, Sofía, Pedro] }
-                total: { type: pick, values: [50, 99.99, 100, 100.01, 150, 150, 230.4, 410] }
+                cliente: { type: pick, values: [Ana, Luis, Marta, Diego, Sofía, Pedro, Norte SA, Sur SRL] }
+                canal: { type: pick, values: [web, app, b2b] }
+                total: { type: pick, values: [25, 80, 99.99, 100, 100.01, 150, 150, 230.4, 410] }
                 estado: { type: pick, values: [pagado, pagado, pendiente, cancelado] }
       edgeCases:
         - data:
+            pedidos: []
+        - data:
             pedidos:
-              - { id: 1, cliente: Ana, total: 100, estado: pagado }
-              - { id: 2, cliente: Luis, total: 100.01, estado: pagado }
-              - { id: 3, cliente: Marta, total: 300, estado: pendiente }
+              - { id: 1, cliente: Ana, canal: web, total: 100, estado: pagado }
+              - { id: 2, cliente: Luis, canal: b2b, total: 0.01, estado: pagado }
+              - { id: 3, cliente: Marta, canal: b2b, total: 999.99, estado: cancelado }
+              - { id: 4, cliente: Diego, canal: b2b, total: 500, estado: pendiente }
+        - data:
+            pedidos:
+              - { id: 20, cliente: Sofía, canal: web, total: 100.01, estado: pagado }
+              - { id: 5, cliente: Pedro, canal: app, total: 100.01, estado: pagado }
+              - { id: 10, cliente: Clara, canal: b2b, total: 100.01, estado: pagado }
+        - data:
+            pedidos:
+              - { id: 1, cliente: Ana, canal: app, total: 99.99, estado: pagado }
+              - { id: 2, cliente: Luis, canal: web, total: 500, estado: cancelado }
       reference: |
-        SELECT id, cliente, total FROM pedidos WHERE estado = 'pagado' AND total > 100 ORDER BY total DESC, id
+        SELECT id, cliente, canal, total
+        FROM pedidos
+        WHERE estado = 'pagado' AND (total > 100 OR canal = 'b2b')
+        ORDER BY total DESC, id ASC
   en:
-    title: Large paid orders
+    title: Priority paid orders audit
     instructions: |
-      List the orders with status `'paid'` and a total **greater than 100**, showing `id`, `customer` and `total`.
+      **Context:** finance and operations audit priority orders every day before fulfillment.
 
-      Sort them from **highest to lowest total**; if two orders have the same total, by ascending `id`.
+      **Requirements:**
+      1. Select columns `id`, `customer`, `channel`, and `total` (in that order) from the `orders` table.
+      2. Include only orders with `status = 'paid'` that **also** satisfy at least one of these rules:
+         - `total` is **strictly greater than 100**, or
+         - `channel` is `'b2b'` (regardless of amount).
+      3. Sort by `total` from **highest to lowest**; break ties by `id` **ascending**.
     starter: |
-      SELECT id, customer, total
+      -- Return priority paid orders in deterministic order.
+      SELECT id, customer, channel, total
       FROM orders
     sql:
       orderMatters: true
@@ -72,21 +127,48 @@ content:
         CREATE TABLE orders (
           id       int PRIMARY KEY,
           customer text NOT NULL,
+          channel  text NOT NULL, -- 'web' | 'app' | 'b2b'
           total    numeric(10,2) NOT NULL,
-          status   text NOT NULL -- 'paid' | 'pending' | 'cancelled'
+          status   text NOT NULL  -- 'paid' | 'pending' | 'cancelled'
         );
     visibleTests:
-      - name: Five sample orders
+      - name: Boundary at 100 and paid b2b order
         data:
           orders:
-            - { id: 1, customer: Ana, total: 250, status: paid }
-            - { id: 2, customer: Luis, total: 80, status: paid }
-            - { id: 3, customer: Marta, total: 400, status: cancelled }
-            - { id: 4, customer: Diego, total: 120.5, status: paid }
-            - { id: 5, customer: Sofia, total: 100, status: paid }
+            - { id: 1, customer: Ana, channel: web, total: 250, status: paid }
+            - { id: 2, customer: Luis, channel: b2b, total: 80, status: paid }
+            - { id: 3, customer: Marta, channel: web, total: 100, status: paid }
+            - { id: 4, customer: Diego, channel: app, total: 100.01, status: paid }
         expected:
-          - [1, Ana, 250]
-          - [4, Diego, 120.5]
+          - [1, Ana, web, 250]
+          - [4, Diego, app, 100.01]
+          - [2, Luis, b2b, 80]
+      - name: Cancelled and pending b2b orders must be excluded
+        data:
+          orders:
+            - { id: 1, customer: North Corp, channel: b2b, total: 500, status: cancelled }
+            - { id: 2, customer: South LLC, channel: b2b, total: 45, status: pending }
+            - { id: 3, customer: East Inc, channel: b2b, total: 60, status: paid }
+            - { id: 4, customer: West Co, channel: web, total: 300, status: cancelled }
+        expected:
+          - [3, East Inc, b2b, 60]
+      - name: Exact total tie broken by ascending id
+        data:
+          orders:
+            - { id: 12, customer: Sofia, channel: app, total: 150, status: paid }
+            - { id: 4, customer: Peter, channel: web, total: 150, status: paid }
+            - { id: 8, customer: Clara, channel: b2b, total: 150, status: paid }
+        expected:
+          - [4, Peter, web, 150]
+          - [8, Clara, b2b, 150]
+          - [12, Sofia, app, 150]
+      - name: No orders matching the criteria
+        data:
+          orders:
+            - { id: 1, customer: Ana, channel: web, total: 100, status: paid }
+            - { id: 2, customer: Luis, channel: app, total: 40, status: paid }
+            - { id: 3, customer: Marta, channel: b2b, total: 900, status: pending }
+        expected: []
     hidden:
       data:
         type: object
@@ -94,19 +176,35 @@ content:
           orders:
             type: array
             minLength: 4
-            maxLength: 15
+            maxLength: 18
             of:
               type: object
               fields:
                 id: { type: index }
-                customer: { type: pick, values: [Ana, Luis, Marta, Diego, Sofia, Peter] }
-                total: { type: pick, values: [50, 99.99, 100, 100.01, 150, 150, 230.4, 410] }
+                customer: { type: pick, values: [Ana, Luis, Marta, Diego, Sofia, Peter, North Corp, South LLC] }
+                channel: { type: pick, values: [web, app, b2b] }
+                total: { type: pick, values: [25, 80, 99.99, 100, 100.01, 150, 150, 230.4, 410] }
                 status: { type: pick, values: [paid, paid, pending, cancelled] }
       edgeCases:
         - data:
+            orders: []
+        - data:
             orders:
-              - { id: 1, customer: Ana, total: 100, status: paid }
-              - { id: 2, customer: Luis, total: 100.01, status: paid }
-              - { id: 3, customer: Marta, total: 300, status: pending }
+              - { id: 1, customer: Ana, channel: web, total: 100, status: paid }
+              - { id: 2, customer: Luis, channel: b2b, total: 0.01, status: paid }
+              - { id: 3, customer: Marta, channel: b2b, total: 999.99, status: cancelled }
+              - { id: 4, customer: Diego, channel: b2b, total: 500, status: pending }
+        - data:
+            orders:
+              - { id: 20, customer: Sofia, channel: web, total: 100.01, status: paid }
+              - { id: 5, customer: Peter, channel: app, total: 100.01, status: paid }
+              - { id: 10, customer: Clara, channel: b2b, total: 100.01, status: paid }
+        - data:
+            orders:
+              - { id: 1, customer: Ana, channel: app, total: 99.99, status: paid }
+              - { id: 2, customer: Luis, channel: web, total: 500, status: cancelled }
       reference: |
-        SELECT id, customer, total FROM orders WHERE status = 'paid' AND total > 100 ORDER BY total DESC, id
+        SELECT id, customer, channel, total
+        FROM orders
+        WHERE status = 'paid' AND (total > 100 OR channel = 'b2b')
+        ORDER BY total DESC, id ASC

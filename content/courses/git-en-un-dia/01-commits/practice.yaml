@@ -1,94 +1,305 @@
 type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
-    title: Tu primer flujo de commits
-    itemsPerAttempt: 4
+    title: Criterio profesional de commits y staging
+    intro: Responde 10 preguntas seleccionadas al azar sobre commits atómicos, área de preparación e higiene del historial.
+    itemsPerAttempt: 10
     items:
-      - id: flow-order
-        kind: order
-        prompt: Ordena el flujo para llevar un cambio al repositorio remoto.
-        steps:
-          - Editar los archivos
-          - '`git add <archivo>`'
-          - '`git commit -m "mensaje"`'
-          - '`git push`'
-        explanation: Primero preparas (add), luego guardas en la historia (commit) y al final compartes (push).
-      - id: status
-        kind: fill
-        prompt: 'El comando que muestra qué archivos cambiaron y cuáles están preparados es `git ____`.'
-        accept: [status]
-        explanation: '`git status` es tu brújula antes de cada commit.'
-      - id: best-message
+      - id: mixed-bug-and-format
         kind: single
-        prompt: ¿Cuál es el mejor mensaje de commit?
+        prompt: 'Corregiste un fallo crítico en `tax.ts` y, en el mismo archivo, reformateaste 40 líneas de otra función. El equipo despliega de forma continua y necesita poder revertir el fix en segundos si falla. ¿Qué haces antes de confirmar?'
         options:
-          - { text: Corrige cálculo de impuestos en el carrito, correct: true }
-          - { text: cambios }
-          - { text: arreglos varios del viernes }
-          - { text: asdf }
-        explanation: Un buen mensaje dice qué cambia y dónde, en imperativo.
-      - id: add-saves
-        kind: truefalse
-        prompt: '`git add` guarda los cambios en el historial del repositorio.'
-        answer: false
-        explanation: '`git add` solo prepara los cambios; el commit es lo que los guarda en la historia.'
-      - id: good-commit
+          - { text: 'Usar `git add -p tax.ts` para preparar solo el bloque del bug, confirmar el `fix:` y dejar el formato en un segundo commit `style:`.', correct: true }
+          - { text: 'Ejecutar `git add tax.ts` y confirmar ambos cambios juntos detallando los dos ajustes en el cuerpo del mensaje.' }
+          - { text: 'Confirmar todo con `git commit -am` porque al estar en el mismo archivo Git no puede separarlos en dos commits.' }
+          - { text: 'Descartar el formato con `git restore tax.ts` y volver a escribir el bug fix desde cero para evitar mezclar cambios.' }
+        explanation: '`git add -p` permite preparar cambios por bloque (hunk) dentro de un mismo archivo; mezclar formato y fix dificulta la revisión y obliga a revertir ambos a la vez.'
+      - id: edit-after-add
+        kind: single
+        prompt: 'Ejecutaste `git add checkout.ts`, luego detectaste un caso límite faltante, editaste `checkout.ts` de nuevo y ejecutaste `git commit -m "fix(checkout): validate empty cart"`. ¿Qué quedó guardado en ese commit?'
+        options:
+          - { text: 'Solo la versión que preparaste con `git add`; la edición posterior sigue pendiente en tu directorio de trabajo.', correct: true }
+          - { text: 'La versión más reciente en disco porque `git commit` lee automáticamente el directorio de trabajo.' }
+          - { text: 'Ninguno de los dos cambios porque Git cancela el commit cuando detecta modificaciones posteriores al staging.' }
+          - { text: 'Ambos cambios en dos commits consecutivos creados automáticamente por el índice.' }
+        explanation: '`git commit` guarda exactamente lo que existe en el área de preparación en ese instante. Si editas después de `git add`, debes volver a preparar el archivo antes de confirmar.'
+      - id: dot-env-accident
+        kind: single
+        prompt: 'Al revisar `git status` ves dos archivos de código modificados y un archivo nuevo `secrets.env` con credenciales de pruebas. Quieres guardar tu avance en el código sin arriesgar filtraciones. ¿Cuál es la acción correcta?'
+        options:
+          - { text: 'Añadir `secrets.env` a `.gitignore`, preparar explícitamente los dos archivos de código y auditar `git diff --staged` antes del commit.', correct: true }
+          - { text: 'Ejecutar `git add .` y luego eliminar `secrets.env` en un segundo commit para dejar limpio el directorio.' }
+          - { text: 'Ejecutar `git commit -am` porque la opción `-a` incluye todos los archivos nuevos y te avisa si contienen claves.' }
+          - { text: 'Mover `secrets.env` a una subcarpeta `config/` y ejecutar `git add .`, ya que Git ignora archivos `.env` en subcarpetas.' }
+        explanation: 'Un secreto confirmado queda en el historial aunque se borre en otro commit; lo correcto es excluirlo en `.gitignore` antes de prepararlo y añadir archivos por ruta explícita.'
+      - id: already-tracked-ignore
+        kind: single
+        prompt: 'Un compañero añadió hace una semana `local-settings.json` al repositorio por error. Hoy agregas `local-settings.json` a `.gitignore`, pero al editarlo sigue apareciendo en `git status`. ¿Qué debes ejecutar para dejar de rastrearlo sin borrarlo de tu disco?'
+        options:
+          - { text: '`git rm --cached local-settings.json` seguido de un commit que registre su salida del índice.', correct: true }
+          - { text: '`git rm -f local-settings.json` para que Git lo ignore y conserve una copia local automáticamente.' }
+          - { text: '`git add -f .gitignore` para forzar a Git a aplicar las reglas de exclusión retroactivamente.' }
+          - { text: '`git clean -fd local-settings.json` para limpiar el archivo solo del repositorio remoto.' }
+        explanation: '`.gitignore` solo afecta a archivos no rastreados. `git rm --cached` elimina el archivo del índice (y del siguiente commit) manteniendo intacto el archivo en tu disco.'
+      - id: best-commit-message
+        kind: single
+        prompt: 'Ajustaste el límite de reintentos de la API de facturación de 2 a 5 porque el proveedor fiscal devuelve timeouts intermitentes los cierres de mes. ¿Qué mensaje sigue el estándar profesional?'
+        options:
+          - { text: 'Asunto `fix(billing): increase fiscal API retries from 2 to 5` y cuerpo explicando los timeouts en cierres de mes.', correct: true }
+          - { text: 'Asunto `Actualización del módulo de facturación para resolver el problema reportado por contabilidad el martes pasado`.' }
+          - { text: 'Asunto `fix(billing): retry logic` sin cuerpo, ya que el diff muestra claramente que cambió el número 2 por 5.' }
+          - { text: 'Asunto `cambios api fiscal v2` acompañado de la lista completa de nombres de archivos tocados.' }
+        explanation: 'Un asunto imperativo conciso (≤ 50 caracteres) con alcance claro y un cuerpo que explica el motivo de negocio ahorra horas de investigación futura; el diff muestra el qué, no el porqué.'
+      - id: inspect-before-commit
+        kind: single
+        prompt: 'Preparaste tres archivos con `git add`, pero todavía tienes cambios experimentales sin preparar en uno de ellos. Quieres revisar únicamente las líneas exactas que van a entrar en tu próximo commit. ¿Qué comando usas?'
+        options:
+          - { text: '`git diff --staged` para comparar el área de preparación contra el último commit (`HEAD`).', correct: true }
+          - { text: '`git diff` sin opciones porque compara el área de preparación contra `HEAD`.' }
+          - { text: '`git status -s` porque imprime línea por línea los cambios preparados para el commit.' }
+          - { text: '`git log -p -n 1` porque muestra el contenido actual del área de preparación.' }
+        explanation: '`git diff` sin opciones compara el directorio de trabajo contra el área de preparación; para auditar lo que efectivamente se confirmará se usa `git diff --staged` (o `--cached`).'
+      - id: commit-granularity
+        kind: single
+        prompt: 'Implementas un filtro de fechas en un informe de ventas: modificas la consulta SQL, el controlador API y dos pruebas unitarias que validan ese filtro. ¿Cómo debes organizar tus commits?'
+        options:
+          - { text: 'En un único commit atómico que incluya consulta, controlador y pruebas, dejando el sistema completo y verde.', correct: true }
+          - { text: 'En cuatro commits separados (uno por archivo) aunque los primeros tres no compilen ni pasen pruebas.' }
+          - { text: 'En un solo commit junto con la migración de otro ticket que terminarás mañana para ahorrar despliegues.' }
+          - { text: 'Primero un commit con código sin probar y, al final de la semana, un commit global con todas las pruebas del sprint.' }
+        explanation: 'Un commit atómico representa una unidad lógica completa y funcional: código y sus pruebas pertenecen juntos para que cada punto del historial compile y pase verificación.'
+      - id: atomic-characteristics
         kind: multiple
-        prompt: ¿Qué caracteriza a un buen commit?
+        prompt: 'En una auditoría de historial de un equipo de 12 personas, ¿qué propiedades confirman que los commits son verdaderamente atómicos?'
         options:
-          - { text: Agrupa un solo cambio lógico, correct: true }
-          - { text: Tiene un mensaje que explica qué y por qué, correct: true }
-          - { text: Incluye todo lo que hiciste en el día }
-          - { text: Mezcla cambios de formato con cambios de lógica }
-        explanation: Commits pequeños y enfocados se revisan, se entienden y se deshacen con facilidad.
-      - id: oneline
+          - { text: 'Cada commit encapsula un único cambio lógico y puede revertirse sin romper otras funciones.', correct: true }
+          - { text: 'El repositorio compila y pasa sus pruebas automatizadas en cada commit del historial.', correct: true }
+          - { text: 'El asunto resume el cambio en imperativo y el cuerpo explica decisiones no evidentes.', correct: true }
+          - { text: 'Cada commit modifica como máximo un solo archivo del repositorio.' }
+          - { text: 'Cada commit se crea al final de la jornada laboral agrupando todo lo trabajado ese día.' }
+        explanation: 'La atomicidad depende de la cohesión lógica y de que el sistema siga sano, no del número de archivos ni de la hora del día: un cambio lógico suele tocar código y pruebas a la vez.'
+      - id: conventional-benefits
+        kind: multiple
+        prompt: 'Tu equipo adopta Conventional Commits 1.0.0 (`feat:`, `fix:`, `refactor:`, `chore:`). ¿Qué ventajas técnicas reales habilita esta disciplina?'
+        options:
+          - { text: 'Generar notas de versión (changelogs) automatizadas separando nuevas funciones de correcciones.', correct: true }
+          - { text: 'Calcular incrementos de versionado semántico (patch, minor, major) a partir del historial.', correct: true }
+          - { text: 'Filtrar rápidamente el historial por tipo de cambio o módulo afectado durante un incidente.', correct: true }
+          - { text: 'Impedir automáticamente que Git acepte archivos grandes o credenciales en el repositorio.' }
+        explanation: 'Conventional Commits estructura la intención del cambio para personas y automatizaciones (changelog y SemVer), pero no sustituye a `.gitignore` ni a escáneres de secretos.'
+      - id: staging-checks
+        kind: multiple
+        prompt: 'Antes de confirmar una corrección en el servicio de pagos, ¿qué verificaciones corresponden a un flujo de commit profesional?'
+        options:
+          - { text: 'Confirmar con `git status` que no existen archivos temporales o sensibles preparados.', correct: true }
+          - { text: 'Revisar `git diff --staged` para detectar `console.log`, comentarios de depuración o cambios ajenos.', correct: true }
+          - { text: 'Ejecutar las pruebas unitarias del módulo afectado antes de crear el commit.', correct: true }
+          - { text: 'Ejecutar `git push --force` inmediatamente después para sincronizar el historial.' }
+        explanation: 'Auditar `status`, `diff --staged` y las pruebas locales previene errores antes de escribir la historia; `push --force` nunca forma parte del flujo rutinario de commits.'
+      - id: order-atomic-flow
+        kind: order
+        prompt: Ordena el flujo profesional para registrar un cambio verificado en tu repositorio local.
+        steps:
+          - Editar el código y añadir o actualizar sus pruebas locales
+          - 'Revisar qué archivos cambiaron con `git status`'
+          - 'Preparar únicamente el cambio lógico con `git add <archivo>` o `git add -p`'
+          - 'Auditar el contenido exacto preparado con `git diff --staged`'
+          - 'Confirmar con `git commit` usando un mensaje imperativo y claro'
+        explanation: 'Inspeccionar el estado, preparar selectivamente y auditar el diff preparado antes del commit garantiza que la instantánea guardada sea exactamente la prevista.'
+      - id: order-split-mixed
+        kind: order
+        prompt: 'Editaste `cart.ts` con dos cambios mezclados (un bug fix y una limpieza de nombres). Ordena los pasos para guardarlos en dos commits separados.'
+        steps:
+          - 'Ejecutar `git add -p cart.ts` y aceptar (`y`) solo los bloques del bug fix'
+          - 'Verificar con `git diff --staged` que únicamente el bug fix está preparado'
+          - 'Confirmar el primer commit con un mensaje `fix:` descriptivo'
+          - 'Preparar los bloques restantes de limpieza en `cart.ts` y revisarlos'
+          - 'Confirmar el segundo commit con un mensaje `refactor:` independiente'
+        explanation: 'Preparar por bloques permite descomponer ediciones simultáneas en commits atómicos sin perder el trabajo restante del archivo.'
+      - id: order-untrack-secret
+        kind: order
+        prompt: 'Un archivo de configuración local no sensible (`dev-cache.json`) ya estaba rastreado por error. Ordena los pasos para dejar de rastrearlo conservándolo en tu equipo.'
+        steps:
+          - 'Añadir `dev-cache.json` al archivo `.gitignore`'
+          - 'Sacarlo del índice sin borrarlo del disco con `git rm --cached dev-cache.json`'
+          - 'Comprobar con `git status` que figura borrado del índice e ignorado en disco'
+          - 'Confirmar ambos cambios (`.gitignore` y la eliminación del índice) con `git commit`'
+        explanation: 'Primero se declara la regla en `.gitignore` y se desvincula del índice con `--cached`; al confirmar, el archivo desaparece del historial futuro pero permanece en tu máquina.'
+      - id: fill-diff-staged
         kind: fill
-        prompt: 'Para ver el historial en una línea por commit usas `git log --______`.'
-        accept: [oneline]
-        explanation: '`git log --oneline` muestra el hash corto y el mensaje de cada commit.'
+        prompt: 'Para inspeccionar línea por línea los cambios que ya están en el área de preparación antes de confirmar usas `git diff --______`.'
+        accept: [staged, cached, --staged, --cached]
+        explanation: '`git diff --staged` (sinónimo de `--cached`) muestra exactamente la instantánea que registrará `git commit`.'
+      - id: fill-patch-flag
+        kind: fill
+        prompt: 'Para preparar cambios bloque por bloque (de forma interactiva) dentro de un archivo modificado usas `git add -_`.'
+        accept: [p, -p, --patch, patch]
+        explanation: '`git add -p` (o `--patch`) divide las modificaciones de un archivo en bloques (hunks) para construir commits atómicos.'
+      - id: fill-oneline
+        kind: fill
+        prompt: 'Para revisar un resumen compacto del historial con el hash abreviado y el asunto en una sola línea por commit usas `git log --_______`.'
+        accept: [oneline, --oneline]
+        explanation: '`git log --oneline` permite evaluar de un vistazo la claridad y cohesión de los mensajes de commit.'
+      - id: tf-add-saves-history
+        kind: truefalse
+        prompt: 'Ejecutar `git add` ya guarda permanentemente una nueva instantánea en el historial de commits del repositorio.'
+        answer: false
+        explanation: 'Falso: `git add` solo actualiza el área de preparación (index). El cambio únicamente entra en el historial inmutable cuando ejecutas `git commit`.'
+      - id: tf-gitignore-retroactive
+        kind: truefalse
+        prompt: 'Añadir un archivo ya confirmado en el pasado a `.gitignore` hace que Git deje de rastrear sus futuros cambios automáticamente.'
+        answer: false
+        explanation: 'Falso: `.gitignore` solo aplica a archivos sin seguimiento. Para archivos ya rastreados debes ejecutar `git rm --cached <archivo>` y confirmar el cambio.'
   en:
-    title: Your first commit workflow
-    itemsPerAttempt: 4
+    title: Professional commit and staging judgment
+    intro: Answer 10 randomly selected questions on atomic commits, the staging area, and repository history hygiene.
+    itemsPerAttempt: 10
     items:
-      - id: flow-order
-        kind: order
-        prompt: Put the workflow in order to get a change into the remote repository.
-        steps:
-          - Edit the files
-          - '`git add <file>`'
-          - '`git commit -m "message"`'
-          - '`git push`'
-        explanation: First you stage (add), then you save to history (commit), and finally you share (push).
-      - id: status
-        kind: fill
-        prompt: 'The command that shows which files changed and which are staged is `git ____`.'
-        accept: [status]
-        explanation: '`git status` is your compass before every commit.'
-      - id: best-message
+      - id: mixed-bug-and-format
         kind: single
-        prompt: Which is the best commit message?
+        prompt: 'You fixed a critical rounding bug in `tax.ts` and, in the same file, reformatted 40 lines of another function. Your team deploys continuously and needs to revert the fix in seconds if it misfires. What do you do before committing?'
         options:
-          - { text: Fix tax calculation in the cart, correct: true }
-          - { text: changes }
-          - { text: misc friday fixes }
-          - { text: asdf }
-        explanation: A good message says what changes and where, in the imperative.
-      - id: add-saves
-        kind: truefalse
-        prompt: '`git add` saves the changes into the repository history.'
-        answer: false
-        explanation: '`git add` only stages changes; the commit is what saves them into history.'
-      - id: good-commit
+          - { text: 'Run `git add -p tax.ts` to stage only the bug-fix hunk, commit the `fix:`, and put the formatting in a second `style:` commit.', correct: true }
+          - { text: 'Run `git add tax.ts` and commit both changes together while listing both edits in the commit body.' }
+          - { text: 'Commit everything with `git commit -am` because Git cannot split changes inside the same file across commits.' }
+          - { text: 'Discard the formatting with `git restore tax.ts` and rewrite the bug fix from scratch to avoid mixing edits.' }
+        explanation: '`git add -p` lets you stage changes hunk by hunk inside a single file; mixing formatting and bug fixes hurts review clarity and forces rolling back both at once.'
+      - id: edit-after-add
+        kind: single
+        prompt: 'You ran `git add checkout.ts`, then spotted a missing edge case, edited `checkout.ts` again, and ran `git commit -m "fix(checkout): validate empty cart"`. What was recorded in that commit?'
+        options:
+          - { text: 'Only the version you staged with `git add`; your later edit remains unstaged in the working tree.', correct: true }
+          - { text: 'The newest version on disk because `git commit` automatically reads the working tree.' }
+          - { text: 'Neither version because Git aborts a commit whenever a file changes after staging.' }
+          - { text: 'Both edits as two consecutive commits created automatically by the index.' }
+        explanation: '`git commit` records the exact snapshot present in the staging area at that moment. Editing after `git add` requires re-staging before committing.'
+      - id: dot-env-accident
+        kind: single
+        prompt: 'Running `git status` shows two modified source files and a new `secrets.env` file holding test credentials. You want to save your code progress without risking a leak. What is the right action?'
+        options:
+          - { text: 'Add `secrets.env` to `.gitignore`, explicitly stage the two source files, and inspect `git diff --staged` before committing.', correct: true }
+          - { text: 'Run `git add .` and delete `secrets.env` in a follow-up commit so the working tree stays clean.' }
+          - { text: 'Run `git commit -am` because `-a` includes new files and warns you when credentials are detected.' }
+          - { text: 'Move `secrets.env` into a `config/` subfolder and run `git add .`, since Git ignores `.env` files in subfolders.' }
+        explanation: 'A committed secret stays in history even if deleted later; exclude it in `.gitignore` before staging and stage code files explicitly.'
+      - id: already-tracked-ignore
+        kind: single
+        prompt: 'A teammate accidentally committed `local-settings.json` last week. Today you add `local-settings.json` to `.gitignore`, yet editing it still shows up in `git status`. What should you run to stop tracking it without deleting your local copy?'
+        options:
+          - { text: '`git rm --cached local-settings.json` followed by a commit recording its removal from the index.', correct: true }
+          - { text: '`git rm -f local-settings.json` so Git ignores it while automatically preserving a local backup.' }
+          - { text: '`git add -f .gitignore` to force Git to enforce ignore rules retroactively.' }
+          - { text: '`git clean -fd local-settings.json` to remove the file only from the remote repository.' }
+        explanation: '`.gitignore` only applies to untracked files. `git rm --cached` removes the file from the index (and future commits) while leaving the file on disk untouched.'
+      - id: best-commit-message
+        kind: single
+        prompt: 'You raised the billing API retry limit from 2 to 5 because the tax provider throws intermittent timeouts during month-end close. Which commit message meets the professional standard?'
+        options:
+          - { text: 'Subject `fix(billing): increase fiscal API retries from 2 to 5` with a body explaining the month-end provider timeouts.', correct: true }
+          - { text: 'Subject `Update to the billing module to address the timeout issue reported by accounting last Tuesday`.' }
+          - { text: 'Subject `fix(billing): retry logic` with no body, since the diff already shows 2 changing to 5.' }
+          - { text: 'Subject `fiscal api changes v2` accompanied by the full list of modified file names.' }
+        explanation: 'A concise imperative subject (≤ 50 chars) with clear scope plus a body explaining the business reason saves future debugging hours; the diff shows what changed, not why.'
+      - id: inspect-before-commit
+        kind: single
+        prompt: 'You staged three files with `git add`, while still holding experimental unstaged edits in one of them. You want to inspect only the exact lines entering your next commit. Which command do you run?'
+        options:
+          - { text: '`git diff --staged` to compare the staging area against the last commit (`HEAD`).', correct: true }
+          - { text: '`git diff` with no flags because it compares the staging area against `HEAD`.' }
+          - { text: '`git status -s` because it prints a line-by-line diff of all staged changes.' }
+          - { text: '`git log -p -n 1` because it displays the current contents of the staging area.' }
+        explanation: 'Plain `git diff` compares the working tree against the staging area; to audit what `git commit` will actually record, use `git diff --staged` (or `--cached`).'
+      - id: commit-granularity
+        kind: single
+        prompt: 'You implement a date filter on a sales report: you update the SQL query, the API controller, and two unit tests verifying the filter. How should you structure your commits?'
+        options:
+          - { text: 'One atomic commit combining the query, controller, and tests so the repository stays green and complete.', correct: true }
+          - { text: 'Four separate commits (one per file) even though the first three fail to compile or pass tests.' }
+          - { text: 'One combined commit together with a database migration from another ticket due tomorrow to reduce deploys.' }
+          - { text: 'First commit the untested code, then add a single catch-all test commit at the end of the sprint.' }
+        explanation: 'An atomic commit represents one complete, working logical unit: code and its tests belong together so every point in history builds and passes checks.'
+      - id: atomic-characteristics
         kind: multiple
-        prompt: What makes a good commit?
+        prompt: 'During a history audit for a 12-person engineering team, which properties confirm that commits are truly atomic?'
         options:
-          - { text: It groups a single logical change, correct: true }
-          - { text: Its message explains what and why, correct: true }
-          - { text: It includes everything you did that day }
-          - { text: It mixes formatting changes with logic changes }
-        explanation: Small, focused commits are easy to review, understand and undo.
-      - id: oneline
+          - { text: 'Each commit encapsulates a single logical change and can be reverted without breaking other features.', correct: true }
+          - { text: 'The repository compiles and passes automated tests at every commit in the history.', correct: true }
+          - { text: 'The subject summarizes the change in the imperative and the body documents non-obvious rationale.', correct: true }
+          - { text: 'Each commit modifies at most one file in the repository.' }
+          - { text: 'Each commit is created at the end of the workday bundling everything touched that day.' }
+        explanation: 'Atomicity is defined by logical cohesion and repository health, not file count or clock time: a single logical change naturally spans code and tests.'
+      - id: conventional-benefits
+        kind: multiple
+        prompt: 'Your team adopts Conventional Commits 1.0.0 (`feat:`, `fix:`, `refactor:`, `chore:`). What real engineering benefits does this discipline unlock?'
+        options:
+          - { text: 'Generating automated release notes (changelogs) separating new features from bug fixes.', correct: true }
+          - { text: 'Computing semantic version bumps (patch, minor, major) directly from commit history.', correct: true }
+          - { text: 'Filtering history quickly by change type or affected scope during an incident.', correct: true }
+          - { text: 'Automatically blocking Git from accepting large binaries or leaked credentials.' }
+        explanation: 'Conventional Commits structures change intent for humans and release tooling (changelogs and SemVer), but it does not replace `.gitignore` or secret scanners.'
+      - id: staging-checks
+        kind: multiple
+        prompt: 'Before committing a fix to the payments service, which checks belong in a professional commit routine?'
+        options:
+          - { text: 'Confirming via `git status` that no temporary or sensitive files are staged.', correct: true }
+          - { text: 'Reviewing `git diff --staged` to catch debug logs, stray comments, or unintended edits.', correct: true }
+          - { text: 'Running the unit tests for the affected module prior to creating the commit.', correct: true }
+          - { text: 'Running `git push --force` immediately afterward to keep history aligned.' }
+        explanation: 'Checking `status`, `diff --staged`, and local tests catches defects before writing history; `push --force` is never part of a normal commit routine.'
+      - id: order-atomic-flow
+        kind: order
+        prompt: Put the professional workflow for recording a verified change in your local repository in order.
+        steps:
+          - Edit the code and add or update its local tests
+          - 'Check which files changed with `git status`'
+          - 'Stage only the logical change with `git add <file>` or `git add -p`'
+          - 'Audit the exact staged snapshot with `git diff --staged`'
+          - 'Record the snapshot with `git commit` using a clear imperative message'
+        explanation: 'Inspecting status, staging selectively, and reviewing the staged diff before committing ensures the snapshot matches your exact intent.'
+      - id: order-split-mixed
+        kind: order
+        prompt: 'You edited `cart.ts` with two mixed changes (a bug fix and variable cleanup). Order the steps to save them as two separate commits.'
+        steps:
+          - 'Run `git add -p cart.ts` and accept (`y`) only the bug-fix hunks'
+          - 'Verify with `git diff --staged` that only the bug fix is staged'
+          - 'Create the first commit with a descriptive `fix:` message'
+          - 'Stage the remaining cleanup hunks in `cart.ts` and review them'
+          - 'Create the second commit with an independent `refactor:` message'
+        explanation: 'Patch staging lets you split simultaneous edits inside one file into clean, atomic commits without losing your remaining work.'
+      - id: order-untrack-secret
+        kind: order
+        prompt: 'A non-sensitive local cache file (`dev-cache.json`) was mistakenly tracked in Git. Order the steps to untrack it while keeping it on your machine.'
+        steps:
+          - 'Add `dev-cache.json` to the `.gitignore` file'
+          - 'Remove it from the index without deleting it from disk using `git rm --cached dev-cache.json`'
+          - 'Confirm with `git status` that it is deleted from the index and ignored on disk'
+          - 'Commit both changes (`.gitignore` and the index removal) with `git commit`'
+        explanation: 'Declaring the rule in `.gitignore` and removing the entry with `--cached` stops Git from tracking the file while preserving your local disk copy.'
+      - id: fill-diff-staged
         kind: fill
-        prompt: 'To see one line per commit in the history you use `git log --______`.'
-        accept: [oneline]
-        explanation: '`git log --oneline` shows the short hash and message of each commit.'
+        prompt: 'To inspect line by line the changes currently queued in the staging area before committing, you run `git diff --______`.'
+        accept: [staged, cached, --staged, --cached]
+        explanation: '`git diff --staged` (synonym of `--cached`) shows the exact snapshot that `git commit` will save.'
+      - id: fill-patch-flag
+        kind: fill
+        prompt: 'To interactively stage changes hunk by hunk inside a modified file, you run `git add -_`.'
+        accept: [p, -p, --patch, patch]
+        explanation: '`git add -p` (or `--patch`) breaks file edits into hunks so you can assemble clean atomic commits.'
+      - id: fill-oneline
+        kind: fill
+        prompt: 'To view a compact history summary with the short hash and subject on one line per commit, you run `git log --_______`.'
+        accept: [oneline, --oneline]
+        explanation: '`git log --oneline` lets you audit commit message clarity and cohesion at a glance.'
+      - id: tf-add-saves-history
+        kind: truefalse
+        prompt: 'Running `git add` immediately saves a permanent snapshot into the repository commit history.'
+        answer: false
+        explanation: 'False: `git add` only updates the staging area (index). Changes only become part of immutable history when you run `git commit`.'
+      - id: tf-gitignore-retroactive
+        kind: truefalse
+        prompt: 'Adding a previously committed file to `.gitignore` automatically stops Git from tracking future edits to that file.'
+        answer: false
+        explanation: 'False: `.gitignore` only applies to untracked files. Already tracked files must be removed from the index with `git rm --cached <file>` and committed.'

@@ -1,0 +1,422 @@
+type: SIMULATION
+content:
+  es:
+    title: '18:10: push rechazado y conflicto antes de la demo'
+    intro: 'Lucía y tú comparten la rama `feature/checkout-latam`. Mañana a las 09:00 hay demo con un cliente de México y Colombia. Tienes dos commits locales aún sin subir y un archivo `.env.staging` con una clave de pagos en tu carpeta.'
+    competencies:
+      - { id: equipo, label: Cuidado del trabajo ajeno }
+      - { id: rigor, label: Rigor técnico }
+      - { id: seguridad, label: Higiene y seguridad }
+    start: push_rechazado
+    nodes:
+      push_rechazado:
+        text: '18:10. Acabas de hacer dos commits locales en `feature/checkout-latam` añadiendo un tope de descuento del 25 % en `src/pricing/taxes.ts`. Al ejecutar `git push`, Git responde: `! [rejected] feature/checkout-latam -> feature/checkout-latam (non-fast-forward)`. ¿Qué haces primero?'
+        choices:
+          - text: 'Ejecuto `git fetch origin` y reviso `git log --oneline --stat HEAD..origin/feature/checkout-latam` para ver exactamente qué subió Lucía.'
+            next: inspeccion_remota
+            effects: { equipo: 2, rigor: 1 }
+            feedback: 'Descargas los commits remotos sin tocar tu directorio y ves que Lucía subió 2 commits modificando `src/pricing/taxes.ts`.'
+          - text: 'Ejecuto `git pull --rebase` directamente para reaplicar mis commits encima de los suyos cuanto antes.'
+            next: conflicto_ciego
+            effects: { equipo: 1 }
+            feedback: 'No borraste nada, pero entras directo a un conflicto sin conocer todavía el contexto de los commits de Lucía.'
+          - text: 'Ejecuto `git push --force-with-lease` o `git push --force` porque la demo es mañana y mis pruebas locales pasan.'
+            next: riesgo_fuerza
+            effects: { equipo: -2, rigor: -1 }
+            feedback: '`--force-with-lease` te avisa que el remoto cambió y rechaza la subida; `--force` habría borrado los commits de Lucía al instante.'
+      riesgo_fuerza:
+        text: 'El remoto rechazó el empuje con `stale info` (o notas que el historial de Lucía está dos commits por delante del tuyo). Ella avisa por chat que acaba de subir soporte de IVA para Colombia. ¿Cómo corriges el rumbo?'
+        choices:
+          - text: 'Hago `git fetch origin` y leo el detalle de sus commits con `git log -p HEAD..origin/feature/checkout-latam` antes de integrar.'
+            next: inspeccion_remota
+            effects: { equipo: 2, rigor: 1 }
+            feedback: 'Rectificar antes de forzar protege el trabajo del equipo y te da claridad total.'
+          - text: 'Ejecuto `git push --force` de verdad para imponer mi versión y le digo a Lucía que vuelva a subir lo suyo mañana.'
+            next: final_borrado
+            effects: { equipo: -3, rigor: -2 }
+            feedback: 'Sobrescribiste el remoto y borraste los dos commits de Lucía de la rama compartida.'
+          - text: 'Copio mi `taxes.ts` en el escritorio, hago `git reset --hard origin/feature/checkout-latam` y luego sobrescribo el archivo entero con mi copia.'
+            next: final_pisado
+            effects: { equipo: -2, rigor: -2 }
+            feedback: 'Al sobrescribir el archivo manualmente pisaste en silencio la tabla de IVA de Colombia sin que Git pudiera advertirte.'
+      inspeccion_remota:
+        text: '18:13. `git log` confirma que Lucía añadió `VAT_BY_COUNTRY = { MX: 0.16, CO: 0.19 }` en `src/pricing/taxes.ts` y actualizó el cálculo por país. Tus dos commits locales todavía nunca se han subido al remoto. ¿Cómo integras su trabajo?'
+        choices:
+          - text: 'Ejecuto `git rebase origin/feature/checkout-latam` sabiendo que tocará resolver un conflicto en `src/pricing/taxes.ts`.'
+            next: conflicto_informado
+            effects: { rigor: 2, equipo: 1 }
+            feedback: 'Como tus commits son solo locales, reaplicarlos encima de los de Lucía deja una historia lineal y te prepara para resolver el conflicto con contexto.'
+          - text: 'Ejecuto `git merge origin/feature/checkout-latam` aceptando un *merge commit* para no tocar el orden de mis commits locales.'
+            next: conflicto_informado
+            effects: { equipo: 1, rigor: 1 }
+            feedback: 'También es una integración segura: conserva el trabajo de ambos y te muestra exactamente el conflicto en `src/pricing/taxes.ts`.'
+          - text: 'Creo una rama distinta `feature/checkout-mio` y abro otro PR aparte para evitar resolver el conflicto hoy.'
+            next: conflicto_postergado
+            effects: { equipo: -1, rigor: -1 }
+            feedback: 'Postergar un conflicto solo lo traslada al momento del merge final y duplica la revisión antes de la demo.'
+      conflicto_postergado:
+        text: '18:18. El tech lead ve dos PRs tocando `src/pricing/taxes.ts` para la misma demo de mañana y pide una única rama integrada antes de las 19:00. ¿Qué haces?'
+        choices:
+          - text: 'Vuelvo a `feature/checkout-latam`, ejecuto `git rebase origin/feature/checkout-latam` y resuelvo el conflicto combinando ambos cambios.'
+            next: conflicto_informado
+            effects: { equipo: 1, rigor: 1 }
+            feedback: 'Alineas el trabajo en una sola rama verificable para la demo.'
+          - text: 'Pido al tech lead que fusione primero mi PR y que Lucía arregle el conflicto en el suyo mañana a las 08:30.'
+            next: final_pisado
+            effects: { equipo: -2 }
+            feedback: 'Trasladas el riesgo de última hora a tu compañera justo media hora antes de la demo.'
+          - text: 'Hago `git merge -X ours origin/feature/checkout-latam` para que Git resuelva el conflicto automáticamente eligiendo mi versión.'
+            next: final_pisado
+            effects: { equipo: -3, rigor: -2 }
+            feedback: '`-X ours` descartó silenciosamente la tabla de IVA de Colombia en las líneas en conflicto.'
+      conflicto_ciego:
+        text: '18:14. El rebase se detiene en `src/pricing/taxes.ts`: ves `VAT_BY_COUNTRY = { MX: 0.16, CO: 0.19 }` frente a tu `VAT = 0.16` y `MAX_DISCOUNT_PCT = 0.25`. No estás seguro de si Colombia aplica el mismo tope de descuento. ¿Qué haces?'
+        choices:
+          - text: 'Llamo o escribo a Lucía 2 minutos para confirmar la regla de Colombia y adaptar mi descuento a su tabla `VAT_BY_COUNTRY[country]`.'
+            next: resolucion_combinada
+            effects: { equipo: 2, rigor: 2 }
+            feedback: 'Lucía confirma que el tope del 25 % aplica a ambos países sobre el subtotal antes de IVA. Ahora puedes combinar ambas lógicas con precisión.'
+          - text: 'Acepto la versión de Lucía («Aceptar entrante») y vuelvo a pegar solo mi constante `MAX_DISCOUNT_PCT` sin revisar si mis funciones siguen leyendo `VAT`.'
+            next: pruebas_rotas
+            effects: { rigor: -2 }
+            feedback: 'Eliminaste los marcadores, pero tu función de descuento sigue referenciando `VAT`, que ya no existe.'
+          - text: 'Mantengo mi versión («Aceptar actual») porque el cliente principal es de México y mañana vemos Colombia.'
+            next: final_pisado
+            effects: { equipo: -2, rigor: -1 }
+            feedback: 'Dejaste fuera el requisito de Colombia que Lucía acababa de entregar para la demo.'
+      conflicto_informado:
+        text: '18:16. Git marca el conflicto en `src/pricing/taxes.ts`: arriba `VAT_BY_COUNTRY = { MX: 0.16, CO: 0.19 }`, en medio el ancestro `VAT = 0.16`, y abajo tu `MAX_DISCOUNT_PCT = 0.25` más la función `applyDiscount`. ¿Cómo resuelves el conflicto?'
+        choices:
+          - text: 'Confirmo con Lucía la regla fiscal de Colombia, conservo `VAT_BY_COUNTRY` junto con `MAX_DISCOUNT_PCT`, adapto `applyDiscount` para recibir `country` y borro todos los marcadores.'
+            next: resolucion_combinada
+            effects: { equipo: 2, rigor: 2 }
+            feedback: 'Resolución semántica completa: ambos requisitos conviven sin pérdida de funcionalidad.'
+          - text: 'Dejo ambos bloques en el archivo (conservando `VAT = 0.16` y `VAT_BY_COUNTRY`) sin actualizar las llamadas de `applyDiscount` para ir más rápido.'
+            next: pruebas_rotas
+            effects: { rigor: -1 }
+            feedback: 'Quedan dos fuentes de verdad para el IVA: los pedidos de Colombia calcularán el descuento con 16 % en vez de 19 %.'
+          - text: 'Borro los marcadores dejando únicamente mi bloque original y aviso en un comentario `TODO` que revisen Colombia luego.'
+            next: final_pisado
+            effects: { equipo: -2, rigor: -1 }
+            feedback: 'Un comentario `TODO` no reemplaza el trabajo de Lucía; rompiste el caso de Colombia para la demo.'
+      pruebas_rotas:
+        text: '18:22. Antes de continuar, ejecutas `pnpm vitest run src/pricing/taxes.test.ts` y fallan 3 pruebas: `ReferenceError: VAT is not defined` o totales erróneos para `CO`. ¿Qué decides?'
+        choices:
+          - text: 'Corrijo `applyDiscount` para usar `VAT_BY_COUNTRY[country]`, añado una prueba para Colombia con descuento y vuelvo a correr la suite hasta ver todo en verde.'
+            next: resolucion_combinada
+            effects: { rigor: 2, equipo: 1 }
+            feedback: 'Las pruebas te salvaron justo antes del commit: ahora México y Colombia pasan al 100 %.'
+          - text: 'Ejecuto `git rebase --continue` y `git push` sin arreglar los tests todavía, pensando en corregirlo en otro commit más tarde.'
+            next: final_roto
+            effects: { rigor: -2, equipo: -1 }
+            feedback: 'Subiste una rama rota que bloquea a todo el equipo y falla en el despliegue de la demo.'
+          - text: 'Modifico los tests de Colombia para que esperen `0.16` temporalmente y pasen en verde.'
+            next: final_roto
+            effects: { rigor: -3, equipo: -2 }
+            feedback: 'Alterar tests para ocultar un fallo fiscal es un defecto grave de ingeniería.'
+      resolucion_combinada:
+        text: '18:25. `pnpm vitest run` pasa 14/14 pruebas (incluyendo MX y CO con descuento). Al ejecutar `git status` ves `M src/pricing/taxes.ts`, `M src/pricing/taxes.test.ts` y `?? .env.staging` (que contiene la clave real del sandbox de pagos). ¿Cómo preparas y continúas la integración?'
+        choices:
+          - text: 'Añado `.env.staging` a `.gitignore`, preparo explícitamente `git add .gitignore src/pricing/taxes.ts src/pricing/taxes.test.ts`, reviso `git diff --staged` y ejecuto `git rebase --continue`.'
+            next: verificacion_push
+            effects: { seguridad: 2, rigor: 2 }
+            feedback: 'Protegiste el secreto en `.gitignore` y preparaste exclusivamente los archivos auditados.'
+          - text: 'Ejecuto `git add src/pricing/taxes.ts src/pricing/taxes.test.ts` y `git rebase --continue`, dejando `.env.staging` sin añadir a `.gitignore`.'
+            next: verificacion_push_riesgo
+            effects: { seguridad: -1, rigor: 1 }
+            feedback: 'No filtraste la clave hoy, pero `.env.staging` sigue desprotegido para el próximo descuido.'
+          - text: 'Ejecuto `git add .`, `git rebase --continue` y `git push` rápido porque ya pasan los tests.'
+            next: secreto_filtrado
+            effects: { seguridad: -3 }
+            feedback: '`git add .` incluyó `.env.staging` con la clave de la pasarela y el `git push` la publicó en el remoto.'
+      secreto_filtrado:
+        text: '18:28. A los 15 segundos de subir, una alerta de secret scanning notifica que la clave en `.env.staging` quedó expuesta en el remoto. ¿Cuál es tu primera acción profesional?'
+        choices:
+          - text: 'Revoco y roto la clave inmediatamente en el panel de la pasarela de pagos, aviso a seguridad/equipo, añado `.env*` a `.gitignore` y retiro el archivo del índice con `git rm --cached .env.staging`.'
+            next: final_aceptable
+            effects: { seguridad: 2, equipo: 1 }
+            feedback: 'Contuviste el riesgo real revocando primero la credencial comprometida y luego corrigiendo `.gitignore`, aunque el incidente pudo evitarse.'
+          - text: 'Elimino `.env.staging` en un commit nuevo y hago `git push` sin rotar la clave porque el repositorio es privado.'
+            next: final_secreto
+            effects: { seguridad: -3 }
+            feedback: 'La clave sigue intacta en el commit anterior del historial; borrarla en un commit posterior no anula la filtración.'
+          - text: 'Ejecuto `git reset --hard HEAD~1` y `git push --force` en silencio para que nadie se entere y no roto la clave.'
+            next: final_secreto
+            effects: { seguridad: -3, equipo: -2 }
+            feedback: 'Ocultar una filtración sin revocar la credencial deja activa una clave comprometida y reescribe historia compartida.'
+      verificacion_push_riesgo:
+        text: '18:27. El rebase termina limpio y `git push` sube tus commits sobre los de Lucía. Al revisar `git status` todavía ves `?? .env.staging` esperando en tu carpeta. ¿Qué haces antes de avisar a Lucía?'
+        choices:
+          - text: 'Añado `.env.*` a `.gitignore` en un pequeño commit `chore(security): ignore local env files`, verifico CI verde y confirmo a Lucía que la rama está lista para la demo.'
+            next: verificacion_push
+            effects: { seguridad: 2, equipo: 1 }
+            feedback: 'Cerraste la brecha de `.gitignore` antes de que vuelva a ocurrir.'
+          - text: 'Borro `.env.staging` de mi disco sin actualizar `.gitignore` y no digo nada más.'
+            next: final_aceptable
+            effects: { seguridad: -1 }
+            feedback: 'La integración funcionó, pero el repositorio sigue sin proteger `.env.*` para el resto del equipo.'
+          - text: 'Subo `.env.staging` en un commit aparte para que Lucía tenga las mismas variables mañana.'
+            next: secreto_filtrado
+            effects: { seguridad: -3 }
+            feedback: 'Compartir credenciales reales a través de Git expone secretos en el historial; las variables se comparten mediante gestores de secretos y `.env.example` sin valores reales.'
+      verificacion_push:
+        text: '18:30. `git push` termina sin errores, CI corre las pruebas de México y Colombia en verde y `git status` está limpio. ¿Cómo cierras la coordinación con Lucía?'
+        choices:
+          - text: 'Le comparto el hash final y confirmo que combiné su tabla `VAT_BY_COUNTRY` con el tope de descuento y añadí pruebas para Colombia, para que haga `git pull` antes de la demo.'
+            next: final_ideal
+            effects: { equipo: 2, rigor: 1, seguridad: 1 }
+            feedback: 'Integración impecable, historia limpia, cero secretos filtrados y equipo alineado.'
+          - text: 'No le aviso nada porque ella verá el cambio si hace `git pull` mañana.'
+            next: final_aceptable
+            effects: { equipo: -1 }
+            feedback: 'El código quedó bien, pero avisar tras resolver un conflicto en líneas ajenas evita sorpresas antes de una demo.'
+          - text: 'Reescribo también los dos commits de Lucía con un rebase interactivo y hago `git push --force` para dejar un solo commit.'
+            next: final_borrado
+            effects: { equipo: -3, rigor: -1 }
+            feedback: 'Reescribir commits que otra persona ya subió a una rama compartida rompe su copia local innecesariamente.'
+      final_ideal:
+        text: Fin del escenario.
+        ending:
+          title: Integración limpia, segura y verificada
+          text: 'Inspeccionaste con `git fetch`, integraste sin forzar historia ajena, combinaste ambas intenciones de negocio en el conflicto, validaste con pruebas automatizadas y blindaste `.gitignore` contra secretos.'
+          score: 1
+      final_aceptable:
+        text: Fin del escenario.
+        ending:
+          title: Rama lista con lecciones pendientes
+          text: 'La rama llegó funcional a la demo y contuviste riesgos críticos, pero quedaron mejoras operativas en prevención de secretos o comunicación del conflicto.'
+          score: 0.7
+      final_roto:
+        text: Fin del escenario.
+        ending:
+          title: Conflicto cerrado con checkout roto
+          text: 'Quitar marcadores no basta: subir código con pruebas fallando o manipular tests para pasar deja el producto defectuoso justo antes de la demo.'
+          score: 0.4
+      final_pisado:
+        text: Fin del escenario.
+        ending:
+          title: Trabajo de Lucía sobrescrito
+          text: 'Elegir solo tu versión o usar atajos como `-X ours` eliminó el soporte de Colombia. Un conflicto en lógica compartida se resuelve entendiendo y combinando ambos cambios.'
+          score: 0.2
+      final_secreto:
+        text: Fin del escenario.
+        ending:
+          title: Credencial expuesta sin revocar
+          text: 'Una clave que llega al remoto queda comprometida aunque se borre en otro commit. Ante cualquier filtración, primero revoca y rota la clave; después corrige `.gitignore`.'
+          score: 0.15
+      final_borrado:
+        text: Fin del escenario.
+        ending:
+          title: Historial compartido destruido
+          text: '`git push --force` sobre una rama compartida sobrescribió commits de tu compañera. Un rechazo `non-fast-forward` se resuelve integrando, nunca forzando sobre trabajo ajeno.'
+          score: 0.1
+  en:
+    title: '6:10 p.m.: rejected push and conflict before demo day'
+    intro: 'Lucía and you share branch `feature/checkout-latam`. Tomorrow at 9:00 a.m. is a client demo for Mexico and Colombia. You have two unpushed local commits and an untracked `.env.staging` file holding a payment key in your folder.'
+    competencies:
+      - { id: equipo, label: Care for teammates'' work }
+      - { id: rigor, label: Technical rigor }
+      - { id: seguridad, label: Security & hygiene }
+    start: push_rechazado
+    nodes:
+      push_rechazado:
+        text: '6:10 p.m. You just made two local commits on `feature/checkout-latam` adding a 25% discount cap in `src/pricing/taxes.ts`. When you run `git push`, Git replies: `! [rejected] feature/checkout-latam -> feature/checkout-latam (non-fast-forward)`. What do you do first?'
+        choices:
+          - text: 'Run `git fetch origin` and check `git log --oneline --stat HEAD..origin/feature/checkout-latam` to see exactly what Lucía pushed.'
+            next: inspeccion_remota
+            effects: { equipo: 2, rigor: 1 }
+            feedback: 'You download remote commits without touching your workspace and see Lucía pushed 2 commits modifying `src/pricing/taxes.ts`.'
+          - text: 'Run `git pull --rebase` immediately to replay my commits on top of hers as fast as possible.'
+            next: conflicto_ciego
+            effects: { equipo: 1 }
+            feedback: 'You did not erase anything, yet you enter a conflict without seeing the context of Lucía''s commits first.'
+          - text: 'Run `git push --force-with-lease` or `git push --force` because the demo is tomorrow and my local tests pass.'
+            next: riesgo_fuerza
+            effects: { equipo: -2, rigor: -1 }
+            feedback: '`--force-with-lease` notices the remote moved and aborts; plain `--force` would have instantly erased Lucía''s commits.'
+      riesgo_fuerza:
+        text: 'The remote rejected the push with `stale info` (or you notice Lucía''s history is two commits ahead of yours). She posts in chat that she just pushed Colombia VAT support. How do you recover?'
+        choices:
+          - text: 'Run `git fetch origin` and inspect her commits with `git log -p HEAD..origin/feature/checkout-latam` before integrating.'
+            next: inspeccion_remota
+            effects: { equipo: 2, rigor: 1 }
+            feedback: 'Stepping back before forcing protects team work and gives you full visibility.'
+          - text: 'Run raw `git push --force` to enforce my version and tell Lucía to re-apply hers tomorrow.'
+            next: final_borrado
+            effects: { equipo: -3, rigor: -2 }
+            feedback: 'You overwrote the remote and wiped Lucía''s two commits from the shared branch.'
+          - text: 'Copy my `taxes.ts` to Desktop, run `git reset --hard origin/feature/checkout-latam`, and overwrite the file with my copy.'
+            next: final_pisado
+            effects: { equipo: -2, rigor: -2 }
+            feedback: 'Manually overwriting the file silently erased Colombia''s VAT table with no conflict warning from Git.'
+      inspeccion_remota:
+        text: '6:13 p.m. `git log` confirms Lucía added `VAT_BY_COUNTRY = { MX: 0.16, CO: 0.19 }` in `src/pricing/taxes.ts` and updated country tax lookup. Your two local commits have never been pushed. How do you integrate her changes?'
+        choices:
+          - text: 'Run `git rebase origin/feature/checkout-latam`, prepared to resolve a conflict in `src/pricing/taxes.ts`.'
+            next: conflicto_informado
+            effects: { rigor: 2, equipo: 1 }
+            feedback: 'Because your commits are strictly local, replaying them on top of Lucía''s keeps history linear and lets you resolve the conflict cleanly.'
+          - text: 'Run `git merge origin/feature/checkout-latam` accepting a merge commit so my local commit order stays untouched.'
+            next: conflicto_informado
+            effects: { equipo: 1, rigor: 1 }
+            feedback: 'Also safe: it preserves both lines of work and surfaces the exact conflict in `src/pricing/taxes.ts`.'
+          - text: 'Create a separate branch `feature/checkout-mine` and open a second PR to avoid resolving the conflict today.'
+            next: conflicto_postergado
+            effects: { equipo: -1, rigor: -1 }
+            feedback: 'Deferring a conflict only pushes it to the final merge and duplicates review work right before the demo.'
+      conflicto_postergado:
+        text: '6:18 p.m. The tech lead spots two PRs editing `src/pricing/taxes.ts` for tomorrow''s demo and asks for one integrated branch by 7:00 p.m. What do you do?'
+        choices:
+          - text: 'Return to `feature/checkout-latam`, run `git rebase origin/feature/checkout-latam`, and resolve the conflict combining both changes.'
+            next: conflicto_informado
+            effects: { equipo: 1, rigor: 1 }
+            feedback: 'You consolidate work into one testable demo branch.'
+          - text: 'Ask the tech lead to merge my PR first and let Lucía fix conflicts on hers tomorrow at 8:30 a.m.'
+            next: final_pisado
+            effects: { equipo: -2 }
+            feedback: 'You dumped last-minute risk onto your teammate thirty minutes before the client demo.'
+          - text: 'Run `git merge -X ours origin/feature/checkout-latam` so Git auto-resolves conflicts in favor of my version.'
+            next: final_pisado
+            effects: { equipo: -3, rigor: -2 }
+            feedback: '`-X ours` silently discarded Colombia''s VAT lookup table in every conflicted hunk.'
+      conflicto_ciego:
+        text: '6:14 p.m. Rebase halts on `src/pricing/taxes.ts`: you see `VAT_BY_COUNTRY = { MX: 0.16, CO: 0.19 }` against your `VAT = 0.16` and `MAX_DISCOUNT_PCT = 0.25`. You are unsure whether Colombia shares the same discount cap. What do you do?'
+        choices:
+          - text: 'Ping Lucía for two minutes to confirm the Colombia rule and adapt my discount logic to her `VAT_BY_COUNTRY[country]` table.'
+            next: resolucion_combinada
+            effects: { equipo: 2, rigor: 2 }
+            feedback: 'Lucía confirms the 25% cap applies to both countries on pre-VAT subtotals. Now you can merge both intents accurately.'
+          - text: 'Accept Lucía''s version ("Accept Incoming") and paste back only `MAX_DISCOUNT_PCT` without checking whether my functions still read `VAT`.'
+            next: pruebas_rotas
+            effects: { rigor: -2 }
+            feedback: 'Markers are gone, yet your discount function still references `VAT`, which no longer exists.'
+          - text: 'Keep my version ("Accept Current") because Mexico is the primary market and handle Colombia later.'
+            next: final_pisado
+            effects: { equipo: -2, rigor: -1 }
+            feedback: 'You wiped out the Colombia requirement Lucía just delivered for tomorrow''s demo.'
+      conflicto_informado:
+        text: '6:16 p.m. Git marks the conflict in `src/pricing/taxes.ts`: top shows `VAT_BY_COUNTRY = { MX: 0.16, CO: 0.19 }`, middle shows ancestor `VAT = 0.16`, bottom shows your `MAX_DISCOUNT_PCT = 0.25` and `applyDiscount`. How do you resolve it?'
+        choices:
+          - text: 'Confirm the Colombia tax rule with Lucía, keep both `VAT_BY_COUNTRY` and `MAX_DISCOUNT_PCT`, update `applyDiscount` to take `country`, and remove all markers.'
+            next: resolucion_combinada
+            effects: { equipo: 2, rigor: 2 }
+            feedback: 'Complete semantic resolution: both business requirements work together cleanly.'
+          - text: 'Keep both `VAT = 0.16` and `VAT_BY_COUNTRY` in the file without updating `applyDiscount` callers to finish faster.'
+            next: pruebas_rotas
+            effects: { rigor: -1 }
+            feedback: 'Two sources of truth remain for VAT: Colombian orders will compute discounts using 16% instead of 19%.'
+          - text: 'Remove the markers keeping only my original block and leave a `TODO` comment to revisit Colombia later.'
+            next: final_pisado
+            effects: { equipo: -2, rigor: -1 }
+            feedback: 'A `TODO` comment does not replace Lucía''s implementation; you broke the Colombia demo path.'
+      pruebas_rotas:
+        text: '6:22 p.m. Before continuing, you run `pnpm vitest run src/pricing/taxes.test.ts` and 3 tests fail with `ReferenceError: VAT is not defined` or wrong totals for `CO`. What do you decide?'
+        choices:
+          - text: 'Update `applyDiscount` to use `VAT_BY_COUNTRY[country]`, add a test covering Colombia with discounts, and rerun until every test passes.'
+            next: resolucion_combinada
+            effects: { rigor: 2, equipo: 1 }
+            feedback: 'Running tests caught the mismatch right before committing: both Mexico and Colombia pass 100%.'
+          - text: 'Run `git rebase --continue` and `git push` without fixing the tests yet, planning a follow-up commit later.'
+            next: final_roto
+            effects: { rigor: -2, equipo: -1 }
+            feedback: 'You pushed a broken branch that blocks teammates and breaks the demo deploy.'
+          - text: 'Change the Colombia tests to expect `0.16` temporarily so the suite turns green.'
+            next: final_roto
+            effects: { rigor: -3, equipo: -2 }
+            feedback: 'Weakening tests to hide a tax bug introduces a serious production defect.'
+      resolucion_combinada:
+        text: '6:25 p.m. `pnpm vitest run` passes 14/14 tests (including MX and CO discounts). `git status` lists `M src/pricing/taxes.ts`, `M src/pricing/taxes.test.ts`, and `?? .env.staging` (holding a real gateway sandbox key). How do you stage and continue?'
+        choices:
+          - text: 'Add `.env.staging` to `.gitignore`, explicitly run `git add .gitignore src/pricing/taxes.ts src/pricing/taxes.test.ts`, audit `git diff --staged`, and run `git rebase --continue`.'
+            next: verificacion_push
+            effects: { seguridad: 2, rigor: 2 }
+            feedback: 'You protected the secret in `.gitignore` and staged only the audited files.'
+          - text: 'Run `git add src/pricing/taxes.ts src/pricing/taxes.test.ts` and `git rebase --continue`, leaving `.env.staging` out of `.gitignore`.'
+            next: verificacion_push_riesgo
+            effects: { seguridad: -1, rigor: 1 }
+            feedback: 'You avoided leaking the key today, but `.env.staging` remains unprotected against the next slip.'
+          - text: 'Run `git add .`, `git rebase --continue`, and `git push` right away now that tests are green.'
+            next: secreto_filtrado
+            effects: { seguridad: -3 }
+            feedback: '`git add .` swept `.env.staging` with the payment gateway key into the commit and pushed it to the remote.'
+      secreto_filtrado:
+        text: '6:28 p.m. Fifteen seconds after pushing, a secret-scanning alert flags that the key in `.env.staging` was exposed on the remote. What is your first professional action?'
+        choices:
+          - text: 'Revoke and rotate the key immediately in the payment provider dashboard, notify security/the team, add `.env*` to `.gitignore`, and untrack it with `git rm --cached .env.staging`.'
+            next: final_aceptable
+            effects: { seguridad: 2, equipo: 1 }
+            feedback: 'You contained real exposure by revoking the compromised credential first and fixing `.gitignore`, even though the leak was preventable.'
+          - text: 'Delete `.env.staging` in a new commit and `git push` without rotating the key because the repo is private.'
+            next: final_secreto
+            effects: { seguridad: -3 }
+            feedback: 'The key remains readable in the earlier commit; deleting a file later never undoes exposure.'
+          - text: 'Quietly run `git reset --hard HEAD~1` and `git push --force` without rotating the key so nobody notices.'
+            next: final_secreto
+            effects: { seguridad: -3, equipo: -2 }
+            feedback: 'Hiding a leak leaves a compromised credential active while rewriting shared history.'
+      verificacion_push_riesgo:
+        text: '6:27 p.m. Rebase completes cleanly and `git push` lands your commits atop Lucía''s. Running `git status` still shows `?? .env.staging` sitting in your directory. What do you do before messaging Lucía?'
+        choices:
+          - text: 'Add `.env.*` to `.gitignore` in a small `chore(security): ignore local env files` commit, confirm green CI, and let Lucía know the branch is ready.'
+            next: verificacion_push
+            effects: { seguridad: 2, equipo: 1 }
+            feedback: 'You closed the `.gitignore` gap before anyone else hits it.'
+          - text: 'Delete `.env.staging` locally without updating `.gitignore` and leave it at that.'
+            next: final_aceptable
+            effects: { seguridad: -1 }
+            feedback: 'The integration worked, yet `.env.*` remains unprotected for the rest of the team.'
+          - text: 'Commit `.env.staging` separately so Lucía has the exact same environment variables tomorrow.'
+            next: secreto_filtrado
+            effects: { seguridad: -3 }
+            feedback: 'Sharing live credentials via Git leaks secrets into history; share secrets via a secrets manager and commit only a valueless `.env.example`.'
+      verificacion_push:
+        text: '6:30 p.m. `git push` succeeds, CI passes Mexico and Colombia tests, and `git status` is clean. How do you wrap up coordination with Lucía?'
+        choices:
+          - text: 'Send her the final commit hash confirming I merged `VAT_BY_COUNTRY` with the discount cap plus Colombia tests so she can `git pull` before the demo.'
+            next: final_ideal
+            effects: { equipo: 2, rigor: 1, seguridad: 1 }
+            feedback: 'Clean integration, zero leaked secrets, green CI, and an aligned team.'
+          - text: 'Say nothing since she will see the change if she runs `git pull` tomorrow.'
+            next: final_aceptable
+            effects: { equipo: -1 }
+            feedback: 'The code is solid, though notifying a teammate after resolving conflicts in their lines prevents demo-day surprises.'
+          - text: 'Interactive-rebase Lucía''s two commits as well and `git push --force` so everything becomes a single commit.'
+            next: final_borrado
+            effects: { equipo: -3, rigor: -1 }
+            feedback: 'Rewriting commits a teammate already pushed to a shared branch needlessly breaks their local checkout.'
+      final_ideal:
+        text: End of scenario.
+        ending:
+          title: Clean, secure, verified integration
+          text: 'You inspected remote history with `git fetch`, integrated without forcing over shared commits, combined both business intents cleanly, validated with tests, and hardened `.gitignore` against secrets.'
+          score: 1
+      final_aceptable:
+        text: End of scenario.
+        ending:
+          title: Branch ready with operational lessons
+          text: 'The branch works for the demo and critical damage was contained, yet prevention around secrets or conflict communication still has room to tighten.'
+          score: 0.7
+      final_roto:
+        text: End of scenario.
+        ending:
+          title: Conflict closed with broken checkout
+          text: 'Deleting conflict markers is not resolution: pushing failing tests or weakening assertions ships broken tax logic right before a client demo.'
+          score: 0.4
+      final_pisado:
+        text: End of scenario.
+        ending:
+          title: Lucía''s work overwritten
+          text: 'Keeping only your side or using shortcuts like `-X ours` erased Colombia support. Conflicts in shared logic require understanding and combining both changes.'
+          score: 0.2
+      final_secreto:
+        text: End of scenario.
+        ending:
+          title: Exposed credential left unrevoked
+          text: 'A secret pushed to a remote is compromised even if deleted in a later commit. Always revoke and rotate the credential first, then harden `.gitignore`.'
+          score: 0.15
+      final_borrado:
+        text: End of scenario.
+        ending:
+          title: Shared history destroyed
+          text: '`git push --force` on a shared branch overwrote your teammate''s commits. Resolve non-fast-forward rejections by integrating, never by forcing over others'' work.'
+          score: 0.1

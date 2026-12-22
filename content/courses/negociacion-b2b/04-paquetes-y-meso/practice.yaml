@@ -1,0 +1,325 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Diseño y puntuación de paquetes MESO
+    intro: Responde 10 preguntas al azar con cálculos de puntuación multipunto, equivalencia neta y escenarios B2B de paquetes MESO.
+    itemsPerAttempt: 10
+    items:
+      - id: weighted-score-calc
+        kind: numeric
+        prompt: 'Tu matriz de puntuación multipunto pondera **Precio (50 %)**, **Duración (30 %)** y **Pago (20 %)**. Un paquete obtiene **{p_precio}** puntos en Precio, **{p_plazo}** en Duración y **{p_pago}** en Pago. ¿Cuál es la puntuación ponderada total del paquete?'
+        vars:
+          p_precio: { min: 40, max: 100, step: 10 }
+          p_plazo: { min: 40, max: 100, step: 10 }
+          p_pago: { min: 40, max: 100, step: 10 }
+        answer: round(p_precio * 0.5 + p_plazo * 0.3 + p_pago * 0.2, 1)
+        tolerance: 0.1
+        unit: puntos
+        explanation: 'Puntuación ponderada = 0,50 × Precio + 0,30 × Duración + 0,20 × Pago.'
+      - id: equivalent-price-calc
+        kind: numeric
+        prompt: 'Tu Paquete A cuesta **{precio} USD** con pago a 60 días y soporte estándar. Para el Paquete B ofreces soporte 24/7 (que te cuesta **{costo_sla} USD** extra) a cambio de pago anticipado (que te ahorra **{ahorro_pago} USD** en financiación). ¿Qué precio en USD debes fijar al Paquete B para que tenga exactamente el **mismo valor neto** para ti que el Paquete A?'
+        vars:
+          precio: { min: 70000, max: 120000, step: 5000 }
+          costo_sla: { min: 4000, max: 14000, step: 2000 }
+          ahorro_pago: { min: 2000, max: 8000, step: 1000 }
+        answer: precio + costo_sla - ahorro_pago
+        tolerance: 1
+        unit: USD
+        explanation: 'Para mantener el mismo valor neto: precio_B − costo_sla + ahorro_pago = precio_A → precio_B = precio_A + costo_sla − ahorro_pago.'
+      - id: multiyear-tcv-calc
+        kind: numeric
+        prompt: 'En tu Paquete C de un MESO ofreces un contrato de **2 años** sobre una tarifa anual base de **{anual} USD**, aplicando un descuento plurianual del **{desc} %** sobre el total. ¿Cuál es el valor total del contrato a 2 años (en USD)?'
+        vars:
+          anual: { min: 40000, max: 90000, step: 5000 }
+          desc: { min: 5, max: 15, step: 5 }
+        answer: round(anual * 2 * (1 - desc / 100), 0)
+        tolerance: 1
+        unit: USD
+        explanation: 'Valor total a 2 años = (tarifa anual × 2) × (1 − descuento / 100).'
+      - id: core-meso-equivalence
+        kind: single
+        prompt: 'Estás preparando un MESO de tres paquetes para un cliente industrial. Tu gerente propone añadir un cuarto paquete muy barato con soporte completo «solo como señuelo, aunque si lo firman perderíamos dinero». ¿Por qué viola esto el principio central del MESO?'
+        options:
+          - { text: 'Porque todos los paquetes de un MESO deben ser igualmente aceptables y equivalentes en valor neto para ti; si el cliente elige un señuelo malo, quedas atrapado.', correct: true }
+          - { text: 'Porque un MESO nunca puede incluir soporte dentro de las variables negociables.' }
+          - { text: 'Porque el comprador siempre elige el paquete más caro cuando ve cuatro opciones.' }
+          - { text: 'Porque la ley mercantil exige que todos los paquetes tengan exactamente el mismo precio nominal.' }
+        explanation: 'La «E» de MESO significa Equivalente: cada paquete debe darte la misma rentabilidad o puntuación neta para que puedas aceptar con tranquilidad cualquiera que elija la contraparte.'
+      - id: cherry-picking-defense
+        kind: single
+        prompt: 'Presentas tres paquetes MESO de 72 puntos cada uno. El cliente responde: «Me quedo con el precio del Paquete C (78 000 USD), pero con el contrato de 12 meses y el pago a 60 días del Paquete A». ¿Cómo respondes profesionalmente?'
+        options:
+          - { text: 'Explicar que cada paquete equilibra precio y compromiso, y proponer qué variable adicional (volumen, alcance reducido o precio ajustado) compensaría esos puntos faltantes.', correct: true }
+          - { text: 'Aceptar la combinación para no perder el impulso de cierre y compensarlo en la renovación del próximo año.' }
+          - { text: 'Retirar los tres paquetes y volver a una única oferta de precio fijo sin opciones.' }
+          - { text: 'Compartir tu hoja de pesos internos con el cliente para demostrarle que su mezcla suma menos puntos.' }
+        explanation: 'Ante el *cherry-picking* se protege el paquete integrado reequilibrando el valor perdido con otra variable sin exponer los pesos confidenciales de tu matriz.'
+      - id: meso-all-rejected
+        kind: single
+        prompt: 'Envías tres paquetes MESO bien calibrados y la directora de compras responde: «Ninguno de los tres nos sirve tal como está». ¿Cuál es el siguiente paso más productivo?'
+        options:
+          - { text: 'Preguntar cuál de los tres está más cerca de lo que buscan y qué elemento concreto cambiarían para hacerlo viable, usando su respuesta para diseñar la ronda 2.', correct: true }
+          - { text: 'Aplicar inmediatamente un 10 % de descuento lineal a los tres paquetes y reenviarlos.' }
+          - { text: 'Dar por terminada la negociación porque rechazar un MESO significa que no existe ZOPA.' }
+          - { text: 'Añadir cuatro paquetes adicionales para que tenga siete opciones donde elegir.' }
+        explanation: 'Un MESO rechazado sigue siendo una poderosa sonda diagnóstica: pedir que identifiquen el paquete menos lejano y el punto de fricción revela sus prioridades reales.'
+      - id: optimal-meso-count
+        kind: single
+        prompt: 'Tu equipo diseñó 7 paquetes distintos combinando precio, soporte, horas de formación, duración y cláusulas de salida para una misma reunión. ¿Qué riesgo principal corres al presentar los 7 a la vez?'
+        options:
+          - { text: 'Parálisis por análisis: demasiadas combinaciones saturan al comprador, diluyen las señales de prioridad y retrasan la decisión.', correct: true }
+          - { text: 'Cuantos más paquetes presentes en simultáneo, mayor es siempre la tasa de cierre en B2B.' }
+          - { text: 'La matriz de puntuación solo funciona matemáticamente con 7 o más paquetes.' }
+          - { text: 'Ninguno, siempre que los 7 paquetes tengan exactamente la misma duración.' }
+        explanation: 'La evidencia empírica recomienda presentar **2 o 3** paquetes claramente contrastados: suficientes para revelar preferencias sin provocar sobrecarga cognitiva.'
+      - id: infer-buyer-priorities
+        kind: single
+        prompt: 'Presentas Paquete A (precio alto, 12 meses, pago a 60 días), Paquete B (precio medio, 24 meses, pago a 30 días) y Paquete C (precio bajo, 36 meses, pago anticipado). El cliente descarta de plano el C por el pago anticipado, duda con el B y pide detalles del A. ¿Qué prioridad acabas de inferir?'
+        options:
+          - { text: 'El cliente prioriza liquidez (flujo de caja) y flexibilidad de plazo por encima de conseguir la tarifa anual más baja.', correct: true }
+          - { text: 'El cliente busca exclusivamente el precio más bajo del mercado sin importar las condiciones.' }
+          - { text: 'El cliente quiere un contrato de 36 meses pero con descuento adicional.' }
+          - { text: 'No se puede inferir nada porque todavía no ha firmado ningún paquete.' }
+        explanation: 'Comparar qué descarta rápido y dónde profundiza revela la jerarquía real de sus intereses sin que haya tenido que declararlos explícitamente.'
+      - id: when-not-meso
+        kind: single
+        prompt: '¿En cuál de estas situaciones NO aporta valor construir un MESO multipunto?'
+        options:
+          - { text: 'Una subasta electrónica estatal estandarizada donde el pliego fija todas las condiciones y el único campo editable es el precio unitario.', correct: true }
+          - { text: 'Una renovación de software B2B donde se negocian licencias, plazo, soporte y fechas de facturación.' }
+          - { text: 'Un contrato de servicios de agencia donde un cliente bloqueado repite «está caro» sin explicar sus restricciones.' }
+          - { text: 'Una licitación privada de logística con rutas, volumen mínimo, penalizaciones SLA y plazo de pago.' }
+        explanation: 'MESO requiere al menos dos o tres variables reales con valoración asimétrica; en una subasta puramente unidimensional de precio fijo no existen variables que intercambiar.'
+      - id: explain-package-logic
+        kind: single
+        prompt: 'Al presentar tus tres paquetes MESO en una reunión con el CFO del cliente, ¿qué debes compartir y qué debes reservar?'
+        options:
+          - { text: 'Explicar la lógica económica detrás de las diferencias entre paquetes (plazo, pago, coste), pero reservar tus pesos internos exactos y tu precio de reserva.', correct: true }
+          - { text: 'Compartir tu hoja de Excel con márgenes exactos y pesos internos para demostrar total transparencia.' }
+          - { text: 'Mostrar solo los precios totales de los tres paquetes sin explicar qué cambia en condiciones o alcance.' }
+          - { text: 'Presentar primero el paquete más caro y ocultar los otros dos hasta la tercera reunión.' }
+        explanation: 'Comunicar la lógica comercial legitima la estructura de precios, mientras proteger tu matriz interna y tu reserva evita que capturen todo tu excedente.'
+      - id: meso-benefits-validated
+        kind: multiple
+        prompt: '¿Qué beneficios comprobados aporta el método MESO frente a enviar una sola oferta secuencial en negociaciones B2B?'
+        options:
+          - { text: 'Permite descubrir qué variables prioriza la contraparte a través de sus comparaciones.', correct: true }
+          - { text: 'Reduce el rechazo defensivo al dar autonomía de elección entre alternativas estructuradas.', correct: true }
+          - { text: 'Aumenta la probabilidad de encontrar intercambios integrativos manteniendo intacto tu valor neto.', correct: true }
+          - { text: 'Elimina la necesidad de calcular tu MAAN y tu precio de reserva antes de negociar.' }
+        explanation: 'MESO mejora diagnóstico, percepción de autonomía y creación de valor, pero siempre se construye por encima de tu MAAN y precio de reserva.'
+      - id: valid-meso-issues
+        kind: multiple
+        prompt: 'En un contrato anual de servicios de nube y soporte para una empresa mediana, ¿qué variables son candidatas sólidas para diferenciar paquetes MESO?'
+        options:
+          - { text: 'Duración del compromiso (12, 24 o 36 meses) y cláusula de renovación.', correct: true }
+          - { text: 'Calendario y forma de pago (anticipado anual, trimestral o a 60 días).', correct: true }
+          - { text: 'Nivel de SLA (horario laboral frente a 24/7) y horas incluidas de consultoría.', correct: true }
+          - { text: 'El color de la portada del contrato PDF enviado al departamento de compras.' }
+        explanation: 'Las variables de un MESO deben tener impacto económico u operativo real y valorarse de forma asimétrica entre proveedor y comprador.'
+      - id: scoring-sheet-rules
+        kind: multiple
+        prompt: 'Al diseñar tu matriz de puntuación multipunto para calibrar un MESO, ¿qué reglas debes cumplir?'
+        options:
+          - { text: 'Los pesos asignados a todas las variables negociables deben sumar exactamente 100 %.', correct: true }
+          - { text: 'Los puntos de cada nivel deben reflejar diferencias reales de coste, riesgo o flujo de caja.', correct: true }
+          - { text: 'Todos los paquetes incluidos en la misma ronda del MESO deben sumar la misma puntuación total equivalente.', correct: true }
+          - { text: 'Debes asignar el mismo peso exacto a todas las variables aunque una sea diez veces más cara.' }
+        explanation: 'Una matriz bien calibrada refleja los verdaderos pesos económicos del negocio (sumando 100 %) para asegurar equivalencia real entre paquetes.'
+      - id: order-build-meso
+        kind: order
+        prompt: 'Ordena los pasos para diseñar y presentar una ronda MESO profesional.'
+        steps:
+          - 'Listar las variables negociables (precio, plazo, pago, alcance, SLA) y asignar pesos que sumen 100 %'
+          - 'Puntuar cada nivel posible según su impacto financiero y operativo real para tu empresa'
+          - 'Armar 2 o 3 paquetes claramente distintos que arrojen la misma puntuación total equivalente por encima de tu reserva'
+          - 'Presentarlos simultáneamente explicando su lógica comercial y observar la reacción del cliente para ajustar en ronda 2'
+        explanation: 'Definir variables y pesos, cuantificar niveles, garantizar equivalencia entre 2–3 paquetes y leer la reacción del comprador maximiza valor y aprendizaje.'
+      - id: order-handle-cherry-pick
+        kind: order
+        prompt: 'El comprador intenta hacer *cherry-picking* pidiendo el precio más bajo del Paquete C con la duración corta del Paquete A. Ordena tu respuesta.'
+        steps:
+          - 'Validar con calma lo que acabas de descubrir sobre sus dos prioridades (precio y flexibilidad)'
+          - 'Explicar que el precio del Paquete C depende financieramente del plazo largo y el pago anticipado'
+          - 'Calcular en tu matriz cuántos puntos se pierden al cambiar el plazo y elegir una contrapartida equivalente'
+          - 'Presentar un paquete reequilibrado (por ejemplo, ajustando alcance o tarifa) que mantenga tu puntuación objetivo'
+        explanation: 'Leer la señal, explicar la economía del paquete y reequilibrar con tu matriz convierte el *cherry-picking* en un cierre rentable.'
+      - id: fill-meso-acronym
+        kind: fill
+        prompt: 'La sigla en inglés que designa la técnica de presentar 2 o 3 paquetes simultáneos de igual valor neto para ti es ____.'
+        accept: [MESO]
+        explanation: 'MESO (*Multiple Equivalent Simultaneous Offers*) combina exploración de intereses con protección estricta del margen.'
+      - id: fill-cherry-picking
+        kind: fill
+        prompt: 'El intento del comprador de combinar unilateralmente el mejor precio de un paquete con las condiciones más cómodas de otro se conoce habitualmente como ______-_______.'
+        accept: [cherry-picking, cherry picking, selección selectiva]
+        explanation: 'El *cherry-picking* se neutraliza recordando la integridad del paquete y reequilibrando cualquier ajuste con la matriz de puntuación.'
+      - id: tf-meso-must-be-sequential
+        kind: truefalse
+        prompt: 'Para que la técnica MESO funcione mejor, conviene presentar el Paquete A en la primera reunión, esperar su rechazo y mostrar el Paquete B una semana después.'
+        answer: false
+        explanation: 'Falso: la «S» de MESO significa Simultáneas. Presentar los 2 o 3 paquetes a la vez permite comparar y revelar preferencias sin parecer que estás retrocediendo.'
+  en:
+    title: Designing and scoring MESO packages
+    intro: Answer 10 randomized questions covering multi-issue scoring math, net value equivalence, and B2B MESO scenarios.
+    itemsPerAttempt: 10
+    items:
+      - id: weighted-score-calc
+        kind: numeric
+        prompt: 'Your multi-issue scoring sheet weights **Price (50%)**, **Term (30%)**, and **Payment (20%)**. A package scores **{p_precio}** on Price, **{p_plazo}** on Term, and **{p_pago}** on Payment. What is the package''s total weighted score?'
+        vars:
+          p_precio: { min: 40, max: 100, step: 10 }
+          p_plazo: { min: 40, max: 100, step: 10 }
+          p_pago: { min: 40, max: 100, step: 10 }
+        answer: round(p_precio * 0.5 + p_plazo * 0.3 + p_pago * 0.2, 1)
+        tolerance: 0.1
+        unit: points
+        explanation: 'Weighted score = 0.50 × Price + 0.30 × Term + 0.20 × Payment.'
+      - id: equivalent-price-calc
+        kind: numeric
+        prompt: 'Your Package A is priced at **{precio} USD** with Net 60 billing and standard support. In Package B you include 24/7 support (costing you **{costo_sla} USD** extra) in exchange for upfront payment (saving you **{ahorro_pago} USD** in financing). What price in USD must Package B carry to have the **exact same net value** to you as Package A?'
+        vars:
+          precio: { min: 70000, max: 120000, step: 5000 }
+          costo_sla: { min: 4000, max: 14000, step: 2000 }
+          ahorro_pago: { min: 2000, max: 8000, step: 1000 }
+        answer: precio + costo_sla - ahorro_pago
+        tolerance: 1
+        unit: USD
+        explanation: 'To hold net value equal: price_B − sla_cost + financing_savings = price_A → price_B = price_A + sla_cost − financing_savings.'
+      - id: multiyear-tcv-calc
+        kind: numeric
+        prompt: 'In Package C of a MESO you offer a **2-year** commitment off an annual list price of **{anual} USD**, granting a **{desc}%** multi-year discount on the total. What is the 2-year total contract value (in USD)?'
+        vars:
+          anual: { min: 40000, max: 90000, step: 5000 }
+          desc: { min: 5, max: 15, step: 5 }
+        answer: round(anual * 2 * (1 - desc / 100), 0)
+        tolerance: 1
+        unit: USD
+        explanation: 'Two-year total contract value = (annual list × 2) × (1 − discount / 100).'
+      - id: core-meso-equivalence
+        kind: single
+        prompt: 'You are preparing a three-package MESO for an industrial prospect. A manager suggests adding a super-cheap fourth package with full support "just as a decoy, even though we would lose money if they sign it." Why does this break MESO?'
+        options:
+          - { text: 'Because every MESO package must hold equal net value and acceptability to you; if the buyer chooses a money-losing decoy, you are trapped.', correct: true }
+          - { text: 'Because support tiers can never be included inside a MESO.' }
+          - { text: 'Because buyers always pick the most expensive option whenever four choices appear.' }
+          - { text: 'Because commercial contracts require every offered tier to carry the exact same headline price.' }
+        explanation: 'The "E" in MESO stands for Equivalent: every option must leave you equally satisfied financially so you can confidently sign whichever package the buyer picks.'
+      - id: cherry-picking-defense
+        kind: single
+        prompt: 'You present three 72-point MESO packages. The buyer responds: "We want Package C''s price ($78,000), paired with Package A''s 12-month term and Net 60 payment." What is the professional response?'
+        options:
+          - { text: 'Explain that each package balances rate against commitment, and propose which trade-off (volume, trimmed scope, or adjusted rate) would offset those missing points.', correct: true }
+          - { text: 'Accept the mix to preserve closing momentum and try recovering margin at renewal next year.' }
+          - { text: 'Pull all three packages off the table and revert to a single rigid take-it-or-leave-it quote.' }
+          - { text: 'Email your internal scoring weights to the buyer to prove their mix scores lower.' }
+        explanation: 'Counter cherry-picking by preserving package integrity and rebalancing lost value on another issue without disclosing confidential scoring weights.'
+      - id: meso-all-rejected
+        kind: single
+        prompt: 'You send three carefully calibrated MESO packages and the head of procurement replies: "None of these three work for us as written." What is the most productive next move?'
+        options:
+          - { text: 'Ask which of the three comes closest and what single term they would adjust to make it workable, using their answer to build round 2.', correct: true }
+          - { text: 'Immediately slash 10% across all three packages and resend them.' }
+          - { text: 'Walk away immediately because rejecting a MESO proves no ZOPA exists.' }
+          - { text: 'Add four extra variants so procurement has seven bundles to choose from.' }
+        explanation: 'Even a rejected MESO acts as a diagnostic probe: asking which option is closest and why reveals the buyer''s true constraints.'
+      - id: optimal-meso-count
+        kind: single
+        prompt: 'Your team assembled 7 distinct bundles varying price, SLA, training hours, contract length, and exit clauses for one meeting. What is the main risk of presenting all 7 simultaneously?'
+        options:
+          - { text: 'Choice overload: too many combinations overwhelm the buyer, blur priority signals, and stall decisions.', correct: true }
+          - { text: 'The more simultaneous packages you present, the higher B2B close rates consistently rise.' }
+          - { text: 'Weighted scoring sheets only balance mathematically when 7 or more bundles exist.' }
+          - { text: 'None, as long as all 7 bundles share the same contract length.' }
+        explanation: 'Research supports presenting **2 or 3** clearly contrasted packages—enough to reveal preferences without triggering analysis paralysis.'
+      - id: infer-buyer-priorities
+        kind: single
+        prompt: 'You present Package A (higher price, 12 months, Net 60), Package B (mid price, 24 months, Net 30), and Package C (lowest price, 36 months, upfront). The buyer immediately rules out C over upfront cash, hesitates on B, and asks detailed questions on A. What priority did you just uncover?'
+        options:
+          - { text: 'The buyer prioritizes cash-flow flexibility and short commitment over securing the lowest annual price.', correct: true }
+          - { text: 'The buyer cares exclusively about getting the lowest headline price on the market.' }
+          - { text: 'The buyer secretly wants a 36-month contract with an extra discount.' }
+          - { text: 'Nothing can be inferred until a contract is formally signed.' }
+        explanation: 'Observing what a counterparty rejects swiftly versus where they dig in exposes their true issue hierarchy without direct interrogation.'
+      - id: when-not-meso
+        kind: single
+        prompt: 'In which situation does designing a multi-issue MESO add NO real value?'
+        options:
+          - { text: 'A standardized government e-auction where all contract clauses are locked and unit price is the sole editable field.', correct: true }
+          - { text: 'A B2B software renewal involving seats, contract term, SLA tier, and billing schedule.' }
+          - { text: 'An agency retainer where a stalled prospect repeats "too expensive" without naming constraints.' }
+          - { text: 'A private logistics RFP covering routes, volume floors, SLA credits, and payment terms.' }
+        explanation: 'MESO depends on having at least two or three negotiable issues valued asymmetrically; in a rigid single-issue price auction there is nothing to trade.'
+      - id: explain-package-logic
+        kind: single
+        prompt: 'When walking a client''s CFO through your three MESO options, what should you share versus keep private?'
+        options:
+          - { text: 'Share the commercial rationale linking price to commitment and cash flow, while keeping internal scoring weights and your walk-away floor private.', correct: true }
+          - { text: 'Share your exact gross-margin spreadsheet and scoring weights to build maximum transparency.' }
+          - { text: 'Show only the three headline totals without explaining how scope or terms differ.' }
+          - { text: 'Show only the highest-priced package first and hide the other two until meeting three.' }
+        explanation: 'Explaining economic logic makes packages feel legitimate, while guarding internal weights and reservation floors protects your margin.'
+      - id: meso-benefits-validated
+        kind: multiple
+        prompt: 'What proven advantages does MESO provide compared with presenting one sequential offer at a time in B2B deals?'
+        options:
+          - { text: 'Surfaces which issues the counterparty truly weights highest through their comparisons.', correct: true }
+          - { text: 'Reduces defensive pushback by giving the buyer structured choice and agency.', correct: true }
+          - { text: 'Increases odds of integrative trades while keeping your net economic value constant.', correct: true }
+          - { text: 'Eliminates the need to calculate your BATNA or reservation price beforehand.' }
+        explanation: 'MESO boosts discovery, buyer satisfaction, and integrative value, yet it always rests on knowing your BATNA and walk-away floor.'
+      - id: valid-meso-issues
+        kind: multiple
+        prompt: 'On an annual cloud and support contract for a mid-market company, which variables make strong MESO levers?'
+        options:
+          - { text: 'Contract duration (12, 24, or 36 months) and renewal terms.', correct: true }
+          - { text: 'Billing cadence and payment terms (annual upfront, quarterly, or Net 60).', correct: true }
+          - { text: 'SLA coverage (business hours vs 24/7) and included advisory hours.', correct: true }
+          - { text: 'The cover color used on the PDF proposal sent to procurement.' }
+        explanation: 'Effective MESO issues carry genuine financial or operational impact valued differently by buyer and seller.'
+      - id: scoring-sheet-rules
+        kind: multiple
+        prompt: 'When building a multi-issue scoring sheet to calibrate a MESO, which rules must hold?'
+        options:
+          - { text: 'Issue weights across all negotiable variables must add up to exactly 100%.', correct: true }
+          - { text: 'Tier points should reflect real underlying differences in cost, risk, or cash flow.', correct: true }
+          - { text: 'Every package presented in the same MESO round must sum to the same equivalent score.', correct: true }
+          - { text: 'Every issue must receive identical weight even if one costs ten times more to deliver.' }
+        explanation: 'A calibrated scoring sheet reflects true economic weights (summing to 100%) to guarantee real equivalence across packages.'
+      - id: order-build-meso
+        kind: order
+        prompt: 'Order the steps to design and deliver a professional MESO round.'
+        steps:
+          - 'List negotiable issues (price, term, payment, scope, SLA) and assign weights summing to 100%'
+          - 'Score each tier based on real financial and operational impact to your business'
+          - 'Build 2 or 3 clearly contrasted packages totaling the exact same equivalent score above your floor'
+          - 'Present them simultaneously explaining the commercial logic and read buyer reactions to shape round 2'
+        explanation: 'Weighting issues, scoring tiers, ensuring equivalence across 2–3 bundles, and reading reactions maximizes both learning and margin.'
+      - id: order-handle-cherry-pick
+        kind: order
+        prompt: 'The buyer tries cherry-picking Package C''s lowest price together with Package A''s short 12-month term. Order your response.'
+        steps:
+          - 'Acknowledge calmly what you just learned about their top two priorities (price and flexibility)'
+          - 'Explain that Package C''s rate is financially funded by the multi-year term and upfront payment'
+          - 'Check your scoring sheet to see how many points shortening the term removes and pick an offsetting trade'
+          - 'Offer a rebalanced bundle (adjusting scope or price) that keeps your target score intact'
+        explanation: 'Reading the cue, explaining package economics, and rebalancing with your scoring sheet turns cherry-picking into a profitable close.'
+      - id: fill-meso-acronym
+        kind: fill
+        prompt: 'The acronym for presenting 2 or 3 simultaneous packages of equal net value to your firm is ____.'
+        accept: [MESO]
+        explanation: 'MESO (Multiple Equivalent Simultaneous Offers) combines interest discovery with strict margin protection.'
+      - id: fill-cherry-picking
+        kind: fill
+        prompt: 'When a buyer tries to unilaterally combine the lowest price from one package with the easiest terms from another, that tactic is called ______-_______.'
+        accept: [cherry-picking, cherry picking]
+        explanation: 'Counter cherry-picking by maintaining package integrity and rebalancing any single-term change using your scoring matrix.'
+      - id: tf-meso-must-be-sequential
+        kind: truefalse
+        prompt: 'MESO works best when you show Package A in meeting one, wait for a rejection, and reveal Package B a week later.'
+        answer: false
+        explanation: 'False: the "S" in MESO stands for Simultaneous. Presenting all 2–3 packages together enables comparison without looking like you are retreating.'

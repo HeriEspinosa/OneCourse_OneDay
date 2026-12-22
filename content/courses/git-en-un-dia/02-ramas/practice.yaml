@@ -1,188 +1,410 @@
 type: SIMULATION
 content:
   es:
-    title: Viernes, 5 p. m. Bug en producción
-    intro: Estás a mitad de una nueva función. Cada decisión cambia lo que pasa después.
+    title: 'Viernes 17:15: caída del 34 % en el checkout'
+    intro: 'Eres desarrollador web en una tienda en línea. Estás a mitad de `feature/cupones-corporativos` con 4 archivos editados y una migración SQL sin seguimiento cuando estalla un incidente en producción tras el despliegue `v4.12.0`.'
     competencies:
       - { id: seguridad, label: Seguridad del código }
-      - { id: flujo, label: Flujo de equipo }
-    start: inicio
+      - { id: flujo, label: Flujo de ramas y equipo }
+      - { id: comunicacion, label: Comunicación de incidente }
+    start: alerta_inicial
     nodes:
-      inicio:
-        text: 'Estás en la rama `feature/carrito` con cambios **sin guardar**. Llega un mensaje: «¡El botón de pago está roto en producción! ¿Puedes arreglarlo ya?». ¿Qué haces primero?'
+      alerta_inicial:
+        text: '17:15. El canal `#incidentes` reporta una caída del 34 % en pagos completados en los últimos 10 minutos. Sentry registra `TypeError: Cannot read properties of undefined (reading ''currency'')` en `src/checkout/pay-button.ts:84`. Marcos (SRE) pregunta quién toma el incidente. Tu directorio en `feature/cupones-corporativos` tiene 4 archivos modificados y el archivo nuevo `migrations/202612_coupons.sql`. ¿Qué haces primero?'
         choices:
-          - text: Guardo mi trabajo a medias (un commit "WIP" en mi rama o `git stash`) antes de cambiar de rama.
-            next: guardado
-            effects: { seguridad: 2, flujo: 1 }
-            feedback: Bien. Tu trabajo queda a salvo y no se mezclará con el arreglo.
-          - text: Me cambio a `main` directamente, con los cambios sin guardar.
-            next: mezcla
-            effects: { seguridad: -2 }
-            feedback: Git se niega o intenta llevarse tus cambios a la otra rama. El arreglo y la función quedarán mezclados.
-          - text: Arreglo el bug aquí mismo, en `feature/carrito`, y lo subo todo junto.
-            next: final_mezclado
-            effects: { flujo: -2 }
-            feedback: El arreglo urgente ahora depende de una función a medio terminar.
-      mezcla:
-        text: Git te avisa de que tus cambios locales se sobrescribirían. ¿Qué haces?
+          - text: 'Aviso en `#incidentes` que tomo el caso y guardo mi avance con `git stash push -u -m "wip: cupones corporativos"` antes de moverme de rama.'
+            next: rama_base
+            effects: { seguridad: 2, flujo: 1, comunicacion: 2 }
+            feedback: 'Tu código y la migración nueva quedaron protegidos en un stash etiquetado, y el equipo sabe quién lidera el arreglo.'
+          - text: 'Ejecuto `git stash` rápido y cambio a `main` sin avisar todavía para ahorrar segundos.'
+            next: stash_incompleto
+            effects: { seguridad: -1, comunicacion: -1 }
+            feedback: 'Tus 4 archivos modificados se guardaron, pero `migrations/202612_coupons.sql` es un archivo sin seguimiento y te acompañó a `main`.'
+          - text: 'Corrijo `pay-button.ts` directamente en `feature/cupones-corporativos` porque ya tengo el editor abierto ahí.'
+            next: arreglo_mezclado
+            effects: { flujo: -2, seguridad: -1 }
+            feedback: 'Empezaste el arreglo encima de código de cupones sin terminar ni probar.'
+      stash_incompleto:
+        text: 'En `main` ejecutas `git status` y ves `?? migrations/202612_coupons.sql`. Además, Elena (tech lead) pregunta en `#incidentes` si alguien ya está investigando el error de `currency`. ¿Cómo procedes?'
         choices:
-          - text: Vuelvo atrás y guardo con `git stash` antes de seguir.
-            next: guardado
-            effects: { seguridad: 1 }
-            feedback: Rectificar a tiempo también es profesional.
-          - text: Fuerzo el cambio con `git checkout -f`.
+          - text: 'Confirmo en `#incidentes` que estoy en ello, vuelvo a mi rama, recupero el stash y lo guardo de nuevo con `git stash push -u -m "wip: cupones"`.'
+            next: rama_base
+            effects: { seguridad: 2, comunicacion: 1 }
+            feedback: 'Rectificar a tiempo evita que la migración de cupones se cuele en el hotfix.'
+          - text: 'Ignoro la migración sin seguimiento porque no voy a hacer `git add` sobre ella y sigo directo a crear el hotfix.'
+            next: rama_base_riesgo
+            effects: { seguridad: -1, flujo: -1 }
+            feedback: 'Dejas un archivo ajeno suelto en el directorio de trabajo; cualquier `git add .` o prueba de migraciones lo activará.'
+          - text: 'Ejecuto `git clean -fd` para limpiar `main` al instante y evitar distracciones.'
             next: final_perdido
             effects: { seguridad: -3 }
-            feedback: '`-f` descartó tus cambios sin preguntar.'
-      guardado:
-        text: Tu trabajo está a salvo. ¿Dónde haces el arreglo?
+            feedback: '`git clean -fd` eliminó permanentemente `migrations/202612_coupons.sql` porque nunca estuvo en un commit ni en un stash.'
+      arreglo_mezclado:
+        text: 'Localizaste el fallo en `pay-button.ts:84`: el objeto `cart.totals` llega vacío en móviles cuando se aplica envío gratis. Ya escribiste el arreglo en `feature/cupones-corporativos`, pero esa rama tiene 4 archivos de cupones incompletos. ¿Qué haces?'
         choices:
-          - text: 'Actualizo `main` y creo una rama `hotfix/boton-pago` desde ahí (`git switch main && git pull && git switch -c hotfix/boton-pago`).'
-            next: hotfix
-            effects: { flujo: 2 }
-            feedback: El arreglo nace de la versión real de producción y queda aislado.
-          - text: Hago el arreglo directamente en `main` y lo subo.
-            next: directo_main
-            effects: { flujo: -1, seguridad: -1 }
-            feedback: Funciona, pero nadie revisará un cambio que va directo a producción.
-      hotfix:
-        text: Arreglaste el bug en `hotfix/boton-pago` y las pruebas pasan. ¿Cómo lo integras?
-        choices:
-          - text: Abro un Pull Request hacia `main`, pido una revisión rápida y, tras fusionar, actualizo mi rama de la función con `main`.
-            next: final_ideal
+          - text: 'Guardo todo con un commit WIP en `feature/cupones-corporativos`, actualizo `main`, creo `hotfix/pay-button-currency` y aplico allí únicamente el arreglo limpio.'
+            next: pruebas_hotfix
             effects: { flujo: 2, seguridad: 1 }
-          - text: Lo fusiono yo mismo en `main` sin revisión y vuelvo a mi función.
-            next: final_bueno
-            effects: { flujo: -1 }
-      directo_main:
-        text: El arreglo ya está en `main`, pero tu rama de la función no lo tiene. ¿Algo más?
+            feedback: 'Separaste a tiempo la corrección urgente de tu función a medias.'
+          - text: 'Abro un Pull Request desde `feature/cupones-corporativos` hacia `main` marcando los archivos de cupones como «ignorar por ahora».'
+            next: revision_rechazada
+            effects: { flujo: -2, comunicacion: -1 }
+            feedback: 'Git no fusiona solo algunos archivos de un PR; si se aprueba, los cupones a medio hacer salen a producción.'
+          - text: 'Subo `feature/cupones-corporativos` y pido a SRE desplegar esa rama completa para restaurar los pagos cuanto antes.'
+            next: final_mezclado
+            effects: { flujo: -3, seguridad: -2 }
+            feedback: 'Desplegar una función incompleta en producción introduce fallos nuevos sobre un incidente activo.'
+      rama_base:
+        text: '17:20. Tu directorio está limpio. El último commit en tu `main` local es de ayer (`v4.11.4`), mientras que producción ya corre `v4.12.0` con tres commits nuevos. ¿Cómo creas la rama del hotfix?'
         choices:
-          - text: Actualizo mi rama de la función con `git merge main` para no arrastrar el bug.
-            next: final_bueno
-            effects: { flujo: 1 }
-          - text: Sigo con mi función como si nada.
-            next: final_regular
+          - text: 'Ejecuto `git switch main`, `git pull --ff-only origin main` y luego `git switch -c hotfix/pay-button-currency`.'
+            next: diagnostico_codigo
+            effects: { flujo: 2, seguridad: 1 }
+            feedback: 'Tu hotfix parte exactamente del commit `v4.12.0` que está fallando en producción.'
+          - text: 'Creo `git switch -c hotfix/pay-button-currency` directamente desde mi `main` local para no perder tiempo descargando.'
+            next: rama_base_riesgo
+            effects: { flujo: -2 }
+            feedback: 'Tu rama parte de `v4.11.4` y no contiene los commits de `v4.12.0` donde apareció el bug.'
+          - text: 'Actualizo `main`, aplico el arreglo directamente sobre `main` y preparo el push para ahorrar el paso de la rama.'
+            next: directo_main
+            effects: { flujo: -2, seguridad: -1 }
+            feedback: 'Trabajar directo en `main` salta el aislamiento de rama y bloquea la revisión por PR.'
+      rama_base_riesgo:
+        text: '17:24. Al abrir `src/checkout/pay-button.ts`, notas que la línea 84 no coincide con el stacktrace de Sentry o tienes archivos ajenos en el directorio. Marcos (SRE) avisa que ya perdieron 180 pedidos. ¿Qué decides?'
+        choices:
+          - text: 'Resguardo cualquier archivo suelto, sincronizo `main` con `git pull --ff-only origin main` y recreo `hotfix/pay-button-currency` desde `v4.12.0`.'
+            next: diagnostico_codigo
+            effects: { flujo: 2, seguridad: 1 }
+            feedback: 'Dos minutos de disciplina te devuelven la base exacta de producción.'
+          - text: 'Pego la corrección a ciegas en el archivo actual esperando que Git la fusione después con `origin/main`.'
+            next: revision_rechazada
+            effects: { seguridad: -2, flujo: -1 }
+            feedback: 'Programar contra una versión obsoleta produce conflictos y pruebas que no reproducen el fallo real.'
+          - text: 'Fuerzo el estado con `git checkout -f origin/main` para igualar producción de golpe.'
+            next: final_perdido
+            effects: { seguridad: -3 }
+            feedback: 'Forzar el cambio en modo `HEAD` desacoplado borró sin preguntar los cambios locales que dejaste sin guardar.'
+      diagnostico_codigo:
+        text: '17:26. En `hotfix/pay-button-currency` confirmas la causa: en `v4.12.0` alguien eliminó el valor por defecto de `currency` cuando `shippingCost === 0`. Escribes el parche de 4 líneas en `pay-button.ts`. ¿Qué haces antes de abrir el Pull Request?'
+        choices:
+          - text: 'Añado una prueba unitaria que reproduce el fallo con `shippingCost === 0`, verifico `git diff --staged`, hago un commit atómico y subo la rama.'
+            next: pruebas_hotfix
+            effects: { seguridad: 2, flujo: 1 }
+            feedback: 'La prueba de regresión demuestra que el bug existía y que tu parche lo resuelve sin romper otros casos.'
+          - text: 'Subo solo las 4 líneas sin prueba unitaria para desplegar dos minutos antes; prometo añadir la prueba el lunes.'
+            next: pr_sin_pruebas
+            effects: { seguridad: -1, flujo: -1 }
+            feedback: 'Sin prueba de regresión, quien revise el PR no tiene evidencia automatizada de que el caso móvil quede cubierto.'
+          - text: 'Aprovecho que toco `pay-button.ts` para limpiar otros dos warnings del linter en el mismo commit.'
+            next: pr_sin_pruebas
             effects: { flujo: -1 }
+            feedback: 'Mezclar limpieza en un hotfix amplía el diff innecesariamente y retrasa la revisión de emergencia.'
+      directo_main:
+        text: 'Intentas subir tu commit directo a `main` y GitHub rechaza el push porque `main` tiene protección de rama exigiendo Pull Request y CI verde. El reloj marca las 17:30. ¿Cómo respondes?'
+        choices:
+          - text: 'Creo `git switch -c hotfix/pay-button-currency` desde ese commit, devuelvo mi `main` local a `origin/main` y abro el PR con revisión rápida de Elena.'
+            next: pruebas_hotfix
+            effects: { flujo: 2, comunicacion: 1 }
+            feedback: 'Aprovechaste tu trabajo sin perder el commit y respetaste la protección de `main`.'
+          - text: 'Pido a un administrador que desactive temporalmente la protección de `main` para hacer push directo sin revisión.'
+            next: final_aceptable
+            effects: { flujo: -2, seguridad: -1 }
+            feedback: 'El parche llega rápido, pero saltarse el CI y la revisión en una rama protegida sienta un precedente peligroso.'
+          - text: 'Ejecuto `git push --force origin main` con mis credenciales de mantenimiento.'
+            next: final_mezclado
+            effects: { seguridad: -3, flujo: -3 }
+            feedback: 'Forzar contra `main` rompe la auditoría de despliegues y pone en riesgo commits ajenos.'
+      pr_sin_pruebas:
+        text: '17:32. Elena revisa tu PR en 3 minutos y comenta: «El cambio tiene sentido, pero sin prueba del caso `shippingCost === 0` no podemos asegurar que no vuelva a fallar; además hay líneas de formato que distraen». ¿Qué haces?'
+        choices:
+          - text: 'Añado la prueba de regresión, limpio el diff para dejar solo el arreglo, verifico CI verde y aviso a Elena en `#incidentes`.'
+            next: integracion_final
+            effects: { seguridad: 2, comunicacion: 2 }
+            feedback: 'En 4 minutos el PR queda mínimo, probado y aprobado con confianza.'
+          - text: 'Le pido que apruebe así «por la urgencia» y le aseguro que lo probé a mano en mi navegador.'
+            next: final_aceptable
+            effects: { seguridad: -1, comunicacion: -1 }
+            feedback: 'El despliegue resuelve el fallo inmediato, pero queda sin cobertura de pruebas y con tensión en el equipo.'
+          - text: 'Cierro el PR y le digo a SRE que revierta todo `v4.12.0` sin coordinar el impacto en migraciones de base de datos.'
+            next: final_deuda
+            effects: { comunicacion: -2, flujo: -1 }
+            feedback: 'Revertir a ciegas un release completo sin evaluar dependencias provoca nuevos errores de esquema.'
+      revision_rechazada:
+        text: '17:34. Elena bloquea el PR porque mezcla archivos de cupones o parte de un `main` desactualizado y el pipeline de CI falla. Marcos pregunta cuánto falta para restaurar el checkout. ¿Qué haces?'
+        choices:
+          - text: 'Informo un estimado realista en `#incidentes`, creo un `hotfix/pay-button-currency` limpio desde `origin/main` solo con el parche y su prueba, y solicito revisión.'
+            next: integracion_final
+            effects: { flujo: 2, comunicacion: 2, seguridad: 1 }
+            feedback: 'Corriges el rumbo con transparencia y entregas un hotfix limpio y auditable.'
+          - text: 'Desactivo temporalmente las pruebas que fallan en CI para poder fusionar el PR cuanto antes.'
+            next: final_deuda
+            effects: { seguridad: -3, flujo: -2 }
+            feedback: 'Silenciar pruebas en rojo oculta regresiones reales bajo la presión del incidente.'
+          - text: 'Pido a otro compañero que arregle el conflicto en mi PR sin explicarle qué código de cupones está incompleto.'
+            next: final_mezclado
+            effects: { comunicacion: -2, flujo: -2 }
+            feedback: 'Traspasar una rama contaminada sin contexto retrasa el rescate y aumenta el riesgo de subir código roto.'
+      pruebas_hotfix:
+        text: '17:31. Tu PR `hotfix/pay-button-currency` pasa todas las pruebas en CI en 90 segundos y Elena lo aprueba. Tras el despliegue, la conversión vuelve a la normalidad. ¿Cómo cierras el ciclo de ramas?'
+        choices:
+          - text: 'Confirmo la recuperación en `#incidentes`, actualizo mi `main` local, elimino `hotfix/pay-button-currency` con `git branch -d`, integro `main` en `feature/cupones-corporativos` y recupero mi stash.'
+            next: integracion_final
+            effects: { flujo: 2, comunicacion: 2, seguridad: 1 }
+            feedback: 'Cerraste el incidente, limpiaste la rama obsoleta y protegiste tu rama de función contra una regresión futura.'
+          - text: 'Vuelvo directo a `feature/cupones-corporativos` y aplico `git stash pop` sin traer el nuevo `main` ni borrar la rama del hotfix.'
+            next: final_aceptable
+            effects: { flujo: -1 }
+            feedback: 'Resolviste producción, pero tu rama de función sigue sin el hotfix y acumulas ramas muertas.'
+          - text: 'Dejo el stash olvidado y creo una rama nueva desde `main` para reescribir los cupones desde cero el lunes.'
+            next: final_deuda
+            effects: { flujo: -2 }
+            feedback: 'Tiraste tres horas de trabajo perfectamente recuperable.'
+      integracion_final:
+        text: '17:40. Al ejecutar `git merge main` dentro de `feature/cupones-corporativos` y luego `git stash pop`, tus pruebas locales de cupones pasan junto con la nueva prueba de regresión del botón de pago. Solo queda un último paso antes de cerrar el día. ¿Cuál es?'
+        choices:
+          - text: 'Verifico `git status` y `git stash list` vacíos, dejo un resumen breve en el hilo del incidente con el enlace al PR y anoto la causa raíz para la retrospectiva.'
+            next: final_ideal
+            effects: { comunicacion: 2, flujo: 1, seguridad: 1 }
+            feedback: 'Entorno impecable, trazabilidad completa y aprendizaje listo para el equipo.'
+          - text: 'Cierro la laptop sin verificar `git status` ni avisar en el canal que el checkout ya está estable.'
+            next: final_aceptable
+            effects: { comunicacion: -2 }
+            feedback: 'El código quedó bien, pero SRE y soporte siguen esperando confirmación oficial del cierre.'
+          - text: 'Hago `git push --force` de `feature/cupones-corporativos` sobre `main` por error al no comprobar en qué rama estoy.'
+            next: final_deuda
+            effects: { seguridad: -2, flujo: -2 }
+            feedback: 'No verificar la rama activa antes de un push genera incidencias evitables al final de un día cansado.'
       final_ideal:
         text: Fin del escenario.
         ending:
-          title: Arreglo limpio, revisado y sin perder nada
-          text: Aislaste tu trabajo, creaste un hotfix desde producción, lo revisaron y mantuviste tu rama al día. Así trabaja un equipo profesional.
+          title: Incidente resuelto con rigor profesional
+          text: 'Resguardaste tu avance incluyendo archivos sin seguimiento, creaste un hotfix limpio desde `main` actualizado, lo respaldaste con una prueba de regresión revisada, comunicaste cada hito y trajiste el arreglo de vuelta a tu rama de función.'
           score: 1
-      final_bueno:
+      final_aceptable:
         text: Fin del escenario.
         ending:
-          title: Bug arreglado, con riesgos
-          text: El bug está resuelto, pero un cambio sin revisión o una rama desactualizada pueden causar problemas la próxima vez.
+          title: Producción recuperada, con riesgos pendientes
+          text: 'El botón de pago volvió a funcionar, pero dejaste algún cabo suelto: falta de prueba de regresión, rama de función desactualizada o comunicación incompleta del cierre.'
           score: 0.7
-      final_regular:
+      final_deuda:
         text: Fin del escenario.
         ending:
-          title: Arreglo con deuda
-          text: Tu rama de la función no tiene el arreglo; cuando la fusiones podrías reintroducir el bug.
+          title: Arreglo costoso con deuda técnica
+          text: 'Las prisas llevaron a atajos que introdujeron deuda, retrasaron la validación o obligaron a repetir trabajo. Mantener el flujo de ramas limpio ahorra tiempo precisamente bajo presión.'
           score: 0.4
       final_mezclado:
         text: Fin del escenario.
         ending:
-          title: Arreglo urgente atrapado en una función a medias
-          text: Para publicar el arreglo hay que publicar también código sin terminar. Usa ramas separadas para cosas separadas.
-          score: 0.2
+          title: Código sin terminar expuesto a producción
+          text: 'Mezclar una corrección urgente con una función incompleta o forzar cambios sobre `main` compromete la estabilidad del sistema. Aísla siempre cada intención en su propia rama.'
+          score: 0.15
       final_perdido:
         text: Fin del escenario.
         ending:
-          title: Trabajo perdido
-          text: Forzar el cambio descartó tus cambios. Guarda siempre antes de cambiar de rama.
-          score: 0
+          title: Trabajo local destruido
+          text: 'Ejecutar comandos destructivos (`git clean -fd` o `git checkout -f`) sobre trabajo sin guardar eliminó horas de esfuerzo. Usa `git stash push -u` o un commit WIP antes de cambiar de rama.'
+          score: 0.1
   en:
-    title: Friday, 5 p.m. Bug in production
-    intro: You are halfway through a new feature. Every decision changes what happens next.
+    title: 'Friday 5:15 p.m.: 34% drop in checkout conversion'
+    intro: 'You are a web developer at an online retailer. You are halfway through `feature/corporate-coupons` with 4 edited files and an untracked SQL migration when a production outage hits right after release `v4.12.0`.'
     competencies:
       - { id: seguridad, label: Code safety }
-      - { id: flujo, label: Team workflow }
-    start: inicio
+      - { id: flujo, label: Branch & team workflow }
+      - { id: comunicacion, label: Incident communication }
+    start: alerta_inicial
     nodes:
-      inicio:
-        text: 'You are on the `feature/cart` branch with **unsaved** changes. A message arrives: "The checkout button is broken in production! Can you fix it now?". What do you do first?'
+      alerta_inicial:
+        text: '5:15 p.m. `#incidents` alerts a 34% drop in completed checkouts over the last 10 minutes. Sentry logs `TypeError: Cannot read properties of undefined (reading ''currency'')` at `src/checkout/pay-button.ts:84`. Marcos (SRE) asks who is taking ownership. Your working tree on `feature/corporate-coupons` has 4 modified files plus a new untracked file `migrations/202612_coupons.sql`. What do you do first?'
         choices:
-          - text: I save my unfinished work (a "WIP" commit on my branch or `git stash`) before switching branches.
-            next: guardado
-            effects: { seguridad: 2, flujo: 1 }
-            feedback: Good. Your work is safe and will not get mixed with the fix.
-          - text: I switch to `main` right away, with the unsaved changes.
-            next: mezcla
-            effects: { seguridad: -2 }
-            feedback: Git refuses or tries to carry your changes to the other branch. The fix and the feature will get mixed.
-          - text: I fix the bug right here on `feature/cart` and push everything together.
-            next: final_mezclado
-            effects: { flujo: -2 }
-            feedback: The urgent fix now depends on an unfinished feature.
-      mezcla:
-        text: Git warns you that your local changes would be overwritten. What do you do?
+          - text: 'Acknowledge ownership in `#incidents` and save my progress with `git stash push -u -m "wip: corporate coupons"` before switching branches.'
+            next: rama_base
+            effects: { seguridad: 2, flujo: 1, comunicacion: 2 }
+            feedback: 'Both your edits and the new migration are safely stored in a labeled stash, and the team knows who owns the fix.'
+          - text: 'Run a quick `git stash` and switch to `main` without posting yet to save a few seconds.'
+            next: stash_incompleto
+            effects: { seguridad: -1, comunicacion: -1 }
+            feedback: 'Your 4 modified files were stashed, but untracked `migrations/202612_coupons.sql` followed you onto `main`.'
+          - text: 'Fix `pay-button.ts` right here on `feature/corporate-coupons` since the file is already open in my editor.'
+            next: arreglo_mezclado
+            effects: { flujo: -2, seguridad: -1 }
+            feedback: 'You started fixing production on top of unfinished, untested coupon code.'
+      stash_incompleto:
+        text: 'On `main`, `git status` shows `?? migrations/202612_coupons.sql`. Meanwhile Elena (tech lead) asks in `#incidents` whether anyone is investigating the `currency` error. How do you proceed?'
         choices:
-          - text: I go back and save with `git stash` before continuing.
-            next: guardado
-            effects: { seguridad: 1 }
-            feedback: Correcting course in time is professional too.
-          - text: I force the switch with `git checkout -f`.
+          - text: 'Reply in `#incidents` that I am on it, switch back, pop the stash, and re-stash everything with `git stash push -u -m "wip: coupons"`.'
+            next: rama_base
+            effects: { seguridad: 2, comunicacion: 1 }
+            feedback: 'Correcting early prevents the unfinished coupon migration from leaking into the hotfix.'
+          - text: 'Leave the untracked migration sitting there since I will not `git add` it and go ahead creating the hotfix.'
+            next: rama_base_riesgo
+            effects: { seguridad: -1, flujo: -1 }
+            feedback: 'Leaving unrelated files loose in the working tree risks staging them accidentally or breaking local migration scripts.'
+          - text: 'Run `git clean -fd` to wipe `main` clean immediately and eliminate distractions.'
             next: final_perdido
             effects: { seguridad: -3 }
-            feedback: '`-f` discarded your changes without asking.'
-      guardado:
-        text: Your work is safe. Where do you make the fix?
+            feedback: '`git clean -fd` permanently deleted `migrations/202612_coupons.sql` because it was never committed or stashed.'
+      arreglo_mezclado:
+        text: 'You located the bug at `pay-button.ts:84`: `cart.totals` is undefined on mobile when free shipping applies. You wrote the fix on `feature/corporate-coupons`, alongside 4 unfinished coupon files. What now?'
         choices:
-          - text: 'I update `main` and create a `hotfix/checkout-button` branch from there (`git switch main && git pull && git switch -c hotfix/checkout-button`).'
-            next: hotfix
-            effects: { flujo: 2 }
-            feedback: The fix starts from the real production version and stays isolated.
-          - text: I make the fix directly on `main` and push it.
-            next: directo_main
-            effects: { flujo: -1, seguridad: -1 }
-            feedback: It works, but nobody will review a change that goes straight to production.
-      hotfix:
-        text: You fixed the bug on `hotfix/checkout-button` and the tests pass. How do you integrate it?
-        choices:
-          - text: I open a Pull Request into `main`, ask for a quick review and, after merging, update my feature branch with `main`.
-            next: final_ideal
+          - text: 'Save a WIP commit on `feature/corporate-coupons`, update `main`, branch `hotfix/pay-button-currency`, and apply only the clean fix there.'
+            next: pruebas_hotfix
             effects: { flujo: 2, seguridad: 1 }
-          - text: I merge it into `main` myself without review and go back to my feature.
-            next: final_bueno
-            effects: { flujo: -1 }
-      directo_main:
-        text: The fix is now on `main`, but your feature branch does not have it. Anything else?
+            feedback: 'You isolated the emergency fix from your unfinished feature in time.'
+          - text: 'Open a Pull Request from `feature/corporate-coupons` into `main` noting in the description to ignore the coupon files for now.'
+            next: revision_rechazada
+            effects: { flujo: -2, comunicacion: -1 }
+            feedback: 'Git cannot merge only selected files from a PR; approving it would ship half-built coupons to production.'
+          - text: 'Push `feature/corporate-coupons` and ask SRE to deploy the whole branch to restore payments faster.'
+            next: final_mezclado
+            effects: { flujo: -3, seguridad: -2 }
+            feedback: 'Deploying unfinished feature code during an active outage compounds production failures.'
+      rama_base:
+        text: '5:20 p.m. Your workspace is clean. Your local `main` sits on yesterday''s `v4.11.4`, while production is running `v4.12.0` three commits ahead. How do you cut the hotfix branch?'
         choices:
-          - text: I update my feature branch with `git merge main` so I do not carry the bug.
-            next: final_bueno
-            effects: { flujo: 1 }
-          - text: I keep working on my feature as if nothing happened.
-            next: final_regular
+          - text: 'Run `git switch main`, `git pull --ff-only origin main`, and then `git switch -c hotfix/pay-button-currency`.'
+            next: diagnostico_codigo
+            effects: { flujo: 2, seguridad: 1 }
+            feedback: 'Your hotfix starts from the exact `v4.12.0` commit currently failing in production.'
+          - text: 'Run `git switch -c hotfix/pay-button-currency` straight from local `main` to avoid waiting on a pull.'
+            next: rama_base_riesgo
+            effects: { flujo: -2 }
+            feedback: 'Your branch starts at `v4.11.4` and does not even contain the `v4.12.0` commits that caused the outage.'
+          - text: 'Pull `main`, commit the fix directly onto `main`, and prepare to push to skip the branching step.'
+            next: directo_main
+            effects: { flujo: -2, seguridad: -1 }
+            feedback: 'Committing straight to `main` bypasses branch isolation and blocks Pull Request review.'
+      rama_base_riesgo:
+        text: '5:24 p.m. Opening `src/checkout/pay-button.ts`, line 84 does not match the Sentry stacktrace or stray files clutter the directory. Marcos (SRE) reports 180 lost orders so far. What do you do?'
+        choices:
+          - text: 'Secure any stray file, sync `main` with `git pull --ff-only origin main`, and recreate `hotfix/pay-button-currency` cleanly from `v4.12.0`.'
+            next: diagnostico_codigo
+            effects: { flujo: 2, seguridad: 1 }
+            feedback: 'Two minutes of discipline give you the exact production baseline.'
+          - text: 'Paste a best-guess patch into the current file and count on Git to merge it with `origin/main` later.'
+            next: revision_rechazada
+            effects: { seguridad: -2, flujo: -1 }
+            feedback: 'Patching an outdated baseline causes avoidable merge conflicts and tests that fail to reproduce the live bug.'
+          - text: 'Force the workspace with `git checkout -f origin/main` to match production instantly.'
+            next: final_perdido
+            effects: { seguridad: -3 }
+            feedback: 'Forcing a checkout into detached `HEAD` discarded uncommitted local work without warning.'
+      diagnostico_codigo:
+        text: '5:26 p.m. On `hotfix/pay-button-currency` you confirm the root cause: `v4.12.0` removed the fallback `currency` when `shippingCost === 0`. You write a 4-line guard in `pay-button.ts`. What do you do before opening the Pull Request?'
+        choices:
+          - text: 'Add a unit test reproducing `shippingCost === 0`, inspect `git diff --staged`, make one atomic commit, and push the branch.'
+            next: pruebas_hotfix
+            effects: { seguridad: 2, flujo: 1 }
+            feedback: 'The regression test proves both that the bug existed and that your fix resolves it cleanly.'
+          - text: 'Push only the 4 lines without a unit test to deploy two minutes earlier and add the test on Monday.'
+            next: pr_sin_pruebas
+            effects: { seguridad: -1, flujo: -1 }
+            feedback: 'Without a regression test, reviewers have no automated proof that the mobile failure is actually covered.'
+          - text: 'Clean up two unrelated linter warnings in `pay-button.ts` inside the same commit while I am in the file.'
+            next: pr_sin_pruebas
             effects: { flujo: -1 }
+            feedback: 'Bundling cleanup into a hotfix bloats the diff and slows down emergency review.'
+      directo_main:
+        text: 'You try pushing directly to `main`, and GitHub rejects it because branch protection requires a Pull Request and passing CI. It is now 5:30 p.m. How do you respond?'
+        choices:
+          - text: 'Run `git switch -c hotfix/pay-button-currency` from that commit, reset local `main` back to `origin/main`, and open a PR for Elena''s fast review.'
+            next: pruebas_hotfix
+            effects: { flujo: 2, comunicacion: 1 }
+            feedback: 'You salvaged your commit cleanly while respecting `main` branch protection.'
+          - text: 'Ask an admin to temporarily disable `main` branch protection so I can push straight without review.'
+            next: final_aceptable
+            effects: { flujo: -2, seguridad: -1 }
+            feedback: 'The patch ships quickly, but bypassing CI and peer review on a protected branch creates serious risk.'
+          - text: 'Run `git push --force origin main` using maintenance credentials.'
+            next: final_mezclado
+            effects: { seguridad: -3, flujo: -3 }
+            feedback: 'Force-pushing `main` breaks deployment auditability and risks erasing teammates'' commits.'
+      pr_sin_pruebas:
+        text: '5:32 p.m. Elena reviews your PR in 3 minutes and writes: "The fix looks right, but without a test for `shippingCost === 0` we cannot guarantee it holds—and unrelated formatting edits distract from the diff." How do you respond?'
+        choices:
+          - text: 'Add the regression test, strip the diff down to the exact fix, confirm green CI, and ping Elena in `#incidents`.'
+            next: integracion_final
+            effects: { seguridad: 2, comunicacion: 2 }
+            feedback: 'Four minutes later the PR is minimal, verified, and approved with confidence.'
+          - text: 'Ask her to approve as-is due to urgency because I verified it manually in my browser.'
+            next: final_aceptable
+            effects: { seguridad: -1, comunicacion: -1 }
+            feedback: 'The release fixes the immediate outage, but leaves no test coverage and adds friction with reviewers.'
+          - text: 'Close the PR and tell SRE to roll back all of `v4.12.0` without checking database migration dependencies.'
+            next: final_deuda
+            effects: { comunicacion: -2, flujo: -1 }
+            feedback: 'Blindly rolling back a full release without assessing schema changes triggers secondary failures.'
+      revision_rechazada:
+        text: '5:34 p.m. Elena blocks the PR because it mixes coupon files or starts from a stale `main`, and CI fails. Marcos asks for an ETA to restore checkout. What do you do?'
+        choices:
+          - text: 'Share a realistic ETA in `#incidents`, cut a clean `hotfix/pay-button-currency` from `origin/main` containing only the fix and test, and request review.'
+            next: integracion_final
+            effects: { flujo: 2, comunicacion: 2, seguridad: 1 }
+            feedback: 'Transparent communication and a clean branch put the rescue back on track.'
+          - text: 'Temporarily skip the failing CI tests so the PR can merge immediately.'
+            next: final_deuda
+            effects: { seguridad: -3, flujo: -2 }
+            feedback: 'Silencing red tests hides real regressions under incident pressure.'
+          - text: 'Hand the messy branch to a teammate to fix the conflicts without explaining which coupon files are half-done.'
+            next: final_mezclado
+            effects: { comunicacion: -2, flujo: -2 }
+            feedback: 'Passing a contaminated branch without context slows recovery and risks shipping broken code.'
+      pruebas_hotfix:
+        text: '5:31 p.m. Your `hotfix/pay-button-currency` PR passes CI in 90 seconds and Elena approves it. After deployment, checkout conversion recovers. How do you close out the branch workflow?'
+        choices:
+          - text: 'Confirm recovery in `#incidents`, pull `main`, delete `hotfix/pay-button-currency` with `git branch -d`, merge `main` into `feature/corporate-coupons`, and pop my stash.'
+            next: integracion_final
+            effects: { flujo: 2, comunicacion: 2, seguridad: 1 }
+            feedback: 'You closed the loop, removed the merged hotfix branch, and protected your feature branch from reintroducing the bug.'
+          - text: 'Switch straight back to `feature/corporate-coupons` and run `git stash pop` without merging `main` or deleting the hotfix branch.'
+            next: final_aceptable
+            effects: { flujo: -1 }
+            feedback: 'Production is stable, but your feature branch lacks the hotfix and stale branches pile up.'
+          - text: 'Abandon the stash and create a brand-new branch from `main` to rewrite the coupon feature from scratch on Monday.'
+            next: final_deuda
+            effects: { flujo: -2 }
+            feedback: 'You discarded three hours of completely recoverable work.'
+      integracion_final:
+        text: '5:40 p.m. After running `git merge main` on `feature/corporate-coupons` and `git stash pop`, both your coupon tests and the new pay-button regression test pass locally. One final step remains before logging off. Which one?'
+        choices:
+          - text: 'Confirm clean `git status` and empty `git stash list`, post a brief closing summary with the PR link in `#incidents`, and log the root cause for the retrospective.'
+            next: final_ideal
+            effects: { comunicacion: 2, flujo: 1, seguridad: 1 }
+            feedback: 'Spotless workspace, full audit trail, and clear follow-up for the team.'
+          - text: 'Close my laptop without checking `git status` or posting official confirmation in `#incidents`.'
+            next: final_aceptable
+            effects: { comunicacion: -2 }
+            feedback: 'The code is solid, but SRE and support are left waiting for formal closure.'
+          - text: 'Accidentally run `git push --force` from `feature/corporate-coupons` toward `main` without checking the active branch.'
+            next: final_deuda
+            effects: { seguridad: -2, flujo: -2 }
+            feedback: 'Skipping branch verification before pushing creates avoidable incidents at the end of a tiring shift.'
       final_ideal:
         text: End of scenario.
         ending:
-          title: Clean fix, reviewed, nothing lost
-          text: You isolated your work, created a hotfix from production, got it reviewed and kept your branch up to date. That is how a professional team works.
+          title: Incident resolved with professional rigor
+          text: 'You preserved your work including untracked files, cut a clean hotfix from an up-to-date `main`, backed it with a reviewed regression test, communicated clearly, and synced the fix back into your feature branch.'
           score: 1
-      final_bueno:
+      final_aceptable:
         text: End of scenario.
         ending:
-          title: Bug fixed, with risks
-          text: The bug is solved, but an unreviewed change or an outdated branch can cause trouble next time.
+          title: Production restored, with loose ends
+          text: 'The pay button is back online, but loose ends remain—such as missing regression coverage, an outdated feature branch, or incomplete incident closure.'
           score: 0.7
-      final_regular:
+      final_deuda:
         text: End of scenario.
         ending:
-          title: Fix with debt
-          text: Your feature branch does not have the fix; when you merge it you could reintroduce the bug.
+          title: Costly fix leaving technical debt
+          text: 'Haste led to shortcuts that added debt, delayed verification, or forced rework. A disciplined branch workflow actually saves time under pressure.'
           score: 0.4
       final_mezclado:
         text: End of scenario.
         ending:
-          title: Urgent fix trapped in an unfinished feature
-          text: To ship the fix you must also ship unfinished code. Use separate branches for separate things.
-          score: 0.2
+          title: Unfinished code exposed to production
+          text: 'Mixing an emergency fix with an incomplete feature or force-pushing `main` threatens system stability. Always isolate each purpose on its own branch.'
+          score: 0.15
       final_perdido:
         text: End of scenario.
         ending:
-          title: Work lost
-          text: Forcing the switch discarded your changes. Always save before switching branches.
-          score: 0
+          title: Local work destroyed
+          text: 'Running destructive commands (`git clean -fd` or `git checkout -f`) over unsaved work erased hours of effort. Always run `git stash push -u` or a WIP commit before switching branches.'
+          score: 0.1

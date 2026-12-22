@@ -1,0 +1,266 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 10
+content:
+  es:
+    title: Resumen de compras pagadas por cliente
+    instructions: |
+      **Contexto:** Customer Success necesita un informe de **todos** los clientes registrados para detectar cuentas activas e inactivas (sin pedidos pagados).
+
+      **Requisitos:**
+      1. Muestra exactamente 4 columnas en orden: `id`, `nombre`, `pedidos_pagados` y `total_pagado`.
+      2. Deben aparecer **todos** los clientes de la tabla `clientes`, incluso si no tienen pedidos o si solo tienen pedidos con `estado = 'cancelado'` (en ambos casos, `pedidos_pagados` debe ser `0` y `total_pagado` debe ser `0`).
+      3. Solo se contabilizan los pedidos cuyo `estado = 'pagado'`. Los pedidos huérfanos cuyo `cliente_id` no exista en `clientes` no deben aparecer.
+      4. Pueden existir clientes distintos con el mismo `nombre`: cada `clientes.id` debe aparecer en su propia fila.
+      5. Ordena por `total_pagado` de **mayor a menor** y desempata por `c.id` **ascendente**.
+    starter: |
+      -- Muestra todos los clientes con sus pedidos pagados y total pagado (0 si no tienen).
+      SELECT c.id, c.nombre
+      FROM clientes c
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE clientes (
+          id     int PRIMARY KEY,
+          nombre text NOT NULL,
+          ciudad text NOT NULL
+        );
+        CREATE TABLE pedidos (
+          id         int PRIMARY KEY,
+          cliente_id int NOT NULL, -- referencia a clientes.id (puede contener ids huérfanos)
+          total      numeric(10,2) NOT NULL,
+          estado     text NOT NULL -- 'pagado' | 'cancelado'
+        );
+    visibleTests:
+      - name: Clientes con pagados, solo cancelados y sin pedidos
+        data:
+          clientes:
+            - { id: 1, nombre: Ana, ciudad: Lima }
+            - { id: 2, nombre: Luis, ciudad: Quito }
+            - { id: 3, nombre: Marta, ciudad: Bogotá }
+          pedidos:
+            - { id: 1, cliente_id: 1, total: 100, estado: pagado }
+            - { id: 2, cliente_id: 1, total: 50.5, estado: pagado }
+            - { id: 3, cliente_id: 1, total: 80, estado: cancelado }
+            - { id: 4, cliente_id: 2, total: 120, estado: cancelado }
+        expected:
+          - [1, Ana, 2, 150.5]
+          - [2, Luis, 0, 0]
+          - [3, Marta, 0, 0]
+      - name: Dos clientes homónimos se mantienen separados
+        data:
+          clientes:
+            - { id: 1, nombre: Ana, ciudad: Lima }
+            - { id: 2, nombre: Ana, ciudad: Quito }
+          pedidos:
+            - { id: 1, cliente_id: 1, total: 40, estado: pagado }
+            - { id: 2, cliente_id: 2, total: 60, estado: pagado }
+        expected:
+          - [2, Ana, 1, 60]
+          - [1, Ana, 1, 40]
+      - name: Pedidos huérfanos no contaminan el reporte
+        data:
+          clientes:
+            - { id: 1, nombre: Diego, ciudad: CDMX }
+          pedidos:
+            - { id: 1, cliente_id: 1, total: 35, estado: pagado }
+            - { id: 2, cliente_id: 99, total: 999, estado: pagado }
+        expected:
+          - [1, Diego, 1, 35]
+      - name: Tabla de pedidos completamente vacía
+        data:
+          clientes:
+            - { id: 2, nombre: Sofía, ciudad: Lima }
+            - { id: 1, nombre: Pedro, ciudad: Quito }
+        expected:
+          - [1, Pedro, 0, 0]
+          - [2, Sofía, 0, 0]
+    hidden:
+      data:
+        type: object
+        fields:
+          clientes:
+            type: array
+            minLength: 3
+            maxLength: 9
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                nombre: { type: pick, values: [Ana, Luis, Marta, Diego, Sofía] }
+                ciudad: { type: pick, values: [Lima, Quito, Bogotá, CDMX] }
+          pedidos:
+            type: array
+            minLength: 0
+            maxLength: 18
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                cliente_id: { type: int, min: 1, max: 11 }
+                total: { type: float, min: 5, max: 300, decimals: 2 }
+                estado: { type: pick, values: [pagado, pagado, cancelado] }
+      edgeCases:
+        - data:
+            clientes: []
+            pedidos:
+              - { id: 1, cliente_id: 1, total: 100, estado: pagado }
+        - data:
+            clientes:
+              - { id: 1, nombre: Ana, ciudad: Lima }
+              - { id: 2, nombre: Ana, ciudad: Quito }
+              - { id: 3, nombre: Luis, ciudad: Bogotá }
+            pedidos:
+              - { id: 1, cliente_id: 1, total: 40, estado: pagado }
+              - { id: 2, cliente_id: 2, total: 40, estado: pagado }
+              - { id: 3, cliente_id: 3, total: 200, estado: cancelado }
+              - { id: 4, cliente_id: 99, total: 500, estado: pagado }
+        - data:
+            clientes:
+              - { id: 1, nombre: Marta, ciudad: CDMX }
+              - { id: 2, nombre: Diego, ciudad: Lima }
+            pedidos: []
+        - data:
+            clientes:
+              - { id: 1, nombre: Sofía, ciudad: Lima }
+            pedidos:
+              - { id: 1, cliente_id: 1, total: 50, estado: cancelado }
+              - { id: 2, cliente_id: 1, total: 75, estado: cancelado }
+      reference: |
+        SELECT c.id, c.nombre, COUNT(p.id) AS pedidos_pagados, COALESCE(SUM(p.total), 0) AS total_pagado
+        FROM clientes c
+        LEFT JOIN pedidos p ON p.cliente_id = c.id AND p.estado = 'pagado'
+        GROUP BY c.id, c.nombre
+        ORDER BY total_pagado DESC, c.id ASC
+  en:
+    title: Paid purchases summary per customer
+    instructions: |
+      **Context:** Customer Success needs a report across **all** registered customers to spot active and inactive accounts (zero paid orders).
+
+      **Requirements:**
+      1. Return these 4 columns in exact order: `id`, `name`, `paid_orders`, and `paid_total`.
+      2. Include **every** customer in the `customers` table, even if they have no orders or only orders with `status = 'cancelled'` (in both cases, `paid_orders` must be `0` and `paid_total` must be `0`).
+      3. Count only orders with `status = 'paid'`. Orphan orders whose `customer_id` does not exist in `customers` must not appear.
+      4. Different customers may share the same `name`: each `customers.id` must appear on its own row.
+      5. Sort by `paid_total` from **highest to lowest**, breaking ties by `c.id` **ascending**.
+    starter: |
+      -- Show every customer with their paid order count and paid total (0 if none).
+      SELECT c.id, c.name
+      FROM customers c
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE customers (
+          id   int PRIMARY KEY,
+          name text NOT NULL,
+          city text NOT NULL
+        );
+        CREATE TABLE orders (
+          id          int PRIMARY KEY,
+          customer_id int NOT NULL, -- references customers.id (may contain orphan ids)
+          total       numeric(10,2) NOT NULL,
+          status      text NOT NULL -- 'paid' | 'cancelled'
+        );
+    visibleTests:
+      - name: Customers with paid orders, cancelled-only orders, and no orders
+        data:
+          customers:
+            - { id: 1, name: Ana, city: Lima }
+            - { id: 2, name: Luis, city: Quito }
+            - { id: 3, name: Marta, city: Bogota }
+          orders:
+            - { id: 1, customer_id: 1, total: 100, status: paid }
+            - { id: 2, customer_id: 1, total: 50.5, status: paid }
+            - { id: 3, customer_id: 1, total: 80, status: cancelled }
+            - { id: 4, customer_id: 2, total: 120, status: cancelled }
+        expected:
+          - [1, Ana, 2, 150.5]
+          - [2, Luis, 0, 0]
+          - [3, Marta, 0, 0]
+      - name: Two customers with the same name stay separate
+        data:
+          customers:
+            - { id: 1, name: Ana, city: Lima }
+            - { id: 2, name: Ana, city: Quito }
+          orders:
+            - { id: 1, customer_id: 1, total: 40, status: paid }
+            - { id: 2, customer_id: 2, total: 60, status: paid }
+        expected:
+          - [2, Ana, 1, 60]
+          - [1, Ana, 1, 40]
+      - name: Orphan orders do not pollute the customer roster
+        data:
+          customers:
+            - { id: 1, name: Diego, city: Mexico City }
+          orders:
+            - { id: 1, customer_id: 1, total: 35, status: paid }
+            - { id: 2, customer_id: 99, total: 999, status: paid }
+        expected:
+          - [1, Diego, 1, 35]
+      - name: Completely empty orders table
+        data:
+          customers:
+            - { id: 2, name: Sofia, city: Lima }
+            - { id: 1, name: Peter, city: Quito }
+        expected:
+          - [1, Peter, 0, 0]
+          - [2, Sofia, 0, 0]
+    hidden:
+      data:
+        type: object
+        fields:
+          customers:
+            type: array
+            minLength: 3
+            maxLength: 9
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                name: { type: pick, values: [Ana, Luis, Marta, Diego, Sofia] }
+                city: { type: pick, values: [Lima, Quito, Bogota, Mexico City] }
+          orders:
+            type: array
+            minLength: 0
+            maxLength: 18
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                customer_id: { type: int, min: 1, max: 11 }
+                total: { type: float, min: 5, max: 300, decimals: 2 }
+                status: { type: pick, values: [paid, paid, cancelled] }
+      edgeCases:
+        - data:
+            customers: []
+            orders:
+              - { id: 1, customer_id: 1, total: 100, status: paid }
+        - data:
+            customers:
+              - { id: 1, name: Ana, city: Lima }
+              - { id: 2, name: Ana, city: Quito }
+              - { id: 3, name: Luis, city: Bogota }
+            orders:
+              - { id: 1, customer_id: 1, total: 40, status: paid }
+              - { id: 2, customer_id: 2, total: 40, status: paid }
+              - { id: 3, customer_id: 3, total: 200, status: cancelled }
+              - { id: 4, customer_id: 99, total: 500, status: paid }
+        - data:
+            customers:
+              - { id: 1, name: Marta, city: Mexico City }
+              - { id: 2, name: Diego, city: Lima }
+            orders: []
+        - data:
+            customers:
+              - { id: 1, name: Sofia, city: Lima }
+            orders:
+              - { id: 1, customer_id: 1, total: 50, status: cancelled }
+              - { id: 2, customer_id: 1, total: 75, status: cancelled }
+      reference: |
+        SELECT c.id, c.name, COUNT(o.id) AS paid_orders, COALESCE(SUM(o.total), 0) AS paid_total
+        FROM customers c
+        LEFT JOIN orders o ON o.customer_id = c.id AND o.status = 'paid'
+        GROUP BY c.id, c.name
+        ORDER BY paid_total DESC, c.id ASC

@@ -1,118 +1,321 @@
 type: QUIZ
 settings:
-  minTimeSec: 40
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
-    title: Números antes de negociar
-    intro: Los valores cambian en cada intento. Usa los del enunciado.
-    itemsPerAttempt: 5
+    title: Cálculo y criterio de MAAN, reserva y ZOPA
+    intro: Responde 10 preguntas al azar con datos variables para calcular tu MAAN neta, precio de reserva y ZOPA en escenarios B2B.
+    itemsPerAttempt: 10
     items:
-      - id: reservation
+      - id: seller-reservation-net
         kind: numeric
-        prompt: 'Otro cliente te compra a **{precio} USD** por unidad, pero enviarle cuesta **{envio} USD** más por unidad que a este cliente. ¿Cuál es tu precio de reserva por unidad en esta negociación?'
+        prompt: 'Otro cliente ya aprobó comprarte a **{precio} USD** por unidad, pero entregarle cuesta **{envio} USD** más por unidad en logística que a este cliente. ¿Cuál es tu precio de reserva mínimo por unidad (en USD) en esta negociación?'
         vars:
-          precio: { min: 8, max: 20, step: 0.5 }
-          envio: { min: 0.5, max: 3, step: 0.25 }
+          precio: { min: 10, max: 24, step: 0.5 }
+          envio: { min: 0.5, max: 3.5, step: 0.25 }
         answer: precio - envio
         tolerance: 0.01
         unit: USD
-        explanation: 'Precio de reserva = valor de tu MAAN en términos comparables: precio alternativo − costo extra.'
-      - id: zopa
+        explanation: 'Para el vendedor, el precio de reserva neto equivale al valor de su MAAN menos el coste diferencial: precio alternativo − logística extra.'
+      - id: zopa-width-calc
         kind: numeric
-        prompt: 'El máximo que pagaría el comprador es **{maximo} USD** y el mínimo que aceptaría el vendedor es **{minimo} USD**. ¿Cuánto mide la ZOPA? (si no existe, responde 0)'
+        prompt: 'El precio máximo que pagaría el comprador es **{maximo} USD** y el mínimo que aceptaría el vendedor es **{minimo} USD**. ¿Cuánto mide la ZOPA en USD? (si no existe zona de acuerdo, responde 0)'
         vars:
-          maximo: { min: 80000, max: 130000, step: 5000 }
-          minimo: { min: 90000, max: 115000, step: 5000 }
+          maximo: { min: 80000, max: 140000, step: 5000 }
+          minimo: { min: 90000, max: 120000, step: 5000 }
         answer: max(maximo - minimo, 0)
         tolerance: 0
         unit: USD
-        explanation: ZOPA = máximo del comprador − mínimo del vendedor; si es negativa, no hay zona de acuerdo.
-      - id: batna-def
+        explanation: 'La amplitud de la ZOPA es máximo del comprador − mínimo del vendedor cuando es positivo; si es negativo, no existe ZOPA y su amplitud es 0.'
+      - id: buyer-ceiling-switching
+        kind: numeric
+        prompt: 'Como director de compras evalúas renovar con tu proveedor actual de ERP. Un proveedor alternativo cotizó **{alternativa} USD** al año, pero migrar los datos y capacitar al equipo costaría **{migracion} USD** adicionales. ¿Cuál es tu precio de reserva máximo (techo) con el proveedor actual?'
+        vars:
+          alternativa: { min: 70000, max: 120000, step: 5000 }
+          migracion: { min: 8000, max: 24000, step: 2000 }
+        answer: alternativa + migracion
+        tolerance: 0
+        unit: USD
+        explanation: 'Para el comprador, el techo de reserva incluye el precio de la alternativa más el coste de cambio (alternativa + migración); pagar más que eso sería peor que migrar.'
+      - id: weighted-batna-case
         kind: single
-        prompt: ¿Qué es la MAAN (BATNA)?
+        prompt: 'Tienes un equipo disponible el próximo trimestre. Un cliente alternativo ofrece 100 000 USD con 50 % de probabilidad de firmar; si no firma, asignarías al equipo a proyectos internos que generan 40 000 USD. ¿Cómo debes estimar el valor base de tu MAAN?'
         options:
-          - { text: 'Lo que harás si no llegas a un acuerdo', correct: true }
-          - { text: 'La primera oferta que haces' }
-          - { text: 'El precio más alto que puedes pedir' }
-          - { text: 'El punto medio entre las dos ofertas' }
-        explanation: Fisher y Ury la definen como la mejor alternativa a un acuerdo negociado.
-      - id: no-zopa
+          - { text: 'En 70 000 USD mediante valor esperado ponderado (0,50 × 100 000 + 0,50 × 40 000), ajustando además por aversión al riesgo.', correct: true }
+          - { text: 'En 100 000 USD para no debilitar tu postura negociadora frente al cliente actual.' }
+          - { text: 'En 40 000 USD ignorando completamente la probabilidad de cerrar con el cliente alternativo.' }
+          - { text: 'En 140 000 USD sumando el valor de ambas alternativas para cubrir todos los escenarios.' }
+        explanation: 'Una alternativa incierta se valora por su valor esperado (70 000 USD), no asumiendo certeza total (que te haría rechazar buenos acuerdos) ni cero.'
+      - id: sunk-cost-trap
         kind: single
-        prompt: El máximo del comprador está por debajo del mínimo del vendedor. ¿Qué es lo más sensato?
+        prompt: 'Tu agencia invirtió 18 000 USD en una prueba piloto gratuita para un banco. Ahora el banco ofrece un contrato de 65 000 USD, pero tu alternativa en firme con otra empresa te deja 78 000 USD netos con los mismos consultores. Un socio dice: «Ya gastamos 18 000 USD aquí, tenemos que firmar». ¿Qué decisión es correcta?'
         options:
-          - { text: 'Cambiar lo que se negocia (alcance, plazos, volumen) o no cerrar', correct: true }
-          - { text: 'Aceptar por debajo de tu precio de reserva para no perder la venta' }
-          - { text: 'Insistir hasta que el comprador suba' }
-          - { text: 'Revelar tu precio de reserva para generar confianza' }
-        explanation: Sin ZOPA, ningún precio sirve a ambos; solo cambiar los términos puede crear una.
-      - id: reveal
-        kind: truefalse
-        prompt: Revelar tu precio de reserva al inicio acelera la negociación y suele mejorar tu resultado.
-        answer: false
-        explanation: Si la otra parte lo conoce, empujará el acuerdo justo hasta ese punto.
-      - id: improve
+          - { text: 'Rechazar 65 000 USD o rediseñar alcance: los 18 000 USD son coste hundido y tu MAAN de 78 000 USD es superior.', correct: true }
+          - { text: 'Firmar a 65 000 USD para recuperar al menos una parte de los 18 000 USD invertidos en el piloto.' }
+          - { text: 'Restar 18 000 USD a tu MAAN para justificar aceptar 65 000 USD como negocio rentable.' }
+          - { text: 'Firmar a 65 000 USD y recortar la calidad de entrega después para compensar los 13 000 USD de diferencia.' }
+        explanation: 'Los costes hundidos ya no se recuperan firmando un mal contrato; aceptar 65 000 USD cuando tienes 78 000 USD netos disponibles destruye 13 000 USD adicionales.'
+      - id: negative-zopa-action
+        kind: single
+        prompt: 'Tu precio de reserva mínimo para un proyecto de migración es 115 000 USD. Tras varias preguntas verificas que el presupuesto total aprobado del cliente (incluida su alternativa interna) no puede pasar de 98 000 USD. ¿Qué haces?'
+        options:
+          - { text: 'Proponer un recorte de alcance o entregas por fases que reduzca tu coste bajo 98 000 USD, o retirarte con cortesía si no es viable.', correct: true }
+          - { text: 'Aceptar 98 000 USD para cerrar el trimestre y absorber la pérdida contra el margen de la empresa.' }
+          - { text: 'Insistir agresivamente en 115 000 USD hasta que el comprador consiga más presupuesto.' }
+          - { text: 'Revelar tu coste interno de 115 000 USD esperando que el cliente aumente el techo por simpatía.' }
+        explanation: 'Con ZOPA negativa (98 000 < 115 000), ningún precio funciona bajo el alcance actual; solo cambiar el paquete/alcance crea una nueva ZOPA, o toca levantarse.'
+      - id: reveal-reservation-risk
+        kind: single
+        prompt: 'En la primera reunión con un distribuidor, tu compañero sugiere decirle «nuestro mínimo absoluto es 95 000 USD, así ahorramos tiempo y generamos confianza». ¿Qué suele ocurrir si sigues ese consejo?'
+        options:
+          - { text: 'El comprador centrará la negociación en 95 000 USD (o incluso pedirá menos) y se quedará con casi todo el excedente de la ZOPA.', correct: true }
+          - { text: 'El comprador responderá automáticamente revelando su techo de 120 000 USD y propondrá cerrar justo en la mitad.' }
+          - { text: 'La ZOPA se amplía automáticamente porque desaparece la incertidumbre inicial.' }
+          - { text: 'Tu MAAN mejora al demostrar transparencia financiera ante compras.' }
+        explanation: 'Revelar tu precio de reserva regala tu información más valiosa y permite a la contraparte reclamar todo el espacio de la ZOPA.'
+      - id: distinguish-target-vs-reservation
+        kind: single
+        prompt: 'Preparas la venta de una licencia anual: tu alternativa neta vale 82 000 USD, un acuerdo muy bueno para tu equipo sería 105 000 USD y planeas abrir en 118 000 USD. ¿Cómo debes clasificar cada cifra?'
+        options:
+          - { text: '82 000 USD es el precio de reserva, 105 000 USD el objetivo y 118 000 USD el ancla de apertura.', correct: true }
+          - { text: '105 000 USD es el precio de reserva, 82 000 USD el coste hundido y 118 000 USD la ZOPA.' }
+          - { text: '82 000 USD es la ZOPA, 105 000 USD el precio de reserva y 118 000 USD la MAAN.' }
+          - { text: 'Las tres cifras representan distintas versiones de tu MAAN según el mes del año.' }
+        explanation: 'Separar reserva (82k, punto de retirada), objetivo (105k, meta realista) y apertura (118k, ancla) evita confundir aspiraciones con tu límite de ruptura.'
+      - id: counterparty-weak-batna
+        kind: single
+        prompt: 'Al investigar a un cliente que pide 25 % de descuento para renovar su software logístico, descubres que su auditoría anual vence en 45 días y migrar a cualquier competidor toma al menos 5 meses. ¿Qué implica este dato?'
+        options:
+          - { text: 'La MAAN del cliente es débil a corto plazo, por lo que su techo de reserva es más alto de lo que sugiere su exigencia inicial.', correct: true }
+          - { text: 'Debes amenazar con cortar el servicio mañana para forzar un aumento inmediato del 40 %.' }
+          - { text: 'No existe ZOPA porque los plazos del cliente son demasiado cortos para negociar.' }
+          - { text: 'Tu propia MAAN mejora automáticamente aunque no tengas otros clientes en cartera.' }
+        explanation: 'Evaluar la MAAN ajena revela su verdadero poder de retirada: un coste y plazo de cambio altos elevan su precio de reserva, lo que te permite sostener el valor con datos y sin abusar de la relación.'
+      - id: surplus-capture-case
+        kind: single
+        prompt: 'Tu mínimo de vendedor es 90 000 USD y el techo real del comprador es 115 000 USD. Tras negociar, firman en 108 000 USD. ¿Cómo se repartió el excedente de la ZOPA?'
+        options:
+          - { text: 'La ZOPA medía 25 000 USD: tú capturaste 18 000 USD sobre tu MAAN y el comprador ahorró 7 000 USD bajo su techo.', correct: true }
+          - { text: 'Ganaste 108 000 USD de excedente y el comprador perdió 7 000 USD frente a su alternativa.' }
+          - { text: 'El excedente fue 18 000 USD en total porque el comprador nunca gana cuando paga más del mínimo del vendedor.' }
+          - { text: 'No hubo excedente porque el acuerdo quedó por encima del punto medio de 102 500 USD.' }
+        explanation: 'Todo punto dentro de [90k, 115k] genera beneficio mutuo: vendedor gana (108k − 90k = 18k) y comprador ahorra (115k − 108k = 7k), sumando los 25k de la ZOPA.'
+      - id: improve-buyer-batna
         kind: multiple
-        prompt: ¿Qué acciones mejoran tu MAAN antes de negociar con un proveedor?
+        prompt: 'Antes de renegociar un contrato anual de servicios en la nube que vence en 90 días, ¿qué acciones fortalecen objetivamente tu MAAN como comprador?'
         options:
-          - { text: 'Pedir una cotización real a otro proveedor', correct: true }
-          - { text: 'Evaluar el costo de hacerlo internamente', correct: true }
-          - { text: 'Preparar un discurso más convincente' }
-          - { text: 'Ser más amable en la reunión' }
-        explanation: La MAAN mejora con alternativas reales, no con técnicas de persuasión.
+          - { text: 'Solicitar cotizaciones vinculantes y pruebas técnicas a dos proveedores alternativos.', correct: true }
+          - { text: 'Cuantificar el coste y el cronograma real de operar parte de la carga en infraestructura propia.', correct: true }
+          - { text: 'Iniciar el proceso con 90 días de margen para que cambiar de proveedor sea ejecutable antes del vencimiento.', correct: true }
+          - { text: 'Preparar un tono más duro en la reunión para presionar al ejecutivo de cuenta.' }
+        explanation: 'La MAAN mejora únicamente creando alternativas reales, cotizadas y ejecutables a tiempo; la teatralidad en la mesa no cambia tu poder real si no puedes irte.'
+      - id: batna-comparability-factors
+        kind: multiple
+        prompt: 'Al convertir una cotización de un proveedor alternativo en tu precio de reserva comparable con el proveedor actual, ¿qué elementos debes incorporar al cálculo?'
+        options:
+          - { text: 'Costes de migración, integración técnica y capacitación del equipo.', correct: true }
+          - { text: 'Impacto económico del plazo de arranque o parada operativa durante el cambio.', correct: true }
+          - { text: 'Diferencias en condiciones de pago, garantías o nivel de soporte incluido.', correct: true }
+          - { text: 'Lo que pagaste hace tres años al implementar al proveedor actual (coste hundido).' }
+        explanation: 'Solo los costes y beneficios futuros diferenciales hacen comparable la alternativa con el acuerdo actual; los gastos pasados son costes hundidos.'
+      - id: zopa-valid-statements
+        kind: multiple
+        prompt: '¿Qué afirmaciones describen correctamente el funcionamiento de la ZOPA en negociaciones B2B?'
+        options:
+          - { text: 'Cualquier acuerdo dentro de la ZOPA deja a ambas partes mejor que sus respectivas MAAN.', correct: true }
+          - { text: 'La ZOPA real suele ser desconocida con exactitud porque ninguna parte revela su reserva; se estima investigando la MAAN ajena.', correct: true }
+          - { text: 'Cuando la ZOPA de precio es negativa, modificar alcance, plazos o volumen puede crear una ZOPA positiva.', correct: true }
+          - { text: 'Una vez calculada al inicio de la reunión, la ZOPA nunca puede cambiar aunque cambien las variables del trato.' }
+        explanation: 'La ZOPA define el espacio de acuerdos mutuamente beneficiosos y es dinámica: puede crearse o ampliarse añadiendo variables que valen distinto para cada parte.'
+      - id: order-pre-negotiation-prep
+        kind: order
+        prompt: 'Ordena la secuencia profesional para preparar los números clave antes de una negociación B2B.'
+        steps:
+          - 'Identificar y fortalecer tu alternativa ejecutable más realista fuera de la mesa (MAAN)'
+          - 'Traducir esa MAAN a términos netos comparables (incluyendo costes de cambio, logística y plazos)'
+          - 'Fijar por escrito tu precio de reserva y distinguirlo de tu objetivo y tu oferta de apertura'
+          - 'Estimar el precio de reserva de la contraparte para evaluar si existe ZOPA y su amplitud'
+        explanation: 'Primero construyes y cuantificas tu propia alternativa, fijas tu punto de ruptura y finalmente estimas la contraparte para mapear la ZOPA.'
+      - id: order-negative-zopa-response
+        kind: order
+        prompt: 'Durante una licitación detectas que el techo del comprador está por debajo de tu precio de reserva mínimo. Ordena los pasos racionales a seguir.'
+        steps:
+          - 'Confirmar que tu cálculo de precio de reserva es correcto y que no incluye errores ni costes hundidos'
+          - 'Indagar si existen restricciones de alcance, plazo o forma de pago modificables para bajar tu coste o subir su valor'
+          - 'Proponer una alternativa rediseñada (por ejemplo, menor alcance o contrato plurianual) para intentar abrir una ZOPA'
+          - 'Si sigue sin haber solapamiento viable, retirarte con cortesía y ejecutar tu MAAN preservando la relación'
+        explanation: 'Antes de levantarte verificas tus cifras y exploras rediseñar el paquete; si la ZOPA sigue siendo negativa, ejecutar tu MAAN protege la rentabilidad.'
+      - id: fill-batna-acronym
+        kind: fill
+        prompt: 'En español, la sigla que representa tu «Mejor Alternativa a un Acuerdo Negociado» es ____.'
+        accept: [MAAN, BATNA]
+        explanation: 'MAAN (BATNA en inglés) define el curso de acción concreto que ejecutarás si la negociación termina sin acuerdo.'
+      - id: fill-zopa-acronym
+        kind: fill
+        prompt: 'El intervalo entre el precio mínimo del vendedor y el precio máximo del comprador se denomina ____.'
+        accept: [ZOPA, zona de posible acuerdo]
+        explanation: 'ZOPA (Zona de Posible Acuerdo) agrupa todos los puntos donde ambas partes obtienen un resultado superior a su MAAN.'
+      - id: tf-weak-batna-walkaway
+        kind: truefalse
+        prompt: 'Si no tienes ninguna alternativa buena (MAAN débil), conviene aceptar acuerdos incluso por debajo de tu coste marginal para mantener ocupado al equipo.'
+        answer: false
+        explanation: 'Falso: tu MAAN real incluye no producir y ahorrar el coste marginal; firmar por debajo del coste variable genera pérdida neta inmediata y destruye caja.'
   en:
-    title: Numbers before negotiating
-    intro: Values change on every attempt. Use the ones in the question.
-    itemsPerAttempt: 5
+    title: BATNA, reservation price, and ZOPA mastery
+    intro: Answer 10 randomized questions with variable figures to calculate net BATNA, reservation prices, and ZOPA in B2B scenarios.
+    itemsPerAttempt: 10
     items:
-      - id: reservation
+      - id: seller-reservation-net
         kind: numeric
-        prompt: 'Another customer buys from you at **{precio} USD** per unit, but shipping to them costs **{envio} USD** more per unit than to this customer. What is your reservation price per unit in this negotiation?'
+        prompt: 'Another customer has already approved buying from you at **{precio} USD** per unit, but shipping to them costs **{envio} USD** more per unit than to this buyer. What is your minimum reservation price per unit (in USD) in this negotiation?'
         vars:
-          precio: { min: 8, max: 20, step: 0.5 }
-          envio: { min: 0.5, max: 3, step: 0.25 }
+          precio: { min: 10, max: 24, step: 0.5 }
+          envio: { min: 0.5, max: 3.5, step: 0.25 }
         answer: precio - envio
         tolerance: 0.01
         unit: USD
-        explanation: 'Reservation price = value of your BATNA in comparable terms: alternative price − extra cost.'
-      - id: zopa
+        explanation: 'For a seller, net reservation price equals the comparable BATNA value: alternative price minus extra logistics cost.'
+      - id: zopa-width-calc
         kind: numeric
-        prompt: 'The most the buyer would pay is **{maximo} USD** and the least the seller would accept is **{minimo} USD**. How wide is the ZOPA? (if there is none, answer 0)'
+        prompt: 'The maximum price the buyer will pay is **{maximo} USD** and the minimum price the seller will accept is **{minimo} USD**. How wide is the ZOPA in USD? (if no zone of agreement exists, answer 0)'
         vars:
-          maximo: { min: 80000, max: 130000, step: 5000 }
-          minimo: { min: 90000, max: 115000, step: 5000 }
+          maximo: { min: 80000, max: 140000, step: 5000 }
+          minimo: { min: 90000, max: 120000, step: 5000 }
         answer: max(maximo - minimo, 0)
         tolerance: 0
         unit: USD
-        explanation: ZOPA = buyer's maximum − seller's minimum; if negative, there is no zone of agreement.
-      - id: batna-def
+        explanation: 'ZOPA width is buyer max minus seller min whenever positive; if negative, no ZOPA exists and the width is 0.'
+      - id: buyer-ceiling-switching
+        kind: numeric
+        prompt: 'As procurement lead you are evaluating an ERP renewal with your incumbent vendor. A rival vendor quoted **{alternativa} USD** per year, but data migration and team training would cost an additional **{migracion} USD**. What is your maximum reservation price (ceiling) with the incumbent?'
+        vars:
+          alternativa: { min: 70000, max: 120000, step: 5000 }
+          migracion: { min: 8000, max: 24000, step: 2000 }
+        answer: alternativa + migracion
+        tolerance: 0
+        unit: USD
+        explanation: 'For a buyer, the walk-away ceiling equals alternative price plus switching costs; paying more than that leaves you worse off than migrating.'
+      - id: weighted-batna-case
         kind: single
-        prompt: What is the BATNA?
+        prompt: 'Your delivery team has open capacity next quarter. An alternative client offers $100,000 with a 50% probability of signing; if it falls through, internal work yields $40,000. How should you estimate your baseline BATNA?'
         options:
-          - { text: 'What you will do if you do not reach an agreement', correct: true }
-          - { text: 'The first offer you make' }
-          - { text: 'The highest price you can ask' }
-          - { text: 'The midpoint between both offers' }
-        explanation: Fisher and Ury define it as the best alternative to a negotiated agreement.
-      - id: no-zopa
+          - { text: 'At $70,000 using probability-weighted expected value (0.50 × $100,000 + 0.50 × $40,000), adjusted for risk tolerance.', correct: true }
+          - { text: 'At $100,000 so you do not weaken your bargaining stance with the current prospect.' }
+          - { text: 'At $40,000 completely ignoring the probability of winning the alternative client.' }
+          - { text: 'At $140,000 summing both alternatives to cover every outcome.' }
+        explanation: 'An uncertain fallback is valued via expected value ($70,000), avoiding both over-optimism (rejecting good deals) and under-valuation.'
+      - id: sunk-cost-trap
         kind: single
-        prompt: The buyer's maximum is below the seller's minimum. What is the sensible move?
+        prompt: 'Your agency spent $18,000 running a free pilot for a bank. Now the bank offers a $65,000 contract, while a firm alternative client will pay $78,000 net for the same consultants. A partner says, "We already sunk $18,000 here, we have to sign." What is the sound decision?'
         options:
-          - { text: 'Change what is being negotiated (scope, terms, volume) or do not close', correct: true }
-          - { text: 'Accept below your reservation price so you do not lose the sale' }
-          - { text: 'Push until the buyer goes up' }
-          - { text: 'Reveal your reservation price to build trust' }
-        explanation: Without a ZOPA no price works for both; only changing the terms can create one.
-      - id: reveal
-        kind: truefalse
-        prompt: Revealing your reservation price at the start speeds up the negotiation and usually improves your outcome.
-        answer: false
-        explanation: If the other side knows it, they will push the deal right down to that point.
-      - id: improve
+          - { text: 'Decline $65,000 or reshape scope: the $18,000 is a sunk cost and your $78,000 net BATNA is clearly superior.', correct: true }
+          - { text: 'Sign at $65,000 to recover at least part of the $18,000 spent on the pilot.' }
+          - { text: 'Subtract $18,000 from your BATNA to justify accepting $65,000 as profitable.' }
+          - { text: 'Sign at $65,000 and cut delivery quality afterward to recoup the $13,000 gap.' }
+        explanation: 'Sunk costs cannot be recovered by signing a money-losing deal; taking $65,000 over a firm $78,000 option destroys another $13,000.'
+      - id: negative-zopa-action
+        kind: single
+        prompt: 'Your minimum seller reservation price for a migration project is $115,000. Through discovery you verify the buyer''s entire approved ceiling (including their in-house fallback) cannot exceed $98,000. What should you do?'
+        options:
+          - { text: 'Propose a trimmed scope or phased rollout that lowers delivery cost below $98,000, or walk away respectfully if unviable.', correct: true }
+          - { text: 'Accept $98,000 to hit quarterly booking targets and absorb the loss internally.' }
+          - { text: 'Push aggressively on $115,000 until the buyer finds extra budget.' }
+          - { text: 'Reveal your $115,000 internal cost hoping sympathy raises their ceiling.' }
+        explanation: 'With a negative ZOPA ($98k < $115k), no price works under current scope; only changing terms/scope can open a ZOPA, otherwise walk away.'
+      - id: reveal-reservation-risk
+        kind: single
+        prompt: 'In an opening meeting with a distributor, a teammate suggests saying "our absolute floor is $95,000 so we save time and build trust." What typically happens if you follow that advice?'
+        options:
+          - { text: 'The buyer anchors the entire discussion at $95,000 (or pushes lower) and captures almost the entire ZOPA surplus.', correct: true }
+          - { text: 'The buyer automatically reveals their $120,000 ceiling and offers to split the difference.' }
+          - { text: 'The ZOPA automatically expands because initial uncertainty disappears.' }
+          - { text: 'Your BATNA improves because procurement respects financial transparency.' }
+        explanation: 'Revealing your walk-away price surrenders your strongest informational advantage and lets the other side claim nearly all the surplus.'
+      - id: distinguish-target-vs-reservation
+        kind: single
+        prompt: 'Preparing for an annual license sale: your net alternative is worth $82,000, a strong realistic close is $105,000, and you plan to open at $118,000. How should you classify these three figures?'
+        options:
+          - { text: '$82,000 is your reservation price, $105,000 is your target, and $118,000 is your opening anchor.', correct: true }
+          - { text: '$105,000 is your reservation price, $82,000 is sunk cost, and $118,000 is the ZOPA.' }
+          - { text: '$82,000 is the ZOPA, $105,000 is your reservation price, and $118,000 is your BATNA.' }
+          - { text: 'All three figures represent alternate versions of your BATNA depending on timing.' }
+        explanation: 'Separating walk-away floor ($82k), realistic target ($105k), and opening anchor ($118k) prevents confusing aspirations with your hard exit line.'
+      - id: counterparty-weak-batna
+        kind: single
+        prompt: 'Researching a renewal customer demanding a 25% discount on logistics software, you learn their annual compliance audit is 45 days away and switching vendors takes at least 5 months. What does this tell you?'
+        options:
+          - { text: 'The buyer''s near-term BATNA is weak, meaning their true reservation ceiling is higher than their opening demand suggests.', correct: true }
+          - { text: 'You should threaten to shut down service tomorrow to force a 40% price hike.' }
+          - { text: 'No ZOPA exists because the buyer''s timeline is too tight to negotiate.' }
+          - { text: 'Your own BATNA improves automatically even if you have no other prospects.' }
+        explanation: 'Analyzing the other side''s BATNA uncovers their switching friction: a high switching cost raises their ceiling, allowing you to defend value calmly without abusing trust.'
+      - id: surplus-capture-case
+        kind: single
+        prompt: 'Your seller floor is $90,000 and the buyer''s true ceiling is $115,000. After negotiating, you close at $108,000. How was the ZOPA surplus split?'
+        options:
+          - { text: 'The ZOPA was $25,000 wide: you captured $18,000 above your BATNA and the buyer saved $7,000 below their ceiling.', correct: true }
+          - { text: 'You captured $108,000 in surplus while the buyer lost $7,000 relative to their alternative.' }
+          - { text: 'Total surplus was $18,000 because buyers never gain when paying above a seller''s floor.' }
+          - { text: 'No surplus was created because the close landed above the $102,500 midpoint.' }
+        explanation: 'Every price inside [$90k, $115k] beats both sides'' fallbacks: seller gains $18k ($108k − $90k) and buyer saves $7k ($115k − $108k), totaling the $25k ZOPA.'
+      - id: improve-buyer-batna
         kind: multiple
-        prompt: Which actions improve your BATNA before negotiating with a supplier?
+        prompt: 'Before renegotiating an annual cloud infrastructure contract expiring in 90 days, which steps objectively strengthen your BATNA as a buyer?'
         options:
-          - { text: 'Get a real quote from another supplier', correct: true }
-          - { text: 'Assess the cost of doing it in-house', correct: true }
-          - { text: 'Prepare a more convincing pitch' }
-          - { text: 'Be nicer in the meeting' }
-        explanation: The BATNA improves with real alternatives, not persuasion techniques.
+          - { text: 'Securing binding quotes and technical proof-of-concepts from two rival providers.', correct: true }
+          - { text: 'Costing out and scheduling a realistic plan to run part of the workload in-house.', correct: true }
+          - { text: 'Starting 90 days early so switching providers is genuinely executable before renewal.', correct: true }
+          - { text: 'Rehearsing a tougher tone in the meeting to intimidate the account executive.' }
+        explanation: 'BATNA improves only by building real, executable outside options before the deadline; tough rhetoric does not help if you cannot actually leave.'
+      - id: batna-comparability-factors
+        kind: multiple
+        prompt: 'When translating a rival supplier''s quote into a comparable reservation ceiling against your incumbent supplier, which factors belong in the math?'
+        options:
+          - { text: 'Migration, technical integration, and staff training expenses.', correct: true }
+          - { text: 'Financial cost of ramp-up lead time or operational downtime during transition.', correct: true }
+          - { text: 'Differences in payment terms, warranties, or included SLA coverage.', correct: true }
+          - { text: 'Implementation fees paid three years ago when onboarding the incumbent (sunk cost).' }
+        explanation: 'Only forward-looking differential costs and benefits make the alternative comparable; past implementation outlays are sunk costs.'
+      - id: zopa-valid-statements
+        kind: multiple
+        prompt: 'Which statements accurately describe how the ZOPA works in B2B negotiations?'
+        options:
+          - { text: 'Any deal inside the ZOPA leaves both parties better off than their respective BATNAs.', correct: true }
+          - { text: 'The true ZOPA is rarely known with certainty because neither side discloses its reservation price; it is estimated via BATNA research.', correct: true }
+          - { text: 'When a price-only ZOPA is negative, reshaping scope, payment terms, or volume can create a positive ZOPA.', correct: true }
+          - { text: 'Once calculated before the meeting, the ZOPA can never change even if deal variables change.' }
+        explanation: 'ZOPA maps mutually advantageous deal space and shifts dynamically whenever you add or adjust value-creating deal terms.'
+      - id: order-pre-negotiation-prep
+        kind: order
+        prompt: 'Order the professional sequence for preparing key numbers before a B2B negotiation.'
+        steps:
+          - 'Identify and strengthen your most realistic executable fallback away from the table (BATNA)'
+          - 'Convert that BATNA into comparable net financial terms (including switching, freight, and timing costs)'
+          - 'Write down your reservation price clearly separated from your target and opening offer'
+          - 'Estimate the counterparty''s reservation price to assess whether a ZOPA exists and how wide it is'
+        explanation: 'Building and quantifying your own fallback first establishes a disciplined walk-away line before mapping the counterparty''s space.'
+      - id: order-negative-zopa-response
+        kind: order
+        prompt: 'Midway through a bid you verify the buyer''s ceiling sits below your minimum reservation price. Order the rational response.'
+        steps:
+          - 'Audit your reservation math to ensure no calculation errors or sunk costs distorted your floor'
+          - 'Explore whether scope, delivery timeline, or payment terms can be adjusted to lower cost or boost value'
+          - 'Propose a reshaped package (e.g., smaller scope or multi-year commitment) to test opening a positive ZOPA'
+          - 'If no viable overlap emerges, walk away politely and execute your BATNA while preserving goodwill'
+        explanation: 'Double-check your math and look for structural trades before exiting; if overlap still fails to exist, walking away protects margin.'
+      - id: fill-batna-acronym
+        kind: fill
+        prompt: 'The acronym representing your "Best Alternative To a Negotiated Agreement" is _____.'
+        accept: [BATNA, MAAN]
+        explanation: 'BATNA defines the concrete fallback course of action you will execute if talks end without a deal.'
+      - id: fill-zopa-acronym
+        kind: fill
+        prompt: 'The interval between the seller''s minimum price and the buyer''s maximum price is called the ____.'
+        accept: [ZOPA, zone of possible agreement]
+        explanation: 'ZOPA (Zone of Possible Agreement) spans every price where both parties beat their respective BATNAs.'
+      - id: tf-weak-batna-walkaway
+        kind: truefalse
+        prompt: 'If you have a weak BATNA with no backup customer, it makes sense to sign contracts below your direct marginal cost just to keep the team busy.'
+        answer: false
+        explanation: 'False: your real fallback includes not incurring marginal delivery costs; signing below variable cost loses cash on every unit delivered.'

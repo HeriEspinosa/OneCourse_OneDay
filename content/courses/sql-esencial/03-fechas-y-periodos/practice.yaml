@@ -1,0 +1,224 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 10
+content:
+  es:
+    title: Cierre trimestral de facturas Q1 2026
+    instructions: |
+      **Contexto:** contabilidad necesita el listado exacto de facturas emitidas durante el **primer trimestre de 2026** (del 1 de enero de 2026 al 31 de marzo de 2026, ambos días completos).
+
+      **Requisitos:**
+      1. Selecciona `id`, `cliente`, `mes` (el mes de `emitida_en` formateado como `'YYYY-MM'` con `TO_CHAR`) y `total`, en ese orden, desde la tabla `facturas`.
+      2. Incluye únicamente facturas con `estado = 'emitida'` cuya marca `emitida_en` caiga dentro del primer trimestre de 2026 (atención a las facturas emitidas el 31 de marzo después de medianoche y a las del 1 de abril a las `00:00:00`).
+      3. Ordena cronológicamente por `emitida_en` **ascendente** y desempata por `id` **ascendente**.
+    starter: |
+      -- Lista las facturas emitidas en Q1 2026 usando un rango semiabierto.
+      SELECT id, cliente, TO_CHAR(emitida_en, 'YYYY-MM') AS mes, total
+      FROM facturas
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE facturas (
+          id         int PRIMARY KEY,
+          cliente    text NOT NULL,
+          emitida_en timestamp NOT NULL,
+          total      numeric(10,2) NOT NULL,
+          estado     text NOT NULL -- 'emitida' | 'borrador' | 'anulada'
+        );
+    visibleTests:
+      - name: Facturas en los bordes exactos de Q1 2026
+        data:
+          facturas:
+            - { id: 1, cliente: Alfa SA, emitida_en: '2025-12-31 23:59:59', total: 500, estado: emitida }
+            - { id: 2, cliente: Beta SRL, emitida_en: '2026-01-01 00:00:00', total: 320, estado: emitida }
+            - { id: 3, cliente: Gamma SA, emitida_en: '2026-03-31 00:00:00', total: 210, estado: emitida }
+            - { id: 4, cliente: Delta Co, emitida_en: '2026-03-31 23:45:00', total: 890, estado: emitida }
+            - { id: 5, cliente: Zeta SA, emitida_en: '2026-04-01 00:00:00', total: 600, estado: emitida }
+        expected:
+          - [2, Beta SRL, '2026-01', 320]
+          - [3, Gamma SA, '2026-03', 210]
+          - [4, Delta Co, '2026-03', 890]
+      - name: Excluye borradores y anuladas dentro del trimestre
+        data:
+          facturas:
+            - { id: 1, cliente: Norte, emitida_en: '2026-02-10 09:00:00', total: 400, estado: borrador }
+            - { id: 2, cliente: Sur, emitida_en: '2026-02-11 12:30:00', total: 750, estado: anulada }
+            - { id: 3, cliente: Este, emitida_en: '2026-02-15 16:10:00', total: 280.5, estado: emitida }
+        expected:
+          - [3, Este, '2026-02', 280.5]
+      - name: Empate exacto en emitida_en desempatado por id ascendente
+        data:
+          facturas:
+            - { id: 9, cliente: Beta, emitida_en: '2026-03-31 18:00:00', total: 100, estado: emitida }
+            - { id: 3, cliente: Alfa, emitida_en: '2026-03-31 18:00:00', total: 200, estado: emitida }
+        expected:
+          - [3, Alfa, '2026-03', 200]
+          - [9, Beta, '2026-03', 100]
+      - name: Sin facturas emitidas en Q1 2026
+        data:
+          facturas:
+            - { id: 1, cliente: Alfa, emitida_en: '2025-12-31 23:59:59', total: 100, estado: emitida }
+            - { id: 2, cliente: Beta, emitida_en: '2026-04-01 00:00:00', total: 200, estado: emitida }
+        expected: []
+    hidden:
+      data:
+        type: object
+        fields:
+          facturas:
+            type: array
+            minLength: 4
+            maxLength: 18
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                cliente: { type: pick, values: [Alfa SA, Beta SRL, Gamma SA, Delta Co, Norte, Sur, Este] }
+                emitida_en:
+                  type: pick
+                  values:
+                    - '2025-12-31 23:59:59'
+                    - '2026-01-01 00:00:00'
+                    - '2026-01-20 08:15:00'
+                    - '2026-02-28 19:30:00'
+                    - '2026-03-31 00:00:00'
+                    - '2026-03-31 14:20:00'
+                    - '2026-03-31 23:59:59'
+                    - '2026-04-01 00:00:00'
+                    - '2026-04-12 10:00:00'
+                total: { type: float, min: 50, max: 1500, decimals: 2 }
+                estado: { type: pick, values: [emitida, emitida, emitida, borrador, anulada] }
+      edgeCases:
+        - data:
+            facturas: []
+        - data:
+            facturas:
+              - { id: 1, cliente: Borde Fin, emitida_en: '2026-03-31 23:59:59', total: 999.99, estado: emitida }
+              - { id: 2, cliente: Borde Sig, emitida_en: '2026-04-01 00:00:00', total: 888.88, estado: emitida }
+              - { id: 3, cliente: Borde Ant, emitida_en: '2025-12-31 23:59:59', total: 777.77, estado: emitida }
+              - { id: 4, cliente: Borde Ini, emitida_en: '2026-01-01 00:00:00', total: 111.11, estado: emitida }
+        - data:
+            facturas:
+              - { id: 15, cliente: Segundo, emitida_en: '2026-03-31 23:59:59', total: 50, estado: emitida }
+              - { id: 4, cliente: Primero, emitida_en: '2026-03-31 23:59:59', total: 90, estado: emitida }
+        - data:
+            facturas:
+              - { id: 1, cliente: Borrador, emitida_en: '2026-03-31 12:00:00', total: 500, estado: borrador }
+              - { id: 2, cliente: Anulada, emitida_en: '2026-01-15 12:00:00', total: 300, estado: anulada }
+      reference: |
+        SELECT id, cliente, TO_CHAR(emitida_en, 'YYYY-MM') AS mes, total
+        FROM facturas
+        WHERE estado = 'emitida'
+          AND emitida_en >= '2026-01-01'
+          AND emitida_en < '2026-04-01'
+        ORDER BY emitida_en ASC, id ASC
+  en:
+    title: Q1 2026 quarterly invoice close
+    instructions: |
+      **Context:** accounting needs the exact list of invoices issued during **Q1 2026** (January 1, 2026 through March 31, 2026, full days inclusive).
+
+      **Requirements:**
+      1. Select `id`, `customer`, `month` (the month of `issued_at` formatted as `'YYYY-MM'` using `TO_CHAR`), and `total`, in that order, from the `invoices` table.
+      2. Include only invoices with `status = 'issued'` whose `issued_at` timestamp falls inside Q1 2026 (pay special attention to invoices issued on March 31 after midnight and on April 1 at `00:00:00`).
+      3. Sort chronologically by `issued_at` **ascending**, breaking ties by `id` **ascending**.
+    starter: |
+      -- List invoices issued in Q1 2026 using a half-open range.
+      SELECT id, customer, TO_CHAR(issued_at, 'YYYY-MM') AS month, total
+      FROM invoices
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE invoices (
+          id        int PRIMARY KEY,
+          customer  text NOT NULL,
+          issued_at timestamp NOT NULL,
+          total     numeric(10,2) NOT NULL,
+          status    text NOT NULL -- 'issued' | 'draft' | 'void'
+        );
+    visibleTests:
+      - name: Invoices right on Q1 2026 boundaries
+        data:
+          invoices:
+            - { id: 1, customer: Alpha Inc, issued_at: '2025-12-31 23:59:59', total: 500, status: issued }
+            - { id: 2, customer: Beta LLC, issued_at: '2026-01-01 00:00:00', total: 320, status: issued }
+            - { id: 3, customer: Gamma Co, issued_at: '2026-03-31 00:00:00', total: 210, status: issued }
+            - { id: 4, customer: Delta Ltd, issued_at: '2026-03-31 23:45:00', total: 890, status: issued }
+            - { id: 5, customer: Zeta Corp, issued_at: '2026-04-01 00:00:00', total: 600, status: issued }
+        expected:
+          - [2, Beta LLC, '2026-01', 320]
+          - [3, Gamma Co, '2026-03', 210]
+          - [4, Delta Ltd, '2026-03', 890]
+      - name: Excludes draft and void invoices within Q1
+        data:
+          invoices:
+            - { id: 1, customer: North, issued_at: '2026-02-10 09:00:00', total: 400, status: draft }
+            - { id: 2, customer: South, issued_at: '2026-02-11 12:30:00', total: 750, status: void }
+            - { id: 3, customer: East, issued_at: '2026-02-15 16:10:00', total: 280.5, status: issued }
+        expected:
+          - [3, East, '2026-02', 280.5]
+      - name: Exact timestamp tie broken by ascending id
+        data:
+          invoices:
+            - { id: 9, customer: Beta, issued_at: '2026-03-31 18:00:00', total: 100, status: issued }
+            - { id: 3, customer: Alpha, issued_at: '2026-03-31 18:00:00', total: 200, status: issued }
+        expected:
+          - [3, Alpha, '2026-03', 200]
+          - [9, Beta, '2026-03', 100]
+      - name: No issued invoices inside Q1 2026
+        data:
+          invoices:
+            - { id: 1, customer: Alpha, issued_at: '2025-12-31 23:59:59', total: 100, status: issued }
+            - { id: 2, customer: Beta, issued_at: '2026-04-01 00:00:00', total: 200, status: issued }
+        expected: []
+    hidden:
+      data:
+        type: object
+        fields:
+          invoices:
+            type: array
+            minLength: 4
+            maxLength: 18
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                customer: { type: pick, values: [Alpha Inc, Beta LLC, Gamma Co, Delta Ltd, North, South, East] }
+                issued_at:
+                  type: pick
+                  values:
+                    - '2025-12-31 23:59:59'
+                    - '2026-01-01 00:00:00'
+                    - '2026-01-20 08:15:00'
+                    - '2026-02-28 19:30:00'
+                    - '2026-03-31 00:00:00'
+                    - '2026-03-31 14:20:00'
+                    - '2026-03-31 23:59:59'
+                    - '2026-04-01 00:00:00'
+                    - '2026-04-12 10:00:00'
+                total: { type: float, min: 50, max: 1500, decimals: 2 }
+                status: { type: pick, values: [issued, issued, issued, draft, void] }
+      edgeCases:
+        - data:
+            invoices: []
+        - data:
+            invoices:
+              - { id: 1, customer: End Bound, issued_at: '2026-03-31 23:59:59', total: 999.99, status: issued }
+              - { id: 2, customer: Next Bound, issued_at: '2026-04-01 00:00:00', total: 888.88, status: issued }
+              - { id: 3, customer: Prev Bound, issued_at: '2025-12-31 23:59:59', total: 777.77, status: issued }
+              - { id: 4, customer: Start Bound, issued_at: '2026-01-01 00:00:00', total: 111.11, status: issued }
+        - data:
+            invoices:
+              - { id: 15, customer: Second, issued_at: '2026-03-31 23:59:59', total: 50, status: issued }
+              - { id: 4, customer: First, issued_at: '2026-03-31 23:59:59', total: 90, status: issued }
+        - data:
+            invoices:
+              - { id: 1, customer: Draft Only, issued_at: '2026-03-31 12:00:00', total: 500, status: draft }
+              - { id: 2, customer: Void Only, issued_at: '2026-01-15 12:00:00', total: 300, status: void }
+      reference: |
+        SELECT id, customer, TO_CHAR(issued_at, 'YYYY-MM') AS month, total
+        FROM invoices
+        WHERE status = 'issued'
+          AND issued_at >= '2026-01-01'
+          AND issued_at < '2026-04-01'
+        ORDER BY issued_at ASC, id ASC

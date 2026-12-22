@@ -1,0 +1,244 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 10
+content:
+  es:
+    title: Página 2 del catálogo filtrado
+    instructions: |
+      **Contexto:** el equipo de producto construye la API paginada del catálogo para mostrar los artículos más destacados con existencias.
+
+      **Requisitos:**
+      1. Selecciona `id`, `nombre` y `precio` (en ese orden) de la tabla `productos`.
+      2. Incluye únicamente productos que cumplan **todas** estas condiciones:
+         - `activo = true`,
+         - `stock > 0`, y
+         - `categoria` sea `'electronica'` o `'hogar'`.
+      3. Ordena por `precio` de **mayor a menor** y desempata por `id` **ascendente**.
+      4. Devuelve exclusivamente la **página 2**, asumiendo un tamaño fijo de **3 productos por página** (es decir, los puestos 4, 5 y 6 del ranking filtrado).
+    starter: |
+      -- Devuelve la página 2 (3 filas por página) de productos activos con stock.
+      SELECT id, nombre, precio
+      FROM productos
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE productos (
+          id        int PRIMARY KEY,
+          nombre    text NOT NULL,
+          categoria text NOT NULL, -- 'electronica' | 'hogar' | 'ropa'
+          precio    numeric(10,2) NOT NULL,
+          stock     int NOT NULL,
+          activo    boolean NOT NULL
+        );
+    visibleTests:
+      - name: Catálogo completo con 7 elegibles y filtros descartados
+        data:
+          productos:
+            - { id: 1, nombre: Monitor 4K, categoria: electronica, precio: 500, stock: 5, activo: true }
+            - { id: 2, nombre: Cafetera, categoria: hogar, precio: 300, stock: 4, activo: true }
+            - { id: 3, nombre: Consola, categoria: electronica, precio: 650, stock: 3, activo: false }
+            - { id: 4, nombre: Auriculares, categoria: electronica, precio: 220, stock: 10, activo: true }
+            - { id: 5, nombre: Licuadora, categoria: hogar, precio: 180, stock: 7, activo: true }
+            - { id: 6, nombre: Chaqueta, categoria: ropa, precio: 400, stock: 9, activo: true }
+            - { id: 7, nombre: Teclado, categoria: electronica, precio: 150, stock: 0, activo: true }
+            - { id: 8, nombre: Aspiradora, categoria: hogar, precio: 140, stock: 2, activo: true }
+            - { id: 9, nombre: Lámpara, categoria: hogar, precio: 90, stock: 12, activo: true }
+            - { id: 10, nombre: Mouse, categoria: electronica, precio: 60, stock: 15, activo: true }
+        expected:
+          - [5, Licuadora, 180]
+          - [8, Aspiradora, 140]
+          - [9, Lámpara, 90]
+      - name: Empate de precio cruzando el borde entre página 1 y página 2
+        data:
+          productos:
+            - { id: 10, nombre: Cafetera B, categoria: hogar, precio: 200, stock: 3, activo: true }
+            - { id: 2, nombre: Monitor, categoria: electronica, precio: 400, stock: 2, activo: true }
+            - { id: 7, nombre: Tablet, categoria: electronica, precio: 300, stock: 5, activo: true }
+            - { id: 4, nombre: Cafetera A, categoria: hogar, precio: 200, stock: 6, activo: true }
+            - { id: 15, nombre: Cafetera C, categoria: hogar, precio: 200, stock: 4, activo: true }
+        expected:
+          - [10, Cafetera B, 200]
+          - [15, Cafetera C, 200]
+      - name: Página 2 vacía cuando hay 3 o menos productos elegibles
+        data:
+          productos:
+            - { id: 1, nombre: Monitor, categoria: electronica, precio: 500, stock: 2, activo: true }
+            - { id: 2, nombre: Cafetera, categoria: hogar, precio: 200, stock: 3, activo: true }
+            - { id: 3, nombre: Lámpara, categoria: hogar, precio: 80, stock: 1, activo: true }
+            - { id: 4, nombre: Teclado, categoria: electronica, precio: 120, stock: 0, activo: true }
+        expected: []
+      - name: Página 2 incompleta con solo una fila restante
+        data:
+          productos:
+            - { id: 1, nombre: A, categoria: electronica, precio: 400, stock: 1, activo: true }
+            - { id: 2, nombre: B, categoria: hogar, precio: 300, stock: 1, activo: true }
+            - { id: 3, nombre: C, categoria: electronica, precio: 200, stock: 1, activo: true }
+            - { id: 4, nombre: D, categoria: hogar, precio: 100, stock: 1, activo: true }
+        expected:
+          - [4, D, 100]
+    hidden:
+      data:
+        type: object
+        fields:
+          productos:
+            type: array
+            minLength: 4
+            maxLength: 20
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                nombre: { type: pick, values: [Monitor, Cafetera, Auriculares, Licuadora, Teclado, Lámpara, Aspiradora, Tablet, Mouse] }
+                categoria: { type: pick, values: [electronica, hogar, electronica, hogar, ropa] }
+                precio: { type: pick, values: [45, 90, 140, 200, 200, 300, 450, 600] }
+                stock: { type: pick, values: [0, 1, 3, 8, 15] }
+                activo: { type: bool }
+      edgeCases:
+        - data:
+            productos: []
+        - data:
+            productos:
+              - { id: 1, nombre: Inactivo Caro, categoria: electronica, precio: 999, stock: 10, activo: false }
+              - { id: 2, nombre: Sin Stock, categoria: hogar, precio: 888, stock: 0, activo: true }
+              - { id: 3, nombre: Ropa Cara, categoria: ropa, precio: 777, stock: 5, activo: true }
+              - { id: 4, nombre: Elegible 1, categoria: electronica, precio: 100, stock: 1, activo: true }
+        - data:
+            productos:
+              - { id: 9, nombre: Empate 9, categoria: hogar, precio: 150, stock: 2, activo: true }
+              - { id: 3, nombre: Empate 3, categoria: electronica, precio: 150, stock: 2, activo: true }
+              - { id: 6, nombre: Empate 6, categoria: hogar, precio: 150, stock: 2, activo: true }
+              - { id: 1, nombre: Empate 1, categoria: electronica, precio: 150, stock: 2, activo: true }
+              - { id: 12, nombre: Empate 12, categoria: hogar, precio: 150, stock: 2, activo: true }
+              - { id: 8, nombre: Empate 8, categoria: electronica, precio: 150, stock: 2, activo: true }
+        - data:
+            productos:
+              - { id: 1, nombre: P1, categoria: electronica, precio: 500, stock: 1, activo: true }
+              - { id: 2, nombre: P2, categoria: hogar, precio: 400, stock: 1, activo: true }
+              - { id: 3, nombre: P3, categoria: electronica, precio: 300, stock: 1, activo: true }
+      reference: |
+        SELECT id, nombre, precio
+        FROM productos
+        WHERE activo = true AND stock > 0 AND categoria IN ('electronica', 'hogar')
+        ORDER BY precio DESC, id ASC
+        LIMIT 3 OFFSET 3
+  en:
+    title: Page 2 of the filtered catalog
+    instructions: |
+      **Context:** the product team is building a paginated catalog API to showcase top in-stock items.
+
+      **Requirements:**
+      1. Select `id`, `name`, and `price` (in that order) from the `products` table.
+      2. Include only products that satisfy **all** of these conditions:
+         - `active = true`,
+         - `stock > 0`, and
+         - `category` is `'electronics'` or `'home'`.
+      3. Sort by `price` from **highest to lowest**, breaking ties by `id` **ascending**.
+      4. Return exclusively **page 2**, assuming a fixed page size of **3 products per page** (ranks 4, 5, and 6 of the filtered ranking).
+    starter: |
+      -- Return page 2 (3 rows per page) of active in-stock products.
+      SELECT id, name, price
+      FROM products
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE products (
+          id       int PRIMARY KEY,
+          name     text NOT NULL,
+          category text NOT NULL, -- 'electronics' | 'home' | 'apparel'
+          price    numeric(10,2) NOT NULL,
+          stock    int NOT NULL,
+          active   boolean NOT NULL
+        );
+    visibleTests:
+      - name: Full catalog with 7 eligible items and filtered-out rows
+        data:
+          products:
+            - { id: 1, name: 4K Monitor, category: electronics, price: 500, stock: 5, active: true }
+            - { id: 2, name: Espresso Maker, category: home, price: 300, stock: 4, active: true }
+            - { id: 3, name: Console, category: electronics, price: 650, stock: 3, active: false }
+            - { id: 4, name: Headphones, category: electronics, price: 220, stock: 10, active: true }
+            - { id: 5, name: Blender, category: home, price: 180, stock: 7, active: true }
+            - { id: 6, name: Jacket, category: apparel, price: 400, stock: 9, active: true }
+            - { id: 7, name: Keyboard, category: electronics, price: 150, stock: 0, active: true }
+            - { id: 8, name: Vacuum, category: home, price: 140, stock: 2, active: true }
+            - { id: 9, name: Desk Lamp, category: home, price: 90, stock: 12, active: true }
+            - { id: 10, name: Mouse, category: electronics, price: 60, stock: 15, active: true }
+        expected:
+          - [5, Blender, 180]
+          - [8, Vacuum, 140]
+          - [9, Desk Lamp, 90]
+      - name: Price tie spanning the page 1 / page 2 boundary
+        data:
+          products:
+            - { id: 10, name: Coffee B, category: home, price: 200, stock: 3, active: true }
+            - { id: 2, name: Monitor, category: electronics, price: 400, stock: 2, active: true }
+            - { id: 7, name: Tablet, category: electronics, price: 300, stock: 5, active: true }
+            - { id: 4, name: Coffee A, category: home, price: 200, stock: 6, active: true }
+            - { id: 15, name: Coffee C, category: home, price: 200, stock: 4, active: true }
+        expected:
+          - [10, Coffee B, 200]
+          - [15, Coffee C, 200]
+      - name: Empty page 2 when 3 or fewer products match
+        data:
+          products:
+            - { id: 1, name: Monitor, category: electronics, price: 500, stock: 2, active: true }
+            - { id: 2, name: Espresso Maker, category: home, price: 200, stock: 3, active: true }
+            - { id: 3, name: Desk Lamp, category: home, price: 80, stock: 1, active: true }
+            - { id: 4, name: Keyboard, category: electronics, price: 120, stock: 0, active: true }
+        expected: []
+      - name: Partial page 2 with only one remaining row
+        data:
+          products:
+            - { id: 1, name: A, category: electronics, price: 400, stock: 1, active: true }
+            - { id: 2, name: B, category: home, price: 300, stock: 1, active: true }
+            - { id: 3, name: C, category: electronics, price: 200, stock: 1, active: true }
+            - { id: 4, name: D, category: home, price: 100, stock: 1, active: true }
+        expected:
+          - [4, D, 100]
+    hidden:
+      data:
+        type: object
+        fields:
+          products:
+            type: array
+            minLength: 4
+            maxLength: 20
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                name: { type: pick, values: [Monitor, Espresso Maker, Headphones, Blender, Keyboard, Desk Lamp, Vacuum, Tablet, Mouse] }
+                category: { type: pick, values: [electronics, home, electronics, home, apparel] }
+                price: { type: pick, values: [45, 90, 140, 200, 200, 300, 450, 600] }
+                stock: { type: pick, values: [0, 1, 3, 8, 15] }
+                active: { type: bool }
+      edgeCases:
+        - data:
+            products: []
+        - data:
+            products:
+              - { id: 1, name: Inactive Expensive, category: electronics, price: 999, stock: 10, active: false }
+              - { id: 2, name: Out Of Stock, category: home, price: 888, stock: 0, active: true }
+              - { id: 3, name: Expensive Coat, category: apparel, price: 777, stock: 5, active: true }
+              - { id: 4, name: Eligible 1, category: electronics, price: 100, stock: 1, active: true }
+        - data:
+            products:
+              - { id: 9, name: Tie 9, category: home, price: 150, stock: 2, active: true }
+              - { id: 3, name: Tie 3, category: electronics, price: 150, stock: 2, active: true }
+              - { id: 6, name: Tie 6, category: home, price: 150, stock: 2, active: true }
+              - { id: 1, name: Tie 1, category: electronics, price: 150, stock: 2, active: true }
+              - { id: 12, name: Tie 12, category: home, price: 150, stock: 2, active: true }
+              - { id: 8, name: Tie 8, category: electronics, price: 150, stock: 2, active: true }
+        - data:
+            products:
+              - { id: 1, name: P1, category: electronics, price: 500, stock: 1, active: true }
+              - { id: 2, name: P2, category: home, price: 400, stock: 1, active: true }
+              - { id: 3, name: P3, category: electronics, price: 300, stock: 1, active: true }
+      reference: |
+        SELECT id, name, price
+        FROM products
+        WHERE active = true AND stock > 0 AND category IN ('electronics', 'home')
+        ORDER BY price DESC, id ASC
+        LIMIT 3 OFFSET 3

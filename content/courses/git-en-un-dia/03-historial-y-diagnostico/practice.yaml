@@ -1,0 +1,311 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Diagnóstico de historial y regresiones en Git
+    intro: Responde 10 preguntas al azar sobre búsqueda en el historial, anotaciones con git blame y búsqueda binaria con git bisect.
+    itemsPerAttempt: 10
+    items:
+      - id: bisect-steps-calc
+        kind: numeric
+        prompt: 'Una regresión apareció entre el release estable `v2.0.0` y `HEAD`, con exactamente **{commits}** commits en ese rango. Como máximo, ¿cuántos pasos de prueba necesita `git bisect` para aislar el primer commit culpable? (entero exacto)'
+        vars:
+          commits: { min: 16, max: 512, step: 16 }
+        answer: ceil(round(log(commits) / log(2), 6))
+        tolerance: 0
+        unit: pasos
+        explanation: 'La búsqueda binaria reduce el rango a la mitad en cada paso, por lo que requiere como máximo techo(log2(N)) pasos.'
+      - id: bisect-remaining-calc
+        kind: numeric
+        prompt: 'Inicias `git bisect` sobre un rango de **{total}** commits sospechosos. Después de completar **{pasos}** comprobaciones (reduciendo el rango a la mitad en cada una), ¿cuántos commits sospechosos quedan por evaluar como máximo?'
+        vars:
+          total: { min: 64, max: 512, step: 64 }
+          pasos: { min: 2, max: 5, step: 1 }
+        answer: ceil(round(total / pow(2, pasos), 6))
+        tolerance: 0
+        unit: commits
+        explanation: 'Cada comprobación divide el rango por 2, así que tras k pasos quedan techo(total / 2^k) commits sospechosos.'
+      - id: pickaxe-vs-grep
+        kind: single
+        prompt: 'El mes pasado alguien eliminó la constante `MAX_RETRY_DELAY` de algún archivo del proyecto, pero el mensaje del commit no la menciona. Necesitas encontrar el commit exacto donde desapareció. ¿Qué comando ejecutas?'
+        options:
+          - { text: '`git log -S "MAX_RETRY_DELAY" --oneline` para localizar los commits donde cambió el número de apariciones de esa cadena en el diff.', correct: true }
+          - { text: '`git log --grep="MAX_RETRY_DELAY" --oneline` porque busca coincidencias dentro del código modificado de cada commit.' }
+          - { text: '`git blame MAX_RETRY_DELAY` porque Git rastrea constantes eliminadas en la rama actual.' }
+          - { text: '`git status --ignored` para listar constantes eliminadas en los últimos treinta días.' }
+        explanation: '`--grep` solo busca en los mensajes de commit; para buscar cadenas agregadas o eliminadas dentro del código del diff se usa `-S` (pickaxe) o `-G` (regex).'
+      - id: blame-formatting-noise
+        kind: single
+        prompt: 'Ejecutas `git blame src/pricing.ts` para saber por qué una línea multiplica por `1.04`, pero el resultado apunta al commit `style: run prettier on all files` de la semana pasada. ¿Cómo obtienes el commit real que escribió esa lógica?'
+        options:
+          - { text: 'Ejecutar `git blame -w` o pasar `--ignore-revs-file .git-blame-ignore-revs` con el hash del formateo masivo.', correct: true }
+          - { text: 'Ejecutar `git revert` sobre el commit de formateo antes de volver a lanzar `git blame`.' }
+          - { text: 'Ejecutar `git log --all` y revisar manualmente cada archivo del repositorio desde el primer commit.' }
+          - { text: 'Ejecutar `git blame --force` para que Git omita automáticamente cualquier commit cuyo asunto empiece por `style:`.' }
+        explanation: '`-w` ignora cambios de espacios en blanco y `--ignore-revs-file` salta commits de formateo registrados, mostrando el commit lógico anterior; `--force` no existe en `git blame`.'
+      - id: bisect-unbuildable-commit
+        kind: single
+        prompt: 'En el cuarto paso de un `git bisect` manual, Git te sitúa en un commit intermedio que no compila por un error de sintaxis no relacionado con el bug que buscas. ¿Qué debes hacer para no contaminar la búsqueda binaria?'
+        options:
+          - { text: 'Ejecutar `git bisect skip` para que Git elija un commit vecino evaluable sin clasificar este como bueno ni malo.', correct: true }
+          - { text: 'Ejecutar `git bisect bad` porque cualquier commit que falle al compilar debe marcarse como defectuoso.' }
+          - { text: 'Corregir el error de sintaxis en tu disco, hacer commit y continuar el `git bisect`.' }
+          - { text: 'Reiniciar todo el `git bisect` desde el primer commit del repositorio usando `git bisect reset`.' }
+        explanation: 'Marcar como `bad` un commit roto por otro motivo desvía la búsqueda hacia el culpable equivocado; `git bisect skip` (o código de salida 125 en scripts) salta el punto sin sesgar el rango.'
+      - id: bisect-automation-exit-code
+        kind: single
+        prompt: 'Automatizas la detección de una regresión con `git bisect run ./check-bug.sh`. El script devuelve `0` cuando el bug no aparece y `1` cuando se reproduce. ¿Qué código de salida especial debe devolver tu script si un commit no compila y debe omitirse?'
+        options:
+          - { text: 'Código `125`, que indica a `git bisect run` que omita ese commit como si hubieras ejecutado `git bisect skip`.', correct: true }
+          - { text: 'Código `2`, que pausa la bisección y solicita confirmación manual en pantalla.' }
+          - { text: 'Código `-1`, que retrocede un paso y cambia automáticamente la rama actual.' }
+          - { text: 'Código `0`, para que Git trate los commits sin compilar como versiones válidas.' }
+        explanation: 'En `git bisect run`, `0` significa good, `1..127` (excepto `125`) significa bad, y `125` es el código reservado para omitir un commit no evaluable.'
+      - id: log-range-comparison
+        kind: single
+        prompt: 'Antes de desplegar a producción quieres listar exclusivamente los commits que están en `main` pero todavía no existen en la etiqueta de producción `v4.10.0`. ¿Qué expresión de rango usas?'
+        options:
+          - { text: '`git log --oneline v4.10.0..main`, que muestra los commits alcanzables desde `main` excluyendo los de `v4.10.0`.', correct: true }
+          - { text: '`git log --oneline main..v4.10.0`, que siempre enumera los commits nuevos añadidos sobre la etiqueta.' }
+          - { text: '`git log --oneline v4.10.0`, que por defecto compara la etiqueta contra la rama `main`.' }
+          - { text: '`git show v4.10.0..main --no-patch`, que lista únicamente los commits con conflictos.' }
+        explanation: 'En `A..B`, Git muestra lo que está en `B` y no en `A`. Invertirlo (`main..v4.10.0`) mostraría commits presentes solo en `v4.10.0` que faltan en `main`.'
+      - id: function-history
+        kind: single
+        prompt: 'Un archivo de 900 líneas (`orders.ts`) tiene cientos de commits, pero solo te interesa ver la evolución histórica de la función `applyDiscount` para entender cuándo cambió su regla de negocio. ¿Cuál es la forma más precisa?'
+        options:
+          - { text: '`git log -L :applyDiscount:src/orders.ts`, que rastrea exclusivamente los cambios de esa función a través del historial.', correct: true }
+          - { text: '`git diff HEAD~10 src/orders.ts`, que muestra por separado cada commit que tocó la función.' }
+          - { text: '`git status -v src/orders.ts`, que agrupa las ediciones históricas por nombre de función.' }
+          - { text: '`git log --author=applyDiscount src/orders.ts`, que filtra commits relacionados con esa función.' }
+        explanation: '`git log -L :funcion:archivo` aísla el historial de una función completa (o rango de líneas) evitando leer cientos de cambios en otras partes del mismo archivo.'
+      - id: bisect-detached-head
+        kind: single
+        prompt: 'Terminaste una búsqueda con `git bisect`, encontraste el commit culpable `c40e91b` y abriste un nuevo archivo para empezar a escribir la corrección sin haber cerrado la bisección. ¿Qué riesgo corres si haces commit ahora?'
+        options:
+          - { text: 'Tu commit quedará en estado `HEAD detached` fuera de cualquier rama y la sesión de bisección seguirá activa.', correct: true }
+          - { text: 'Git sobrescribirá automáticamente el commit culpable `c40e91b` dentro de `main`.' }
+          - { text: 'Git fusionará tu corrección directamente en la etiqueta buena original.' }
+          - { text: 'Ninguno, porque `git bisect` vuelve automáticamente a `main` en cuanto encuentra el primer commit malo.' }
+        explanation: '`git bisect` te deja situado en el commit culpable (`HEAD detached`) hasta que ejecutas `git bisect reset` para volver a tu rama antes de trabajar en el arreglo.'
+      - id: choose-diagnostic-tool
+        kind: multiple
+        prompt: 'Ante una incidencia en un reporte financiero, ¿qué combinaciones de problema y herramienta de diagnóstico son correctas?'
+        options:
+          - { text: 'Usar `git bisect` cuando el cálculo falla hoy, funcionaba hace 200 commits y tienes un test que lo reproduce.', correct: true }
+          - { text: 'Usar `git log -S` o `-G` cuando desapareció una clave de configuración o consulta y desconoces el commit.', correct: true }
+          - { text: 'Usar `git blame -w` y `git show <hash>` cuando ya identificaste la línea sospechosa y quieres conocer su motivo.', correct: true }
+          - { text: 'Usar `git bisect` para buscar qué desarrollador escribió un archivo nuevo que nunca funcionó antes.' }
+        explanation: 'Cada herramienta responde una pregunta distinta: `bisect` exige una transición de estado bueno a malo, `-S/-G` busca cambios de texto en diffs y `blame` + `show` explican líneas concretas.'
+      - id: bisect-prerequisites
+        kind: multiple
+        prompt: '¿Qué condiciones hacen que una sesión de `git bisect run` sea rápida y confiable en un equipo real?'
+        options:
+          - { text: 'Contar con un commit pasado confirmado como `good` y un commit actual confirmado como `bad`.', correct: true }
+          - { text: 'Tener un comando o prueba determinista que devuelva `0` si pasa, distinto de `0` si falla y `125` si no compila.', correct: true }
+          - { text: 'Mantener un historial con commits atómicos que compilen y no alteren archivos rastreados durante la prueba.', correct: true }
+          - { text: 'Ejecutar la bisección directamente sobre un servidor de producción para reproducir el tráfico real.' }
+        explanation: '`git bisect` necesita un punto bueno, un punto malo, una prueba repetible y un entorno local limpio; jamás se ejecuta en producción.'
+      - id: log-filters-useful
+        kind: multiple
+        prompt: 'Estás auditando qué cambió en la carpeta `sql/reports/` durante los últimos 14 días en la rama actual. ¿Qué opciones de `git log` te ayudan a acotar la búsqueda?'
+        options:
+          - { text: '`--since="14 days ago"` para limitar los commits por ventana de tiempo.', correct: true }
+          - { text: '`-- sql/reports/` al final del comando para restringir el resultado a esa ruta.', correct: true }
+          - { text: '`--stat` o `-p` para inspeccionar archivos afectados o el diff completo de cada commit.', correct: true }
+          - { text: '`--delete-old` para ocultar commits anteriores a dos semanas del repositorio.' }
+        explanation: '`--since`, los filtros de ruta tras `--` y `--stat`/`-p` permiten auditar subconjuntos precisos de la historia sin modificar el repositorio.'
+      - id: order-bisect-manual
+        kind: order
+        prompt: 'Ordena los pasos de una sesión completa de `git bisect` para aislar una regresión entre `v3.8.0` (bueno) y `HEAD` (malo).'
+        steps:
+          - 'Iniciar la sesión con `git bisect start`, `git bisect bad HEAD` y `git bisect good v3.8.0`'
+          - 'Ejecutar la prueba de reproducción en el commit intermedio seleccionado por Git'
+          - 'Etiquetar cada punto medio con `git bisect good`, `git bisect bad` o `git bisect skip` hasta aislar el culpable'
+          - 'Inspeccionar el commit encontrado con `git show <hash>` para entender la causa raíz'
+          - 'Salir de la sesión y volver a la rama original con `git bisect reset`'
+        explanation: 'Definir límites, iterar la prueba binaria, analizar el commit culpable y cerrar con `git bisect reset` garantiza un diagnóstico limpio sin dejar `HEAD` desacoplado.'
+      - id: order-blame-investigation
+        kind: order
+        prompt: 'Ves una regla de negocio inesperada en la línea 142 de `pricing.ts` y necesitas conocer el motivo técnico antes de tocarla. Ordena el proceso de investigación.'
+        steps:
+          - 'Ejecutar `git blame -w -L 135,150 src/pricing.ts` para obtener el hash lógico más reciente de esas líneas'
+          - 'Si el hash pertenece a un formateo masivo, repetir con `--ignore-revs-file` o inspeccionar el padre `<hash>~1`'
+          - 'Ejecutar `git show <hash>` para leer el diff completo y el cuerpo del mensaje del commit'
+          - 'Validar con la referencia al ticket o PR por qué existía esa regla antes de modificarla'
+        explanation: 'El hash por sí solo no explica el motivo; combinar `blame` filtrado con `git show` conecta la línea con la decisión de negocio original.'
+      - id: fill-bisect-reset
+        kind: fill
+        prompt: 'Al finalizar una búsqueda binaria, el comando para cerrar la sesión y regresar a tu rama original es `git bisect _____`.'
+        accept: [reset]
+        explanation: '`git bisect reset` limpia el estado de bisección y devuelve `HEAD` a la rama donde estabas antes de iniciar.'
+      - id: fill-blame-command
+        kind: fill
+        prompt: 'Para ver commit por commit qué cambio modificó por última vez cada línea de un archivo ejecutas `git _____ <archivo>`.'
+        accept: [blame, annotate]
+        explanation: '`git blame` (o su sinónimo `git annotate`) muestra el hash, autor y fecha del último cambio en cada línea.'
+      - id: fill-show-command
+        kind: fill
+        prompt: 'Una vez que obtienes el hash `c40e91b` de un commit sospechoso, para ver su mensaje completo y su diff ejecutas `git ____ c40e91b`.'
+        accept: [show]
+        explanation: '`git show <hash>` muestra los metadatos, el cuerpo del mensaje y el parche exacto introducido por ese commit.'
+      - id: tf-log-s-vs-g
+        kind: truefalse
+        prompt: '`git log -S "texto"` busca el texto únicamente dentro de los mensajes de commit y nunca dentro del contenido de los archivos.'
+        answer: false
+        explanation: 'Falso: `-S` (pickaxe) busca cambios en el número de apariciones de esa cadena dentro del código modificado en los diffs; el filtro para mensajes de commit es `--grep`.'
+  en:
+    title: History diagnostics and regression isolation
+    intro: Answer 10 randomly selected questions on searching Git history, git blame annotations, and binary search with git bisect.
+    itemsPerAttempt: 10
+    items:
+      - id: bisect-steps-calc
+        kind: numeric
+        prompt: 'A regression appeared between stable release `v2.0.0` and `HEAD`, spanning exactly **{commits}** commits. At most how many test steps does `git bisect` need to pinpoint the first bad commit? (exact integer)'
+        vars:
+          commits: { min: 16, max: 512, step: 16 }
+        answer: ceil(round(log(commits) / log(2), 6))
+        tolerance: 0
+        unit: steps
+        explanation: 'Binary search halves the suspect range on every step, requiring at most ceil(log2(N)) checks.'
+      - id: bisect-remaining-calc
+        kind: numeric
+        prompt: 'You start `git bisect` across a range of **{total}** suspect commits. After completing **{pasos}** checks (halving the range each time), at most how many suspect commits remain to evaluate?'
+        vars:
+          total: { min: 64, max: 512, step: 64 }
+          pasos: { min: 2, max: 5, step: 1 }
+        answer: ceil(round(total / pow(2, pasos), 6))
+        tolerance: 0
+        unit: commits
+        explanation: 'Each check halves the search space, leaving at most ceil(total / 2^k) suspect commits after k steps.'
+      - id: pickaxe-vs-grep
+        kind: single
+        prompt: 'Last month someone removed the `MAX_RETRY_DELAY` constant from somewhere in the codebase, but the commit message never mentions it. You need the exact commit where it disappeared. Which command do you run?'
+        options:
+          - { text: '`git log -S "MAX_RETRY_DELAY" --oneline` to find commits where the occurrence count of that string changed in the diff.', correct: true }
+          - { text: '`git log --grep="MAX_RETRY_DELAY" --oneline` because it searches matches inside the code changed by every commit.' }
+          - { text: '`git blame MAX_RETRY_DELAY` because Git tracks deleted constants on the current branch.' }
+          - { text: '`git status --ignored` to list constants deleted within the last thirty days.' }
+        explanation: '`--grep` only searches commit messages; searching for added or removed code strings in diffs requires `-S` (pickaxe) or `-G` (regex).'
+      - id: blame-formatting-noise
+        kind: single
+        prompt: 'You run `git blame src/pricing.ts` to find out why a line multiplies by `1.04`, but every line points to last week''s `style: run prettier on all files` commit. How do you reach the real commit that introduced the logic?'
+        options:
+          - { text: 'Run `git blame -w` or pass `--ignore-revs-file .git-blame-ignore-revs` listing the bulk formatting commit hash.', correct: true }
+          - { text: 'Run `git revert` on the formatting commit before running `git blame` again.' }
+          - { text: 'Run `git log --all` and manually read every file in the repository from the initial commit.' }
+          - { text: 'Run `git blame --force` so Git automatically skips any commit whose subject starts with `style:`.' }
+        explanation: '`-w` ignores whitespace changes and `--ignore-revs-file` skips registered formatting commits to reveal the underlying logic commit; `git blame` has no `--force` flag.'
+      - id: bisect-unbuildable-commit
+        kind: single
+        prompt: 'On step four of a manual `git bisect`, Git checks out an intermediate commit that fails to compile due to an unrelated syntax error. What should you do to keep the binary search accurate?'
+        options:
+          - { text: 'Run `git bisect skip` so Git picks a nearby testable commit without marking this one good or bad.', correct: true }
+          - { text: 'Run `git bisect bad` because any commit that fails to compile must be marked faulty.' }
+          - { text: 'Fix the syntax error locally, make a commit, and keep running `git bisect`.' }
+          - { text: 'Restart the entire `git bisect` from the repository root commit using `git bisect reset`.' }
+        explanation: 'Marking an unrelated build failure as `bad` steers binary search toward the wrong culprit; `git bisect skip` (or exit code 125 in scripts) skips untestable points cleanly.'
+      - id: bisect-automation-exit-code
+        kind: single
+        prompt: 'You automate regression hunting with `git bisect run ./check-bug.sh`. The script exits `0` when the bug is absent and `1` when it reproduces. What special exit code should your script return when a commit cannot be built and must be skipped?'
+        options:
+          - { text: 'Exit code `125`, which instructs `git bisect run` to skip that commit just like `git bisect skip`.', correct: true }
+          - { text: 'Exit code `2`, which pauses bisect and asks for manual terminal confirmation.' }
+          - { text: 'Exit code `-1`, which steps backward and switches back to the original branch.' }
+          - { text: 'Exit code `0`, so Git treats unbuildable commits as passing baselines.' }
+        explanation: 'In `git bisect run`, `0` marks good, `1..127` (except `125`) marks bad, and `125` is reserved specifically to skip an untestable commit.'
+      - id: log-range-comparison
+        kind: single
+        prompt: 'Before deploying to production you want to list exclusively the commits present on `main` that are not yet included in production tag `v4.10.0`. Which range expression do you use?'
+        options:
+          - { text: '`git log --oneline v4.10.0..main`, which shows commits reachable from `main` excluding those in `v4.10.0`.', correct: true }
+          - { text: '`git log --oneline main..v4.10.0`, which always lists the new commits added on top of the tag.' }
+          - { text: '`git log --oneline v4.10.0`, which compares the tag against `main` by default.' }
+          - { text: '`git show v4.10.0..main --no-patch`, which lists only commits containing merge conflicts.' }
+        explanation: 'In `A..B`, Git lists commits reachable from `B` but not `A`. Reversing it (`main..v4.10.0`) would show commits only on `v4.10.0` missing from `main`.'
+      - id: function-history
+        kind: single
+        prompt: 'A 900-line file (`orders.ts`) has hundreds of commits, but you only want to trace the historical evolution of the `applyDiscount` function to see when its business rule changed. What is the most direct command?'
+        options:
+          - { text: '`git log -L :applyDiscount:src/orders.ts`, which tracks only the edits affecting that function over time.', correct: true }
+          - { text: '`git diff HEAD~10 src/orders.ts`, which lists each commit touching the function separately.' }
+          - { text: '`git status -v src/orders.ts`, which groups historical edits by function name.' }
+          - { text: '`git log --author=applyDiscount src/orders.ts`, which filters commits related to that function.' }
+        explanation: '`git log -L :function:file` isolates the commit history of a single function (or line range), cutting out noise from the rest of the file.'
+      - id: bisect-detached-head
+        kind: single
+        prompt: 'You finished a `git bisect`, found culprit commit `c40e91b`, and started writing a fix right away without closing the bisect session. What happens if you commit now?'
+        options:
+          - { text: 'Your commit lands on a detached `HEAD` outside any branch while the bisect session remains active.', correct: true }
+          - { text: 'Git automatically overwrites culprit commit `c40e91b` directly on `main`.' }
+          - { text: 'Git merges your fix straight into the original good release tag.' }
+          - { text: 'Nothing goes wrong because `git bisect` automatically checks out `main` once the first bad commit is found.' }
+        explanation: '`git bisect` leaves you on a detached `HEAD` pointing at the culprit commit until you explicitly run `git bisect reset` to return to your branch.'
+      - id: choose-diagnostic-tool
+        kind: multiple
+        prompt: 'While investigating an anomaly in a financial report, which pairings of problem and Git diagnostic tool are accurate?'
+        options:
+          - { text: 'Use `git bisect` when the metric is broken today, worked 200 commits ago, and a test reproduces the bug.', correct: true }
+          - { text: 'Use `git log -S` or `-G` when a config key or query vanished and you do not know which commit removed it.', correct: true }
+          - { text: 'Use `git blame -w` and `git show <hash>` when you already know the suspect line and want its original rationale.', correct: true }
+          - { text: 'Use `git bisect` to find who wrote a brand-new file that never worked in the first place.' }
+        explanation: 'Each tool answers a distinct question: `bisect` requires a good-to-bad transition, `-S/-G` searches diff content, and `blame` + `show` explain specific lines.'
+      - id: bisect-prerequisites
+        kind: multiple
+        prompt: 'Which conditions make a `git bisect run` session fast and reliable on a real engineering team?'
+        options:
+          - { text: 'Having a verified past `good` commit and a verified current `bad` commit.', correct: true }
+          - { text: 'Providing a deterministic test command exiting `0` on pass, non-zero on fail, and `125` when unbuildable.', correct: true }
+          - { text: 'Maintaining atomic, buildable commits and avoiding modifications to tracked files during the test.', correct: true }
+          - { text: 'Running the bisect directly on a live production server to replay live traffic.' }
+        explanation: '`git bisect` requires clear good/bad bounds, a repeatable check, and a clean local workspace—never a production server.'
+      - id: log-filters-useful
+        kind: multiple
+        prompt: 'You are auditing changes inside the `sql/reports/` directory over the past 14 days on the current branch. Which `git log` flags narrow the investigation effectively?'
+        options:
+          - { text: '`--since="14 days ago"` to restrict commits to the target time window.', correct: true }
+          - { text: '`-- sql/reports/` at the end of the command to limit output to that directory.', correct: true }
+          - { text: '`--stat` or `-p` to inspect affected files or full diffs for each commit.', correct: true }
+          - { text: '`--delete-old` to hide commits older than two weeks from the repository.' }
+        explanation: '`--since`, path limiters after `--`, and `--stat`/`-p` slice history accurately without mutating the repository.'
+      - id: order-bisect-manual
+        kind: order
+        prompt: 'Order the steps of a complete `git bisect` session to isolate a regression between `v3.8.0` (good) and `HEAD` (bad).'
+        steps:
+          - 'Start the session with `git bisect start`, `git bisect bad HEAD`, and `git bisect good v3.8.0`'
+          - 'Run the reproduction check on the midpoint commit Git checks out'
+          - 'Mark each midpoint with `git bisect good`, `git bisect bad`, or `git bisect skip` until the culprit is isolated'
+          - 'Inspect the culprit commit with `git show <hash>` to understand the root cause'
+          - 'Close the session and return to your original branch with `git bisect reset`'
+        explanation: 'Setting bounds, iterating binary checks, analyzing the culprit, and resetting cleanly prevents stranded work on a detached `HEAD`.'
+      - id: order-blame-investigation
+        kind: order
+        prompt: 'You spot an unexpected business rule on line 142 of `pricing.ts` and need the technical rationale before changing it. Order the investigation workflow.'
+        steps:
+          - 'Run `git blame -w -L 135,150 src/pricing.ts` to find the latest logic commit hash for those lines'
+          - 'If that hash is a bulk reformat, re-run with `--ignore-revs-file` or inspect its parent `<hash>~1`'
+          - 'Run `git show <hash>` to read the full diff and commit message body'
+          - 'Check the linked ticket or PR context to verify why that rule existed before modifying it'
+        explanation: 'A hash alone is rarely enough; pairing filtered `blame` with `git show` connects a line of code back to its original business decision.'
+      - id: fill-bisect-reset
+        kind: fill
+        prompt: 'When a binary search finishes, the command to close the session and return to your original branch is `git bisect _____`.'
+        accept: [reset]
+        explanation: '`git bisect reset` clears bisect state and moves `HEAD` back to the branch you started on.'
+      - id: fill-blame-command
+        kind: fill
+        prompt: 'To see line by line which commit last modified each line of a file, you run `git _____ <file>`.'
+        accept: [blame, annotate]
+        explanation: '`git blame` (or its synonym `git annotate`) displays the hash, author, and timestamp of the last edit to each line.'
+      - id: fill-show-command
+        kind: fill
+        prompt: 'Once you have the hash `c40e91b` of a suspect commit, to view its full message and diff you run `git ____ c40e91b`.'
+        accept: [show]
+        explanation: '`git show <hash>` prints the metadata, full commit message, and exact patch introduced by that commit.'
+      - id: tf-log-s-vs-g
+        kind: truefalse
+        prompt: '`git log -S "text"` searches for the text only inside commit messages and never inside file diffs.'
+        answer: false
+        explanation: 'False: `-S` (pickaxe) searches for commits where the occurrence count of that string changed in file diffs; `--grep` is the flag for searching commit messages.'

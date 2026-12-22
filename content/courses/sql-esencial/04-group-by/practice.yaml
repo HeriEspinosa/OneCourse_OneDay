@@ -1,0 +1,230 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 10
+content:
+  es:
+    title: Informe de clientes recurrentes VIP
+    instructions: |
+      **Contexto:** el equipo de fidelización necesita identificar a los clientes recurrentes para la campaña VIP del trimestre.
+
+      **Requisitos:**
+      1. Considera únicamente los pedidos con `estado = 'pagado'`.
+      2. Agrupa por `cliente` y conserva solo a los clientes con **al menos 2 pedidos pagados**.
+      3. Muestra exactamente estas 4 columnas en orden:
+         - `cliente`,
+         - `pedidos`: cantidad de pedidos pagados,
+         - `total`: suma de `total` de sus pedidos pagados, y
+         - `ticket_promedio`: promedio de `total` de sus pedidos pagados redondeado a **2 decimales** (`ROUND(AVG(total), 2)`).
+      4. Ordena por `total` de **mayor a menor**; en caso de empate, por `cliente` **ascendente**.
+    starter: |
+      -- Resume pedidos pagados por cliente recurrente (>= 2 pedidos pagados).
+      SELECT cliente
+      FROM pedidos
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE pedidos (
+          id      int PRIMARY KEY,
+          cliente text NOT NULL,
+          total   numeric(10,2) NOT NULL,
+          estado  text NOT NULL -- 'pagado' | 'pendiente' | 'cancelado'
+        );
+    visibleTests:
+      - name: Clientes con estados mixtos y exactamente dos pedidos pagados
+        data:
+          pedidos:
+            - { id: 1, cliente: Ana, total: 50, estado: pagado }
+            - { id: 2, cliente: Ana, total: 70, estado: pagado }
+            - { id: 3, cliente: Ana, total: 30, estado: pendiente }
+            - { id: 4, cliente: Luis, total: 200, estado: pagado }
+            - { id: 5, cliente: Luis, total: 150, estado: cancelado }
+            - { id: 6, cliente: Marta, total: 40, estado: pagado }
+            - { id: 7, cliente: Marta, total: 60, estado: pagado }
+            - { id: 8, cliente: Marta, total: 10, estado: pagado }
+            - { id: 9, cliente: Diego, total: 90, estado: cancelado }
+            - { id: 10, cliente: Diego, total: 95, estado: cancelado }
+        expected:
+          - [Ana, 2, 120, 60]
+          - [Marta, 3, 110, 36.67]
+      - name: Empate exacto de total pagado desempatado por cliente
+        data:
+          pedidos:
+            - { id: 1, cliente: Sofía, total: 100, estado: pagado }
+            - { id: 2, cliente: Sofía, total: 100, estado: pagado }
+            - { id: 3, cliente: Bruno, total: 120, estado: pagado }
+            - { id: 4, cliente: Bruno, total: 80, estado: pagado }
+        expected:
+          - [Bruno, 2, 200, 100]
+          - [Sofía, 2, 200, 100]
+      - name: Redondeo del ticket promedio a dos decimales
+        data:
+          pedidos:
+            - { id: 1, cliente: Clara, total: 100, estado: pagado }
+            - { id: 2, cliente: Clara, total: 50, estado: pagado }
+            - { id: 3, cliente: Clara, total: 25, estado: pagado }
+        expected:
+          - [Clara, 3, 175, 58.33]
+      - name: Ningún cliente alcanza dos pedidos pagados
+        data:
+          pedidos:
+            - { id: 1, cliente: Ana, total: 500, estado: pagado }
+            - { id: 2, cliente: Ana, total: 300, estado: cancelado }
+            - { id: 3, cliente: Luis, total: 400, estado: pendiente }
+        expected: []
+    hidden:
+      data:
+        type: object
+        fields:
+          pedidos:
+            type: array
+            minLength: 6
+            maxLength: 24
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                cliente: { type: pick, values: [Ana, Bruno, Clara, Diego, Luis, Marta, Sofía] }
+                total: { type: float, min: 10, max: 350, decimals: 2 }
+                estado: { type: pick, values: [pagado, pagado, pagado, pendiente, cancelado] }
+      edgeCases:
+        - data:
+            pedidos: []
+        - data:
+            pedidos:
+              - { id: 1, cliente: Ana, total: 100, estado: pagado }
+              - { id: 2, cliente: Ana, total: 200, estado: cancelado }
+              - { id: 3, cliente: Ana, total: 300, estado: pendiente }
+              - { id: 4, cliente: Luis, total: 10, estado: pagado }
+              - { id: 5, cliente: Luis, total: 20, estado: pagado }
+        - data:
+            pedidos:
+              - { id: 1, cliente: Zoe, total: 50.5, estado: pagado }
+              - { id: 2, cliente: Zoe, total: 49.5, estado: pagado }
+              - { id: 3, cliente: Alba, total: 33.33, estado: pagado }
+              - { id: 4, cliente: Alba, total: 33.33, estado: pagado }
+              - { id: 5, cliente: Alba, total: 33.34, estado: pagado }
+        - data:
+            pedidos:
+              - { id: 1, cliente: Pedro, total: 10, estado: cancelado }
+              - { id: 2, cliente: Pedro, total: 20, estado: cancelado }
+      reference: |
+        SELECT cliente, COUNT(*) AS pedidos, SUM(total) AS total, ROUND(AVG(total), 2) AS ticket_promedio
+        FROM pedidos
+        WHERE estado = 'pagado'
+        GROUP BY cliente
+        HAVING COUNT(*) >= 2
+        ORDER BY total DESC, cliente ASC
+  en:
+    title: VIP repeat customers report
+    instructions: |
+      **Context:** the loyalty team needs to identify repeat customers for this quarter's VIP campaign.
+
+      **Requirements:**
+      1. Consider only orders with `status = 'paid'`.
+      2. Group by `customer` and keep only customers with **at least 2 paid orders**.
+      3. Return these 4 columns in exact order:
+         - `customer`,
+         - `orders`: number of paid orders,
+         - `total`: sum of `total` across paid orders, and
+         - `avg_ticket`: average `total` across paid orders rounded to **2 decimals** (`ROUND(AVG(total), 2)`).
+      4. Sort by `total` from **highest to lowest**; break ties by `customer` **ascending**.
+    starter: |
+      -- Summarize paid orders per repeat customer (>= 2 paid orders).
+      SELECT customer
+      FROM orders
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE orders (
+          id       int PRIMARY KEY,
+          customer text NOT NULL,
+          total    numeric(10,2) NOT NULL,
+          status   text NOT NULL -- 'paid' | 'pending' | 'cancelled'
+        );
+    visibleTests:
+      - name: Mixed statuses and boundary of exactly two paid orders
+        data:
+          orders:
+            - { id: 1, customer: Ana, total: 50, status: paid }
+            - { id: 2, customer: Ana, total: 70, status: paid }
+            - { id: 3, customer: Ana, total: 30, status: pending }
+            - { id: 4, customer: Luis, total: 200, status: paid }
+            - { id: 5, customer: Luis, total: 150, status: cancelled }
+            - { id: 6, customer: Marta, total: 40, status: paid }
+            - { id: 7, customer: Marta, total: 60, status: paid }
+            - { id: 8, customer: Marta, total: 10, status: paid }
+            - { id: 9, customer: Diego, total: 90, status: cancelled }
+            - { id: 10, customer: Diego, total: 95, status: cancelled }
+        expected:
+          - [Ana, 2, 120, 60]
+          - [Marta, 3, 110, 36.67]
+      - name: Exact total tie broken alphabetically by customer
+        data:
+          orders:
+            - { id: 1, customer: Sofia, total: 100, status: paid }
+            - { id: 2, customer: Sofia, total: 100, status: paid }
+            - { id: 3, customer: Bruno, total: 120, status: paid }
+            - { id: 4, customer: Bruno, total: 80, status: paid }
+        expected:
+          - [Bruno, 2, 200, 100]
+          - [Sofia, 2, 200, 100]
+      - name: Average ticket rounded to two decimals
+        data:
+          orders:
+            - { id: 1, customer: Clara, total: 100, status: paid }
+            - { id: 2, customer: Clara, total: 50, status: paid }
+            - { id: 3, customer: Clara, total: 25, status: paid }
+        expected:
+          - [Clara, 3, 175, 58.33]
+      - name: No customer reaches two paid orders
+        data:
+          orders:
+            - { id: 1, customer: Ana, total: 500, status: paid }
+            - { id: 2, customer: Ana, total: 300, status: cancelled }
+            - { id: 3, customer: Luis, total: 400, status: pending }
+        expected: []
+    hidden:
+      data:
+        type: object
+        fields:
+          orders:
+            type: array
+            minLength: 6
+            maxLength: 24
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                customer: { type: pick, values: [Ana, Bruno, Clara, Diego, Luis, Marta, Sofia] }
+                total: { type: float, min: 10, max: 350, decimals: 2 }
+                status: { type: pick, values: [paid, paid, paid, pending, cancelled] }
+      edgeCases:
+        - data:
+            orders: []
+        - data:
+            orders:
+              - { id: 1, customer: Ana, total: 100, status: paid }
+              - { id: 2, customer: Ana, total: 200, status: cancelled }
+              - { id: 3, customer: Ana, total: 300, status: pending }
+              - { id: 4, customer: Luis, total: 10, status: paid }
+              - { id: 5, customer: Luis, total: 20, status: paid }
+        - data:
+            orders:
+              - { id: 1, customer: Zoe, total: 50.5, status: paid }
+              - { id: 2, customer: Zoe, total: 49.5, status: paid }
+              - { id: 3, customer: Alba, total: 33.33, status: paid }
+              - { id: 4, customer: Alba, total: 33.33, status: paid }
+              - { id: 5, customer: Alba, total: 33.34, status: paid }
+        - data:
+            orders:
+              - { id: 1, customer: Peter, total: 10, status: cancelled }
+              - { id: 2, customer: Peter, total: 20, status: cancelled }
+      reference: |
+        SELECT customer, COUNT(*) AS orders, SUM(total) AS total, ROUND(AVG(total), 2) AS avg_ticket
+        FROM orders
+        WHERE status = 'paid'
+        GROUP BY customer
+        HAVING COUNT(*) >= 2
+        ORDER BY total DESC, customer ASC
