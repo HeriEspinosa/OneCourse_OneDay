@@ -1,0 +1,212 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 10
+content:
+  es:
+    title: 'Ticket tesorería: saldo acumulado y variación por cuenta'
+    instructions: |
+      **Contexto:** el equipo de tesorería necesita generar el estado de movimientos por cuenta con el saldo acumulado tras cada operación y la diferencia respecto al movimiento inmediatamente anterior de esa misma cuenta.
+
+      **Requisitos:**
+      1. Sobre la tabla `movimientos_mensuales`, devuelve exactamente las columnas `cuenta`, `id`, `monto`, `acumulado` y `variacion`.
+      2. `acumulado`: suma acumulada de `monto` dentro de cada `cuenta` ordenada por `id` ascendente (`ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`).
+      3. `variacion`: diferencia `monto - movimiento_anterior` dentro de cada `cuenta` ordenada por `id` ascendente usando `LAG(monto)`. Para el primer movimiento de cada cuenta debe ser `NULL`.
+      4. Ordena el resultado final por `cuenta` ascendente y luego por `id` ascendente.
+    starter: |
+      -- Calcula el saldo acumulado y la variación respecto al movimiento previo de cada cuenta
+      SELECT
+        cuenta,
+        id,
+        monto
+      FROM movimientos_mensuales
+      ORDER BY cuenta, id;
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE movimientos_mensuales (
+          id     int PRIMARY KEY,
+          cuenta text NOT NULL,
+          monto  numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: 'Dos cuentas intercaladas por id mantienen acumulados y variaciones aislados'
+        data:
+          movimientos_mensuales:
+            - { id: 1, cuenta: norte, monto: 100 }
+            - { id: 2, cuenta: sur, monto: 200 }
+            - { id: 3, cuenta: norte, monto: 150 }
+            - { id: 4, cuenta: sur, monto: 120 }
+        expected:
+          - [norte, 1, 100, 100, null]
+          - [norte, 3, 150, 250, 50]
+          - [sur, 2, 200, 200, null]
+          - [sur, 4, 120, 320, -80]
+      - name: 'Cuenta con reembolso negativo actualiza acumulado y variación con signo'
+        data:
+          movimientos_mensuales:
+            - { id: 1, cuenta: caja, monto: 300 }
+            - { id: 2, cuenta: caja, monto: -50 }
+            - { id: 3, cuenta: caja, monto: 50 }
+        expected:
+          - [caja, 1, 300, 300, null]
+          - [caja, 2, -50, 250, -350]
+          - [caja, 3, 50, 300, 100]
+      - name: 'Cuentas con un único movimiento tienen variacion NULL'
+        data:
+          movimientos_mensuales:
+            - { id: 1, cuenta: este, monto: 75 }
+            - { id: 2, cuenta: oeste, monto: 40 }
+        expected:
+          - [este, 1, 75, 75, null]
+          - [oeste, 2, 40, 40, null]
+      - name: 'Tabla vacía devuelve cero filas'
+        data:
+          movimientos_mensuales: []
+        expected: []
+    hidden:
+      data:
+        type: object
+        fields:
+          movimientos_mensuales:
+            type: array
+            minLength: 3
+            maxLength: 16
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                cuenta: { type: pick, values: [caja, norte, sur] }
+                monto: { type: pick, values: [-100, -25, 50, 100, 150, 250, 400] }
+      edgeCases:
+        - data:
+            movimientos_mensuales:
+              - { id: 1, cuenta: caja, monto: 100 }
+              - { id: 2, cuenta: caja, monto: 100 }
+              - { id: 3, cuenta: caja, monto: -200 }
+        - data:
+            movimientos_mensuales:
+              - { id: 1, cuenta: norte, monto: 0 }
+              - { id: 2, cuenta: norte, monto: 250 }
+        - data:
+            movimientos_mensuales:
+              - { id: 1, cuenta: sur, monto: 500 }
+        - data:
+            movimientos_mensuales: []
+      reference: |
+        SELECT
+          cuenta,
+          id,
+          monto,
+          SUM(monto) OVER (
+            PARTITION BY cuenta
+            ORDER BY id
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+          ) AS acumulado,
+          monto - LAG(monto) OVER (PARTITION BY cuenta ORDER BY id) AS variacion
+        FROM movimientos_mensuales
+        ORDER BY cuenta, id;
+  en:
+    title: 'Treasury ticket: running balance and delta per account'
+    instructions: |
+      **Context:** Treasury needs an account ledger statement listing each entry's running balance alongside its change versus the immediately preceding entry for that same account.
+
+      **Requirements:**
+      1. Query `monthly_ledger` returning exactly `account`, `id`, `amount`, `running_total`, and `delta`.
+      2. `running_total`: cumulative sum of `amount` within each `account` ordered by `id` ascending (`ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`).
+      3. `delta`: difference `amount - previous_amount` within each `account` ordered by `id` ascending using `LAG(amount)`. The first entry of each account must return `NULL`.
+      4. Sort the final output by `account` ascending and then `id` ascending.
+    starter: |
+      -- Compute running_total and delta against the prior entry within each account
+      SELECT
+        account,
+        id,
+        amount
+      FROM monthly_ledger
+      ORDER BY account, id;
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE monthly_ledger (
+          id      int PRIMARY KEY,
+          account text NOT NULL,
+          amount  numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: 'Two interleaved accounts maintain isolated running totals and deltas'
+        data:
+          monthly_ledger:
+            - { id: 1, account: north, amount: 100 }
+            - { id: 2, account: south, amount: 200 }
+            - { id: 3, account: north, amount: 150 }
+            - { id: 4, account: south, amount: 120 }
+        expected:
+          - [north, 1, 100, 100, null]
+          - [north, 3, 150, 250, 50]
+          - [south, 2, 200, 200, null]
+          - [south, 4, 120, 320, -80]
+      - name: 'Account with a negative refund updates running total and signed delta'
+        data:
+          monthly_ledger:
+            - { id: 1, account: cash, amount: 300 }
+            - { id: 2, account: cash, amount: -50 }
+            - { id: 3, account: cash, amount: 50 }
+        expected:
+          - [cash, 1, 300, 300, null]
+          - [cash, 2, -50, 250, -350]
+          - [cash, 3, 50, 300, 100]
+      - name: 'Single-entry accounts return NULL delta'
+        data:
+          monthly_ledger:
+            - { id: 1, account: east, amount: 75 }
+            - { id: 2, account: west, amount: 40 }
+        expected:
+          - [east, 1, 75, 75, null]
+          - [west, 2, 40, 40, null]
+      - name: 'Empty table returns zero rows'
+        data:
+          monthly_ledger: []
+        expected: []
+    hidden:
+      data:
+        type: object
+        fields:
+          monthly_ledger:
+            type: array
+            minLength: 3
+            maxLength: 16
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                account: { type: pick, values: [cash, north, south] }
+                amount: { type: pick, values: [-100, -25, 50, 100, 150, 250, 400] }
+      edgeCases:
+        - data:
+            monthly_ledger:
+              - { id: 1, account: cash, amount: 100 }
+              - { id: 2, account: cash, amount: 100 }
+              - { id: 3, account: cash, amount: -200 }
+        - data:
+            monthly_ledger:
+              - { id: 1, account: north, amount: 0 }
+              - { id: 2, account: north, amount: 250 }
+        - data:
+            monthly_ledger:
+              - { id: 1, account: south, amount: 500 }
+        - data:
+            monthly_ledger: []
+      reference: |
+        SELECT
+          account,
+          id,
+          amount,
+          SUM(amount) OVER (
+            PARTITION BY account
+            ORDER BY id
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+          ) AS running_total,
+          amount - LAG(amount) OVER (PARTITION BY account ORDER BY id) AS delta
+        FROM monthly_ledger
+        ORDER BY account, id;

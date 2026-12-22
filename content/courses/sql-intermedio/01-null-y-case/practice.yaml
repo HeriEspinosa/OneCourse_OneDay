@@ -2,21 +2,25 @@ type: CODE
 shared:
   language: sql
   hidden:
-    count: 6
+    count: 10
 content:
   es:
-    title: Ingreso total y nivel
+    title: 'Ticket RRHH: compensación total y banda salarial con NULL y CASE'
     instructions: |
-      Para cada empleado muestra `id`, `nombre`, `ingreso_total` (salario + bono; si el bono es `NULL`, cuenta como 0) y `nivel`:
+      **Contexto:** Recursos Humanos necesita el listado de compensación total anual para clasificar a la plantilla en bandas salariales sin perder a quienes no tuvieron bono (`bono IS NULL`).
 
-      - `'alto'` si el ingreso total es **4000 o más**,
-      - `'medio'` si es **2800 o más**,
-      - `'base'` en cualquier otro caso.
-
-      Ordena por `ingreso_total` de mayor a menor y, en empate, por `id`.
+      **Requisitos:**
+      1. Para cada empleado de la tabla `empleados`, devuelve exactamente las columnas `id`, `nombre`, `ingreso_total` y `nivel`.
+      2. `ingreso_total` es `salario + bono`, tratando un bono `NULL` como `0`.
+      3. Clasifica `nivel` según `ingreso_total`:
+         - `'alto'` si es **4000 o más** (`>= 4000`),
+         - `'medio'` si es **2800 o más** (`>= 2800` y `< 4000`),
+         - `'base'` en cualquier otro caso.
+      4. Ordena por `ingreso_total` de mayor a menor y, en caso de empate, por `id` ascendente.
     starter: |
+      -- Muestra id, nombre, ingreso_total y nivel para cada empleado
       SELECT id, nombre
-      FROM empleados
+      FROM empleados;
     sql:
       orderMatters: true
       schema: |
@@ -24,10 +28,10 @@ content:
           id      int PRIMARY KEY,
           nombre  text NOT NULL,
           salario numeric(10,2) NOT NULL,
-          bono    numeric(10,2) -- puede ser NULL
+          bono    numeric(10,2) -- puede ser NULL cuando no hubo bono
         );
     visibleTests:
-      - name: Tres empleados, uno sin bono
+      - name: 'Tres empleados, uno con bono NULL y otro con bono 0'
         data:
           empleados:
             - { id: 1, nombre: Ana, salario: 3000, bono: 500 }
@@ -37,6 +41,28 @@ content:
           - [3, Marta, 4200, alto]
           - [1, Ana, 3500, medio]
           - [2, Luis, 2500, base]
+      - name: 'Umbrales exactos (4000 y 2800) con bono NULL y salario justo debajo'
+        data:
+          empleados:
+            - { id: 10, nombre: Diego, salario: 4000, bono: null }
+            - { id: 11, nombre: Sofía, salario: 2500, bono: 300 }
+            - { id: 12, nombre: Pedro, salario: 2799.99, bono: null }
+        expected:
+          - [10, Diego, 4000, alto]
+          - [11, Sofía, 2800, medio]
+          - [12, Pedro, 2799.99, base]
+      - name: 'Empate en ingreso_total se desempata por id ascendente'
+        data:
+          empleados:
+            - { id: 5, nombre: Clara, salario: 3500, bono: 500 }
+            - { id: 2, nombre: Raúl, salario: 4000, bono: null }
+        expected:
+          - [2, Raúl, 4000, alto]
+          - [5, Clara, 4000, alto]
+      - name: 'Tabla vacía devuelve cero filas'
+        data:
+          empleados: []
+        expected: []
     hidden:
       data:
         type: object
@@ -44,42 +70,59 @@ content:
           empleados:
             type: array
             minLength: 3
-            maxLength: 12
+            maxLength: 14
             of:
               type: object
               fields:
                 id: { type: index }
-                nombre: { type: pick, values: [Ana, Luis, Marta, Diego, Sofía, Pedro] }
-                salario: { type: pick, values: [2000, 2500, 2800, 3000, 3500, 4000] }
-                bono: { type: pick, values: [null, null, 0, 300, 500, 1000] }
+                nombre: { type: pick, values: [Ana, Luis, Marta, Diego, Sofía, Pedro, Clara] }
+                salario: { type: pick, values: [2000, 2500, 2799.5, 2800, 3000, 3500, 4000, 4500] }
+                bono: { type: pick, values: [null, null, 0, 200, 500, 1000] }
       edgeCases:
         - data:
             empleados:
               - { id: 1, nombre: Ana, salario: 4000, bono: null }
               - { id: 2, nombre: Luis, salario: 2500, bono: 300 }
               - { id: 3, nombre: Marta, salario: 2799.99, bono: null }
+        - data:
+            empleados:
+              - { id: 1, nombre: Diego, salario: 5000, bono: null }
+              - { id: 2, nombre: Sofía, salario: 3999.99, bono: null }
+        - data:
+            empleados:
+              - { id: 4, nombre: Pedro, salario: 2800, bono: 0 }
+              - { id: 1, nombre: Clara, salario: 2000, bono: 800 }
+        - data:
+            empleados: []
       reference: |
-        SELECT id, nombre, salario + COALESCE(bono, 0) AS ingreso_total,
+        SELECT
+          id,
+          nombre,
+          salario + COALESCE(bono, 0) AS ingreso_total,
           CASE
             WHEN salario + COALESCE(bono, 0) >= 4000 THEN 'alto'
             WHEN salario + COALESCE(bono, 0) >= 2800 THEN 'medio'
             ELSE 'base'
           END AS nivel
         FROM empleados
-        ORDER BY ingreso_total DESC, id
+        ORDER BY ingreso_total DESC, id;
   en:
-    title: Total income and tier
+    title: 'HR ticket: total compensation and pay tier with NULL and CASE'
     instructions: |
-      For each employee show `id`, `name`, `total_income` (salary + bonus; a `NULL` bonus counts as 0) and `tier`:
+      **Context:** Human Resources needs the annual total-compensation roster to assign pay tiers without dropping employees whose bonus is `NULL`.
 
-      - `'high'` if the total income is **4000 or more**,
-      - `'mid'` if it is **2800 or more**,
-      - `'base'` otherwise.
-
-      Sort by `total_income` from highest to lowest and, on ties, by `id`.
+      **Requirements:**
+      1. For each row in `employees`, return exactly `id`, `name`, `total_income`, and `tier`.
+      2. `total_income` equals `salary + bonus`, treating a `NULL` bonus as `0`.
+      3. Classify `tier` based on `total_income`:
+         - `'high'` if **4000 or more** (`>= 4000`),
+         - `'mid'` if **2800 or more** (`>= 2800` and `< 4000`),
+         - `'base'` otherwise.
+      4. Sort by `total_income` descending and break ties by `id` ascending.
     starter: |
+      -- Return id, name, total_income, and tier for every employee
       SELECT id, name
-      FROM employees
+      FROM employees;
     sql:
       orderMatters: true
       schema: |
@@ -87,10 +130,10 @@ content:
           id     int PRIMARY KEY,
           name   text NOT NULL,
           salary numeric(10,2) NOT NULL,
-          bonus  numeric(10,2) -- may be NULL
+          bonus  numeric(10,2) -- may be NULL when no bonus was awarded
         );
     visibleTests:
-      - name: Three employees, one without bonus
+      - name: 'Three employees, one NULL bonus and one zero bonus'
         data:
           employees:
             - { id: 1, name: Ana, salary: 3000, bonus: 500 }
@@ -100,6 +143,28 @@ content:
           - [3, Marta, 4200, high]
           - [1, Ana, 3500, mid]
           - [2, Luis, 2500, base]
+      - name: 'Exact tier thresholds (4000 and 2800) with NULL bonus and just-below value'
+        data:
+          employees:
+            - { id: 10, name: Diego, salary: 4000, bonus: null }
+            - { id: 11, name: Sofia, salary: 2500, bonus: 300 }
+            - { id: 12, name: Peter, salary: 2799.99, bonus: null }
+        expected:
+          - [10, Diego, 4000, high]
+          - [11, Sofia, 2800, mid]
+          - [12, Peter, 2799.99, base]
+      - name: 'Ties in total_income break by ascending id'
+        data:
+          employees:
+            - { id: 5, name: Claire, salary: 3500, bonus: 500 }
+            - { id: 2, name: Raul, salary: 4000, bonus: null }
+        expected:
+          - [2, Raul, 4000, high]
+          - [5, Claire, 4000, high]
+      - name: 'Empty table returns zero rows'
+        data:
+          employees: []
+        expected: []
     hidden:
       data:
         type: object
@@ -107,26 +172,39 @@ content:
           employees:
             type: array
             minLength: 3
-            maxLength: 12
+            maxLength: 14
             of:
               type: object
               fields:
                 id: { type: index }
-                name: { type: pick, values: [Ana, Luis, Marta, Diego, Sofia, Peter] }
-                salary: { type: pick, values: [2000, 2500, 2800, 3000, 3500, 4000] }
-                bonus: { type: pick, values: [null, null, 0, 300, 500, 1000] }
+                name: { type: pick, values: [Ana, Luis, Marta, Diego, Sofia, Peter, Claire] }
+                salary: { type: pick, values: [2000, 2500, 2799.5, 2800, 3000, 3500, 4000, 4500] }
+                bonus: { type: pick, values: [null, null, 0, 200, 500, 1000] }
       edgeCases:
         - data:
             employees:
               - { id: 1, name: Ana, salary: 4000, bonus: null }
               - { id: 2, name: Luis, salary: 2500, bonus: 300 }
               - { id: 3, name: Marta, salary: 2799.99, bonus: null }
+        - data:
+            employees:
+              - { id: 1, name: Diego, salary: 5000, bonus: null }
+              - { id: 2, name: Sofia, salary: 3999.99, bonus: null }
+        - data:
+            employees:
+              - { id: 4, name: Peter, salary: 2800, bonus: 0 }
+              - { id: 1, name: Claire, salary: 2000, bonus: 800 }
+        - data:
+            employees: []
       reference: |
-        SELECT id, name, salary + COALESCE(bonus, 0) AS total_income,
+        SELECT
+          id,
+          name,
+          salary + COALESCE(bonus, 0) AS total_income,
           CASE
             WHEN salary + COALESCE(bonus, 0) >= 4000 THEN 'high'
             WHEN salary + COALESCE(bonus, 0) >= 2800 THEN 'mid'
             ELSE 'base'
           END AS tier
         FROM employees
-        ORDER BY total_income DESC, id
+        ORDER BY total_income DESC, id;

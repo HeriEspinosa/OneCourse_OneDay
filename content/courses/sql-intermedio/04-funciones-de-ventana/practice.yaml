@@ -2,23 +2,27 @@ type: CODE
 shared:
   language: sql
   hidden:
-    count: 6
+    count: 10
 content:
   es:
-    title: La mejor venta de cada vendedor
+    title: 'Ticket comercial: mejor venta única por vendedor con ROW_NUMBER'
     instructions: |
-      Para cada vendedor, muestra su **venta de mayor monto**: `vendedor`, `id` y `monto`.
+      **Contexto:** el equipo comercial necesita identificar exactamente **una** venta destacada por cada vendedor para el cierre de comisiones, sin duplicar vendedores cuando existan montos máximos empatados.
 
-      Si un vendedor tiene dos ventas con el mismo monto máximo, elige la de **menor `id`**. Ordena el resultado por `vendedor`.
-
-      Pista: `ROW_NUMBER() OVER (PARTITION BY … ORDER BY …)` dentro de una CTE.
+      **Requisitos:**
+      1. Para cada `vendedor` de la tabla `ventas`, obtén su operación de **mayor `monto`**, devolviendo exactamente las columnas `vendedor`, `id` y `monto`.
+      2. Si un vendedor tiene dos o más ventas empatadas en su monto máximo, elige la de **menor `id`** (desempate determinista).
+      3. Calcula el ranking usando `ROW_NUMBER() OVER (PARTITION BY ... ORDER BY ...)` dentro de una CTE (`WITH`) y filtra en la consulta externa.
+      4. Ordena el resultado final por `vendedor` ascendente (A→Z).
     starter: |
+      -- Calcula el ranking por vendedor en una CTE y conserva solo el puesto 1
       WITH ranking AS (
         SELECT vendedor, id, monto
         FROM ventas
       )
       SELECT vendedor, id, monto
       FROM ranking
+      ORDER BY vendedor;
     sql:
       orderMatters: true
       schema: |
@@ -28,7 +32,7 @@ content:
           monto    numeric(10,2) NOT NULL
         );
     visibleTests:
-      - name: Empate en Luis
+      - name: 'Empate en monto máximo para Luis se resuelve por menor id'
         data:
           ventas:
             - { id: 1, vendedor: Ana, monto: 100 }
@@ -40,6 +44,26 @@ content:
           - [Ana, 3, 250]
           - [Luis, 2, 300]
           - [Sofia, 5, 80]
+      - name: 'Triple empate en un mismo vendedor devuelve exactamente una fila'
+        data:
+          ventas:
+            - { id: 10, vendedor: Diego, monto: 450 }
+            - { id: 3, vendedor: Diego, monto: 450 }
+            - { id: 7, vendedor: Diego, monto: 450 }
+        expected:
+          - [Diego, 3, 450]
+      - name: 'Cada vendedor tiene una sola venta'
+        data:
+          ventas:
+            - { id: 9, vendedor: Marta, monto: 120.5 }
+            - { id: 4, vendedor: Ana, monto: 99.9 }
+        expected:
+          - [Ana, 4, 99.9]
+          - [Marta, 9, 120.5]
+      - name: 'Tabla vacía devuelve cero filas'
+        data:
+          ventas: []
+        expected: []
     hidden:
       data:
         type: object
@@ -47,12 +71,12 @@ content:
           ventas:
             type: array
             minLength: 3
-            maxLength: 16
+            maxLength: 18
             of:
               type: object
               fields:
                 id: { type: index }
-                vendedor: { type: pick, values: [Ana, Diego, Luis, Marta] }
+                vendedor: { type: pick, values: [Ana, Diego, Luis, Marta, Sofia] }
                 monto: { type: pick, values: [50, 120, 120, 300, 300, 450] }
       edgeCases:
         - data:
@@ -60,28 +84,49 @@ content:
               - { id: 1, vendedor: Diego, monto: 450 }
               - { id: 2, vendedor: Diego, monto: 450 }
               - { id: 3, vendedor: Diego, monto: 450 }
+        - data:
+            ventas:
+              - { id: 8, vendedor: Ana, monto: 500 }
+              - { id: 2, vendedor: Ana, monto: 500 }
+              - { id: 5, vendedor: Ana, monto: 100 }
+        - data:
+            ventas:
+              - { id: 1, vendedor: Sofia, monto: 0 }
+              - { id: 2, vendedor: Sofia, monto: 0 }
+        - data:
+            ventas: []
       reference: |
         WITH ranking AS (
-          SELECT vendedor, id, monto,
-                 ROW_NUMBER() OVER (PARTITION BY vendedor ORDER BY monto DESC, id) AS puesto
+          SELECT
+            vendedor,
+            id,
+            monto,
+            ROW_NUMBER() OVER (PARTITION BY vendedor ORDER BY monto DESC, id ASC) AS puesto
           FROM ventas
         )
-        SELECT vendedor, id, monto FROM ranking WHERE puesto = 1 ORDER BY vendedor
+        SELECT vendedor, id, monto
+        FROM ranking
+        WHERE puesto = 1
+        ORDER BY vendedor;
   en:
-    title: Each seller's best sale
+    title: 'Sales ticket: single best sale per seller with ROW_NUMBER'
     instructions: |
-      For each seller, show their **highest-amount sale**: `seller`, `id` and `amount`.
+      **Context:** sales operations needs strictly **one** top deal per sales rep for quarterly commission review without duplicating reps when multiple deals tie for the top amount.
 
-      If a seller has two sales with the same maximum amount, pick the one with the **lowest `id`**. Sort the result by `seller`.
-
-      Hint: `ROW_NUMBER() OVER (PARTITION BY … ORDER BY …)` inside a CTE.
+      **Requirements:**
+      1. For each `seller` in `sales`, find their **highest-`amount`** sale and return exactly `seller`, `id`, and `amount`.
+      2. When a seller has two or more deals tied at their maximum amount, select the one with the **lowest `id`** (deterministic tiebreaker).
+      3. Compute the rank with `ROW_NUMBER() OVER (PARTITION BY ... ORDER BY ...)` inside a CTE (`WITH`) and filter in the outer query.
+      4. Sort the final output by `seller` ascending (A→Z).
     starter: |
+      -- Compute the per-seller rank in a CTE and keep only rank 1
       WITH ranking AS (
         SELECT seller, id, amount
         FROM sales
       )
       SELECT seller, id, amount
       FROM ranking
+      ORDER BY seller;
     sql:
       orderMatters: true
       schema: |
@@ -91,7 +136,7 @@ content:
           amount numeric(10,2) NOT NULL
         );
     visibleTests:
-      - name: Tie for Luis
+      - name: 'Tie in maximum amount for Luis breaks by lowest id'
         data:
           sales:
             - { id: 1, seller: Ana, amount: 100 }
@@ -103,6 +148,26 @@ content:
           - [Ana, 3, 250]
           - [Luis, 2, 300]
           - [Sofia, 5, 80]
+      - name: 'Three-way tie for a single seller returns strictly one row'
+        data:
+          sales:
+            - { id: 10, seller: Diego, amount: 450 }
+            - { id: 3, seller: Diego, amount: 450 }
+            - { id: 7, seller: Diego, amount: 450 }
+        expected:
+          - [Diego, 3, 450]
+      - name: 'Single sale per seller'
+        data:
+          sales:
+            - { id: 9, seller: Marta, amount: 120.5 }
+            - { id: 4, seller: Ana, amount: 99.9 }
+        expected:
+          - [Ana, 4, 99.9]
+          - [Marta, 9, 120.5]
+      - name: 'Empty table returns zero rows'
+        data:
+          sales: []
+        expected: []
     hidden:
       data:
         type: object
@@ -110,12 +175,12 @@ content:
           sales:
             type: array
             minLength: 3
-            maxLength: 16
+            maxLength: 18
             of:
               type: object
               fields:
                 id: { type: index }
-                seller: { type: pick, values: [Ana, Diego, Luis, Marta] }
+                seller: { type: pick, values: [Ana, Diego, Luis, Marta, Sofia] }
                 amount: { type: pick, values: [50, 120, 120, 300, 300, 450] }
       edgeCases:
         - data:
@@ -123,10 +188,27 @@ content:
               - { id: 1, seller: Diego, amount: 450 }
               - { id: 2, seller: Diego, amount: 450 }
               - { id: 3, seller: Diego, amount: 450 }
+        - data:
+            sales:
+              - { id: 8, seller: Ana, amount: 500 }
+              - { id: 2, seller: Ana, amount: 500 }
+              - { id: 5, seller: Ana, amount: 100 }
+        - data:
+            sales:
+              - { id: 1, seller: Sofia, amount: 0 }
+              - { id: 2, seller: Sofia, amount: 0 }
+        - data:
+            sales: []
       reference: |
         WITH ranking AS (
-          SELECT seller, id, amount,
-                 ROW_NUMBER() OVER (PARTITION BY seller ORDER BY amount DESC, id) AS place
+          SELECT
+            seller,
+            id,
+            amount,
+            ROW_NUMBER() OVER (PARTITION BY seller ORDER BY amount DESC, id ASC) AS place
           FROM sales
         )
-        SELECT seller, id, amount FROM ranking WHERE place = 1 ORDER BY seller
+        SELECT seller, id, amount
+        FROM ranking
+        WHERE place = 1
+        ORDER BY seller;

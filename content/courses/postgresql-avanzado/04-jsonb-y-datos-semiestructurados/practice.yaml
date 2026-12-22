@@ -1,0 +1,224 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 10
+content:
+  es:
+    title: 'Ticket pagos: agregación de eventos verificados en JSONB'
+    instructions: |
+      **Contexto:** el equipo de finanzas necesita consolidar los eventos de cobro confirmados desde la columna `payload jsonb` de la tabla `eventos_pago`, descartando reembolsos y eventos no verificados.
+
+      **Requisitos:**
+      1. Filtra únicamente las filas donde `tipo = 'charge'` y el documento `payload` contenga `{"verified": true}` usando el operador de contención `@>` (`payload @> '{"verified": true}'::jsonb`).
+      2. Extrae el plan con `payload->>'plan'`; si falta la clave o es `null`, normalízalo como `'sin_plan'` usando `COALESCE`.
+      3. Extrae el monto con `COALESCE((payload->>'amount')::numeric, 0)`.
+      4. Agrupa por `plan` y devuelve exactamente las columnas `plan`, `eventos` (`COUNT(*)`) y `total` (`SUM(...)`).
+      5. Ordena por `total` de mayor a menor y, en caso de empate, por `plan` ascendente.
+    starter: |
+      -- Filtra tipo = 'charge' y payload @> '{"verified": true}'::jsonb, y agrupa por plan
+      SELECT
+        COALESCE(payload->>'plan', 'sin_plan') AS plan
+      FROM eventos_pago
+      GROUP BY 1;
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE eventos_pago (
+          id      int PRIMARY KEY,
+          tipo    text NOT NULL, -- 'charge' o 'refund'
+          payload jsonb NOT NULL
+        );
+    visibleTests:
+      - name: 'Filtra por tipo charge y verified true, agregando por plan'
+        data:
+          eventos_pago:
+            - { id: 1, tipo: charge, payload: '{"plan":"pro","amount":100,"verified":true}' }
+            - { id: 2, tipo: charge, payload: '{"plan":"pro","amount":50.5,"verified":true}' }
+            - { id: 3, tipo: charge, payload: '{"plan":"starter","amount":40,"verified":false}' }
+            - { id: 4, tipo: refund, payload: '{"plan":"pro","amount":30,"verified":true}' }
+            - { id: 5, tipo: charge, payload: '{"plan":"enterprise","amount":300,"verified":true}' }
+        expected:
+          - [enterprise, 1, 300]
+          - [pro, 2, 150.5]
+      - name: 'Claves plan o amount ausentes se normalizan con COALESCE'
+        data:
+          eventos_pago:
+            - { id: 1, tipo: charge, payload: '{"verified":true,"amount":25}' }
+            - { id: 2, tipo: charge, payload: '{"plan":"starter","verified":true}' }
+            - { id: 3, tipo: charge, payload: '{"plan":null,"verified":true,"amount":10}' }
+        expected:
+          - [sin_plan, 2, 35]
+          - [starter, 1, 0]
+      - name: 'Empate en total desempata por plan ascendente'
+        data:
+          eventos_pago:
+            - { id: 1, tipo: charge, payload: '{"plan":"team","amount":80,"verified":true}' }
+            - { id: 2, tipo: charge, payload: '{"plan":"basic","amount":80,"verified":true}' }
+        expected:
+          - [basic, 1, 80]
+          - [team, 1, 80]
+      - name: 'Sin eventos verificados devuelve cero filas'
+        data:
+          eventos_pago:
+            - { id: 1, tipo: charge, payload: '{"plan":"pro","amount":100,"verified":false}' }
+            - { id: 2, tipo: refund, payload: '{"plan":"pro","amount":100,"verified":true}' }
+        expected: []
+    hidden:
+      data:
+        type: object
+        fields:
+          eventos_pago:
+            type: array
+            minLength: 3
+            maxLength: 18
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                tipo: { type: pick, values: [charge, charge, charge, refund] }
+                payload:
+                  type: pick
+                  values:
+                    - '{"plan":"pro","amount":100,"verified":true}'
+                    - '{"plan":"pro","amount":49.5,"verified":true}'
+                    - '{"plan":"enterprise","amount":250,"verified":true}'
+                    - '{"plan":"starter","amount":20,"verified":true}'
+                    - '{"plan":"starter","verified":true}'
+                    - '{"verified":true,"amount":15}'
+                    - '{"plan":null,"amount":35,"verified":true}'
+                    - '{"plan":"pro","amount":500,"verified":false}'
+                    - '{"plan":"enterprise","amount":900}'
+      edgeCases:
+        - data:
+            eventos_pago:
+              - { id: 1, tipo: charge, payload: '{"verified":true}' }
+              - { id: 2, tipo: charge, payload: '{"plan":null,"verified":true,"amount":0}' }
+        - data:
+            eventos_pago:
+              - { id: 1, tipo: charge, payload: '{"plan":"pro","amount":100,"verified":"true"}' }
+              - { id: 2, tipo: charge, payload: '{"plan":"pro","amount":50,"verified":true}' }
+        - data:
+            eventos_pago:
+              - { id: 1, tipo: refund, payload: '{"plan":"enterprise","amount":1000,"verified":true}' }
+        - data:
+            eventos_pago: []
+      reference: |
+        SELECT
+          COALESCE(payload->>'plan', 'sin_plan') AS plan,
+          COUNT(*) AS eventos,
+          SUM(COALESCE((payload->>'amount')::numeric, 0)) AS total
+        FROM eventos_pago
+        WHERE tipo = 'charge'
+          AND payload @> '{"verified": true}'::jsonb
+        GROUP BY COALESCE(payload->>'plan', 'sin_plan')
+        ORDER BY total DESC, plan ASC;
+  en:
+    title: 'Payments ticket: aggregating verified JSONB charge events'
+    instructions: |
+      **Context:** Finance needs a daily rollup of verified charge events stored inside the `payload jsonb` column of `payment_events`, excluding refunds and unverified events.
+
+      **Requirements:**
+      1. Keep only rows where `event_type = 'charge'` and `payload` contains `{"verified": true}` using the JSONB containment operator `@>` (`payload @> '{"verified": true}'::jsonb`).
+      2. Extract `plan` via `payload->>'plan'`; if missing or JSON `null`, normalize it to `'unknown'` with `COALESCE`.
+      3. Extract the numeric amount with `COALESCE((payload->>'amount')::numeric, 0)`.
+      4. Group by `plan` and return exactly `plan`, `events` (`COUNT(*)`), and `total` (`SUM(...)`).
+      5. Sort by `total` descending, breaking ties by `plan` ascending.
+    starter: |
+      -- Filter event_type = 'charge' and payload @> '{"verified": true}'::jsonb, then group by plan
+      SELECT
+        COALESCE(payload->>'plan', 'unknown') AS plan
+      FROM payment_events
+      GROUP BY 1;
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE payment_events (
+          id         int PRIMARY KEY,
+          event_type text NOT NULL, -- 'charge' or 'refund'
+          payload    jsonb NOT NULL
+        );
+    visibleTests:
+      - name: 'Filters by charge and verified true, rolling up by plan'
+        data:
+          payment_events:
+            - { id: 1, event_type: charge, payload: '{"plan":"pro","amount":100,"verified":true}' }
+            - { id: 2, event_type: charge, payload: '{"plan":"pro","amount":50.5,"verified":true}' }
+            - { id: 3, event_type: charge, payload: '{"plan":"starter","amount":40,"verified":false}' }
+            - { id: 4, event_type: refund, payload: '{"plan":"pro","amount":30,"verified":true}' }
+            - { id: 5, event_type: charge, payload: '{"plan":"enterprise","amount":300,"verified":true}' }
+        expected:
+          - [enterprise, 1, 300]
+          - [pro, 2, 150.5]
+      - name: 'Missing or null plan/amount keys normalize cleanly with COALESCE'
+        data:
+          payment_events:
+            - { id: 1, event_type: charge, payload: '{"verified":true,"amount":25}' }
+            - { id: 2, event_type: charge, payload: '{"plan":"starter","verified":true}' }
+            - { id: 3, event_type: charge, payload: '{"plan":null,"verified":true,"amount":10}' }
+        expected:
+          - [unknown, 2, 35]
+          - [starter, 1, 0]
+      - name: 'Tie on total breaks by ascending plan name'
+        data:
+          payment_events:
+            - { id: 1, event_type: charge, payload: '{"plan":"team","amount":80,"verified":true}' }
+            - { id: 2, event_type: charge, payload: '{"plan":"basic","amount":80,"verified":true}' }
+        expected:
+          - [basic, 1, 80]
+          - [team, 1, 80]
+      - name: 'No verified charge events returns zero rows'
+        data:
+          payment_events:
+            - { id: 1, event_type: charge, payload: '{"plan":"pro","amount":100,"verified":false}' }
+            - { id: 2, event_type: refund, payload: '{"plan":"pro","amount":100,"verified":true}' }
+        expected: []
+    hidden:
+      data:
+        type: object
+        fields:
+          payment_events:
+            type: array
+            minLength: 3
+            maxLength: 18
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                event_type: { type: pick, values: [charge, charge, charge, refund] }
+                payload:
+                  type: pick
+                  values:
+                    - '{"plan":"pro","amount":100,"verified":true}'
+                    - '{"plan":"pro","amount":49.5,"verified":true}'
+                    - '{"plan":"enterprise","amount":250,"verified":true}'
+                    - '{"plan":"starter","amount":20,"verified":true}'
+                    - '{"plan":"starter","verified":true}'
+                    - '{"verified":true,"amount":15}'
+                    - '{"plan":null,"amount":35,"verified":true}'
+                    - '{"plan":"pro","amount":500,"verified":false}'
+                    - '{"plan":"enterprise","amount":900}'
+      edgeCases:
+        - data:
+            payment_events:
+              - { id: 1, event_type: charge, payload: '{"verified":true}' }
+              - { id: 2, event_type: charge, payload: '{"plan":null,"verified":true,"amount":0}' }
+        - data:
+            payment_events:
+              - { id: 1, event_type: charge, payload: '{"plan":"pro","amount":100,"verified":"true"}' }
+              - { id: 2, event_type: charge, payload: '{"plan":"pro","amount":50,"verified":true}' }
+        - data:
+            payment_events:
+              - { id: 1, event_type: refund, payload: '{"plan":"enterprise","amount":1000,"verified":true}' }
+        - data:
+            payment_events: []
+      reference: |
+        SELECT
+          COALESCE(payload->>'plan', 'unknown') AS plan,
+          COUNT(*) AS events,
+          SUM(COALESCE((payload->>'amount')::numeric, 0)) AS total
+        FROM payment_events
+        WHERE event_type = 'charge'
+          AND payload @> '{"verified": true}'::jsonb
+        GROUP BY COALESCE(payload->>'plan', 'unknown')
+        ORDER BY total DESC, plan ASC;

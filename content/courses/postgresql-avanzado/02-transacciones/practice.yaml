@@ -1,148 +1,338 @@
 type: SIMULATION
 content:
   es:
-    title: La noche de la preventa
-    intro: 'Eres responsable del backend de una ticketera. Esta noche salen a la venta 5 000 entradas de un festival y esperas 80 000 personas intentando comprar a la vez.'
+    title: 'La noche de la preventa: 5 000 entradas y 80 000 compradores'
+    intro: 'Eres responsable del backend de una ticketera con PostgreSQL. En tres horas salen a la venta 5 000 entradas y cada decisión sobre transacciones, bloqueos y conexiones define si el evento sobrevive.'
     competencies:
       - { id: integridad, label: Integridad de los datos }
       - { id: rendimiento, label: Rendimiento bajo carga }
+      - { id: resiliencia, label: Resiliencia operativa }
     start: inicio
     nodes:
       inicio:
-        text: 'En la prueba de carga se vendieron 5 041 entradas. El código hace `SELECT stock`, comprueba en la aplicación que es mayor que cero y después `UPDATE eventos SET stock = <valor calculado>`. ¿Qué cambias?'
+        text: 'En el simulacro de carga previo se vendieron 5 041 entradas para un aforo de 5 000. El servicio actual ejecuta `SELECT stock FROM zonas WHERE id = $1`, comprueba `stock > 0` en Node.js y luego corre `UPDATE zonas SET stock = $nuevo`. El director de operaciones exige cero sobreventa. ¿Qué cambias primero?'
         choices:
-          - text: 'Sustituirlo por `UPDATE eventos SET stock = stock - 1 WHERE id = $1 AND stock > 0 RETURNING stock` y tratar «sin filas» como agotado. Añadir además `CHECK (stock >= 0)`.'
-            next: pago
+          - text: 'Reemplazarlo por `UPDATE zonas SET stock = stock - 1 WHERE id = $1 AND stock > 0 RETURNING stock`, tratar 0 filas como agotado y añadir `CHECK (stock >= 0)`.'
+            next: pool_agotado
             effects: { integridad: 2, rendimiento: 1 }
-            feedback: La base de datos resuelve la carrera en una sola sentencia y la restricción es la red de seguridad.
-          - text: 'Poner un `if (stock > 0)` más estricto en el código.'
-            next: final_sobreventa
-            effects: { integridad: -2 }
-          - text: 'Bloquear toda la tabla `eventos` durante cada compra.'
-            next: bloqueo
+            feedback: 'PostgreSQL resuelve la carrera atómicamente sobre la fila y la restricción CHECK hace físicamente imposible un stock negativo.'
+          - text: 'Ejecutar `LOCK TABLE zonas IN EXCLUSIVE MODE` al inicio de cada compra para serializar todas las ventas.'
+            next: bloqueo_tabla
             effects: { integridad: 1, rendimiento: -2 }
-      bloqueo:
-        text: 'Ya no hay sobreventa, pero cada compra espera a la anterior en todos los eventos: la cola de peticiones crece y el sitio empieza a dar tiempos de espera agotados.'
+            feedback: 'Frena la sobreventa, pero fuerza a todos los eventos y zonas a formar una única fila india.'
+          - text: 'Añadir una doble comprobación `if (stock > 0)` en el código Node.js y guardar un contador rápido en memoria.'
+            next: final_fallido
+            effects: { integridad: -3 }
+            feedback: 'Mientras la verificación viva fuera de la base de datos o repartida entre varios pods, la ventana de carrera sigue abierta.'
+      bloqueo_tabla:
+        text: 'La sobreventa bajó a 0, pero el monitor muestra latencia p99 de 14 segundos: las compras de otros conciertos se quedan colgadas detrás de `LOCK TABLE zonas` y el balanceador devuelve errores 504.'
         choices:
-          - text: 'Cambiar el bloqueo de tabla por la actualización atómica condicionada sobre la fila del evento.'
-            next: pago
-            effects: { rendimiento: 2 }
-            feedback: Bloquear una fila (o no bloquear y condicionar el UPDATE) permite comprar a la vez en eventos distintos.
-          - text: 'Añadir más servidores de aplicación.'
-            next: final_lento
-            effects: { rendimiento: -1 }
-      pago:
-        text: 'Ahora el flujo es: abrir transacción, descontar stock, llamar a la pasarela de pago (tarda hasta 8 segundos) y hacer `COMMIT`. Con la carga, se agotan las conexiones a la base de datos.'
-        choices:
-          - text: 'Separar los pasos: reservar la entrada con estado «reservada» y caducidad de 10 minutos en una transacción corta, cobrar fuera de la transacción y confirmar o liberar la reserva después.'
-            next: deadlock
+          - text: 'Retirar `LOCK TABLE` y usar la actualización atómica condicionada a nivel de fila con `CHECK (stock >= 0)`.'
+            next: pool_agotado
             effects: { rendimiento: 2, integridad: 1 }
-          - text: 'Aumentar el máximo de conexiones de PostgreSQL a 5 000.'
-            next: final_lento
-            effects: { rendimiento: -2 }
-      deadlock:
-        text: 'Las compras de varias entradas de distintas zonas a veces fallan con «deadlock detected»: una transacción bloquea A y luego B, y otra B y luego A.'
+            feedback: 'Bloquear únicamente la fila afectada permite procesar compras en paralelo para distintas zonas y eventos.'
+          - text: 'Mantener `LOCK TABLE` y duplicar de 10 a 20 el número de servidores web de la aplicación.'
+            next: final_deficiente
+            effects: { rendimiento: -2, resiliencia: -1 }
+            feedback: 'Más servidores de aplicación solo generan más peticiones haciendo cola ante el mismo cuello de botella en PostgreSQL.'
+          - text: 'Quitar el bloqueo de tabla y volver al `SELECT` + `UPDATE` rápido para recuperar el tiempo de respuesta.'
+            next: final_fallido
+            effects: { integridad: -3 }
+            feedback: 'Recuperas velocidad por unos segundos a costa de reabrir de inmediato la sobreventa.'
+      pool_agotado:
+        text: 'Segunda prueba de carga: ya no hay sobreventa, pero a los 40 segundos todas las 200 conexiones de `max_connections` figuran en estado `idle in transaction`. El flujo abre `BEGIN`, descuenta stock, llama a la pasarela de pago (que tarda entre 4 y 8 segundos) y recién hace `COMMIT`.'
         choices:
-          - text: 'Bloquear siempre las filas en el mismo orden (por id) y reintentar automáticamente la transacción ante un deadlock o un error de serialización.'
+          - text: 'Separar en dos fases: transacción corta que crea una reserva con caducidad de 10 min, cobrar en la pasarela fuera de la DB y confirmar en otra transacción corta.'
+            next: reserva_ttl
+            effects: { rendimiento: 2, resiliencia: 2 }
+            feedback: 'Sacar el I/O de red fuera de `BEGIN...COMMIT` reduce la duración de la transacción de 8 segundos a pocos milisegundos.'
+          - text: 'Recortar el timeout HTTP de la pasarela a 3 segundos, manteniendo el cobro dentro de `BEGIN...COMMIT` para simplificar el rollback.'
+            next: pasarela_lenta
+            effects: { rendimiento: -1, resiliencia: -1 }
+            feedback: 'Tres segundos bajo 80 000 compradores siguen bastando para saturar 200 conexiones en menos de un segundo.'
+          - text: 'Subir `max_connections` de 200 a 5 000 directamente en PostgreSQL para absorber todas las llamadas en paralelo.'
+            next: final_deficiente
+            effects: { rendimiento: -2, resiliencia: -2 }
+            feedback: '5 000 procesos activos de PostgreSQL devoran RAM y CPU en cambio de contexto, colapsando el servidor entero.'
+      pasarela_lenta:
+        text: 'En cuanto la pasarela sufre un pico puntual de 3.2 segundos, las 200 conexiones vuelven a llenarse de `idle in transaction`, los errores de pool suben al 65 % y `autovacuum` queda retenido.'
+        choices:
+          - text: 'Extraer la pasarela fuera de la transacción usando reservas con `expira_en` y poner PgBouncer en modo `transaction`.'
+            next: reserva_ttl
+            effects: { rendimiento: 2, resiliencia: 2 }
+            feedback: 'Desacoplar el cobro externo libera el pool al instante y permite absorber picos de la pasarela sin bloquear PostgreSQL.'
+          - text: 'Dejar el cobro dentro de la transacción y limitar `statement_timeout = 10s` para cortar sesiones lentas.'
+            next: final_deficiente
+            effects: { rendimiento: -2 }
+            feedback: '`statement_timeout` ni siquiera corta sesiones en `idle in transaction` esperando la red; el agotamiento persiste.'
+          - text: 'Eliminar el bloque `BEGIN...COMMIT` y cobrar antes de comprobar stock para no retener conexiones.'
+            next: final_fallido
+            effects: { integridad: -3 }
+            feedback: 'Cobras tarjetas reales de clientes sin garantía de tener entradas disponibles, disparando reembolsos y reclamos legales.'
+      reserva_ttl:
+        text: 'El checkout ya vuela en 18 ms por reserva. Ahora 6 workers paralelos ejecutan cada minuto el job que libera reservas con `expira_en < now()` y devuelve stock a `zonas`. Sin coordinación, dos workers toman la misma reserva y devuelven stock por duplicado.'
+        choices:
+          - text: 'Seleccionar lotes dentro de transacción corta usando `SELECT id FROM reservas WHERE estado = ''reservada'' AND expira_en < now() FOR UPDATE SKIP LOCKED LIMIT 200`.'
+            next: deadlock
+            effects: { integridad: 2, rendimiento: 2 }
+            feedback: '`SKIP LOCKED` permite que cada worker tome un lote exclusivo sin esperarse ni procesar la misma reserva dos veces.'
+          - text: 'Usar `SELECT ... FOR UPDATE` sin `SKIP LOCKED`, haciendo que los 6 workers esperen en fila por las mismas filas.'
+            next: reintentos
+            effects: { integridad: 1, rendimiento: -1 }
+            feedback: 'Evita duplicados, pero crea contención innecesaria entre los workers al pelear por las mismas 200 filas.'
+          - text: 'Ejecutar un `DELETE` directo sobre las reservas vencidas sin comprobar si el webhook de pago llegó un segundo antes.'
+            next: final_deficiente
+            effects: { integridad: -2, resiliencia: -1 }
+            feedback: 'Borrar sin transición de estado ni bloqueo de fila puede anular una compra cuyo pago ya fue cobrado en la pasarela.'
+      deadlock:
+        text: 'En el ensayo de carritos mixtos (VIP + General) el log arroja 140 errores `ERROR: deadlock detected (SQLSTATE 40P01)`: una sesión bloquea zona 1 y luego zona 2, mientras otra bloquea zona 2 y luego zona 1.'
+        choices:
+          - text: 'Ordenar siempre los IDs de zona ascendentemente (`ORDER BY id ASC`) antes de bloquear/actualizar y añadir reintentos con backoff y jitter ante `40P01` y `40001`.'
+            next: observabilidad
+            effects: { integridad: 2, resiliencia: 2 }
+            feedback: 'Un orden canónico de bloqueo rompe el ciclo de deadlocks y el reintento automático absorbe cualquier colisión residual.'
+          - text: 'Mantener el orden que envía el navegador y añadir un bucle de reintentos en la aplicación.'
+            next: reintentos
+            effects: { resiliencia: 1, rendimiento: -1 }
+            feedback: 'Reintentar mitiga algunos fallos, pero sin ordenar bloqueos los deadlocks siguen multiplicándose bajo carga.'
+          - text: 'Capturar `40P01` y mostrar al comprador «Error temporal, recarga la página» sin cambiar el SQL.'
+            next: final_aceptable
+            effects: { resiliencia: -1, rendimiento: -1 }
+            feedback: 'Evitas corrupción de datos, pero pierdes conversiones legítimas en el pico de la preventa.'
+      reintentos:
+        text: 'Durante la ráfaga de 4 000 compras por minuto, los reintentos inmediatos sin orden fijo ni pausa generan una tormenta de contención y el CPU del servidor sube al 92 %.'
+        choices:
+          - text: 'Imponer bloqueo determinista por `id ASC` junto con reintentos acotados (máx. 3) usando backoff exponencial + jitter.'
+            next: observabilidad
+            effects: { rendimiento: 2, resiliencia: 2 }
+            feedback: 'El orden fijo elimina la causa raíz de los deadlocks y el backoff con jitter desinfla los picos de contención.'
+          - text: 'Subir los reintentos a 25 intentos sin pausa para asegurar que ninguna compra falle.'
+            next: final_deficiente
+            effects: { rendimiento: -3, resiliencia: -1 }
+            feedback: '25 reintentos inmediatos actúan como un ataque de denegación de servicio contra tu propia base de datos.'
+          - text: 'Dejar un máximo de 2 reintentos simples sin modificar el orden de bloqueos y vigilar el panel manualmente.'
+            next: final_aceptable
+            effects: { resiliencia: -1 }
+            feedback: 'Contienes la tormenta de CPU, pero un porcentaje de compras multi-zona seguirá fallando durante el pico.'
+      observabilidad:
+        text: 'Faltan 30 minutos para abrir puertas. La líder de SRE pregunta qué límites defensivos activar en el rol de PostgreSQL de la aplicación antes de recibir tráfico real.'
+        choices:
+          - text: 'Activar `lock_timeout = ''3s''`, `idle_in_transaction_session_timeout = ''15s''`, pool PgBouncer en modo `transaction` y alertas sobre sesiones bloqueadas en `pg_stat_activity`.'
+            next: cierre_preventa
+            effects: { resiliencia: 2, rendimiento: 1 }
+            feedback: 'Fallar rápido ante bloqueos y cortar sesiones zombi impide que un fallo aislado tumbe toda la base de datos.'
+          - text: 'Activar únicamente `log_min_duration_statement = 5000` para investigar mañana si algo fue lento, sin configurar timeouts.'
+            next: final_aceptable
+            effects: { resiliencia: -1 }
+            feedback: 'Los logs ayudan post-mortem, pero sin timeouts defensivos una transacción colgada puede bloquear toda la noche.'
+          - text: 'Desactivar `synchronous_commit` y quitar las restricciones `CHECK` para ganar un 2 % extra de velocidad.'
+            next: final_fallido
+            effects: { integridad: -3, resiliencia: -2 }
+            feedback: 'Sacrificar la durabilidad y las invariantes de stock en un sistema de cobros arriesga pérdidas reales de datos.'
+      cierre_preventa:
+        text: 'Se abre la preventa: las 5 000 entradas se agotan en 11 minutos sin un solo error de stock. Sin embargo, por microcortes de red la pasarela reenvía 18 webhooks duplicados de `payment_succeeded` para pedidos ya confirmados. ¿Cómo garantiza tu backend que no se emitan boletos dobles?'
+        choices:
+          - text: 'Exigir `UNIQUE (payment_intent_id)` en la tabla de pagos confirmados y procesar el webhook de forma idempotente (`ON CONFLICT DO NOTHING` + transición `WHERE estado = ''reservada''`).'
             next: final_ideal
-            effects: { integridad: 2 }
-          - text: 'Ignorar el error y mostrar «inténtalo de nuevo» a la persona.'
-            next: final_parcial
+            effects: { integridad: 2, resiliencia: 2 }
+            feedback: 'La restricción única en PostgreSQL garantiza idempotencia exacta incluso si dos webhooks idénticos llegan en el mismo milisegundo.'
+          - text: 'Hacer un `SELECT` previo para ver si el pago existe antes de emitir el boleto, sin restricción `UNIQUE` en la tabla.'
+            next: final_aceptable
             effects: { integridad: -1 }
+            feedback: 'Si dos webhooks duplicados llegan a la vez, ambos `SELECT` pueden ver cero filas y emitir boletos repetidos.'
+          - text: 'Procesar cada webhook recibido y confiar en que la pasarela nunca envía duplicados.'
+            next: final_deficiente
+            effects: { integridad: -3 }
+            feedback: 'Todas las pasarelas operan con entrega *at-least-once*: sin idempotencia terminas emitiendo entradas duplicadas.'
       final_ideal:
-        text: Fin de la preventa.
+        text: 'Fin del incidente de preventa.'
         ending:
-          title: 5 000 entradas, ni una más
-          text: 'Actualizaciones atómicas, transacciones cortas, reservas con caducidad y un orden de bloqueo consistente. La base de datos garantiza la integridad y aguanta la carga.'
+          title: '5 000 entradas vendidas, cero sobreventa y cero caídas'
+          text: 'Combinaste actualizaciones atómicas con CHECK, transacciones cortas sin llamadas externas, SKIP LOCKED en workers, bloqueos ordenados con backoff, timeouts defensivos e idempotencia UNIQUE. La plataforma resistió 80 000 compradores con integridad total.'
           score: 1
-      final_parcial:
-        text: Fin de la preventa.
+      final_aceptable:
+        text: 'Fin del incidente de preventa.'
         ending:
-          title: Correcto, pero con fricción
-          text: 'No hubo sobreventa, pero los deadlocks evitables frustraron compras legítimas. Ordenar los bloqueos y reintentar lo habría resuelto sin que nadie lo notara.'
+          title: 'Preventa completada con fricción y deuda técnica'
+          text: 'Evitaste la sobreventa principal, pero dejaste frentes abiertos (deadlocks sin causa raíz resuelta, falta de timeouts o idempotencia débil) que causaron errores evitables a compradores reales durante el pico.'
           score: 0.7
-      final_lento:
-        text: Fin de la preventa.
+      final_deficiente:
+        text: 'Fin del incidente de preventa.'
         ending:
-          title: Sin sobreventa, sin ventas
-          text: 'Más servidores o más conexiones no arreglan transacciones largas ni bloqueos de tabla: la base de datos se satura y la mayoría no pudo comprar.'
+          title: 'Saturación severa o duplicaciones en el cierre'
+          text: 'Bloqueos demasiado amplios, transacciones retenidas durante pagos externos o falta de idempotencia saturaron la base de datos o generaron incidencias de conciliación difíciles de limpiar.'
           score: 0.4
-      final_sobreventa:
-        text: Fin de la preventa.
+      final_fallido:
+        text: 'Fin del incidente de preventa.'
         ending:
-          title: Sobreventa
-          text: 'La comprobación en la aplicación deja una ventana entre leer y escribir: se vendieron más entradas de las que había. La garantía debe darla la base de datos.'
+          title: 'Sobreventa o pérdida de integridad crítica'
+          text: 'Confiar la concurrencia a comprobaciones en memoria o sacrificar restricciones y durabilidad provocó sobreventa real o cobros sin entrada, obligando a reembolsos masivos y crisis reputacional.'
           score: 0.1
   en:
-    title: Presale night
-    intro: 'You own the backend of a ticketing platform. Tonight 5,000 tickets for a festival go on sale and you expect 80,000 people trying to buy at once.'
+    title: 'Presale night: 5,000 tickets and 80,000 concurrent buyers'
+    intro: 'You own the PostgreSQL backend for a ticketing platform. In three hours 5,000 tickets go live, and every call on transactions, locks, and pools decides whether the drop survives.'
     competencies:
       - { id: integridad, label: Data integrity }
       - { id: rendimiento, label: Performance under load }
+      - { id: resiliencia, label: Operational resilience }
     start: inicio
     nodes:
       inicio:
-        text: 'In the load test 5,041 tickets were sold. The code runs `SELECT stock`, checks in the application that it is above zero and then `UPDATE events SET stock = <computed value>`. What do you change?'
+        text: 'During the pre-launch load test, 5,041 tickets sold out of 5,000 available. Current code runs `SELECT stock FROM zones WHERE id = $1`, checks `stock > 0` in Node.js, and then runs `UPDATE zones SET stock = $next`. Operations demands zero overselling. What do you change first?'
         choices:
-          - text: 'Replace it with `UPDATE events SET stock = stock - 1 WHERE id = $1 AND stock > 0 RETURNING stock` and treat "no rows" as sold out. Also add `CHECK (stock >= 0)`.'
-            next: pago
+          - text: 'Replace it with `UPDATE zones SET stock = stock - 1 WHERE id = $1 AND stock > 0 RETURNING stock`, treat 0 rows as sold out, and add `CHECK (stock >= 0)`.'
+            next: pool_agotado
             effects: { integridad: 2, rendimiento: 1 }
-            feedback: The database resolves the race in a single statement and the constraint is the safety net.
-          - text: 'Add a stricter `if (stock > 0)` in the code.'
-            next: final_sobreventa
-            effects: { integridad: -2 }
-          - text: 'Lock the whole `events` table during each purchase.'
-            next: bloqueo
+            feedback: 'PostgreSQL resolves the row race atomically and the CHECK constraint makes negative inventory physically impossible.'
+          - text: 'Acquire `LOCK TABLE zones IN EXCLUSIVE MODE` at the start of every purchase to serialize all orders.'
+            next: bloqueo_tabla
             effects: { integridad: 1, rendimiento: -2 }
-      bloqueo:
-        text: 'Overselling is gone, but every purchase waits for the previous one across all events: the request queue grows and the site starts timing out.'
+            feedback: 'Overselling stops, yet every concert and zone is forced into a single global queue.'
+          - text: 'Add a stricter `if (stock > 0)` guard in Node.js and mirror stock in an in-memory counter.'
+            next: final_fallido
+            effects: { integridad: -3 }
+            feedback: 'As long as inventory checks live outside the database or across multiple app pods, the race window remains wide open.'
+      bloqueo_tabla:
+        text: 'Overselling drops to zero, yet p99 latency spikes to 14 seconds: purchases for unrelated concerts stall behind `LOCK TABLE zones` and the load balancer throws 504 timeouts.'
         choices:
-          - text: 'Replace the table lock with the conditional atomic update on the event''s row.'
-            next: pago
-            effects: { rendimiento: 2 }
-            feedback: Locking a row (or not locking and conditioning the UPDATE) lets people buy different events at the same time.
-          - text: 'Add more application servers.'
-            next: final_lento
-            effects: { rendimiento: -1 }
-      pago:
-        text: 'Now the flow is: open a transaction, decrement stock, call the payment gateway (up to 8 seconds) and `COMMIT`. Under load, database connections run out.'
-        choices:
-          - text: 'Split the steps: reserve the ticket with a "reserved" status and a 10-minute expiry in a short transaction, charge outside the transaction and then confirm or release the reservation.'
-            next: deadlock
+          - text: 'Remove `LOCK TABLE` and switch to the conditional atomic row-level update plus `CHECK (stock >= 0)`.'
+            next: pool_agotado
             effects: { rendimiento: 2, integridad: 1 }
-          - text: 'Raise PostgreSQL''s maximum connections to 5,000.'
-            next: final_lento
-            effects: { rendimiento: -2 }
-      deadlock:
-        text: 'Purchases of several tickets across zones sometimes fail with "deadlock detected": one transaction locks A then B, another B then A.'
+            feedback: 'Locking only the single target row lets unrelated zones and events process concurrently.'
+          - text: 'Keep `LOCK TABLE` and double application servers from 10 to 20.'
+            next: final_deficiente
+            effects: { rendimiento: -2, resiliencia: -1 }
+            feedback: 'More web servers just pile more requests onto the exact same table lock bottleneck in PostgreSQL.'
+          - text: 'Drop the table lock and revert to the fast `SELECT` + `UPDATE` flow to restore response times.'
+            next: final_fallido
+            effects: { integridad: -3 }
+            feedback: 'Speed briefly returns at the cost of immediately reopening overselling.'
+      pool_agotado:
+        text: 'Second load test: overselling is gone, but 40 seconds in all 200 connections in `max_connections` sit in `idle in transaction`. The checkout opens `BEGIN`, decrements stock, calls the payment gateway (4–8 seconds), and only then runs `COMMIT`.'
         choices:
-          - text: 'Always lock rows in the same order (by id) and automatically retry the transaction on a deadlock or serialization error.'
+          - text: 'Split into two phases: a short transaction creating a 10-minute expiring hold, charge the gateway outside the DB, then confirm in a short transaction.'
+            next: reserva_ttl
+            effects: { rendimiento: 2, resiliencia: 2 }
+            feedback: 'Moving network I/O outside `BEGIN...COMMIT` shrinks transaction hold time from 8 seconds down to milliseconds.'
+          - text: 'Lower the payment gateway HTTP timeout to 3 seconds while keeping the call inside `BEGIN...COMMIT` for simpler rollbacks.'
+            next: pasarela_lenta
+            effects: { rendimiento: -1, resiliencia: -1 }
+            feedback: 'Three seconds under 80,000 buyers still exhausts 200 connections in under a second.'
+          - text: 'Raise PostgreSQL `max_connections` from 200 to 5,000 to hold every checkout open in parallel.'
+            next: final_deficiente
+            effects: { rendimiento: -2, resiliencia: -2 }
+            feedback: '5,000 active PostgreSQL backends thrash RAM and CPU context switches, bringing down the database host.'
+      pasarela_lenta:
+        text: 'As soon as the gateway hits a brief 3.2-second latency blip, all 200 connections fill up with `idle in transaction`, pool timeouts hit 65%, and `autovacuum` stalls.'
+        choices:
+          - text: 'Move the payment call outside the DB transaction using expiring holds and deploy PgBouncer in `transaction` pooling mode.'
+            next: reserva_ttl
+            effects: { rendimiento: 2, resiliencia: 2 }
+            feedback: 'Decoupling external payments frees the pool instantly and absorbs gateway hiccups without blocking PostgreSQL.'
+          - text: 'Keep payments inside the transaction and set `statement_timeout = 10s` to cancel slow sessions.'
+            next: final_deficiente
+            effects: { rendimiento: -2 }
+            feedback: '`statement_timeout` does not even abort `idle in transaction` sessions waiting on HTTP; exhaustion continues.'
+          - text: 'Drop `BEGIN...COMMIT` altogether and charge cards before checking stock so connections never wait.'
+            next: final_fallido
+            effects: { integridad: -3 }
+            feedback: 'Charging real cards without securing inventory triggers mass refunds and compliance incidents.'
+      reserva_ttl:
+        text: 'Checkout now completes reservations in 18 ms. Next, 6 parallel background workers run every minute to expire holds past `expires_at < now()` and return stock to `zones`. Without coordination, two workers pick the same reservation and double-return stock.'
+        choices:
+          - text: 'Claim batches in a short transaction using `SELECT id FROM reservations WHERE status = ''reserved'' AND expires_at < now() FOR UPDATE SKIP LOCKED LIMIT 200`.'
+            next: deadlock
+            effects: { integridad: 2, rendimiento: 2 }
+            feedback: '`SKIP LOCKED` gives each worker a disjoint batch with zero blocking and zero duplicate restocks.'
+          - text: 'Use `SELECT ... FOR UPDATE` without `SKIP LOCKED`, forcing all 6 workers to queue behind the same rows.'
+            next: reintentos
+            effects: { integridad: 1, rendimiento: -1 }
+            feedback: 'Prevents duplicates, yet induces unnecessary lock contention as workers stall on the same 200 rows.'
+          - text: 'Run a blind `DELETE` on expired holds without checking whether a late payment webhook just confirmed the order.'
+            next: final_deficiente
+            effects: { integridad: -2, resiliencia: -1 }
+            feedback: 'Deleting without locking and state-checking risks wiping an order whose payment already settled.'
+      deadlock:
+        text: 'Testing multi-zone carts (VIP + General) logs 140 errors: `ERROR: deadlock detected (SQLSTATE 40P01)`—one session locks zone 1 then zone 2 while another locks zone 2 then zone 1.'
+        choices:
+          - text: 'Always sort zone IDs ascending (`ORDER BY id ASC`) before locking/updating and retry `40P01` and `40001` with exponential backoff and jitter.'
+            next: observabilidad
+            effects: { integridad: 2, resiliencia: 2 }
+            feedback: 'Canonical lock ordering breaks deadlock cycles at the root, and jittered retries smooth any remaining collisions.'
+          - text: 'Keep whatever order the browser submits and wrap the query in an app retry loop.'
+            next: reintentos
+            effects: { resiliencia: 1, rendimiento: -1 }
+            feedback: 'Retries rescue some requests, yet unordered locks keep generating deadlocks under peak contention.'
+          - text: 'Catch `40P01` and tell buyers "Temporary error, refresh the page" without fixing the SQL.'
+            next: final_aceptable
+            effects: { resiliencia: -1, rendimiento: -1 }
+            feedback: 'Data stays uncorrupted, yet avoidable errors frustrate legitimate buyers during peak demand.'
+      reintentos:
+        text: 'During a 4,000-orders-per-minute surge, immediate retries without fixed lock order or jitter trigger a retry storm and drive database CPU to 92%.'
+        choices:
+          - text: 'Enforce deterministic ascending `id` lock ordering paired with bounded retries (max 3) using exponential backoff + jitter.'
+            next: observabilidad
+            effects: { rendimiento: 2, resiliencia: 2 }
+            feedback: 'Fixed lock order removes the root deadlock loop and jittered backoff dissipates contention spikes.'
+          - text: 'Increase retries to 25 immediate attempts with no delay so no purchase fails.'
+            next: final_deficiente
+            effects: { rendimiento: -3, resiliencia: -1 }
+            feedback: '25 tight retries effectively launch a self-inflicted denial-of-service attack on PostgreSQL.'
+          - text: 'Cap retries at 2 simple attempts without fixing lock order and watch dashboards manually.'
+            next: final_aceptable
+            effects: { resiliencia: -1 }
+            feedback: 'CPU stabilizes, yet a share of multi-zone orders keeps failing throughout the surge.'
+      observabilidad:
+        text: '30 minutes before doors open, the SRE lead asks which defensive guardrails to enable on the application PostgreSQL role before live traffic hits.'
+        choices:
+          - text: 'Enable `lock_timeout = ''3s''`, `idle_in_transaction_session_timeout = ''15s''`, PgBouncer in `transaction` mode, and alerts on blocked sessions in `pg_stat_activity`.'
+            next: cierre_preventa
+            effects: { resiliencia: 2, rendimiento: 1 }
+            feedback: 'Failing fast on lock waits and reaping zombie sessions stops isolated stalls from cascading.'
+          - text: 'Turn on only `log_min_duration_statement = 5000` for post-event review without setting session timeouts.'
+            next: final_aceptable
+            effects: { resiliencia: -1 }
+            feedback: 'Slow-query logs help tomorrow, yet without timeouts one wedged transaction can stall checkout tonight.'
+          - text: 'Disable `synchronous_commit` and drop `CHECK` constraints to squeeze out 2% extra throughput.'
+            next: final_fallido
+            effects: { integridad: -3, resiliencia: -2 }
+            feedback: 'Sacrificing durability and inventory constraints on a payment system invites irreversible data loss.'
+      cierre_preventa:
+        text: 'Doors open: all 5,000 tickets sell out in 11 minutes with zero stock errors. Due to brief network blips, the payment gateway delivers 18 duplicate `payment_succeeded` webhooks for already-confirmed orders. How does your backend guarantee zero duplicate tickets?'
+        choices:
+          - text: 'Enforce `UNIQUE (payment_intent_id)` on confirmed payments and process webhooks idempotently (`ON CONFLICT DO NOTHING` + state guard `WHERE status = ''reserved''`).'
             next: final_ideal
-            effects: { integridad: 2 }
-          - text: 'Ignore the error and show "try again" to the person.'
-            next: final_parcial
+            effects: { integridad: 2, resiliencia: 2 }
+            feedback: 'A database UNIQUE constraint guarantees strict idempotency even when two duplicate webhooks arrive in the same millisecond.'
+          - text: 'Run a `SELECT` check before issuing tickets without adding a `UNIQUE` constraint.'
+            next: final_aceptable
             effects: { integridad: -1 }
+            feedback: 'Two simultaneous duplicate webhooks can both observe zero rows and issue duplicate tickets.'
+          - text: 'Process every webhook received assuming the payment provider never sends duplicates.'
+            next: final_deficiente
+            effects: { integridad: -3 }
+            feedback: 'Payment gateways guarantee at-least-once delivery—without idempotency you inevitably issue duplicate tickets.'
       final_ideal:
-        text: End of the presale.
+        text: 'End of the presale incident.'
         ending:
-          title: 5,000 tickets, not one more
-          text: 'Atomic updates, short transactions, expiring reservations and a consistent lock order. The database guarantees integrity and withstands the load.'
+          title: '5,000 tickets sold, zero overselling, zero downtime'
+          text: 'You combined conditional atomic updates with CHECK constraints, short network-free transactions, SKIP LOCKED workers, canonical lock ordering with jittered retries, defensive timeouts, and UNIQUE idempotency. The platform handled 80,000 buyers cleanly.'
           score: 1
-      final_parcial:
-        text: End of the presale.
+      final_aceptable:
+        text: 'End of the presale incident.'
         ending:
-          title: Correct, but with friction
-          text: 'There was no overselling, but avoidable deadlocks frustrated legitimate purchases. Ordering locks and retrying would have fixed it without anyone noticing.'
+          title: 'Presale completed with avoidable friction'
+          text: 'You prevented core overselling, yet left operational gaps—unresolved lock ordering, missing session timeouts, or weak webhook idempotency—that caused preventable buyer errors under peak load.'
           score: 0.7
-      final_lento:
-        text: End of the presale.
+      final_deficiente:
+        text: 'End of the presale incident.'
         ending:
-          title: No overselling, no sales
-          text: 'More servers or connections do not fix long transactions or table locks: the database saturates and most people could not buy.'
+          title: 'Severe saturation or duplicate reconciliation issues'
+          text: 'Overly broad locks, long transactions holding external payment calls, or unguarded duplicate webhooks saturated PostgreSQL or created costly reconciliation errors.'
           score: 0.4
-      final_sobreventa:
-        text: End of the presale.
+      final_fallido:
+        text: 'End of the presale incident.'
         ending:
-          title: Overselling
-          text: 'Checking in the application leaves a window between reading and writing: more tickets were sold than existed. The guarantee must come from the database.'
+          title: 'Overselling or critical integrity loss'
+          text: 'Relying on in-memory checks or dropping constraints and durability caused real overselling or unbacked charges, forcing emergency refunds and reputational damage.'
           score: 0.1

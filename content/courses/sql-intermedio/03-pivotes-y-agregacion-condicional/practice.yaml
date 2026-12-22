@@ -1,0 +1,214 @@
+type: CODE
+shared:
+  language: sql
+  hidden:
+    count: 10
+content:
+  es:
+    title: 'Ticket finanzas: resumen pivotado y tasa de cobro por región'
+    instructions: |
+      **Contexto:** el área de finanzas solicita un reporte por región que muestre en una sola fila los totales cobrados, los pendientes y la tasa de cobro efectiva sin fallar cuando una región solo tenga facturas anuladas.
+
+      **Requisitos:**
+      1. Agrupa `facturas` por `region` devolviendo exactamente: `region`, `total_pagado`, `total_pendiente` y `tasa_cobro_pct`.
+      2. `total_pagado`: suma de `monto` con `estado = 'pagada'` (`0` si no hay ninguna).
+      3. `total_pendiente`: suma de `monto` con `estado = 'pendiente'` (`0` si no hay ninguna).
+      4. `tasa_cobro_pct`: porcentaje `100.0 * total_pagado / (total_pagado + total_pendiente)` redondeado a **1 decimal** (`ROUND(..., 1)`). Excluye las facturas `'anulada'` del denominador y devuelve `0` si `total_pagado + total_pendiente = 0` (usa `NULLIF` + `COALESCE`).
+      5. Incluye **todas** las regiones presentes en `facturas` (incluso las que solo tengan facturas anuladas) y ordena por `region` ascendente.
+    starter: |
+      -- Construye el reporte pivotado por región con CASE y protege la división con NULLIF
+      SELECT
+        region
+      FROM facturas
+      GROUP BY region
+      ORDER BY region;
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE facturas (
+          id     int PRIMARY KEY,
+          region text NOT NULL,
+          estado text NOT NULL, -- 'pagada', 'pendiente' o 'anulada'
+          monto  numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: 'Dos regiones con pagadas, pendientes y anuladas'
+        data:
+          facturas:
+            - { id: 1, region: norte, estado: pagada, monto: 300 }
+            - { id: 2, region: norte, estado: pendiente, monto: 100 }
+            - { id: 3, region: norte, estado: anulada, monto: 50 }
+            - { id: 4, region: sur, estado: pagada, monto: 150 }
+            - { id: 5, region: sur, estado: pendiente, monto: 350 }
+        expected:
+          - [norte, 300, 100, 75]
+          - [sur, 150, 350, 30]
+      - name: 'Región solo con anuladas (denominador cero) y región solo pendiente'
+        data:
+          facturas:
+            - { id: 1, region: este, estado: anulada, monto: 200 }
+            - { id: 2, region: oeste, estado: pendiente, monto: 120 }
+        expected:
+          - [este, 0, 0, 0]
+          - [oeste, 0, 120, 0]
+      - name: 'Redondeo a un decimal (100 / 300 = 33.3 %)'
+        data:
+          facturas:
+            - { id: 1, region: centro, estado: pagada, monto: 100 }
+            - { id: 2, region: centro, estado: pendiente, monto: 200 }
+        expected:
+          - [centro, 100, 200, 33.3]
+      - name: 'Tabla vacía devuelve cero filas'
+        data:
+          facturas: []
+        expected: []
+    hidden:
+      data:
+        type: object
+        fields:
+          facturas:
+            type: array
+            minLength: 3
+            maxLength: 18
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                region: { type: pick, values: [centro, este, norte, oeste, sur] }
+                estado: { type: pick, values: [pagada, pagada, pendiente, pendiente, anulada] }
+                monto: { type: pick, values: [50, 75, 100, 150, 200, 300] }
+      edgeCases:
+        - data:
+            facturas:
+              - { id: 1, region: este, estado: anulada, monto: 500 }
+              - { id: 2, region: este, estado: anulada, monto: 250 }
+        - data:
+            facturas:
+              - { id: 1, region: norte, estado: pagada, monto: 250 }
+              - { id: 2, region: norte, estado: anulada, monto: 100 }
+        - data:
+            facturas:
+              - { id: 1, region: sur, estado: pagada, monto: 200 }
+              - { id: 2, region: sur, estado: pendiente, monto: 100 }
+        - data:
+            facturas: []
+      reference: |
+        SELECT
+          region,
+          SUM(CASE WHEN estado = 'pagada' THEN monto ELSE 0 END) AS total_pagado,
+          SUM(CASE WHEN estado = 'pendiente' THEN monto ELSE 0 END) AS total_pendiente,
+          COALESCE(
+            ROUND(
+              100.0 * SUM(CASE WHEN estado = 'pagada' THEN monto ELSE 0 END)
+              / NULLIF(SUM(CASE WHEN estado IN ('pagada', 'pendiente') THEN monto ELSE 0 END), 0),
+              1
+            ),
+            0
+          ) AS tasa_cobro_pct
+        FROM facturas
+        GROUP BY region
+        ORDER BY region;
+  en:
+    title: 'Finance ticket: pivoted summary and collection rate by region'
+    instructions: |
+      **Context:** Finance needs a single-row-per-region billing report showing paid totals, pending totals, and effective collection rate without crashing when a region only contains voided invoices.
+
+      **Requirements:**
+      1. Group `invoices` by `region` returning exactly `region`, `paid_total`, `pending_total`, and `collection_rate_pct`.
+      2. `paid_total`: sum of `amount` where `status = 'paid'` (`0` if none).
+      3. `pending_total`: sum of `amount` where `status = 'pending'` (`0` if none).
+      4. `collection_rate_pct`: percentage `100.0 * paid_total / (paid_total + pending_total)` rounded to **1 decimal place** (`ROUND(..., 1)`). Exclude `'void'` invoices from the denominator and return `0` when `paid_total + pending_total = 0` (use `NULLIF` + `COALESCE`).
+      5. Include **every** region present in `invoices` (even regions with only voided rows) and sort by `region` ascending.
+    starter: |
+      -- Build the pivoted regional report with CASE and guard division with NULLIF
+      SELECT
+        region
+      FROM invoices
+      GROUP BY region
+      ORDER BY region;
+    sql:
+      orderMatters: true
+      schema: |
+        CREATE TABLE invoices (
+          id     int PRIMARY KEY,
+          region text NOT NULL,
+          status text NOT NULL, -- 'paid', 'pending', or 'void'
+          amount numeric(10,2) NOT NULL
+        );
+    visibleTests:
+      - name: 'Two regions with paid, pending, and voided invoices'
+        data:
+          invoices:
+            - { id: 1, region: north, status: paid, amount: 300 }
+            - { id: 2, region: north, status: pending, amount: 100 }
+            - { id: 3, region: north, status: void, amount: 50 }
+            - { id: 4, region: south, status: paid, amount: 150 }
+            - { id: 5, region: south, status: pending, amount: 350 }
+        expected:
+          - [north, 300, 100, 75]
+          - [south, 150, 350, 30]
+      - name: 'Void-only region (zero denominator) and pending-only region'
+        data:
+          invoices:
+            - { id: 1, region: east, status: void, amount: 200 }
+            - { id: 2, region: west, status: pending, amount: 120 }
+        expected:
+          - [east, 0, 0, 0]
+          - [west, 0, 120, 0]
+      - name: 'Rounding to one decimal place (100 / 300 = 33.3%)'
+        data:
+          invoices:
+            - { id: 1, region: central, status: paid, amount: 100 }
+            - { id: 2, region: central, status: pending, amount: 200 }
+        expected:
+          - [central, 100, 200, 33.3]
+      - name: 'Empty table returns zero rows'
+        data:
+          invoices: []
+        expected: []
+    hidden:
+      data:
+        type: object
+        fields:
+          invoices:
+            type: array
+            minLength: 3
+            maxLength: 18
+            of:
+              type: object
+              fields:
+                id: { type: index }
+                region: { type: pick, values: [central, east, north, south, west] }
+                status: { type: pick, values: [paid, paid, pending, pending, void] }
+                amount: { type: pick, values: [50, 75, 100, 150, 200, 300] }
+      edgeCases:
+        - data:
+            invoices:
+              - { id: 1, region: east, status: void, amount: 500 }
+              - { id: 2, region: east, status: void, amount: 250 }
+        - data:
+            invoices:
+              - { id: 1, region: north, status: paid, amount: 250 }
+              - { id: 2, region: north, status: void, amount: 100 }
+        - data:
+            invoices:
+              - { id: 1, region: south, status: paid, amount: 200 }
+              - { id: 2, region: south, status: pending, amount: 100 }
+        - data:
+            invoices: []
+      reference: |
+        SELECT
+          region,
+          SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END) AS paid_total,
+          SUM(CASE WHEN status = 'pending' THEN amount ELSE 0 END) AS pending_total,
+          COALESCE(
+            ROUND(
+              100.0 * SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END)
+              / NULLIF(SUM(CASE WHEN status IN ('paid', 'pending') THEN amount ELSE 0 END), 0),
+              1
+            ),
+            0
+          ) AS collection_rate_pct
+        FROM invoices
+        GROUP BY region
+        ORDER BY region;

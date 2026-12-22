@@ -1,0 +1,338 @@
+type: SIMULATION
+content:
+  es:
+    title: 'Martes crítico: bloat MVCC y migración sin downtime sobre 180M filas'
+    intro: 'Eres staff backend/DBA en una plataforma de facturación. La tabla `eventos_factura` (140 GB, 180M filas) dispara alertas de bloat MVCC el mismo día de una migración urgente en horario laboral.'
+    competencies:
+      - { id: disponibilidad, label: Disponibilidad en producción }
+      - { id: mantenimiento, label: Rigor MVCC y migraciones }
+      - { id: seguridad, label: Control de riesgo operativo }
+    start: inicio
+    nodes:
+      inicio:
+        text: '11:05 a. m.: `eventos_factura` (140 GB) marca 45 % de tuplas muertas y `age(relfrozenxid)` sube rápido. En `pg_stat_activity` descubres una sesión de BI en estado `idle in transaction` abierta desde hace 14 horas y `autovacuum_vacuum_scale_factor` en el valor por defecto `0.2`. ¿Qué haces primero?'
+        choices:
+          - text: 'Terminar la sesión BI en `idle in transaction` que retiene el horizonte `xmin`, fijar `idle_in_transaction_session_timeout` al rol de BI y bajar `autovacuum_vacuum_scale_factor = 0.02` en la tabla.'
+            next: bloat_control
+            effects: { mantenimiento: 2, disponibilidad: 2 }
+            feedback: 'Liberar `xmin` permite que `autovacuum` recupere el espacio muerto de inmediato sin bloquear lecturas ni escrituras.'
+          - text: 'Ejecutar `VACUUM FULL eventos_factura;` ahora mismo para compactar los 140 GB lo antes posible.'
+            next: bloqueo_vacuum
+            effects: { disponibilidad: -3, seguridad: -1 }
+            feedback: '`VACUUM FULL` toma bloqueo `ACCESS EXCLUSIVE` y paraliza toda la tabla durante horas.'
+          - text: 'Desactivar `autovacuum` en `eventos_factura` durante el horario laboral para reducir uso de disco.'
+            next: final_fallido
+            effects: { mantenimiento: -3, seguridad: -2 }
+            feedback: 'Apagar `autovacuum` acelera el bloat y empuja el clúster hacia un paro total por transaction ID wraparound.'
+      bloqueo_vacuum:
+        text: 'Seis minutos después de lanzar `VACUUM FULL`, todos los pods web devuelven 503 porque `ACCESS EXCLUSIVE` bloquea incluso los `SELECT` de facturación. El tamaño estimado de reescritura tardaría 90 minutos.'
+        choices:
+          - text: 'Cancelar inmediatamente `VACUUM FULL` con `pg_cancel_backend(pid)`, cerrar la sesión BI colgada y planificar recuperación online con `VACUUM` normal o `pg_repack`.'
+            next: bloat_control
+            effects: { disponibilidad: 2, seguridad: 1 }
+            feedback: 'Cancelar el bloqueo exclusivo restaura la facturación al instante y permite abordar el bloat sin caída.'
+          - text: 'Dejar correr `VACUUM FULL` los 90 minutos restantes para aprovechar que ya empezó.'
+            next: final_fallido
+            effects: { disponibilidad: -3, seguridad: -2 }
+            feedback: 'Mantener 90 minutos de caída total en horario pico incumple el SLA contractual.'
+          - text: 'Ejecutar `kill -9` sobre el proceso principal de PostgreSQL para liberar la tabla.'
+            next: final_fallido
+            effects: { seguridad: -3, disponibilidad: -2 }
+            feedback: 'Matar PostgreSQL con `kill -9` dispara recuperación por crash y deja todo el clúster fuera de línea.'
+      bloat_control:
+        text: 'Cerrada la sesión BI, `autovacuum` comienza a limpiar tuplas muertas sin afectar el p99. El equipo de producto confirma que la migración de hoy (añadir columna `moneda` y restricción `CHECK (total >= 0)`) debe salir esta tarde. ¿Cómo preparas el terreno?'
+        choices:
+          - text: 'Confirmar que `age(relfrozenxid)` baja, monitorear `pg_stat_progress_vacuum` y pasar a revisar la migración aplicando `lock_timeout` y pasos no bloqueantes.'
+            next: migracion_columna
+            effects: { mantenimiento: 2, seguridad: 1 }
+            feedback: 'Validar la salud del vacuum antes de tocar el esquema evita sorpresas de contención durante la migración.'
+          - text: 'Lanzar la migración DDL de inmediato en paralelo sin configurar `lock_timeout` para ahorrar tiempo.'
+            next: cola_locks
+            effects: { disponibilidad: -2, seguridad: -1 }
+            feedback: 'Un DDL sin `lock_timeout` mientras corren lecturas largas puede formar un atasco de bloqueos en segundos.'
+          - text: 'Ignorar el avance de `age(relfrozenxid)` y no volver a tocar los parámetros de `autovacuum`.'
+            next: final_deficiente
+            effects: { mantenimiento: -2, seguridad: -1 }
+            feedback: 'Sin seguimiento ni tuning permanente, la tabla volverá a disparar el bloat en el próximo cierre mensual.'
+      migracion_columna:
+        text: 'Debes desplegar sobre `eventos_factura` (PostgreSQL 16, 180M filas): 1) nueva columna `moneda text NOT NULL DEFAULT ''USD''`, y 2) restricción `CHECK (total >= 0)`. ¿Qué estrategia DDL aplicas?'
+        choices:
+          - text: 'Usar `SET lock_timeout = ''2s''`; añadir `moneda text NOT NULL DEFAULT ''USD''` (instantáneo en PG 11+); y añadir el `CHECK` en dos pasos: primero `NOT VALID` y luego `VALIDATE CONSTRAINT`.'
+            next: validacion_check
+            effects: { mantenimiento: 2, disponibilidad: 2 }
+            feedback: 'El default constante es solo metadato, `lock_timeout` protege el tráfico y `NOT VALID` evita escanear 140 GB bajo bloqueo exclusivo.'
+          - text: 'Ejecutar `ALTER TABLE eventos_factura ADD CONSTRAINT chk_total CHECK (total >= 0);` directamente sin `NOT VALID` ni `lock_timeout`.'
+            next: cola_locks
+            effects: { disponibilidad: -2, mantenimiento: -2 }
+            feedback: 'Sin `NOT VALID`, PostgreSQL retiene `ACCESS EXCLUSIVE` mientras recorre las 180M filas completas.'
+          - text: 'Añadir `moneda` nullable y ejecutar un único `UPDATE eventos_factura SET moneda = ''USD''` sobre las 180M filas en una transacción.'
+            next: final_fallido
+            effects: { mantenimiento: -3, disponibilidad: -2 }
+            feedback: 'Reescribir 180M filas de golpe duplica la tabla a 280 GB, llena el WAL y tumba las réplicas.'
+      cola_locks:
+        text: 'Un reporte financiero de 45 s retuvo `ACCESS SHARE`. Tu `ALTER TABLE` sin `lock_timeout` quedó esperando `ACCESS EXCLUSIVE`, y ahora 2 400 consultas de usuarios están congeladas detrás de él (*lock queue pile-up*).'
+        choices:
+          - text: 'Cancelar de inmediato el `ALTER TABLE`, envolver el DDL con `SET lock_timeout = ''2s''` + reintento con pausa, y dividir el `CHECK` en `NOT VALID` y `VALIDATE CONSTRAINT`.'
+            next: validacion_check
+            effects: { disponibilidad: 2, seguridad: 2 }
+            feedback: 'Cancelar el DDL destraba la cola en milisegundos y `lock_timeout` impide volver a bloquear la app.'
+          - text: 'Esperar 45 s a que termine el reporte para que el `ALTER TABLE` entre después y siga escaneando.'
+            next: final_deficiente
+            effects: { disponibilidad: -2, seguridad: -1 }
+            feedback: 'Tras esos 45 s, el escaneo del `CHECK` sin `NOT VALID` extiende la caída varios minutos más.'
+          - text: 'Desactivar temporalmente el balanceador de carga durante 10 minutos sin avisar a clientes.'
+            next: final_fallido
+            effects: { disponibilidad: -3, seguridad: -2 }
+            feedback: 'Convertiste una migración online en una caída no programada completamente evitable.'
+      validacion_check:
+        text: 'La columna `moneda` y el `CHECK ... NOT VALID` entraron en 35 ms con cero impacto. Ahora debes validar el histórico del `CHECK` y rellenar la columna opcional `pais_iso` en 60 millones de registros existentes.'
+        choices:
+          - text: 'Correr `ALTER TABLE ... VALIDATE CONSTRAINT` (`SHARE UPDATE EXCLUSIVE`, sin bloquear tráfico) y hacer el backfill de `pais_iso` en lotes de 5 000 filas con `COMMIT` por lote y control de lag de réplica.'
+            next: expand_contract
+            effects: { mantenimiento: 2, disponibilidad: 2 }
+            feedback: 'Validar en línea y actualizar en lotes acotados mantiene el WAL, el bloat y el lag de réplicas bajo control.'
+          - text: 'Ejecutar `VALIDATE CONSTRAINT` y luego un único `UPDATE eventos_factura SET pais_iso = ... WHERE pais_iso IS NULL` sobre los 60 millones de filas.'
+            next: bloat_backfill
+            effects: { mantenimiento: -2, disponibilidad: -1 }
+            feedback: 'Un `UPDATE` masivo de 60M filas en una sola transacción vuelve a disparar bloat, WAL y retención de bloqueos.'
+          - text: 'Dejar la restricción en estado `NOT VALID` indefinidamente sin validar nunca los datos históricos.'
+            next: final_aceptable
+            effects: { mantenimiento: -1, seguridad: -1 }
+            feedback: 'Evitas downtime hoy, pero el optimizador no puede aprovechar la restricción y el histórico queda sin auditar.'
+      bloat_backfill:
+        text: 'El `UPDATE` de 60 millones de filas disparó 55 GB de WAL, el lag de la réplica de lectura subió a 4 minutos y el disco primario llegó al 88 %.'
+        choices:
+          - text: 'Abortar la transacción gigante, cambiar a un script por lotes de 5 000 filas ordenados por `id` con pausas y correr `VACUUM ANALYZE` periódico entre bloques.'
+            next: expand_contract
+            effects: { mantenimiento: 2, seguridad: 2 }
+            feedback: 'El backfill incremental recupera el lag de réplicas y permite que `autovacuum` recicle el espacio entre lotes.'
+          - text: 'Subir el lote a 15 millones de filas por transacción sin monitorear réplicas para acabar rápido.'
+            next: final_deficiente
+            effects: { disponibilidad: -2, mantenimiento: -2 }
+            feedback: 'Lotes gigantes siguen asfixiando disco, WAL y réplicas de lectura.'
+          - text: 'Dejar el backfill incompleto a la mitad sin plan de reanudación ni validación.'
+            next: final_aceptable
+            effects: { mantenimiento: -1 }
+            feedback: 'Detuviste el daño de disco, pero los informes quedan inconsistentes con mitad de filas nulas.'
+      expand_contract:
+        text: 'Para el próximo despliegue, ingeniería pide renombrar la columna `correo` a `email_contacto` en `eventos_factura`, usada por 12 microservicios con *rolling deploy* de 15 minutos.'
+        choices:
+          - text: 'Aplicar **Expand and Contract**: 1) crear `email_contacto` + doble escritura, 2) backfill por lotes, 3) desplegar microservicios leyendo de `email_contacto`, 4) eliminar `correo` en un despliegue posterior.'
+            next: cierre_operacion
+            effects: { disponibilidad: 2, mantenimiento: 2 }
+            feedback: 'Los pods viejos y nuevos conviven sin errores durante todo el rolling deploy.'
+          - text: 'Ejecutar `ALTER TABLE eventos_factura RENAME COLUMN correo TO email_contacto` justo antes de desplegar los pods nuevos.'
+            next: final_deficiente
+            effects: { disponibilidad: -3, seguridad: -2 }
+            feedback: 'Durante los 15 minutos del rolling deploy, los pods antiguos fallan con `column correo does not exist`.'
+          - text: 'Crear una tabla paralela duplicada sincronizada una vez cada noche mediante un job cron.'
+            next: final_aceptable
+            effects: { mantenimiento: -2 }
+            feedback: 'Evitas la caída inmediata pero introduces duplicación, lag de 24 horas y alta deuda operativa.'
+      cierre_operacion:
+        text: 'El bloat bajó al 6 %, la migración cerró con cero downtime y todos los servicios operan estables. ¿Qué controles permanentes implementas para evitar que este incidente se repita?'
+        choices:
+          - text: 'Añadir un linter de migraciones en CI (`lock_timeout`, `CONCURRENTLY`, `NOT VALID`), alertas de `age(relfrozenxid)` y dead tuples, e `idle_in_transaction_session_timeout` en roles de BI.'
+            next: final_ideal
+            effects: { seguridad: 2, mantenimiento: 2 }
+            feedback: 'Automatizar las reglas en CI y en los roles de PostgreSQL impide que el error humano regrese en futuros PRs.'
+          - text: 'Enviar un documento de recomendaciones al canal de ingeniería sin agregar linters ni timeouts en roles.'
+            next: final_aceptable
+            effects: { seguridad: -1 }
+            feedback: 'Las recomendaciones manuales se olvidan en la siguiente urgencia del trimestre.'
+          - text: 'Bloquear cualquier migración de base de datos durante los próximos seis meses.'
+            next: final_deficiente
+            effects: { disponibilidad: -1, seguridad: -2 }
+            feedback: 'Congelar cambios paraliza al producto sin corregir ni `autovacuum` ni los procesos de despliegue.'
+      final_ideal:
+        text: 'Fin del incidente de mantenimiento y migración.'
+        ending:
+          title: 'Operación impecable: MVCC sano y cero downtime'
+          text: 'Desbloqueaste `xmin`, ajustaste `autovacuum` por tabla, aplicaste `lock_timeout` + `NOT VALID`/`VALIDATE CONSTRAINT`, ejecutaste backfills por lotes, diseñaste Expand and Contract y automatizaste controles en CI.'
+          score: 1
+      final_aceptable:
+        text: 'Fin del incidente de mantenimiento y migración.'
+        ending:
+          title: 'Incidente contenido, pero con deuda operativa'
+          text: 'Evitaste una caída mayor en horario pico, pero dejaste sin cerrar validaciones, controles automáticos en CI o consistencia de datos que obligarán a retrabajo.'
+          score: 0.7
+      final_deficiente:
+        text: 'Fin del incidente de mantenimiento y migración.'
+        ending:
+          title: 'Degradación grave de servicio o errores de despliegue'
+          text: 'Los bloqueos sin `lock_timeout`, backfills desmedidos o cambios de esquema incompatibles causaron errores visibles en producción y presión severa sobre réplicas.'
+          score: 0.4
+      final_fallido:
+        text: 'Fin del incidente de mantenimiento y migración.'
+        ending:
+          title: 'Caída total de producción o riesgo de wraparound'
+          text: 'Ejecutar `VACUUM FULL` en vivo, apagar `autovacuum`, forzar `kill -9` o reescribir 180M filas en una transacción dejó la plataforma fuera de línea.'
+          score: 0.1
+  en:
+    title: 'Critical Tuesday: MVCC bloat and zero-downtime migration on 180M rows'
+    intro: 'You are staff backend/DBA for a billing platform. The core `invoice_events` table (140 GB, 180M rows) triggers MVCC bloat alerts on the exact day of an urgent live schema migration.'
+    competencies:
+      - { id: disponibilidad, label: Production availability }
+      - { id: mantenimiento, label: MVCC & migration rigor }
+      - { id: seguridad, label: Operational risk control }
+    start: inicio
+    nodes:
+      inicio:
+        text: '11:05 a.m.: `invoice_events` (140 GB) hits 45% dead tuples and `age(relfrozenxid)` is climbing fast. `pg_stat_activity` reveals a BI session sitting `idle in transaction` for 14 hours, and `autovacuum_vacuum_scale_factor` is still at the default `0.2`. What do you do first?'
+        choices:
+          - text: 'Terminate the `idle in transaction` BI session pinning the `xmin` horizon, set `idle_in_transaction_session_timeout` on the BI role, and lower `autovacuum_vacuum_scale_factor = 0.02` on the table.'
+            next: bloat_control
+            effects: { mantenimiento: 2, disponibilidad: 2 }
+            feedback: 'Releasing `xmin` lets `autovacuum` immediately reclaim dead tuples without blocking reads or writes.'
+          - text: 'Run `VACUUM FULL invoice_events;` right now to compact the 140 GB table as fast as possible.'
+            next: bloqueo_vacuum
+            effects: { disponibilidad: -3, seguridad: -1 }
+            feedback: '`VACUUM FULL` takes an `ACCESS EXCLUSIVE` lock and freezes all traffic to the table for hours.'
+          - text: 'Disable `autovacuum` on `invoice_events` during business hours to save disk I/O.'
+            next: final_fallido
+            effects: { mantenimiento: -3, seguridad: -2 }
+            feedback: 'Disabling `autovacuum` accelerates bloat and steers the cluster toward a transaction ID wraparound outage.'
+      bloqueo_vacuum:
+        text: 'Six minutes after starting `VACUUM FULL`, web pods throw 503 errors because `ACCESS EXCLUSIVE` blocks even billing `SELECT`s. Rewriting 140 GB will take roughly 90 minutes.'
+        choices:
+          - text: 'Cancel `VACUUM FULL` immediately with `pg_cancel_backend(pid)`, close the stuck BI session, and plan online cleanup via regular `VACUUM` or `pg_repack`.'
+            next: bloat_control
+            effects: { disponibilidad: 2, seguridad: 1 }
+            feedback: 'Canceling the exclusive lock restores live billing within seconds while enabling online bloat remediation.'
+          - text: 'Let `VACUUM FULL` keep running for the remaining 90 minutes since it already started.'
+            next: final_fallido
+            effects: { disponibilidad: -3, seguridad: -2 }
+            feedback: 'Allowing a 90-minute peak-hour outage breaches customer SLAs.'
+          - text: 'Run `kill -9` on the main PostgreSQL process to force locks clear.'
+            next: final_fallido
+            effects: { seguridad: -3, disponibilidad: -2 }
+            feedback: 'Killing PostgreSQL with `kill -9` triggers crash recovery and takes the entire cluster offline.'
+      bloat_control:
+        text: 'With the BI session gone, `autovacuum` starts cleaning dead tuples with zero p99 impact. Product confirms today''s migration (adding column `currency` and `CHECK (total >= 0)`) still needs to ship this afternoon. How do you prepare?'
+        choices:
+          - text: 'Verify `age(relfrozenxid)` drops, watch `pg_stat_progress_vacuum`, and review the migration plan with `lock_timeout` and non-blocking DDL steps.'
+            next: migracion_columna
+            effects: { mantenimiento: 2, seguridad: 1 }
+            feedback: 'Confirming vacuum health before altering schema prevents lock surprises during rollout.'
+          - text: 'Launch the DDL migration right away without `lock_timeout` to save time.'
+            next: cola_locks
+            effects: { disponibilidad: -2, seguridad: -1 }
+            feedback: 'Running DDL without `lock_timeout` alongside slow reads can trigger a lock queue pile-up in seconds.'
+          - text: 'Ignore `age(relfrozenxid)` trends and leave `autovacuum` defaults untouched.'
+            next: final_deficiente
+            effects: { mantenimiento: -2, seguridad: -1 }
+            feedback: 'Without permanent tuning and monitoring, bloat will return at the next month-end billing run.'
+      migracion_columna:
+        text: 'You must deploy onto `invoice_events` (PostgreSQL 16, 180M rows): 1) new column `currency text NOT NULL DEFAULT ''USD''`, and 2) `CHECK (total >= 0)`. Which DDL plan do you execute?'
+        choices:
+          - text: 'Set `lock_timeout = ''2s''`; add `currency text NOT NULL DEFAULT ''USD''` (instant in PG 11+); and add the `CHECK` in two steps: `NOT VALID` first, then `VALIDATE CONSTRAINT`.'
+            next: validacion_check
+            effects: { mantenimiento: 2, disponibilidad: 2 }
+            feedback: 'Constant defaults are metadata-only, `lock_timeout` shields live traffic, and `NOT VALID` avoids scanning 140 GB under an exclusive lock.'
+          - text: 'Run `ALTER TABLE invoice_events ADD CONSTRAINT chk_total CHECK (total >= 0);` directly with no `NOT VALID` or `lock_timeout`.'
+            next: cola_locks
+            effects: { disponibilidad: -2, mantenimiento: -2 }
+            feedback: 'Without `NOT VALID`, PostgreSQL holds `ACCESS EXCLUSIVE` while scanning all 180M rows.'
+          - text: 'Add nullable `currency` and run a single `UPDATE invoice_events SET currency = ''USD''` across all 180M rows in one transaction.'
+            next: final_fallido
+            effects: { mantenimiento: -3, disponibilidad: -2 }
+            feedback: 'Rewriting 180M rows in one transaction doubles table size to 280 GB, floods WAL, and crashes replicas.'
+      cola_locks:
+        text: 'A 45-second finance query held `ACCESS SHARE`. Your `ALTER TABLE` without `lock_timeout` queued for `ACCESS EXCLUSIVE`, and now 2,400 live user queries are frozen behind it (*lock queue pile-up*).'
+        choices:
+          - text: 'Cancel the `ALTER TABLE` immediately, wrap the DDL in `SET lock_timeout = ''2s''` with retry backoff, and split the `CHECK` into `NOT VALID` + `VALIDATE CONSTRAINT`.'
+            next: validacion_check
+            effects: { disponibilidad: 2, seguridad: 2 }
+            feedback: 'Canceling the DDL drains the lock queue in milliseconds, and `lock_timeout` prevents repeat pile-ups.'
+          - text: 'Wait 45 seconds for the report to finish so `ALTER TABLE` can grab the lock and start scanning.'
+            next: final_deficiente
+            effects: { disponibilidad: -2, seguridad: -1 }
+            feedback: 'After waiting 45 seconds, the full-table scan without `NOT VALID` stretches the outage for minutes.'
+          - text: 'Drain the load balancer for 10 minutes with no customer notice.'
+            next: final_fallido
+            effects: { disponibilidad: -3, seguridad: -2 }
+            feedback: 'You turned an online migration into an unscheduled full outage.'
+      validacion_check:
+        text: 'Both `currency` and `CHECK ... NOT VALID` applied in 35 ms with zero impact. Now you must validate historical rows for the `CHECK` and backfill an optional `country_iso` column across 60 million existing rows.'
+        choices:
+          - text: 'Run `ALTER TABLE ... VALIDATE CONSTRAINT` (`SHARE UPDATE EXCLUSIVE`, non-blocking) and backfill `country_iso` in 5,000-row batches committing per batch while monitoring replica lag.'
+            next: expand_contract
+            effects: { mantenimiento: 2, disponibilidad: 2 }
+            feedback: 'Online validation plus paced small-batch updates keep WAL, bloat, and replica lag tightly bounded.'
+          - text: 'Run `VALIDATE CONSTRAINT` and then a single `UPDATE invoice_events SET country_iso = ... WHERE country_iso IS NULL` across all 60M rows.'
+            next: bloat_backfill
+            effects: { mantenimiento: -2, disponibilidad: -1 }
+            feedback: 'One 60M-row `UPDATE` reintroduces massive dead-tuple bloat, WAL surges, and lock contention.'
+          - text: 'Leave the constraint `NOT VALID` permanently and never scan historical records.'
+            next: final_aceptable
+            effects: { mantenimiento: -1, seguridad: -1 }
+            feedback: 'Downtime is avoided today, yet the planner cannot trust the constraint and historical data stays unverified.'
+      bloat_backfill:
+        text: 'The single 60M-row `UPDATE` generated 55 GB of WAL, pushed read-replica lag to 4 minutes, and drove primary disk utilization to 88%.'
+        choices:
+          - text: 'Abort the giant transaction, switch to a 5,000-row `id`-ordered batched script with pacing, and run periodic `VACUUM ANALYZE` between waves.'
+            next: expand_contract
+            effects: { mantenimiento: 2, seguridad: 2 }
+            feedback: 'Batched backfilling lets replicas catch up and allows `autovacuum` to recycle space continuously.'
+          - text: 'Switch to 15-million-row batches without watching replica lag just to finish faster.'
+            next: final_deficiente
+            effects: { disponibilidad: -2, mantenimiento: -2 }
+            feedback: 'Huge batches keep choking disk space, WAL throughput, and read replicas.'
+          - text: 'Stop the backfill halfway with half the rows still `NULL` and no completion plan.'
+            next: final_aceptable
+            effects: { mantenimiento: -1 }
+            feedback: 'Disk pressure stops, yet analytics reports stay inconsistent across partially populated rows.'
+      expand_contract:
+        text: 'Next sprint, engineering wants to rename column `correo` to `contact_email` on `invoice_events`, queried by 12 microservices deployed via a 15-minute rolling rollout.'
+        choices:
+          - text: 'Use **Expand and Contract**: 1) add `contact_email` + dual-write, 2) batched backfill, 3) roll out services reading `contact_email`, 4) drop `correo` in a follow-up deploy.'
+            next: cierre_operacion
+            effects: { disponibilidad: 2, mantenimiento: 2 }
+            feedback: 'Both old and new service pods run side by side cleanly throughout the entire rolling deployment.'
+          - text: 'Run `ALTER TABLE invoice_events RENAME COLUMN correo TO contact_email` right before starting the new pod rollout.'
+            next: final_deficiente
+            effects: { disponibilidad: -3, seguridad: -2 }
+            feedback: 'Throughout the 15-minute rolling deploy, old pods crash with `column correo does not exist`.'
+          - text: 'Maintain a duplicated parallel table synced once nightly by a cron job.'
+            next: final_aceptable
+            effects: { mantenimiento: -2 }
+            feedback: 'Immediate outage is avoided at the cost of 24-hour staleness and heavy maintenance overhead.'
+      cierre_operacion:
+        text: 'Bloat is down to 6%, the migration closed with zero downtime, and all services are green. Which permanent safeguards do you put in place so this incident never recurs?'
+        choices:
+          - text: 'Add a CI migration linter (`lock_timeout`, `CONCURRENTLY`, `NOT VALID`), alerts for `age(relfrozenxid)` and dead tuples, and `idle_in_transaction_session_timeout` on BI roles.'
+            next: final_ideal
+            effects: { seguridad: 2, mantenimiento: 2 }
+            feedback: 'Enforcing guardrails automatically in CI and PostgreSQL roles stops human error from sneaking back in.'
+          - text: 'Post a reminder of best practices in engineering chat without adding CI linters or role timeouts.'
+            next: final_aceptable
+            effects: { seguridad: -1 }
+            feedback: 'Manual guidelines fade the moment the next urgent deadline arrives.'
+          - text: 'Freeze all database migrations for the next six months.'
+            next: final_deficiente
+            effects: { disponibilidad: -1, seguridad: -2 }
+            feedback: 'Freezing schema evolution stalls product delivery without fixing `autovacuum` or deploy hygiene.'
+      final_ideal:
+        text: 'End of maintenance and migration incident.'
+        ending:
+          title: 'Textbook operations: healthy MVCC and zero downtime'
+          text: 'You unblocked `xmin`, tuned per-table `autovacuum`, enforced `lock_timeout` + `NOT VALID`/`VALIDATE CONSTRAINT`, ran paced batched backfills, designed Expand and Contract, and automated CI guardrails.'
+          score: 1
+      final_aceptable:
+        text: 'End of maintenance and migration incident.'
+        ending:
+          title: 'Incident contained, but operational debt remains'
+          text: 'You avoided a peak-hour outage, yet left unvalidated constraints, partial data, or missing CI safeguards that will require follow-up work.'
+          score: 0.7
+      final_deficiente:
+        text: 'End of maintenance and migration incident.'
+        ending:
+          title: 'Severe service degradation or rollout errors'
+          text: 'Lock queue pile-ups without `lock_timeout`, oversized backfills, or breaking column renames caused customer-facing errors and heavy replica stress.'
+          score: 0.4
+      final_fallido:
+        text: 'End of maintenance and migration incident.'
+        ending:
+          title: 'Full production outage or wraparound exposure'
+          text: 'Running live `VACUUM FULL`, disabling `autovacuum`, issuing `kill -9`, or rewriting 180M rows in one transaction knocked production offline.'
+          score: 0.1

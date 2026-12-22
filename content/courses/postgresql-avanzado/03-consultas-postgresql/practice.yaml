@@ -2,23 +2,30 @@ type: CODE
 shared:
   language: sql
   hidden:
-    count: 6
+    count: 10
 content:
   es:
-    title: Resumen de pedidos por cliente
+    title: 'Ticket operaciones: resumen de pedidos por cliente con FILTER'
     instructions: |
-      Para cada cliente muestra, en este orden:
+      **Contexto:** operaciones necesita un cuadro de mando por cliente en una sola pasada sobre la tabla `pedidos`, incluyendo clientes que aún no tienen ningún pedido pagado sin que aparezcan arriba por culpa de `NULL`.
 
-      - `cliente_id`
-      - `pedidos`: cuántos pedidos tiene en total,
-      - `pagados`: cuántos tienen estado `'pagado'`,
-      - `importe_pagado`: la suma del importe de sus pedidos pagados (**0** si no tiene ninguno).
-
-      Ordena por `importe_pagado` de mayor a menor y, en empate, por `cliente_id`. Usa `FILTER`.
+      **Requisitos:**
+      1. Agrupa `pedidos` por `cliente_id` devolviendo exactamente estas columnas en orden:
+         - `cliente_id`
+         - `pedidos`: total de pedidos del cliente en cualquier estado,
+         - `pagados`: cantidad de pedidos con `estado = 'pagado'`,
+         - `importe_pagado`: suma de `importe` de sus pedidos con `estado = 'pagado'` (`0` si no tiene ninguno).
+      2. Usa la cláusula `FILTER (WHERE ...)` de PostgreSQL y `COALESCE(..., 0)` para `importe_pagado`.
+      3. No filtres filas en el `WHERE` global: todos los clientes presentes en `pedidos` deben aparecer.
+      4. Ordena por `importe_pagado` de mayor a menor y, en caso de empate, por `cliente_id` ascendente.
     starter: |
-      SELECT cliente_id, COUNT(*) AS pedidos
+      -- Calcula pedidos, pagados e importe_pagado por cliente usando FILTER y COALESCE
+      SELECT
+        cliente_id,
+        COUNT(*) AS pedidos
       FROM pedidos
       GROUP BY cliente_id
+      ORDER BY cliente_id;
     sql:
       orderMatters: true
       schema: |
@@ -29,7 +36,7 @@ content:
           importe    numeric(10,2) NOT NULL
         );
     visibleTests:
-      - name: Tres clientes, uno sin pedidos pagados
+      - name: 'Tres clientes, uno sin pedidos pagados queda al final con 0'
         data:
           pedidos:
             - { id: 1, cliente_id: 1, estado: pagado, importe: 100 }
@@ -41,6 +48,27 @@ content:
           - [1, 2, 1, 100]
           - [2, 2, 2, 50.5]
           - [3, 1, 0, 0]
+      - name: 'Todos los clientes sin pagos empatan en 0 y ordenan por cliente_id'
+        data:
+          pedidos:
+            - { id: 1, cliente_id: 7, estado: cancelado, importe: 10 }
+            - { id: 2, cliente_id: 5, estado: pendiente, importe: 99 }
+        expected:
+          - [5, 1, 0, 0]
+          - [7, 1, 0, 0]
+      - name: 'Empate en importe_pagado positivo desempata por cliente_id'
+        data:
+          pedidos:
+            - { id: 1, cliente_id: 9, estado: pagado, importe: 75 }
+            - { id: 2, cliente_id: 4, estado: pagado, importe: 25 }
+            - { id: 3, cliente_id: 4, estado: pagado, importe: 50 }
+        expected:
+          - [4, 2, 2, 75]
+          - [9, 1, 1, 75]
+      - name: 'Tabla vacía devuelve cero filas'
+        data:
+          pedidos: []
+        expected: []
     hidden:
       data:
         type: object
@@ -48,12 +76,12 @@ content:
           pedidos:
             type: array
             minLength: 3
-            maxLength: 14
+            maxLength: 18
             of:
               type: object
               fields:
                 id: { type: index }
-                cliente_id: { type: pick, values: [1, 2, 3, 4] }
+                cliente_id: { type: pick, values: [1, 2, 3, 4, 5] }
                 estado: { type: pick, values: [pagado, pagado, pendiente, cancelado] }
                 importe: { type: pick, values: [10, 25.5, 40, 100, 250] }
       edgeCases:
@@ -61,40 +89,59 @@ content:
             pedidos:
               - { id: 1, cliente_id: 7, estado: cancelado, importe: 10 }
               - { id: 2, cliente_id: 5, estado: pendiente, importe: 99 }
+        - data:
+            pedidos:
+              - { id: 1, cliente_id: 3, estado: pagado, importe: 50 }
+              - { id: 2, cliente_id: 1, estado: pagado, importe: 50 }
+              - { id: 3, cliente_id: 2, estado: cancelado, importe: 500 }
+        - data:
+            pedidos:
+              - { id: 1, cliente_id: 1, estado: pagado, importe: 12.75 }
+              - { id: 2, cliente_id: 1, estado: pagado, importe: 12.25 }
+        - data:
+            pedidos: []
       reference: |
-        SELECT cliente_id,
-               COUNT(*) AS pedidos,
-               COUNT(*) FILTER (WHERE estado = 'pagado') AS pagados,
-               COALESCE(SUM(importe) FILTER (WHERE estado = 'pagado'), 0) AS importe_pagado
+        SELECT
+          cliente_id,
+          COUNT(*) AS pedidos,
+          COUNT(*) FILTER (WHERE estado = 'pagado') AS pagados,
+          COALESCE(SUM(importe) FILTER (WHERE estado = 'pagado'), 0) AS importe_pagado
         FROM pedidos
         GROUP BY cliente_id
-        ORDER BY importe_pagado DESC, cliente_id
+        ORDER BY importe_pagado DESC, cliente_id;
   en:
-    title: Order summary per customer
+    title: 'Operations ticket: customer order scorecard with FILTER'
     instructions: |
-      For each customer show, in this order:
+      **Context:** Operations needs a single-pass customer scorecard over `orders`, retaining customers with zero paid orders without letting `NULL` push them to the top of a descending sort.
 
-      - `customer_id`
-      - `orders`: how many orders they have in total,
-      - `paid_orders`: how many have status `'paid'`,
-      - `paid_amount`: the sum of the amount of their paid orders (**0** if they have none).
-
-      Sort by `paid_amount` from highest to lowest and, on ties, by `customer_id`. Use `FILTER`.
+      **Requirements:**
+      1. Group `orders` by `customer_id` returning exactly these columns in order:
+         - `customer_id`
+         - `orders`: total orders for the customer across all statuses,
+         - `paid_orders`: count of orders with `status = 'paid'`,
+         - `paid_amount`: sum of `amount` for orders with `status = 'paid'` (`0` if none).
+      2. Use PostgreSQL's `FILTER (WHERE ...)` clause together with `COALESCE(..., 0)` for `paid_amount`.
+      3. Do not filter rows in a global `WHERE`: every customer present in `orders` must appear.
+      4. Sort by `paid_amount` descending and break ties by `customer_id` ascending.
     starter: |
-      SELECT customer_id, COUNT(*) AS orders
+      -- Compute orders, paid_orders, and paid_amount per customer using FILTER and COALESCE
+      SELECT
+        customer_id,
+        COUNT(*) AS orders
       FROM orders
       GROUP BY customer_id
+      ORDER BY customer_id;
     sql:
       orderMatters: true
       schema: |
         CREATE TABLE orders (
           id          int PRIMARY KEY,
           customer_id int NOT NULL,
-          status      text NOT NULL, -- 'paid', 'pending' or 'cancelled'
+          status      text NOT NULL, -- 'paid', 'pending', or 'cancelled'
           amount      numeric(10,2) NOT NULL
         );
     visibleTests:
-      - name: Three customers, one with no paid orders
+      - name: 'Three customers, one with zero paid orders ranks last with 0'
         data:
           orders:
             - { id: 1, customer_id: 1, status: paid, amount: 100 }
@@ -106,6 +153,27 @@ content:
           - [1, 2, 1, 100]
           - [2, 2, 2, 50.5]
           - [3, 1, 0, 0]
+      - name: 'All customers with zero paid orders tie at 0 ordered by customer_id'
+        data:
+          orders:
+            - { id: 1, customer_id: 7, status: cancelled, amount: 10 }
+            - { id: 2, customer_id: 5, status: pending, amount: 99 }
+        expected:
+          - [5, 1, 0, 0]
+          - [7, 1, 0, 0]
+      - name: 'Tie on positive paid_amount breaks by ascending customer_id'
+        data:
+          orders:
+            - { id: 1, customer_id: 9, status: paid, amount: 75 }
+            - { id: 2, customer_id: 4, status: paid, amount: 25 }
+            - { id: 3, customer_id: 4, status: paid, amount: 50 }
+        expected:
+          - [4, 2, 2, 75]
+          - [9, 1, 1, 75]
+      - name: 'Empty table returns zero rows'
+        data:
+          orders: []
+        expected: []
     hidden:
       data:
         type: object
@@ -113,12 +181,12 @@ content:
           orders:
             type: array
             minLength: 3
-            maxLength: 14
+            maxLength: 18
             of:
               type: object
               fields:
                 id: { type: index }
-                customer_id: { type: pick, values: [1, 2, 3, 4] }
+                customer_id: { type: pick, values: [1, 2, 3, 4, 5] }
                 status: { type: pick, values: [paid, paid, pending, cancelled] }
                 amount: { type: pick, values: [10, 25.5, 40, 100, 250] }
       edgeCases:
@@ -126,11 +194,23 @@ content:
             orders:
               - { id: 1, customer_id: 7, status: cancelled, amount: 10 }
               - { id: 2, customer_id: 5, status: pending, amount: 99 }
+        - data:
+            orders:
+              - { id: 1, customer_id: 3, status: paid, amount: 50 }
+              - { id: 2, customer_id: 1, status: paid, amount: 50 }
+              - { id: 3, customer_id: 2, status: cancelled, amount: 500 }
+        - data:
+            orders:
+              - { id: 1, customer_id: 1, status: paid, amount: 12.75 }
+              - { id: 2, customer_id: 1, status: paid, amount: 12.25 }
+        - data:
+            orders: []
       reference: |
-        SELECT customer_id,
-               COUNT(*) AS orders,
-               COUNT(*) FILTER (WHERE status = 'paid') AS paid_orders,
-               COALESCE(SUM(amount) FILTER (WHERE status = 'paid'), 0) AS paid_amount
+        SELECT
+          customer_id,
+          COUNT(*) AS orders,
+          COUNT(*) FILTER (WHERE status = 'paid') AS paid_orders,
+          COALESCE(SUM(amount) FILTER (WHERE status = 'paid'), 0) AS paid_amount
         FROM orders
         GROUP BY customer_id
-        ORDER BY paid_amount DESC, customer_id
+        ORDER BY paid_amount DESC, customer_id;

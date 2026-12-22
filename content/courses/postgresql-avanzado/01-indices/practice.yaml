@@ -1,124 +1,353 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
-    title: La consulta lenta del panel
-    intro: El panel de pedidos tarda 9 segundos. Tienes acceso a la base de datos de pruebas con datos reales anonimizados.
-    itemsPerAttempt: 5
+    title: 'Diagnóstico con EXPLAIN ANALYZE y diseño de índices'
+    intro: 'Resuelve 10 escenarios seleccionados al azar sobre planes de ejecución, B-tree compuestos, índices parciales, GIN y creación online en PostgreSQL.'
+    itemsPerAttempt: 10
     items:
-      - id: explain
+      - id: explain-analyze-buffers
         kind: single
-        prompt: '¿Qué comando muestra el plan elegido **y** los tiempos reales de ejecución?'
+        prompt: 'El panel de pedidos tarda 9 segundos. Necesitas ver el plan elegido, el tiempo real por nodo y cuántas páginas se leyeron de caché o disco. ¿Qué comando ejecutas?'
         options:
-          - { text: '`EXPLAIN ANALYZE`', correct: true }
-          - { text: '`EXPLAIN`' }
-          - { text: '`ANALYZE`' }
-          - { text: '`VACUUM`' }
-        explanation: EXPLAIN solo estima; EXPLAIN ANALYZE ejecuta y mide. ANALYZE a secas actualiza estadísticas.
-      - id: seq-scan
+          - { text: '`EXPLAIN (ANALYZE, BUFFERS) SELECT ...`', correct: true }
+          - { text: '`EXPLAIN SELECT ...`' }
+          - { text: '`ANALYZE pedidos;`' }
+          - { text: '`VACUUM VERBOSE pedidos;`' }
+        explanation: '`EXPLAIN` solo estima; `EXPLAIN (ANALYZE, BUFFERS)` ejecuta la consulta, mide tiempos reales y reporta lecturas de páginas (`shared hit`/`shared read`). `ANALYZE` solo actualiza estadísticas.'
+      - id: seq-scan-diagnosis
         kind: single
-        prompt: 'El plan de `WHERE cliente_id = 42` sobre 30 millones de filas muestra `Seq Scan`. ¿Qué significa?'
+        prompt: 'El plan de `WHERE cliente_id = 42` sobre 30 millones de filas muestra `Seq Scan on pedidos` con `Rows Removed by Filter: 29999982`. ¿Qué indica ese diagnóstico?'
         options:
-          - { text: 'Que lee la tabla completa porque no hay un índice útil', correct: true }
-          - { text: 'Que usa el índice de forma secuencial' }
-          - { text: 'Que la consulta está bloqueada' }
-          - { text: 'Que el resultado está en caché' }
-        explanation: Un Seq Scan recorre todas las filas; con una condición tan selectiva, falta un índice.
-      - id: composite
+          - { text: 'PostgreSQL leyó toda la tabla porque no dispone de un índice útil para esa condición tan selectiva', correct: true }
+          - { text: 'PostgreSQL recorrió el índice B-tree en orden secuencial sin tocar la tabla' }
+          - { text: 'La consulta está bloqueada esperando a que termine otra transacción' }
+          - { text: 'Las 18 filas devueltas salieron directamente de la caché compartida' }
+        explanation: 'Un `Seq Scan` que descarta casi 30 millones de filas para devolver 18 es la señal clásica de un índice faltante (o inutilizable por una función sobre la columna).'
+      - id: composite-equality-range
         kind: single
-        prompt: 'Las consultas frecuentes filtran por `cliente_id` y, a veces, también por `estado`. ¿Qué índice creas?'
+        prompt: 'El 85 % de las consultas filtran por `WHERE cliente_id = $1 AND creado_en >= $2 ORDER BY creado_en DESC`. ¿Cuál es el orden correcto de columnas en un índice B-tree compuesto?'
         options:
-          - { text: '`(cliente_id, estado)`', correct: true }
-          - { text: '`(estado, cliente_id)`' }
-          - { text: 'Uno en cada columna del resto de la tabla' }
-          - { text: '`(estado)`' }
-        explanation: La primera columna del índice debe ser la que siempre aparece en el filtro por igualdad.
-      - id: lower
+          - { text: '`(cliente_id, creado_en DESC)`', correct: true }
+          - { text: '`(creado_en DESC, cliente_id)`' }
+          - { text: 'Dos índices separados: uno en `(cliente_id)` y otro en `(creado_en)`' }
+          - { text: 'Un índice GIN sobre `(cliente_id, creado_en)`' }
+        explanation: 'La regla de oro en B-tree compuesto es **igualdad primero (`cliente_id`), rango/orden después (`creado_en DESC`)**: así PostgreSQL localiza directo el bloque del cliente y lee ya ordenado.'
+      - id: expression-index-lower
         kind: single
-        prompt: 'El inicio de sesión busca con `WHERE lower(email) = $1` y hay un índice sobre `email`, pero no se usa. ¿Solución?'
+        prompt: 'El inicio de sesión ejecuta `WHERE lower(email) = $1`. Ya existe un índice B-tree sobre `email`, pero `EXPLAIN ANALYZE` muestra `Seq Scan`. ¿Cuál es la solución correcta?'
         options:
-          - { text: '`CREATE INDEX ON usuarios (lower(email))`', correct: true }
-          - { text: 'Reconstruir el índice sobre `email`' }
-          - { text: 'Cambiar a `LIKE`' }
-          - { text: 'Aumentar la memoria del servidor' }
-        explanation: Al aplicar una función a la columna, el índice útil es el de esa misma expresión.
-      - id: concurrently
+          - { text: 'Crear un índice por expresión: `CREATE INDEX CONCURRENTLY ON usuarios (lower(email))`', correct: true }
+          - { text: 'Ejecutar `REINDEX INDEX idx_usuarios_email` para que reconozca `lower()`' }
+          - { text: 'Cambiar `=` por `LIKE` manteniendo el índice actual en `email`' }
+          - { text: 'Aumentar `work_mem` a 256 MB para forzar el uso del índice en `email`' }
+        explanation: 'Al envolver la columna en una función (`lower(email)`), el B-tree sobre `email` original no sirve. El índice debe construirse exactamente sobre la misma expresión `lower(email)` (o usar tipo/colación case-insensitive).'
+      - id: partial-index-usecase
+        kind: single
+        prompt: 'Una tabla de 50 millones de trabajos (`jobs`) mantiene solo un 1 % en estado `''pending''` y el 99 % restante en `''done''`. Los workers consultan cada segundo `WHERE status = ''pending'' ORDER BY run_at LIMIT 50`. ¿Qué índice ofrece mejor tamaño y rendimiento?'
+        options:
+          - { text: 'Un índice parcial: `CREATE INDEX CONCURRENTLY ON jobs (run_at) WHERE status = ''pending''`', correct: true }
+          - { text: 'Un B-tree completo sobre `(status)` sin cláusula `WHERE`' }
+          - { text: 'Un índice GIN sobre `(status, run_at)`' }
+          - { text: 'Un B-tree sobre todas las columnas de `jobs`' }
+        explanation: 'El índice parcial indexa solo el 1 % caliente (500 000 filas en vez de 50 millones), cabe entero en RAM y no paga coste de mantenimiento en filas `''done''`.'
+      - id: covering-index-include
+        kind: single
+        prompt: 'La consulta `SELECT id, total FROM pedidos WHERE cliente_id = $1` ya usa un índice sobre `(cliente_id)`, pero genera muchos saltos aleatorios al disco (*heap fetches*). ¿Cómo habilitas un `Index Only Scan` sin engordar las claves de búsqueda del árbol?'
+        options:
+          - { text: 'Crear `CREATE INDEX CONCURRENTLY ON pedidos (cliente_id) INCLUDE (id, total)`', correct: true }
+          - { text: 'Cambiar el índice a `HASH (cliente_id)`' }
+          - { text: 'Desactivar `autovacuum` para congelar el mapa de visibilidad' }
+          - { text: 'Añadir `ORDER BY id, total` a la consulta' }
+        explanation: '`INCLUDE` almacena `id` y `total` únicamente en las hojas del índice como carga útil, permitiendo `Index Only Scan` siempre que el mapa de visibilidad esté actualizado por `VACUUM`.'
+      - id: leading-wildcard-trgm
+        kind: single
+        prompt: 'El buscador interno ejecuta `WHERE nombre ILIKE ''%cafetera%''` sobre 2 millones de productos y tarda 3.5 segundos. ¿Qué estrategia nativa de PostgreSQL acelera esta consulta?'
+        options:
+          - { text: 'Instalar `pg_trgm` y crear un índice GIN con `gin_trgm_ops` sobre `nombre`', correct: true }
+          - { text: 'Crear un B-tree estándar sobre `nombre`' }
+          - { text: 'Crear un índice `HASH` sobre `nombre`' }
+          - { text: 'Crear un índice parcial `WHERE nombre IS NOT NULL`' }
+        explanation: 'Un comodín `%` al inicio impide recorrer un B-tree por prefijo. `pg_trgm` descompone el texto en trigramas que un índice GIN (o GiST) busca en milisegundos.'
+      - id: stale-statistics-diagnosis
+        kind: single
+        prompt: 'Tras cargar 4 millones de filas nuevas en una tabla, `EXPLAIN ANALYZE` muestra `Seq Scan` o un `Nested Loop` lentísimo con `rows=12` estimado frente a `actual rows=3800000`. ¿Cuál es la primera acción segura?'
+        options:
+          - { text: 'Ejecutar `ANALYZE tabla;` para refrescar las estadísticas del planificador', correct: true }
+          - { text: 'Reiniciar el servidor PostgreSQL para limpiar planes en caché' }
+          - { text: 'Ejecutar `VACUUM FULL tabla;` en horario pico' }
+          - { text: 'Desactivar `enable_seqscan = off` de forma permanente en `postgresql.conf`' }
+        explanation: 'Cuando `estimated rows` y `actual rows` difieren en órdenes de magnitud tras una carga masiva, las estadísticas están obsoletas. `ANALYZE` es rápido, no bloquea lecturas ni escrituras y corrige la estimación.'
+      - id: concurrently-invalid-check
+        kind: single
+        prompt: 'Ejecutas `CREATE UNIQUE INDEX CONCURRENTLY` en producción y falla a mitad por una fila duplicada. ¿Qué debes verificar inmediatamente después?'
+        options:
+          - { text: 'Que no haya quedado un índice marcado como `INVALID` (consumiendo escrituras sin usarse en lecturas) y borrarlo con `DROP INDEX CONCURRENTLY`', correct: true }
+          - { text: 'Nada: PostgreSQL elimina automáticamente cualquier índice concurrente fallido' }
+          - { text: 'Que la tabla no haya perdido las filas que estaban duplicadas' }
+          - { text: 'Reiniciar PostgreSQL porque los índices inválidos corrompen el WAL' }
+        explanation: 'Un `CREATE INDEX CONCURRENTLY` fallido deja un índice `INVALID` que el planificador ignora pero sigue actualizándose en cada escritura. Hay que eliminarlo con `DROP INDEX CONCURRENTLY` tras corregir los duplicados.'
+      - id: sargable-date-predicate
+        kind: single
+        prompt: 'Tienes un B-tree en `creado_en` (`timestamptz`), pero `WHERE EXTRACT(YEAR FROM creado_en) = 2026` no usa el índice. ¿Cómo reescribes el filtro para que sea *sargable* y aproveche el índice existente?'
+        options:
+          - { text: '`WHERE creado_en >= ''2026-01-01'' AND creado_en < ''2027-01-01''`', correct: true }
+          - { text: '`WHERE date_part(''year'', creado_en) = 2026`' }
+          - { text: '`WHERE creado_en::text LIKE ''2026%''`' }
+          - { text: '`WHERE COALESCE(creado_en, now()) >= ''2026-01-01''`' }
+        explanation: 'Un predicado *sargable* deja la columna limpia a un lado del operador de comparación (`>=` y `<`), permitiendo un `Index Scan` directo sobre el B-tree de `creado_en`.'
+      - id: index-costs-multiple
+        kind: multiple
+        prompt: '¿Qué consecuencias reales introduce añadir índices innecesarios en una tabla transaccional de alta escritura?'
+        options:
+          - { text: 'Ralentiza `INSERT`, `UPDATE` y `DELETE` al tener que mantener cada árbol extra', correct: true }
+          - { text: 'Aumenta el uso de disco, WAL y presión sobre `shared_buffers`', correct: true }
+          - { text: 'Puede impedir optimizaciones HOT (*Heap-Only Tuples*) al actualizar columnas indexadas', correct: true }
+          - { text: 'Acelera automáticamente los `Seq Scan` sobre toda la tabla' }
+          - { text: 'Reduce el número de conexiones simultáneas permitidas por PostgreSQL' }
+        explanation: 'Cada índice cuesta almacenamiento, WAL, caché y CPU de escritura, y bloquea HOT updates si una columna indexada se modifica.'
+      - id: valid-concurrently-facts
+        kind: multiple
+        prompt: 'Respecto a `CREATE INDEX CONCURRENTLY` en PostgreSQL, ¿cuáles afirmaciones son verdaderas?'
+        options:
+          - { text: 'Permite que continúen `INSERT`, `UPDATE` y `DELETE` sobre la tabla mientras se construye', correct: true }
+          - { text: 'No puede ejecutarse dentro de un bloque transaccional explícito (`BEGIN ... COMMIT`)', correct: true }
+          - { text: 'Realiza dos escaneos de la tabla y suele tardar más que un `CREATE INDEX` normal', correct: true }
+          - { text: 'Bloquea completamente las lecturas `SELECT` hasta terminar' }
+        explanation: '`CONCURRENTLY` evita bloquear escrituras a cambio de dos pasadas y mayor tiempo total, y debe ejecutarse fuera de bloques `BEGIN ... COMMIT`.'
+      - id: partial-index-savings-numeric
+        kind: numeric
+        prompt: 'Una tabla tiene `{total}` millones de filas y un índice completo pesaría `{size}` MB. Si solo el `{pct}` % de las filas tienen `status = ''pending''` y creas un índice parcial `WHERE status = ''pending''`, ¿cuántos MB aproximadamente ahorrarás en tamaño del índice? (redondea a entero)'
+        vars:
+          total: { min: 10, max: 50, step: 5 }
+          size: { min: 400, max: 2000, step: 200 }
+          pct: { min: 2, max: 15, step: 1 }
+        answer: round(size * (1 - pct / 100), 0)
+        tolerance: 1
+        unit: MB
+        explanation: 'El índice parcial ocupa aproximadamente `pct %` de `size`, por lo que el ahorro es `size * (1 - pct / 100)`.'
+      - id: selectivity-numeric
+        kind: numeric
+        prompt: 'En `EXPLAIN (ANALYZE, BUFFERS)` una tabla de `{rows}` filas devuelve `{matched}` filas tras filtrar. ¿Cuál es la selectividad en porcentaje (`matched / rows * 100`, redondeada a 1 decimal)?'
+        vars:
+          rows: { min: 10000, max: 50000, step: 5000 }
+          matched: { min: 50, max: 2500, step: 50 }
+        answer: round(matched / max(rows, 1) * 100, 1)
+        tolerance: 0.1
+        unit: '%'
+        explanation: 'Selectividad = `(filas devueltas / filas totales) × 100`. Valores bajos (por ejemplo < 5 %) son candidatos claros a un índice.'
+      - id: diagnose-slow-query-order
+        kind: order
+        prompt: 'Ordena el flujo profesional para diagnosticar y optimizar una consulta lenta en PostgreSQL sin romper producción.'
+        steps:
+          - 'Medir el plan real y lecturas de páginas con `EXPLAIN (ANALYZE, BUFFERS)`'
+          - 'Verificar si las filas estimadas coinciden con las reales (y correr `ANALYZE` si están desfasadas)'
+          - 'Diseñar el índice adecuado (compuesto, parcial, funcional o GIN) según filtros y ordenación'
+          - 'Crear el índice en vivo con `CREATE INDEX CONCURRENTLY` fuera de una transacción'
+          - 'Repetir `EXPLAIN (ANALYZE, BUFFERS)` para confirmar la caída real en páginas leídas'
+        explanation: 'Siempre se mide antes, se descartan estadísticas obsoletas, se diseña con criterio, se despliega sin bloquear escrituras y se valida la mejora con `BUFFERS`.'
+      - id: recover-invalid-index-order
+        kind: order
+        prompt: 'Un `CREATE UNIQUE INDEX CONCURRENTLY` falló a mitad en producción por filas duplicadas. Ordena los pasos seguros para limpiar y reintentar sin bloquear escrituras.'
+        steps:
+          - 'Confirmar en `pg_index` o `\d tabla` que quedó un índice marcado como `INVALID`'
+          - 'Eliminar el índice inválido en línea con `DROP INDEX CONCURRENTLY`'
+          - 'Corregir o deduplicar las filas conflictivas que violaban la unicidad'
+          - 'Reejecutar `CREATE UNIQUE INDEX CONCURRENTLY` fuera de un bloque transaccional'
+        explanation: 'Un índice `INVALID` sigue costando escrituras sin servir lecturas; hay que retirarlo con `DROP INDEX CONCURRENTLY` y limpiar duplicados antes de volver a crearlo.'
+      - id: fill-concurrently
         kind: fill
-        prompt: 'Para crear un índice en producción sin bloquear las escrituras usas `CREATE INDEX ____________`.'
-        accept: [CONCURRENTLY]
-        explanation: Tarda más en construirse, pero la tabla sigue aceptando INSERT y UPDATE.
-      - id: cost
+        prompt: 'Completa la palabra clave de PostgreSQL para construir un índice en producción sin bloquear `INSERT`, `UPDATE` ni `DELETE`: `CREATE INDEX ____ idx_orders_cust ON orders (customer_id);`'
+        accept: [CONCURRENTLY, concurrently]
+        explanation: '`CREATE INDEX CONCURRENTLY` construye el índice en línea sin adquirir un bloqueo exclusivo de escrituras.'
+      - id: fill-buffers
+        kind: fill
+        prompt: 'Completa la opción de `EXPLAIN` que muestra páginas leídas de caché (`shared hit`) y disco (`shared read`): `EXPLAIN (ANALYZE, ____) SELECT ...;`'
+        accept: [BUFFERS, buffers]
+        explanation: '`BUFFERS` añade métricas exactas de I/O de páginas de 8 KiB, la medida más confiable del coste real de una consulta.'
+      - id: index-every-column-myth
         kind: truefalse
-        prompt: Añadir índices a todas las columnas es buena práctica porque solo acelera las consultas.
+        prompt: 'Crear un índice B-tree individual en cada columna de una tabla grande es una buena práctica porque solo puede acelerar consultas sin efectos negativos.'
         answer: false
-        explanation: Cada índice ocupa disco y ralentiza INSERT, UPDATE y DELETE.
-      - id: like
-        kind: single
-        prompt: '`WHERE nombre LIKE ''%mate%''` es lenta. ¿Qué tipo de índice puede ayudar?'
-        options:
-          - { text: 'GIN con trigramas (`pg_trgm`)', correct: true }
-          - { text: 'B-tree sobre `nombre`' }
-          - { text: 'Un índice parcial sobre `nombre`' }
-          - { text: 'Ninguno: es imposible acelerarla' }
-        explanation: Un comodín al principio impide recorrer el B-tree en orden; los trigramas indexan fragmentos del texto.
+        explanation: 'Cada índice adicional ocupa disco y RAM, ralentiza todas las escrituras (`INSERT`/`UPDATE`/`DELETE`), genera más WAL y puede deshabilitar HOT updates.'
+      - id: seqscan-always-bad-myth
+        kind: truefalse
+        prompt: 'Un `Seq Scan` en `EXPLAIN ANALYZE` siempre indica un problema de rendimiento que debe corregirse con un índice.'
+        answer: false
+        explanation: 'En tablas pequeñas o en consultas que leen un alto porcentaje de la tabla (por ejemplo > 20–30 %), un `Seq Scan` secuencial es más rápido que miles de lecturas aleatorias por índice.'
   en:
-    title: The dashboard's slow query
-    intro: The orders dashboard takes 9 seconds. You have access to the test database with anonymized real data.
-    itemsPerAttempt: 5
+    title: 'EXPLAIN ANALYZE diagnosis and PostgreSQL index design'
+    intro: 'Solve 10 randomly selected production scenarios on query plans, composite B-trees, partial indexes, GIN, and online indexing in PostgreSQL.'
+    itemsPerAttempt: 10
     items:
-      - id: explain
+      - id: explain-analyze-buffers
         kind: single
-        prompt: 'Which command shows the chosen plan **and** the real execution times?'
+        prompt: 'The orders dashboard takes 9 seconds. You need the chosen plan, real execution time per node, and how many pages came from shared cache versus disk. Which command do you run?'
         options:
-          - { text: '`EXPLAIN ANALYZE`', correct: true }
-          - { text: '`EXPLAIN`' }
-          - { text: '`ANALYZE`' }
-          - { text: '`VACUUM`' }
-        explanation: EXPLAIN only estimates; EXPLAIN ANALYZE runs and measures. ANALYZE on its own refreshes statistics.
-      - id: seq-scan
+          - { text: '`EXPLAIN (ANALYZE, BUFFERS) SELECT ...`', correct: true }
+          - { text: '`EXPLAIN SELECT ...`' }
+          - { text: '`ANALYZE orders;`' }
+          - { text: '`VACUUM VERBOSE orders;`' }
+        explanation: '`EXPLAIN` only estimates; `EXPLAIN (ANALYZE, BUFFERS)` executes the query, measures real timings, and prints `shared hit`/`shared read` page counts. `ANALYZE` alone refreshes table statistics.'
+      - id: seq-scan-diagnosis
         kind: single
-        prompt: 'The plan for `WHERE customer_id = 42` over 30 million rows shows `Seq Scan`. What does it mean?'
+        prompt: 'The plan for `WHERE customer_id = 42` over 30 million rows shows `Seq Scan on orders` with `Rows Removed by Filter: 29999982`. What does this diagnose?'
         options:
-          - { text: 'It reads the full table because there is no useful index', correct: true }
-          - { text: 'It uses the index sequentially' }
-          - { text: 'The query is blocked' }
-          - { text: 'The result is cached' }
-        explanation: A Seq Scan walks every row; with such a selective condition, an index is missing.
-      - id: composite
+          - { text: 'PostgreSQL scanned the entire table because no usable index exists for this highly selective predicate', correct: true }
+          - { text: 'PostgreSQL walked the B-tree index sequentially without visiting table pages' }
+          - { text: 'The query is blocked waiting for another transaction to release a lock' }
+          - { text: 'All 18 returned rows were served straight from the query result cache' }
+        explanation: 'A `Seq Scan` discarding nearly 30 million rows to keep 18 is the textbook signal of a missing index (or a non-sargable function preventing index use).'
+      - id: composite-equality-range
         kind: single
-        prompt: 'Frequent queries filter by `customer_id` and sometimes also by `status`. Which index do you create?'
+        prompt: '85% of traffic runs `WHERE customer_id = $1 AND created_at >= $2 ORDER BY created_at DESC`. What is the optimal column order for a composite B-tree index?'
         options:
-          - { text: '`(customer_id, status)`', correct: true }
-          - { text: '`(status, customer_id)`' }
-          - { text: 'One on every other column of the table' }
-          - { text: '`(status)`' }
-        explanation: The index's first column should be the one always present in the equality filter.
-      - id: lower
+          - { text: '`(customer_id, created_at DESC)`', correct: true }
+          - { text: '`(created_at DESC, customer_id)`' }
+          - { text: 'Two separate single-column indexes: `(customer_id)` and `(created_at)`' }
+          - { text: 'A GIN index on `(customer_id, created_at)`' }
+        explanation: 'The composite B-tree rule is **equality first (`customer_id`), range/sort last (`created_at DESC`)**, allowing PostgreSQL to jump straight to that customer and read already-sorted rows.'
+      - id: expression-index-lower
         kind: single
-        prompt: 'Sign-in searches with `WHERE lower(email) = $1` and there is an index on `email`, but it is not used. The fix?'
+        prompt: 'Login runs `WHERE lower(email) = $1`. A standard B-tree on `email` exists, yet `EXPLAIN ANALYZE` still chooses `Seq Scan`. What fixes it?'
         options:
-          - { text: '`CREATE INDEX ON users (lower(email))`', correct: true }
-          - { text: 'Rebuild the index on `email`' }
-          - { text: 'Switch to `LIKE`' }
-          - { text: 'Add memory to the server' }
-        explanation: When you apply a function to the column, the useful index is the one on that same expression.
-      - id: concurrently
+          - { text: 'Create an expression index: `CREATE INDEX CONCURRENTLY ON users (lower(email))`', correct: true }
+          - { text: 'Run `REINDEX INDEX idx_users_email` so it recognizes `lower()`' }
+          - { text: 'Replace `=` with `LIKE` while keeping the existing `email` index' }
+          - { text: 'Raise `work_mem` to 256 MB to force using the `email` index' }
+        explanation: 'Wrapping a column in a function (`lower(email)`) prevents using a plain B-tree on `email`. The index must match the exact expression `lower(email)` (or use a case-insensitive collation).'
+      - id: partial-index-usecase
+        kind: single
+        prompt: 'A 50-million-row `jobs` table has only 1% of rows in `''pending''` status and 99% in `''done''`. Workers poll `WHERE status = ''pending'' ORDER BY run_at LIMIT 50` every second. Which index delivers the smallest footprint and best speed?'
+        options:
+          - { text: 'A partial index: `CREATE INDEX CONCURRENTLY ON jobs (run_at) WHERE status = ''pending''`', correct: true }
+          - { text: 'A full B-tree on `(status)` with no `WHERE` predicate' }
+          - { text: 'A GIN index on `(status, run_at)`' }
+          - { text: 'A composite B-tree across every column of `jobs`' }
+        explanation: 'The partial index covers only the hot 1% (500,000 rows instead of 50 million), stays resident in RAM, and incurs zero maintenance overhead on completed `''done''` rows.'
+      - id: covering-index-include
+        kind: single
+        prompt: 'Query `SELECT id, total FROM orders WHERE customer_id = $1` already uses an index on `(customer_id)` yet triggers heavy random heap fetches. How do you enable an `Index Only Scan` without bloating B-tree search keys?'
+        options:
+          - { text: 'Build `CREATE INDEX CONCURRENTLY ON orders (customer_id) INCLUDE (id, total)`', correct: true }
+          - { text: 'Switch the index type to `HASH (customer_id)`' }
+          - { text: 'Disable `autovacuum` to freeze the visibility map permanently' }
+          - { text: 'Append `ORDER BY id, total` to the query' }
+        explanation: '`INCLUDE` stores `id` and `total` solely as leaf-page payload, enabling `Index Only Scan` whenever `VACUUM` keeps the visibility map clean.'
+      - id: leading-wildcard-trgm
+        kind: single
+        prompt: 'Internal product search runs `WHERE name ILIKE ''%coffee%''` across 2 million rows and takes 3.5 seconds. Which native PostgreSQL feature accelerates this query?'
+        options:
+          - { text: 'Enable `pg_trgm` and create a GIN index with `gin_trgm_ops` on `name`', correct: true }
+          - { text: 'Add a standard B-tree index on `name`' }
+          - { text: 'Add a `HASH` index on `name`' }
+          - { text: 'Add a partial index `WHERE name IS NOT NULL`' }
+        explanation: 'A leading `%` wildcard defeats B-tree prefix lookups. `pg_trgm` breaks text into 3-character trigrams that a GIN (or GiST) index searches in milliseconds.'
+      - id: stale-statistics-diagnosis
+        kind: single
+        prompt: 'Right after bulk-loading 4 million new rows, `EXPLAIN ANALYZE` picks a terrible `Nested Loop` estimating `rows=12` against `actual rows=3800000`. What is your first safe action?'
+        options:
+          - { text: 'Run `ANALYZE table_name;` to refresh planner statistics', correct: true }
+          - { text: 'Restart PostgreSQL to flush cached execution plans' }
+          - { text: 'Run `VACUUM FULL table_name;` during peak traffic' }
+          - { text: 'Set `enable_seqscan = off` permanently in `postgresql.conf`' }
+        explanation: 'Orders-of-magnitude gaps between estimated and actual rows right after a bulk load point to stale planner stats. `ANALYZE` is fast, non-blocking, and immediately restores accurate row estimates.'
+      - id: concurrently-invalid-check
+        kind: single
+        prompt: 'You run `CREATE UNIQUE INDEX CONCURRENTLY` in production and it fails halfway due to a duplicate row. What must you check immediately afterward?'
+        options:
+          - { text: 'Check for an `INVALID` index (which still slows writes while unused by reads) and remove it via `DROP INDEX CONCURRENTLY`', correct: true }
+          - { text: 'Nothing: PostgreSQL automatically drops any failed concurrent index' }
+          - { text: 'Verify that PostgreSQL did not delete the duplicate rows from the table' }
+          - { text: 'Restart PostgreSQL because invalid indexes corrupt WAL segments' }
+        explanation: 'A failed `CREATE INDEX CONCURRENTLY` leaves behind an `INVALID` index that reads ignore while writes still maintain it. Drop it with `DROP INDEX CONCURRENTLY` after deduplicating.'
+      - id: sargable-date-predicate
+        kind: single
+        prompt: 'You have a B-tree index on `created_at` (`timestamptz`), yet `WHERE EXTRACT(YEAR FROM created_at) = 2026` ignores the index. How do you rewrite it as a sargable predicate?'
+        options:
+          - { text: '`WHERE created_at >= ''2026-01-01'' AND created_at < ''2027-01-01''`', correct: true }
+          - { text: '`WHERE date_part(''year'', created_at) = 2026`' }
+          - { text: '`WHERE created_at::text LIKE ''2026%''`' }
+          - { text: '`WHERE COALESCE(created_at, now()) >= ''2026-01-01''`' }
+        explanation: 'A sargable predicate keeps the indexed column bare on one side of the range operator (`>=` and `<`), unlocking a direct B-tree `Index Scan`.'
+      - id: index-costs-multiple
+        kind: multiple
+        prompt: 'Which real production costs come from adding unnecessary indexes to a write-heavy transactional table?'
+        options:
+          - { text: 'Slower `INSERT`, `UPDATE`, and `DELETE` operations from maintaining extra index trees', correct: true }
+          - { text: 'Higher disk footprint, WAL volume, and pressure on `shared_buffers`', correct: true }
+          - { text: 'Blocking PostgreSQL HOT (*Heap-Only Tuple*) updates when indexed columns change', correct: true }
+          - { text: 'Automatically speeding up full-table `Seq Scan` queries' }
+          - { text: 'Reducing the maximum concurrent connections PostgreSQL accepts' }
+        explanation: 'Every extra index consumes disk, WAL, cache, and write CPU, and prevents HOT updates whenever an indexed column is updated.'
+      - id: valid-concurrently-facts
+        kind: multiple
+        prompt: 'Which statements about `CREATE INDEX CONCURRENTLY` in PostgreSQL are accurate?'
+        options:
+          - { text: 'It allows concurrent `INSERT`, `UPDATE`, and `DELETE` traffic while building', correct: true }
+          - { text: 'It cannot run inside an explicit transaction block (`BEGIN ... COMMIT`)', correct: true }
+          - { text: 'It scans the table twice and typically takes longer than a plain `CREATE INDEX`', correct: true }
+          - { text: 'It blocks all `SELECT` queries until the build finishes' }
+        explanation: '`CONCURRENTLY` avoids write locks at the cost of two table passes and longer build duration, and must run outside `BEGIN ... COMMIT`.'
+      - id: partial-index-savings-numeric
+        kind: numeric
+        prompt: 'A table holds `{total}` million rows and a full index would take `{size}` MB. If only `{pct}`% of rows have `status = ''pending''` and you build a partial index `WHERE status = ''pending''`, roughly how many MB of index size do you save? (round to nearest integer)'
+        vars:
+          total: { min: 10, max: 50, step: 5 }
+          size: { min: 400, max: 2000, step: 200 }
+          pct: { min: 2, max: 15, step: 1 }
+        answer: round(size * (1 - pct / 100), 0)
+        tolerance: 1
+        unit: MB
+        explanation: 'The partial index uses roughly `pct%` of `size`, saving `size * (1 - pct / 100)` MB.'
+      - id: selectivity-numeric
+        kind: numeric
+        prompt: 'In `EXPLAIN (ANALYZE, BUFFERS)`, a `{rows}`-row table returns `{matched}` rows after filtering. What is the query selectivity percentage (`matched / rows * 100`, rounded to 1 decimal)?'
+        vars:
+          rows: { min: 10000, max: 50000, step: 5000 }
+          matched: { min: 50, max: 2500, step: 50 }
+        answer: round(matched / max(rows, 1) * 100, 1)
+        tolerance: 0.1
+        unit: '%'
+        explanation: 'Selectivity = `(returned rows / total rows) × 100`. Low percentages (e.g., < 5%) strongly favor an index scan.'
+      - id: diagnose-slow-query-order
+        kind: order
+        prompt: 'Order the professional workflow for diagnosing and indexing a slow query in live PostgreSQL.'
+        steps:
+          - 'Measure the actual plan and page reads with `EXPLAIN (ANALYZE, BUFFERS)`'
+          - 'Check estimated versus actual row counts (running `ANALYZE` if stats are stale)'
+          - 'Design the right index (composite, partial, expression, or GIN) for the filter and sort'
+          - 'Build the index online with `CREATE INDEX CONCURRENTLY` outside a transaction block'
+          - 'Re-run `EXPLAIN (ANALYZE, BUFFERS)` to confirm real buffer read reductions'
+        explanation: 'Always measure first, rule out stale stats, choose the exact index type, deploy online without write locks, and verify `BUFFERS` reduction afterward.'
+      - id: recover-invalid-index-order
+        kind: order
+        prompt: 'A `CREATE UNIQUE INDEX CONCURRENTLY` aborted halfway in production due to duplicate rows. Order the safe recovery steps without blocking writes.'
+        steps:
+          - 'Confirm via `pg_index` or `\d table` that an `INVALID` index was left behind'
+          - 'Drop the invalid index online using `DROP INDEX CONCURRENTLY`'
+          - 'Clean up or deduplicate the conflicting rows violating uniqueness'
+          - 'Re-run `CREATE UNIQUE INDEX CONCURRENTLY` outside an explicit transaction block'
+        explanation: 'An `INVALID` index still adds write overhead while unused by reads; drop it online and deduplicate rows before rebuilding.'
+      - id: fill-concurrently
         kind: fill
-        prompt: 'To create an index in production without blocking writes you use `CREATE INDEX ____________`.'
-        accept: [CONCURRENTLY]
-        explanation: It takes longer to build, but the table keeps accepting INSERT and UPDATE.
-      - id: cost
+        prompt: 'Fill in the PostgreSQL keyword used to build an index online without blocking `INSERT`, `UPDATE`, or `DELETE`: `CREATE INDEX ____ idx_orders_cust ON orders (customer_id);`'
+        accept: [CONCURRENTLY, concurrently]
+        explanation: '`CREATE INDEX CONCURRENTLY` builds the index without taking a write-blocking table lock.'
+      - id: fill-buffers
+        kind: fill
+        prompt: 'Fill in the `EXPLAIN` option that reports cache hits (`shared hit`) and disk reads (`shared read`): `EXPLAIN (ANALYZE, ____) SELECT ...;`'
+        accept: [BUFFERS, buffers]
+        explanation: '`BUFFERS` reports exact 8 KiB page I/O—the most reliable indicator of true query cost.'
+      - id: index-every-column-myth
         kind: truefalse
-        prompt: Indexing every column is good practice because it only speeds up queries.
+        prompt: 'Adding a separate B-tree index to every column on a large table is good practice because indexes only speed up queries with no downsides.'
         answer: false
-        explanation: Every index takes disk space and slows down INSERT, UPDATE and DELETE.
-      - id: like
-        kind: single
-        prompt: '`WHERE name LIKE ''%mate%''` is slow. Which kind of index can help?'
-        options:
-          - { text: 'GIN with trigrams (`pg_trgm`)', correct: true }
-          - { text: 'B-tree on `name`' }
-          - { text: 'A partial index on `name`' }
-          - { text: 'None: it cannot be sped up' }
-        explanation: A leading wildcard prevents walking the B-tree in order; trigrams index fragments of the text.
+        explanation: 'Every extra index consumes disk and RAM, slows down `INSERT`/`UPDATE`/`DELETE`, inflates WAL, and can block HOT updates.'
+      - id: seqscan-always-bad-myth
+        kind: truefalse
+        prompt: 'Seeing a `Seq Scan` in `EXPLAIN ANALYZE` always signals a performance defect that must be eliminated with an index.'
+        answer: false
+        explanation: 'On small tables or queries fetching a large share of rows (e.g., > 20–30%), sequential I/O (`Seq Scan`) beats thousands of random index-to-heap lookups.'
