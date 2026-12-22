@@ -163,7 +163,7 @@ export default async function StudioHome() {
         levelLabels={messages.course.level}
         labels={t.home.directory}
         common={t.common}
-        paginationLabels={t.pagination}
+        paginationLabels={messages.common.pagination}
       />
     </div>
   );

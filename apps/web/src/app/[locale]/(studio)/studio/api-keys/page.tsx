@@ -2,7 +2,7 @@ import { getDb } from '@one/db';
 import { createOrganization, revokeApiKey } from '@/app/actions/studio';
 import { ApiKeyIssuer } from '@/components/studio/api-key-issuer';
 import { DistributionSnippets, OrgActions } from '@/components/studio/org-manager';
-import { Pagination } from '@/components/studio/pagination';
+import { Pagination } from '@/components/shared/pagination';
 import { Field, PageHeader, Panel } from '@/components/studio/ui';
 import { fmt } from '@/i18n';
 import { getT } from '@/i18n/server';
@@ -109,7 +109,7 @@ export default async function ApiKeysStudio({
             </Panel>
           ))}
           {!orgs.length ? <p className="text-muted">{t.noOrgs}</p> : null}
-          <Pagination info={pageInfo} hrefFor={pageUrl} labels={messages.studio.pagination} />
+          <Pagination info={pageInfo} hrefFor={pageUrl} labels={messages.common.pagination} />
         </div>
 
         <div className="space-y-6">

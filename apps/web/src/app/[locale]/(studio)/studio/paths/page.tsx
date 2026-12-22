@@ -124,7 +124,7 @@ export default async function PathsStudio({ searchParams }: PageProps<'/[locale]
         editingParam={editingParam}
         labels={t}
         common={messages.studio.common}
-        paginationLabels={messages.studio.pagination}
+        paginationLabels={messages.common.pagination}
       />
     </div>
   );

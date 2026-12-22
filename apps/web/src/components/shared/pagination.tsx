@@ -4,7 +4,7 @@ import { cn } from '@one/ui';
 import { fmt, type Messages } from '@/i18n';
 import { PAGE_SIZE_OPTIONS, getPageWindow, type PageInfo } from '@/lib/pagination';
 
-type Labels = Messages['studio']['pagination'];
+type Labels = Messages['common']['pagination'];
 
 interface BaseProps {
   info: PageInfo;
@@ -32,7 +32,8 @@ const ITEM =
   'grid h-8 min-w-8 place-items-center rounded-lg px-2 text-xs font-semibold tabular-nums transition';
 
 /**
- * Barra de paginación accesible de Studio.
+ * Barra de paginación accesible compartida por el sitio público (listados de profesiones,
+ * tecnologías…) y Studio / Administración. Sus textos viven en `common.pagination`.
  * Muestra «Mostrando X–Y de Z», números con «…» y botones Anterior/Siguiente.
  * Sin hooks: funciona en Server Components (enlaces) y dentro de componentes cliente (botones).
  */

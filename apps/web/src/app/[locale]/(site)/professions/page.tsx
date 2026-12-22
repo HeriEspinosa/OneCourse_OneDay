@@ -5,6 +5,6 @@ export async function generateMetadata() {
   return termListMetadata(await getLocale(), 'PROFESSION');
 }
 
-export default async function Page() {
-  return <TermListPage locale={await getLocale()} kind="PROFESSION" />;
+export default async function Page({ searchParams }: PageProps<'/[locale]/professions'>) {
+  return <TermListPage locale={await getLocale()} kind="PROFESSION" searchParams={searchParams} />;
 }

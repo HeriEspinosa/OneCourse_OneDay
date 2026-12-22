@@ -9,9 +9,23 @@ import { magicLinkEmail, sendEmail } from './email';
 import { getSocialProviders, isMagicLinkEnabled } from './env-check';
 import { reportError } from './mclog';
 import { rateLimiter } from './services';
-import { SESSION_HINT_COOKIE } from './session-hint';
+import { SESSION_HINT_COOKIE, SESSION_HINT_MAX_AGE_SECONDS } from './session-hint';
 
-const SESSION_SECONDS = 60 * 60 * 24 * 30;
+/**
+ * Cierre de sesión por inactividad: 5 días sin usar la plataforma.
+ *
+ * Cómo funciona (expiración deslizante de Better Auth):
+ * 1. Al entrar, la sesión caduca a los 5 días (`expiresIn`).
+ * 2. Cada vez que el usuario usa la página, si ha pasado más de `SESSION_REFRESH_SECONDS` (1 hora) desde la
+ *    última renovación, Better Auth vuelve a poner la caducidad a 5 días desde ese momento, en la base de
+ *    datos y en la cookie.
+ * 3. Si pasan 5 días sin ninguna visita, la sesión caduca y el usuario tiene que volver a entrar.
+ *
+ * Por la renovación cada hora, el cierre llega entre 4 días y 23 horas y 5 días después del último uso.
+ * Un margen menor obligaría a escribir en la base de datos en casi cada visita.
+ */
+const SESSION_IDLE_SECONDS = 60 * 60 * 24 * 5;
+const SESSION_REFRESH_SECONDS = 60 * 60;
 
 /**
  * Límites de Better Auth: activos en producción.
@@ -58,7 +72,8 @@ export const auth = betterAuth({
     },
   },
   session: {
-    expiresIn: SESSION_SECONDS,
+    expiresIn: SESSION_IDLE_SECONDS,
+    updateAge: SESSION_REFRESH_SECONDS,
     cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   socialProviders: { ...google, ...github },
@@ -115,7 +130,7 @@ export const auth = betterAuth({
           sameSite: 'lax',
           httpOnly: false,
           secure,
-          maxAge: SESSION_SECONDS,
+          maxAge: SESSION_HINT_MAX_AGE_SECONDS,
         });
       } else if (ctx.path === '/sign-out')
         ctx.setCookie(SESSION_HINT_COOKIE, '', {

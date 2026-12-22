@@ -62,7 +62,7 @@ export function privacyPolicy(locale: Locale): LegalDocument {
         {
           title: 'How long',
           body: [
-            'As long as your account exists. Sessions expire after 30 days. When you delete your account, your progress, attempts and streak are deleted immediately.',
+            'As long as your account exists. Sessions expire after 5 days without using the platform. When you delete your account, your progress, attempts and streak are deleted immediately.',
           ],
         },
         {
@@ -117,7 +117,7 @@ export function privacyPolicy(locale: Locale): LegalDocument {
       {
         title: 'Cuánto tiempo',
         body: [
-          'Mientras exista tu cuenta. Las sesiones caducan a los 30 días. Al borrar tu cuenta se eliminan al momento tu progreso, tus intentos y tu racha.',
+          'Mientras exista tu cuenta. Las sesiones caducan tras 5 días sin usar la plataforma. Al borrar tu cuenta se eliminan al momento tu progreso, tus intentos y tu racha.',
         ],
       },
       {

@@ -3,7 +3,7 @@ import { CheckCircle2, CircleAlert, TriangleAlert } from 'lucide-react';
 import { countAudit, getDb, listAudit } from '@one/db';
 import { ATTEMPT_TTL_MS } from '@one/practice';
 import { LinkSelect } from '@/components/studio/link-select';
-import { Pagination } from '@/components/studio/pagination';
+import { Pagination } from '@/components/shared/pagination';
 import { SystemOperations } from '@/components/studio/system-panel';
 import { PageHeader, Panel } from '@/components/studio/ui';
 import { getT } from '@/i18n/server';
@@ -239,7 +239,7 @@ export default async function StudioSystemPage({
           <Pagination
             info={eventsPage}
             hrefFor={eventsHref}
-            labels={messages.studio.pagination}
+            labels={messages.common.pagination}
             className="mt-4 border-t border-line pt-4"
           />
         </Panel>
@@ -268,7 +268,7 @@ export default async function StudioSystemPage({
           <Pagination
             info={auditPage}
             hrefFor={auditHref}
-            labels={messages.studio.pagination}
+            labels={messages.common.pagination}
             className="mt-4 border-t border-line pt-4"
           />
         </Panel>

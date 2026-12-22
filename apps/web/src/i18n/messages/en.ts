@@ -386,6 +386,15 @@ export const en: Messages = {
     loading: 'Loading…',
     save: 'Save',
     cancel: 'Cancel',
+    pagination: {
+      label: 'Pagination',
+      showing: 'Showing {from}–{to} of {total}',
+      prev: 'Previous',
+      next: 'Next',
+      page: 'Page {n}',
+      perPage: 'Per page',
+      gap: 'Skipped pages',
+    },
   },
   certification: {
     title: 'ONE Certification',
@@ -560,15 +569,6 @@ export const en: Messages = {
       collapse: 'Collapse',
       expandSection: 'Expand “{title}” section',
       collapseSection: 'Collapse “{title}” section',
-    },
-    pagination: {
-      label: 'Pagination',
-      showing: 'Showing {from}–{to} of {total}',
-      prev: 'Previous',
-      next: 'Next',
-      page: 'Page {n}',
-      perPage: 'Per page',
-      gap: 'Skipped pages',
     },
     gate: {
       title: 'Studio is for the editorial team only',

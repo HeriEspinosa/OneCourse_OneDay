@@ -1,5 +1,5 @@
 /**
- * Utilidades puras de paginación compartidas por Studio y Administración.
+ * Utilidades puras de paginación compartidas por el sitio público, Studio y Administración.
  *
  * Paso a paso (guion de video):
  * 1. La página llega como texto desde la URL (`?page=3`) o desde el estado del componente.

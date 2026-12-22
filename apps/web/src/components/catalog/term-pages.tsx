@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 import {
   INTERSECTION_KINDS,
   LOCALES,
@@ -11,6 +12,8 @@ import {
 import { getDb, type IntersectionSummary } from '@one/db';
 import { fmt, getMessages } from '@/i18n';
 import { getIntersection, getTerm, listIntersections, listTerms } from '@/lib/data';
+import { buildPageHref, getPageInfo, pageParam, parsePageParam } from '@/lib/pagination';
+import { Pagination } from '@/components/shared/pagination';
 import { routes, SEGMENTS, TERM_ROUTE } from '@/lib/routes';
 import { breadcrumbLd, itemListLd, pageMetadata } from '@/lib/seo';
 import { JsonLd } from '../seo/json-ld';
@@ -29,10 +32,33 @@ export function termListMetadata(locale: Locale, kind: TaxonomyKind): Metadata {
   });
 }
 
-export async function TermListPage({ locale, kind }: { locale: Locale; kind: TaxonomyKind }) {
+/** Términos por página en los listados de faceta: 24 llenan la cuadrícula de 2 y 3 columnas. */
+export const TERMS_PAGE_SIZE = 24;
+
+const TERM_LIST_ID = 'term-list';
+
+type SearchParamsPromise = Promise<Record<string, string | string[] | undefined>>;
+
+/**
+ * Listado paginado de una faceta (profesiones, tecnologías, industrias, ramas o secciones).
+ *
+ * Paso a paso (guion de video):
+ * 1. La cabecera (título y descripción) se prerenderiza y aparece al instante.
+ * 2. La cuadrícula lee la página de la URL (`?page=2`) dentro de `<Suspense>`, como exige Cache Components.
+ * 3. Se muestran 24 términos por página, en el orden editorial definido en Studio.
+ * 4. La barra inferior indica «Mostrando 25–48 de 60» y enlaza a cada página; una página
+ *    inexistente (p. ej. `?page=99`) muestra la última.
+ */
+export async function TermListPage({
+  locale,
+  kind,
+  searchParams,
+}: {
+  locale: Locale;
+  kind: TaxonomyKind;
+  searchParams: SearchParamsPromise;
+}) {
   const t = getMessages(locale);
-  const terms = await listTerms(locale, kind);
-  const all = kind === 'BRANCH' ? await listTerms(locale, 'SECTION') : [];
   return (
     <>
       <JsonLd
@@ -42,35 +68,69 @@ export async function TermListPage({ locale, kind }: { locale: Locale; kind: Tax
         ])}
       />
       <PageHero eyebrow={t.nav.explore} title={t.terms.plural[kind]} lead={t.terms.lead[kind]} />
-      <div className="container-one py-12">
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {terms.map((term) => (
-            <li key={term.id}>
-              <Link
-                href={routes.term(locale, kind, term.slug)}
-                className="card card-hover block h-full p-5"
-              >
-                <p className="eyebrow">{t.terms[kind]}</p>
-                <h2 className="mt-2 text-xl font-bold">{term.name}</h2>
-                {term.description ? (
-                  <p className="mt-2 text-sm text-muted">{term.description}</p>
-                ) : null}
-                <p className="mt-4 text-sm font-semibold text-ink-soft">
-                  {fmt(t.terms.courseCount, { n: term.courseCount })}
-                </p>
-                {kind === 'BRANCH' ? (
-                  <p className="mt-2 text-xs text-muted">
-                    {all
-                      .filter((s) => s.parentId === term.id)
-                      .map((s) => s.name)
-                      .join(' · ')}
-                  </p>
-                ) : null}
-              </Link>
-            </li>
-          ))}
-        </ul>
+      <div id={TERM_LIST_ID} className="container-one scroll-mt-20 py-12">
+        <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-card" aria-hidden />}>
+          <TermGrid locale={locale} kind={kind} searchParams={searchParams} />
+        </Suspense>
       </div>
+    </>
+  );
+}
+
+async function TermGrid({
+  locale,
+  kind,
+  searchParams,
+}: {
+  locale: Locale;
+  kind: TaxonomyKind;
+  searchParams: SearchParamsPromise;
+}) {
+  const t = getMessages(locale);
+  const [terms, all, sp] = await Promise.all([
+    listTerms(locale, kind),
+    kind === 'BRANCH' ? listTerms(locale, 'SECTION') : Promise.resolve([]),
+    searchParams,
+  ]);
+  const info = getPageInfo(parsePageParam(sp.page), TERMS_PAGE_SIZE, terms.length);
+  const visible = terms.slice(info.skip, info.skip + info.pageSize);
+  return (
+    <>
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {visible.map((term) => (
+          <li key={term.id}>
+            <Link
+              href={routes.term(locale, kind, term.slug)}
+              className="card card-hover block h-full p-5"
+            >
+              <p className="eyebrow">{t.terms[kind]}</p>
+              <h2 className="mt-2 text-xl font-bold">{term.name}</h2>
+              {term.description ? (
+                <p className="mt-2 text-sm text-muted">{term.description}</p>
+              ) : null}
+              <p className="mt-4 text-sm font-semibold text-ink-soft">
+                {fmt(t.terms.courseCount, { n: term.courseCount })}
+              </p>
+              {kind === 'BRANCH' ? (
+                <p className="mt-2 text-xs text-muted">
+                  {all
+                    .filter((s) => s.parentId === term.id)
+                    .map((s) => s.name)
+                    .join(' · ')}
+                </p>
+              ) : null}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Pagination
+        info={info}
+        hrefFor={(page) =>
+          buildPageHref(routes.terms(locale, kind), { page: pageParam(page) }, TERM_LIST_ID)
+        }
+        labels={t.common.pagination}
+        className="mt-8 border-t border-line pt-4"
+      />
     </>
   );
 }

@@ -9,7 +9,7 @@ import { deletePath, deleteSpecialization, saveSequence } from '@/app/actions/st
 import { fmt, type Messages } from '@/i18n';
 import { usePagination } from '@/lib/use-pagination';
 import { ConfirmDialog, Dialog } from './dialog';
-import { Pagination } from './pagination';
+import { Pagination } from '@/components/shared/pagination';
 import { SequenceBuilder, type SequenceOption } from './sequence-builder';
 import { useToast } from './toast';
 import { Field, Panel } from './ui';
@@ -43,7 +43,7 @@ interface Props {
   editingParam?: string;
   labels: Messages['studio']['paths'];
   common: Messages['studio']['common'];
-  paginationLabels: Messages['studio']['pagination'];
+  paginationLabels: Messages['common']['pagination'];
 }
 
 /** Rutas o especializaciones visibles por página en cada sección. */
@@ -63,7 +63,7 @@ function SequenceList({
   activeId?: string;
   hrefFor: (record: SequenceRecord) => string;
   describe: (record: SequenceRecord) => string;
-  paginationLabels: Messages['studio']['pagination'];
+  paginationLabels: Messages['common']['pagination'];
 }) {
   // Si se abre la pantalla editando un elemento (?edit=…), la lista arranca en su página.
   const activeIndex = records.findIndex((record) => record.id === activeId);

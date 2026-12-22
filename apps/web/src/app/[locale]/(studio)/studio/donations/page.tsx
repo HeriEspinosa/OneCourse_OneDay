@@ -1,6 +1,6 @@
 import { Heart, RefreshCw } from 'lucide-react';
 import { getDb, listDonationsAdmin } from '@one/db';
-import { Pagination } from '@/components/studio/pagination';
+import { Pagination } from '@/components/shared/pagination';
 import { PageHeader, Panel } from '@/components/studio/ui';
 import { getT } from '@/i18n/server';
 import {
@@ -148,7 +148,7 @@ export default async function StudioDonationsPage({
         <Pagination
           info={pageInfo}
           hrefFor={pageUrl}
-          labels={messages.studio.pagination}
+          labels={messages.common.pagination}
           className="mt-4 border-t border-line pt-4"
         />
       </Panel>

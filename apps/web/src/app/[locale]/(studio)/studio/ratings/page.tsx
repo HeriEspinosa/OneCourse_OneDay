@@ -4,7 +4,7 @@ import { PLATFORM_RATING_RULES, RATING_STARS, isRatingSummaryPublic } from '@one
 import { getDb, listPlatformRatings } from '@one/db';
 import { cn } from '@one/ui';
 import { formatRatingAverage } from '@/components/rating/rating-average';
-import { Pagination } from '@/components/studio/pagination';
+import { Pagination } from '@/components/shared/pagination';
 import { PageHeader, Panel, ProgressMeter } from '@/components/studio/ui';
 import { fmt } from '@/i18n';
 import { getT } from '@/i18n/server';
@@ -206,7 +206,7 @@ export default async function StudioRatingsPage({
         <Pagination
           info={pageInfo}
           hrefFor={pageUrl}
-          labels={messages.studio.pagination}
+          labels={messages.common.pagination}
           className="mt-4 border-t border-line pt-4"
         />
       </Panel>

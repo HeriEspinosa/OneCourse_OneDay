@@ -25,12 +25,16 @@ Hoy el catálogo tiene cursos de desarrollo web, backend, datos, DevOps, intelig
 3. Abre el correo que recibes y pulsa el enlace: entrarás sin contraseña.
 4. Si está habilitado, también puedes entrar con Google o GitHub.
 
+**¿Cuánto dura la sesión?** Mientras uses la plataforma, tu sesión se mantiene abierta. Si pasan 5 días sin que la visites, se cierra sola por seguridad y tendrás que volver a entrar con tu correo, Google o GitHub. Tu progreso no se pierde.
+
 ### 2.2 Encontrar qué aprender
 
 - **Buscar:** pulsa la lupa o `Ctrl+K` y escribe un tema («SQL», «negociación»). La búsqueda ignora los acentos.
 - **Explorar:** navega por **Profesiones**, **Tecnologías**, **Industrias** o **Secciones** para ver cursos agrupados.
 - **Rutas:** secuencias de 2 o 3 cursos, uno por día, hacia una competencia concreta (por ejemplo, «DevOps esencial»).
 - **Especializaciones:** varias rutas encadenadas hacia un perfil profesional completo (por ejemplo, «Ingeniería de software moderna»).
+
+**Explorar por profesión, tecnología o industria.** En la portada, la sección **Explora por** muestra hasta 20 opciones de cada tipo, en el orden definido en Studio. Pulsa **Ver todo** para abrir el listado completo (`/es/profesiones`, `/es/tecnologias`, `/es/industrias`, `/es/ramas` o `/es/secciones`). Cada listado muestra 24 opciones por página; abajo verás «Mostrando 1–24 de 42» y los números de página. La página queda en la dirección (`?page=2`), así que puedes compartir el enlace.
 
 ### 2.3 Hacer un curso
 

@@ -386,6 +386,16 @@ export const es = {
     loading: 'Cargando…',
     save: 'Guardar',
     cancel: 'Cancelar',
+    /** Barra de paginación compartida por el sitio público y Studio. */
+    pagination: {
+      label: 'Paginación',
+      showing: 'Mostrando {from}–{to} de {total}',
+      prev: 'Anterior',
+      next: 'Siguiente',
+      page: 'Página {n}',
+      perPage: 'Por página',
+      gap: 'Páginas omitidas',
+    },
   },
   certification: {
     title: 'Certificación ONE',
@@ -564,15 +574,6 @@ export const es = {
       collapse: 'Contraer',
       expandSection: 'Expandir sección «{title}»',
       collapseSection: 'Contraer sección «{title}»',
-    },
-    pagination: {
-      label: 'Paginación',
-      showing: 'Mostrando {from}–{to} de {total}',
-      prev: 'Anterior',
-      next: 'Siguiente',
-      page: 'Página {n}',
-      perPage: 'Por página',
-      gap: 'Páginas omitidas',
     },
     gate: {
       title: 'Studio es solo para el equipo editorial',

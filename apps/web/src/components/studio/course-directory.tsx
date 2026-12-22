@@ -19,7 +19,7 @@ import { deleteCourseAction, duplicateCourseAction } from '@/app/actions/studio-
 import { fmt, type Messages } from '@/i18n';
 import { usePagination } from '@/lib/use-pagination';
 import { ConfirmDialog } from './dialog';
-import { Pagination } from './pagination';
+import { Pagination } from '@/components/shared/pagination';
 import { useToast } from './toast';
 import { EmptyState, StatusBadge } from './ui';
 
@@ -48,7 +48,7 @@ interface Props {
   levelLabels: Messages['course']['level'];
   labels: Messages['studio']['home']['directory'];
   common: Messages['studio']['common'];
-  paginationLabels: Messages['studio']['pagination'];
+  paginationLabels: Messages['common']['pagination'];
 }
 
 type SortKey = 'updated' | 'title' | 'concepts' | 'minutes';

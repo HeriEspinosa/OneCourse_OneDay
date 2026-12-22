@@ -4,7 +4,7 @@ import {
   CertificatesManager,
   type StudioCertificateRow,
 } from '@/components/studio/certificates-manager';
-import { Pagination } from '@/components/studio/pagination';
+import { Pagination } from '@/components/shared/pagination';
 import { PageHeader } from '@/components/studio/ui';
 import { getT } from '@/i18n/server';
 import {
@@ -131,7 +131,7 @@ export default async function StudioCertificatesPage({
 
       <CertificatesManager locale={locale} rows={rows} labels={t} common={messages.studio.common} />
 
-      <Pagination info={pageInfo} hrefFor={pageUrl} labels={messages.studio.pagination} />
+      <Pagination info={pageInfo} hrefFor={pageUrl} labels={messages.common.pagination} />
     </div>
   );
 }

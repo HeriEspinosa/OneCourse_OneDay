@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { cn } from '@one/ui';
 import { getDb, listConceptFeedback } from '@one/db';
 import { FeedbackManager, type FeedbackRow } from '@/components/studio/feedback-manager';
-import { Pagination } from '@/components/studio/pagination';
+import { Pagination } from '@/components/shared/pagination';
 import { PageHeader } from '@/components/studio/ui';
 import { getT } from '@/i18n/server';
 import {
@@ -130,7 +130,7 @@ export default async function StudioFeedbackPage({
 
       <FeedbackManager items={rows} locale={locale} labels={labels} />
 
-      <Pagination info={pageInfo} hrefFor={pageUrl} labels={messages.studio.pagination} />
+      <Pagination info={pageInfo} hrefFor={pageUrl} labels={messages.common.pagination} />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { Search } from 'lucide-react';
 import { getDb, isSuperAdminEmail, type Role } from '@one/db';
-import { Pagination } from '@/components/studio/pagination';
+import { Pagination } from '@/components/shared/pagination';
 import { PageHeader } from '@/components/studio/ui';
 import { UsersManager, type StudioUserRow } from '@/components/studio/users-manager';
 import { getT } from '@/i18n/server';
@@ -124,7 +124,7 @@ export default async function StudioUsersPage({
         common={messages.studio.common}
       />
 
-      <Pagination info={pageInfo} hrefFor={pageUrl} labels={messages.studio.pagination} />
+      <Pagination info={pageInfo} hrefFor={pageUrl} labels={messages.common.pagination} />
     </div>
   );
 }

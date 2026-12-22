@@ -9,7 +9,7 @@ import { deleteTerm, saveTerm } from '@/app/actions/studio';
 import { fmt, type Messages } from '@/i18n';
 import { usePagination } from '@/lib/use-pagination';
 import { ConfirmDialog, Dialog } from './dialog';
-import { Pagination } from './pagination';
+import { Pagination } from '@/components/shared/pagination';
 import { useToast } from './toast';
 import { Field, Panel } from './ui';
 
@@ -37,7 +37,7 @@ interface Props {
   labels: Messages['studio']['taxonomy'];
   termLabels: Messages['terms'];
   common: Messages['studio']['common'];
-  paginationLabels: Messages['studio']['pagination'];
+  paginationLabels: Messages['common']['pagination'];
 }
 
 /** Términos visibles por página dentro de cada tipo. */
@@ -62,7 +62,7 @@ function TermKindPanel({
   editingId?: string;
   baseHref: string;
   resetKey: string;
-  paginationLabels: Messages['studio']['pagination'];
+  paginationLabels: Messages['common']['pagination'];
 }) {
   const { info, pageItems, setPage } = usePagination(list, {
     initialPageSize: TERMS_PAGE_SIZE,

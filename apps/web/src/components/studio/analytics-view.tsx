@@ -7,7 +7,7 @@ import type { CourseAnalyticsRow, HardConceptRow } from '@one/db';
 import type { Messages } from '@/i18n';
 import { routes } from '@/lib/routes';
 import { usePagination } from '@/lib/use-pagination';
-import { Pagination } from './pagination';
+import { Pagination } from '@/components/shared/pagination';
 import { EmptyState, Panel, ProgressMeter, StatusBadge } from './ui';
 
 interface Props {
@@ -16,7 +16,7 @@ interface Props {
   hardConcepts: HardConceptRow[];
   labels: Messages['studio']['analytics'];
   statusLabels: Messages['studio']['status'];
-  paginationLabels: Messages['studio']['pagination'];
+  paginationLabels: Messages['common']['pagination'];
 }
 
 type SortBy = 'enrolled' | 'passRate' | 'attempts';

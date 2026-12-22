@@ -36,6 +36,18 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const EXPLORE_KINDS: TaxonomyKind[] = ['PROFESSION', 'TECHNOLOGY', 'INDUSTRY'];
 
+/**
+ * Términos por columna en «Explora por»: los primeros según el orden editorial de Studio
+ * (`TaxonomyTerm.order`). El listado completo y paginado está en «Ver todo».
+ */
+const HOME_TERMS_LIMIT = 20;
+
+/**
+ * Rutas visibles en la portada: las primeras según el orden editorial de Studio (`Path.order`).
+ * 18 llenan la cuadrícula sin huecos en 2 y 3 columnas; el resto está en «Ver todo» (/rutas).
+ */
+const HOME_PATHS_LIMIT = 18;
+
 export default async function HomePage() {
   const { locale, t } = await getT();
   const [daily, stats, latest, paths, terms, publicRating] = await Promise.all([
@@ -168,7 +180,7 @@ export default async function HomePage() {
                 </Link>
               </h3>
               <TermChips
-                terms={terms.filter((term) => term.kind === kind)}
+                terms={terms.filter((term) => term.kind === kind).slice(0, HOME_TERMS_LIMIT)}
                 locale={locale}
                 scrollOnMobile
               />
@@ -186,7 +198,7 @@ export default async function HomePage() {
             action={{ href: routes.paths(locale), label: t.common.seeAll }}
           />
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {paths.map((path) => (
+            {paths.slice(0, HOME_PATHS_LIMIT).map((path) => (
               <PathCard key={path.id} path={path} locale={locale} />
             ))}
           </div>

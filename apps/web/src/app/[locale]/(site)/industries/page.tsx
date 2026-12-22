@@ -5,6 +5,6 @@ export async function generateMetadata() {
   return termListMetadata(await getLocale(), 'INDUSTRY');
 }
 
-export default async function Page() {
-  return <TermListPage locale={await getLocale()} kind="INDUSTRY" />;
+export default async function Page({ searchParams }: PageProps<'/[locale]/industries'>) {
+  return <TermListPage locale={await getLocale()} kind="INDUSTRY" searchParams={searchParams} />;
 }
