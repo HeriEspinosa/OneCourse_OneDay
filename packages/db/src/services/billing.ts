@@ -117,10 +117,7 @@ export async function getDonationStats(db: Db): Promise<{ count: number; totalCe
  * Página de donaciones y resumen para administradores en Studio (`/studio/donations`).
  * `total` cuenta todas las donaciones registradas (cualquier estado) para la paginación.
  */
-export async function listDonationsAdmin(
-  db: Db,
-  options: { take?: number; skip?: number } = {},
-) {
+export async function listDonationsAdmin(db: Db, options: { take?: number; skip?: number } = {}) {
   const [items, completedUsd, byFrequency, byStatus] = await Promise.all([
     db.donation.findMany({
       orderBy: { createdAt: 'desc' },

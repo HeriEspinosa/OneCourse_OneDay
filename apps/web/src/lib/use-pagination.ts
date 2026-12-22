@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
 import { getPageInfo, type PageInfo } from './pagination';
 
 interface PaginationState {
@@ -15,6 +15,16 @@ export interface ClientPagination<T> {
   pageItems: T[];
   setPage: (page: number) => void;
   setPageSize: (size: number) => void;
+  /**
+   * Asignar al contenedor de la lista: al cambiar de página, si su inicio quedó fuera de la vista
+   * (por ejemplo, al pulsar «Siguiente» al pie), se desplaza hasta él.
+   */
+  anchorRef: RefObject<HTMLDivElement | null>;
+}
+
+/** Lleva la vista al inicio de la lista solo si ese inicio quedó por encima de la pantalla. */
+function revealListStart(el: HTMLElement | null) {
+  if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' });
 }
 
 /**
@@ -25,6 +35,7 @@ export interface ClientPagination<T> {
  * 2. `resetKey` resume los filtros activos; si cambia, se vuelve a la página 1 sin efectos extra.
  * 3. Cambiar el tamaño de página también vuelve a la página 1.
  * 4. Si al borrar elementos la página actual deja de existir, se acota a la última.
+ * 5. Al cambiar de página, la vista vuelve al inicio de la lista (ver `anchorRef`).
  */
 export function usePagination<T>(
   items: readonly T[],
@@ -48,14 +59,22 @@ export function usePagination<T>(
     [items, info.skip, info.pageSize],
   );
 
+  const anchorRef = useRef<HTMLDivElement | null>(null);
+
   const setPage = useCallback(
-    (page: number) => setState((prev) => ({ ...prev, page, resetKey })),
+    (page: number) => {
+      setState((prev) => ({ ...prev, page, resetKey }));
+      revealListStart(anchorRef.current);
+    },
     [resetKey],
   );
   const setPageSize = useCallback(
-    (pageSize: number) => setState({ page: 1, pageSize, resetKey }),
+    (pageSize: number) => {
+      setState({ page: 1, pageSize, resetKey });
+      revealListStart(anchorRef.current);
+    },
     [resetKey],
   );
 
-  return { info, pageItems, setPage, setPageSize };
+  return { info, pageItems, setPage, setPageSize, anchorRef };
 }

@@ -117,10 +117,7 @@ export default async function StudioSystemPage({
   const eventsHref = (p: number) =>
     hrefWith({ events: eventKind, eventsPage: p, auditPage: auditPage.page }, SECTION.editorial);
   const auditHref = (p: number) =>
-    hrefWith(
-      { events: eventKind, eventsPage: eventsPage.page, auditPage: p },
-      SECTION.audit,
-    );
+    hrefWith({ events: eventKind, eventsPage: eventsPage.page, auditPage: p }, SECTION.audit);
   const filterOptions = [
     { value: 'ALL', label: t.filterAllEvents, kind: undefined },
     ...EVENT_KINDS.map((kind) => ({ value: kind, label: activityKinds[kind], kind })),
@@ -220,9 +217,7 @@ export default async function StudioSystemPage({
                     ev.course.translations.find((tr) => tr.locale === locale) ??
                     ev.course.translations[0]
                   )?.title ?? ev.course.key;
-                const actor = ev.actor
-                  ? ev.actor.name || ev.actor.email
-                  : messages.studio.someone;
+                const actor = ev.actor ? ev.actor.name || ev.actor.email : messages.studio.someone;
                 return (
                   <li key={ev.id} className="rounded-xl border border-line bg-paper/50 p-3">
                     <p>
@@ -279,12 +274,7 @@ export default async function StudioSystemPage({
         </Panel>
       </div>
 
-      <Panel
-        collapsible
-        id={SECTION.services}
-        title={t.servicesTitle}
-        description={t.servicesDesc}
-      >
+      <Panel collapsible id={SECTION.services} title={t.servicesTitle} description={t.servicesDesc}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {serviceItems.map((svc) => (
             <div key={svc.name} className="rounded-xl border border-line bg-paper/60 p-3 text-sm">

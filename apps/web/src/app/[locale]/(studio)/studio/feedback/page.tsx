@@ -37,7 +37,7 @@ export default async function StudioFeedbackPage({
   searchParams,
 }: PageProps<'/[locale]/studio/feedback'>) {
   const { locale, t: messages } = await getT();
-  const isEn = locale === 'en';
+  const labels = messages.studio.feedback;
   const sp = await searchParams;
   const filter = parseFilter(sp.status);
   const status = filter === 'ALL' ? undefined : filter;
@@ -45,8 +45,7 @@ export default async function StudioFeedbackPage({
   const pageSize = DEFAULT_ADMIN_PAGE_SIZE;
 
   const db = getDb();
-  const fetchPage = (skip: number) =>
-    listConceptFeedback(db, { status, take: pageSize, skip });
+  const fetchPage = (skip: number) => listConceptFeedback(db, { status, take: pageSize, skip });
   const firstTry = await fetchPage((requestedPage - 1) * pageSize);
   const pageInfo = getPageInfo(requestedPage, pageSize, firstTry.total);
   // Página fuera de rango (por ejemplo, tras resolver el último reporte de la página): se usa la última.
@@ -71,7 +70,7 @@ export default async function StudioFeedbackPage({
       resolutionNote: item.resolutionNote,
       locale: item.locale,
       createdAt: item.createdAt.toISOString(),
-      authorLabel: item.user ? item.user.name || item.user.email : isEn ? 'Anonymous' : 'Anónimo',
+      authorLabel: item.user ? item.user.name || item.user.email : labels.anonymous,
       courseId: item.courseId,
       courseTitle,
       conceptId: item.conceptId,
@@ -84,9 +83,6 @@ export default async function StudioFeedbackPage({
   const pageUrl = (p: number) =>
     buildPageHref(baseHref, { status: statusParam(filter), page: pageParam(p) });
 
-  const tabLabels: Record<FeedbackFilter, string> = isEn
-    ? { OPEN: 'Open', RESOLVED: 'Resolved', DISMISSED: 'Dismissed', ALL: 'All' }
-    : { OPEN: 'Abiertos', RESOLVED: 'Resueltos', DISMISSED: 'Descartados', ALL: 'Todos' };
   const tabCounts: Record<FeedbackFilter, number> = {
     ...counts,
     ALL: counts.OPEN + counts.RESOLVED + counts.DISMISSED,
@@ -96,15 +92,11 @@ export default async function StudioFeedbackPage({
     <div className="space-y-6">
       <PageHeader
         eyebrow={messages.studio.nav.editorialGroup}
-        title={isEn ? 'Concept feedback' : 'Feedback de conceptos'}
-        lead={
-          isEn
-            ? 'Student error reports and clarity ratings linked directly to the concept editor.'
-            : 'Reportes de errores y valoraciones de estudiantes enlazados directo al editor del concepto.'
-        }
+        title={labels.title}
+        lead={labels.lead}
       />
 
-      <nav aria-label={isEn ? 'Filter by status' : 'Filtrar por estado'}>
+      <nav aria-label={labels.filterLabel}>
         <ul className="flex flex-wrap gap-2">
           {FILTERS.map((tab) => {
             const active = tab === filter;
@@ -120,7 +112,7 @@ export default async function StudioFeedbackPage({
                       : 'border-line bg-card text-muted hover:text-ink',
                   )}
                 >
-                  {tabLabels[tab]}
+                  {labels.tabs[tab]}
                   <span
                     className={cn(
                       'rounded-full px-2 py-0.5 text-xs tabular-nums',
@@ -136,7 +128,7 @@ export default async function StudioFeedbackPage({
         </ul>
       </nav>
 
-      <FeedbackManager items={rows} locale={locale} />
+      <FeedbackManager items={rows} locale={locale} labels={labels} />
 
       <Pagination info={pageInfo} hrefFor={pageUrl} labels={messages.studio.pagination} />
     </div>

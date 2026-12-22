@@ -79,7 +79,8 @@ export default async function StudioUsersPage({
   }));
 
   const baseHref = routes.studio(locale, 'users');
-  const pageUrl = (p: number) => buildPageHref(baseHref, { q, role: roleFilter, page: pageParam(p) });
+  const pageUrl = (p: number) =>
+    buildPageHref(baseHref, { q, role: roleFilter, page: pageParam(p) });
 
   return (
     <div className="space-y-6">

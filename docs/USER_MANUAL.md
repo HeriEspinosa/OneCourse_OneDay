@@ -82,14 +82,29 @@ Desde tu cuenta puedes **descargar todos tus datos** (incluidos intentos y certi
 
 ## 3. Para editores (Studio)
 
-Necesitas el rol `EDITOR` o `ADMIN` (ver sección 4). Al entrar en **Studio** (`/es/studio`) verás una barra lateral fija con dos áreas: **Editorial** (Cursos, Subir curso, Recursos, Grafo, Rutas y Analítica) y **Administración** (solo para `ADMIN`). En cualquier pantalla puedes pulsar `Ctrl+K` (o `⌘+K`) para abrir el acceso rápido y saltar directo a cualquier sección o curso.
+Necesitas el rol `EDITOR` o `ADMIN` (ver sección 4).
+
+### 3.0 Cómo moverte por Studio
+
+1. Abre **Studio** (`/es/studio`). A la izquierda verás la barra lateral con dos zonas:
+   - **Editorial**, con tres grupos: **Contenido** (Cursos, Subir curso, Recursos), **Estructura** (Grafo, Rutas) y **Seguimiento** (Analítica, Feedback).
+   - **Administración**, con dos grupos: **Comunidad** (Usuarios, Certificados, Donaciones) y **Plataforma** (API y MCP, Sitio, Sistema). Las pantallas de administración solo aparecen para el rol `ADMIN`.
+2. Para contraer un grupo, pulsa su título (por ejemplo, **CONTENIDO**). Vuelve a pulsarlo para expandirlo. Studio recuerda tu elección en este navegador.
+3. Aunque un grupo esté contraído, la pantalla en la que estás sigue visible. Si el grupo tiene pendientes ocultos (cursos en revisión o reportes abiertos), su título muestra el número total.
+4. En móvil, la barra lateral se abre con el botón **Abrir navegación de Studio** y se cierra al elegir una pantalla, al pulsar fuera o con `Esc`.
+5. En cualquier pantalla puedes pulsar `Ctrl+K` (o `⌘+K`) para abrir el acceso rápido y saltar directo a cualquier sección o curso.
+
+**Secciones plegables.** Cada bloque con una flecha junto al título (por ejemplo, **Nuevo curso**, **Operaciones rápidas** o **Bitácora administrativa**) se contrae o expande pulsando el título, o con `Enter` o `Espacio` si usas el teclado. Lo que hayas escrito dentro de una sección contraída no se pierde, y Studio recuerda qué secciones dejaste abiertas.
+
+**Paginación.** Las listas largas se muestran por páginas. Debajo de cada lista verás «Mostrando 11–20 de 153», los números de página (con «…» cuando hay muchas) y las flechas **Anterior** y **Siguiente**. En el directorio de cursos y en Analítica también puedes elegir cuántos elementos ver **Por página** (10, 20 o 50). Al cambiar un filtro o el orden, la lista vuelve a la página 1. En Usuarios, Certificados, Donaciones, Feedback y Sistema, la página y los filtros quedan en la dirección del navegador, así que puedes recargar o compartir el enlace sin perder la vista.
 
 ### 3.1 Panel de cursos y creación rápida
 
 1. Abre **Studio** (`/es/studio`). En la parte superior verás los indicadores principales: cursos publicados, pendientes de revisión, inscripciones (total y últimos 30 días), certificados vigentes y recursos cargados.
-2. Si necesitas crear un curso desde cero, escribe el título, elige el nivel y pulsa **Crear curso**.
-3. En el directorio inferior puedes buscar por título o clave, filtrar por estado, nivel o traducciones completas (`ES + EN`) y ordenar por fecha, título, conceptos o duración.
-4. Desde cada fila puedes abrir el editor, ver la versión publicada, **exportar el curso en YAML**, **duplicarlo como borrador** o **eliminarlo** confirmando su clave exacta.
+2. Si hay cursos enviados a revisión, la sección **Pendientes de revisión** los lista con quién los envió y su nota.
+3. Para crear un curso desde cero, pulsa **Nuevo curso** (arriba a la derecha; abre la sección aunque la tengas contraída), escribe el título, elige el nivel y pulsa **Crear curso**.
+4. En el directorio inferior puedes buscar por título o clave, filtrar por estado, nivel o traducciones completas (`ES + EN`) y ordenar por fecha, título, conceptos o duración. El directorio muestra 10 cursos por página; cambia de página o de tamaño con la barra de paginación del final.
+5. Desde cada fila puedes abrir el editor, ver la versión publicada, **exportar el curso en YAML**, **duplicarlo como borrador** o **eliminarlo** confirmando su clave exacta.
 
 ### 3.2 Subir e importar cursos desde el navegador
 
@@ -104,21 +119,22 @@ Antes de confirmar una carpeta o paquete, pulsa **Previsualizar** para comprobar
 ### 3.3 Editar un curso y sus conceptos O·N·E
 
 1. En el editor del curso verás la barra de **Salud ONE** (3–8 conceptos, máximo 360 minutos, al menos 1 nodo en el grafo, traducciones ES/EN y prácticas configuradas).
-2. Edita los metadatos en pestañas `ES` / `EN`, elige una **portada** desde la Biblioteca de Recursos, revisa los contadores y la **vista previa en buscadores (SERP)**, y filtra los nodos del grafo y cursos relacionados con el buscador integrado.
-3. Añade, duplica, reordena (arrastrando o con flechas) o elimina conceptos, y entra a cualquiera para editar su ciclo **O·N·E**:
+2. Debajo hay cuatro secciones plegables: **ONE Check, revisión y publicación**, **Conceptos (ciclos O·N·E)**, **Curso** y **Conexión al grafo**. Contrae las que no estés usando para centrarte en una; el botón **Guardar** de la sección **Curso** sigue visible aunque esté contraída.
+3. Edita los metadatos en pestañas `ES` / `EN`, elige una **portada** desde la Biblioteca de Recursos, revisa los contadores y la **vista previa en buscadores (SERP)**, y filtra los nodos del grafo y cursos relacionados con el buscador integrado.
+4. Añade, duplica, reordena (arrastrando o con flechas) o elimina conceptos, y entra a cualquiera para editar su ciclo **O·N·E**:
    - Usa la cabecera para saltar entre conceptos hermanos (**Anterior**, **Siguiente** o selector desplegable).
    - Pulsa `Ctrl+S` (o `⌘+S`) para guardar en cualquier momento; verás el aviso «Sin guardar» si hay cambios pendientes.
    - En la **Noción**, escribe `/` para insertar bloques, arrastra imágenes/PDF/animaciones/videos directamente sobre el editor, abre la **Biblioteca** para reutilizar recursos ya subidos o pega HTML limpio. La casilla «Añadir texto del PDF» extrae el contenido automáticamente.
    - En la **Ejecución**, usa el constructor visual de Quiz o Simulación, o la barra de ajustes rápidos junto al YAML para ejercicios de Código, SQL y HTML/CSS.
-4. Pulsa **Publicar** (o **Enviar a revisión** para pedir una segunda mirada). El **ONE Check** valida el método, SEO, accesibilidad e idiomas y muestra exactamente qué corregir si algo falta.
+5. Pulsa **Publicar** (o **Enviar a revisión** para pedir una segunda mirada). El **ONE Check** valida el método, SEO, accesibilidad e idiomas y muestra exactamente qué corregir si algo falta.
 
 ### 3.4 Biblioteca de recursos, Grafo, Rutas y Analítica
 
 - **Recursos (`/es/studio/media`):** sube múltiples archivos arrastrándolos, filtra por tipo, edita título y texto alternativo (`alt`), copia la directiva en un clic o elimina recursos sin uso (si un curso los referencia, el borrado queda bloqueado para evitar enlaces rotos).
-- **Grafo (`/es/studio/taxonomy`):** busca nodos por nombre o clave, haz clic en cualquier chip para editarlo (incluidos orden, icono y SEO) o elimínalo con confirmación.
-- **Rutas (`/es/studio/paths`):** haz clic en cualquier ruta o especialización para editarla y arma la secuencia de días con el selector visual buscable (añadir, subir, bajar y quitar sin escribir claves a mano).
-- **Analítica (`/es/studio/analytics`):** consulta inscripciones, finalización, tasa de aprobación por curso y el listado de conceptos con mayor dificultad (5 o más intentos) con acceso directo al editor.
-- **Feedback (`/es/studio/feedback`):** revisa los reportes de errores y valoraciones enviados por estudiantes desde cada concepto, salta directo al editor y márcalos como resueltos o descartados con nota editorial.
+- **Grafo (`/es/studio/taxonomy`):** cada tipo de nodo (ramas, tecnologías, profesiones…) es una sección plegable con 30 nodos por página. Busca por nombre o clave, haz clic en cualquier chip para editarlo (incluidos orden, icono y SEO) o elimínalo con confirmación.
+- **Rutas (`/es/studio/paths`):** rutas y especializaciones son dos secciones plegables con 6 elementos por página. Haz clic en cualquiera para editarla y arma la secuencia de días con el selector visual buscable (añadir, subir, bajar y quitar sin escribir claves a mano).
+- **Analítica (`/es/studio/analytics`):** consulta inscripciones, finalización, tasa de aprobación por curso (tabla ordenable y paginada) y el listado de conceptos con mayor dificultad (5 o más intentos) con acceso directo al editor.
+- **Feedback (`/es/studio/feedback`):** las pestañas **Abiertos**, **Resueltos**, **Descartados** y **Todos** muestran cuántos reportes hay en cada estado; la pantalla se abre en **Abiertos** y cada página trae 20 reportes. Salta directo al editor del concepto, escribe una nota opcional y pulsa **Resolver** o **Descartar**: el reporte pasa a su pestaña.
 
 ### 3.5 Contenido como código
 
@@ -132,9 +148,12 @@ Todas las operaciones administrativas viven en la sección **Administración** d
 | ---------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Usuarios y roles**         | `/es/studio/users`        | Buscar usuarios, filtrar por rol, ver última sesión y actividad, y cambiar entre `LEARNER`, `EDITOR` y `ADMIN` (el super administrador está protegido y no permite auto-degradación)                                         |
 | **Certificados**             | `/es/studio/certificates` | Buscar por código, titular o ruta, abrir la página pública de verificación, revocar con motivo obligatorio o restaurar una revocación errónea                                                                                |
+| **Donaciones**               | `/es/studio/donations`    | Ver el total recibido, los aportes únicos y mensuales, y el historial completo de donaciones de Stripe con su estado (completada, reembolsada o cancelada)                                                                   |
 | **API y MCP**                | `/es/studio/api-keys`     | Crear, editar y eliminar organizaciones y dominios de embed; emitir API keys con _scopes_ y _rate-limit_ propios, copiarlas en un clic y copiar ejemplos de `cURL`, `iframe` y MCP                                           |
 | **Sitio (banner y legales)** | `/es/studio/site`         | Activar y programar el banner global de anuncios (bilingüe, tono visual, enlace y ventana de fechas) y editar Política de privacidad y Términos de uso en Markdown con vista previa y restauración al texto por defecto      |
 | **Sistema y auditoría**      | `/es/studio/system`       | Invalidar la caché pública, reindexar el grafo de búsqueda, ejecutar la limpieza de mantenimiento, revisar el estado de integraciones (sin exponer secretos) y consultar la actividad editorial y la bitácora administrativa |
+
+Usuarios, Certificados y Donaciones muestran 20 registros por página. En **API y MCP**, cada organización es una sección plegable con sus claves activas indicadas en el título, y se muestran 5 organizaciones por página. En **Sistema**, la **Actividad editorial reciente** (filtrable por tipo de evento) y la **Bitácora administrativa** se paginan de 10 en 10 por separado: cambiar de página en una no reinicia la otra.
 
 > Como respaldo de terminal siguen disponibles los comandos `pnpm admin:grant`, `pnpm api:key` y `pnpm cert:revoke`.
 

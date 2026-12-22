@@ -49,7 +49,7 @@ export function AnalyticsView({
     return list;
   }, [courses, sortBy]);
 
-  const { info, pageItems, setPage, setPageSize } = usePagination(sortedCourses, {
+  const { info, pageItems, setPage, setPageSize, anchorRef } = usePagination(sortedCourses, {
     resetKey: sortBy,
   });
 
@@ -72,7 +72,7 @@ export function AnalyticsView({
           </select>
         }
       >
-        <div className="overflow-x-auto">
+        <div ref={anchorRef} className="scroll-mt-20 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-line text-xs uppercase text-muted">

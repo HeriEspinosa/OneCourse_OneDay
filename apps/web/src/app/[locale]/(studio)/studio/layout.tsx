@@ -130,7 +130,7 @@ export default async function StudioLayout({ children }: LayoutProps<'/[locale]'
               </Suspense>
               <Link
                 href={routes.home(locale)}
-                className="rounded-full px-3 py-1.5 text-sm font-medium text-muted hover:bg-paper hover:text-ink"
+                className="whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium text-muted hover:bg-paper hover:text-ink"
               >
                 {labels.viewSite}
               </Link>

@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react';
 import { CheckCircle2, ExternalLink, XCircle } from 'lucide-react';
 import type { Locale } from '@one/core';
 import { resolveFeedbackAction } from '@/app/actions/learner-tools';
+import { fmt, type Messages } from '@/i18n';
 import { routes } from '@/lib/routes';
 
 export interface FeedbackRow {
@@ -23,19 +24,27 @@ export interface FeedbackRow {
   conceptTitle: string;
 }
 
-const KIND_BADGE: Record<FeedbackRow['kind'], { es: string; en: string; cls: string }> = {
-  HELPFUL: { es: 'Útil', en: 'Helpful', cls: 'bg-sprout-soft text-sprout-strong' },
-  UNCLEAR: { es: 'Confuso', en: 'Unclear', cls: 'bg-sky-soft text-sky-strong' },
-  ERROR: { es: 'Error', en: 'Error', cls: 'bg-sun-soft text-sun-strong' },
-  OUTDATED: { es: 'Desactualizado', en: 'Outdated', cls: 'bg-warn-soft text-warn' },
+/** Colores de la insignia por tipo de reporte; las etiquetas llegan del diccionario del idioma. */
+const KIND_STYLE: Record<FeedbackRow['kind'], string> = {
+  HELPFUL: 'bg-sprout-soft text-sprout-strong',
+  UNCLEAR: 'bg-sky-soft text-sky-strong',
+  ERROR: 'bg-sun-soft text-sun-strong',
+  OUTDATED: 'bg-warn-soft text-warn',
 };
 
 /**
  * Gestor editorial de reportes y feedback de conceptos en Studio.
  * Recibe ya filtrada y paginada la página actual (el filtro por estado vive en la URL).
  */
-export function FeedbackManager({ items, locale }: { items: FeedbackRow[]; locale: Locale }) {
-  const isEn = locale === 'en';
+export function FeedbackManager({
+  items,
+  locale,
+  labels: t,
+}: {
+  items: FeedbackRow[];
+  locale: Locale;
+  labels: Messages['studio']['feedback'];
+}) {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [pending, startTransition] = useTransition();
 
@@ -48,18 +57,17 @@ export function FeedbackManager({ items, locale }: { items: FeedbackRow[]; local
   return (
     <div className="space-y-4">
       {!items.length ? (
-        <div className="card p-8 text-center text-muted">
-          {isEn ? 'No feedback items in this view.' : 'No hay reportes en esta vista.'}
-        </div>
+        <div className="card p-8 text-center text-muted">{t.empty}</div>
       ) : (
         <ul className="space-y-3">
           {items.map((item) => {
-            const badge = KIND_BADGE[item.kind];
             return (
               <li key={item.id} className="card p-5 space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${badge.cls}`}>
-                    {isEn ? badge.en : badge.es}
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${KIND_STYLE[item.kind]}`}
+                  >
+                    {t.kinds[item.kind]}
                   </span>
                   {item.rating ? (
                     <span className="text-xs font-semibold text-muted">{item.rating} ★</span>
@@ -80,7 +88,9 @@ export function FeedbackManager({ items, locale }: { items: FeedbackRow[]; local
                   </Link>
                   <span className="ml-auto text-xs text-muted">
                     {item.authorLabel} ·{' '}
-                    {new Date(item.createdAt).toLocaleDateString(isEn ? 'en-US' : 'es-DO')}
+                    {new Date(item.createdAt).toLocaleDateString(
+                      locale === 'en' ? 'en-US' : 'es-DO',
+                    )}
                   </span>
                 </div>
 
@@ -88,8 +98,7 @@ export function FeedbackManager({ items, locale }: { items: FeedbackRow[]; local
 
                 {item.resolutionNote ? (
                   <p className="rounded-lg bg-paper px-3 py-2 text-xs text-muted">
-                    <strong>{isEn ? 'Editorial note:' : 'Nota editorial:'}</strong>{' '}
-                    {item.resolutionNote}
+                    <strong>{t.editorialNote}</strong> {item.resolutionNote}
                   </p>
                 ) : null}
 
@@ -99,9 +108,8 @@ export function FeedbackManager({ items, locale }: { items: FeedbackRow[]; local
                       type="text"
                       value={notes[item.id] ?? ''}
                       onChange={(e) => setNotes((prev) => ({ ...prev, [item.id]: e.target.value }))}
-                      placeholder={
-                        isEn ? 'Optional resolution note…' : 'Nota de resolución opcional…'
-                      }
+                      placeholder={t.notePlaceholder}
+                      aria-label={fmt(t.noteLabel, { title: item.conceptTitle })}
                       className="min-w-56 flex-1 rounded-lg border border-line bg-paper px-3 py-1.5 text-xs text-ink"
                     />
                     <button
@@ -111,7 +119,7 @@ export function FeedbackManager({ items, locale }: { items: FeedbackRow[]; local
                       className="inline-flex items-center gap-1 rounded-full bg-sprout px-3 py-1.5 text-xs font-bold text-on-sprout"
                     >
                       <CheckCircle2 className="size-3.5" aria-hidden />
-                      {isEn ? 'Resolve' : 'Resolver'}
+                      {t.resolve}
                     </button>
                     <button
                       type="button"
@@ -120,7 +128,7 @@ export function FeedbackManager({ items, locale }: { items: FeedbackRow[]; local
                       className="inline-flex items-center gap-1 rounded-full border border-line bg-paper px-3 py-1.5 text-xs font-semibold text-muted hover:text-ink"
                     >
                       <XCircle className="size-3.5" aria-hidden />
-                      {isEn ? 'Dismiss' : 'Descartar'}
+                      {t.dismiss}
                     </button>
                   </div>
                 ) : null}

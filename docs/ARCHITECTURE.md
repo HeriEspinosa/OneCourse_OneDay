@@ -115,6 +115,7 @@ flowchart LR
     S6["/studio/taxonomy · Grafo"]
     S7["/studio/paths · Rutas y especializaciones"]
     S8["/studio/analytics · Analítica"]
+    S9["/studio/feedback · Reportes de conceptos"]
   end
   subgraph Admin["Administración · solo ADMIN"]
     A1["/studio/users · Usuarios y roles"]
@@ -122,6 +123,7 @@ flowchart LR
     A3["/studio/api-keys · Organizaciones, API y MCP"]
     A4["/studio/site · Banner y textos legales"]
     A5["/studio/system · Caché, mantenimiento y auditoría"]
+    A6["/studio/donations · Donaciones (Stripe)"]
   end
   S1 --> S3 --> S4
   S2 --> S1
@@ -129,6 +131,33 @@ flowchart LR
   S5 -. "Directivas" .-> S4
   A4 -. "site:announcement · site:legal" .-> Sitio["Sitio público"]
 ```
+
+#### Navegación, secciones plegables y paginación
+
+La interfaz de Studio se apoya en cuatro piezas reutilizables, cada una con una sola responsabilidad:
+
+| Pieza              | Archivo                                                                                                                 | Responsabilidad                                                                                                                                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mapa de navegación | `apps/web/src/lib/studio-nav.ts`                                                                                        | Única fuente de las pantallas de Studio: zonas (Editorial, Administración), grupos temáticos, permisos `adminOnly` y contadores. La barra lateral y la paleta `Ctrl+K` la consumen.                     |
+| Panel plegable     | `apps/web/src/components/studio/collapsible-panel.tsx` (vía `Panel collapsible`)                                        | Patrón acordeón WAI-ARIA (`aria-expanded`, `aria-controls`); el contenido plegado queda en el DOM con `hidden` y se abre solo si un enlace apunta a su ancla.                                           |
+| Estado recordado   | `apps/web/src/lib/use-persistent-toggle.ts`                                                                             | Guarda abierto/cerrado en `localStorage` con `useSyncExternalStore`: el servidor usa el valor por defecto (sin desajuste de hidratación) y hay respaldo en memoria si el almacenamiento está bloqueado. |
+| Paginación         | `apps/web/src/lib/pagination.ts`, `apps/web/src/lib/use-pagination.ts`, `apps/web/src/components/studio/pagination.tsx` | Lógica pura (rango, ventana de páginas con «…», URLs), hook para listas en memoria y una barra que funciona con enlaces (servidor) o botones (cliente).                                                 |
+
+```mermaid
+flowchart TB
+  subgraph Servidor["Paginación en servidor · tablas sin límite"]
+    U["URL ?page=3&q=…"] --> P["parsePageParam + getPageInfo"]
+    P --> Q["Prisma count + findMany(skip, take)"]
+    Q --> B1["Pagination con hrefFor (enlaces)"]
+  end
+  subgraph Cliente["Paginación en cliente · listas ya cargadas"]
+    F["Filtros y orden (estado React)"] --> H["usePagination(items, resetKey)"]
+    H --> B2["Pagination con onPageChange (botones)"]
+  end
+```
+
+- **En servidor:** Usuarios, Certificados, Donaciones, Feedback, Sistema (actividad y bitácora, cada una con su parámetro) y organizaciones de API y MCP. Si la página pedida no existe, se muestra la última.
+- **En cliente:** directorio de cursos, Analítica, Grafo y Rutas, que ya traen la lista completa para filtrar al instante.
 
 La gestión administrativa persiste ajustes dinámicos y trazabilidad mediante tres modelos adicionales en `@one/db`: `SiteSetting` (banner global validado con Zod), `LegalOverride` (versiones Markdown personalizadas de Privacidad y Términos) y `AuditLog` (bitácora de operaciones administrativas).
 

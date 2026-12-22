@@ -99,7 +99,7 @@ export function CourseDirectory({
     return list;
   }, [rows, query, statusFilter, levelFilter, langFilter, sortBy]);
 
-  const { info, pageItems, setPage, setPageSize } = usePagination(filtered, {
+  const { info, pageItems, setPage, setPageSize, anchorRef } = usePagination(filtered, {
     resetKey: [query.trim(), statusFilter, levelFilter, langFilter, sortBy].join('|'),
   });
 
@@ -144,7 +144,7 @@ export function CourseDirectory({
   }
 
   return (
-    <div className="space-y-4">
+    <div ref={anchorRef} className="scroll-mt-20 space-y-4">
       <div className="card flex flex-wrap items-center gap-2.5 p-3">
         <div className="relative min-w-56 flex-1">
           <Search
@@ -221,7 +221,8 @@ export function CourseDirectory({
               row.totalMinutes <= ONE_LAWS.maxCourseMinutes;
             return (
               <div key={row.id} className="flex flex-wrap items-center gap-3 p-4 hover:bg-paper/60">
-                <Link href={row.href} className="min-w-0 flex-1 group">
+                {/* Ancho mínimo de 16rem: en móvil la fila baja a otra línea en vez de cortar el título. */}
+                <Link href={row.href} className="group min-w-[min(100%,16rem)] flex-1">
                   <p className="truncate font-semibold group-hover:underline">{row.title}</p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted">
                     <span className="font-mono">{row.key}</span>

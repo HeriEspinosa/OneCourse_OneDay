@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useTransition } from 'react';
+import { useOptimistic, useTransition } from 'react';
 import { cn } from '@one/ui';
 
 export interface LinkSelectOption {
@@ -28,15 +28,21 @@ export function LinkSelect({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // Muestra la opción elegida al instante mientras llega la nueva página (vuelve al valor real al terminar).
+  const [shown, setShown] = useOptimistic(value);
 
   return (
     <select
-      value={value}
+      value={shown}
       aria-label={ariaLabel}
       aria-busy={pending || undefined}
       onChange={(e) => {
         const target = options.find((option) => option.value === e.target.value);
-        if (target) startTransition(() => router.push(target.href, { scroll: false }));
+        if (!target) return;
+        startTransition(() => {
+          setShown(target.value);
+          router.push(target.href, { scroll: false });
+        });
       }}
       className={cn('input !w-auto !py-1 text-xs', pending && 'opacity-60', className)}
     >

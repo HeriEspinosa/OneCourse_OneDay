@@ -67,6 +67,18 @@ Cada decisión sigue el formato _contexto → decisión → consecuencia_.
 - **Decisión:** `CODE_RUNNER=vercel-sandbox` en producción; `local-unsafe` solo en desarrollo y CI. `src/instrumentation.ts` impide arrancar en producción con el ejecutor local.
 - **Consecuencia:** ningún código de terceros corre en el proceso de la aplicación en producción.
 
+### D8. Paginación en servidor para tablas sin límite, en cliente para listas acotadas
+
+- **Contexto:** Usuarios, Certificados, Donaciones, Feedback y las bitácoras crecen sin límite; el directorio de cursos, Analítica, Grafo y Rutas ya cargan la lista completa para filtrar al instante.
+- **Decisión:** las tablas sin límite se paginan en la base de datos (`count` + `skip`/`take`, 20 por página, 10 en las bitácoras) con la página y los filtros en la URL. Las listas acotadas se paginan en memoria con `usePagination`, que vuelve a la página 1 cuando cambia `resetKey` (los filtros). Ambas usan la misma barra `Pagination` y la misma lógica pura de `lib/pagination.ts`, con pruebas unitarias.
+- **Consecuencia:** las vistas administrativas cargan siempre una página y se pueden compartir o recargar sin perder el estado. Una página fuera de rango (por ejemplo, tras resolver el último reporte) muestra la última existente. Si una lista acotada creciera mucho, migrarla a servidor solo requiere cambiar el origen de datos, no la interfaz.
+
+### D9. Navegación definida una sola vez y secciones plegables recordadas
+
+- **Contexto:** la barra lateral y la paleta `Ctrl+K` declaraban las mismas rutas por separado, lo que provocó enlaces duplicados.
+- **Decisión:** `lib/studio-nav.ts` construye zonas y grupos a partir del rol; ambos componentes lo consumen. Las secciones y grupos plegables guardan su estado por navegador con `usePersistentToggle` (`localStorage` + `useSyncExternalStore`) y todo arranca abierto por defecto.
+- **Consecuencia:** añadir una pantalla es un único cambio. Como el estado inicial es «abierto», el HTML del servidor coincide con la hidratación y las pruebas e2e (contextos de navegador limpios) ven siempre todo el contenido.
+
 ## 3. Modelo de datos
 
 ```mermaid
@@ -175,6 +187,8 @@ Las relaciones entre cursos se comparan aparte: si solo cambian ellas, se reescr
 | Pruebas unitarias web                                           | `pnpm --filter @one/web test` (Vitest en `apps/web/src`, incluida en CI)                       |
 | e2e (Playwright desktop y móvil contra `pnpm dev`, con Mailpit) | `pnpm test:e2e`                                                                                |
 | Formato                                                         | `pnpm format:check` (activo en CI; excluye `content/` y activos binarios en `.prettierignore`) |
+
+> **Atención:** `packages/db/vitest.config.ts`, el CLI y `apps/web/next.config.ts` cargan el `.env` de la raíz. Si ese archivo apunta a una base remota, las pruebas de integración escriben en ella. Antes de ejecutar `pnpm --filter @one/db test` (o el CLI) en local, fija la base local en la propia terminal, que tiene prioridad sobre el archivo: `DATABASE_URL="postgresql://one:one@localhost:5440/onecourse" NEXT_PUBLIC_SITE_URL="" REVALIDATE_SECRET="" pnpm --filter @one/db test`.
 
 Los helpers de prueba que simulan evidencia o clonan cursos viven en `packages/db/src/testing.ts` y se importan como `@one/db/testing`; nunca desde el código de la aplicación.
 
