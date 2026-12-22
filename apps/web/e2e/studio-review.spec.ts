@@ -11,6 +11,8 @@ const grant = (email: string, role: string) =>
 
 async function openCourse(page: Page) {
   await page.goto('/es/studio');
+  // El directorio está paginado: se filtra por título para no depender de en qué página cae el curso.
+  await page.getByRole('searchbox', { name: 'Filtrar por título o clave…' }).fill(COURSE);
   await page
     .getByRole('link', { name: new RegExp(COURSE) })
     .last()

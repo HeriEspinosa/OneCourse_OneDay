@@ -33,6 +33,7 @@ test.describe('salud, PWA, embeds, donaciones y suite de aprendizaje', () => {
 
   test('notas personales, feedback en Studio, portafolio público, equipos y donaciones admin', async ({
     page,
+    request,
   }) => {
     test.setTimeout(180_000);
     const email = uniqueEmail('growth');
@@ -65,11 +66,17 @@ test.describe('salud, PWA, embeds, donaciones y suite de aprendizaje', () => {
     await page.getByRole('button', { name: 'Guardar preferencias' }).click();
     await expect(page.getByText('Preferencias guardadas')).toBeVisible();
 
-    // Portafolio público verificable sin exponer el correo
+    // Portafolio público verificable sin exponer el correo.
+    // No se usa `page.content()`: incluiría el menú de la cabecera, que muestra a su dueño su propio
+    // correo en cuanto carga la sesión (y el resultado dependería de esa carrera).
     await page.goto(`/es/perfiles/${handle}`);
     await expect(page.getByText(`@${handle}`)).toBeVisible();
-    const portfolioHtml = await page.content();
-    expect(portfolioHtml).not.toContain(email);
+    // 1) Lo que recibe cualquier visitante anónimo (HTML y datos RSC) no contiene el correo.
+    const publicHtml = await (await request.get(`/es/perfiles/${handle}`)).text();
+    expect(publicHtml).toContain(handle);
+    expect(publicHtml).not.toContain(email);
+    // 2) El contenido del portafolio tampoco lo muestra, ni siquiera a su dueño con sesión.
+    expect(await page.locator('main').innerHTML()).not.toContain(email);
 
     // Equipos gratuitos: crear organización y ver matriz de progreso
     const teamName = `Equipo E2E ${Date.now()}`;

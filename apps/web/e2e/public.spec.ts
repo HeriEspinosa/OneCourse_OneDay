@@ -18,14 +18,14 @@ test.describe('sitio público', () => {
     const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
     expect(ld.join('')).toContain('"@type":"Course"');
 
-    await page.getByRole('link', { name: 'Funciones', exact: true }).click();
+    await page
+      .getByRole('link', { name: 'Funciones puras, parámetros y límites', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/es\/cursos\/javascript-esencial\/funciones$/);
     await expect(page.getByRole('region', { name: 'Objetivo' })).toContainText(
-      'Escribir funciones que reciban datos y devuelvan un resultado calculado.',
+      'Escribir funciones puras con parámetros por defecto, validación de límites y redondeo predecible en JavaScript.',
     );
-    await expect(page.locator('.notion h2').first()).toHaveText(
-      'Una función es una receta con nombre',
-    );
+    await expect(page.locator('.notion h2').first()).toHaveText('Situación real');
     await expect(page.getByRole('link', { name: 'Entrar para practicar' })).toBeVisible();
     await expect(page.locator('link[rel="alternate"][hreflang="en"]')).toHaveAttribute(
       'href',
@@ -40,7 +40,7 @@ test.describe('sitio público', () => {
     await page.getByRole('button', { name: /EN · Idioma: English/ }).click();
     await expect(page).toHaveURL(/\/en\/courses\/git-in-one-day\/branches$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Branches to work without fear',
+      'Branches, context switching, and hotfix flow',
     );
   });
 

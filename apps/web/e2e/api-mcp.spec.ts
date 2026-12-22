@@ -13,7 +13,7 @@ test.describe('distribución: API v1 y MCP', () => {
     const concept = await request.get('/api/v1/courses/git-en-un-dia/concepts/commits?format=both');
     const body = await concept.json();
     expect(body.one.objective).toMatch(/^Guardar/);
-    expect(body.one.notion.markdown).toContain('## Git es una máquina del tiempo');
+    expect(body.one.notion.markdown).toContain('## Situación real');
     expect(body.one.execution).toMatchObject({ type: 'QUIZ', passThreshold: 0.8 });
     expect(JSON.stringify(body)).not.toMatch(SECRET);
 
