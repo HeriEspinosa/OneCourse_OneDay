@@ -5,25 +5,49 @@ shared:
   visibleTests:
     - name: Importes como texto, región normalizada y un duplicado
       args:
-        - - { order_id: 1, region: ' norte ', amount: '1,200.75' }
-          - { order_id: 2, region: SUR, amount: 40 }
-          - { order_id: 1, region: Norte, amount: '1,200.75' }
+        - - order_id: 1
+            region: " norte "
+            amount: 1,200.75
+          - order_id: 2
+            region: SUR
+            amount: 40
+          - order_id: 1
+            region: Norte
+            amount: 1,200.75
       expected:
-        - { order_id: 1, region: Norte, amount: 1200.75 }
-        - { order_id: 2, region: Sur, amount: 40 }
+        - order_id: 1
+          region: Norte
+          amount: 1200.75
+        - order_id: 2
+          region: Sur
+          amount: 40
     - name: Importe vacío o inválido se descarta; región vacía es Unknown
       args:
-        - - { order_id: 1, region: Centro, amount: '' }
-          - { order_id: 2, region: null, amount: abc }
-          - { order_id: 3, region: '  ', amount: ' 25.50 ' }
+        - - order_id: 1
+            region: Centro
+            amount: ""
+          - order_id: 2
+            region: null
+            amount: abc
+          - order_id: 3
+            region: "  "
+            amount: " 25.50 "
       expected:
-        - { order_id: 3, region: Unknown, amount: 25.5 }
+        - order_id: 3
+          region: Unknown
+          amount: 25.5
     - name: Primero se descartan los inválidos y después se deduplica
       args:
-        - - { order_id: 5, region: Sur, amount: null }
-          - { order_id: 5, region: Sur, amount: '99.999' }
+        - - order_id: 5
+            region: Sur
+            amount: null
+          - order_id: 5
+            region: Sur
+            amount: "99.999"
       expected:
-        - { order_id: 5, region: Sur, amount: 100 }
+        - order_id: 5
+          region: Sur
+          amount: 100
   hidden:
     count: 12
     args:
@@ -33,12 +57,53 @@ shared:
         of:
           type: object
           fields:
-            order_id: { type: pick, values: [1, 2, 3, 4, 5] }
-            region: { type: pick, values: [' norte ', SUR, Centro, null, '', '  ', este] }
-            amount: { type: pick, values: ['100', ' 25.50 ', '1,200.75', '', null, abc, 40, 19.99, '0'] }
+            order_id:
+              type: pick
+              values:
+                - 1
+                - 2
+                - 3
+                - 4
+                - 5
+            region:
+              type: pick
+              values:
+                - " norte "
+                - SUR
+                - Centro
+                - null
+                - ""
+                - "  "
+                - este
+            amount:
+              type: pick
+              values:
+                - "100"
+                - " 25.50 "
+                - 1,200.75
+                - ""
+                - null
+                - abc
+                - 40
+                - 19.99
+                - "0"
     edgeCases:
-      - args: [[]]
-      - args: [[{ order_id: 9, region: oeste, amount: '0.5' }]]
+      - args:
+          - []
+      - args:
+          - - order_id: 9
+              region: oeste
+              amount: "0.5"
+      - args:
+          - - order_id: 7
+              region: Este
+              amount: abc
+            - order_id: 7
+              region: " este "
+              amount: 1,000
+            - order_id: 8
+              region: null
+              amount: 0
     reference: |
       def clean_sales(rows):
           seen = set()
@@ -68,6 +133,8 @@ content:
   es:
     title: La receta de limpieza
     instructions: |
+      **Contexto:** Iván, analista de una tienda online de material deportivo, necesita que el total limpio de marzo cuadre con el de finanzas. Antes de confiar en la cadena de pandas, quiere una versión en Python puro de cada paso para saber exactamente qué hace y comprobarla con casos pequeños. Vas a programar esa receta.
+
       Escribe `clean_sales(rows)`, que recibe una lista de diccionarios `{'order_id', 'region', 'amount'}` y devuelve la lista limpia, **en el orden original**, aplicando estos pasos como lo haría pandas:
 
       1. **Importe a número** (`to_numeric` con `errors='coerce'`): si `amount` es texto, quita los espacios de los extremos y las comas de miles y conviértelo a `float`. Si queda vacío o no es un número, es inválido. `None` también es inválido.
@@ -84,6 +151,8 @@ content:
   en:
     title: The cleaning recipe
     instructions: |
+      **Context:** Iván, an analyst at an online sporting goods store, needs the clean March total to match finance's. Before trusting the pandas chain, Iván wants a plain-Python version of each step to know exactly what it does and to check it against small cases. You are going to program that recipe.
+
       Write `clean_sales(rows)`, which receives a list of dictionaries `{'order_id', 'region', 'amount'}` and returns the clean list, **in the original order**, applying these steps the way pandas would:
 
       1. **Amount to number** (`to_numeric` with `errors='coerce'`): if `amount` is text, strip the surrounding spaces and the thousands commas and convert it to `float`. If it ends up empty or is not a number, it is invalid. `None` is invalid too.

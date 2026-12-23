@@ -1,200 +1,407 @@
 type: SIMULATION
 content:
   es:
-    title: Auditoría estadística de un informe comercial
-    intro: 'La dirección comercial presenta el informe del Q3 con dos propuestas urgentes: retirar el nuevo Guion Consultivo B (20 % de cierre frente al 32 % del Guion Clásico A) y recortar el presupuesto de onboarding (94 % de satisfacción y talleres con +34 pp de retención). Tienes una tarde para auditar los datos antes del comité.'
+    title: La auditoría antes del comité
+    intro: "La dirección comercial presenta el informe del trimestre con dos propuestas urgentes: retirar el nuevo guion consultivo B (20 % de cierre frente al 32 % del guion clásico A) y recortar el presupuesto de formación inicial de clientes (94 % de satisfacción y talleres con 34 puntos más de retención). Tienes una tarde para auditar los datos antes del comité."
     competencies:
-      - { id: diagnostico_causal, label: Diagnóstico causal }
-      - { id: auditoria_datos, label: Auditoría de datos y sesgos }
-      - { id: decision_negocio, label: Decisión basada en evidencia }
+      - id: diagnostico_causal
+        label: Diagnóstico causal
+      - id: auditoria_datos
+        label: Auditoría de datos y sesgos
+      - id: decision_negocio
+        label: Decisión basada en evidencia
     start: inicio
     nodes:
       inicio:
-        text: 'El informe muestra 1 200 prospectos por guion: Guion B convierte el 20 % y Guion A el 32 %. El vicepresidente pide tu visto bueno hoy para cancelar el Guion B. ¿Cuál es tu primer paso?'
+        text: Empiezas por los guiones comerciales. ¿Qué haces primero?
         choices:
-          - text: 'Pedir la tabla cruda por oportunidad y desglosar la conversión por variables previas al contacto (segmento de empresa, canal de entrada y territorio) antes de opinar.'
+          - text: Desglosar la tasa de cierre por segmento de cliente y revisar cómo se asignó cada guion.
             next: simpson_segmento
-            effects: { diagnostico_causal: 2, auditoria_datos: 1 }
-            feedback: Buen arranque. Auditar la mezcla previa al tratamiento es obligatorio antes de comparar tasas agregadas en datos observacionales.
-          - text: 'Calcular solo el p-valor de la diferencia agregada (20 % frente a 32 %) para confirmar si el resultado es estadísticamente significativo.'
+            effects: &a1
+              diagnostico_causal: 2
+            feedback: Buscas el confusor antes de fiarte del total.
+          - text: Hacer una prueba de significancia sobre el 20 % frente al 32 %.
             next: trampa_agregado
-            effects: { diagnostico_causal: -2, decision_negocio: -1 }
-            feedback: 'Cuidado: una prueba de significancia sobre datos sesgados solo certifica que el sesgo es preciso, no que el Guion B sea peor.'
-          - text: 'Respaldar el informe completo hoy mismo para no retrasar las decisiones presupuestarias del comité.'
-            next: final_desastre
-            effects: { diagnostico_causal: -3, auditoria_datos: -2, decision_negocio: -3 }
-            feedback: Validar cifras agregadas sin auditar confusores ni criterios de inclusión expone al negocio a cancelar lo que sí funciona.
+            effects: &a2
+              diagnostico_causal: -1
+            feedback: La significancia no dice nada sobre un posible efecto de mezcla.
+          - text: Dar por buena la conclusión sobre los guiones y centrarte en la formación.
+            next: onboarding
+            effects: &a3
+              decision_negocio: -2
+            feedback: Dejas sin auditar una decisión que afecta a todo el equipo comercial.
       trampa_agregado:
-        text: 'El test sobre el total arroja `p < 0,0001`, pero la jefa de ventas te comenta de paso que el Guion B se asignó casi solo a cuentas Enterprise mientras el Guion A tomó Pymes entrantes. ¿Cómo reaccionas?'
+        text: "La prueba da `p < 0,0001`: la diferencia es «muy significativa». ¿Qué haces?"
         choices:
-          - text: 'Frenar la recomendación y estratificar la conversión por segmento (Pyme frente a Enterprise) para comprobar si existe confusión por mezcla.'
+          - text: Recordar que una muestra grande solo hace más preciso un posible sesgo, y desglosar por segmento.
             next: simpson_segmento
-            effects: { diagnostico_causal: 1, auditoria_datos: 1 }
-            feedback: Rectificación clave. Un p-valor diminuto en datos observacionales nunca descarta variables de confusión.
-          - text: 'Mantener la recomendación de cancelar el Guion B porque `p < 0,0001` demuestra que la diferencia de 12 puntos es real.'
-            next: final_decision_erronea
-            effects: { diagnostico_causal: -2, decision_negocio: -2 }
-      simpson_segmento:
-        text: 'Al estratificar aparece una paradoja de Simpson de libro: en Pyme el Guion B cierra 40 % (80/200) frente a 36 % del A (360/1 000); en Enterprise el B cierra 16 % (160/1 000) frente a 12 % del A (24/200). El B gana +4 pp en ambos segmentos. Un gerente propone estratificar también por «si el cliente pidió descuento tras la llamada». ¿Qué decides?'
-        choices:
-          - text: 'Quedarte con el ajuste por segmento (confusor previo), rechazar estratificar por descuentos posteriores a la llamada (posible mediador/colisionador) y pasar a auditar el bloque de onboarding.'
-            next: sesgo_supervivencia
-            effects: { diagnostico_causal: 3, decision_negocio: 1 }
-            feedback: Excelente criterio causal. Ajustas por el confusor previo al tratamiento y evitas introducir sesgo post-tratamiento.
-          - text: 'Estratificar además por las solicitudes de descuento posteriores para «controlar todas las columnas disponibles» antes de seguir.'
-            next: sesgo_supervivencia
-            effects: { diagnostico_causal: -1, auditoria_datos: 1 }
-            feedback: Controlar variables que ocurren después del tratamiento (mediadores o colisionadores) distorsiona el efecto causal que quieres medir.
-          - text: 'Descartar el desglose y dejar la cifra agregada (20 % frente a 32 %) porque al comité le confunden las tablas segmentadas.'
-            next: final_decision_erronea
-            effects: { diagnostico_causal: -2, decision_negocio: -2 }
-      sesgo_supervivencia:
-        text: 'Ahora revisas la segunda propuesta: «94 % de satisfacción en onboarding, podemos recortar ese equipo». Al inspeccionar el SQL descubres que la encuesta solo se envió a cuentas activas tras el mes 6; el 38 % de los clientes nuevos canceló en los primeros 90 días y nunca recibió la encuesta. ¿Cómo procedes?'
-        choices:
-          - text: 'Señalar el sesgo de supervivencia, reconstruir la retención sobre toda la cohorte (incluyendo bajas tempranas y motivos de salida) y auditar la afirmación sobre los talleres.'
-            next: confusor_talleres
-            effects: { auditoria_datos: 3, diagnostico_causal: 1 }
-            feedback: Diagnóstico impecable. Los clientes que abandonaron por un mal onboarding desaparecieron de la muestra encuestada.
-          - text: 'Mantener el titular del 94 % de satisfacción en la presentación y añadir solo una nota al pie indicando «clientes activos».'
-            next: confusor_talleres
-            effects: { auditoria_datos: -1, decision_negocio: -1 }
-            feedback: Una nota al pie no corrige un titular sesgado que empuja al comité a recortar un equipo crítico.
-          - text: 'Aprobar el recorte de onboarding porque un 94 % entre clientes consolidados demuestra que el producto se adopta solo.'
+            effects: &a4
+              diagnostico_causal: 2
+            feedback: Rectificas a tiempo.
+          - text: Presentar el resultado como concluyente y recomendar retirar el guion B.
             next: final_desastre
-            effects: { auditoria_datos: -3, decision_negocio: -2 }
-            feedback: Ignorar el 38 % de bajas tempranas convierte el sesgo de supervivencia en una pérdida acelerada de ingresos.
-      confusor_talleres:
-        text: 'Por último, el informe afirma: «Quienes asisten a talleres voluntarios retienen un 88 % frente al 54 % de quienes no asisten; hacerlos obligatorios subirá la retención +34 pp». En los registros ves que los asistentes ya tenían el triple de uso semanal antes de inscribirse. ¿Qué recomiendas al comité?'
+            effects: &a5
+              decision_negocio: -3
+            feedback: Un p-valor diminuto da una falsa seguridad a una conclusión errónea.
+          - text: Pedir dos meses más de datos con el mismo reparto de oportunidades.
+            next: onboarding
+            effects: &a6
+              auditoria_datos: -1
+            feedback: Más datos con el mismo sesgo no lo corrigen; la decisión queda pendiente.
+      simpson_segmento:
+        text: El desglose muestra que B gana en pymes (40 % frente a 36 %) y en gran empresa (16 % frente a 12 %), pero el 83 % de sus oportunidades eran de gran empresa. ¿Cómo lo presentas?
         choices:
-          - text: 'Exponer la autoselección (el compromiso previo confunde asistencia y retención), mantener el Guion B validándolo con un experimento aleatorizado por segmento, frenar el recorte de onboarding y probar invitaciones aleatorizadas a talleres en lugar de asumir +34 pp.'
+          - text: Con una tabla por segmento que muestre que B gana en ambos y explique el efecto de mezcla.
+            next: asignacion
+            effects: &a7
+              diagnostico_causal: 2
+              decision_negocio: 1
+            feedback: Una tabla por segmento convence más que cualquier fórmula.
+          - text: Con la media simple de las tasas de cada guion por segmento.
+            next: asignacion
+            effects: &a8
+              diagnostico_causal: -1
+            feedback: La media de tasas ignora el peso de cada segmento y confunde al comité.
+          - text: "Recomendar retirar B igualmente: «lo que importa es el total»."
+            next: final_decision_erronea
+            effects: &a9
+              decision_negocio: -2
+            feedback: Retiras el guion que gana en todos los segmentos.
+      asignacion:
+        text: "Descubres por qué B recibió tantas cuentas de gran empresa: el director asignó el guion nuevo a los comerciales sénior. ¿Qué propones para el próximo trimestre?"
+        choices:
+          - text: Asignar los guiones al azar dentro de cada segmento para medir el efecto real.
+            next: onboarding
+            effects: &a10
+              diagnostico_causal: 2
+            feedback: La aleatorización elimina la influencia de la experiencia y del segmento.
+          - text: Ajustar además por el número de reuniones que hizo cada comercial.
+            next: mediador
+            effects: &a11
+              diagnostico_causal: -1
+            feedback: "Cuidado: las reuniones pueden ser consecuencia del propio guion."
+          - text: Mantener la asignación actual.
+            next: onboarding
+            effects: &a12
+              diagnostico_causal: -1
+            feedback: El confusor seguirá contaminando las comparaciones.
+      mediador:
+        text: Tras ajustar por el número de reuniones, la ventaja de B desaparece. ¿Qué concluyes?
+        choices:
+          - text: "Que las reuniones son un mediador: el guion B genera más reuniones y por eso cierra más. No hay que ajustar por ellas."
+            next: onboarding
+            effects: &a13
+              diagnostico_causal: 2
+            feedback: Distingues un confusor de un mediador.
+          - text: Que el guion B no tiene ningún efecto.
+            next: final_decision_erronea
+            effects: &a14
+              diagnostico_causal: -2
+            feedback: Ajustar por un mediador borra justo el efecto que querías medir.
+          - text: Añadir más variables posteriores al guion para «afinar» el modelo.
+            next: final_parcial
+            effects: &a15
+              diagnostico_causal: -2
+            feedback: Cada variable posterior al tratamiento añade sesgo.
+      onboarding:
+        text: Pasas a la formación inicial. La encuesta muestra un 94 % de satisfacción. ¿Qué compruebas?
+        choices:
+          - text: A quién se encuestó y a quién no.
+            next: supervivencia
+            effects: &a16
+              auditoria_datos: 2
+            feedback: Empiezas por los datos que faltan.
+          - text: "Nada: con un 94 % el programa ya funciona solo y se puede recortar."
+            next: final_decision_erronea
+            effects: &a17
+              decision_negocio: -2
+            feedback: Decides con una cifra sin saber de dónde viene.
+          - text: Ampliar la encuesta a más clientes activos para tener más respuestas.
+            next: talleres
+            effects: &a18
+              auditoria_datos: -1
+            feedback: Más respuestas del mismo grupo no corrigen el sesgo.
+      supervivencia:
+        text: La encuesta se envió solo a clientes activos a los seis meses. El 22 % que abandonó antes no aparece. ¿Qué haces?
+        choices:
+          - text: Contactar a una muestra aleatoria de quienes abandonaron e incluirlos en el análisis.
+            next: talleres
+            effects: &a19
+              auditoria_datos: 2
+            feedback: Recuperas las filas que no llegaron a la tabla.
+          - text: Ponderar las respuestas de los activos.
+            next: talleres
+            effects: &a20
+              auditoria_datos: -1
+            feedback: La ponderación no puede representar a quien no respondió.
+          - text: "Ignorarlo: los que se fueron ya no importan."
+            next: talleres
+            effects: &a21
+              auditoria_datos: -2
+            feedback: Precisamente quienes abandonaron explican si la formación funciona.
+      talleres:
+        text: Quienes asistieron a los talleres voluntarios retienen 34 puntos más. ¿Cómo lo interpretas?
+        choices:
+          - text: "Como posible autoselección: los voluntarios ya estaban más comprometidos. Propones invitar al taller a una mitad aleatoria de los nuevos clientes."
+            next: ventana
+            effects: &a22
+              diagnostico_causal: 2
+              decision_negocio: 1
+            feedback: Diseñas el experimento que puede responder a la pregunta.
+          - text: Comparar, mientras tanto, a asistentes y no asistentes con un uso inicial parecido, y proponer también el experimento.
+            next: ventana
+            effects: &a23
+              diagnostico_causal: 1
+            feedback: Una comparación ajustada es útil, aunque no sustituye al experimento.
+          - text: Atribuir los 34 puntos al taller y hacerlo obligatorio para todos.
+            next: final_parcial
+            effects: &a24
+              diagnostico_causal: -2
+            feedback: El efecto real puede ser mucho menor que 34 puntos.
+      ventana:
+        text: Ves que la retención a 90 días incluye clientes captados hace solo 15 días, la mayoría sin taller. ¿Qué haces?
+        choices:
+          - text: Comparar solo cohortes con al menos 90 días de antigüedad y explicarlo en el informe.
+            next: comite
+            effects: &a25
+              auditoria_datos: 2
+            feedback: Evitas el sesgo de ventana y lo haces transparente.
+          - text: "Dejarlo como está: la diferencia es pequeña."
+            next: comite
+            effects: &a26
+              auditoria_datos: -1
+            feedback: Mezclar cohortes de distinta edad distorsiona la comparación.
+          - text: Quitar las cohortes recientes sin mencionarlo.
+            next: comite
+            effects: &a27
+              auditoria_datos: -1
+              decision_negocio: -1
+            feedback: La corrección es correcta, pero ocultarla resta credibilidad.
+      comite:
+        text: Llega el comité. ¿Qué recomiendas?
+        choices:
+          - text: Mantener el guion B y asignarlo al azar el próximo trimestre; no recortar la formación hasta tener el resultado del experimento; y explicar la incertidumbre de cada cifra.
             next: final_ideal
-            effects: { diagnostico_causal: 2, auditoria_datos: 2, decision_negocio: 3 }
-          - text: 'Salvar el Guion B y frenar el recorte de onboarding, pero aprobar los talleres obligatorios para capturar cuanto antes la mejora prometida de +34 pp.'
+            effects: &a28
+              decision_negocio: 3
+            feedback: Decisiones prudentes y un plan para obtener evidencia causal.
+          - text: Mantener el guion B, pero recortar la formación por precaución presupuestaria.
             next: final_parcial
-            effects: { diagnostico_causal: -1, decision_negocio: 1 }
-          - text: 'Reportar solo los fallos estadísticos encontrados sin proponer un plan de acción ni experimentos de validación para el comité.'
-            next: final_parcial
-            effects: { auditoria_datos: 1, decision_negocio: 0 }
+            effects: &a29
+              decision_negocio: -1
+            feedback: Aciertas con los guiones, pero recortas sin evidencia.
+          - text: Presentar quince gráficos con todos los análisis y dejar que el comité decida.
+            next: final_decision_erronea
+            effects: &a30
+              decision_negocio: -2
+            feedback: Sin una recomendación clara, el comité vuelve a mirar el total agregado.
       final_ideal:
-        text: Fin de la auditoría.
+        text: Fin del comité.
         ending:
-          title: Auditoría causal completa y decisión protegida
-          text: Desenmascaraste la paradoja de Simpson sin caer en ajustes post-tratamiento, frenaste un recorte basado en sesgo de supervivencia y desactivaste una falsa causalidad por autoselección proponiendo experimentos controlados.
+          title: Auditoría impecable
+          text: Evitaste retirar el mejor guion por una paradoja de Simpson, detectaste los sesgos de supervivencia, autoselección y ventana, y el comité aprobó dos experimentos para decidir con evidencia causal.
           score: 1
       final_parcial:
-        text: Fin de la auditoría.
+        text: Fin del comité.
         ending:
-          title: Diagnóstico útil pero incompleto
-          text: Evitaste cancelar el Guion B y recortar el onboarding, pero dejaste pasar una confusión por autoselección o cerraste sin dar al comité un diseño experimental accionable.
-          score: 0.6
+          title: Buen diagnóstico con cabos sueltos
+          text: Corregiste el error principal, pero una de las decisiones se tomó sin evidencia suficiente o con un ajuste que introduce sesgo.
+          score: 0.7
       final_decision_erronea:
-        text: Fin de la auditoría.
+        text: Fin del comité.
         ending:
-          title: Atrapado por la paradoja de Simpson
-          text: Confiaste en la tasa agregada (o en su p-valor) sin controlar la mezcla de segmentos Pyme y Enterprise, y recomendaste eliminar el guion que ganaba en todos los segmentos.
-          score: 0.35
+          title: Una decisión equivocada
+          text: Uno de los sesgos pasó sin detectar y el comité tomó una decisión contraria a lo que mostraban los datos bien analizados.
+          score: 0.4
       final_desastre:
-        text: Fin de la auditoría.
+        text: Fin del comité.
         ending:
-          title: Decisiones destructivas sobre datos sesgados
-          text: Aprobaste recortes y cancelaciones sobre métricas con confusión de mezcla y sesgo de supervivencia severo. Auditar quién falta y cómo se asignó cada grupo siempre precede a decidir.
+          title: Falsa certeza
+          text: Un p-valor diminuto sobre un dato agregado y sesgado convenció al comité de retirar el guion que ganaba en todos los segmentos.
           score: 0.15
   en:
-    title: Statistical audit of a commercial report
-    intro: 'Sales leadership submits the Q3 report with two urgent proposals: kill the new Consultative Playbook B (20% close rate vs. 32% for Legacy Script A) and cut onboarding budget (94% satisfaction plus workshops linked to +34 pp retention). You have one afternoon to audit the numbers before the board vote.'
+    title: The audit before the committee
+    intro: "Sales leadership presents the quarterly report with two urgent proposals: retire the new consultative script B (20% close rate versus 32% for classic script A) and cut the customer onboarding budget (94% satisfaction and workshops with 34 points more retention). You have one afternoon to audit the data before the committee."
     competencies:
-      - { id: diagnostico_causal, label: Causal diagnosis }
-      - { id: auditoria_datos, label: Data and bias auditing }
-      - { id: decision_negocio, label: Evidence-based decision }
+      - id: diagnostico_causal
+        label: Causal diagnosis
+      - id: auditoria_datos
+        label: Data and bias auditing
+      - id: decision_negocio
+        label: Evidence-based decision
     start: inicio
     nodes:
       inicio:
-        text: 'The report covers 1,200 leads per playbook: Playbook B converts 20% and Script A converts 32%. The VP asks for your sign-off today to shut down Playbook B. What is your first move?'
+        text: You start with the sales scripts. What do you do first?
         choices:
-          - text: 'Pull the raw deal-level table and slice conversion by pre-treatment lead variables (company segment, inbound channel and territory) before taking a stance.'
+          - text: Break down the close rate by customer segment and review how each script was assigned.
             next: simpson_segmento
-            effects: { diagnostico_causal: 2, auditoria_datos: 1 }
-            feedback: Strong start. Checking pre-treatment mix is mandatory before comparing pooled rates in observational data.
-          - text: 'Run only a significance test on the pooled gap (20% vs. 32%) to confirm whether the difference is statistically significant.'
+            effects: *a1
+            feedback: You look for the confounder before trusting the total.
+          - text: Run a significance test on 20% versus 32%.
             next: trampa_agregado
-            effects: { diagnostico_causal: -2, decision_negocio: -1 }
-            feedback: 'Watch out: a p-value on biased data only certifies that the bias is precise, not that Playbook B performs worse.'
-          - text: 'Endorse the full report today so the VP gets clean budget alignment before the board meeting.'
-            next: final_desastre
-            effects: { diagnostico_causal: -3, auditoria_datos: -2, decision_negocio: -3 }
-            feedback: Signing off on pooled metrics without checking confounders or inclusion rules risks killing what works.
+            effects: *a2
+            feedback: Significance says nothing about a possible mix effect.
+          - text: Accept the conclusion on the scripts and focus on onboarding.
+            next: onboarding
+            effects: *a3
+            feedback: You leave unaudited a decision that affects the whole sales team.
       trampa_agregado:
-        text: 'The pooled test returns `p < 0.0001`, yet the sales manager mentions offhand that Playbook B handled mostly Enterprise accounts while Script A took SMB inbound leads. How do you respond?'
+        text: 'The test gives `p < 0.0001`: the difference is "highly significant." What do you do?'
         choices:
-          - text: 'Pause the recommendation and stratify conversion by segment (SMB vs. Enterprise) to check for mix confounding.'
+          - text: Remember that a large sample only makes a possible bias more precise, and break down by segment.
             next: simpson_segmento
-            effects: { diagnostico_causal: 1, auditoria_datos: 1 }
-            feedback: Crucial recovery. A tiny p-value in observational data never rules out confounding variables.
-          - text: 'Stand by killing Playbook B because `p < 0.0001` proves the 12-point gap is real.'
-            next: final_decision_erronea
-            effects: { diagnostico_causal: -2, decision_negocio: -2 }
-      simpson_segmento:
-        text: 'Stratifying reveals a textbook Simpson''s paradox: in SMB, Playbook B closes 40% (80/200) vs. Script A''s 36% (360/1,000); in Enterprise, B closes 16% (160/1,000) vs. A''s 12% (24/200). Playbook B wins by +4 pp in both segments. A manager then suggests also stratifying by "whether the buyer requested a discount after the pitch." What do you do?'
-        choices:
-          - text: 'Rely on segment stratification (pre-treatment confounder), reject stratifying on post-pitch discount requests (mediator/collider risk), and move on to audit the onboarding claims.'
-            next: sesgo_supervivencia
-            effects: { diagnostico_causal: 3, decision_negocio: 1 }
-            feedback: Sharp causal judgment. You adjust for the pre-treatment confounder and avoid introducing post-treatment bias.
-          - text: 'Stratify by post-pitch discount requests as well so you "control for every available column" before moving on.'
-            next: sesgo_supervivencia
-            effects: { diagnostico_causal: -1, auditoria_datos: 1 }
-            feedback: Conditioning on post-treatment variables (mediators or colliders) distorts the causal effect you are trying to estimate.
-          - text: 'Drop the breakdown and keep the pooled 20% vs. 32% figure because segmented tables confuse the board.'
-            next: final_decision_erronea
-            effects: { diagnostico_causal: -2, decision_negocio: -2 }
-      sesgo_supervivencia:
-        text: 'Next you inspect the second claim: "94% onboarding satisfaction proves we can trim the onboarding team." Reading the SQL query, you find the survey went only to accounts still active after month 6; 38% of new signups churned within 90 days and never saw the survey. How do you proceed?'
-        choices:
-          - text: 'Flag survivorship bias, rebuild cohort retention including early churn and exit reasons, and proceed to audit the workshop retention claim.'
-            next: confusor_talleres
-            effects: { auditoria_datos: 3, diagnostico_causal: 1 }
-            feedback: Spot-on audit. Customers who left because of poor onboarding vanished from the surveyed sample.
-          - text: 'Keep the 94% satisfaction headline on the slide and add a small footnote reading "active accounts only."'
-            next: confusor_talleres
-            effects: { auditoria_datos: -1, decision_negocio: -1 }
-            feedback: A footnote does not fix a biased headline pushing leadership to cut a critical team.
-          - text: 'Approve the onboarding budget cut because 94% satisfaction among retained accounts proves the product self-onboards.'
+            effects: *a4
+            feedback: You correct course in time.
+          - text: Present the result as conclusive and recommend retiring script B.
             next: final_desastre
-            effects: { auditoria_datos: -3, decision_negocio: -2 }
-            feedback: Ignoring 38% early churn turns survivorship bias into accelerating revenue loss.
-      confusor_talleres:
-        text: 'Finally, the report argues: "Accounts attending optional workshops show 88% retention vs. 54% for non-attendees, so making workshops mandatory will add +34 pp retention." Usage logs show attendees already had 3× higher weekly activity before registering. What do you recommend to the board?'
+            effects: *a5
+            feedback: A tiny p-value lends false certainty to a wrong conclusion.
+          - text: Ask for two more months of data with the same split of opportunities.
+            next: onboarding
+            effects: *a6
+            feedback: More data with the same bias does not fix it; the decision is left pending.
+      simpson_segmento:
+        text: The breakdown shows B wins in SMB (40% vs 36%) and in enterprise (16% vs 12%), but 83% of its opportunities were enterprise. How do you present it?
         choices:
-          - text: 'Expose self-selection (prior engagement confounds attendance and retention), retain Playbook B and validate it with a stratified randomized test, block the onboarding cut pending full-cohort churn data, and test randomized workshop invitations instead of assuming +34 pp.'
+          - text: With a table by segment showing that B wins in both and explaining the mix effect.
+            next: asignacion
+            effects: *a7
+            feedback: A table by segment convinces more than any formula.
+          - text: With the simple average of each script's rates across segments.
+            next: asignacion
+            effects: *a8
+            feedback: Averaging rates ignores each segment's weight and confuses the committee.
+          - text: 'Recommend retiring B anyway: "what matters is the total."'
+            next: final_decision_erronea
+            effects: *a9
+            feedback: You retire the script that wins in every segment.
+      asignacion:
+        text: "You discover why B received so many enterprise accounts: the director assigned the new script to senior reps. What do you propose for next quarter?"
+        choices:
+          - text: Assign scripts at random within each segment to measure the real effect.
+            next: onboarding
+            effects: *a10
+            feedback: Randomization removes the influence of seniority and segment.
+          - text: Also adjust for the number of meetings each rep held.
+            next: mediador
+            effects: *a11
+            feedback: "Careful: meetings may be a consequence of the script itself."
+          - text: Keep the current assignment.
+            next: onboarding
+            effects: *a12
+            feedback: The confounder will keep contaminating the comparisons.
+      mediador:
+        text: After adjusting for the number of meetings, B's advantage disappears. What do you conclude?
+        choices:
+          - text: "That meetings are a mediator: script B generates more meetings, which is why it closes more. You should not adjust for them."
+            next: onboarding
+            effects: *a13
+            feedback: You distinguish a confounder from a mediator.
+          - text: That script B has no effect at all.
+            next: final_decision_erronea
+            effects: *a14
+            feedback: Adjusting for a mediator erases exactly the effect you wanted to measure.
+          - text: Add more post-script variables to "refine" the model.
+            next: final_parcial
+            effects: *a15
+            feedback: Each post-treatment variable adds bias.
+      onboarding:
+        text: You move on to onboarding. The survey shows 94% satisfaction. What do you check?
+        choices:
+          - text: Who was surveyed and who was not.
+            next: supervivencia
+            effects: *a16
+            feedback: You start with the missing data.
+          - text: "Nothing: at 94% the program already works on its own and can be cut."
+            next: final_decision_erronea
+            effects: *a17
+            feedback: You decide on a figure without knowing where it comes from.
+          - text: Extend the survey to more active customers to get more responses.
+            next: talleres
+            effects: *a18
+            feedback: More responses from the same group do not fix the bias.
+      supervivencia:
+        text: The survey went only to customers still active at six months. The 22% who left earlier are missing. What do you do?
+        choices:
+          - text: Contact a random sample of those who left and include them in the analysis.
+            next: talleres
+            effects: *a19
+            feedback: You recover the rows that never reached the table.
+          - text: Weight the active customers' responses.
+            next: talleres
+            effects: *a20
+            feedback: Weighting cannot represent those who never responded.
+          - text: "Ignore it: those who left no longer matter."
+            next: talleres
+            effects: *a21
+            feedback: Those who left are precisely the ones who show whether onboarding works.
+      talleres:
+        text: Voluntary workshop attendees retain 34 points better. How do you interpret it?
+        choices:
+          - text: "As possible self-selection: volunteers were already more committed. You propose inviting a random half of new customers to the workshop."
+            next: ventana
+            effects: *a22
+            feedback: You design the experiment that can answer the question.
+          - text: Meanwhile, compare attendees and non-attendees with similar initial usage, and also propose the experiment.
+            next: ventana
+            effects: *a23
+            feedback: An adjusted comparison is useful, though it does not replace the experiment.
+          - text: Credit the 34 points to the workshop and make it mandatory for everyone.
+            next: final_parcial
+            effects: *a24
+            feedback: The real effect may be much smaller than 34 points.
+      ventana:
+        text: You see that 90-day retention includes customers acquired only 15 days ago, most of them without a workshop. What do you do?
+        choices:
+          - text: Compare only cohorts at least 90 days old and explain it in the report.
+            next: comite
+            effects: *a25
+            feedback: You avoid window bias and make it transparent.
+          - text: "Leave it as is: the difference is small."
+            next: comite
+            effects: *a26
+            feedback: Mixing cohorts of different ages distorts the comparison.
+          - text: Remove the recent cohorts without mentioning it.
+            next: comite
+            effects: *a27
+            feedback: The correction is right, but hiding it costs credibility.
+      comite:
+        text: The committee arrives. What do you recommend?
+        choices:
+          - text: Keep script B and assign it at random next quarter; do not cut onboarding until the experiment results are in; and explain the uncertainty of each figure.
             next: final_ideal
-            effects: { diagnostico_causal: 2, auditoria_datos: 2, decision_negocio: 3 }
-          - text: 'Save Playbook B and block the onboarding cut, but approve mandatory workshops right away to capture the promised +34 pp retention lift.'
+            effects: *a28
+            feedback: Prudent decisions and a plan to get causal evidence.
+          - text: Keep script B, but cut onboarding as a budget precaution.
             next: final_parcial
-            effects: { diagnostico_causal: -1, decision_negocio: 1 }
-          - text: 'Present only the statistical flaws you found without giving the board an actionable decision or experimental validation plan.'
-            next: final_parcial
-            effects: { auditoria_datos: 1, decision_negocio: 0 }
+            effects: *a29
+            feedback: You get the scripts right but cut without evidence.
+          - text: Present fifteen charts with every analysis and let the committee decide.
+            next: final_decision_erronea
+            effects: *a30
+            feedback: Without a clear recommendation, the committee falls back on the aggregate total.
       final_ideal:
-        text: End of the audit.
+        text: End of the committee.
         ending:
-          title: Complete causal audit and sound decision
-          text: You uncovered Simpson's paradox without falling for post-treatment conditioning, halted a budget cut driven by survivorship bias, and defused a self-selection claim with concrete randomized tests.
+          title: Flawless audit
+          text: You avoided retiring the best script because of Simpson's paradox, detected survivorship, self-selection and window bias, and the committee approved two experiments to decide with causal evidence.
           score: 1
       final_parcial:
-        text: End of the audit.
+        text: End of the committee.
         ending:
-          title: Useful diagnosis with open loose ends
-          text: You rescued Playbook B and protected onboarding, yet either let a self-selection fallacy slip through or left the board without a concrete validation plan.
-          score: 0.6
+          title: Good diagnosis with loose ends
+          text: You fixed the main error, but one decision was made without enough evidence or with an adjustment that introduces bias.
+          score: 0.7
       final_decision_erronea:
-        text: End of the audit.
+        text: End of the committee.
         ending:
-          title: Trapped by Simpson's paradox
-          text: You trusted the pooled rate (or its p-value) without accounting for the SMB vs. Enterprise mix, recommending leadership kill the playbook that won in every segment.
-          score: 0.35
+          title: A wrong decision
+          text: One of the biases went undetected, and the committee made a decision contrary to what properly analyzed data showed.
+          score: 0.4
       final_desastre:
-        text: End of the audit.
+        text: End of the committee.
         ending:
-          title: Destructive decisions driven by biased data
-          text: You endorsed cuts and cancellations built on confounded aggregates and severe survivorship bias. Auditing who is missing and how groups were assigned always precedes action.
+          title: False certainty
+          text: A tiny p-value on a biased aggregate convinced the committee to retire the script that won in every segment.
           score: 0.15

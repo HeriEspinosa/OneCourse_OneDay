@@ -5,40 +5,67 @@ objective: Evaluate confidence intervals, p-values and statistical power to sepa
 minutes: 50
 ---
 
-## Estimating with uncertainty: the confidence interval
+## The real-world situation
 
-Every sample metric fluctuates because of sampling error. For a sample mean, that spread is governed by the **standard error** (`SE = s / √n`). A large-sample 95% confidence interval (CI) is approximated by `mean ± 1.96 × SE`: quadrupling sample size `n` cuts the interval width exactly in half.
+The product team at an online store tests a new checkout and compares 20 metrics between the old and new versions. One of them, "orders with more than three items," comes out with `p = 0.03`. The committee presentation says: "There is a 97% probability that the new checkout increases large orders." The committee approves the change and reorganizes the holiday campaign around that idea. Two months later, the effect has vanished. Nobody lied: with 20 metrics and no real effect, finding at least one `p < 0.05` by chance was more likely than not finding one.
 
-The frequentist definition matters: a 95% CI means **the estimation procedure** produces intervals that capture the true population parameter in 95% of repeated samples—not that "there is a 95% probability the parameter lies inside this already-computed interval" (that statement belongs to a Bayesian credible interval).
+## The concept
 
-## Hypothesis tests: what a p-value does (and does not) mean
+**The confidence interval.** Every metric calculated on a sample fluctuates by chance. For a mean, that margin depends on the **standard error** (`SE = s / √n`). A 95% confidence interval (CI) for large samples is approximately `mean ± 1.96 × SE`. If you quadruple `n`, the interval's width halves.
 
-A hypothesis test contrasts the **null hypothesis** (`H0`, no effect) against an **alternative** (`H1`). The **p-value** is strictly `P(observing data at least this extreme | H0 is true)`. Misstating it drives bad business calls:
+The correct interpretation is subtle: a 95% CI means that **the procedure** produces intervals that contain the true value in 95% of repetitions. It does not mean there is a 95% probability that the true value lies inside this particular interval (that describes a Bayesian credible interval).
 
-| Claim about `p = 0.03` | Valid? | Technical reason |
+**What the p-value is and is not.** A hypothesis test contrasts the **null hypothesis** (`H0`, no effect) with the **alternative** (`H1`). The **p-value** is the probability of observing data as extreme or more **if `H0` were true**.
+
+| Statement about `p = 0.03` | Valid? | Reason |
 |---|---|---|
-| If `H0` were true, only 3% of samples would show a gap this large or larger | **✓ Yes** | Exact definition of conditional probability under `H0` |
-| There is a 3% probability that `H0` is true | **✗ No** | Inverts the conditional; `P(H0 \| data)` requires Bayes and a prior |
-| The finding has a 97% chance of replicating | **✗ No** | A p-value measures neither replicability nor effect size |
-| The change delivers strong business value | **✗ No** | A tiny lift hits `p < 0.001` once traffic is large enough |
+| If `H0` were true, only 3% of samples would show an equal or larger difference | **Yes** | It is the definition |
+| There is a 3% probability that `H0` is true | **No** | It inverts the conditional |
+| There is a 97% probability the result will replicate | **No** | The p-value does not measure replicability |
+| The change has a big impact | **No** | A tiny effect reaches `p < 0.001` with enough traffic |
 
-## Type I, Type II errors and statistical power
+**Errors and power:**
 
-Every binary decision made from a sample carries two asymmetric risks:
-
-| Reality \ Decision | Reject `H0` (declare an effect) | Fail to reject `H0` |
+| Reality \ Decision | Declare an effect | Declare no effect |
 |---|---|---|
-| **`H0` is true** (no real effect) | **Type I error (`α`)** — false positive | Correct (`1 − α`) |
-| **`H1` is true** (real effect) | **Power (`1 − β`)** — true detection | **Type II error (`β`)** — false negative |
+| **No real effect** | **Type I error (`α`)**, false positive | Correct |
+| **A real effect** | **Power (`1 − β`)**, correct | **Type II error (`β`)**, false negative |
 
-Standard practice sets `α = 0.05` and targets **statistical power** `1 − β ≥ 0.80` for the Minimum Detectable Effect (MDE). Power increases as sample size `n` grows, the true effect size increases, or metric variance drops.
+The usual practice is to set `α = 0.05` and aim for power of at least 0.80 for the **minimum detectable effect**. Power grows with `n`, with effect size and when the metric's variance drops.
 
-Watch out for **multiple comparisons**: running 20 independent tests at `α = 0.05` on metrics with no real change yields `1 − 0.95^20 ≈ 64.2%` odds of at least one false positive. Pre-register one primary metric or adjust thresholds (Bonferroni or Benjamini-Hochberg to control the false discovery rate, FDR).
+**Multiple comparisons.** With 20 independent tests at `α = 0.05` and no real effect, the probability of at least one false positive is `1 − 0.95^20 ≈ 64%`. It is avoided by setting a **primary metric** in advance or correcting the threshold (Bonferroni, or Benjamini-Hochberg to control the false discovery rate).
 
-## Statistical vs. practical significance
+## Worked example
 
-With `n = 2,000,000` sessions, a `+0.03%` conversion lift can reach `p = 0.001` (statistically significant) while earning less than the engineering cost to maintain it (practically negligible). Conversely, a small test (`n = 80`) showing `+12%` at `p = 0.18` is underpowered: **absence of evidence is not evidence of absence**.
+**Interval.** A sample of 400 orders has a mean amount of €52 and a standard deviation of €20. `SE = 20 / √400 = 1`, so the 95% CI is `52 ± 1.96`, that is, from €50.04 to €53.96.
 
-:::callout[Report the interval, not just the p-value]{type="key"}
-Following the American Statistical Association (ASA) statement on p-values, never make high-stakes decisions on a binary `p < 0.05` cutoff alone. Always report the effect size alongside its 95% confidence interval: one line shows both whether zero is excluded and whether the plausible range justifies the business cost.
+**Statistical versus practical significance.** The team reruns the checkout test with a single primary metric set in advance: conversion. With 2 million sessions, the improvement is `+0.03` points with `p = 0.001`: statistically significant, but it brings in less revenue than the change costs to maintain. In another test with only 80 users, a `+12%` improvement gives `p = 0.18`: not significant, but the interval runs from −5% to +29%. The right conclusion is not "it doesn't work" but "**there is not enough data**": absence of evidence is not evidence of absence.
+
+The team changes how it presents results: the effect size with its confidence interval, the primary metric decided before starting and the minimum impact threshold that justifies the change.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Consequence | Alternative |
+|---|---|---|
+| Reading `p = 0.03` as "97% chance it works" | Unjustified confidence | Explain the p-value as conditional on `H0` |
+| Testing many metrics and keeping the significant one | Near-certain false positives | A primary metric set in advance or a multiple-comparison correction |
+| Deciding only with `p < 0.05` | Irrelevant effects get approved | Effect size and interval |
+| Concluding "no effect" from a small sample | Real improvements are discarded | Calculate power before starting |
+| Checking results daily and stopping at `p < 0.05` | An inflated false positive rate | A fixed sample size or sequential methods |
+
+## Professional judgment
+
+Following the American Statistical Association (ASA) statement on p-values, a professional **never decides on `p < 0.05` alone**. They present the effect size with its interval, because in a single reading it shows whether the effect is distinguishable from zero and whether its plausible range justifies the cost. Before starting, they set the primary metric, the minimum effect that matters to the business and the required sample size. And they translate results into the decision maker's language: "the improvement is probably between 0.2 and 1.1 points; even in the low scenario, it pays for itself." They also document tests that were not significant, so nobody repeats them unknowingly.
+
+## Checklist
+
+- [ ] I set the primary metric and the minimum relevant effect before starting.
+- [ ] I calculated the sample size needed for 80% power.
+- [ ] I interpreted the p-value as the probability of the data if `H0` were true.
+- [ ] I presented the effect size with its confidence interval.
+- [ ] I corrected the threshold if I compared several metrics.
+- [ ] I distinguished statistical significance from practical relevance.
+
+:::callout[Key idea]{type="key"}
+The p-value does not say how much an effect matters or how likely it is: decide with the effect size, its confidence interval and a primary metric set in advance.
 :::

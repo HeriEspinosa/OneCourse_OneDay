@@ -1,0 +1,443 @@
+type: SIMULATION
+content:
+  es:
+    title: El análisis heredado
+    intro: Eres analista en una cadena de supermercados. En marzo, una compañera que ya no está en la empresa presentó un análisis según el cual el 18 % de los clientes abandonó la tarjeta de fidelización; con esa cifra se aprobó una campaña de 200 000 €. La directora de marketing te pide repetir el análisis con los datos de junio para el comité del jueves. Solo tienes el cuaderno original y los archivos nuevos.
+    competencies:
+      - id: reproducibilidad
+        label: Reproducibilidad
+      - id: calidad
+        label: Calidad de los datos
+      - id: comunicacion
+        label: Comunicación honesta
+    start: inicio
+    nodes:
+      inicio:
+        text: Lunes. Abres el cuaderno de marzo. ¿Cómo empiezas?
+        choices:
+          - text: Reiniciar el kernel y ejecutar todas las celdas con los datos de marzo para comprobar si se obtiene el 18 %.
+            next: reproducir
+            effects: &a1
+              reproducibilidad: 2
+            feedback: Antes de actualizar, compruebas que el punto de partida se puede repetir.
+          - text: Cambiar el archivo de entrada por el de junio y ejecutar las celdas que parecen importantes.
+            next: celdas_sueltas
+            effects: &a2
+              reproducibilidad: -2
+            feedback: Ejecutar celdas sueltas produce resultados que nadie puede repetir.
+          - text: Rehacerlo en Excel, que conoces mejor.
+            next: excel
+            effects: &a3
+              reproducibilidad: -1
+            feedback: Empiezas de cero sin saber qué hacía el análisis original.
+      celdas_sueltas:
+        text: Obtienes un abandono del 11 %. ¿Qué haces con esa cifra?
+        choices:
+          - text: "Desconfiar: volver al principio, reiniciar y ejecutar todo con los datos de marzo."
+            next: reproducir
+            effects: &a4
+              reproducibilidad: 1
+            feedback: Un cambio de 7 puntos en tres meses merece verificarse.
+          - text: "Preparar la presentación: «El abandono bajó del 18 % al 11 %»."
+            next: sin_verificar
+            effects: &a5
+              comunicacion: -2
+            feedback: Comparas dos cifras sin saber si se calcularon igual.
+          - text: Pedir a un compañero que le eche un vistazo rápido, sin contarle qué cambiaste.
+            next: sin_verificar
+            effects: &a6
+              reproducibilidad: -1
+            feedback: Una revisión sin contexto no puede detectar el problema.
+      excel:
+        text: Tras un día copiando datos, tus fórmulas dan cifras distintas según la hoja. ¿Qué haces?
+        choices:
+          - text: Volver al cuaderno, reiniciarlo y ejecutarlo completo con los datos de marzo.
+            next: reproducir
+            effects: &a7
+              reproducibilidad: 1
+            feedback: Has perdido un día, pero vuelves al camino verificable.
+          - text: Elegir la hoja que da una cifra más razonable.
+            next: sin_verificar
+            effects: &a8
+              calidad: -2
+            feedback: Elegir por intuición no es analizar.
+          - text: Seguir en Excel y presentar lo que salga el jueves.
+            next: final_parcial
+            effects: &a9
+              reproducibilidad: -2
+            feedback: El análisis llega, pero nadie podrá repetirlo ni explicarlo.
+      reproducir:
+        text: "El cuaderno falla en la celda 14: no existe la columna `ultima_compra`, porque el CRM la renombró a `ult_compra`. Además, tienes pandas 3.1 y el cuaderno se escribió con pandas 2. ¿Qué haces?"
+        choices:
+          - text: Crear un entorno con versiones fijadas, añadir una validación de columnas al cargar y renombrar la columna de forma explícita en el código.
+            next: definicion
+            effects: &a10
+              reproducibilidad: 2
+              calidad: 2
+            feedback: El próximo cambio en los datos fallará con un mensaje claro.
+          - text: Renombrar la columna a mano en el archivo de junio.
+            next: definicion
+            effects: &a11
+              reproducibilidad: -1
+            feedback: Funciona hoy, pero el paso manual no queda registrado en ningún sitio.
+          - text: Envolver la celda en un `try/except` para que no se detenga.
+            next: silencioso
+            effects: &a12
+              calidad: -2
+            feedback: "Silenciar un error no lo resuelve: lo esconde."
+      silencioso:
+        text: El cuaderno termina y da un 9 %. Al revisar, ves que el `try/except` dejó sin fecha de última compra al 30 % de los clientes. ¿Qué haces?
+        choices:
+          - text: Quitar el `try/except`, añadir una validación explícita y corregir la columna en el código.
+            next: definicion
+            effects: &a13
+              calidad: 2
+            feedback: Corriges la causa en lugar del síntoma.
+          - text: Descartar a esos clientes sin contarlo.
+            next: sin_verificar
+            effects: &a14
+              calidad: -2
+              comunicacion: -1
+            feedback: Un tercio de la base desaparece del análisis sin que nadie lo sepa.
+          - text: "Presentar el 9 %: «el abandono se ha reducido a la mitad»."
+            next: sin_verificar
+            effects: &a15
+              comunicacion: -2
+            feedback: La cifra se apoya en datos incompletos.
+      definicion:
+        text: El cuaderno ya se ejecuta. Pero descubres que la celda 8 define el abandono como 60 días sin comprar y la celda 20, como 90. ¿Qué haces?
+        choices:
+          - text: Preguntar a la directora de marketing cuál es la definición oficial y escribirla como una función con pruebas.
+            next: test
+            effects: &a16
+              reproducibilidad: 2
+              comunicacion: 1
+            feedback: Una sola definición acordada y probada.
+          - text: Usar 60 días, porque da una cifra parecida a la de marzo.
+            next: sesgo
+            effects: &a17
+              calidad: -2
+            feedback: Eliges la definición por el resultado que produce.
+          - text: Dejar las dos celdas como están.
+            next: test
+            effects: &a18
+              reproducibilidad: -1
+            feedback: La contradicción seguirá produciendo cifras distintas.
+      sesgo:
+        text: "Un compañero revisa tu código: «¿Por qué 60 días? La política del programa de fidelización dice 90». ¿Qué respondes?"
+        choices:
+          - text: Reconocer el error, usar la definición oficial y escribirla como función con pruebas.
+            next: test
+            effects: &a19
+              calidad: 1
+              comunicacion: 1
+            feedback: Rectificar a tiempo es parte del trabajo.
+          - text: Defender los 60 días porque «así se hizo en marzo».
+            next: sin_verificar
+            effects: &a20
+              comunicacion: -2
+            feedback: Repetir un posible error no lo convierte en correcto.
+          - text: Borrar la celda de 90 días para que nadie vuelva a preguntar.
+            next: final_quemado
+            effects: &a21
+              comunicacion: -3
+            feedback: Ocultar evidencias destruye la confianza en todo el análisis.
+      test:
+        text: Escribes `es_abandono` con la definición oficial («más de 90 días») y su prueba falla con un cliente que lleva exactamente 90 días. ¿Qué haces?
+        choices:
+          - text: Corregir la función para que 90 días exactos no cuenten como abandono y añadir ese caso a las pruebas.
+            next: hallazgo
+            effects: &a22
+              calidad: 2
+              reproducibilidad: 1
+            feedback: "La prueba ha hecho su trabajo: detectar un error en el límite."
+          - text: Cambiar el valor esperado de la prueba para que pase.
+            next: hallazgo
+            effects: &a23
+              calidad: -2
+            feedback: Una prueba ajustada al código ya no prueba nada.
+          - text: "Borrar la prueba: no hay tiempo."
+            next: hallazgo
+            effects: &a24
+              reproducibilidad: -2
+            feedback: Sin pruebas, el próximo cambio puede romper la definición en silencio.
+      hallazgo:
+        text: Con la función oficial, marzo da un 12 %, no un 18 %, y junio, un 11 %. La campaña de 200 000 € se aprobó con una cifra equivocada. Es miércoles. ¿Qué haces?
+        choices:
+          - text: Avisar hoy a la directora con las cifras corregidas, la causa del error y una propuesta para revisar la campaña.
+            next: entrega
+            effects: &a25
+              comunicacion: 3
+            feedback: "Sin sorpresas en el comité: la directora decide con información completa."
+          - text: Presentar solo el 11 % de junio y no mencionar marzo.
+            next: final_parcial
+            effects: &a26
+              comunicacion: -2
+            feedback: El comité creerá que el abandono bajó 7 puntos.
+          - text: Ajustar la definición para que marzo vuelva a dar un 18 %.
+            next: final_quemado
+            effects: &a27
+              comunicacion: -3
+              calidad: -2
+            feedback: Manipular el análisis para salvar una cifra es inaceptable.
+      sin_verificar:
+        text: "En el comité, el director financiero pregunta: «¿Por qué ha cambiado tanto el abandono en tres meses?». No puedes explicarlo. ¿Qué haces?"
+        choices:
+          - text: Reconocer que la cifra no está verificada y comprometerte a entregar un análisis reproducible en 48 horas.
+            next: final_parcial
+            effects: &a28
+              comunicacion: 2
+            feedback: La honestidad salva la credibilidad, aunque el comité se va sin decidir.
+          - text: "Improvisar: «Seguramente la campaña ya está funcionando»."
+            next: final_quemado
+            effects: &a29
+              comunicacion: -3
+            feedback: Una explicación inventada puede llevar a ampliar una campaña sin base.
+          - text: Culpar al cuaderno de la compañera que se fue.
+            next: final_quemado
+            effects: &a30
+              comunicacion: -2
+            feedback: Culpar a alguien ausente no responde a la pregunta.
+      entrega:
+        text: La directora agradece el aviso y pide que el análisis pueda repetirse cada trimestre. ¿Cómo lo dejas?
+        choices:
+          - text: Repositorio con código, pruebas y archivo de bloqueo, datos personales excluidos y un README con la definición, la fecha de corte y cómo ejecutarlo con un comando.
+            next: final_ideal
+            effects: &a31
+              reproducibilidad: 2
+            feedback: Cualquiera podrá repetirlo dentro de tres meses sin preguntarte nada.
+          - text: Enviar el cuaderno corregido por correo a la directora.
+            next: final_bueno
+            effects: &a32
+              reproducibilidad: -1
+            feedback: El resultado es correcto, pero repetirlo dependerá de ti.
+          - text: Subir al repositorio el código junto con los CSV de clientes.
+            next: final_parcial
+            effects: &a33
+              calidad: -2
+            feedback: Los datos personales en un repositorio son un riesgo legal y de seguridad.
+      final_ideal:
+        text: Fin del comité.
+        ending:
+          title: Análisis fiable y repetible
+          text: Detectaste el error de marzo, lo comunicaste a tiempo y dejaste un análisis con entorno fijado, funciones probadas y supuestos documentados. La dirección revisa la campaña con datos correctos.
+          score: 1
+      final_bueno:
+        text: Fin del comité.
+        ending:
+          title: Cifra correcta, proceso frágil
+          text: La dirección decide con la cifra correcta, pero el análisis vuelve a depender de una persona y de un cuaderno.
+          score: 0.7
+      final_parcial:
+        text: Fin del comité.
+        ending:
+          title: Resultado sin respaldo
+          text: Se presentó una cifra que nadie puede verificar ni repetir, o el análisis dejó un riesgo abierto. La confianza en los datos queda tocada.
+          score: 0.4
+      final_quemado:
+        text: Fin del comité.
+        ending:
+          title: Confianza perdida
+          text: Se ocultaron errores o se manipuló el análisis. La dirección decide con información falsa y el equipo de datos pierde credibilidad.
+          score: 0.15
+  en:
+    title: The inherited analysis
+    intro: You are an analyst at a supermarket chain. In March, a colleague who has since left the company presented an analysis showing that 18% of customers had abandoned the loyalty card; a €200,000 campaign was approved on that figure. The marketing director asks you to repeat the analysis with June data for Thursday's committee. All you have is the original notebook and the new files.
+    competencies:
+      - id: reproducibilidad
+        label: Reproducibility
+      - id: calidad
+        label: Data quality
+      - id: comunicacion
+        label: Honest communication
+    start: inicio
+    nodes:
+      inicio:
+        text: Monday. You open the March notebook. How do you start?
+        choices:
+          - text: Restart the kernel and run every cell with the March data to check whether it produces 18%.
+            next: reproducir
+            effects: *a1
+            feedback: Before updating, you check that the starting point can be repeated.
+          - text: Swap the input file for the June one and run the cells that look important.
+            next: celdas_sueltas
+            effects: *a2
+            feedback: Running loose cells produces results nobody can repeat.
+          - text: Redo it in Excel, which you know better.
+            next: excel
+            effects: *a3
+            feedback: You start from scratch without knowing what the original analysis did.
+      celdas_sueltas:
+        text: You get 11% churn. What do you do with that figure?
+        choices:
+          - text: "Be skeptical: go back to the start, restart and run everything with the March data."
+            next: reproducir
+            effects: *a4
+            feedback: A 7-point change in three months deserves checking.
+          - text: 'Prepare the presentation: "Churn dropped from 18% to 11%."'
+            next: sin_verificar
+            effects: *a5
+            feedback: You compare two figures without knowing whether they were calculated the same way.
+          - text: Ask a colleague to take a quick look, without saying what you changed.
+            next: sin_verificar
+            effects: *a6
+            feedback: A review without context cannot catch the problem.
+      excel:
+        text: After a day of copying data, your formulas give different figures depending on the sheet. What do you do?
+        choices:
+          - text: Go back to the notebook, restart it and run it fully with the March data.
+            next: reproducir
+            effects: *a7
+            feedback: You have lost a day, but you are back on the verifiable path.
+          - text: Pick the sheet that gives the most reasonable figure.
+            next: sin_verificar
+            effects: *a8
+            feedback: Choosing by gut feeling is not analysis.
+          - text: Carry on in Excel and present whatever comes out on Thursday.
+            next: final_parcial
+            effects: *a9
+            feedback: The analysis arrives, but nobody will be able to repeat or explain it.
+      reproducir:
+        text: "The notebook fails at cell 14: the `last_purchase` column does not exist, because the CRM renamed it `last_purch`. Also, you have pandas 3.1, and the notebook was written with pandas 2. What do you do?"
+        choices:
+          - text: Create an environment with pinned versions, add a column check on load and rename the column explicitly in code.
+            next: definicion
+            effects: *a10
+            feedback: The next change in the data will fail with a clear message.
+          - text: Rename the column by hand in the June file.
+            next: definicion
+            effects: *a11
+            feedback: It works today, but the manual step is recorded nowhere.
+          - text: Wrap the cell in a `try/except` so it does not stop.
+            next: silencioso
+            effects: *a12
+            feedback: "Silencing an error does not fix it: it hides it."
+      silencioso:
+        text: The notebook finishes and gives 9%. On review, you see the `try/except` left 30% of customers without a last purchase date. What do you do?
+        choices:
+          - text: Remove the `try/except`, add an explicit check and fix the column in code.
+            next: definicion
+            effects: *a13
+            feedback: You fix the cause instead of the symptom.
+          - text: Drop those customers without mentioning it.
+            next: sin_verificar
+            effects: *a14
+            feedback: A third of the base disappears from the analysis without anyone knowing.
+          - text: 'Present the 9%: "churn has been cut in half."'
+            next: sin_verificar
+            effects: *a15
+            feedback: The figure rests on incomplete data.
+      definicion:
+        text: The notebook now runs. But you find that cell 8 defines churn as 60 days without buying and cell 20 as 90. What do you do?
+        choices:
+          - text: Ask the marketing director which definition is official and write it as a function with tests.
+            next: test
+            effects: *a16
+            feedback: A single agreed, tested definition.
+          - text: Use 60 days, because it gives a figure similar to March's.
+            next: sesgo
+            effects: *a17
+            feedback: You choose the definition by the result it produces.
+          - text: Leave both cells as they are.
+            next: test
+            effects: *a18
+            feedback: The contradiction will keep producing different figures.
+      sesgo:
+        text: 'A colleague reviews your code: "Why 60 days? The loyalty program policy says 90." What do you answer?'
+        choices:
+          - text: Admit the mistake, use the official definition and write it as a function with tests.
+            next: test
+            effects: *a19
+            feedback: Correcting course in time is part of the job.
+          - text: Defend 60 days because "that is how it was done in March."
+            next: sin_verificar
+            effects: *a20
+            feedback: Repeating a possible error does not make it right.
+          - text: Delete the 90-day cell so nobody asks again.
+            next: final_quemado
+            effects: *a21
+            feedback: Hiding evidence destroys trust in the whole analysis.
+      test:
+        text: You write `is_churned` with the official definition ("more than 90 days"), and its test fails for a customer at exactly 90 days. What do you do?
+        choices:
+          - text: Fix the function so exactly 90 days does not count as churn, and add that case to the tests.
+            next: hallazgo
+            effects: *a22
+            feedback: "The test did its job: catching a boundary error."
+          - text: Change the test's expected value so it passes.
+            next: hallazgo
+            effects: *a23
+            feedback: A test adjusted to the code no longer tests anything.
+          - text: "Delete the test: there is no time."
+            next: hallazgo
+            effects: *a24
+            feedback: Without tests, the next change can silently break the definition.
+      hallazgo:
+        text: With the official function, March gives 12%, not 18%, and June gives 11%. The €200,000 campaign was approved on a wrong figure. It is Wednesday. What do you do?
+        choices:
+          - text: Tell the director today, with the corrected figures, the cause of the error and a proposal to review the campaign.
+            next: entrega
+            effects: *a25
+            feedback: "No surprises at the committee: the director decides with complete information."
+          - text: Present only June's 11% and not mention March.
+            next: final_parcial
+            effects: *a26
+            feedback: The committee will believe churn fell by 7 points.
+          - text: Adjust the definition so March gives 18% again.
+            next: final_quemado
+            effects: *a27
+            feedback: Manipulating the analysis to save a figure is unacceptable.
+      sin_verificar:
+        text: 'At the committee, the CFO asks: "Why has churn changed so much in three months?" You cannot explain it. What do you do?'
+        choices:
+          - text: Admit the figure is not verified and commit to delivering a reproducible analysis within 48 hours.
+            next: final_parcial
+            effects: *a28
+            feedback: Honesty saves credibility, although the committee leaves without deciding.
+          - text: 'Improvise: "The campaign is probably already working."'
+            next: final_quemado
+            effects: *a29
+            feedback: An invented explanation may lead to expanding a campaign with no basis.
+          - text: Blame the notebook of the colleague who left.
+            next: final_quemado
+            effects: *a30
+            feedback: Blaming someone absent does not answer the question.
+      entrega:
+        text: The director appreciates the heads-up and asks for the analysis to be repeatable every quarter. How do you leave it?
+        choices:
+          - text: A repository with code, tests and a lock file, personal data excluded, and a README with the definition, the cutoff date and how to run it with one command.
+            next: final_ideal
+            effects: *a31
+            feedback: Anyone will be able to repeat it in three months without asking you anything.
+          - text: Email the corrected notebook to the director.
+            next: final_bueno
+            effects: *a32
+            feedback: The result is correct, but repeating it will depend on you.
+          - text: Push the code to the repository together with the customer CSVs.
+            next: final_parcial
+            effects: *a33
+            feedback: Personal data in a repository is a legal and security risk.
+      final_ideal:
+        text: End of the committee.
+        ending:
+          title: Reliable, repeatable analysis
+          text: You found the March error, reported it in time and left an analysis with a pinned environment, tested functions and documented assumptions. Leadership reviews the campaign with correct data.
+          score: 1
+      final_bueno:
+        text: End of the committee.
+        ending:
+          title: Right figure, fragile process
+          text: Leadership decides with the right figure, but the analysis depends again on one person and one notebook.
+          score: 0.7
+      final_parcial:
+        text: End of the committee.
+        ending:
+          title: An unsupported result
+          text: A figure was presented that nobody can verify or repeat, or the analysis left a risk open. Trust in the data is damaged.
+          score: 0.4
+      final_quemado:
+        text: End of the committee.
+        ending:
+          title: Lost trust
+          text: Errors were hidden or the analysis was manipulated. Leadership decides on false information, and the data team loses credibility.
+          score: 0.15

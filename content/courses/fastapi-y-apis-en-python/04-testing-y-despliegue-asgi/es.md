@@ -5,49 +5,44 @@ objective: Probar endpoints con dependency_overrides y diseñar paginación dete
 minutes: 50
 ---
 
-## Pruebas deterministas sin mocks frágiles
+## Situación real
 
-En FastAPI no necesitas parchear módulos internos con `monkeypatch`: sustituye dependencias en el límite de inyección mediante `app.dependency_overrides`. Así cambias la sesión de base de datos, el usuario autenticado o un cliente externo conservando toda la validación HTTP y Pydantic real.
+La API de un marketplace de segunda mano tiene 600 pruebas que tardan 25 minutos porque cada una parchea módulos internos con `monkeypatch` y usa SQLite en lugar de PostgreSQL. Las pruebas pasan, pero en producción fallan las consultas con `ILIKE` y los bloqueos de filas, que SQLite no tiene. La aplicación móvil muestra anuncios repetidos al desplazarse, porque la paginación por `offset` salta o duplica elementos cuando entran anuncios nuevos. Cada error devuelve un formato distinto (`{"detail": ...}`, `{"error": ...}`, texto plano). Y en el último despliegue se cortaron cientos de peticiones porque los contenedores se apagaron sin esperar a que terminaran.
 
-- Usa `with TestClient(app) as client:` (basado en `httpx`) para pruebas síncronas rápidas: el bloque `with` garantiza que se ejecute `lifespan`.
-- Usa `httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://test")` con `pytest-asyncio` cuando tus tests compartan un *event loop* y un pool asíncrono real (recuerda que `httpx` moderno eliminó el antiguo parámetro directo `app=`).
-- Aísla cada test contra una base de datos real envolviéndolo en una transacción con `rollback` al terminar la fixture, en lugar de sustituir PostgreSQL por SQLite y ocultar diferencias de dialecto o bloqueos.
+## El concepto
 
-## Paginación por offset frente a cursor (keyset)
+**Pruebas en la frontera de inyección.** En FastAPI no hace falta parchear módulos internos: se sustituyen dependencias con `app.dependency_overrides`, conservando toda la validación HTTP y de Pydantic.
 
-| Criterio | Offset (`?limit=20&offset=4000`) | Cursor / Keyset (`?limit=20&cursor=...`) |
+- `with TestClient(app) as client:` ejecuta `lifespan` y sirve para pruebas síncronas rápidas.
+- `httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://test")` sirve para pruebas asíncronas que comparten el *event loop*.
+- Cada prueba se aísla contra un PostgreSQL real dentro de una transacción que se deshace al terminar, en lugar de sustituirlo por SQLite.
+- `app.dependency_overrides.clear()` va siempre en un `finally`, o una sustitución se filtra al resto de pruebas.
+
+**Paginación por cursor.**
+
+| Criterio | Offset (`?offset=4000`) | Cursor (`?cursor=...`) |
 |---|---|---|
-| Coste en páginas profundas | Degrada linealmente (`O(offset)` filas descartadas) | Constante con índice compuesto (`O(log n)`) |
-| Estabilidad ante altas/bajas | Duplica o salta registros entre páginas | Consistente y determinista con desempate `(created_at, id)` |
-| Detectar si hay más páginas | Suele requerir `COUNT(*)` costoso | Pide `limit + 1` filas y comprueba `len(rows) > limit` |
-| Salto directo a página N | Soportado | No nativo (orientado a navegación secuencial o *feeds*) |
+| Coste en páginas profundas | Crece con el desplazamiento | Constante con un índice compuesto |
+| Estabilidad ante altas y bajas | Duplica o salta elementos | Determinista con desempate `(created_at, id)` |
+| ¿Hay más páginas? | Suele requerir `COUNT(*)` | Pedir `limit + 1` filas |
+| Saltar a la página N | Sí | No: navegación secuencial |
 
-Codifica el cursor como cadena opaca (por ejemplo Base64 URL-safe de `created_at|id`) y usa siempre un segundo criterio único (`id`) para desempatar marcas de tiempo idénticas.
+El cursor se codifica como una cadena opaca (por ejemplo, Base64 URL-safe de `created_at|id`) y siempre incluye un criterio único para desempatar.
 
-## Errores estandarizados con RFC 9457
+**Errores con RFC 9457.** Se unifican todos los errores bajo *Problem Details for HTTP APIs*, con `Content-Type: application/problem+json` y los miembros `type`, `title`, `status`, `detail` e `instance`. Los clientes distinguen el error por la URI estable de `type`, nunca por el texto de `detail`, y se pueden añadir extensiones como `errors` o `trace_id`.
 
-Por defecto FastAPI devuelve `{"detail": "..."}`. En producción conviene unificar todos los errores bajo **RFC 9457** (*Problem Details for HTTP APIs*, sucesor de RFC 7807) con `Content-Type: application/problem+json` y los miembros estándar `type`, `title`, `status`, `detail` e `instance`. Los clientes distinguen el tipo de fallo por la URI estable en `type` (nunca analizando texto traducido en `detail`) y puedes añadir miembros de extensión como `errors` o `trace_id` para correlacionar trazas.
+**Despliegue ASGI.** En producción se ejecuta con `fastapi run` o `uvicorn app.main:app`, nunca con `--reload`.
+
+- Sonda de vida (`/healthz`) rápida y sin base de datos; sonda de preparación (`/readyz`) que comprueba las dependencias.
+- `--timeout-graceful-shutdown` para terminar las peticiones en curso durante un despliegue.
+- En Kubernetes, **un proceso por contenedor** y escalado con réplicas.
+- Detrás de un proxy, `--proxy-headers` con `--forwarded-allow-ips` restringido a la red del proxy. Desde FastAPI 0.146, la ruta base se indica con `fastapi run --root-path`.
+
+## Ejemplo trabajado
+
+El equipo del marketplace rehace sus pruebas y su API:
 
 ```python
-import httpx
-import pytest
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
-
-@app.exception_handler(ValueError)
-async def value_error_handler(request: Request, exc: ValueError) -> JSONResponse:
-    return JSONResponse(
-        status_code=400,
-        media_type="application/problem+json",
-        content={
-            "type": "https://api.example.com/problems/invalid-input",
-            "title": "Invalid request parameters",
-            "status": 400,
-            "detail": str(exc),
-            "instance": str(request.url.path),
-        },
-    )
-
 @pytest.fixture
 async def client(test_session):
     app.dependency_overrides[get_db] = lambda: test_session
@@ -57,15 +52,41 @@ async def client(test_session):
             yield ac
     finally:
         app.dependency_overrides.clear()
+
+async def test_listing_pages_are_stable(client, seed_listings):
+    first = (await client.get("/v1/listings?limit=20")).json()
+    await create_listing(client)                       # entra un anuncio nuevo
+    second = (await client.get(f"/v1/listings?limit=20&cursor={first['next_cursor']}")).json()
+    ids = [x["id"] for x in first["items"] + second["items"]]
+    assert len(ids) == len(set(ids))                   # sin duplicados
 ```
 
-## Despliegue ASGI en producción
+Las pruebas usan PostgreSQL en un contenedor con transacciones que se deshacen y bajan de 25 a 4 minutos porque ya no recrean la base de datos en cada caso. La paginación por cursor elimina los duplicados. Un único manejador de excepciones devuelve todos los errores en formato RFC 9457 con `trace_id`. Y el despliegue usa `--timeout-graceful-shutdown 30` y una sonda `/readyz`, de modo que ningún contenedor recibe tráfico antes de estar listo ni se apaga con peticiones a medias.
 
-Ejecuta la aplicación con `uvicorn app.main:app --host 0.0.0.0 --port 8000` (o `fastapi run`), nunca con `--reload`. Separa la sonda de vida (`/healthz`, rápida y sin consultar la base de datos) de la sonda de preparación (`/readyz`, que verifica la conectividad del pool) y configura `--timeout-graceful-shutdown` para drenar peticiones activas sin cortes durante un despliegue rodante.
+## Errores frecuentes y antipatrones
 
-- ✗ Desplegar múltiples workers dentro de un contenedor pequeño sin ajustar límites de memoria ni pools de base de datos, o activar `--reload` en producción.
-- ✓ En Kubernetes o ECS, prefiere **un worker por contenedor** y escala horizontalmente con réplicas; en máquinas virtuales dedicadas usa `--workers` acorde a los núcleos de CPU. Detrás de Nginx, Envoy o ALB, habilita `--proxy-headers` restringiendo `--forwarded-allow-ips` a la red del proxy y define `--timeout-keep-alive` y `--limit-concurrency`.
+| Error | Consecuencia | Alternativa |
+|---|---|---|
+| Parchear módulos internos con `monkeypatch` | Pruebas frágiles acopladas a la implementación | `dependency_overrides` |
+| SQLite en lugar de PostgreSQL en las pruebas | Errores de dialecto solo en producción | PostgreSQL real con transacciones deshechas |
+| No limpiar `dependency_overrides` | Pruebas que dependen del orden | `clear()` en un `finally` |
+| Paginación por `offset` en listados que cambian | Elementos duplicados o saltados | Cursor con desempate único |
+| Formatos de error distintos por ruta | Clientes llenos de casos especiales | RFC 9457 en un manejador único |
+| `--reload` o varios procesos por contenedor pequeño | Inestabilidad y memoria agotada | Un proceso por contenedor y réplicas |
 
-:::callout[Limpia siempre dependency_overrides en teardown]{type="warning"}
-Si olvidas ejecutar `app.dependency_overrides.clear()` en un `finally` de tu fixture de `pytest`, un usuario falso o una base en memoria se filtrará al resto de la suite y producirá falsos positivos dependientes del orden.
+## Criterio profesional
+
+Un equipo profesional prueba **el comportamiento HTTP real** con las mismas validaciones que verá el cliente, y sustituye solo lo que está en el borde: la base de datos de pruebas, el usuario autenticado o un servicio externo. Elige la paginación según el uso: cursor para listados que cambian y desplazamiento infinito, *offset* solo para tablas administrativas pequeñas. Define un único formato de error y lo documenta en OpenAPI. Y trata el despliegue como parte del producto: sondas que dicen la verdad, apagado ordenado y configuración del proxy revisada, porque un despliegue que corta peticiones es un error que ven los usuarios. Además, mantiene la batería de pruebas lo bastante rápida para ejecutarla en cada cambio, porque una batería que tarda media hora acaba saltándose. Cuando un incidente en producción revela un hueco, el primer paso de la corrección es una prueba que lo reproduce.
+
+## Checklist
+
+- [ ] Sustituí dependencias con `dependency_overrides` y las limpié en un `finally`.
+- [ ] Probé contra el mismo motor de base de datos que producción.
+- [ ] Implementé paginación por cursor con un desempate único.
+- [ ] Unifiqué los errores con RFC 9457 y `application/problem+json`.
+- [ ] Separé las sondas de vida y de preparación.
+- [ ] Configuré el apagado ordenado y las cabeceras del proxy.
+
+:::callout[Idea clave]{type="key"}
+Prueba en la frontera de inyección contra la base de datos real, pagina con cursores deterministas, unifica los errores con RFC 9457 y despliega con sondas y apagado ordenado.
 :::

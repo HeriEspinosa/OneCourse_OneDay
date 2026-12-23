@@ -1,116 +1,325 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Explora las ventas
-    intro: 'Tienes un DataFrame `ventas` con las columnas `fecha`, `region`, `producto` e `importe`.'
-    itemsPerAttempt: 5
+    intro: Tienes un DataFrame `ventas` con las columnas `fecha`, `region`, `producto` e `importe`, y un informe que entregar hoy. Responde 10 preguntas al azar sobre selección, filtros y los cambios de pandas 3.
+    itemsPerAttempt: 10
     items:
       - id: filter
         kind: single
-        prompt: '¿Qué código devuelve las ventas de la región Norte con importe mayor que 1000?'
+        prompt: ¿Qué código devuelve las ventas de la región Norte con importe mayor que 1000?
         options:
-          - { text: '`ventas[(ventas["region"] == "Norte") & (ventas["importe"] > 1000)]`', correct: true }
-          - { text: '`ventas[ventas["region"] == "Norte" and ventas["importe"] > 1000]`' }
-          - { text: '`ventas[ventas["region"] == "Norte" & ventas["importe"] > 1000]`' }
-          - { text: '`ventas.loc["Norte", 1000]`' }
+          - text: '`ventas[(ventas["region"] == "Norte") & (ventas["importe"] > 1000)]`'
+            correct: true
+          - text: '`ventas[ventas["region"] == "Norte" and ventas["importe"] > 1000]`'
+          - text: '`ventas[ventas["region"] == "Norte" & ventas["importe"] > 1000]`'
+          - text: '`ventas.loc["Norte", 1000]`'
         explanation: Las máscaras se combinan con & y cada condición va entre paréntesis; and no funciona con Series.
       - id: loc-iloc
         kind: truefalse
-        prompt: '`ventas.loc[0:9]` incluye la fila con etiqueta 9, mientras que `ventas.iloc[0:9]` no incluye la posición 9.'
+        prompt: "`ventas.loc[0:9]` incluye la fila con etiqueta 9, mientras que `ventas.iloc[0:9]` no incluye la posición 9."
         answer: true
         explanation: loc usa etiquetas e incluye el final; iloc usa posiciones y lo excluye, como las listas de Python.
       - id: cow
         kind: single
-        prompt: 'En pandas 3, ¿qué línea sí pone a 0 los importes negativos dentro de `ventas`?'
+        prompt: En pandas 3, ¿qué línea sí pone a 0 los importes negativos dentro de `ventas`?
         options:
-          - { text: '`ventas.loc[ventas["importe"] < 0, "importe"] = 0`', correct: true }
-          - { text: '`ventas[ventas["importe"] < 0]["importe"] = 0`' }
-          - { text: '`ventas["importe"][ventas["importe"] < 0] = 0`' }
-          - { text: '`ventas.iloc[ventas["importe"] < 0] = 0` sin indicar columna' }
+          - text: '`ventas.loc[ventas["importe"] < 0, "importe"] = 0`'
+            correct: true
+          - text: '`ventas[ventas["importe"] < 0]["importe"] = 0`'
+          - text: '`ventas["importe"][ventas["importe"] < 0] = 0`'
+          - text: '`ventas.iloc[ventas["importe"] < 0] = 0` sin indicar columna'
         explanation: Con Copy-on-Write, la asignación encadenada modifica una copia temporal; loc lo hace en una sola operación.
       - id: inspect
         kind: fill
-        prompt: 'El método que muestra columnas, tipos y cuántos valores no nulos tiene cada una es `ventas.____()`.'
-        accept: [info]
+        prompt: El método que muestra columnas, tipos y cuántos valores no nulos tiene cada una es `ventas.____()`.
+        accept:
+          - info
         explanation: info() es lo primero que conviene mirar al cargar datos nuevos.
       - id: isin
         kind: single
-        prompt: '¿Cómo filtras las ventas de Norte o Sur de forma concisa?'
+        prompt: ¿Cómo filtras las ventas de Norte o Sur de forma concisa?
         options:
-          - { text: '`ventas[ventas["region"].isin(["Norte", "Sur"])]`', correct: true }
-          - { text: '`ventas[ventas["region"] == ["Norte", "Sur"]]`' }
-          - { text: '`ventas[ventas["region"] in ["Norte", "Sur"]]`' }
-          - { text: '`ventas.filter("Norte", "Sur")`' }
+          - text: '`ventas[ventas["region"].isin(["Norte", "Sur"])]`'
+            correct: true
+          - text: '`ventas[ventas["region"] == ["Norte", "Sur"]]`'
+          - text: '`ventas[ventas["region"] in ["Norte", "Sur"]]`'
+          - text: '`ventas.filter("Norte", "Sur")`'
         explanation: isin compara cada valor de la columna con la lista.
       - id: str-dtype
         kind: truefalse
-        prompt: 'En pandas 3, una columna de texto leída de un CSV tiene por defecto el tipo `object`.'
+        prompt: En pandas 3, una columna de texto leída de un CSV tiene por defecto el tipo `object`.
         answer: false
         explanation: pandas 3 infiere un tipo de texto dedicado, `str`.
       - id: vectorize
         kind: single
-        prompt: 'Necesitas el importe con IVA del 21 % en 2 millones de filas. ¿Qué haces?'
+        prompt: Necesitas el importe con IVA del 21 % en 2 millones de filas. ¿Qué haces?
         options:
-          - { text: '`ventas["con_iva"] = ventas["importe"] * 1.21`', correct: true }
-          - { text: 'Un bucle con `iterrows()` que calcule fila a fila' }
-          - { text: 'Exportar a Excel y calcularlo allí' }
-          - { text: '`ventas.apply(lambda fila: fila["importe"] * 1.21, axis=1)` siempre' }
+          - text: '`ventas["con_iva"] = ventas["importe"] * 1.21`'
+            correct: true
+          - text: Un bucle con `iterrows()` que calcule fila a fila
+          - text: Exportar a Excel y calcularlo allí
+          - text: '`ventas.apply(lambda fila: fila["importe"] * 1.21, axis=1)` siempre'
         explanation: Las operaciones vectorizadas trabajan sobre la columna entera y son mucho más rápidas que recorrer filas.
+      - id: pdcol
+        kind: single
+        prompt: En pandas 3, ¿qué línea añade el importe con IVA usando expresiones en lugar de `lambda`?
+        options:
+          - text: '`ventas.assign(con_iva=pd.col("importe") * 1.21)`'
+            correct: true
+          - text: '`ventas.assign(con_iva=col("importe") * 1.21)` sin importar nada'
+          - text: '`ventas.assign("con_iva", ventas.importe * 1.21)`'
+          - text: '`ventas.col("importe") * 1.21`'
+        explanation: '`pd.col()` sustituye a `lambda d: d["importe"]` dentro de `assign` y `loc`.'
+      - id: select-31
+        kind: single
+        prompt: ¿Qué hace `ventas.select("region", total=pd.col("importe") * 2)` en pandas 3.1?
+        options:
+          - text: Devuelve las columnas `region` y una nueva `total` calculada
+            correct: true
+          - text: Filtra las filas cuya región es «total»
+          - text: "Lanza un error: `select` no existe en pandas"
+          - text: Modifica `ventas` en el sitio
+        explanation: "`DataFrame.select` llegó en pandas 3.1 para elegir y calcular columnas en una sola llamada."
+      - id: inplace
+        kind: single
+        prompt: pandas 3.1 avisa al usar `ventas.dropna(inplace=True)`. ¿Qué escribes en su lugar?
+        options:
+          - text: "`ventas = ventas.dropna()`"
+            correct: true
+          - text: "`ventas.dropna()` sin asignar"
+          - text: "`ventas.dropna(inplace=False)` sin asignar"
+          - text: "`del ventas`"
+        explanation: "`inplace` está en retirada en métodos como `dropna`; se reasigna el resultado."
+      - id: between
+        kind: single
+        prompt: ¿Cómo filtras las ventas del tercer trimestre de 2026, incluidos el primer y el último día?
+        options:
+          - text: '`ventas[ventas["fecha"].between("2026-07-01", "2026-09-30")]`'
+            correct: true
+          - text: '`ventas[ventas["fecha"] > "2026-07-01" and ventas["fecha"] < "2026-09-30"]`'
+          - text: '`ventas.loc["2026-Q3"]` sin índice de fechas'
+          - text: '`ventas[ventas["fecha"] in range(7, 10)]`'
+        explanation: "`between` incluye ambos extremos por defecto."
+      - id: empty-result
+        kind: single
+        prompt: Tu filtro devuelve 0 filas aunque sabes que hay ventas grandes. ¿Qué compruebas primero?
+        options:
+          - text: "El tipo de las columnas con `info()`: quizá el importe es texto o la fecha no se convirtió"
+            correct: true
+          - text: Que el ordenador tiene memoria suficiente
+          - text: Que pandas está actualizado
+          - text: "Nada: 0 filas es un resultado válido"
+        explanation: Un resultado vacío o completo suele indicar un problema de tipos.
+      - id: text-check
+        kind: single
+        prompt: En pandas 3, ¿cómo compruebas si una columna es de texto?
+        options:
+          - text: '`pd.api.types.is_string_dtype(ventas["region"])`'
+            correct: true
+          - text: '`ventas["region"].dtype == object`'
+          - text: '`type(ventas["region"]) == str`'
+          - text: '`ventas["region"].is_text()`'
+        explanation: El texto ya no es `object` sino `str`, así que la comprobación con `object` falla.
+      - id: mask-ops
+        kind: multiple
+        prompt: ¿Qué operadores sirven para combinar máscaras booleanas en pandas?
+        options:
+          - text: "`&`"
+            correct: true
+          - text: "`|`"
+            correct: true
+          - text: "`~`"
+            correct: true
+          - text: "`and`"
+          - text: "`or`"
+        explanation: "`and` y `or` intentan convertir la Series entera en un único booleano y fallan."
+      - id: inspect-order
+        kind: order
+        prompt: Ordena los pasos para explorar un CSV nuevo antes de filtrarlo.
+        steps:
+          - Cargarlo con `read_csv` indicando las fechas
+          - Ver tamaño y tipos con `shape` e `info()`
+          - Revisar estadísticas con `describe()`
+          - Aplicar las máscaras con nombre
+          - Comprobar el número de filas del resultado
+        explanation: Inspeccionar, filtrar y verificar.
+      - id: migrate-order
+        kind: order
+        prompt: Ordena la migración recomendada de un proyecto de pandas 2.1 a pandas 3.
+        steps:
+          - Actualizar a pandas 2.3
+          - Ejecutar las pruebas y revisar los avisos
+          - Corregir todos los avisos
+          - Actualizar a pandas 3
+          - Volver a ejecutar las pruebas
+        explanation: La versión 2.3 avisa de lo que se romperá en la 3.
+      - id: shape-fill
+        kind: fill
+        prompt: El atributo que devuelve el número de filas y columnas de un DataFrame es `ventas.____`.
+        accept:
+          - shape
+        explanation: Devuelve una tupla (filas, columnas).
   en:
     title: Explore the sales
-    intro: 'You have a `sales` DataFrame with the columns `date`, `region`, `product` and `amount`.'
-    itemsPerAttempt: 5
+    intro: You have a `sales` DataFrame with the columns `date`, `region`, `product` and `amount`, and a report due today. Answer 10 random questions on selection, filters and the pandas 3 changes.
+    itemsPerAttempt: 10
     items:
       - id: filter
         kind: single
-        prompt: 'Which code returns North region sales with an amount above 1000?'
+        prompt: Which code returns North region sales with an amount above 1000?
         options:
-          - { text: '`sales[(sales["region"] == "North") & (sales["amount"] > 1000)]`', correct: true }
-          - { text: '`sales[sales["region"] == "North" and sales["amount"] > 1000]`' }
-          - { text: '`sales[sales["region"] == "North" & sales["amount"] > 1000]`' }
-          - { text: '`sales.loc["North", 1000]`' }
+          - text: '`sales[(sales["region"] == "North") & (sales["amount"] > 1000)]`'
+            correct: true
+          - text: '`sales[sales["region"] == "North" and sales["amount"] > 1000]`'
+          - text: '`sales[sales["region"] == "North" & sales["amount"] > 1000]`'
+          - text: '`sales.loc["North", 1000]`'
         explanation: Masks combine with & and each condition goes in parentheses; and does not work with Series.
       - id: loc-iloc
         kind: truefalse
-        prompt: '`sales.loc[0:9]` includes the row labeled 9, while `sales.iloc[0:9]` does not include position 9.'
+        prompt: "`sales.loc[0:9]` includes the row labeled 9, while `sales.iloc[0:9]` does not include position 9."
         answer: true
         explanation: loc uses labels and includes the end; iloc uses positions and excludes it, like Python lists.
       - id: cow
         kind: single
-        prompt: 'In pandas 3, which line does set negative amounts to 0 inside `sales`?'
+        prompt: In pandas 3, which line does set negative amounts to 0 inside `sales`?
         options:
-          - { text: '`sales.loc[sales["amount"] < 0, "amount"] = 0`', correct: true }
-          - { text: '`sales[sales["amount"] < 0]["amount"] = 0`' }
-          - { text: '`sales["amount"][sales["amount"] < 0] = 0`' }
-          - { text: '`sales.iloc[sales["amount"] < 0] = 0` without a column' }
+          - text: '`sales.loc[sales["amount"] < 0, "amount"] = 0`'
+            correct: true
+          - text: '`sales[sales["amount"] < 0]["amount"] = 0`'
+          - text: '`sales["amount"][sales["amount"] < 0] = 0`'
+          - text: '`sales.iloc[sales["amount"] < 0] = 0` without a column'
         explanation: With Copy-on-Write, chained assignment modifies a temporary copy; loc does it in a single operation.
       - id: inspect
         kind: fill
-        prompt: 'The method that shows columns, types and how many non-null values each one has is `sales.____()`.'
-        accept: [info]
+        prompt: The method that shows columns, types and how many non-null values each one has is `sales.____()`.
+        accept:
+          - info
         explanation: info() is the first thing to check when loading new data.
       - id: isin
         kind: single
-        prompt: 'How do you filter North or South sales concisely?'
+        prompt: How do you filter North or South sales concisely?
         options:
-          - { text: '`sales[sales["region"].isin(["North", "South"])]`', correct: true }
-          - { text: '`sales[sales["region"] == ["North", "South"]]`' }
-          - { text: '`sales[sales["region"] in ["North", "South"]]`' }
-          - { text: '`sales.filter("North", "South")`' }
+          - text: '`sales[sales["region"].isin(["North", "South"])]`'
+            correct: true
+          - text: '`sales[sales["region"] == ["North", "South"]]`'
+          - text: '`sales[sales["region"] in ["North", "South"]]`'
+          - text: '`sales.filter("North", "South")`'
         explanation: isin compares each value of the column with the list.
       - id: str-dtype
         kind: truefalse
-        prompt: 'In pandas 3, a text column read from a CSV has the `object` type by default.'
+        prompt: In pandas 3, a text column read from a CSV has the `object` type by default.
         answer: false
         explanation: pandas 3 infers a dedicated text type, `str`.
       - id: vectorize
         kind: single
-        prompt: 'You need the amount including 21% VAT across 2 million rows. What do you do?'
+        prompt: You need the amount including 21% VAT across 2 million rows. What do you do?
         options:
-          - { text: '`sales["with_vat"] = sales["amount"] * 1.21`', correct: true }
-          - { text: 'A loop with `iterrows()` computing row by row' }
-          - { text: 'Export to Excel and compute it there' }
-          - { text: '`sales.apply(lambda row: row["amount"] * 1.21, axis=1)` always' }
+          - text: '`sales["with_vat"] = sales["amount"] * 1.21`'
+            correct: true
+          - text: A loop with `iterrows()` computing row by row
+          - text: Export to Excel and compute it there
+          - text: '`sales.apply(lambda row: row["amount"] * 1.21, axis=1)` always'
         explanation: Vectorized operations work on the whole column and are much faster than looping over rows.
+      - id: pdcol
+        kind: single
+        prompt: In pandas 3, which line adds the amount with VAT using expressions instead of `lambda`?
+        options:
+          - text: '`sales.assign(with_vat=pd.col("amount") * 1.21)`'
+            correct: true
+          - text: '`sales.assign(with_vat=col("amount") * 1.21)` without importing anything'
+          - text: '`sales.assign("with_vat", sales.amount * 1.21)`'
+          - text: '`sales.col("amount") * 1.21`'
+        explanation: '`pd.col()` replaces `lambda d: d["amount"]` inside `assign` and `loc`.'
+      - id: select-31
+        kind: single
+        prompt: What does `sales.select("region", total=pd.col("amount") * 2)` do in pandas 3.1?
+        options:
+          - text: Returns the `region` column and a new computed `total` column
+            correct: true
+          - text: Filters rows whose region is "total"
+          - text: "Raises an error: `select` does not exist in pandas"
+          - text: Modifies `sales` in place
+        explanation: "`DataFrame.select` arrived in pandas 3.1 to pick and compute columns in a single call."
+      - id: inplace
+        kind: single
+        prompt: pandas 3.1 warns when you use `sales.dropna(inplace=True)`. What do you write instead?
+        options:
+          - text: "`sales = sales.dropna()`"
+            correct: true
+          - text: "`sales.dropna()` without assigning"
+          - text: "`sales.dropna(inplace=False)` without assigning"
+          - text: "`del sales`"
+        explanation: "`inplace` is on its way out for methods such as `dropna`; reassign the result."
+      - id: between
+        kind: single
+        prompt: How do you filter Q3 2026 sales, including the first and last day?
+        options:
+          - text: '`sales[sales["date"].between("2026-07-01", "2026-09-30")]`'
+            correct: true
+          - text: '`sales[sales["date"] > "2026-07-01" and sales["date"] < "2026-09-30"]`'
+          - text: '`sales.loc["2026-Q3"]` without a date index'
+          - text: '`sales[sales["date"] in range(7, 10)]`'
+        explanation: "`between` includes both ends by default."
+      - id: empty-result
+        kind: single
+        prompt: Your filter returns 0 rows even though you know there are big sales. What do you check first?
+        options:
+          - text: "The column types with `info()`: the amount may be text or the date may not be converted"
+            correct: true
+          - text: That the computer has enough memory
+          - text: That pandas is up to date
+          - text: "Nothing: 0 rows is a valid result"
+        explanation: An empty or full result usually signals a type problem.
+      - id: text-check
+        kind: single
+        prompt: In pandas 3, how do you check whether a column holds text?
+        options:
+          - text: '`pd.api.types.is_string_dtype(sales["region"])`'
+            correct: true
+          - text: '`sales["region"].dtype == object`'
+          - text: '`type(sales["region"]) == str`'
+          - text: '`sales["region"].is_text()`'
+        explanation: Text is no longer `object` but `str`, so the `object` check fails.
+      - id: mask-ops
+        kind: multiple
+        prompt: Which operators combine boolean masks in pandas?
+        options:
+          - text: "`&`"
+            correct: true
+          - text: "`|`"
+            correct: true
+          - text: "`~`"
+            correct: true
+          - text: "`and`"
+          - text: "`or`"
+        explanation: "`and` and `or` try to turn the whole Series into a single boolean and fail."
+      - id: inspect-order
+        kind: order
+        prompt: Put the steps for exploring a new CSV before filtering it in order.
+        steps:
+          - Load it with `read_csv`, specifying the dates
+          - Check size and types with `shape` and `info()`
+          - Review statistics with `describe()`
+          - Apply the named masks
+          - Check the row count of the result
+        explanation: Inspect, filter and verify.
+      - id: migrate-order
+        kind: order
+        prompt: Put the recommended migration of a project from pandas 2.1 to pandas 3 in order.
+        steps:
+          - Upgrade to pandas 2.3
+          - Run the tests and review the warnings
+          - Fix every warning
+          - Upgrade to pandas 3
+          - Run the tests again
+        explanation: Version 2.3 warns about what will break in 3.
+      - id: shape-fill
+        kind: fill
+        prompt: The attribute that returns a DataFrame's number of rows and columns is `sales.____`.
+        accept:
+          - shape
+        explanation: It returns a tuple (rows, columns).

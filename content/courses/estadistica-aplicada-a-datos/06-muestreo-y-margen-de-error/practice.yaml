@@ -1,0 +1,90 @@
+type: CODE
+shared:
+  language: python
+  entry: wilson_interval
+  visibleTests:
+    - name: Pocas respuestas de una encuesta beta
+      args: [34, 40]
+      expected: { p: 0.85, low: 0.7093, high: 0.9294 }
+    - name: Cero éxitos no significa certeza
+      args: [0, 25]
+      expected: { p: 0, low: 0, high: 0.1332 }
+    - name: Muestra grande y aleatoria
+      args: [600, 1000]
+      expected: { p: 0.6, low: 0.5693, high: 0.6299 }
+    - name: Sin respuestas no hay intervalo
+      args: [0, 0]
+      expected: null
+  hidden:
+    count: 12
+    args:
+      - { type: pick, values: [0, 1, 12, 25, 34, 40, 312, 600] }
+      - { type: pick, values: [2, 25, 40, 100, 1000, 1200, 0] }
+    edgeCases:
+      - args: [25, 25]
+      - args: [1, 2]
+      - args: [30, 20]
+      - args: [-1, 10]
+    reference: |
+      from math import sqrt
+
+      def wilson_interval(successes, n):
+          if n <= 0 or successes < 0 or successes > n:
+              return None
+          z = 1.96
+          p = successes / n
+          denominator = 1 + z * z / n
+          center = (p + z * z / (2 * n)) / denominator
+          half_width = z * sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denominator
+          return {
+              "p": round(p, 4),
+              "low": round(max(0.0, center - half_width), 4),
+              "high": round(min(1.0, center + half_width), 4),
+          }
+content:
+  es:
+    title: El margen de error honesto
+    instructions: |
+      **Contexto:** Andrea, responsable de producto de una aplicación de banca, presentó un «85 % de satisfacción» basado en 40 respuestas, sin margen de error. Para el próximo comité quiere que cada porcentaje de las encuestas vaya acompañado de su intervalo de confianza calculado con el método de Wilson, que funciona bien incluso con pocas respuestas o con resultados de 0 % y 100 %. Vas a programar esa función.
+
+      Escribe `wilson_interval(successes, n)`, que recibe el número de respuestas favorables y el total de respuestas, y devuelve el intervalo de Wilson al 95 % (`z = 1.96`):
+
+      1. **Entradas inválidas:** si `n` es 0 o negativo, si `successes` es negativo o si `successes` es mayor que `n`, devuelve `None`.
+      2. **Proporción:** `p = successes / n`.
+      3. **Intervalo de Wilson:**
+         - `denominador = 1 + z² / n`
+         - `centro = (p + z² / (2n)) / denominador`
+         - `semiancho = z · √(p(1 − p)/n + z² / (4n²)) / denominador`
+      4. **Límites:** `low = centro − semiancho`, sin bajar de 0; `high = centro + semiancho`, sin pasar de 1.
+      5. **Redondea** `p`, `low` y `high` a 4 decimales.
+
+      Devuelve `{'p': …, 'low': …, 'high': …}`.
+    starter: |
+      from math import sqrt
+
+      def wilson_interval(successes, n):
+          # 1. Validar  2. Proporción  3. Wilson con z = 1.96  4. Limitar a [0, 1]  5. Redondear
+          pass
+  en:
+    title: The honest margin of error
+    instructions: |
+      **Context:** Andrea, product lead for a banking app, presented "85% satisfaction" based on 40 responses, with no margin of error. For the next committee, Andrea wants every survey percentage to come with its confidence interval calculated with the Wilson method, which works well even with few responses or with results of 0% and 100%. You are going to program that function.
+
+      Write `wilson_interval(successes, n)`, which receives the number of favorable responses and the total number of responses, and returns the 95% Wilson interval (`z = 1.96`):
+
+      1. **Invalid inputs:** if `n` is 0 or negative, if `successes` is negative or if `successes` is greater than `n`, return `None`.
+      2. **Proportion:** `p = successes / n`.
+      3. **Wilson interval:**
+         - `denominator = 1 + z² / n`
+         - `center = (p + z² / (2n)) / denominator`
+         - `half_width = z · √(p(1 − p)/n + z² / (4n²)) / denominator`
+      4. **Bounds:** `low = center − half_width`, not below 0; `high = center + half_width`, not above 1.
+      5. **Round** `p`, `low` and `high` to 4 decimals.
+
+      Return `{'p': …, 'low': …, 'high': …}`.
+    starter: |
+      from math import sqrt
+
+      def wilson_interval(successes, n):
+          # 1. Validate  2. Proportion  3. Wilson with z = 1.96  4. Clamp to [0, 1]  5. Round
+          pass

@@ -3,11 +3,14 @@ shared:
   language: python
   entry: paginate_items
   visibleTests:
-    - name: 'Primera página con desempate determinista (created_at, id) y next_cursor'
+    - name: Primera página con desempate determinista (created_at, id) y next_cursor
       args:
-        - - { id: 3, created_at: '2026-12-01T10:00:00Z' }
-          - { id: 1, created_at: '2026-12-01T10:00:00Z' }
-          - { id: 2, created_at: '2026-12-02T09:00:00Z' }
+        - - id: 3
+            created_at: 2026-12-01T10:00:00Z
+          - id: 1
+            created_at: 2026-12-01T10:00:00Z
+          - id: 2
+            created_at: 2026-12-02T09:00:00Z
         - 2
         - null
         - /v1/orders
@@ -16,15 +19,20 @@ shared:
         media_type: application/json
         body:
           items:
-            - { id: 1, created_at: '2026-12-01T10:00:00Z' }
-            - { id: 3, created_at: '2026-12-01T10:00:00Z' }
+            - id: 1
+              created_at: 2026-12-01T10:00:00Z
+            - id: 3
+              created_at: 2026-12-01T10:00:00Z
           next_cursor: MjAyNi0xMi0wMVQxMDowMDowMFp8Mw==
           has_more: true
-    - name: 'Segunda página usando next_cursor cierra la colección'
+    - name: Segunda página usando next_cursor cierra la colección
       args:
-        - - { id: 3, created_at: '2026-12-01T10:00:00Z' }
-          - { id: 1, created_at: '2026-12-01T10:00:00Z' }
-          - { id: 2, created_at: '2026-12-02T09:00:00Z' }
+        - - id: 3
+            created_at: 2026-12-01T10:00:00Z
+          - id: 1
+            created_at: 2026-12-01T10:00:00Z
+          - id: 2
+            created_at: 2026-12-02T09:00:00Z
         - 2
         - MjAyNi0xMi0wMVQxMDowMDowMFp8Mw==
         - /v1/orders
@@ -33,12 +41,14 @@ shared:
         media_type: application/json
         body:
           items:
-            - { id: 2, created_at: '2026-12-02T09:00:00Z' }
+            - id: 2
+              created_at: 2026-12-02T09:00:00Z
           next_cursor: null
           has_more: false
-    - name: 'limit fuera de rango devuelve RFC 9457 (400)'
+    - name: limit fuera de rango devuelve RFC 9457 (400)
       args:
-        - - { id: 1, created_at: '2026-12-01T10:00:00Z' }
+        - - id: 1
+            created_at: 2026-12-01T10:00:00Z
         - 0
         - null
         - /v1/orders
@@ -51,9 +61,10 @@ shared:
           status: 400
           detail: limit must be an integer between 1 and 100
           instance: /v1/orders
-    - name: 'cursor malformado devuelve RFC 9457 (400)'
+    - name: cursor malformado devuelve RFC 9457 (400)
       args:
-        - - { id: 1, created_at: '2026-12-01T10:00:00Z' }
+        - - id: 1
+            created_at: 2026-12-01T10:00:00Z
         - 10
         - bm8tcGlwZS1oZXJl
         - /v1/items
@@ -67,7 +78,7 @@ shared:
           detail: cursor is malformed
           instance: /v1/items
   hidden:
-    count: 14
+    count: 12
     args:
       - type: array
         minLength: 0
@@ -75,16 +86,29 @@ shared:
         of:
           type: object
           fields:
-            id: { type: index, offset: 1 }
+            id:
+              type: index
+              offset: 1
             created_at:
               type: pick
               values:
-                - '2026-12-01T10:00:00Z'
-                - '2026-12-01T10:00:00Z'
-                - '2026-12-02T09:00:00Z'
-                - '2026-12-03T15:30:00Z'
+                - 2026-12-01T10:00:00Z
+                - 2026-12-01T10:00:00Z
+                - 2026-12-02T09:00:00Z
+                - 2026-12-03T15:30:00Z
       - type: pick
-        values: [1, 2, 3, 5, 10, 100, 0, -2, 101, true, '5']
+        values:
+          - 1
+          - 2
+          - 3
+          - 5
+          - 10
+          - 100
+          - 0
+          - -2
+          - 101
+          - true
+          - "5"
       - type: pick
         values:
           - null
@@ -92,24 +116,43 @@ shared:
           - MjAyNi0xMi0wMVQxMDowMDowMFp8MQ==
           - MjAyNi0xMi0wMVQxMDowMDowMFp8Mw==
           - MjAyNi0xMi0wMlQwOTowMDowMFp8Mg==
-          - ''
-          - 'not-valid-base64!!!'
+          - ""
+          - not-valid-base64!!!
           - bm8tcGlwZS1oZXJl
           - MjAyNi0xMi0wMVQxMDowMDowMFp8YWJj
           - fDU=
           - 123
       - type: pick
-        values: ['/v1/items', '/v1/orders', '/v2/events']
+        values:
+          - /v1/items
+          - /v1/orders
+          - /v2/events
     edgeCases:
-      - args: [[], 10, null, /v1/items]
       - args:
-          - - { id: 5, created_at: '2026-12-01T10:00:00Z' }
-            - { id: 2, created_at: '2026-12-01T10:00:00Z' }
+          - []
+          - 10
+          - null
+          - /v1/items
+      - args:
+          - - id: 5
+              created_at: 2026-12-01T10:00:00Z
+            - id: 2
+              created_at: 2026-12-01T10:00:00Z
           - 2
           - null
           - /v1/items
-      - args: [[{ id: 1, created_at: '2026-12-01T10:00:00Z' }], true, null, /v1/orders]
-      - args: [[{ id: 1, created_at: '2026-12-01T10:00:00Z' }], 0, 'not-valid-base64!!!', /v1/orders]
+      - args:
+          - - id: 1
+              created_at: 2026-12-01T10:00:00Z
+          - true
+          - null
+          - /v1/orders
+      - args:
+          - - id: 1
+              created_at: 2026-12-01T10:00:00Z
+          - 0
+          - not-valid-base64!!!
+          - /v1/orders
     reference: |
       import base64
 
@@ -185,6 +228,8 @@ content:
   es:
     title: Paginación por cursor determinista y errores RFC 9457
     instructions: |
+      **Contexto:** La aplicación móvil de un marketplace de segunda mano muestra anuncios repetidos al desplazarse, porque la paginación por `offset` salta o duplica elementos cuando entran anuncios nuevos. El equipo va a sustituirla por paginación con cursor y errores en formato RFC 9457. Vas a programar la lógica de paginación que usará el endpoint.
+
       Implementa `paginate_items(items, limit=10, cursor=None, instance="/v1/items")` usando solo la biblioteca estándar de Python (`base64`). Cada elemento de `items` es un diccionario con `id` (`int`) y `created_at` (texto ISO-8601). No modifiques la lista original `items`.
 
       1. **Valida primero `limit`**: debe ser `int` (nunca `bool`) con `1 <= limit <= 100`. Si falla, devuelve una respuesta **RFC 9457** (`status: 400`, `media_type: "application/problem+json"`) con `body`:
@@ -213,6 +258,8 @@ content:
   en:
     title: Deterministic cursor pagination and RFC 9457 errors
     instructions: |
+      **Context:** A second-hand marketplace's mobile app shows repeated listings while scrolling, because `offset` pagination skips or duplicates items when new listings arrive. The team is replacing it with cursor pagination and RFC 9457 errors. You are going to program the pagination logic the endpoint will use.
+
       Implement `paginate_items(items, limit=10, cursor=None, instance="/v1/items")` using only the Python standard library (`base64`). Each element of `items` is a dictionary with `id` (`int`) and `created_at` (ISO-8601 string). Do not mutate the input list `items`.
 
       1. **Validate `limit` first**: must be an `int` (never `bool`) with `1 <= limit <= 100`. Otherwise return an **RFC 9457** response (`status: 400`, `media_type: "application/problem+json"`) with `body`:

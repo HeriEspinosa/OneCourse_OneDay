@@ -1,0 +1,354 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: La publicidad y las ventas
+    intro: Marketing quiere triplicar el presupuesto de publicidad porque «la correlación con las ventas es de 0,85». Responde 10 preguntas al azar sobre correlación, regresión, residuos y extrapolación; los números cambian en cada intento.
+    itemsPerAttempt: 10
+    items:
+      - id: r-squared
+        kind: numeric
+        prompt: La correlación de Pearson entre dos variables es **r = {r}**. En una regresión simple, ¿qué porcentaje de la variabilidad explica el modelo? (redondea a 1 decimal)
+        vars:
+          r:
+            min: 0.3
+            max: 0.95
+            step: 0.05
+        answer: round(r^2 * 100, 1)
+        tolerance: 0.1
+        unit: "%"
+        explanation: En regresión simple, R² = r².
+      - id: predict
+        kind: numeric
+        prompt: Una regresión da `ventas = {a} + {b} × gasto` (en euros) y el gasto observado va de 5000 a 25 000 €. ¿Qué ventas predice para un gasto de **{x} €**?
+        vars:
+          a:
+            min: 20000
+            max: 60000
+            step: 5000
+          b:
+            min: 1
+            max: 4
+            step: 0.2
+          x:
+            min: 6000
+            max: 24000
+            step: 1000
+        answer: a + b * x
+        tolerance: 1
+        unit: €
+        explanation: Dentro del rango observado, la predicción es a + b·x.
+      - id: extra
+        kind: numeric
+        prompt: La pendiente estimada es de **{b} €** de ventas por euro de publicidad. ¿Cuántas ventas adicionales se asocian con **{d} €** más de gasto, dentro del rango observado?
+        vars:
+          b:
+            min: 0.6
+            max: 3
+            step: 0.2
+          d:
+            min: 1000
+            max: 8000
+            step: 500
+        answer: b * d
+        tolerance: 1
+        unit: €
+        explanation: Cambio esperado = pendiente × cambio en x.
+      - id: u-shape
+        kind: single
+        prompt: Una relación en forma de U entre temperatura y consumo da `r ≈ 0`. ¿Qué significa?
+        options:
+          - text: Que no hay relación lineal, aunque puede haber una relación fuerte no lineal
+            correct: true
+          - text: Que no hay ninguna relación
+          - text: Que los datos son erróneos
+          - text: Que la relación es causal
+        explanation: Pearson solo mide relaciones lineales.
+      - id: extrapolate
+        kind: single
+        prompt: La recta se ajustó con gastos de 5000 a 25 000 €. ¿Qué haces con una propuesta de 75 000 €?
+        options:
+          - text: "No confiar en la predicción: es extrapolar fuera del rango observado"
+            correct: true
+          - text: Aplicar la recta sin más
+          - text: Multiplicar la pendiente por tres
+          - text: Usar la ordenada en el origen
+        explanation: Fuera del rango no sabemos si la relación se mantiene; suele haber rendimientos decrecientes.
+      - id: residual-pattern
+        kind: single
+        prompt: Los residuos son positivos en noviembre y diciembre y negativos en verano. ¿Qué indica?
+        options:
+          - text: Que falta una variable de estacionalidad
+            correct: true
+          - text: Que el modelo es perfecto
+          - text: Que hay que quitar los meses de invierno
+          - text: Que la correlación es negativa
+        explanation: Un patrón en los residuos revela algo que el modelo no captura.
+      - id: spearman
+        kind: single
+        prompt: ¿Cuándo prefieres Spearman a Pearson?
+        options:
+          - text: Cuando la relación es monótona pero no lineal o hay valores extremos
+            correct: true
+          - text: Siempre que haya más de 100 datos
+          - text: Cuando quieres demostrar causalidad
+          - text: "Nunca: son idénticos"
+        explanation: Spearman trabaja con rangos y es más robusto.
+      - id: anscombe
+        kind: single
+        prompt: ¿Qué enseña el cuarteto de Anscombe?
+        options:
+          - text: "Que conjuntos con la misma correlación pueden tener formas muy distintas: hay que mirar el gráfico"
+            correct: true
+          - text: Que la correlación siempre es fiable
+          - text: Que la media es mejor que la mediana
+          - text: Que la regresión no sirve
+        explanation: Las mismas estadísticas resumen pueden esconder datos muy diferentes.
+      - id: controls
+        kind: single
+        prompt: Al añadir la estacionalidad al modelo, la pendiente de la publicidad baja de 3,20 a 1,40. ¿Por qué?
+        options:
+          - text: Parte del efecto atribuido a la publicidad se debía a la temporada
+            correct: true
+          - text: El modelo nuevo está mal
+          - text: La publicidad dejó de funcionar
+          - text: Por azar
+        explanation: Controlar un confusor separa su efecto del de la variable estudiada.
+      - id: regression-warnings
+        kind: multiple
+        prompt: ¿Qué precauciones conviene tomar al interpretar una regresión?
+        options:
+          - text: Revisar los residuos
+            correct: true
+          - text: No extrapolar fuera del rango
+            correct: true
+          - text: Presentar la pendiente con su intervalo
+            correct: true
+          - text: Fiarse de un R² alto como prueba de causalidad
+          - text: Ignorar los valores extremos
+        explanation: Gráfico, residuos, rango e incertidumbre.
+      - id: causal
+        kind: multiple
+        prompt: ¿Qué permite acercarse a un efecto causal?
+        options:
+          - text: Un experimento con asignación aleatoria
+            correct: true
+          - text: Controlar los confusores relevantes y bien medidos
+            correct: true
+          - text: Una correlación muy alta
+          - text: Más meses de datos con el mismo sesgo
+          - text: Un R² del 99 %
+        explanation: La correlación sola no basta.
+      - id: analysis-order
+        kind: order
+        prompt: Ordena el análisis de una relación entre dos variables.
+        steps:
+          - Dibujar el diagrama de dispersión
+          - Calcular la correlación adecuada
+          - Ajustar la regresión
+          - Revisar los residuos
+          - Presentar la pendiente con su intervalo y su rango de validez
+        explanation: Mirar, medir, modelar, revisar y comunicar.
+      - id: experiment-order
+        kind: order
+        prompt: Ordena la validación de un efecto con un experimento.
+        steps:
+          - Elegir un cambio dentro de un rango cercano al conocido
+          - Asignar al azar las unidades al grupo de prueba o de control
+          - Aplicar el cambio durante el periodo acordado
+          - Comparar los resultados con su intervalo
+        explanation: La aleatorización elimina la influencia de los confusores.
+      - id: residual-fill
+        kind: fill
+        prompt: La diferencia entre el valor observado y el predicho por el modelo se llama ____.
+        accept:
+          - residuo
+          - residual
+        explanation: Los residuos deben parecer ruido sin patrón.
+      - id: slope-fill
+        kind: fill
+        prompt: En `y = a + b·x`, el coeficiente `b` se llama ____.
+        accept:
+          - pendiente
+        explanation: Indica el cambio medio de y por unidad de x.
+      - id: r2-causal
+        kind: truefalse
+        prompt: Un R² del 90 % demuestra que x causa y.
+        answer: false
+        explanation: R² mide ajuste, no causalidad.
+  en:
+    title: Advertising and sales
+    intro: Marketing wants to triple the advertising budget because "the correlation with sales is 0.85." Answer 10 random questions on correlation, regression, residuals and extrapolation; the numbers change on every attempt.
+    itemsPerAttempt: 10
+    items:
+      - id: r-squared
+        kind: numeric
+        prompt: The Pearson correlation between two variables is **r = {r}**. In a simple regression, what percentage of the variability does the model explain? (round to 1 decimal)
+        vars:
+          r:
+            min: 0.3
+            max: 0.95
+            step: 0.05
+        answer: round(r^2 * 100, 1)
+        tolerance: 0.1
+        unit: "%"
+        explanation: In simple regression, R² = r².
+      - id: predict
+        kind: numeric
+        prompt: A regression gives `sales = {a} + {b} × spend` (in euros), and observed spend runs from €5,000 to €25,000. What sales does it predict for a spend of **€{x}**?
+        vars:
+          a:
+            min: 20000
+            max: 60000
+            step: 5000
+          b:
+            min: 1
+            max: 4
+            step: 0.2
+          x:
+            min: 6000
+            max: 24000
+            step: 1000
+        answer: a + b * x
+        tolerance: 1
+        unit: €
+        explanation: Within the observed range, the prediction is a + b·x.
+      - id: extra
+        kind: numeric
+        prompt: The estimated slope is **€{b}** in sales per euro of advertising. How much additional sales is associated with **€{d}** more spend, within the observed range?
+        vars:
+          b:
+            min: 0.6
+            max: 3
+            step: 0.2
+          d:
+            min: 1000
+            max: 8000
+            step: 500
+        answer: b * d
+        tolerance: 1
+        unit: €
+        explanation: Expected change = slope × change in x.
+      - id: u-shape
+        kind: single
+        prompt: A U-shaped relationship between temperature and consumption gives `r ≈ 0`. What does it mean?
+        options:
+          - text: There is no linear relationship, though there may be a strong nonlinear one
+            correct: true
+          - text: There is no relationship at all
+          - text: The data is wrong
+          - text: The relationship is causal
+        explanation: Pearson measures only linear relationships.
+      - id: extrapolate
+        kind: single
+        prompt: The line was fitted with spend from €5,000 to €25,000. What do you do with a €75,000 proposal?
+        options:
+          - text: "Not trust the prediction: it is extrapolation beyond the observed range"
+            correct: true
+          - text: Apply the line as is
+          - text: Multiply the slope by three
+          - text: Use the intercept
+        explanation: Outside the range we do not know whether the relationship holds; returns are usually diminishing.
+      - id: residual-pattern
+        kind: single
+        prompt: Residuals are positive in November and December and negative in summer. What does it indicate?
+        options:
+          - text: A seasonality variable is missing
+            correct: true
+          - text: The model is perfect
+          - text: The winter months should be removed
+          - text: The correlation is negative
+        explanation: A pattern in the residuals reveals something the model does not capture.
+      - id: spearman
+        kind: single
+        prompt: When do you prefer Spearman over Pearson?
+        options:
+          - text: When the relationship is monotonic but not linear, or there are extreme values
+            correct: true
+          - text: Whenever there are more than 100 data points
+          - text: When you want to prove causation
+          - text: "Never: they are identical"
+        explanation: Spearman works with ranks and is more robust.
+      - id: anscombe
+        kind: single
+        prompt: What does Anscombe's quartet teach?
+        options:
+          - text: "That datasets with the same correlation can have very different shapes: you must look at the chart"
+            correct: true
+          - text: That correlation is always reliable
+          - text: That the mean is better than the median
+          - text: That regression is useless
+        explanation: The same summary statistics can hide very different data.
+      - id: controls
+        kind: single
+        prompt: When seasonality is added to the model, the advertising slope drops from 3.20 to 1.40. Why?
+        options:
+          - text: Part of the effect attributed to advertising was due to the season
+            correct: true
+          - text: The new model is wrong
+          - text: Advertising stopped working
+          - text: By chance
+        explanation: Controlling for a confounder separates its effect from that of the variable studied.
+      - id: regression-warnings
+        kind: multiple
+        prompt: Which precautions should you take when interpreting a regression?
+        options:
+          - text: Review the residuals
+            correct: true
+          - text: Do not extrapolate beyond the range
+            correct: true
+          - text: Present the slope with its interval
+            correct: true
+          - text: Trust a high R² as proof of causation
+          - text: Ignore extreme values
+        explanation: Chart, residuals, range and uncertainty.
+      - id: causal
+        kind: multiple
+        prompt: What gets you closer to a causal effect?
+        options:
+          - text: An experiment with random assignment
+            correct: true
+          - text: Controlling for relevant, well-measured confounders
+            correct: true
+          - text: A very high correlation
+          - text: More months of data with the same bias
+          - text: An R² of 99%
+        explanation: Correlation alone is not enough.
+      - id: analysis-order
+        kind: order
+        prompt: Put the analysis of a relationship between two variables in order.
+        steps:
+          - Draw the scatter plot
+          - Calculate the appropriate correlation
+          - Fit the regression
+          - Review the residuals
+          - Present the slope with its interval and range of validity
+        explanation: Look, measure, model, review and communicate.
+      - id: experiment-order
+        kind: order
+        prompt: Put the validation of an effect with an experiment in order.
+        steps:
+          - Choose a change within a range close to the known one
+          - Randomly assign units to the test or control group
+          - Apply the change for the agreed period
+          - Compare the results with their interval
+        explanation: Randomization removes the influence of confounders.
+      - id: residual-fill
+        kind: fill
+        prompt: The difference between the observed value and the one predicted by the model is called the ____.
+        accept:
+          - residual
+        explanation: Residuals should look like patternless noise.
+      - id: slope-fill
+        kind: fill
+        prompt: In `y = a + b·x`, the coefficient `b` is called the ____.
+        accept:
+          - slope
+        explanation: It shows the average change in y per unit of x.
+      - id: r2-causal
+        kind: truefalse
+        prompt: An R² of 90% proves that x causes y.
+        answer: false
+        explanation: R² measures fit, not causation.

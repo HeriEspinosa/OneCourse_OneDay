@@ -1,43 +1,41 @@
 ---
 title: ASGI concurrency, async def and data access
 slug: asgi-concurrency-async-and-data
-objective: Choose between async def, threadpool def and external task queues to prevent event loop blocking and connection pool exhaustion in ASGI.
-minutes: 45
+objective: Choose between async def, threadpool def and external queues to avoid event loop blocking and connection exhaustion in ASGI.
+minutes: 50
 ---
 
-## How FastAPI dispatches requests under ASGI
+## The real-world situation
 
-FastAPI runs on **Starlette** and an **ASGI** server (such as Uvicorn or Granian). Each worker process runs a single thread hosting an `asyncio` event loop, and how you declare every endpoint and dependency determines where it executes:
+A restaurant booking app migrates its API to FastAPI and, to "make it faster," declares every endpoint as `async def`. On the first Friday night, at 300 requests per second, latency climbs from 80 ms to 9 seconds, and Kubernetes restarts the containers because `/healthz` does not respond. The cause: inside the `async def` handlers, the payments API is called with `requests`, a blocking library, and the confirmation PDFs are generated in the same process. On top of that, when scaling to 12 replicas, PostgreSQL rejects connections: each replica was opening up to 30. The code was correct line by line; the concurrency model was not.
 
-| Mechanism | Execution context | Best fit | Primary bottleneck |
+## The concept
+
+FastAPI runs on **Starlette** and an **ASGI** server such as Uvicorn or Granian. Each process runs an `asyncio` *event loop*, and how you declare each endpoint and dependency decides where it runs:
+
+| Mechanism | Where it runs | When to use it | Main risk |
 |---|---|---|---|
-| `async def` | Directly on the event loop | True async I/O (`asyncpg`, async `psycopg`, `httpx.AsyncClient`, `redis.asyncio`) | Any blocking call freezes the entire worker |
-| Sync `def` | AnyIO worker threadpool (40 threads default) | Blocking drivers (`psycopg2`, legacy SDKs) or short sync calls | Exhausting all 40 threads queues incoming `def` requests |
-| `BackgroundTasks` | Same process after sending the response | Ephemeral, non-critical work (local telemetry, light cache warm) | No persistence or retries; lost on restart or OOM kill |
-| External queue (Celery, Taskiq, Dramatiq) | Separate workers backed by a broker | Billing, emails, webhooks, PDFs or long LLM pipelines | Requires queue infrastructure, retries and dead-letter handling |
+| `async def` | On the *event loop* | Real async I/O (`asyncpg`, `httpx.AsyncClient`, `redis.asyncio`) | One blocking call freezes the whole process |
+| `def` | On AnyIO's *threadpool* (40 threads by default) | Sync libraries or short queries | If threads run out, requests queue up |
+| `BackgroundTasks` | In the same process, after responding | Short, disposable tasks | No persistence or retries |
+| External queue (Celery, Taskiq, Dramatiq) | On separate workers with a *broker* | Payments, emails, PDFs, long inference | Needs infrastructure, retries and a dead-letter queue |
 
-The exact same dispatch rule applies to `Depends`: a synchronous `def` dependency runs in the threadpool even when consumed by an `async def` route.
+The same rule applies to `Depends`: a `def` dependency runs on the *threadpool* even if the endpoint is `async def`.
 
-## The costliest bug: blocking the event loop
+**The costliest failure: blocking the *event loop*.** Declaring `async def` does not make sync code asynchronous; on the contrary, it removes the *threadpool* safety net. A `requests.get()` or `time.sleep()` inside `async def` stops every coroutine in the process, including the health probe. The alternatives are an async client with `await`, declaring the endpoint as `def` or sending CPU work to another process.
 
-Adding `async def` does not turn synchronous code non-blocking—it removes the threadpool safety net:
+**Shared resources with `lifespan`.** Creating an HTTP client or database engine on every request exhausts file descriptors and repeats TLS handshakes. They are initialized once per process in the `lifespan` manager and closed on shutdown.
 
-- ✗ Calling `requests.get(url)` or `time.sleep(2)` inside `async def`: the event loop halts completely and no other coroutine in that worker progresses—not even `/healthz`, triggering false orchestrator restarts.
-- ✓ Use genuine async clients (`await http_client.get(url)`) inside `async def`, or declare the handler as plain `def` when calling a blocking library. Offload CPU-heavy work (compression, heavy parsing) to a separate worker process or queue.
+**Sizing the *pool*.** The total possible connections is `processes × replicas × (pool_size + max_overflow)`. If it exceeds PostgreSQL's `max_connections`, shrink the pool or put a connection pooler such as PgBouncer in front.
 
-## Lifespan management and connection pool math
+## Worked example
 
-Creating an HTTP client or database engine per request exhausts file descriptors and wastes TLS handshakes. Initialize shared clients once per worker inside FastAPI's `lifespan` context manager:
+The booking team fixes the architecture:
 
 ```python
-from contextlib import asynccontextmanager
-import httpx
-from fastapi import FastAPI
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    engine = create_async_engine(DATABASE_URL, pool_size=10, max_overflow=5, pool_pre_ping=True)
+    engine = create_async_engine(DATABASE_URL, pool_size=5, max_overflow=2, pool_pre_ping=True)
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
     app.state.http = httpx.AsyncClient(timeout=httpx.Timeout(5.0))
     try:
@@ -46,15 +44,44 @@ async def lifespan(app: FastAPI):
         await app.state.http.aclose()
         await engine.dispose()
 
-app = FastAPI(lifespan=lifespan)
+@router.post("/bookings", status_code=201)
+async def create_booking(payload: BookingCreate, request: Request) -> BookingPublic:
+    charge = await request.app.state.http.post(PAYMENTS_URL, json=payload.payment())
+    booking = await booking_service.create(request.app.state.session_factory, payload, charge)
+    await queue.enqueue("send_confirmation_pdf", booking.id)
+    return booking
 ```
 
-Always size database pools across all worker processes: `max_connections = workers × (pool_size + max_overflow)`. Eight workers with `pool_size=20` and `max_overflow=10` can open up to 240 simultaneous PostgreSQL connections and hit `max_connections` unless you tune the budget or route through PgBouncer.
+1. **Payments** with `httpx.AsyncClient` and `await`, with a 5-second timeout.
+2. **PDFs** sent to an external queue with retries: the response no longer waits for them.
+3. **Pool:** 12 replicas × (5 + 2) = 84 connections at most, below the 100 the database allows.
 
-## BackgroundTasks versus durable queues
+p95 latency returns to 120 ms at 300 requests per second, and the health probe always responds.
 
-`BackgroundTasks` runs in-process right after the HTTP response finishes. It offers zero durability, no automatic retries and vanishes if Kubernetes terminates the container during a rolling deploy. Limit it to disposable side effects; any workflow requiring guaranteed delivery or running beyond a few seconds belongs in a durable queue with idempotent workers.
+## Common mistakes and anti-patterns
 
-:::callout[Quick rule to never stall a worker]{type="key"}
-Async I/O library → `async def` with `await`. Blocking I/O library → plain `def`. CPU-bound work or anything that must survive restarts → external worker queue.
+| Mistake | Consequence | Alternative |
+|---|---|---|
+| Blocking calls inside `async def` | The whole process freezes | An async client or a `def` endpoint |
+| Heavy CPU work in the endpoint | High latency for every request | An external queue or separate process |
+| Creating clients or engines per request | Exhausted connections and slowness | Shared resources in `lifespan` |
+| Not calculating total connections when scaling | The database rejects connections | `replicas × pool` under the limit, or PgBouncer |
+| `BackgroundTasks` for payments or critical emails | Work lost on restarts | A durable queue with retries and idempotency |
+| External calls without a timeout | Requests hang indefinitely | Explicit timeouts |
+
+## Professional judgment
+
+Before choosing `async def` or `def`, a professional asks **which library does the I/O**. If it is async, they use `async def` with `await`; if it is sync, `def`; if the work is heavy or must survive a restart, a queue. They set timeouts on every external call, size pools with the total number of replicas in mind and measure with load tests before the first real peak, not during it. And they monitor event loop latency, because a single hidden block in a dependency can degrade the whole API. They also document, for each external dependency, its timeout, its retry policy and what the API does when it fails, so that a slow payment provider produces a clear error for the user instead of a frozen screen. Finally, they review these decisions whenever traffic grows by an order of magnitude.
+
+## Checklist
+
+- [ ] I chose `async def` only when every I/O call is asynchronous.
+- [ ] I sent heavy or critical work to an external queue with retries.
+- [ ] I initialized clients and engines once in `lifespan`.
+- [ ] I calculated the maximum connections across every replica.
+- [ ] I set timeouts on every external call.
+- [ ] I ran a load test before the first traffic peak.
+
+:::callout[Key idea]{type="key"}
+Async I/O, `async def`; sync I/O, `def`; heavy work or work that must survive a restart, an external queue. And size pools with every replica in mind.
 :::

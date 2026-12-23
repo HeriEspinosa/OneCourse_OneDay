@@ -5,40 +5,67 @@ objective: Interpretar intervalos de confianza, p-valores y potencia estadístic
 minutes: 50
 ---
 
-## Estimar con incertidumbre: el intervalo de confianza
+## Situación real
 
-Toda métrica calculada sobre una muestra fluctúa por error de muestreo. Para una media muestral, ese margen depende del **error estándar** (`SE = s / √n`). Un intervalo de confianza (IC) al 95 % para muestras grandes se aproxima como `media ± 1,96 × SE`: si cuadruplicas el tamaño muestral `n`, la anchura del intervalo se reduce exactamente a la mitad.
+El equipo de producto de una tienda online prueba un nuevo proceso de pago y compara 20 métricas entre la versión antigua y la nueva. Una de ellas, «pedidos con más de tres artículos», sale con `p = 0,03`. La presentación al comité dice: «Hay un 97 % de probabilidad de que el nuevo proceso aumente los pedidos grandes». El comité aprueba el cambio y reorganiza la campaña de Navidad alrededor de esa idea. Dos meses después, el efecto ha desaparecido. Nadie mintió: con 20 métricas sin efecto real, encontrar al menos un `p < 0,05` por azar era más probable que no encontrarlo.
 
-La interpretación frecuentista correcta exige precisión: un IC del 95 % significa que **el procedimiento de muestreo** genera intervalos que contienen el parámetro real en el 95 % de las repeticiones, no que exista «un 95 % de probabilidad de que el parámetro caiga dentro de este intervalo ya calculado» (esa afirmación corresponde a un intervalo creíble bayesiano).
+## El concepto
 
-## Pruebas de hipótesis: qué SÍ y qué NO es el p-valor
+**El intervalo de confianza.** Toda métrica calculada sobre una muestra fluctúa por azar. Para una media, ese margen depende del **error estándar** (`SE = s / √n`). Un intervalo de confianza (IC) del 95 % para muestras grandes se aproxima como `media ± 1,96 × SE`. Si cuadruplicas `n`, la anchura del intervalo se reduce a la mitad.
 
-Una prueba de hipótesis contrasta la **hipótesis nula** (`H0`, no hay efecto) frente a la **alternativa** (`H1`). El **p-valor** es exactamente `P(observar datos tan extremos o más | H0 es cierta)`. Confundir su significado origina falsas conclusiones en informes ejecutivos:
+La interpretación correcta es sutil: un IC del 95 % significa que **el procedimiento** genera intervalos que contienen el valor real en el 95 % de las repeticiones. No significa que haya un 95 % de probabilidad de que el valor real esté dentro de este intervalo concreto (eso corresponde a un intervalo creíble bayesiano).
 
-| Afirmación sobre `p = 0,03` | ¿Es válida? | Motivo técnico |
+**Qué es y qué no es el p-valor.** Una prueba de hipótesis contrasta la **hipótesis nula** (`H0`, no hay efecto) con la **alternativa** (`H1`). El **p-valor** es la probabilidad de observar datos tan extremos o más **si `H0` fuera cierta**.
+
+| Afirmación sobre `p = 0,03` | ¿Válida? | Motivo |
 |---|---|---|
-| Si `H0` fuera cierta, solo el 3 % de las muestras mostrarían una diferencia tan grande o mayor | **✓ Sí** | Es la definición exacta de probabilidad condicional bajo `H0` |
-| Hay un 3 % de probabilidad de que `H0` sea cierta | **✗ No** | Invierte la condicional; `P(H0 \| datos)` exige Bayes y tasa base |
-| El resultado tiene un 97 % de probabilidad de replicarse | **✗ No** | El p-valor no mide replicabilidad ni magnitud del efecto |
-| El cambio aporta un gran impacto comercial | **✗ No** | Un efecto diminuto alcanza `p < 0,001` con suficiente tráfico |
+| Si `H0` fuera cierta, solo el 3 % de las muestras mostraría una diferencia igual o mayor | **Sí** | Es la definición |
+| Hay un 3 % de probabilidad de que `H0` sea cierta | **No** | Invierte la condicional |
+| Hay un 97 % de probabilidad de que el resultado se repita | **No** | El p-valor no mide replicabilidad |
+| El cambio tiene un gran impacto | **No** | Un efecto diminuto logra `p < 0,001` con suficiente tráfico |
 
-## Errores Tipo I, Tipo II y potencia estadística
+**Errores y potencia:**
 
-Toda decisión binaria a partir de muestras asume dos riesgos asimétricos:
-
-| Realidad \ Decisión | Rechazar `H0` (declarar efecto) | No rechazar `H0` |
+| Realidad \ Decisión | Declarar efecto | No declarar efecto |
 |---|---|---|
-| **`H0` es cierta** (sin efecto real) | **Error Tipo I (`α`)** — falso positivo | Acierto (`1 − α`) |
-| **`H1` es cierta** (efecto real) | **Potencia (`1 − β`)** — acierto | **Error Tipo II (`β`)** — falso negativo |
+| **No hay efecto real** | **Error tipo I (`α`)**, falso positivo | Acierto |
+| **Hay efecto real** | **Potencia (`1 − β`)**, acierto | **Error tipo II (`β`)**, falso negativo |
 
-El umbral típico fija `α = 0,05` y busca una **potencia estadística** `1 − β ≥ 0,80` para el efecto mínimo detectable (*MDE*). La potencia crece cuando aumenta `n`, crece el efecto real o disminuye la varianza de la métrica.
+Lo habitual es fijar `α = 0,05` y buscar una potencia de al menos 0,80 para el **efecto mínimo detectable**. La potencia crece con `n`, con el tamaño del efecto y cuando baja la varianza de la métrica.
 
-Cuidado con las **comparaciones múltiples**: lanzar 20 contrastes independientes a `α = 0,05` sobre métricas sin efecto real da una probabilidad `1 − 0,95^20 ≈ 64,2 %` de obtener al menos un falso positivo. Pre-registra una métrica primaria o corrige el umbral (Bonferroni o Benjamini-Hochberg para controlar la tasa de falsos descubrimientos, FDR).
+**Comparaciones múltiples.** Con 20 contrastes independientes a `α = 0,05` sin efecto real, la probabilidad de al menos un falso positivo es `1 − 0,95^20 ≈ 64 %`. Se evita fijando de antemano una **métrica principal** o corrigiendo el umbral (Bonferroni, o Benjamini-Hochberg para controlar la tasa de falsos descubrimientos).
 
-## Significancia estadística frente a significancia práctica
+## Ejemplo trabajado
 
-Con `n = 2 000 000` de sesiones, una subida de conversión de `+0,03 %` puede arrojar `p = 0,001` (estadísticamente significativa) pero ingresar menos de lo que cuesta mantener el cambio (irrelevante en la práctica). A la inversa, un experimento pequeño (`n = 80`) con `+12 %` y `p = 0,18` carece de potencia: **ausencia de evidencia no equivale a evidencia de ausencia**.
+**Intervalo.** Una muestra de 400 pedidos tiene un importe medio de 52 € y una desviación de 20 €. `SE = 20 / √400 = 1`, así que el IC del 95 % es `52 ± 1,96`, es decir, de 50,04 € a 53,96 €.
 
-:::callout[Reporta el intervalo, no solo el p-valor]{type="key"}
-Siguiendo la declaración de la *American Statistical Association* (ASA) sobre p-valores, nunca decidas solo con `p < 0,05`. Presenta siempre el tamaño del efecto junto a su intervalo de confianza al 95 %: en una sola lectura revela si el efecto difiere de cero y si su rango plausible compensa el coste de negocio.
+**Significancia estadística frente a práctica.** El equipo repite la prueba del proceso de pago con una sola métrica principal fijada de antemano: la conversión. Con 2 millones de sesiones, la mejora es de `+0,03` puntos con `p = 0,001`: estadísticamente significativa, pero aporta menos ingresos de lo que cuesta mantener el cambio. En otra prueba con solo 80 usuarios, una mejora de `+12 %` da `p = 0,18`: no es significativa, pero el intervalo va de −5 % a +29 %. La conclusión correcta no es «no funciona», sino «**faltan datos**»: ausencia de evidencia no es evidencia de ausencia.
+
+El equipo cambia la forma de presentar resultados: el tamaño del efecto con su intervalo de confianza, la métrica principal decidida antes de empezar y el umbral de impacto mínimo que justifica el cambio.
+
+## Errores frecuentes y antipatrones
+
+| Error | Consecuencia | Alternativa |
+|---|---|---|
+| Leer `p = 0,03` como «97 % de que funcione» | Confianza injustificada | Explicar el p-valor como condicional bajo `H0` |
+| Probar muchas métricas y quedarse con la significativa | Falsos positivos casi seguros | Métrica principal fijada antes o corrección múltiple |
+| Decidir solo con `p < 0,05` | Se aprueban efectos irrelevantes | Tamaño del efecto e intervalo |
+| Concluir «no hay efecto» con poca muestra | Se descartan mejoras reales | Calcular la potencia antes de empezar |
+| Mirar los resultados cada día y parar al ver `p < 0,05` | Tasa de falsos positivos inflada | Tamaño de muestra fijado o métodos secuenciales |
+
+## Criterio profesional
+
+Siguiendo la declaración de la Asociación Estadística Estadounidense (ASA) sobre los p-valores, un profesional **nunca decide solo con `p < 0,05`**. Presenta el tamaño del efecto con su intervalo, porque en una sola lectura muestra si el efecto se distingue de cero y si su rango plausible compensa el coste. Fija antes de empezar la métrica principal, el efecto mínimo que importa al negocio y el tamaño de muestra necesario. Y traduce los resultados al lenguaje de quien decide: «la mejora está probablemente entre 0,2 y 1,1 puntos; incluso en el escenario bajo, compensa el coste». También documenta las pruebas que no salieron significativas, para que nadie las repita sin saberlo.
+
+## Checklist
+
+- [ ] Fijé la métrica principal y el efecto mínimo relevante antes de empezar.
+- [ ] Calculé el tamaño de muestra necesario para una potencia del 80 %.
+- [ ] Interpreté el p-valor como probabilidad de los datos si `H0` fuera cierta.
+- [ ] Presenté el tamaño del efecto con su intervalo de confianza.
+- [ ] Corregí el umbral si comparé varias métricas.
+- [ ] Distinguí significancia estadística de relevancia práctica.
+
+:::callout[Idea clave]{type="key"}
+El p-valor no dice cuánto importa un efecto ni cuán probable es: decide con el tamaño del efecto, su intervalo de confianza y una métrica principal fijada de antemano.
 :::

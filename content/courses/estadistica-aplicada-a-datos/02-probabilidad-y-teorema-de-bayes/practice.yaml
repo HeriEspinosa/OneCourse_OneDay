@@ -1,142 +1,408 @@
 type: QUIZ
 settings:
-  minTimeSec: 35
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Diagnóstico, fraude y falsos positivos con Bayes
-    intro: Los valores numéricos cambian en cada intento. Aplica el Teorema de Bayes o el método de frecuencias naturales.
-    itemsPerAttempt: 6
+    intro: Tu empresa acaba de comprar un detector de fraude y quiere bloquear todos los pagos con alerta. Responde 10 preguntas al azar sobre probabilidad condicional, tasa base y Teorema de Bayes; los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: bayes-diagnostic
         kind: numeric
-        prompt: 'Una condición médica tiene una prevalencia del **{prev} %**. Una prueba diagnóstica posee **{sens} %** de sensibilidad y una tasa de falsos positivos del **{fpr} %** en personas sanas. Si una persona da positivo, ¿cuál es la probabilidad posterior (en %, redondeada a 1 decimal) de que realmente tenga la condición?'
+        prompt: Una condición médica tiene una prevalencia del **{prev} %**. Una prueba diagnóstica posee **{sens} %** de sensibilidad y una tasa de falsos positivos del **{fpr} %** en personas sanas. Si una persona da positivo, ¿cuál es la probabilidad posterior (en %, redondeada a 1 decimal) de que realmente tenga la condición?
         vars:
-          prev: { min: 1, max: 5, step: 1 }
-          sens: { min: 80, max: 96, step: 4 }
-          fpr: { min: 2, max: 8, step: 2 }
+          prev:
+            min: 1
+            max: 5
+            step: 1
+          sens:
+            min: 80
+            max: 96
+            step: 4
+          fpr:
+            min: 2
+            max: 8
+            step: 2
         answer: round((sens * prev) / (sens * prev + fpr * (100 - prev)) * 100, 1)
         tolerance: 0.2
-        unit: '%'
-        explanation: 'Aplica Bayes: P(E|+) = [sens · prev] / [sens · prev + fpr · (100 − prev)] × 100. Con prevalencias bajas, los falsos positivos sobre la gran mayoría sana diluyen el valor predictivo.'
+        unit: "%"
+        explanation: "Aplica Bayes: P(E|+) = [sens · prev] / [sens · prev + fpr · (100 − prev)] × 100. Con prevalencias bajas, los falsos positivos sobre la gran mayoría sana diluyen el valor predictivo."
       - id: bayes-fraud
         kind: numeric
-        prompt: 'En una pasarela de pagos, el **{tasa} %** de las operaciones es fraude. El modelo antifraude tiene **{sens} %** de sensibilidad y **{espec} %** de especificidad (falsos positivos = 100 − {espec} %). ¿Qué porcentaje de las alertas corresponde a fraude real? (redondea a 1 decimal)'
+        prompt: En una pasarela de pagos, el **{tasa} %** de las operaciones es fraude. El modelo antifraude tiene **{sens} %** de sensibilidad y **{espec} %** de especificidad (falsos positivos = 100 − {espec} %). ¿Qué porcentaje de las alertas corresponde a fraude real? (redondea a 1 decimal)
         vars:
-          tasa: { min: 1, max: 4, step: 1 }
-          sens: { min: 85, max: 95, step: 5 }
-          espec: { min: 90, max: 98, step: 2 }
+          tasa:
+            min: 1
+            max: 4
+            step: 1
+          sens:
+            min: 85
+            max: 95
+            step: 5
+          espec:
+            min: 90
+            max: 98
+            step: 2
         answer: round((sens * tasa) / (sens * tasa + (100 - espec) * (100 - tasa)) * 100, 1)
         tolerance: 0.2
-        unit: '%'
-        explanation: 'La tasa de falsos positivos es (100 − especificidad). La precisión esperada es [sens · tasa] / [sens · tasa + (100 − espec) · (100 − tasa)] × 100.'
+        unit: "%"
+        explanation: La tasa de falsos positivos es (100 − especificidad). La precisión esperada es [sens · tasa] / [sens · tasa + (100 − espec) · (100 − tasa)] × 100.
       - id: false-positives-count
         kind: numeric
-        prompt: 'Un monitor de seguridad revisa **{miles} 000** inicios de sesión donde el **{tasa} %** son ataques reales y el resto son legítimos. Si la tasa de falsos positivos sobre inicios legítimos es del **{fpr} %**, ¿cuántas alertas serán falsos positivos? (entero exacto)'
+        prompt: Un monitor de seguridad revisa **{miles} 000** inicios de sesión donde el **{tasa} %** son ataques reales y el resto son legítimos. Si la tasa de falsos positivos sobre inicios legítimos es del **{fpr} %**, ¿cuántas alertas serán falsos positivos? (entero exacto)
         vars:
-          miles: { min: 10, max: 50, step: 10 }
-          tasa: { min: 1, max: 5, step: 1 }
-          fpr: { min: 1, max: 5, step: 1 }
+          miles:
+            min: 10
+            max: 50
+            step: 10
+          tasa:
+            min: 1
+            max: 5
+            step: 1
+          fpr:
+            min: 1
+            max: 5
+            step: 1
         answer: round(miles * 1000 * (100 - tasa) / 100 * fpr / 100, 0)
         tolerance: 0
-        explanation: 'Los casos legítimos son total × (1 − tasa/100); al multiplicarlos por fpr/100 obtienes el volumen exacto de falsos positivos que saturará al equipo.'
+        explanation: Los casos legítimos son total × (1 − tasa/100); al multiplicarlos por fpr/100 obtienes el volumen exacto de falsos positivos que saturará al equipo.
       - id: inversion-fallacy
         kind: single
-        prompt: 'Un proveedor asegura: «Si una cuenta es fraudulenta, nuestro detector la marca el 95 % de las veces; por tanto, cada alerta tiene un 95 % de probabilidad de ser fraude». ¿Qué error comete?'
+        prompt: "Un proveedor asegura: «Si una cuenta es fraudulenta, nuestro detector la marca el 95 % de las veces; por tanto, cada alerta tiene un 95 % de probabilidad de ser fraude». ¿Qué error comete?"
         options:
-          - { text: 'Falacia de la inversión: confunde P(alerta | fraude) con P(fraude | alerta) e ignora la tasa base', correct: true }
-          - { text: 'Sesgo de supervivencia: excluye las cuentas que cerraron antes del análisis' }
-          - { text: 'Error Tipo II: usa un umbral de significancia demasiado estricto' }
-          - { text: 'Ninguno: sensibilidad y precisión coinciden siempre que el modelo esté calibrado' }
-        explanation: 'P(alerta | fraude) es la sensibilidad; para conocer P(fraude | alerta) es imprescindible combinarla con la prevalencia y la tasa de falsos positivos mediante Bayes.'
+          - text: "Falacia de la inversión: confunde P(alerta | fraude) con P(fraude | alerta) e ignora la tasa base"
+            correct: true
+          - text: "Sesgo de supervivencia: excluye las cuentas que cerraron antes del análisis"
+          - text: "Error Tipo II: usa un umbral de significancia demasiado estricto"
+          - text: "Ninguno: sensibilidad y precisión coinciden siempre que el modelo esté calibrado"
+        explanation: P(alerta | fraude) es la sensibilidad; para conocer P(fraude | alerta) es imprescindible combinarla con la prevalencia y la tasa de falsos positivos mediante Bayes.
       - id: base-rate-effect
         kind: truefalse
-        prompt: 'Si mantienes fijas la sensibilidad y la especificidad de un detector, pero la prevalencia real del fraude cae del 5 % al 0,5 %, la proporción de alertas que resultan ser falsos positivos aumenta drásticamente.'
+        prompt: Si mantienes fijas la sensibilidad y la especificidad de un detector, pero la prevalencia real del fraude cae del 5 % al 0,5 %, la proporción de alertas que resultan ser falsos positivos aumenta drásticamente.
         answer: true
-        explanation: 'Al reducirse la tasa base, disminuyen los verdaderos positivos mientras la masa de casos legítimos (fuente de falsos positivos) crece, reduciendo P(fraude | alerta).'
+        explanation: Al reducirse la tasa base, disminuyen los verdaderos positivos mientras la masa de casos legítimos (fuente de falsos positivos) crece, reduciendo P(fraude | alerta).
       - id: bayesian-metrics
         kind: multiple
-        prompt: '¿Qué afirmaciones son correctas al evaluar detectores en problemas con clases muy desbalanceadas?'
+        prompt: ¿Qué afirmaciones son correctas al evaluar detectores en problemas con clases muy desbalanceadas?
         options:
-          - { text: 'La precisión (valor predictivo positivo) equivale exactamente a la posterior P(positivo real | alerta)', correct: true }
-          - { text: 'Una exactitud global del 99 % puede esconder un detector completamente inútil si el evento ocurre en el 0,5 % de los casos', correct: true }
-          - { text: 'Aumentar la especificidad reduce los falsos positivos y eleva la probabilidad posterior de cada alerta', correct: true }
-          - { text: 'Si la sensibilidad es del 99 %, la tasa base deja de influir en el número de falsas alarmas' }
-        explanation: 'En eventos raros, la exactitud global engaña y la especificidad suele dominar el volumen de alertas; la tasa base siempre condiciona la posterior.'
+          - text: La precisión (valor predictivo positivo) equivale exactamente a la posterior P(positivo real | alerta)
+            correct: true
+          - text: Una exactitud global del 99 % puede esconder un detector completamente inútil si el evento ocurre en el 0,5 % de los casos
+            correct: true
+          - text: Aumentar la especificidad reduce los falsos positivos y eleva la probabilidad posterior de cada alerta
+            correct: true
+          - text: Si la sensibilidad es del 99 %, la tasa base deja de influir en el número de falsas alarmas
+        explanation: En eventos raros, la exactitud global engaña y la especificidad suele dominar el volumen de alertas; la tasa base siempre condiciona la posterior.
       - id: natural-frequency-steps
         kind: order
-        prompt: 'Ordena los pasos del método de frecuencias naturales para calcular P(fraude | alerta) sin errores:'
+        prompt: "Ordena los pasos del método de frecuencias naturales para calcular P(fraude | alerta) sin errores:"
         steps:
-          - 'Fijar una cohorte concreta de referencia, por ejemplo 10 000 transacciones.'
-          - 'Dividir la cohorte en fraudes reales y transacciones legítimas usando la tasa base.'
-          - 'Aplicar la sensibilidad a los fraudes (VP) y la tasa de falsos positivos a las legítimas (FP).'
-          - 'Dividir VP entre el total de alertas (VP + FP) para obtener la probabilidad posterior.'
-        explanation: 'Convertir porcentajes condicionales en recuentos de una cohorte fija hace visible tanto la tasa base como el denominador total de alertas.'
+          - Fijar una cohorte concreta de referencia, por ejemplo 10 000 transacciones.
+          - Dividir la cohorte en fraudes reales y transacciones legítimas usando la tasa base.
+          - Aplicar la sensibilidad a los fraudes (VP) y la tasa de falsos positivos a las legítimas (FP).
+          - Dividir VP entre el total de alertas (VP + FP) para obtener la probabilidad posterior.
+        explanation: Convertir porcentajes condicionales en recuentos de una cohorte fija hace visible tanto la tasa base como el denominador total de alertas.
+      - id: alerts-volume
+        kind: numeric
+        prompt: Procesas **{pagos} 000** pagos al día. El **{tasa} %** es fraude, el detector tiene un 90 % de sensibilidad y un 2 % de falsos positivos. ¿Cuántas alertas totales esperas al día? (redondea a entero)
+        vars:
+          pagos:
+            min: 10
+            max: 200
+            step: 10
+          tasa:
+            min: 0.2
+            max: 2
+            step: 0.1
+        answer: round(pagos * 1000 * (tasa / 100 * 0.9 + (1 - tasa / 100) * 0.02))
+        tolerance: 1
+        unit: alertas
+        explanation: Alertas = fraudes × sensibilidad + legítimos × tasa de falsos positivos.
+      - id: sequential
+        kind: single
+        prompt: Tras una alerta, la probabilidad de fraude es del 18 %. Llega una segunda señal independiente. ¿Qué usas como *prior* para actualizar?
+        options:
+          - text: El 18 %, la posterior de la primera señal
+            correct: true
+          - text: La tasa base original del 0,5 %
+          - text: El 50 %, por no saber nada
+          - text: La sensibilidad de la segunda señal
+        explanation: "Bayes es secuencial: la posterior anterior se convierte en el nuevo prior."
+      - id: rare-disease
+        kind: single
+        prompt: Una prueba con 99 % de sensibilidad y 99 % de especificidad se aplica a una enfermedad con prevalencia de 1 por 10 000. Un resultado es positivo. ¿Qué es lo más probable?
+        options:
+          - text: Que sea un falso positivo
+            correct: true
+          - text: Que la persona tenga la enfermedad con un 99 % de probabilidad
+          - text: Que la prueba esté rota
+          - text: Que la probabilidad sea exactamente 50 %
+        explanation: Con una tasa base tan baja, los falsos positivos superan con creces a los verdaderos.
+      - id: base-rate-shift
+        kind: single
+        prompt: Durante una campaña de fraude masivo, la tasa de fraude sube del 0,5 % al 5 %. ¿Qué ocurre con la precisión del mismo detector?
+        options:
+          - text: Aumenta, porque hay más fraudes entre los casos que disparan alerta
+            correct: true
+          - text: Disminuye
+          - text: No cambia, porque depende solo del detector
+          - text: Se vuelve exactamente igual a la sensibilidad
+        explanation: La precisión depende de la tasa base además de la sensibilidad y los falsos positivos.
+      - id: rule-design
+        kind: single
+        prompt: Con una precisión del 18 %, ¿qué regla operativa es más sensata?
+        options:
+          - text: Pedir una verificación adicional en lugar de bloquear directamente
+            correct: true
+          - text: Bloquear todos los pagos con alerta
+          - text: Ignorar las alertas
+          - text: Desactivar el detector
+        explanation: Una verificación adicional combina otra señal y protege a los clientes legítimos.
+      - id: independence
+        kind: single
+        prompt: ¿Por qué no conviene encadenar dos señales que dependen de la misma dirección IP?
+        options:
+          - text: Porque no son independientes y la posterior quedaría inflada
+            correct: true
+          - text: Porque Bayes solo admite una señal
+          - text: Porque las IP no son datos
+          - text: Porque reduce la sensibilidad
+        explanation: La actualización secuencial supone independencia condicional entre señales.
+      - id: three-numbers
+        kind: multiple
+        prompt: ¿Qué tres números necesitas para estimar la precisión de un detector en tu población?
+        options:
+          - text: La tasa base
+            correct: true
+          - text: La sensibilidad
+            correct: true
+          - text: La tasa de falsos positivos
+            correct: true
+          - text: La exactitud global
+          - text: El precio del detector
+        explanation: Con ellos se aplica Bayes o se construye la tabla de frecuencias naturales.
+      - id: rollout
+        kind: order
+        prompt: Ordena cómo desplegar un detector de fraude de forma responsable.
+        steps:
+          - Medir la tasa base en tu propia población
+          - Calcular la precisión y el volumen de alertas esperados
+          - Diseñar la regla operativa (revisión, verificación o bloqueo)
+          - Desplegar y registrar los casos confirmados
+          - Revisar la precisión real cada mes
+        explanation: De la estimación previa a la verificación continua.
+      - id: precision-fill
+        kind: fill
+        prompt: La proporción de alertas que son fraude real, `VP / (VP + FP)`, se llama ____ o valor predictivo positivo.
+        accept:
+          - precisión
+          - precision
+        explanation: Es la probabilidad posterior P(fraude | alerta).
+      - id: prior-fill
+        kind: fill
+        prompt: La frecuencia del evento antes de observar ninguna señal se llama tasa ____ o *prior*.
+        accept:
+          - base
+        explanation: Ignorarla es la falacia de la tasa base.
   en:
     title: Diagnostics, fraud and false positives with Bayes
-    intro: Numeric values change on every attempt. Use Bayes' theorem or natural frequencies.
-    itemsPerAttempt: 6
+    intro: Your company has just bought a fraud detector and wants to block every payment with an alert. Answer 10 random questions on conditional probability, base rates and Bayes' theorem; the numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
       - id: bayes-diagnostic
         kind: numeric
-        prompt: 'A medical condition has a prevalence of **{prev}%**. A diagnostic test has **{sens}%** sensitivity and a **{fpr}%** false positive rate in healthy people. Given a positive test result, what is the posterior probability (in %, rounded to 1 decimal) that the person actually has the condition?'
+        prompt: A medical condition has a prevalence of **{prev}%**. A diagnostic test has **{sens}%** sensitivity and a **{fpr}%** false positive rate in healthy people. Given a positive test result, what is the posterior probability (in %, rounded to 1 decimal) that the person actually has the condition?
         vars:
-          prev: { min: 1, max: 5, step: 1 }
-          sens: { min: 80, max: 96, step: 4 }
-          fpr: { min: 2, max: 8, step: 2 }
+          prev:
+            min: 1
+            max: 5
+            step: 1
+          sens:
+            min: 80
+            max: 96
+            step: 4
+          fpr:
+            min: 2
+            max: 8
+            step: 2
         answer: round((sens * prev) / (sens * prev + fpr * (100 - prev)) * 100, 1)
         tolerance: 0.2
-        unit: '%'
-        explanation: 'Apply Bayes: P(D|+) = [sens · prev] / [sens · prev + fpr · (100 − prev)] × 100. At low prevalence, false positives from the large healthy majority dilute predictive value.'
+        unit: "%"
+        explanation: "Apply Bayes: P(D|+) = [sens · prev] / [sens · prev + fpr · (100 − prev)] × 100. At low prevalence, false positives from the large healthy majority dilute predictive value."
       - id: bayes-fraud
         kind: numeric
-        prompt: 'In a payment gateway, **{rate}%** of transactions are fraudulent. The fraud model has **{sens}%** sensitivity and **{spec}%** specificity (false positive rate = 100 − {spec}%). What percentage of alerts are genuine fraud? (round to 1 decimal)'
+        prompt: In a payment gateway, **{rate}%** of transactions are fraudulent. The fraud model has **{sens}%** sensitivity and **{spec}%** specificity (false positive rate = 100 − {spec}%). What percentage of alerts are genuine fraud? (round to 1 decimal)
         vars:
-          rate: { min: 1, max: 4, step: 1 }
-          sens: { min: 85, max: 95, step: 5 }
-          spec: { min: 90, max: 98, step: 2 }
+          rate:
+            min: 1
+            max: 4
+            step: 1
+          sens:
+            min: 85
+            max: 95
+            step: 5
+          spec:
+            min: 90
+            max: 98
+            step: 2
         answer: round((sens * rate) / (sens * rate + (100 - spec) * (100 - rate)) * 100, 1)
         tolerance: 0.2
-        unit: '%'
-        explanation: 'The false positive rate is (100 − specificity). Expected precision is [sens · rate] / [sens · rate + (100 − spec) · (100 − rate)] × 100.'
+        unit: "%"
+        explanation: The false positive rate is (100 − specificity). Expected precision is [sens · rate] / [sens · rate + (100 − spec) · (100 − rate)] × 100.
       - id: false-positives-count
         kind: numeric
-        prompt: 'A security monitor inspects **{thousands},000** logins where **{rate}%** are real attacks and the rest are legitimate. If the false positive rate on legitimate logins is **{fpr}%**, how many alerts will be false positives? (exact integer)'
+        prompt: A security monitor inspects **{thousands},000** logins where **{rate}%** are real attacks and the rest are legitimate. If the false positive rate on legitimate logins is **{fpr}%**, how many alerts will be false positives? (exact integer)
         vars:
-          thousands: { min: 10, max: 50, step: 10 }
-          rate: { min: 1, max: 5, step: 1 }
-          fpr: { min: 1, max: 5, step: 1 }
+          thousands:
+            min: 10
+            max: 50
+            step: 10
+          rate:
+            min: 1
+            max: 5
+            step: 1
+          fpr:
+            min: 1
+            max: 5
+            step: 1
         answer: round(thousands * 1000 * (100 - rate) / 100 * fpr / 100, 0)
         tolerance: 0
-        explanation: 'Legitimate logins equal total × (1 − rate/100); multiplying by fpr/100 yields the exact false-alarm load hitting the operations queue.'
+        explanation: Legitimate logins equal total × (1 − rate/100); multiplying by fpr/100 yields the exact false-alarm load hitting the operations queue.
       - id: inversion-fallacy
         kind: single
         prompt: 'A vendor claims: "If an account is fraudulent, our detector flags it 95% of the time; therefore every alert has a 95% chance of being fraud." What mistake is being made?'
         options:
-          - { text: 'Inversion fallacy: confusing P(alert | fraud) with P(fraud | alert) and ignoring the base rate', correct: true }
-          - { text: 'Survivorship bias: dropping closed accounts before computing metrics' }
-          - { text: 'Type II error: setting an overly strict significance threshold' }
-          - { text: 'None: sensitivity and precision always match on calibrated models' }
-        explanation: 'P(alert | fraud) is sensitivity; finding P(fraud | alert) requires combining it with prevalence and false positive rate via Bayes'' theorem.'
+          - text: "Inversion fallacy: confusing P(alert | fraud) with P(fraud | alert) and ignoring the base rate"
+            correct: true
+          - text: "Survivorship bias: dropping closed accounts before computing metrics"
+          - text: "Type II error: setting an overly strict significance threshold"
+          - text: "None: sensitivity and precision always match on calibrated models"
+        explanation: P(alert | fraud) is sensitivity; finding P(fraud | alert) requires combining it with prevalence and false positive rate via Bayes' theorem.
       - id: base-rate-effect
         kind: truefalse
-        prompt: 'If a detector''s sensitivity and specificity stay constant while the true fraud prevalence drops from 5% to 0.5%, the share of alerts that turn out to be false positives rises sharply.'
+        prompt: If a detector's sensitivity and specificity stay constant while the true fraud prevalence drops from 5% to 0.5%, the share of alerts that turn out to be false positives rises sharply.
         answer: true
-        explanation: 'A lower base rate shrinks true positives while the pool of legitimate transactions generating false positives grows, pulling P(fraud | alert) down.'
+        explanation: A lower base rate shrinks true positives while the pool of legitimate transactions generating false positives grows, pulling P(fraud | alert) down.
       - id: bayesian-metrics
         kind: multiple
-        prompt: 'Which statements are true when evaluating detectors on heavily imbalanced classes?'
+        prompt: Which statements are true when evaluating detectors on heavily imbalanced classes?
         options:
-          - { text: 'Precision (positive predictive value) is mathematically identical to the posterior P(true positive | alert)', correct: true }
-          - { text: 'A 99% overall accuracy can hide a useless model when the target event occurs in only 0.5% of cases', correct: true }
-          - { text: 'Raising specificity cuts false positives and lifts the posterior probability of each alert', correct: true }
-          - { text: 'Once sensitivity reaches 99%, the base rate no longer affects the false alarm share' }
-        explanation: 'On rare events, overall accuracy misleads and specificity governs alert noise; the base rate always shapes the posterior.'
+          - text: Precision (positive predictive value) is mathematically identical to the posterior P(true positive | alert)
+            correct: true
+          - text: A 99% overall accuracy can hide a useless model when the target event occurs in only 0.5% of cases
+            correct: true
+          - text: Raising specificity cuts false positives and lifts the posterior probability of each alert
+            correct: true
+          - text: Once sensitivity reaches 99%, the base rate no longer affects the false alarm share
+        explanation: On rare events, overall accuracy misleads and specificity governs alert noise; the base rate always shapes the posterior.
       - id: natural-frequency-steps
         kind: order
-        prompt: 'Order the steps of the natural-frequency method to compute P(fraud | alert) reliably:'
+        prompt: "Order the steps of the natural-frequency method to compute P(fraud | alert) reliably:"
         steps:
-          - 'Pick a concrete reference cohort, such as 10,000 transactions.'
-          - 'Split the cohort into true frauds and legitimate transactions using the base rate.'
-          - 'Apply sensitivity to frauds (TP) and false positive rate to legitimate cases (FP).'
-          - 'Divide TP by total alerts (TP + FP) to obtain the posterior probability.'
-        explanation: 'Turning conditional percentages into counts on a fixed cohort makes both the base rate and total alert denominator concrete.'
+          - Pick a concrete reference cohort, such as 10,000 transactions.
+          - Split the cohort into true frauds and legitimate transactions using the base rate.
+          - Apply sensitivity to frauds (TP) and false positive rate to legitimate cases (FP).
+          - Divide TP by total alerts (TP + FP) to obtain the posterior probability.
+        explanation: Turning conditional percentages into counts on a fixed cohort makes both the base rate and total alert denominator concrete.
+      - id: alerts-volume
+        kind: numeric
+        prompt: You process **{pagos},000** payments a day. **{tasa}%** are fraud, and the detector has 90% sensitivity and 2% false positives. How many total alerts do you expect per day? (round to a whole number)
+        vars:
+          pagos:
+            min: 10
+            max: 200
+            step: 10
+          tasa:
+            min: 0.2
+            max: 2
+            step: 0.1
+        answer: round(pagos * 1000 * (tasa / 100 * 0.9 + (1 - tasa / 100) * 0.02))
+        tolerance: 1
+        unit: alerts
+        explanation: Alerts = frauds × sensitivity + legitimate payments × false positive rate.
+      - id: sequential
+        kind: single
+        prompt: After an alert, the probability of fraud is 18%. A second independent signal arrives. What do you use as the *prior* to update?
+        options:
+          - text: The 18%, the posterior from the first signal
+            correct: true
+          - text: The original 0.5% base rate
+          - text: 50%, for knowing nothing
+          - text: The second signal's sensitivity
+        explanation: "Bayes is sequential: the previous posterior becomes the new prior."
+      - id: rare-disease
+        kind: single
+        prompt: A test with 99% sensitivity and 99% specificity is used for a disease with a prevalence of 1 in 10,000. A result is positive. What is most likely?
+        options:
+          - text: That it is a false positive
+            correct: true
+          - text: That the person has the disease with 99% probability
+          - text: That the test is broken
+          - text: That the probability is exactly 50%
+        explanation: With such a low base rate, false positives far outnumber true ones.
+      - id: base-rate-shift
+        kind: single
+        prompt: During a mass fraud campaign, the fraud rate rises from 0.5% to 5%. What happens to the same detector's precision?
+        options:
+          - text: It rises, because there are more frauds among the cases that trigger alerts
+            correct: true
+          - text: It falls
+          - text: It does not change, because it depends only on the detector
+          - text: It becomes exactly equal to sensitivity
+        explanation: Precision depends on the base rate as well as sensitivity and false positives.
+      - id: rule-design
+        kind: single
+        prompt: With 18% precision, which operational rule is most sensible?
+        options:
+          - text: Request an extra check instead of blocking outright
+            correct: true
+          - text: Block every payment with an alert
+          - text: Ignore the alerts
+          - text: Switch off the detector
+        explanation: An extra check adds another signal and protects legitimate customers.
+      - id: independence
+        kind: single
+        prompt: Why shouldn't you chain two signals that depend on the same IP address?
+        options:
+          - text: Because they are not independent, and the posterior would be inflated
+            correct: true
+          - text: Because Bayes allows only one signal
+          - text: Because IPs are not data
+          - text: Because it lowers sensitivity
+        explanation: Sequential updating assumes conditional independence between signals.
+      - id: three-numbers
+        kind: multiple
+        prompt: Which three numbers do you need to estimate a detector's precision in your population?
+        options:
+          - text: The base rate
+            correct: true
+          - text: The sensitivity
+            correct: true
+          - text: The false positive rate
+            correct: true
+          - text: Overall accuracy
+          - text: The detector's price
+        explanation: With them you apply Bayes or build the natural frequency table.
+      - id: rollout
+        kind: order
+        prompt: Put the steps for responsibly deploying a fraud detector in order.
+        steps:
+          - Measure the base rate in your own population
+          - Calculate the expected precision and alert volume
+          - Design the operational rule (review, extra check or block)
+          - Deploy and record confirmed cases
+          - Review real precision every month
+        explanation: From prior estimation to continuous verification.
+      - id: precision-fill
+        kind: fill
+        prompt: The share of alerts that are real fraud, `TP / (TP + FP)`, is called ____ or positive predictive value.
+        accept:
+          - precision
+        explanation: It is the posterior probability P(fraud | alert).
+      - id: prior-fill
+        kind: fill
+        prompt: How often the event occurs before seeing any signal is called the ____ rate or *prior*.
+        accept:
+          - base
+        explanation: Ignoring it is the base-rate fallacy.

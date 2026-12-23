@@ -1,54 +1,52 @@
 ---
 title: Pydantic v2 and typed contracts
 slug: pydantic-v2-and-typed-contracts
-objective: Design separate input and output schemas in Pydantic v2 using controlled coercion, strict mode and structured validation errors.
-minutes: 45
+objective: Design separate input and output schemas in Pydantic v2 applying controlled coercion, strict mode and structured errors.
+minutes: 50
 ---
 
-## One contract to validate, serialize and document
+## The real-world situation
 
-In FastAPI, your **Pydantic v2** schemas are the single source of truth at the HTTP boundary: they validate incoming requests, serialize outgoing responses and generate your **OpenAPI 3.1** specification (JSON Schema Draft 2020-12). Pydantic v2 executes validation in **Rust** via `pydantic-core`, delivering an order-of-magnitude speedup over v1; calling `model_validate_json()` parses JSON bytes directly inside Rust without building intermediate Python dictionaries. In modern FastAPI, the legacy Pydantic v1 compatibility layer has been retired, so production code uses the native v2 API throughout (`ConfigDict`, `model_dump`, `model_validate`, `@field_validator` and `@model_validator`).
+An online learning platform launches its sign-up API with a single `User` model that serves as the database table, the `POST /users` body and the response. Three weeks later, a security auditor finds two problems. First: anyone can sign up by sending `{"role": "admin"}`, because the model accepts that field. Second: `GET /users/{id}` returns each user's `password_hash`, because the response is the full entity. On top of that, one mobile client sends age as text (`"25"`) and another as a number, and nobody knows which format is correct. One model for everything became an open door.
 
-## Lax coercion versus strict mode
+## The concept
 
-By default, Pydantic v2 runs in **lax** (coercive) mode, converting compatible inputs before validating them. That coercion is essential for query parameters and HTTP headers, which always arrive as strings, yet it can mask bugs in JSON bodies carrying monetary amounts or permission flags.
+In FastAPI, **Pydantic v2** schemas are the single source of truth at the HTTP boundary: they validate every request, serialize the response and generate the **OpenAPI 3.1** contract. Pydantic v2's core is written in Rust, and since FastAPI 0.130, JSON responses with a return type or `response_model` are serialized directly by Pydantic, at least twice as fast. Current FastAPI versions **no longer support Pydantic v1**: all code uses `ConfigDict`, `model_dump`, `model_validate`, `@field_validator` and `@model_validator`.
 
-| JSON input | `int` field (lax) | `int` field (`strict=True`) | `bool` field (lax) | `bool` field (`strict=True`) |
+**Lax coercion versus strict mode.** By default, Pydantic v2 is **lax**: it converts compatible inputs before validating them.
+
+| JSON input | Lax `int` | Strict `int` | Lax `bool` | Strict `bool` |
 |---|---|---|---|---|
 | `42` | `42` | `42` | Error | Error |
-| `"42"` | `42` | Error (`int_type`) | Error | Error |
-| `true` | `1` | Error (`int_type`) | `True` | `True` |
-| `"true"` | Error | Error | `True` | Error (`bool_type`) |
+| `"42"` | `42` | Error | Error | Error |
+| `true` | `1` | Error | `True` | `True` |
+| `"true"` | Error | Error | `True` | Error |
 
-Practical decision rules:
+- Use **lax** mode for `Query`, `Path`, `Header` and forms, where HTTP carries text.
+- Enable `ConfigDict(strict=True)` or types such as `StrictInt` in critical JSON bodies: amounts, states, permissions.
+- Declare `extra="forbid"` on input models to reject unexpected keys and block **mass assignment**.
+- Reuse rules with `Annotated`, for example `AgeInt = Annotated[StrictInt, Field(ge=18, le=120)]`.
 
-- Keep **lax** mode for `Query`, `Path`, `Header` and form fields where HTTP transmits text.
-- Enable `ConfigDict(strict=True)` or `StrictInt`/`StrictBool` on critical JSON payloads (amounts, states, authorization flags).
-- Set `extra="forbid"` on input models to reject unknown keys and block mass-assignment attacks.
-- Reuse typed `Annotated` aliases (such as `AgeInt = Annotated[StrictInt, Field(ge=18, le=120)]`) to avoid duplicating constraints across schemas.
+**One contract per boundary.** Instead of one model for everything: `UserCreate` (sign-up input), `UserUpdate` (optional fields for `PATCH`), the internal database model and `UserPublic` (filtered output with `from_attributes=True`). `@field_validator(..., mode="before")` normalizes raw input, such as trimming spaces or lowercasing emails, and `@model_validator(mode="after")` checks rules across fields.
 
-## Separate contracts and validator phases
+**Structured errors.** When validation fails, FastAPI responds `422` with **every** error at once, each with `loc` (field path), `msg` (description) and `type` (stable code). The client can flag every invalid field at once without parsing text.
 
-Reusing one model across your database table, `POST` handler and JSON response is the most expensive antipattern in backend APIs:
+## Worked example
 
-- ✗ A single shared `User` model: a malicious client sends `{"role": "admin"}` during signup or receives `password_hash` on `GET`.
-- ✓ Dedicated boundary schemas: `UserCreate` (required input), `UserUpdate` (optional fields for `PATCH`), internal ORM model and `UserPublic` (filtered output with `from_attributes=True`).
-
-Use `@field_validator(..., mode="before")` to normalize raw inputs (trimming whitespace, lowercasing emails) before type validation runs, and `@model_validator(mode="after")` for cross-field invariants such as verifying that an end timestamp falls after a start timestamp.
+The team rebuilds the contracts:
 
 ```python
-from datetime import datetime
 from typing import Annotated
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictInt, field_validator
 
 AgeInt = Annotated[StrictInt, Field(ge=18, le=120)]
+Role = Annotated[str, Field(pattern="^(member|editor)$")]
 
 class UserCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
     email: EmailStr
     age: AgeInt
-    role: Annotated[str, Field(pattern="^(member|editor)$")] = "member"
+    role: Role = "member"
 
     @field_validator("email", mode="before")
     @classmethod
@@ -57,23 +55,42 @@ class UserCreate(BaseModel):
 
 class UserUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
     age: AgeInt | None = None
-    role: Annotated[str, Field(pattern="^(member|editor)$")] | None = None
+    role: Role | None = None
 
 class UserPublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-
     id: int
     email: EmailStr
     role: str
-    created_at: datetime
 ```
 
-## Structured errors on HTTP 422
+Now `{"role": "admin"}` fails on the pattern, a key like `is_superuser` fails because of `extra="forbid"`, age must be a real integer and the response never includes `password_hash`, because `UserPublic` does not declare it. In the `PATCH`, the service applies `payload.model_dump(exclude_unset=True)` to update only the fields sent. The team documents in OpenAPI that age is an integer and notifies the mobile client that was sending text.
 
-When an input schema fails, FastAPI neither crashes with a `500` nor returns an unstructured string. It collects **every** failing field from `ValidationError` and returns `422 Unprocessable Content` containing an array of objects with `loc` (field path), `msg` (human message) and `type` (stable machine code). Clients can highlight every invalid field in one round trip without parsing error prose.
+## Common mistakes and anti-patterns
 
-:::callout[Always pass exclude_unset on PATCH updates]{type="warning"}
-When applying a `UserUpdate` model, call `payload.model_dump(exclude_unset=True)`. Calling bare `model_dump()` turns omitted JSON keys into `None` and overwrites existing columns in your database.
+| Mistake | Consequence | Alternative |
+|---|---|---|
+| One model for input, database and output | Mass assignment and data leaks | One contract per boundary |
+| Accepting extra keys on input | Fields like `role` or `is_admin` slip in | `extra="forbid"` |
+| `model_dump()` without `exclude_unset` in `PATCH` | Omitted fields overwrite data with `None` | `model_dump(exclude_unset=True)` |
+| Lax coercion on amounts or permissions | `"1"` or `true` accepted as numbers | Strict mode on critical bodies |
+| Matching error messages with regular expressions | Clients break when wording changes | Use the error's `loc` and `type` |
+| Still using the Pydantic v1 API | Does not work in current FastAPI | Migrate to the native v2 API |
+
+## Professional judgment
+
+Good API design treats the contract as a **security boundary**, not a serialization detail. Each input model declares exactly what it accepts and rejects the rest; each output model declares exactly what it exposes. Lax coercion is reserved for what HTTP forces you to receive as text, and strict mode protects amounts, states and permissions. Shared rules live in reusable `Annotated` types, so a business rule does not end up with five different versions. And the contract is reviewed on every change just like code, because it is what clients see and depend on. When a contract must change, they add new optional fields first, give clients time to adapt and only then remove the old ones, announcing every step in the changelog and in the OpenAPI description. They also keep a small set of example payloads, valid and invalid, that run as tests on every change.
+
+## Checklist
+
+- [ ] I separated the input, update, database and output models.
+- [ ] I declared `extra="forbid"` on input models.
+- [ ] I enabled strict mode on critical fields in JSON bodies.
+- [ ] I normalized input with `before` validators and checked cross-field rules with `after`.
+- [ ] I used `exclude_unset=True` when applying partial updates.
+- [ ] I checked that no internal field appears in the response.
+
+:::callout[Key idea]{type="key"}
+The Pydantic contract is a security boundary: separate input from output, forbid extra keys, use strict mode where it matters and return structured errors.
 :::

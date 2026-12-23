@@ -1,106 +1,347 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: El informe trimestral
-    intro: 'Tienes `ventas` (order_id, cliente_id, region, mes, importe) y `clientes` (cliente_id, segmento).'
-    itemsPerAttempt: 5
+    intro: Tienes `ventas` (order_id, cliente_id, region, mes, importe) y `clientes` (cliente_id, segmento), y el informe trimestral no cuadra. Responde 10 preguntas al azar sobre groupby, merge y pivot_table.
+    itemsPerAttempt: 10
     items:
       - id: named-agg
         kind: single
-        prompt: '¿Qué código devuelve, por región, el número de pedidos y el importe total con nombres de columna claros?'
+        prompt: ¿Qué código devuelve, por región, el número de pedidos y el importe total con nombres de columna claros?
         options:
-          - { text: '`ventas.groupby("region").agg(pedidos=("order_id", "count"), total=("importe", "sum"))`', correct: true }
-          - { text: '`ventas.groupby("importe").sum("region")`' }
-          - { text: '`ventas.agg("region", "count", "sum")`' }
-          - { text: '`ventas.pivot("region")`' }
+          - text: '`ventas.groupby("region").agg(pedidos=("order_id", "count"), total=("importe", "sum"))`'
+            correct: true
+          - text: '`ventas.groupby("importe").sum("region")`'
+          - text: '`ventas.agg("region", "count", "sum")`'
+          - text: '`ventas.pivot("region")`'
         explanation: Las agregaciones con nombre definen la columna resultante, la columna de origen y la función.
       - id: count-size
         kind: truefalse
-        prompt: 'En un groupby, `count` cuenta los valores no nulos de una columna y `size` cuenta todas las filas del grupo.'
+        prompt: En un groupby, `count` cuenta los valores no nulos de una columna y `size` cuenta todas las filas del grupo.
         answer: true
         explanation: Si hay nulos, count y size dan resultados distintos; elige según la pregunta.
       - id: rows-after-left
         kind: numeric
-        prompt: 'Haces `ventas.merge(clientes, on="cliente_id", how="left", validate="many_to_one")`. `ventas` tiene **{filas}** filas y la validación pasa. ¿Cuántas filas tiene el resultado?'
+        prompt: Haces `ventas.merge(clientes, on="cliente_id", how="left", validate="many_to_one")`. `ventas` tiene **{filas}** filas y la validación pasa. ¿Cuántas filas tiene el resultado?
         vars:
-          filas: { min: 500, max: 20000, step: 100 }
+          filas:
+            min: 500
+            max: 20000
+            step: 100
         answer: filas
         tolerance: 0
         unit: filas
         explanation: Un merge left con la derecha única conserva exactamente las filas de la izquierda.
       - id: inflated
         kind: single
-        prompt: 'Tras un merge, el total de ventas pasó de 1,2 M a 1,9 M. ¿Causa más probable?'
+        prompt: Tras un merge, el total de ventas pasó de 1,2 M a 1,9 M. ¿Causa más probable?
         options:
-          - { text: 'Claves duplicadas en la tabla de la derecha que multiplicaron filas', correct: true }
-          - { text: 'Un error de redondeo de pandas' }
-          - { text: 'El merge left elimina filas' }
-          - { text: 'Que la columna importe es de tipo float' }
+          - text: Claves duplicadas en la tabla de la derecha que multiplicaron filas
+            correct: true
+          - text: Un error de redondeo de pandas
+          - text: El merge left elimina filas
+          - text: Que la columna importe es de tipo float
         explanation: '`validate="many_to_one"` habría detectado los clientes duplicados antes de inflar los totales.'
       - id: how
         kind: single
-        prompt: 'Quieres conservar **todas** las ventas, tengan o no cliente registrado. ¿Qué `how` usas?'
+        prompt: Quieres conservar **todas** las ventas, tengan o no cliente registrado. ¿Qué `how` usas?
         options:
-          - { text: '`left`', correct: true }
-          - { text: '`inner`' }
-          - { text: '`right`' }
-          - { text: '`cross`' }
+          - text: "`left`"
+            correct: true
+          - text: "`inner`"
+          - text: "`right`"
+          - text: "`cross`"
         explanation: left conserva todas las filas de la izquierda; inner descartaría las ventas sin cliente.
       - id: pivot
         kind: fill
-        prompt: 'El método que crea una tabla con regiones en filas, meses en columnas e importe sumado es `ventas.___________(index="region", columns="mes", values="importe", aggfunc="sum")`.'
-        accept: [pivot_table]
+        prompt: El método que crea una tabla con regiones en filas, meses en columnas e importe sumado es `ventas.___________(index="region", columns="mes", values="importe", aggfunc="sum")`.
+        accept:
+          - pivot_table
         explanation: pivot_table equivale a la tabla dinámica de Excel; fill_value=0 rellena las combinaciones vacías.
+      - id: dup-inflation
+        kind: numeric
+        prompt: La tabla `clientes` tiene un cliente repetido **{r} veces**. Ese cliente tiene pedidos por **{v} €**. Tras un merge sin validar, ¿cuántos euros de más aparecen en el total?
+        vars:
+          r:
+            min: 2
+            max: 5
+            step: 1
+          v:
+            min: 1000
+            max: 20000
+            step: 500
+        answer: v * (r - 1)
+        tolerance: 0
+        unit: €
+        explanation: "Cada pedido se repite una vez por cada copia del cliente: se suman (r − 1) veces de más."
+      - id: indicator
+        kind: single
+        prompt: ¿Para qué sirve `indicator=True` en un merge?
+        options:
+          - text: Añade la columna `_merge`, que indica si cada fila vino de ambas tablas o solo de una
+            correct: true
+          - text: Acelera la unión
+          - text: Elimina las filas sin coincidencia
+          - text: Valida que la clave sea única
+        explanation: Permite contar y revisar las filas sin pareja.
+      - id: left-anti
+        kind: single
+        prompt: Quieres los pedidos cuyo cliente **no** está en la tabla `clientes`. ¿Qué usas en pandas 3?
+        options:
+          - text: '`ventas.merge(clientes, on="cliente_id", how="left_anti")`'
+            correct: true
+          - text: '`ventas.merge(clientes, how="inner")`'
+          - text: '`ventas.merge(clientes, how="outer")` sin más'
+          - text: "`ventas.drop(clientes)`"
+        explanation: "`left_anti` devuelve las filas de la izquierda sin coincidencia en la derecha."
+      - id: key-types
+        kind: single
+        prompt: Un merge no encuentra ninguna coincidencia aunque los clientes existen. ¿Causa más probable?
+        options:
+          - text: La clave es texto en una tabla (`"0012"`) y número en la otra (`12`)
+            correct: true
+          - text: Hay demasiadas filas
+          - text: Falta `sort=True`
+          - text: El merge solo funciona con índices
+        explanation: Hay que unificar el tipo de la clave antes de unir.
+      - id: transform
+        kind: single
+        prompt: Quieres añadir a cada venta el total de su región sin reducir la tabla. ¿Qué usas?
+        options:
+          - text: '`ventas.groupby("region")["importe"].transform("sum")`'
+            correct: true
+          - text: '`ventas.groupby("region")["importe"].sum()` asignado directamente'
+          - text: "`ventas.pivot_table(...)`"
+          - text: '`ventas["importe"].sum()`'
+        explanation: "`transform` devuelve un valor por fila, alineado con la tabla original."
+      - id: mean-of-means
+        kind: single
+        prompt: Tienes el ticket medio de cada región. ¿Por qué no debes promediarlos para obtener el ticket medio total?
+        options:
+          - text: Porque cada región tiene un número distinto de pedidos y la media de medias no los pondera
+            correct: true
+          - text: Porque pandas no permite calcular medias
+          - text: Porque el resultado siempre es cero
+          - text: No hay ningún problema en hacerlo
+        explanation: "Se recalcula desde los datos de detalle: total ÷ número de pedidos."
+      - id: observed
+        kind: single
+        prompt: En pandas 3, al agrupar por una columna categórica, ¿qué categorías aparecen por defecto?
+        options:
+          - text: Solo las que tienen datos, porque `observed=True` es el valor por defecto
+            correct: true
+          - text: Todas las categorías, aunque no tengan datos
+          - text: "Ninguna: hay que indicarlas"
+          - text: Solo la primera
+        explanation: El valor por defecto de `observed` cambió a `True` en pandas 3.
+      - id: checks
+        kind: multiple
+        prompt: ¿Qué comprobaciones protegen un informe hecho con merge y groupby?
+        options:
+          - text: Que el número de filas tras un `left` es igual al de la izquierda
+            correct: true
+          - text: Que el total final cuadra con el de origen
+            correct: true
+          - text: Que la clave de la tabla de búsqueda es única
+            correct: true
+          - text: Que el script tarda menos de un segundo
+          - text: Que el resultado tiene más filas que el origen
+        explanation: Filas, totales y unicidad de la clave.
+      - id: safe-merge
+        kind: order
+        prompt: Ordena un merge seguro.
+        steps:
+          - Comprobar duplicados en la clave de la tabla de búsqueda
+          - Deduplicar o corregir la tabla de búsqueda
+          - Unir con `validate` e `indicator=True`
+          - Revisar las filas sin coincidencia
+          - Comparar filas y totales con el origen
+        explanation: Comprobar, corregir, unir, revisar y verificar.
+      - id: split-apply
+        kind: order
+        prompt: Ordena las fases de un groupby.
+        steps:
+          - Dividir las filas en grupos
+          - Aplicar una función a cada grupo
+          - Combinar los resultados en una tabla
+        explanation: Dividir, aplicar y combinar.
+      - id: margins-fill
+        kind: fill
+        prompt: El argumento de `pivot_table` que añade totales por fila y columna es `____=True`.
+        accept:
+          - margins
+        explanation: Equivale a los totales generales de la tabla dinámica de Excel.
   en:
     title: The quarterly report
-    intro: 'You have `sales` (order_id, customer_id, region, month, amount) and `customers` (customer_id, segment).'
-    itemsPerAttempt: 5
+    intro: You have `sales` (order_id, customer_id, region, month, amount) and `customers` (customer_id, segment), and the quarterly report does not add up. Answer 10 random questions on groupby, merge and pivot_table.
+    itemsPerAttempt: 10
     items:
       - id: named-agg
         kind: single
-        prompt: 'Which code returns, per region, the number of orders and the total amount with clear column names?'
+        prompt: Which code returns, per region, the number of orders and the total amount with clear column names?
         options:
-          - { text: '`sales.groupby("region").agg(orders=("order_id", "count"), total=("amount", "sum"))`', correct: true }
-          - { text: '`sales.groupby("amount").sum("region")`' }
-          - { text: '`sales.agg("region", "count", "sum")`' }
-          - { text: '`sales.pivot("region")`' }
+          - text: '`sales.groupby("region").agg(orders=("order_id", "count"), total=("amount", "sum"))`'
+            correct: true
+          - text: '`sales.groupby("amount").sum("region")`'
+          - text: '`sales.agg("region", "count", "sum")`'
+          - text: '`sales.pivot("region")`'
         explanation: Named aggregations define the resulting column, the source column and the function.
       - id: count-size
         kind: truefalse
-        prompt: 'In a groupby, `count` counts a column''s non-null values and `size` counts every row in the group.'
+        prompt: In a groupby, `count` counts a column's non-null values and `size` counts every row in the group.
         answer: true
         explanation: With nulls, count and size give different results; choose according to the question.
       - id: rows-after-left
         kind: numeric
-        prompt: 'You run `sales.merge(customers, on="customer_id", how="left", validate="many_to_one")`. `sales` has **{filas}** rows and validation passes. How many rows does the result have?'
+        prompt: You run `sales.merge(customers, on="customer_id", how="left", validate="many_to_one")`. `sales` has **{filas}** rows and validation passes. How many rows does the result have?
         vars:
-          filas: { min: 500, max: 20000, step: 100 }
+          filas:
+            min: 500
+            max: 20000
+            step: 100
         answer: filas
         tolerance: 0
         unit: rows
         explanation: A left merge with a unique right side keeps exactly the left side's rows.
       - id: inflated
         kind: single
-        prompt: 'After a merge, total sales went from 1.2 M to 1.9 M. Most likely cause?'
+        prompt: After a merge, total sales went from 1.2 M to 1.9 M. Most likely cause?
         options:
-          - { text: 'Duplicate keys in the right table that multiplied rows', correct: true }
-          - { text: 'A pandas rounding error' }
-          - { text: 'A left merge removes rows' }
-          - { text: 'The amount column is a float' }
+          - text: Duplicate keys in the right table that multiplied rows
+            correct: true
+          - text: A pandas rounding error
+          - text: A left merge removes rows
+          - text: The amount column is a float
         explanation: '`validate="many_to_one"` would have caught the duplicate customers before inflating the totals.'
       - id: how
         kind: single
-        prompt: 'You want to keep **every** sale, whether or not the customer is registered. Which `how` do you use?'
+        prompt: You want to keep **every** sale, whether or not the customer is registered. Which `how` do you use?
         options:
-          - { text: '`left`', correct: true }
-          - { text: '`inner`' }
-          - { text: '`right`' }
-          - { text: '`cross`' }
+          - text: "`left`"
+            correct: true
+          - text: "`inner`"
+          - text: "`right`"
+          - text: "`cross`"
         explanation: left keeps every row from the left; inner would drop sales without a customer.
       - id: pivot
         kind: fill
-        prompt: 'The method that builds a table with regions as rows, months as columns and summed amount is `sales.___________(index="region", columns="month", values="amount", aggfunc="sum")`.'
-        accept: [pivot_table]
+        prompt: The method that builds a table with regions as rows, months as columns and summed amount is `sales.___________(index="region", columns="month", values="amount", aggfunc="sum")`.
+        accept:
+          - pivot_table
         explanation: pivot_table is the equivalent of an Excel PivotTable; fill_value=0 fills empty combinations.
+      - id: dup-inflation
+        kind: numeric
+        prompt: The `customers` table has one customer repeated **{r} times**. That customer has **€{v}** in orders. After an unvalidated merge, how many extra euros appear in the total?
+        vars:
+          r:
+            min: 2
+            max: 5
+            step: 1
+          v:
+            min: 1000
+            max: 20000
+            step: 500
+        answer: v * (r - 1)
+        tolerance: 0
+        unit: €
+        explanation: "Each order repeats once per copy of the customer: it is added (r − 1) extra times."
+      - id: indicator
+        kind: single
+        prompt: What is `indicator=True` for in a merge?
+        options:
+          - text: It adds the `_merge` column, showing whether each row came from both tables or only one
+            correct: true
+          - text: It speeds up the join
+          - text: It removes unmatched rows
+          - text: It validates that the key is unique
+        explanation: It lets you count and review unmatched rows.
+      - id: left-anti
+        kind: single
+        prompt: You want the orders whose customer is **not** in the `customers` table. What do you use in pandas 3?
+        options:
+          - text: '`sales.merge(customers, on="customer_id", how="left_anti")`'
+            correct: true
+          - text: '`sales.merge(customers, how="inner")`'
+          - text: '`sales.merge(customers, how="outer")` on its own'
+          - text: "`sales.drop(customers)`"
+        explanation: "`left_anti` returns left rows without a match on the right."
+      - id: key-types
+        kind: single
+        prompt: A merge finds no matches even though the customers exist. What is the most likely cause?
+        options:
+          - text: The key is text in one table (`"0012"`) and a number in the other (`12`)
+            correct: true
+          - text: There are too many rows
+          - text: "`sort=True` is missing"
+          - text: merge only works with indexes
+        explanation: Unify the key type before joining.
+      - id: transform
+        kind: single
+        prompt: You want to add each sale's regional total without reducing the table. What do you use?
+        options:
+          - text: '`sales.groupby("region")["amount"].transform("sum")`'
+            correct: true
+          - text: '`sales.groupby("region")["amount"].sum()` assigned directly'
+          - text: "`sales.pivot_table(...)`"
+          - text: '`sales["amount"].sum()`'
+        explanation: "`transform` returns one value per row, aligned with the original table."
+      - id: mean-of-means
+        kind: single
+        prompt: You have each region's average ticket. Why shouldn't you average them to get the overall average ticket?
+        options:
+          - text: Because each region has a different number of orders, and the mean of means does not weight them
+            correct: true
+          - text: Because pandas cannot compute means
+          - text: Because the result is always zero
+          - text: There is no problem doing it
+        explanation: "Recompute from the detail data: total ÷ number of orders."
+      - id: observed
+        kind: single
+        prompt: In pandas 3, when grouping by a categorical column, which categories appear by default?
+        options:
+          - text: Only those with data, because `observed=True` is the default
+            correct: true
+          - text: Every category, even without data
+          - text: "None: you must list them"
+          - text: Only the first one
+        explanation: The default for `observed` changed to `True` in pandas 3.
+      - id: checks
+        kind: multiple
+        prompt: Which checks protect a report built with merge and groupby?
+        options:
+          - text: That the row count after a `left` join equals the left table's
+            correct: true
+          - text: That the final total matches the source
+            correct: true
+          - text: That the lookup table's key is unique
+            correct: true
+          - text: That the script takes under a second
+          - text: That the result has more rows than the source
+        explanation: Rows, totals and key uniqueness.
+      - id: safe-merge
+        kind: order
+        prompt: Put the steps of a safe merge in order.
+        steps:
+          - Check for duplicates in the lookup table's key
+          - Deduplicate or fix the lookup table
+          - Join with `validate` and `indicator=True`
+          - Review the unmatched rows
+          - Compare rows and totals with the source
+        explanation: Check, fix, join, review and verify.
+      - id: split-apply
+        kind: order
+        prompt: Put the phases of a groupby in order.
+        steps:
+          - Split the rows into groups
+          - Apply a function to each group
+          - Combine the results into a table
+        explanation: Split, apply and combine.
+      - id: margins-fill
+        kind: fill
+        prompt: The `pivot_table` argument that adds row and column totals is `____=True`.
+        accept:
+          - margins
+        explanation: It is equivalent to the grand totals of an Excel PivotTable.

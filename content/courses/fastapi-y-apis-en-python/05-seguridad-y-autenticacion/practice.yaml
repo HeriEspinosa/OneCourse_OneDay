@@ -1,0 +1,323 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: La API que dejaba ver datos ajenos
+    intro: Un investigador ha encontrado que cualquier usuario puede leer los datos de salud de otros cambiando un número en la URL. Responde 10 preguntas al azar sobre tokens, autorización por objeto, CORS, límites y secretos.
+    itemsPerAttempt: 10
+    items:
+      - id: bola
+        kind: single
+        prompt: "`GET /v1/workouts/1532` devuelve el entrenamiento aunque pertenezca a otra persona. ¿Cómo se llama este fallo?"
+        options:
+          - text: Autorización rota a nivel de objeto (BOLA)
+            correct: true
+          - text: Inyección SQL
+          - text: Falsificación de peticiones entre sitios (CSRF)
+          - text: Desbordamiento de búfer
+        explanation: Es el riesgo número uno del OWASP API Security Top 10 (2023).
+      - id: bola-fix
+        kind: single
+        prompt: ¿Cómo corriges ese fallo?
+        options:
+          - text: Filtrando la consulta por `id` y por `owner_id` del usuario autenticado
+            correct: true
+          - text: Ocultando los identificadores con Base64
+          - text: Usando identificadores más largos
+          - text: Añadiendo CORS
+        explanation: La comprobación de propiedad va en cada consulta.
+      - id: 404-vs-403
+        kind: single
+        prompt: Un usuario pide un recurso que existe pero no es suyo. ¿Qué devuelves?
+        options:
+          - text: "`404`, para no revelar que el recurso existe"
+            correct: true
+          - text: "`403` con el nombre del propietario"
+          - text: "`200` con los datos parciales"
+          - text: "`500`"
+        explanation: Responder 404 evita filtrar información sobre recursos ajenos.
+      - id: jwt-alg
+        kind: single
+        prompt: ¿Por qué indicas `algorithms=["RS256"]` al decodificar un JWT?
+        options:
+          - text: Para impedir que un atacante elija `none` o un algoritmo débil
+            correct: true
+          - text: Para que el token sea más corto
+          - text: Porque es obligatorio para leer `exp`
+          - text: Para cifrar el contenido del token
+        explanation: El algoritmo aceptado se fija en el servidor, nunca lo decide el token.
+      - id: aud
+        kind: single
+        prompt: El servidor acepta tokens emitidos para otra aplicación de la empresa. ¿Qué comprobación falta?
+        options:
+          - text: El destinatario (`aud`) y el emisor (`iss`)
+            correct: true
+          - text: La longitud del token
+          - text: La cabecera `User-Agent`
+          - text: El tamaño del cuerpo
+        explanation: Validar `aud` e `iss` rechaza tokens pensados para otros servicios.
+      - id: cors
+        kind: single
+        prompt: ¿Qué configuración de CORS es peligrosa?
+        options:
+          - text: '`allow_origins=["*"]` con `allow_credentials=True`'
+            correct: true
+          - text: Una lista explícita de orígenes
+          - text: No habilitar CORS en una API sin navegador
+          - text: Permitir solo `GET` desde un origen conocido
+        explanation: Con credenciales, el origen debe ser explícito.
+      - id: leaked-key
+        kind: single
+        prompt: La clave de firma de los tokens estaba en el repositorio. ¿Qué haces primero?
+        options:
+          - text: Rotarla de inmediato y guardar la nueva en un gestor de secretos
+            correct: true
+          - text: Borrar el commit y no decir nada
+          - text: Cambiar el nombre de la variable
+          - text: Esperar a ver si alguien la usa
+        explanation: Rotar invalida todos los tokens firmados con la clave filtrada.
+      - id: passwords
+        kind: single
+        prompt: ¿Cómo guardas las contraseñas de los usuarios?
+        options:
+          - text: Con un algoritmo lento y con sal, como Argon2
+            correct: true
+          - text: Con SHA-256 sin sal
+          - text: Cifradas con una clave en el código
+          - text: En texto plano en una tabla protegida
+        explanation: Los algoritmos lentos dificultan los ataques de fuerza bruta.
+      - id: content-type
+        kind: single
+        prompt: ¿Qué cambió en FastAPI 0.132 respecto a las peticiones JSON?
+        options:
+          - text: Deben llevar un `Content-Type` JSON válido por defecto
+            correct: true
+          - text: Se aceptan sin cuerpo
+          - text: Se convierten automáticamente a formularios
+          - text: Se limitan a 1 KB
+        explanation: Se puede desactivar con `strict_content_type=False`, pero conviene mantenerlo.
+      - id: jwt-checks
+        kind: multiple
+        prompt: ¿Qué hay que comprobar al validar un JWT?
+        options:
+          - text: La firma con la clave correcta
+            correct: true
+          - text: La caducidad (`exp`)
+            correct: true
+          - text: El destinatario (`aud`) y el emisor (`iss`)
+            correct: true
+          - text: Que el algoritmo esté en la lista permitida
+            correct: true
+          - text: Que el token sea corto
+          - text: Que el usuario tenga un correo de empresa
+        explanation: Firma, algoritmo, caducidad, destinatario y emisor.
+      - id: rate-limit
+        kind: multiple
+        prompt: ¿Dónde son especialmente importantes los límites de peticiones?
+        options:
+          - text: En el inicio de sesión
+            correct: true
+          - text: En las rutas caras, como búsquedas o IA
+            correct: true
+          - text: En el restablecimiento de contraseña
+            correct: true
+          - text: En los archivos estáticos públicos
+          - text: En la sonda de salud interna
+        explanation: Protegen contra fuerza bruta y abuso de recursos.
+      - id: incident
+        kind: order
+        prompt: Ordena la respuesta a un fallo de autorización descubierto en producción.
+        steps:
+          - Corregir el fallo y desplegar
+          - Rotar cualquier secreto expuesto
+          - Revisar los registros para medir si se explotó
+          - Notificar a los afectados según la normativa
+          - Añadir pruebas automáticas para que no se repita
+        explanation: Contener, medir, comunicar y prevenir.
+      - id: auth-flow
+        kind: order
+        prompt: Ordena lo que hace la dependencia `get_current_user` en cada petición.
+        steps:
+          - Extraer el token de la cabecera `Authorization`
+          - Verificar firma y algoritmo
+          - Comprobar caducidad, destinatario y emisor
+          - Construir el usuario con sus *scopes*
+        explanation: Si algún paso falla, devuelve 401.
+      - id: scopes-fill
+        kind: fill
+        prompt: Los permisos que declara cada ruta con `Security(..., scopes=[...])` se llaman ____.
+        accept:
+          - scopes
+        explanation: Quedan documentados en OpenAPI.
+      - id: settings-fill
+        kind: fill
+        prompt: La biblioteca que carga la configuración y los secretos desde variables de entorno con Pydantic es `pydantic-____`.
+        accept:
+          - settings
+        explanation: Permite usar `SecretStr` para no imprimir secretos por accidente.
+      - id: secret-in-env
+        kind: truefalse
+        prompt: Guardar los secretos en variables de entorno o en un gestor de secretos es preferible a escribirlos en el código.
+        answer: true
+        explanation: El código se comparte y se versiona; los secretos no deben estar ahí.
+  en:
+    title: The API that exposed other people's data
+    intro: A researcher found that any user can read others' health data by changing a number in the URL. Answer 10 random questions on tokens, object-level authorization, CORS, rate limits and secrets.
+    itemsPerAttempt: 10
+    items:
+      - id: bola
+        kind: single
+        prompt: "`GET /v1/workouts/1532` returns the workout even if it belongs to someone else. What is this flaw called?"
+        options:
+          - text: Broken object level authorization (BOLA)
+            correct: true
+          - text: SQL injection
+          - text: Cross-site request forgery (CSRF)
+          - text: Buffer overflow
+        explanation: It is the number one risk on the OWASP API Security Top 10 (2023).
+      - id: bola-fix
+        kind: single
+        prompt: How do you fix that flaw?
+        options:
+          - text: By filtering the query by `id` and by the authenticated user's `owner_id`
+            correct: true
+          - text: By hiding identifiers with Base64
+          - text: By using longer identifiers
+          - text: By adding CORS
+        explanation: The ownership check goes into every query.
+      - id: 404-vs-403
+        kind: single
+        prompt: A user requests a resource that exists but is not theirs. What do you return?
+        options:
+          - text: "`404`, so you do not reveal that the resource exists"
+            correct: true
+          - text: "`403` with the owner's name"
+          - text: "`200` with partial data"
+          - text: "`500`"
+        explanation: Answering 404 avoids leaking information about others' resources.
+      - id: jwt-alg
+        kind: single
+        prompt: Why do you specify `algorithms=["RS256"]` when decoding a JWT?
+        options:
+          - text: To stop an attacker from choosing `none` or a weak algorithm
+            correct: true
+          - text: To make the token shorter
+          - text: Because it is required to read `exp`
+          - text: To encrypt the token's contents
+        explanation: The accepted algorithm is fixed on the server; the token never decides it.
+      - id: aud
+        kind: single
+        prompt: The server accepts tokens issued for another company app. Which check is missing?
+        options:
+          - text: The audience (`aud`) and the issuer (`iss`)
+            correct: true
+          - text: The token length
+          - text: The `User-Agent` header
+          - text: The body size
+        explanation: Validating `aud` and `iss` rejects tokens meant for other services.
+      - id: cors
+        kind: single
+        prompt: Which CORS configuration is dangerous?
+        options:
+          - text: '`allow_origins=["*"]` with `allow_credentials=True`'
+            correct: true
+          - text: An explicit origin list
+          - text: Not enabling CORS on an API with no browser clients
+          - text: Allowing only `GET` from a known origin
+        explanation: With credentials, the origin must be explicit.
+      - id: leaked-key
+        kind: single
+        prompt: The token signing key was in the repository. What do you do first?
+        options:
+          - text: Rotate it immediately and store the new one in a secrets manager
+            correct: true
+          - text: Delete the commit and say nothing
+          - text: Rename the variable
+          - text: Wait to see whether anyone uses it
+        explanation: Rotation invalidates every token signed with the leaked key.
+      - id: passwords
+        kind: single
+        prompt: How do you store user passwords?
+        options:
+          - text: With a slow, salted algorithm such as Argon2
+            correct: true
+          - text: With unsalted SHA-256
+          - text: Encrypted with a key in the code
+          - text: In plain text in a protected table
+        explanation: Slow algorithms make brute-force attacks harder.
+      - id: content-type
+        kind: single
+        prompt: What changed in FastAPI 0.132 regarding JSON requests?
+        options:
+          - text: They must carry a valid JSON `Content-Type` by default
+            correct: true
+          - text: They are accepted without a body
+          - text: They are converted to forms automatically
+          - text: They are limited to 1 KB
+        explanation: It can be disabled with `strict_content_type=False`, but you should keep it.
+      - id: jwt-checks
+        kind: multiple
+        prompt: What must you check when validating a JWT?
+        options:
+          - text: The signature with the right key
+            correct: true
+          - text: The expiry (`exp`)
+            correct: true
+          - text: The audience (`aud`) and issuer (`iss`)
+            correct: true
+          - text: That the algorithm is on the allowed list
+            correct: true
+          - text: That the token is short
+          - text: That the user has a company email
+        explanation: Signature, algorithm, expiry, audience and issuer.
+      - id: rate-limit
+        kind: multiple
+        prompt: Where are rate limits especially important?
+        options:
+          - text: On login
+            correct: true
+          - text: On expensive routes, such as search or AI
+            correct: true
+          - text: On password reset
+            correct: true
+          - text: On public static files
+          - text: On the internal health probe
+        explanation: They protect against brute force and resource abuse.
+      - id: incident
+        kind: order
+        prompt: Put the response to an authorization flaw found in production in order.
+        steps:
+          - Fix the flaw and deploy
+          - Rotate any exposed secret
+          - Review the logs to measure whether it was exploited
+          - Notify those affected as the law requires
+          - Add automated tests so it does not happen again
+        explanation: Contain, measure, communicate and prevent.
+      - id: auth-flow
+        kind: order
+        prompt: Put what the `get_current_user` dependency does on every request in order.
+        steps:
+          - Extract the token from the `Authorization` header
+          - Verify the signature and algorithm
+          - Check expiry, audience and issuer
+          - Build the user with their scopes
+        explanation: If any step fails, it returns 401.
+      - id: scopes-fill
+        kind: fill
+        prompt: The permissions each route declares with `Security(..., scopes=[...])` are called ____.
+        accept:
+          - scopes
+        explanation: They are documented in OpenAPI.
+      - id: settings-fill
+        kind: fill
+        prompt: The library that loads configuration and secrets from environment variables with Pydantic is `pydantic-____`.
+        accept:
+          - settings
+        explanation: It lets you use `SecretStr` so secrets are not printed by accident.
+      - id: secret-in-env
+        kind: truefalse
+        prompt: Storing secrets in environment variables or a secrets manager is preferable to writing them in the code.
+        answer: true
+        explanation: Code is shared and versioned; secrets do not belong there.

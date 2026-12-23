@@ -1,0 +1,345 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: El análisis que no cabía en memoria
+    intro: Tu script de pandas agota la memoria del portátil con un CSV de 6 GB y alguien propone comprar un servidor. Responde 10 preguntas al azar sobre memoria, tipos, formatos y vectorización; los números cambian en cada intento.
+    itemsPerAttempt: 10
+    items:
+      - id: extrapolate
+        kind: numeric
+        prompt: Una muestra de **1 millón** de filas ocupa **{m} MB** en memoria. ¿Cuántos GB ocupará el archivo completo de **{n} millones** de filas? (1 GB = 1000 MB; redondea a 1 decimal)
+        vars:
+          m:
+            min: 100
+            max: 600
+            step: 20
+          n:
+            min: 5
+            max: 60
+            step: 5
+        answer: round(m * n / 1000, 1)
+        tolerance: 0.1
+        unit: GB
+        explanation: La memoria crece aproximadamente en proporción al número de filas.
+      - id: float32
+        kind: numeric
+        prompt: Una columna `float64` de **{n} millones** de valores ocupa 8 bytes por valor. ¿Cuántos MB ahorras al convertirla a `float32` (4 bytes)? (1 MB = 1 000 000 bytes)
+        vars:
+          n:
+            min: 5
+            max: 100
+            step: 5
+        answer: n * 4
+        tolerance: 0
+        unit: MB
+        explanation: "Cada valor pasa de 8 a 4 bytes: se ahorran 4 bytes por valor."
+      - id: speedup
+        kind: numeric
+        prompt: Un paso con `apply` tarda **{a} segundos** y su versión vectorizada, **{b} segundos**. ¿Cuántas veces más rápida es la versión vectorizada?
+        vars:
+          a:
+            min: 60
+            max: 2400
+            step: 60
+          b:
+            min: 1
+            max: 6
+            step: 1
+        answer: round(a / b, 1)
+        tolerance: 0.1
+        unit: veces
+        explanation: Aceleración = tiempo antes ÷ tiempo después.
+      - id: measure
+        kind: single
+        prompt: ¿Qué haces antes de optimizar un análisis lento?
+        options:
+          - text: Medir la memoria por columna y el tiempo de cada paso
+            correct: true
+          - text: Comprar más memoria
+          - text: Reescribirlo todo en otro lenguaje
+          - text: Convertir todas las columnas a `category`
+        explanation: Sin medir, es fácil optimizar lo que no es el cuello de botella.
+      - id: category
+        kind: single
+        prompt: ¿En qué columna tiene sentido el tipo `category`?
+        options:
+          - text: "`dispositivo`, con tres valores distintos en 40 millones de filas"
+            correct: true
+          - text: "`id_busqueda`, con un valor distinto en cada fila"
+          - text: "`precio`, con decimales"
+          - text: "`comentario`, con texto libre"
+        explanation: "`category` ahorra memoria cuando hay pocos valores distintos que se repiten mucho."
+      - id: parquet
+        kind: single
+        prompt: ¿Por qué conviene convertir a Parquet un CSV que se analiza a diario?
+        options:
+          - text: Es un formato por columnas, comprimido y con tipos que se lee mucho más rápido
+            correct: true
+          - text: Porque Excel lo abre mejor
+          - text: Porque los CSV están prohibidos en pandas 3
+          - text: Porque ocupa más y es más seguro
+        explanation: Además permite leer solo las columnas necesarias.
+      - id: np-where
+        kind: single
+        prompt: ¿Cuál es la forma vectorizada de clasificar precios en «alto» y «bajo»?
+        options:
+          - text: '`np.where(df["precio"] > 300, "alto", "bajo")`'
+            correct: true
+          - text: '`df.apply(lambda f: "alto" if f["precio"] > 300 else "bajo", axis=1)`'
+          - text: Un bucle con `iterrows()`
+          - text: '`df["precio"].map(print)`'
+        explanation: "`np.where` evalúa la condición sobre toda la columna a la vez."
+      - id: read-csv-31
+        kind: single
+        prompt: ¿Qué novedad trae pandas 3.1 en `read_csv`?
+        options:
+          - text: Lectura en paralelo de archivos locales sin comprimir de 5 MB o más
+            correct: true
+          - text: Lectura directa de PDF
+          - text: Eliminación del parámetro `usecols`
+          - text: Conversión automática a Excel
+        explanation: El número de hilos se controla con la opción `mode.max_threads`.
+      - id: other-tools
+        kind: single
+        prompt: Los datos superan la memoria de forma habitual y el análisis se repite cada día. ¿Qué opción es más sensata?
+        options:
+          - text: Valorar DuckDB o Polars, que trabajan bien con datos grandes
+            correct: true
+          - text: Dividir el archivo a mano en Excel
+          - text: Usar `apply` con más núcleos
+          - text: Ignorar los errores de memoria
+        explanation: pandas funciona en memoria; otras herramientas están pensadas para datos mayores.
+      - id: reduce-memory
+        kind: multiple
+        prompt: ¿Qué técnicas reducen la memoria al cargar un CSV grande?
+        options:
+          - text: "`usecols` con solo las columnas necesarias"
+            correct: true
+          - text: "`dtype` con tipos más pequeños o `category`"
+            correct: true
+          - text: Leer por partes con `chunksize`
+            correct: true
+          - text: Cargar todas las columnas por si acaso
+          - text: Convertir todo a `object`
+        explanation: Columnas, tipos y lectura por partes.
+      - id: float32-risk
+        kind: multiple
+        prompt: ¿Qué riesgos tiene convertir columnas a `float32`?
+        options:
+          - text: Menos precisión en los decimales
+            correct: true
+          - text: Pequeñas diferencias en sumas muy grandes
+            correct: true
+          - text: Más consumo de memoria
+          - text: Que los datos se borren
+        explanation: Úsalo solo donde esa precisión basta y comprueba que los resultados no cambian.
+      - id: optimize-order
+        kind: order
+        prompt: Ordena el proceso de optimización de un análisis lento.
+        steps:
+          - Medir memoria y tiempos
+          - Identificar el paso más lento
+          - Aplicar el cambio de mayor efecto
+          - Comprobar que el resultado no cambia
+          - Volver a medir
+        explanation: Medir, atacar el cuello de botella y verificar.
+      - id: chunks
+        kind: order
+        prompt: Ordena el procesamiento por partes de un archivo enorme.
+        steps:
+          - Abrir el archivo con `read_csv(..., chunksize=1_000_000)`
+          - Agregar cada bloque con `groupby`
+          - Acumular los resultados parciales
+          - Combinar los parciales en el resultado final
+        explanation: Cada bloque cabe en memoria; los resultados se combinan al final.
+      - id: deep-fill
+        kind: fill
+        prompt: Para medir la memoria real de las columnas de texto se usa `df.memory_usage(____=True)`.
+        accept:
+          - deep
+        explanation: Sin `deep=True`, la medida del texto se queda corta.
+      - id: format-fill
+        kind: fill
+        prompt: El formato de archivo por columnas, comprimido y con tipos, recomendado para datos que se reutilizan es ____.
+        accept:
+          - Parquet
+          - parquet
+        explanation: Se lee con `pd.read_parquet`.
+      - id: apply-fast
+        kind: truefalse
+        prompt: "`df.apply(func, axis=1)` es la forma más rápida de calcular una columna nueva en pandas."
+        answer: false
+        explanation: Recorre las filas en Python; las operaciones vectorizadas son mucho más rápidas.
+  en:
+    title: The analysis that did not fit in memory
+    intro: Your pandas script exhausts your laptop's memory with a 6 GB CSV, and someone proposes buying a server. Answer 10 random questions on memory, dtypes, formats and vectorization; the numbers change on every attempt.
+    itemsPerAttempt: 10
+    items:
+      - id: extrapolate
+        kind: numeric
+        prompt: A **1 million**-row sample takes **{m} MB** in memory. How many GB will the full file of **{n} million** rows take? (1 GB = 1,000 MB; round to 1 decimal)
+        vars:
+          m:
+            min: 100
+            max: 600
+            step: 20
+          n:
+            min: 5
+            max: 60
+            step: 5
+        answer: round(m * n / 1000, 1)
+        tolerance: 0.1
+        unit: GB
+        explanation: Memory grows roughly in proportion to the number of rows.
+      - id: float32
+        kind: numeric
+        prompt: A `float64` column of **{n} million** values takes 8 bytes per value. How many MB do you save by converting it to `float32` (4 bytes)? (1 MB = 1,000,000 bytes)
+        vars:
+          n:
+            min: 5
+            max: 100
+            step: 5
+        answer: n * 4
+        tolerance: 0
+        unit: MB
+        explanation: "Each value goes from 8 to 4 bytes: 4 bytes saved per value."
+      - id: speedup
+        kind: numeric
+        prompt: A step with `apply` takes **{a} seconds**, and its vectorized version takes **{b} seconds**. How many times faster is the vectorized version?
+        vars:
+          a:
+            min: 60
+            max: 2400
+            step: 60
+          b:
+            min: 1
+            max: 6
+            step: 1
+        answer: round(a / b, 1)
+        tolerance: 0.1
+        unit: times
+        explanation: Speedup = time before ÷ time after.
+      - id: measure
+        kind: single
+        prompt: What do you do before optimizing a slow analysis?
+        options:
+          - text: Measure memory per column and the time of each step
+            correct: true
+          - text: Buy more memory
+          - text: Rewrite everything in another language
+          - text: Convert every column to `category`
+        explanation: Without measuring, it is easy to optimize what is not the bottleneck.
+      - id: category
+        kind: single
+        prompt: In which column does the `category` dtype make sense?
+        options:
+          - text: "`device`, with three distinct values across 40 million rows"
+            correct: true
+          - text: "`search_id`, with a distinct value on every row"
+          - text: "`price`, with decimals"
+          - text: "`comment`, with free text"
+        explanation: "`category` saves memory when a few distinct values repeat a lot."
+      - id: parquet
+        kind: single
+        prompt: Why convert a CSV that is analyzed daily to Parquet?
+        options:
+          - text: It is a columnar, compressed, typed format that reads much faster
+            correct: true
+          - text: Because Excel opens it better
+          - text: Because CSVs are banned in pandas 3
+          - text: Because it is larger and safer
+        explanation: It also lets you read only the columns you need.
+      - id: np-where
+        kind: single
+        prompt: What is the vectorized way to classify prices as "high" and "low"?
+        options:
+          - text: '`np.where(df["price"] > 300, "high", "low")`'
+            correct: true
+          - text: '`df.apply(lambda r: "high" if r["price"] > 300 else "low", axis=1)`'
+          - text: A loop with `iterrows()`
+          - text: '`df["price"].map(print)`'
+        explanation: "`np.where` evaluates the condition over the whole column at once."
+      - id: read-csv-31
+        kind: single
+        prompt: What does pandas 3.1 bring to `read_csv`?
+        options:
+          - text: Parallel reading of local uncompressed files of 5 MB or more
+            correct: true
+          - text: Direct PDF reading
+          - text: Removal of the `usecols` parameter
+          - text: Automatic conversion to Excel
+        explanation: The thread count is controlled with the `mode.max_threads` option.
+      - id: other-tools
+        kind: single
+        prompt: The data regularly exceeds memory, and the analysis repeats every day. What is the most sensible option?
+        options:
+          - text: Consider DuckDB or Polars, which handle large data well
+            correct: true
+          - text: Split the file by hand in Excel
+          - text: Use `apply` with more cores
+          - text: Ignore the memory errors
+        explanation: pandas works in memory; other tools are designed for larger data.
+      - id: reduce-memory
+        kind: multiple
+        prompt: Which techniques reduce memory when loading a large CSV?
+        options:
+          - text: "`usecols` with only the needed columns"
+            correct: true
+          - text: "`dtype` with smaller types or `category`"
+            correct: true
+          - text: Reading in chunks with `chunksize`
+            correct: true
+          - text: Loading every column just in case
+          - text: Converting everything to `object`
+        explanation: Columns, dtypes and chunked reading.
+      - id: float32-risk
+        kind: multiple
+        prompt: What are the risks of converting columns to `float32`?
+        options:
+          - text: Less decimal precision
+            correct: true
+          - text: Small differences in very large sums
+            correct: true
+          - text: Higher memory use
+          - text: The data being deleted
+        explanation: Use it only where that precision is enough, and check that results do not change.
+      - id: optimize-order
+        kind: order
+        prompt: Put the process for optimizing a slow analysis in order.
+        steps:
+          - Measure memory and timings
+          - Identify the slowest step
+          - Apply the highest-impact change
+          - Check that the result does not change
+          - Measure again
+        explanation: Measure, tackle the bottleneck and verify.
+      - id: chunks
+        kind: order
+        prompt: Put the chunked processing of a huge file in order.
+        steps:
+          - Open the file with `read_csv(..., chunksize=1_000_000)`
+          - Aggregate each chunk with `groupby`
+          - Accumulate the partial results
+          - Combine the partials into the final result
+        explanation: Each chunk fits in memory; results are combined at the end.
+      - id: deep-fill
+        kind: fill
+        prompt: To measure the real memory of text columns, use `df.memory_usage(____=True)`.
+        accept:
+          - deep
+        explanation: Without `deep=True`, the text measurement falls short.
+      - id: format-fill
+        kind: fill
+        prompt: The columnar, compressed, typed file format recommended for reused data is ____.
+        accept:
+          - Parquet
+          - parquet
+        explanation: It is read with `pd.read_parquet`.
+      - id: apply-fast
+        kind: truefalse
+        prompt: "`df.apply(func, axis=1)` is the fastest way to compute a new column in pandas."
+        answer: false
+        explanation: It loops over rows in Python; vectorized operations are much faster.

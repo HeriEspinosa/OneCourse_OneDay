@@ -1,128 +1,345 @@
 type: QUIZ
 settings:
-  minTimeSec: 35
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Arquitectura de rutas, Depends y contratos OpenAPI
-    intro: Evalúa decisiones de diseño habituales al construir routers y dependencias en una API de producción con FastAPI.
-    itemsPerAttempt: 6
+    intro: Heredas una API con 140 rutas en `main.py`, autenticación repetida y códigos HTTP incoherentes. Responde 10 preguntas al azar sobre enrutadores, `Depends`, códigos de estado y OpenAPI.
+    itemsPerAttempt: 10
     items:
       - id: di-cache
         kind: single
-        prompt: 'Dentro de una misma petición HTTP, las dependencias `get_current_user` y `audit_writer` declaran ambas `db: Annotated[Session, Depends(get_db)]` con la configuración por defecto. ¿Cuántas veces se ejecuta `get_db`?'
+        prompt: "Dentro de una misma petición HTTP, las dependencias `get_current_user` y `audit_writer` declaran ambas `db: Annotated[Session, Depends(get_db)]` con la configuración por defecto. ¿Cuántas veces se ejecuta `get_db`?"
         options:
-          - { text: 'Una sola vez: FastAPI cachea el resultado de `Depends` dentro del ámbito de la petición (`use_cache=True`)', correct: true }
-          - { text: 'Dos veces, una por cada subdependencia que la declara' }
-          - { text: 'Una sola vez en toda la vida del proceso del servidor' }
-          - { text: 'Lanza un error por dependencia circular' }
-        explanation: 'Con `use_cache=True` (valor por defecto), FastAPI reutiliza la instancia resuelta dentro de esa petición HTTP y la libera al finalizar.'
+          - text: "Una sola vez: FastAPI cachea el resultado de `Depends` dentro del ámbito de la petición (`use_cache=True`)"
+            correct: true
+          - text: Dos veces, una por cada subdependencia que la declara
+          - text: Una sola vez en toda la vida del proceso del servidor
+          - text: Lanza un error por dependencia circular
+        explanation: Con `use_cache=True` (valor por defecto), FastAPI reutiliza la instancia resuelta dentro de esa petición HTTP y la libera al finalizar.
       - id: yield-order
         kind: order
-        prompt: 'Ordena cronológicamente lo que ocurre en una petición que usa `get_db` con `yield` y un `response_model=OrderPublic`.'
+        prompt: Ordena cronológicamente lo que ocurre en una petición que usa `get_db` con `yield` y un `response_model=OrderPublic`.
         steps:
-          - 'Se ejecuta el código previo a `yield` en `get_db` y se abre la sesión'
-          - 'El handler del endpoint procesa la petición usando la sesión inyectada'
-          - 'FastAPI valida y serializa la salida filtrándola con `OrderPublic`'
-          - 'Se ejecuta el bloque `finally` posterior a `yield` y se cierra la sesión'
-        explanation: 'Las dependencias con `yield` actúan como gestores de contexto por petición: abren antes del handler y liberan tras construir la respuesta.'
+          - Se ejecuta el código previo a `yield` en `get_db` y se abre la sesión
+          - El handler del endpoint procesa la petición usando la sesión inyectada
+          - FastAPI valida y serializa la salida filtrándola con `OrderPublic`
+          - Se ejecuta el bloque `finally` posterior a `yield` y se cierra la sesión
+        explanation: "Las dependencias con `yield` actúan como gestores de contexto por petición: abren antes del handler y liberan tras construir la respuesta."
       - id: response-model-filter
         kind: single
-        prompt: 'Un handler consulta un objeto ORM `UserORM` con `id`, `email`, `password_hash` e `internal_notes`, y lo retorna directamente en una ruta decorada con `response_model=UserPublic` (que solo define `id` y `email`). ¿Qué recibe el cliente?'
+        prompt: Un handler consulta un objeto ORM `UserORM` con `id`, `email`, `password_hash` e `internal_notes`, y lo retorna directamente en una ruta decorada con `response_model=UserPublic` (que solo define `id` y `email`). ¿Qué recibe el cliente?
         options:
-          - { text: 'Un JSON únicamente con `id` y `email`; `password_hash` e `internal_notes` se filtran automáticamente', correct: true }
-          - { text: 'Todos los atributos del ORM porque `response_model` solo sirve para OpenAPI' }
-          - { text: 'Un error `500` porque el ORM tiene atributos adicionales' }
-          - { text: 'Un error `422` porque el cliente no envió `password_hash`' }
-        explanation: '`response_model` valida y serializa la salida con Pydantic v2, recortando cualquier campo no declarado en el esquema público.'
+          - text: Un JSON únicamente con `id` y `email`; `password_hash` e `internal_notes` se filtran automáticamente
+            correct: true
+          - text: Todos los atributos del ORM porque `response_model` solo sirve para OpenAPI
+          - text: Un error `500` porque el ORM tiene atributos adicionales
+          - text: Un error `422` porque el cliente no envió `password_hash`
+        explanation: "`response_model` valida y serializa la salida con Pydantic v2, recortando cualquier campo no declarado en el esquema público."
       - id: status-codes
         kind: multiple
-        prompt: '¿Qué asignaciones de código de estado HTTP siguen las buenas prácticas en FastAPI?'
+        prompt: ¿Qué asignaciones de código de estado HTTP siguen las buenas prácticas en FastAPI?
         options:
-          - { text: '`POST /v1/orders` que crea un pedido nuevo → `201 Created`', correct: true }
-          - { text: '`DELETE /v1/orders/{id}` sin cuerpo de respuesta → `204 No Content`', correct: true }
-          - { text: 'Petición sin cabecera `Authorization` válida → `401 Unauthorized`', correct: true }
-          - { text: 'Usuario autenticado con rol `member` intentando borrar un tenant ajeno → `401 Unauthorized`' }
-          - { text: 'Error de validación de Pydantic en el body JSON → `200 OK` con `{ "error": true }`' }
-        explanation: 'Un usuario autenticado sin permisos recibe `403 Forbidden` (no `401`), y los fallos de validación de entrada usan `422 Unprocessable Content`.'
+          - text: "`POST /v1/orders` que crea un pedido nuevo → `201 Created`"
+            correct: true
+          - text: "`DELETE /v1/orders/{id}` sin cuerpo de respuesta → `204 No Content`"
+            correct: true
+          - text: Petición sin cabecera `Authorization` válida → `401 Unauthorized`
+            correct: true
+          - text: Usuario autenticado con rol `member` intentando borrar un tenant ajeno → `401 Unauthorized`
+          - text: 'Error de validación de Pydantic en el body JSON → `200 OK` con `{ "error": true }`'
+        explanation: Un usuario autenticado sin permisos recibe `403 Forbidden` (no `401`), y los fallos de validación de entrada usan `422 Unprocessable Content`.
       - id: openapi-spec
         kind: fill
-        prompt: 'Con Pydantic v2, FastAPI genera automáticamente el esquema de tu API siguiendo el estándar ________ 3.1 (compatible con JSON Schema Draft 2020-12).'
-        accept: [OpenAPI, openapi, open api]
+        prompt: Con Pydantic v2, FastAPI genera automáticamente el esquema de tu API siguiendo el estándar ________ 3.1 (compatible con JSON Schema Draft 2020-12).
+        accept:
+          - OpenAPI
+          - openapi
+          - open api
         caseSensitive: false
-        explanation: 'FastAPI emite `/openapi.json` en OpenAPI 3.1 a partir de los tipos Python, `Field` y `Depends`.'
+        explanation: FastAPI emite `/openapi.json` en OpenAPI 3.1 a partir de los tipos Python, `Field` y `Depends`.
       - id: router-level-deps
         kind: truefalse
-        prompt: 'Pasar `dependencies=[Depends(require_admin)]` al instanciar un `APIRouter` ejecuta esa validación en todas sus rutas aunque cada función handler no declare el parámetro en su firma.'
+        prompt: Pasar `dependencies=[Depends(require_admin)]` al instanciar un `APIRouter` ejecuta esa validación en todas sus rutas aunque cada función handler no declare el parámetro en su firma.
         answer: true
-        explanation: 'Las dependencias a nivel de router (o de decorador) se resuelven antes del handler sin ensuciar la firma cuando no necesitas el valor retornado.'
+        explanation: Las dependencias a nivel de router (o de decorador) se resuelven antes del handler sin ensuciar la firma cuando no necesitas el valor retornado.
       - id: annotated-benefit
         kind: single
-        prompt: '¿Por qué el patrón moderno en FastAPI prefiere `DbDep = Annotated[Session, Depends(get_db)]` frente a `db: Session = Depends(get_db)`?'
+        prompt: "¿Por qué el patrón moderno en FastAPI prefiere `DbDep = Annotated[Session, Depends(get_db)]` frente a `db: Session = Depends(get_db)`?"
         options:
-          - { text: 'Permite reutilizar el alias en múltiples endpoints y mantiene la firma compatible con type checkers y llamadas directas en tests', correct: true }
-          - { text: 'Es la única forma de activar `use_cache=True` en Pydantic v2' }
-          - { text: 'Convierte automáticamente la dependencia síncrona en `async def`' }
-          - { text: 'Oculta el endpoint de `/openapi.json` en producción' }
-        explanation: '`Annotated` desacopla el metadato `Depends` del valor por defecto del parámetro y facilita alias compartidos limpios en todo el proyecto.'
+          - text: Permite reutilizar el alias en múltiples endpoints y mantiene la firma compatible con type checkers y llamadas directas en tests
+            correct: true
+          - text: Es la única forma de activar `use_cache=True` en Pydantic v2
+          - text: Convierte automáticamente la dependencia síncrona en `async def`
+          - text: Oculta el endpoint de `/openapi.json` en producción
+        explanation: "`Annotated` desacopla el metadato `Depends` del valor por defecto del parámetro y facilita alias compartidos limpios en todo el proyecto."
+      - id: delete-code
+        kind: single
+        prompt: ¿Qué código devuelve un `DELETE` que borra el recurso y no envía cuerpo?
+        options:
+          - text: "`204 No Content`"
+            correct: true
+          - text: "`200 OK` con cuerpo vacío"
+          - text: "`202 Accepted`"
+          - text: "`410 Gone`"
+        explanation: "`204` indica éxito sin contenido."
+      - id: missing-token
+        kind: single
+        prompt: En FastAPI actual, ¿qué devuelven las clases de seguridad integradas cuando falta la credencial?
+        options:
+          - text: "`401 Unauthorized`"
+            correct: true
+          - text: "`403 Forbidden`"
+          - text: "`400 Bad Request`"
+          - text: "`404 Not Found`"
+        explanation: Desde la 0.122 devuelven 401, como indica el estándar HTTP.
+      - id: conflict
+        kind: single
+        prompt: Un cliente intenta registrar un correo que ya existe. ¿Qué código es el más preciso?
+        options:
+          - text: "`409 Conflict`"
+            correct: true
+          - text: "`500 Internal Server Error`"
+          - text: "`200 OK`"
+          - text: "`404 Not Found`"
+        explanation: Un conflicto con el estado actual del recurso es un 409.
+      - id: error-after-yield
+        kind: single
+        prompt: Una dependencia con `yield` lanza `HTTPException` en el bloque posterior al `yield`. ¿Qué problema hay?
+        options:
+          - text: La respuesta ya se construyó; el error llega tarde
+            correct: true
+          - text: "Ninguno: es el lugar recomendado"
+          - text: FastAPI ignora el `yield`
+          - text: La dependencia se ejecuta dos veces
+        explanation: Las precondiciones se validan antes del yield; después solo se liberan recursos.
+      - id: scope-request
+        kind: single
+        prompt: ¿Para qué sirve `Depends(get_db, scope="request")` en FastAPI reciente?
+        options:
+          - text: Para cerrar el recurso antes de enviar la respuesta
+            correct: true
+          - text: Para compartir la sesión entre todas las peticiones
+          - text: Para desactivar la caché de dependencias
+          - text: Para declarar un permiso
+        explanation: Llegó en la 0.121 para dependencias con yield que deben cerrarse antes de responder.
+      - id: private-docs
+        kind: single
+        prompt: Tu API es privada. ¿Qué haces con `/docs` y `/openapi.json` en producción?
+        options:
+          - text: Desactivarlos o protegerlos con autenticación interna
+            correct: true
+          - text: "Dejarlos abiertos: no pasa nada"
+          - text: Moverlos a `/docs2`
+          - text: Borrar los modelos para que no aparezcan
+        explanation: La documentación abierta es un mapa completo de la API para un atacante.
+      - id: contract-ci
+        kind: single
+        prompt: ¿Cómo detectas en integración continua un cambio que rompe a los clientes?
+        options:
+          - text: Comparando `openapi.json` con la versión anterior
+            correct: true
+          - text: Revisando los registros de producción
+          - text: Esperando a que los clientes avisen
+          - text: Contando las rutas
+        explanation: Eliminar o renombrar campos es un cambio incompatible que hay que versionar.
+      - id: router-benefits
+        kind: multiple
+        prompt: ¿Qué ventajas tiene organizar la API en un `APIRouter` por dominio?
+        options:
+          - text: Prefijos y etiquetas coherentes
+            correct: true
+          - text: Dependencias comunes declaradas una vez
+            correct: true
+          - text: Módulos más fáciles de probar y mantener
+            correct: true
+          - text: Desactiva la validación
+          - text: Elimina la necesidad de OpenAPI
+        explanation: "`main.py` solo ensambla los módulos."
+      - id: request-flow
+        kind: order
+        prompt: Ordena lo que ocurre en una petición a una ruta con una dependencia `yield`.
+        steps:
+          - FastAPI resuelve las dependencias hasta el `yield`
+          - Se valida el cuerpo con Pydantic
+          - Se ejecuta el handler
+          - Se filtra la salida con `response_model`
+          - Se ejecuta el `finally` de la dependencia
+        explanation: Preparar, validar, ejecutar, filtrar y limpiar.
+      - id: include-fill
+        kind: fill
+        prompt: El método que añade un enrutador a la aplicación es `app.____(router)`.
+        accept:
+          - include_router
+        explanation: Así main.py solo ensambla los módulos.
   en:
     title: Router architecture, Depends and OpenAPI contracts
-    intro: Evaluate common design decisions when building routers and dependencies in a production FastAPI service.
-    itemsPerAttempt: 6
+    intro: You inherit an API with 140 routes in `main.py`, repeated authentication and inconsistent HTTP codes. Answer 10 random questions on routers, `Depends`, status codes and OpenAPI.
+    itemsPerAttempt: 10
     items:
       - id: di-cache
         kind: single
-        prompt: 'Within a single HTTP request, both `get_current_user` and `audit_writer` declare `db: Annotated[Session, Depends(get_db)]` with default settings. How many times does `get_db` execute?'
+        prompt: "Within a single HTTP request, both `get_current_user` and `audit_writer` declare `db: Annotated[Session, Depends(get_db)]` with default settings. How many times does `get_db` execute?"
         options:
-          - { text: 'Once: FastAPI caches the `Depends` result for the duration of the request (`use_cache=True`)', correct: true }
-          - { text: 'Twice, once for each sub-dependency that declares it' }
-          - { text: 'Once for the entire lifetime of the server process' }
-          - { text: 'It raises a circular dependency error' }
-        explanation: 'With `use_cache=True` (the default), FastAPI reuses the resolved instance within that HTTP request and tears it down afterward.'
+          - text: "Once: FastAPI caches the `Depends` result for the duration of the request (`use_cache=True`)"
+            correct: true
+          - text: Twice, once for each sub-dependency that declares it
+          - text: Once for the entire lifetime of the server process
+          - text: It raises a circular dependency error
+        explanation: With `use_cache=True` (the default), FastAPI reuses the resolved instance within that HTTP request and tears it down afterward.
       - id: yield-order
         kind: order
-        prompt: 'Order chronologically what happens during a request that uses a `yield` dependency `get_db` and `response_model=OrderPublic`.'
+        prompt: Order chronologically what happens during a request that uses a `yield` dependency `get_db` and `response_model=OrderPublic`.
         steps:
-          - 'Code before `yield` in `get_db` runs and opens the session'
-          - 'The endpoint handler processes the request using the injected session'
-          - 'FastAPI validates and serializes the output filtered through `OrderPublic`'
-          - 'The `finally` block after `yield` runs and closes the session'
-        explanation: '`yield` dependencies act as per-request context managers: acquiring resources before the handler and releasing them after the response is built.'
+          - Code before `yield` in `get_db` runs and opens the session
+          - The endpoint handler processes the request using the injected session
+          - FastAPI validates and serializes the output filtered through `OrderPublic`
+          - The `finally` block after `yield` runs and closes the session
+        explanation: "`yield` dependencies act as per-request context managers: acquiring resources before the handler and releasing them after the response is built."
       - id: response-model-filter
         kind: single
-        prompt: 'A handler fetches a `UserORM` object with `id`, `email`, `password_hash` and `internal_notes`, and returns it directly from a route decorated with `response_model=UserPublic` (which only defines `id` and `email`). What does the client receive?'
+        prompt: A handler fetches a `UserORM` object with `id`, `email`, `password_hash` and `internal_notes`, and returns it directly from a route decorated with `response_model=UserPublic` (which only defines `id` and `email`). What does the client receive?
         options:
-          - { text: 'JSON containing only `id` and `email`; `password_hash` and `internal_notes` are stripped automatically', correct: true }
-          - { text: 'Every ORM attribute because `response_model` only affects OpenAPI docs' }
-          - { text: 'A `500` error because the ORM has extra attributes' }
-          - { text: 'A `422` error because the client omitted `password_hash`' }
-        explanation: '`response_model` validates and serializes outbound data with Pydantic v2, filtering out any field absent from the public schema.'
+          - text: JSON containing only `id` and `email`; `password_hash` and `internal_notes` are stripped automatically
+            correct: true
+          - text: Every ORM attribute because `response_model` only affects OpenAPI docs
+          - text: A `500` error because the ORM has extra attributes
+          - text: A `422` error because the client omitted `password_hash`
+        explanation: "`response_model` validates and serializes outbound data with Pydantic v2, filtering out any field absent from the public schema."
       - id: status-codes
         kind: multiple
-        prompt: 'Which HTTP status code choices follow sound REST semantics in FastAPI?'
+        prompt: Which HTTP status code choices follow sound REST semantics in FastAPI?
         options:
-          - { text: '`POST /v1/orders` creating a new order → `201 Created`', correct: true }
-          - { text: '`DELETE /v1/orders/{id}` returning an empty body → `204 No Content`', correct: true }
-          - { text: 'Request missing a valid `Authorization` header → `401 Unauthorized`', correct: true }
-          - { text: 'Authenticated `member` trying to delete another tenant → `401 Unauthorized`' }
-          - { text: 'Pydantic body validation error → `200 OK` with `{ "error": true }`' }
-        explanation: 'An authenticated caller lacking permission should receive `403 Forbidden` (not `401`), and input validation errors use `422 Unprocessable Content`.'
+          - text: "`POST /v1/orders` creating a new order → `201 Created`"
+            correct: true
+          - text: "`DELETE /v1/orders/{id}` returning an empty body → `204 No Content`"
+            correct: true
+          - text: Request missing a valid `Authorization` header → `401 Unauthorized`
+            correct: true
+          - text: Authenticated `member` trying to delete another tenant → `401 Unauthorized`
+          - text: 'Pydantic body validation error → `200 OK` with `{ "error": true }`'
+        explanation: An authenticated caller lacking permission should receive `403 Forbidden` (not `401`), and input validation errors use `422 Unprocessable Content`.
       - id: openapi-spec
         kind: fill
-        prompt: 'With Pydantic v2, FastAPI automatically emits your API contract following the ________ 3.1 standard (aligned with JSON Schema Draft 2020-12).'
-        accept: [OpenAPI, openapi, open api]
+        prompt: With Pydantic v2, FastAPI automatically emits your API contract following the ________ 3.1 standard (aligned with JSON Schema Draft 2020-12).
+        accept:
+          - OpenAPI
+          - openapi
+          - open api
         caseSensitive: false
-        explanation: 'FastAPI serves `/openapi.json` in OpenAPI 3.1 directly from your Python types, `Field` rules and `Depends` parameters.'
+        explanation: FastAPI serves `/openapi.json` in OpenAPI 3.1 directly from your Python types, `Field` rules and `Depends` parameters.
       - id: router-level-deps
         kind: truefalse
-        prompt: 'Passing `dependencies=[Depends(require_admin)]` when creating an `APIRouter` runs that check on every route in the router even if individual handlers omit the parameter from their signature.'
+        prompt: Passing `dependencies=[Depends(require_admin)]` when creating an `APIRouter` runs that check on every route in the router even if individual handlers omit the parameter from their signature.
         answer: true
-        explanation: 'Router-level (and decorator-level) dependencies run before the handler without cluttering signatures when the return value is unneeded.'
+        explanation: Router-level (and decorator-level) dependencies run before the handler without cluttering signatures when the return value is unneeded.
       - id: annotated-benefit
         kind: single
-        prompt: 'Why does modern FastAPI prefer `DbDep = Annotated[Session, Depends(get_db)]` over `db: Session = Depends(get_db)`?'
+        prompt: "Why does modern FastAPI prefer `DbDep = Annotated[Session, Depends(get_db)]` over `db: Session = Depends(get_db)`?"
         options:
-          - { text: 'It lets you reuse the alias across endpoints while keeping signatures clean for type checkers and direct calls in unit tests', correct: true }
-          - { text: 'It is the only way to enable `use_cache=True` in Pydantic v2' }
-          - { text: 'It automatically converts a synchronous dependency into `async def`' }
-          - { text: 'It hides the endpoint from `/openapi.json` in production' }
-        explanation: '`Annotated` separates `Depends` metadata from Python default values and enables clean, reusable aliases across the codebase.'
+          - text: It lets you reuse the alias across endpoints while keeping signatures clean for type checkers and direct calls in unit tests
+            correct: true
+          - text: It is the only way to enable `use_cache=True` in Pydantic v2
+          - text: It automatically converts a synchronous dependency into `async def`
+          - text: It hides the endpoint from `/openapi.json` in production
+        explanation: "`Annotated` separates `Depends` metadata from Python default values and enables clean, reusable aliases across the codebase."
+      - id: delete-code
+        kind: single
+        prompt: Which code does a `DELETE` return when it deletes the resource and sends no body?
+        options:
+          - text: "`204 No Content`"
+            correct: true
+          - text: "`200 OK` with an empty body"
+          - text: "`202 Accepted`"
+          - text: "`410 Gone`"
+        explanation: "`204` signals success with no content."
+      - id: missing-token
+        kind: single
+        prompt: In current FastAPI, what do the built-in security classes return when the credential is missing?
+        options:
+          - text: "`401 Unauthorized`"
+            correct: true
+          - text: "`403 Forbidden`"
+          - text: "`400 Bad Request`"
+          - text: "`404 Not Found`"
+        explanation: Since 0.122 they return 401, as the HTTP standard says.
+      - id: conflict
+        kind: single
+        prompt: A client tries to register an email that already exists. Which code is most precise?
+        options:
+          - text: "`409 Conflict`"
+            correct: true
+          - text: "`500 Internal Server Error`"
+          - text: "`200 OK`"
+          - text: "`404 Not Found`"
+        explanation: A conflict with the resource's current state is a 409.
+      - id: error-after-yield
+        kind: single
+        prompt: A `yield` dependency raises `HTTPException` in the block after `yield`. What is the problem?
+        options:
+          - text: The response has already been built; the error arrives too late
+            correct: true
+          - text: "None: it is the recommended place"
+          - text: FastAPI ignores the `yield`
+          - text: The dependency runs twice
+        explanation: Preconditions are validated before yield; afterward you only release resources.
+      - id: scope-request
+        kind: single
+        prompt: What is `Depends(get_db, scope="request")` for in recent FastAPI?
+        options:
+          - text: Closing the resource before the response is sent
+            correct: true
+          - text: Sharing the session across all requests
+          - text: Disabling the dependency cache
+          - text: Declaring a permission
+        explanation: It arrived in 0.121 for yield dependencies that must close before responding.
+      - id: private-docs
+        kind: single
+        prompt: Your API is private. What do you do with `/docs` and `/openapi.json` in production?
+        options:
+          - text: Disable them or protect them with internal authentication
+            correct: true
+          - text: "Leave them open: no harm done"
+          - text: Move them to `/docs2`
+          - text: Delete the models so they do not appear
+        explanation: Open documentation is a complete map of the API for an attacker.
+      - id: contract-ci
+        kind: single
+        prompt: How do you catch a change that breaks clients in continuous integration?
+        options:
+          - text: By comparing `openapi.json` with the previous version
+            correct: true
+          - text: By reviewing production logs
+          - text: By waiting for clients to complain
+          - text: By counting the routes
+        explanation: Removing or renaming fields is an incompatible change that must be versioned.
+      - id: router-benefits
+        kind: multiple
+        prompt: What are the benefits of organizing the API into one `APIRouter` per domain?
+        options:
+          - text: Consistent prefixes and tags
+            correct: true
+          - text: Shared dependencies declared once
+            correct: true
+          - text: Modules that are easier to test and maintain
+            correct: true
+          - text: It disables validation
+          - text: It removes the need for OpenAPI
+        explanation: "`main.py` only assembles the modules."
+      - id: request-flow
+        kind: order
+        prompt: Put what happens in a request to a route with a `yield` dependency in order.
+        steps:
+          - FastAPI resolves dependencies up to the `yield`
+          - The body is validated with Pydantic
+          - The handler runs
+          - The output is filtered with `response_model`
+          - The dependency's `finally` runs
+        explanation: Prepare, validate, run, filter and clean up.
+      - id: include-fill
+        kind: fill
+        prompt: The method that adds a router to the application is `app.____(router)`.
+        accept:
+          - include_router
+        explanation: That way main.py only assembles the modules.

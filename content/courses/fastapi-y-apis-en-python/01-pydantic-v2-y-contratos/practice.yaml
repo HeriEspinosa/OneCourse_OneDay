@@ -3,75 +3,138 @@ shared:
   language: python
   entry: validate_user_payload
   visibleTests:
-    - name: 'Modo laxo normaliza email, convierte age texto y aplica role por defecto'
+    - name: Modo laxo normaliza email, convierte age texto y aplica role por defecto
       args:
-        - { email: '  Ana@Acme.IO ', age: '28' }
+        - email: "  Ana@Acme.IO "
+          age: "28"
         - false
       expected:
         ok: true
-        data: { email: ana@acme.io, age: 28, role: member }
+        data:
+          email: ana@acme.io
+          age: 28
+          role: member
         errors: []
-    - name: 'Modo estricto rechaza age como cadena'
+    - name: Modo estricto rechaza age como cadena
       args:
-        - { email: ana@acme.io, age: '28', role: editor }
+        - email: ana@acme.io
+          age: "28"
+          role: editor
         - true
       expected:
         ok: false
         data: null
         errors:
-          - { loc: [age], code: int_type }
-    - name: 'Rechaza claves extra (mass assignment) y múltiples errores ordenados'
+          - loc:
+              - age
+            code: int_type
+    - name: Rechaza claves extra (mass assignment) y múltiples errores ordenados
       args:
-        - { email: invalido, age: 15, role: root, is_superuser: true }
+        - email: invalido
+          age: 15
+          role: root
+          is_superuser: true
         - false
       expected:
         ok: false
         data: null
         errors:
-          - { loc: [age], code: out_of_range }
-          - { loc: [email], code: invalid_email }
-          - { loc: [is_superuser], code: extra_forbidden }
-          - { loc: [role], code: invalid_role }
-    - name: 'Booleano en age siempre falla (incluso en modo laxo)'
+          - loc:
+              - age
+            code: out_of_range
+          - loc:
+              - email
+            code: invalid_email
+          - loc:
+              - is_superuser
+            code: extra_forbidden
+          - loc:
+              - role
+            code: invalid_role
+    - name: Booleano en age siempre falla (incluso en modo laxo)
       args:
-        - { email: dev@acme.io, age: true }
+        - email: dev@acme.io
+          age: true
         - false
       expected:
         ok: false
         data: null
         errors:
-          - { loc: [age], code: int_type }
+          - loc:
+              - age
+            code: int_type
   hidden:
-    count: 16
+    count: 12
     args:
       - type: pick
         values:
-          - { email: 'USER@Example.COM', age: 30, role: admin }
-          - { email: '  luis@sub.acme.org  ', age: ' 45 ', role: editor }
-          - { email: 'marta@acme.io', age: 18 }
-          - { email: 'diego@acme.io', age: 120, role: null }
-          - { email: 'carlos@acme.io', age: 17, role: member }
-          - { email: 'elena@acme.io', age: 121, role: member }
-          - { email: 'no-at-sign.com', age: 25 }
-          - { email: 'user@localhost', age: 25 }
-          - { email: 'a b@acme.io', age: 25 }
-          - { email: '   ', age: 25 }
-          - { email: 12345, age: 25 }
-          - { age: 25 }
-          - { email: 'ana@acme.io' }
-          - { email: 'ana@acme.io', age: 25.0 }
-          - { email: 'ana@acme.io', age: false }
-          - { email: 'ana@acme.io', age: '-10' }
-          - { email: 'ana@acme.io', age: '25.5' }
-          - { email: 'ana@acme.io', age: 30, role: owner, balance: 9999 }
-          - { email: null, age: null, role: 42, extra_a: 1, extra_b: 2 }
-          - { email: 'ok@acme.io', age: '+40', role: member }
+          - email: USER@Example.COM
+            age: 30
+            role: admin
+          - email: "  luis@sub.acme.org  "
+            age: " 45 "
+            role: editor
+          - email: marta@acme.io
+            age: 18
+          - email: diego@acme.io
+            age: 120
+            role: null
+          - email: carlos@acme.io
+            age: 17
+            role: member
+          - email: elena@acme.io
+            age: 121
+            role: member
+          - email: no-at-sign.com
+            age: 25
+          - email: user@localhost
+            age: 25
+          - email: a b@acme.io
+            age: 25
+          - email: "   "
+            age: 25
+          - email: 12345
+            age: 25
+          - age: 25
+          - email: ana@acme.io
+          - email: ana@acme.io
+            age: 25
+          - email: ana@acme.io
+            age: false
+          - email: ana@acme.io
+            age: "-10"
+          - email: ana@acme.io
+            age: "25.5"
+          - email: ana@acme.io
+            age: 30
+            role: owner
+            balance: 9999
+          - email: null
+            age: null
+            role: 42
+            extra_a: 1
+            extra_b: 2
+          - email: ok@acme.io
+            age: "+40"
+            role: member
       - type: bool
     edgeCases:
-      - args: [{}, false]
-      - args: [{}, true]
-      - args: [{ email: 'a@b.co', age: true, role: member }, false]
-      - args: [{ email: 'a@b.co', age: '20', is_admin: true }, true]
+      - args:
+          - {}
+          - false
+      - args:
+          - {}
+          - true
+      - args:
+          - email: a@b.co
+            age: true
+            role: member
+          - false
+      - args:
+          - email: a@b.co
+            age: "20"
+            is_admin: true
+          - true
     reference: |
       import re
 
@@ -144,6 +207,8 @@ content:
   es:
     title: Validador de contratos tipo Pydantic v2
     instructions: |
+      **Contexto:** Una plataforma de cursos en línea descubrió que cualquiera podía registrarse como administrador enviando `{"role": "admin"}` y que la edad llegaba a veces como texto. Antes de migrar a los nuevos contratos de Pydantic, el equipo quiere una versión en Python puro de las reglas de validación para entender exactamente qué se acepta y qué se rechaza. Vas a programarla.
+
       Implementa `validate_user_payload(payload, strict=False)` usando solo la biblioteca estándar de Python. Simula un esquema de entrada `UserCreate` con `extra="forbid"`, modo laxo/estricto y errores estructurados:
 
       - **Claves permitidas**: únicamente `email`, `age` y `role`. Por cada clave extra en `payload`, registra `{"loc": [clave], "code": "extra_forbidden"}`.
@@ -175,6 +240,8 @@ content:
   en:
     title: Pydantic v2-style contract validator
     instructions: |
+      **Context:** An online learning platform discovered that anyone could register as an administrator by sending `{"role": "admin"}` and that age sometimes arrived as text. Before migrating to the new Pydantic contracts, the team wants a plain-Python version of the validation rules to understand exactly what is accepted and what is rejected. You are going to program it.
+
       Implement `validate_user_payload(payload, strict=False)` using only the Python standard library. It models a `UserCreate` input contract with `extra="forbid"`, lax/strict mode and structured errors:
 
       - **Allowed keys**: only `email`, `age` and `role`. For each unexpected key in `payload`, record `{"loc": [key], "code": "extra_forbidden"}`.

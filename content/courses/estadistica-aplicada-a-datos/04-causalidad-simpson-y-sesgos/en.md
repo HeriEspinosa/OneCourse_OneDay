@@ -2,48 +2,68 @@
 title: Causality, Simpson's paradox and bias
 slug: causality-simpsons-paradox-and-bias
 objective: Diagnose Simpson's paradox, confounding variables and selection bias when auditing business reports before making decisions.
-minutes: 45
+minutes: 50
 ---
 
-## Correlation is not causation: confounding variables
+## The real-world situation
 
-In observational data, two metrics often move together without one causing the other. The usual culprit is a **confounding variable** (`Z`): an upstream factor that drives both exposure (`X`) and outcome (`Y`).
+The sales leadership of a software company presents the quarterly report with two urgent proposals. The first: retire the new consultative script B, because it closes 20% of opportunities versus 32% for the classic script A. The second: cut the customer onboarding budget, because the survey shows 94% satisfaction and workshop attendees retain 34 points better, "so it already works on its own." Both proposals look obvious with the numbers in hand. Both are mistakes: the first because of Simpson's paradox, the second because of survivorship and self-selection bias.
 
-A classic SaaS example: accounts that open support tickets churn *less* than accounts that never contact support. Should you ship bugs to boost retention? No—**active product usage (`Z`)** drives both heavier engagement (which triggers occasional tickets) and higher renewal. Isolating a true causal effect requires randomization (controlled experiments) or adjusting for pre-treatment confounders.
+## The concept
 
-## Simpson's paradox in aggregated data
+**Correlation is not causation.** In observational data, two variables can move together without one causing the other. The usual explanation is a **confounding variable** (`Z`): a prior factor that influences both the exposure (`X`) and the outcome (`Y`). A software example: accounts that open support tickets cancel less than those that never contact support. Should you introduce bugs to improve retention? No: the customer's **real activity** causes both heavy use, where questions arise, and renewal. To isolate a causal effect, you need to **randomize** (a controlled experiment) or control for pre-treatment variables.
 
-**Simpson's paradox** occurs when a trend present inside **every subgroup** reverses completely once groups are pooled. It happens when a confounder skews the mix of subgroups that have different baseline rates.
+**Simpson's paradox.** A trend present in **every subgroup** reverses when the data is added up. It happens when a confounder unevenly distributes groups with different base rates.
 
-Compare two sales playbooks evaluated on 1,200 leads each:
+**Selection bias.** Many reports fail before calculating anything because the data **arrives already filtered**:
 
-| Segment | New Playbook (B) | Legacy Script (A) | Segment winner |
-|---|---|---|---|
-| **SMB** (higher baseline close) | 80 / 200 = **40%** | 360 / 1,000 = **36%** | Playbook B (+4 pp) |
-| **Enterprise** (lower baseline close) | 160 / 1,000 = **16%** | 24 / 200 = **12%** | Playbook B (+4 pp) |
-| **Pooled total** | 240 / 1,200 = **20%** | 384 / 1,200 = **32%** | **Script A (+12 pp)** |
-
-Playbook B beats Script A in **both** segments, yet looks 12 percentage points worse overall because it handled 83% Enterprise accounts (longer cycles, lower baseline conversion) while Script A handled 83% SMB leads. Without stratifying on the pre-treatment confounder (segment), leadership would kill the stronger playbook.
-
-## Survivorship bias and other selection biases
-
-Many analyses fail before a single formula runs because the dataset is **already filtered**:
-
-| Bias | What is missing or distorted | Real data example |
+| Bias | What disappears or gets distorted | Example |
 |---|---|---|
-| **Survivorship** | Churned or failed units drop out of the sample | Surveying only customers still active at month 6 and overstating onboarding satisfaction |
-| **Self-selection** | More motivated users opt into the treatment | Comparing retention of optional workshop attendees against non-attendees |
-| **Right-censoring** | Recent cohorts have not had enough time to convert | Computing 90-day LTV while mixing in users acquired 15 days ago without censoring |
+| **Survivorship** | Those who left are missing from the sample | Surveying only customers still active after six months |
+| **Self-selection** | The most motivated choose the treatment | Comparing voluntary workshop attendees with non-attendees |
+| **Censoring or window** | Recent cohorts have not had time to complete the event | Calculating 90-day value mixing customers acquired 15 days ago |
 
-Just as Abraham Wald discovered when analyzing bullet holes on bombers that made it back to base, the decisive signal often lives in the rows that **never entered your table**.
+As Abraham Wald showed when studying the hits on bombers that **did** return to base, the decisive data is often in the rows that never reached your table.
 
-## Antipatterns when auditing business reports
+**Confounder, mediator and collider.** Stratifying by a pre-treatment **confounder** removes bias. Adjusting for a **mediator** (a variable the effect passes through) or a **collider** (a variable caused by both the exposure and the outcome) creates new bias. That is why you should draw the causal arrows before segmenting.
 
-- **✗ Acting on a single pooled KPI** even when `p < 0.0001`; a larger sample only makes a biased estimate more precise—it never removes bias.
-- **✓ Audit who is missing from the SQL query first** (survivorship and censoring) and inspect the mix across pre-treatment variables.
-- **✗ Slicing by "every available column" without causal reasoning.**
-- **✓ Separate pre-treatment confounders** (adjust for them) from post-treatment outcomes (adjusting for them introduces bias).
+## Worked example
 
-:::callout[Causal rule: draw the arrows before slicing]{type="warning"}
-Arithmetic alone cannot resolve Simpson's paradox—the causal graph decides. Stratifying on a pre-treatment **confounder** removes bias; stratifying on a **mediator** or **collider** (variables affected after treatment) manufactures bias where none existed.
+Each script was tested on 1,200 opportunities:
+
+| Segment | New script (B) | Classic script (A) | Winner |
+|---|---|---|---|
+| **SMB** (easier close) | 80 / 200 = **40%** | 360 / 1,000 = **36%** | B (+4 points) |
+| **Enterprise** (complex close) | 160 / 1,000 = **16%** | 24 / 200 = **12%** | B (+4 points) |
+| **Total** | 240 / 1,200 = **20%** | 384 / 1,200 = **32%** | **A (+12 points)** |
+
+Script B wins in **both** segments but loses in the total because 83% of its opportunities were enterprise deals, with long cycles and lower close rates, while A received 83% SMBs. The right decision is to keep B and, from now on, **assign scripts at random** within each segment.
+
+On onboarding: the 94% satisfaction comes only from customers still active after six months, and workshop attendees are volunteers, probably more committed from the start. Neither figure proves that onboarding works or that it can be cut. The proposal is an experiment: invite a random half of new customers to the workshop and compare 90-day retention.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Consequence | Alternative |
+|---|---|---|
+| Deciding on a single aggregate metric | The best option is killed by a mix effect | Break down by pre-treatment confounders |
+| Believing a huge sample fixes bias | It only makes a biased result more precise | First check who is missing from the data |
+| Segmenting by every available column | Adjusting for mediators or colliders | Draw the causal graph before segmenting |
+| Comparing volunteers with non-volunteers | Prior motivation is credited to the treatment | Random assignment |
+| Measuring recent cohorts with the same window | Artificially low results | Compare cohorts of the same age |
+
+## Professional judgment
+
+Faced with a report with an "obvious" conclusion, a professional asks three questions before looking at the numbers: **who is missing** from the data, **how each group was assigned** and **what other variable** could explain both the cause and the effect. They prefer a small, well-designed experiment to a huge correlation. When they cannot experiment, they compare groups that are similar on pre-treatment variables and state the conclusion with appropriate caution: "associated with," not "causes." And they explain Simpson's paradox with a table by segment, which convinces a committee better than any formula.
+
+## Checklist
+
+- [ ] I checked who is missing from the data: churned customers, recent cohorts, filters.
+- [ ] I reviewed how each group was assigned and whether there was self-selection.
+- [ ] I broke results down by pre-treatment confounders.
+- [ ] I avoided adjusting for mediators or colliders.
+- [ ] I proposed a randomized experiment when possible.
+- [ ] I reported associations as associations, not as causes.
+
+:::callout[Key idea]{type="key"}
+Before trusting an aggregate metric, ask who is missing, how the groups were formed and which confounder is at work: good causal diagnosis keeps you from killing the best strategy because of a mix effect.
 :::

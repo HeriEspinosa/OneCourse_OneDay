@@ -1,0 +1,120 @@
+type: CODE
+shared:
+  language: python
+  entry: monthly_totals
+  visibleTests:
+    - name: El mes sin ventas aparece con 0
+      args:
+        - - { date: '2026-01-15', amount: 100 }
+          - { date: '2026-03-02', amount: 50 }
+          - { date: '2026-01-31', amount: 19.99 }
+      expected:
+        - { month: '2026-01', total: 119.99 }
+        - { month: '2026-02', total: 0 }
+        - { month: '2026-03', total: 50 }
+    - name: Las fechas ilegibles o inexistentes se descartan
+      args:
+        - - { date: '2026-02-29', amount: 100 }
+          - { date: '15/01/2026', amount: 30 }
+          - { date: null, amount: 10 }
+          - { date: '2026-04-10', amount: 45.1 }
+          - { date: '', amount: 5 }
+      expected:
+        - { month: '2026-04', total: 45.1 }
+    - name: Cambio de año, orden de entrada desordenado y devoluciones
+      args:
+        - - { date: '2026-01-15', amount: 100 }
+          - { date: '2025-11-20', amount: 80 }
+          - { date: '2026-01-31', amount: -20 }
+      expected:
+        - { month: '2025-11', total: 80 }
+        - { month: '2025-12', total: 0 }
+        - { month: '2026-01', total: 80 }
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 10
+        of:
+          type: object
+          fields:
+            date: { type: pick, values: ['2026-01-15', '2026-01-31', '2026-03-02', '2025-12-30', '2026-04-10', '2026-02-29', '15/01/2026', '', null] }
+            amount: { type: pick, values: [100, 19.99, 0, -20, 250.5, 45.1] }
+    edgeCases:
+      - args: [[]]
+      - args: [[{ date: '2026-02-29', amount: 10 }, { date: '15/01/2026', amount: 30 }]]
+      - args: [[{ date: '2026-03-02', amount: 19.99 }, { date: '2026-03-02', amount: -19.99 }]]
+      - args: [[{ date: '2026-01-15', amount: 19.99 }, { date: '2026-01-31', amount: 19.99 }, { date: '2026-01-15', amount: 19.99 }]]
+    reference: |
+      from datetime import datetime
+
+      def monthly_totals(rows):
+          totals = {}
+          for row in rows:
+              raw = row.get("date")
+              if not isinstance(raw, str) or not raw:
+                  continue
+              try:
+                  day = datetime.strptime(raw, "%Y-%m-%d")
+              except ValueError:
+                  continue
+              key = (day.year, day.month)
+              totals[key] = totals.get(key, 0.0) + float(row["amount"])
+          if not totals:
+              return []
+          year, month = min(totals)
+          end = max(totals)
+          result = []
+          while (year, month) <= end:
+              result.append({
+                  "month": f"{year:04d}-{month:02d}",
+                  "total": round(totals.get((year, month), 0.0), 2),
+              })
+              month += 1
+              if month == 13:
+                  year, month = year + 1, 1
+          return result
+content:
+  es:
+    title: Los ingresos mes a mes
+    instructions: |
+      **Contexto:** Nuria, analista de una cadena de gimnasios, presentó un gráfico de ingresos en el que agosto, el mes en que un centro cerró por obras, simplemente no aparecía. El crecimiento de septiembre se calculó contra julio. Antes de rehacer el informe, quiere una función que construya la serie mensual completa, igual que `resample("ME").sum()`, para comprobar sus resultados. Vas a programarla.
+
+      Escribe `monthly_totals(rows)`, que recibe una lista de diccionarios `{'date': …, 'amount': …}` y devuelve los ingresos por mes:
+
+      1. **Fecha:** `date` es un texto con formato `AAAA-MM-DD`. Si es `None`, está vacío, tiene otro formato o no es una fecha real (por ejemplo, `'2026-02-29'`), descarta la fila, como harían `to_datetime(..., errors="coerce")` y `dropna`.
+      2. **Agrupa** por año y mes y suma `amount`, que siempre es un número y puede ser negativo por devoluciones.
+      3. **Calendario completo:** incluye todos los meses entre el primero y el último con datos, en orden cronológico, aunque las filas lleguen desordenadas. Los meses sin filas valen `0`.
+      4. **Redondea** cada total a 2 decimales.
+
+      Cada elemento del resultado es `{'month': 'AAAA-MM', 'total': …}`. Si no queda ninguna fila válida, devuelve `[]`.
+
+      Pista: `datetime.strptime(texto, "%Y-%m-%d")` lanza `ValueError` si la fecha no es válida.
+    starter: |
+      from datetime import datetime
+
+      def monthly_totals(rows):
+          # 1. Fecha válida  2. Agrupar por (año, mes)  3. Rellenar meses vacíos  4. Redondear
+          pass
+  en:
+    title: Revenue month by month
+    instructions: |
+      **Context:** Nuria, an analyst at a gym chain, presented a revenue chart in which August, the month a location closed for renovation, simply did not appear. September's growth was calculated against July. Before redoing the report, Nuria wants a function that builds the complete monthly series, just like `resample("ME").sum()`, to check the results. You are going to program it.
+
+      Write `monthly_totals(rows)`, which receives a list of dictionaries `{'date': …, 'amount': …}` and returns revenue by month:
+
+      1. **Date:** `date` is text in `YYYY-MM-DD` format. If it is `None`, empty, in another format or not a real date (for example, `'2026-02-29'`), discard the row, as `to_datetime(..., errors="coerce")` and `dropna` would.
+      2. **Group** by year and month and sum `amount`, which is always a number and may be negative because of refunds.
+      3. **Complete calendar:** include every month between the first and the last with data, in chronological order, even if the rows arrive unordered. Months without rows are `0`.
+      4. **Round** each total to 2 decimals.
+
+      Each result item is `{'month': 'YYYY-MM', 'total': …}`. If no valid row remains, return `[]`.
+
+      Hint: `datetime.strptime(text, "%Y-%m-%d")` raises `ValueError` if the date is not valid.
+    starter: |
+      from datetime import datetime
+
+      def monthly_totals(rows):
+          # 1. Valid date  2. Group by (year, month)  3. Fill empty months  4. Round
+          pass
