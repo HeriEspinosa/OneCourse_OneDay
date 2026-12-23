@@ -18,6 +18,7 @@ import {
   chooseOption,
   practiceStatus,
   startPractice,
+  runCode,
   submitCode,
   submitQuiz,
 } from '@/app/actions/practice';
@@ -390,6 +391,14 @@ function ActivePractice({
         busy={busy}
         result={outcome?.result as CodeResult | undefined}
         integrity={integrity}
+        onRunServer={async (code) => {
+          const res = await runCode(attemptId, code);
+          if (!res.ok) {
+            onError(res.error, res.retryAt);
+            return null;
+          }
+          return res.run;
+        }}
         onSubmit={async (code) => {
           setBusy(true);
           const res = await submitCode(attemptId, code, integrity.snapshot());

@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageMetadata({
     locale,
     title: t.nav.courses,
-    description: t.meta.homeDescription,
+    description: t.meta.coursesDescription,
     paths: Object.fromEntries(LOCALES.map((l) => [l, routes.courses(l)])),
   });
 }

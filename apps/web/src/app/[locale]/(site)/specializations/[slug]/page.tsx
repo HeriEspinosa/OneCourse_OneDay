@@ -32,7 +32,9 @@ export async function generateMetadata({
   if (!spec) return {};
   return pageMetadata({
     locale,
-    title: spec.seoTitle ?? spec.title,
+    // Algunas rutas y especializaciones comparten nombre: el tipo evita títulos duplicados.
+    title:
+      spec.seoTitle ?? fmt(getMessages(locale).specializations.metaTitle, { title: spec.title }),
     description: spec.seoDescription ?? spec.summary,
     paths: Object.fromEntries(
       LOCALES.flatMap((l) =>

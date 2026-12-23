@@ -3,7 +3,9 @@ export const es = {
   meta: {
     homeTitle: 'OneCourse OneDay · Cursos prácticos con el Método ONE',
     homeDescription:
-      'Aprende con el Método ONE: un concepto, una práctica, un día. Cursos rápidos de tecnología, negocios y más, con prácticas reales que se califican en el servidor.',
+      'Aprende con el Método ONE: un concepto, una práctica, un día. Cursos rápidos de tecnología, negocios y más, con prácticas reales calificadas en el servidor.',
+    coursesDescription:
+      'Catálogo de cursos online gratis de programación, datos, IA, diseño y negocios. Cada curso se termina en un día, con prácticas calificadas y certificado.',
   },
   nav: {
     explore: 'Explorar',
@@ -206,6 +208,7 @@ export const es = {
       INDUSTRY: 'Cursos aplicados al sector donde trabajas.',
       TECHNOLOGY: 'Herramientas y lenguajes, siempre con práctica.',
     },
+    metaContext: 'Cursos gratis de un día, con una práctica calificada en cada concepto.',
     courses: 'Cursos',
     related: 'Te puede llevar a',
     children: 'Secciones',
@@ -227,6 +230,8 @@ export const es = {
   paths: {
     title: 'Rutas',
     lead: 'Secuencias de cursos ONE: un curso por día hasta dominar un rol.',
+    metaDescription:
+      'Rutas de aprendizaje gratis: cursos ordenados, uno por día, para dominar un rol en tecnología, datos, diseño o negocios, con certificado verificable.',
     day: 'Día {n}',
     days: '{n} días',
     inSpecializations: 'Forma parte de',
@@ -235,6 +240,9 @@ export const es = {
   specializations: {
     title: 'Especializaciones',
     lead: 'Rutas encadenadas hacia una competencia profesional completa.',
+    metaTitle: 'Especialización: {title}',
+    metaDescription:
+      'Especializaciones online gratis: rutas encadenadas con prácticas calificadas y certificado verificable para lograr una competencia profesional completa.',
     outcomes: 'Lo que lograrás',
     paths: 'Rutas incluidas',
   },

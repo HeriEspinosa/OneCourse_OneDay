@@ -7,6 +7,7 @@ export * from './code/schema';
 export * from './code/runner';
 export * from './code/grader';
 export * from './code/compare';
+export * from './code/signature';
 export { validateStudentSql } from './code/sql';
 export {
   runHtmlChecks,

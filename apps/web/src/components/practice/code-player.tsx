@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Check, EyeOff, FlaskConical, RotateCcw, ShieldAlert, X } from 'lucide-react';
 import type { CodeResult, CodeView } from '@one/practice';
 import {
+  isCompiledLanguage,
   runHtmlChecks,
   sameOutput,
   type HtmlCheckFailure,
@@ -25,6 +26,11 @@ interface Props {
   busy: boolean;
   integrity: { onPaste: (chars: number) => void; onKey: () => void };
   onSubmit: (code: string) => void;
+  /**
+   * Rust, Go y C# no se ejecutan en el navegador: «Probar» los envía al servidor.
+   * Devuelve null si la petición falla (el panel ya muestra el error).
+   */
+  onRunServer?: (code: string) => Promise<BrowserRunResult | null>;
 }
 
 const show = (v: unknown) => JSON.stringify(v);
@@ -59,6 +65,7 @@ export function CodePlayer({
   busy,
   integrity,
   onSubmit,
+  onRunServer,
 }: Props) {
   const [code, setCode] = useState(view.starter);
   const [loaded, setLoaded] = useState(false);
@@ -102,6 +109,12 @@ export function CodePlayer({
   const runVisible = async () => {
     if (view.language === 'html') return;
     setRunning(true);
+    if (isCompiledLanguage(view.language)) {
+      const remote = onRunServer ? await onRunServer(code) : null;
+      if (remote) setLocal(remote);
+      setRunning(false);
+      return;
+    }
     setLocal(
       await runInBrowser({
         language: view.language,

@@ -5,6 +5,8 @@ export const en: Messages = {
     homeTitle: 'OneCourse OneDay · Hands-on courses with the ONE Method',
     homeDescription:
       'Learn with the ONE Method: one concept, one practice, one day. Fast courses in technology, business and more, with real practice graded on the server.',
+    coursesDescription:
+      'Catalog of free online courses in programming, data, AI, design and business. Finish each course in one day, with graded practice and a certificate.',
   },
   nav: {
     explore: 'Explore',
@@ -206,6 +208,7 @@ export const en: Messages = {
       INDUSTRY: 'Courses applied to the sector you work in.',
       TECHNOLOGY: 'Tools and languages, always with practice.',
     },
+    metaContext: 'Free one-day courses with a graded practice in every concept.',
     courses: 'Courses',
     related: 'Can lead you to',
     children: 'Sections',
@@ -227,6 +230,8 @@ export const en: Messages = {
   paths: {
     title: 'Paths',
     lead: 'Sequences of ONE courses: one course per day until you master a role.',
+    metaDescription:
+      'Free learning paths: ordered courses, one per day, to master a role in technology, data, design or business, with a verifiable certificate.',
     day: 'Day {n}',
     days: '{n} days',
     inSpecializations: 'Part of',
@@ -235,6 +240,9 @@ export const en: Messages = {
   specializations: {
     title: 'Specializations',
     lead: 'Chained paths toward a complete professional competency.',
+    metaTitle: 'Specialization: {title}',
+    metaDescription:
+      'Free online specializations: chained paths with graded practice and a verifiable certificate, built to reach a complete professional competency.',
     outcomes: 'What you will achieve',
     paths: 'Included paths',
   },

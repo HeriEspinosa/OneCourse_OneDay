@@ -71,7 +71,7 @@ export default async function PathPage({ params }: PageProps<'/[locale]/paths/[s
         ) : null}
       </PageHero>
       <div className="container-one grid gap-12 py-12 lg:grid-cols-[1.6fr_1fr]">
-        <DayTimeline courses={path.courses} locale={locale} />
+        <DayTimeline courses={path.courses} locale={locale} headingLevel="h2" />
         <aside className="space-y-8">
           <CertificateCard kind="PATH" locale={locale} />
           {path.specializations.length ? (

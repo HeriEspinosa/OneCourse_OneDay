@@ -79,7 +79,16 @@ export function TermChips({
   );
 }
 
-export function PathCard({ path, locale }: { path: Path; locale: Locale }) {
+export function PathCard({
+  path,
+  locale,
+  headingLevel: Heading = 'h3',
+}: {
+  path: Path;
+  locale: Locale;
+  /** `h2` cuando las tarjetas van directamente bajo el título de la página, para no saltar niveles. */
+  headingLevel?: 'h2' | 'h3';
+}) {
   const t = getMessages(locale);
   return (
     <article className="card card-hover group relative flex flex-col p-5">
@@ -90,11 +99,11 @@ export function PathCard({ path, locale }: { path: Path; locale: Locale }) {
         </span>
         <span className="text-sm text-muted">· {formatMinutes(path.minutes, locale)}</span>
       </div>
-      <h3 className="mt-3 text-xl font-bold">
+      <Heading className="mt-3 text-xl font-bold">
         <Link href={routes.path(locale, path.slug)} className="after:absolute after:inset-0">
           {path.title}
         </Link>
-      </h3>
+      </Heading>
       <p className="mt-2 text-[0.95rem] text-muted">{path.summary}</p>
       <div className="mt-auto flex gap-1 pt-5" aria-hidden>
         {Array.from({ length: path.courseCount }, (_, i) => (

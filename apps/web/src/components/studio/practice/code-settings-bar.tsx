@@ -3,7 +3,16 @@
 import type { Messages } from '@/i18n';
 import type { Locale, PracticeDraft } from './model';
 
-const CODE_LANGUAGES = ['javascript', 'typescript', 'python', 'sql', 'html'] as const;
+const CODE_LANGUAGES = [
+  'javascript',
+  'typescript',
+  'python',
+  'sql',
+  'html',
+  'rust',
+  'go',
+  'csharp',
+] as const;
 
 interface Props {
   draft: PracticeDraft;

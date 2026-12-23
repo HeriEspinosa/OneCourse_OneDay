@@ -1,8 +1,26 @@
 import { z } from 'zod';
 import type { HtmlCheck } from './html';
+import { checkValue, isCompiledLanguage, parseSignature, type CodeSignature } from './signature';
 
-export const CODE_LANGUAGES = ['javascript', 'typescript', 'python', 'sql', 'html'] as const;
+export const CODE_LANGUAGES = [
+  'javascript',
+  'typescript',
+  'python',
+  'sql',
+  'html',
+  'rust',
+  'go',
+  'csharp',
+] as const;
 export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
+
+/** Firma tipada: obligatoria en Rust, Go y C# (ver `signature.ts`). */
+const signatureSchema = z
+  .object({
+    params: z.array(z.string().min(1)).max(8),
+    returns: z.string().min(1),
+  })
+  .strict();
 
 /** Generador de argumentos aleatorios para los tests ocultos. */
 export type ArgGen =
@@ -121,6 +139,8 @@ export const codeAuthoringSchema = z
       .optional(),
     /** Solo HTML: comprobaciones visibles (el estudiante las ve y las ejecuta en su navegador). */
     html: z.object({ checks: z.array(htmlCheckSchema).min(1) }).optional(),
+    /** Solo Rust, Go y C#: tipos de los parámetros y del resultado de la función. */
+    signature: signatureSchema.optional(),
     visibleTests: z.array(visibleTest).default([]),
     hidden: z
       .object({
@@ -156,6 +176,10 @@ export const codeAuthoringSchema = z
   .refine((a) => a.language === 'html' || a.visibleTests.length > 0, {
     message: 'necesita al menos un test visible',
     path: ['visibleTests'],
+  })
+  .refine((a) => !isCompiledLanguage(a.language) || a.signature, {
+    message: 'un ejercicio en Rust, Go o C# necesita `signature` (tipos de parámetros y resultado)',
+    path: ['signature'],
   });
 
 export type CodeAuthoring = z.infer<typeof codeAuthoringSchema>;
@@ -169,6 +193,8 @@ export interface CodeSpec {
   starter: string;
   sql?: { schema: string; orderMatters: boolean };
   html?: { checks: HtmlCheck[] };
+  /** Solo Rust, Go y C#. Es pública: el estudiante ve los tipos en el código inicial. */
+  signature?: CodeSignature;
   visibleTests: Array<{ name?: string; args: unknown[]; expected: unknown }>;
   hiddenCount: number;
   timeoutMs: number;
@@ -200,6 +226,8 @@ export function splitCode(authoring: CodeAuthoring): {
   ) {
     issues.push(`hidden.reference: no define la función "${authoring.entry}"`);
   }
+  if (isCompiledLanguage(authoring.language) && authoring.signature)
+    issues.push(...checkSignatureData(authoring, authoring.signature));
   return {
     spec: {
       kind: 'CODE',
@@ -210,6 +238,7 @@ export function splitCode(authoring: CodeAuthoring): {
       starter: authoring.starter,
       ...(authoring.sql ? { sql: authoring.sql } : {}),
       ...(html && authoring.html ? { html: authoring.html } : {}),
+      ...(authoring.signature ? { signature: authoring.signature } : {}),
       visibleTests: html ? [] : authoring.visibleTests,
       hiddenCount: html
         ? authoring.hidden.checks.length
@@ -226,6 +255,38 @@ export function splitCode(authoring: CodeAuthoring): {
     },
     issues,
   };
+}
+
+/**
+ * Comprueba que los datos del ejercicio encajan en la firma: así un error de autoría (un 2.5 donde
+ * se declaró `int`) se detecta al importar y no como un fallo misterioso del estudiante.
+ */
+function checkSignatureData(authoring: CodeAuthoring, signature: CodeSignature): string[] {
+  const parsed = parseSignature(signature);
+  if (!parsed.ok) return parsed.errors;
+  const { params, returns } = parsed.value;
+  const issues: string[] = [];
+  const checkArgs = (args: unknown[], where: string) => {
+    if (args.length !== params.length) {
+      issues.push(`${where}: tiene ${args.length} argumentos y la firma declara ${params.length}`);
+      return;
+    }
+    params.forEach((node, i) => {
+      const issue = checkValue(node, args[i], `argumento ${i + 1}`);
+      if (issue) issues.push(`${where}: ${issue}`);
+    });
+  };
+  authoring.visibleTests.forEach((t, i) => {
+    checkArgs(t.args, `visibleTests[${i}]`);
+    const issue = checkValue(returns, t.expected, 'expected');
+    if (issue) issues.push(`visibleTests[${i}]: ${issue}`);
+  });
+  authoring.hidden.edgeCases.forEach((e, i) => checkArgs(e.args, `hidden.edgeCases[${i}]`));
+  if (authoring.hidden.args.length && authoring.hidden.args.length !== params.length)
+    issues.push(
+      `hidden.args: define ${authoring.hidden.args.length} generadores y la firma declara ${params.length} parámetros`,
+    );
+  return issues;
 }
 
 /** Lo que recibe el navegador: la spec ya es pública (los tests ocultos no viajan). */

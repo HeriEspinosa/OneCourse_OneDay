@@ -14,11 +14,14 @@ export function CourseCard({
   locale,
   eyebrow,
   className,
+  headingLevel: Heading = 'h3',
 }: {
   course: Card;
   locale: Locale;
   eyebrow?: string;
   className?: string;
+  /** `h2` cuando las tarjetas van directamente bajo el título de la página, para no saltar niveles. */
+  headingLevel?: 'h2' | 'h3';
 }) {
   const t = getMessages(locale);
   const tags = [...course.terms]
@@ -50,14 +53,14 @@ export function CourseCard({
           <span className="eyebrow">{eyebrow ?? t.course.level[course.level]}</span>
           <OneCycle />
         </div>
-        <h3 className="mt-3 text-xl font-bold leading-snug">
+        <Heading className="mt-3 text-xl font-bold leading-snug">
           <Link
             href={routes.course(locale, course.slug)}
             className="after:absolute after:inset-0 after:rounded-[inherit]"
           >
             {course.title}
           </Link>
-        </h3>
+        </Heading>
         <p className="mt-2 line-clamp-3 text-[0.95rem] text-muted">{course.summary}</p>
         <div className="mt-auto pt-5">
           <div className="flex flex-wrap gap-1.5">
@@ -90,11 +93,19 @@ export function CourseCard({
   );
 }
 
-export function CourseGrid({ courses, locale }: { courses: Card[]; locale: Locale }) {
+export function CourseGrid({
+  courses,
+  locale,
+  headingLevel,
+}: {
+  courses: Card[];
+  locale: Locale;
+  headingLevel?: 'h2' | 'h3';
+}) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {courses.map((course) => (
-        <CourseCard key={course.id} course={course} locale={locale} />
+        <CourseCard key={course.id} course={course} locale={locale} headingLevel={headingLevel} />
       ))}
     </div>
   );

@@ -82,7 +82,9 @@ export async function getCodeRunner(): Promise<CodeRunner> {
     runner = createLocalRunner();
   } else {
     const { createVercelSandboxRunner } = await import('@one/practice/runners/vercel-sandbox');
-    runner = createVercelSandboxRunner();
+    runner = createVercelSandboxRunner({
+      compiledImage: process.env.SANDBOX_IMAGE_COMPILED?.trim() || undefined,
+    });
   }
   return runner;
 }
@@ -95,6 +97,8 @@ export async function getLearning() {
   learning ??= createLearning(getDb(), {
     codeRunner: () => lazyRunner!,
     submitLimiter: rateLimiter('submit', 20, 60),
+    // «Probar» Rust, Go y C# arranca una microVM por ejecución: límite más estricto que los envíos.
+    runLimiter: rateLimiter('run-code', 10, 60),
     issueCertificates: async (userId, courseId) => {
       const issued = await getCertificates().issueEligible(userId, { courseId });
       return issued.map(({ code, kind }) => ({ code, kind }));

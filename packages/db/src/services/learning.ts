@@ -12,6 +12,7 @@ import {
   gradeQuiz,
   gradeSimulation,
   integritySignalsSchema,
+  isCompiledLanguage,
   redactQuizResult,
   renderSimulationView,
   resumeView,
@@ -20,6 +21,7 @@ import {
   type AttemptVariant,
   type CodeKey,
   type CodeResult,
+  type CodeRunResult,
   type CodeRunner,
   type CodeSpec,
   type PracticeKey,
@@ -81,6 +83,8 @@ export interface LearningDeps {
   codeRunner: () => CodeRunner;
   /** Límite de envíos por usuario (anti fuerza bruta). */
   submitLimiter?: RateLimiter;
+  /** Límite de «Probar» en el servidor (Rust, Go y C#): cada ejecución arranca una microVM. */
+  runLimiter?: RateLimiter;
   /** Tras una aprobación: emite los certificados ONE ganados (rutas del curso y sus especializaciones). */
   issueCertificates?: (
     userId: string,
@@ -410,6 +414,33 @@ export function createLearning(db: Db, deps: LearningDeps) {
         score: result.score,
         result,
         integrity: { signals, flags, elapsedMs, codeLength: code.length },
+      });
+    },
+
+    /**
+     * «Probar» los tests visibles en el servidor. Solo para Rust, Go y C#, que no se pueden ejecutar
+     * en el navegador (JavaScript, Python y SQL se prueban allí). No califica ni consume el intento:
+     * los tests visibles ya son públicos y aquí nunca se usan la clave ni los tests ocultos.
+     */
+    async runVisibleCode(userId: string, attemptId: string, code: string): Promise<CodeRunResult> {
+      if (deps.runLimiter) {
+        const res = await deps.runLimiter.limit(`run:${userId}`);
+        if (!res.success) throw new PracticeError('rate-limited', new Date(res.reset));
+      }
+      if (typeof code !== 'string' || code.length > 20_000) throw new PracticeError('invalid');
+      const attempt = await openAttempt(userId, attemptId);
+      if (attempt.submittedAt) throw new PracticeError('invalid');
+      const practice = await loadPractice(attempt.conceptId, attempt.locale);
+      if (practice.type !== 'CODE') throw new PracticeError('invalid');
+      const spec = practice.spec as CodeSpec;
+      if (!isCompiledLanguage(spec.language)) throw new PracticeError('invalid');
+      return deps.codeRunner().run({
+        language: spec.language,
+        code,
+        entry: spec.entry,
+        timeoutMs: spec.timeoutMs,
+        signature: spec.signature,
+        cases: spec.visibleTests.map((t) => ({ args: t.args })),
       });
     },
 

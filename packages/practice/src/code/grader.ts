@@ -102,6 +102,7 @@ export async function gradeCode(params: {
     entry: spec.entry,
     timeoutMs: spec.timeoutMs,
     sql: spec.sql,
+    signature: spec.signature,
   };
 
   const [student, reference] = await Promise.all([
@@ -230,6 +231,7 @@ export async function verifyReference(
     entry: spec.entry,
     timeoutMs: spec.timeoutMs,
     sql: spec.sql,
+    signature: spec.signature,
     code: key.reference,
     cases: [
       ...spec.visibleTests.map((t) => ({ args: t.args })),

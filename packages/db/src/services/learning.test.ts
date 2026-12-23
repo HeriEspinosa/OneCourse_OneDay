@@ -161,6 +161,25 @@ describe.skipIf(!hasDb)('learning (integración)', () => {
     expect(outcome.passed).toBe(false);
     expect(JSON.stringify(outcome.result)).not.toContain('reference');
   });
+
+  it('«Probar» en el servidor solo existe para Rust, Go y C# (el resto se prueba en el navegador)', async () => {
+    const user = await newUser();
+    const id = await conceptId('javascript-esencial', 'arrays');
+    const { attemptId } = await learning.start(user, id, 'es');
+    await expect(
+      learning.runVisibleCode(user, attemptId, 'function sumEven(n) { return 0; }'),
+    ).rejects.toMatchObject({ code: 'invalid' });
+  });
+
+  it('nadie puede «Probar» con el intento de otra persona', async () => {
+    const owner = await newUser();
+    const intruder = await newUser();
+    const id = await conceptId('javascript-esencial', 'arrays');
+    const { attemptId } = await learning.start(owner, id, 'es');
+    await expect(learning.runVisibleCode(intruder, attemptId, 'x')).rejects.toMatchObject({
+      code: 'not-found',
+    });
+  });
 });
 
 describe.skipIf(!hasDb)('anti-fuga: el modelo publicado no contiene secretos', () => {

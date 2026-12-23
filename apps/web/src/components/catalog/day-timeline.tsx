@@ -10,10 +10,13 @@ export function DayTimeline({
   courses,
   locale,
   startDay = 1,
+  headingLevel: Heading = 'h3',
 }: {
   courses: CourseCard[];
   locale: Locale;
   startDay?: number;
+  /** `h2` cuando la línea de tiempo va directamente bajo el título de la página. */
+  headingLevel?: 'h2' | 'h3';
 }) {
   const t = getMessages(locale);
   return (
@@ -25,7 +28,7 @@ export function DayTimeline({
           </span>
           <Link href={routes.course(locale, course.slug)} className="card card-hover flex-1 p-5">
             <p className="eyebrow">{fmt(t.paths.day, { n: startDay + i })}</p>
-            <h3 className="mt-1 text-xl font-bold">{course.title}</h3>
+            <Heading className="mt-1 text-xl font-bold">{course.title}</Heading>
             <p className="mt-1 text-sm text-muted">{course.summary}</p>
             <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-ink-soft">
               <Clock className="size-4" aria-hidden /> {formatMinutes(course.minutes, locale)} ·{' '}

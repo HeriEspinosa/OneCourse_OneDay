@@ -17,17 +17,22 @@ import { breadcrumbLd, conceptLd, pageMetadata } from '@/lib/seo';
 
 // Las páginas con slug se prerenderizan con generateStaticParams; un slug nuevo se renderiza una vez (ISR) y queda en caché.
 export const instant = false;
+// La primera visita a un slug no generado espera la página completa en lugar de recibir antes el shell con
+// estado 200: así un concepto inexistente responde 404 de verdad (con el shell sería un «soft 404»).
+export const ensureStatic = 'navigation';
 
-export async function generateStaticParams({
-  params,
-}: {
-  params: { locale: string; course: string };
-}) {
-  const locale = params.locale === 'en' ? 'en' : 'es';
-  const { courses, concepts } = await publishedSlugs(locale);
-  const course = courses.find((c) => c.slug === params.course);
-  const list = course ? concepts.filter((c) => c.courseId === course.courseId) : [];
-  return list.length ? list.map((c) => ({ concept: c.slug })) : [{ concept: '__none__' }];
+/**
+ * Devuelve curso y concepto juntos: `course` lo genera la página del curso, no un layout, así que Next.js no
+ * lo entrega aquí como parámetro y hay que incluirlo en cada resultado.
+ */
+export async function generateStaticParams({ params }: { params: { locale: string } }) {
+  const { courses, concepts } = await publishedSlugs(params.locale === 'en' ? 'en' : 'es');
+  const courseSlugs = new Map(courses.map((c) => [c.courseId, c.slug]));
+  const list = concepts.flatMap((c) => {
+    const course = courseSlugs.get(c.courseId);
+    return course ? [{ course, concept: c.slug }] : [];
+  });
+  return list.length ? list : [{ course: '__none__', concept: '__none__' }];
 }
 
 async function load(params: PageProps<'/[locale]/courses/[course]/[concept]'>['params']) {
@@ -45,8 +50,9 @@ export async function generateMetadata({
   if (!course || !concept) return {};
   return pageMetadata({
     locale,
-    title: `${concept.title} · ${course.title}`,
-    description: `${concept.objective} ${concept.notion.excerpt}`.slice(0, 158),
+    title: concept.title,
+    titleContext: [course.title],
+    description: `${concept.objective} ${concept.notion.excerpt}`,
     type: 'article',
     paths: Object.fromEntries(
       LOCALES.flatMap((l) =>

@@ -16,6 +16,7 @@ import { buildPageHref, getPageInfo, pageParam, parsePageParam } from '@/lib/pag
 import { Pagination } from '@/components/shared/pagination';
 import { routes, SEGMENTS, TERM_ROUTE } from '@/lib/routes';
 import { breadcrumbLd, itemListLd, pageMetadata } from '@/lib/seo';
+import { extendDescription } from '@/lib/seo-text';
 import { JsonLd } from '../seo/json-ld';
 import { Breadcrumbs, PageHero, PathCard, SectionTitle, TermChips } from './bits';
 import { CourseGrid } from './course-card';
@@ -27,7 +28,7 @@ export function termListMetadata(locale: Locale, kind: TaxonomyKind): Metadata {
   return pageMetadata({
     locale,
     title: t.terms.plural[kind],
-    description: t.terms.lead[kind],
+    description: extendDescription(t.terms.lead[kind], t.terms.metaContext),
     paths: Object.fromEntries(LOCALES.map((l) => [l, routes.terms(l, kind)])),
   });
 }
@@ -155,7 +156,12 @@ export async function termDetailMetadata(
   return pageMetadata({
     locale,
     title: term.seoTitle ?? `${t.terms.courses} · ${term.name}`,
-    description: term.seoDescription ?? (term.description || `${t.terms.lead[kind]} ${term.name}.`),
+    description:
+      term.seoDescription ??
+      extendDescription(
+        term.description || `${t.terms.lead[kind]} ${term.name}.`,
+        t.terms.metaContext,
+      ),
     paths: Object.fromEntries(
       LOCALES.flatMap((l) =>
         term.alternates[l] ? [[l, routes.term(l, kind, term.alternates[l]!)]] : [],
@@ -338,7 +344,7 @@ export async function IntersectionPage({
       </PageHero>
 
       <div className="container-one py-12">
-        <CourseGrid courses={data.courses} locale={locale} />
+        <CourseGrid courses={data.courses} locale={locale} headingLevel="h2" />
 
         <section className="mt-16 grid gap-8 md:grid-cols-2">
           <div>

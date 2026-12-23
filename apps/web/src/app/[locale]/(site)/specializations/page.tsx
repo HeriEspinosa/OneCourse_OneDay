@@ -3,11 +3,12 @@ import Link from 'next/link';
 import { Award } from 'lucide-react';
 import { LOCALES } from '@one/core';
 import { PageHero } from '@/components/catalog/bits';
+import { JsonLd } from '@/components/seo/json-ld';
 import { getMessages } from '@/i18n';
 import { getLocale } from '@/i18n/server';
 import { listSpecializations } from '@/lib/data';
 import { routes } from '@/lib/routes';
-import { pageMetadata } from '@/lib/seo';
+import { breadcrumbLd, linkListLd, pageMetadata } from '@/lib/seo';
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
@@ -15,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageMetadata({
     locale,
     title: t.specializations.title,
-    description: t.specializations.lead,
+    description: t.specializations.metaDescription,
     paths: Object.fromEntries(LOCALES.map((l) => [l, routes.specializations(l)])),
   });
 }
@@ -26,6 +27,21 @@ export default async function SpecializationsPage() {
   const specs = await listSpecializations(locale);
   return (
     <>
+      <JsonLd
+        data={[
+          breadcrumbLd([
+            { name: t.nav.home, href: routes.home(locale) },
+            { name: t.specializations.title, href: routes.specializations(locale) },
+          ]),
+          linkListLd(
+            specs.map((spec) => ({
+              name: spec.title,
+              href: routes.specialization(locale, spec.slug),
+            })),
+            t.specializations.title,
+          ),
+        ]}
+      />
       <PageHero
         eyebrow={t.nav.explore}
         title={t.specializations.title}

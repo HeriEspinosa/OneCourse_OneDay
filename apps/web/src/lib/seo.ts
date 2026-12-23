@@ -15,6 +15,7 @@ import { BRAND, LOCALE_META, LOCALES, minutesToIsoDuration, type Locale } from '
 import type { ConceptReadModel, CourseCard, CourseReadModel } from '@one/db';
 import { getMessages } from '@/i18n';
 import { routes } from './routes';
+import { clampDescription, composeTitle } from './seo-text';
 import { absolute, SITE_URL } from './site';
 
 /**
@@ -23,6 +24,8 @@ import { absolute, SITE_URL } from './site';
 export function pageMetadata(params: {
   locale: Locale;
   title: string;
+  /** Contexto que se añade al `<title>` solo si cabe (p. ej. el curso de un concepto). */
+  titleContext?: string[];
   /** El título de la home no lleva el sufijo de marca (ya lo contiene). */
   absoluteTitle?: boolean;
   description: string;
@@ -38,6 +41,7 @@ export function pageMetadata(params: {
   noindex?: boolean;
 }): Metadata {
   const { locale, paths } = params;
+  const description = clampDescription(params.description);
   const canonical = paths[locale] ?? routes.home(locale);
   const languages: Record<string, string> = {};
   for (const l of LOCALES) if (paths[l]) languages[LOCALE_META[l].hreflang] = absolute(paths[l]!);
@@ -45,14 +49,19 @@ export function pageMetadata(params: {
   const resolvedImage =
     params.image ?? (params.useSegmentOgImage ? undefined : absolute(`/${locale}/opengraph-image`));
   return {
-    title: params.absoluteTitle ? { absolute: params.title } : params.title,
-    description: params.description,
+    // Siempre absoluto: `composeTitle` decide si la marca cabe, en lugar de la plantilla del layout.
+    title: {
+      absolute: params.absoluteTitle
+        ? params.title
+        : composeTitle(params.title, params.titleContext),
+    },
+    description,
     alternates: { canonical: absolute(canonical), languages },
     openGraph: {
       type: params.type ?? 'website',
       url: absolute(canonical),
       title: params.title,
-      description: params.description,
+      description,
       siteName: BRAND.name,
       locale: LOCALE_META[locale].ogLocale,
       ...(resolvedImage
@@ -62,7 +71,7 @@ export function pageMetadata(params: {
     twitter: {
       card: 'summary_large_image',
       title: params.title,
-      description: params.description,
+      description,
       ...(resolvedImage ? { images: [resolvedImage] } : {}),
     },
     ...(params.noindex ? { robots: { index: false, follow: true } } : {}),
@@ -234,23 +243,34 @@ export function conceptLd(
   return out;
 }
 
-export function itemListLd(
-  locale: Locale,
-  cards: CourseCard[],
+/** Lista ordenada de páginas del sitio (rutas, especializaciones…). */
+export function linkListLd(
+  items: Array<{ name: string; href: string }>,
   name: string,
 ): WithContext<ItemList> {
   return {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
     name,
-    numberOfItems: cards.length,
-    itemListElement: cards.map((c, i) => ({
+    numberOfItems: items.length,
+    itemListElement: items.map((item, i) => ({
       '@type': 'ListItem',
       position: i + 1,
-      url: absolute(routes.course(locale, c.slug)),
-      name: c.title,
+      url: absolute(item.href),
+      name: item.name,
     })),
   };
+}
+
+export function itemListLd(
+  locale: Locale,
+  cards: CourseCard[],
+  name: string,
+): WithContext<ItemList> {
+  return linkListLd(
+    cards.map((c) => ({ name: c.title, href: routes.course(locale, c.slug) })),
+    name,
+  );
 }
 
 export function methodLd(locale: Locale): WithContext<DefinedTerm> {

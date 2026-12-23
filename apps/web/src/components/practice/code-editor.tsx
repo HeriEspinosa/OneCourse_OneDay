@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import type { EditorView } from '@codemirror/view';
 import type { CodeLanguage } from '@one/practice';
+import { isCompiledLanguage } from '@one/practice/browser';
 
 interface Props {
   value: string;
@@ -38,15 +39,18 @@ export default function CodeEditor({
           import('codemirror'),
           import('@codemirror/view'),
           import('@codemirror/commands'),
-          language === 'python'
-            ? import('@codemirror/lang-python').then((m) => m.python())
-            : language === 'sql'
-              ? import('@codemirror/lang-sql').then((m) => m.sql({ dialect: m.PostgreSQL }))
-              : language === 'html'
-                ? import('@codemirror/lang-html').then((m) => m.html())
-                : import('@codemirror/lang-javascript').then((m) =>
-                    m.javascript({ typescript: language === 'typescript' }),
-                  ),
+          // Rust, Go y C#: texto sin resaltado hasta incorporar sus modos de lenguaje.
+          isCompiledLanguage(language)
+            ? Promise.resolve([])
+            : language === 'python'
+              ? import('@codemirror/lang-python').then((m) => m.python())
+              : language === 'sql'
+                ? import('@codemirror/lang-sql').then((m) => m.sql({ dialect: m.PostgreSQL }))
+                : language === 'html'
+                  ? import('@codemirror/lang-html').then((m) => m.html())
+                  : import('@codemirror/lang-javascript').then((m) =>
+                      m.javascript({ typescript: language === 'typescript' }),
+                    ),
           import('@codemirror/theme-one-dark'),
         ]);
       if (cancelled || !host.current) return;

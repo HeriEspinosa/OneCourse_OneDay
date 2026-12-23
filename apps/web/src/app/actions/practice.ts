@@ -69,6 +69,13 @@ export async function submitCode(attemptId: string, code: string, signals: unkno
   }));
 }
 
+/** «Probar» en el servidor los tests visibles de Rust, Go y C# (no califica ni consume el intento). */
+export async function runCode(attemptId: string, code: string) {
+  return run(async (userId) => ({
+    run: await (await getLearning()).runVisibleCode(userId, attemptId, code),
+  }));
+}
+
 export async function chooseOption(attemptId: string, choiceId: string, signals: unknown) {
   return run(async (userId) =>
     (await getLearning()).chooseSimulation(userId, attemptId, choiceId, signals),
