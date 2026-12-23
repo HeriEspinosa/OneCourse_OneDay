@@ -2,54 +2,68 @@
 title: Transactional Outbox and eventual consistency
 slug: transactional-outbox-and-eventual-consistency
 objective: Design reliable event publishing with Transactional Outbox, at-least-once delivery and sagas to eliminate dual-write bugs.
-minutes: 45
+minutes: 50
 ---
 
-## The dual-write bug
+## The real-world situation
 
-When a service updates its relational database and publishes an event to a message broker inside the same HTTP handler, it writes to two independent systems without a shared transaction. Sooner or later, one succeeds and the other fails:
+Fernando leads the orders service of a delivery platform. When creating an order, the code publishes the `order.created` event to Kafka and then runs the `INSERT` in PostgreSQL. When the `INSERT` fails on a constraint, the event has already been published: the kitchen service prepares orders that do not exist. Reversing the order brings the opposite problem: if Kafka does not respond right after the transaction commits, the order exists but nobody hears about it. Audits show 0.3% of orders have one of the two problems.
 
-- ✗ **Database first, broker second:** the order commits (`COMMIT`), then the process crashes or the broker rejects the connection before publishing → **silently lost event** (the order exists, yet billing and shipping never hear about it).
-- ✗ **Broker first, database second:** the event lands in the queue and the transaction then hits `ROLLBACK` on a constraint violation → **phantom event** (billing charges for an order that never persisted).
+In addition, the order flow coordinates payment, kitchen and delivery, and when delivery fails after charging, someone has to refund the money by hand. Fernando needs the database and the events to be unable to fall out of sync, and failures midway through a flow to resolve themselves.
 
-Two-phase commit (*2PC / XA*) attempts to couple both systems, but blocks locks when the coordinator fails, adds latency overhead and is unsupported by most modern brokers.
+## The concept
 
-## The Transactional Outbox pattern
+**The dual-write problem.** Writing to two systems (a database and a *broker*) without a shared transaction always leaves a window in which one completes and the other does not. No ordering of the two operations solves it, and two-phase commit (2PC) between the database and the *broker* is usually impractical or unsupported.
 
-The industry-standard fix collapses both writes into **one local ACID transaction**. Inside the same transaction that mutates your domain table, insert a pending event row into an `outbox_events` table:
+**Transactional Outbox.** The solution is to write only once, to the database. In the same transaction that creates the order, a row is inserted into the `outbox` table with the event to publish. If the transaction commits, both exist; if it rolls back, neither does. Then a **relay** process reads the table and publishes the events to the *broker*, marking them as sent.
 
-```sql
-BEGIN;
-  INSERT INTO orders (id, customer_id, total_cents)
-  VALUES ($1, $2, $3);
+| Relay | How it works | Pros and cons |
+|---|---|---|
+| **Polling** | Periodically queries the `outbox` table | Simple; adds load and latency depending on the interval |
+| **CDC** | Reads the database change log (for example, Debezium on the PostgreSQL WAL) | Low latency and no periodic queries; more infrastructure |
 
-  INSERT INTO outbox_events (id, aggregate_id, event_type, payload)
-  VALUES ($4, $1, 'order.created', $5);
-COMMIT;
-```
+**At least once and idempotent consumers.** The relay may publish an event and crash before marking it as sent: on restart, it will publish it again. The outbox guarantees **at-least-once** delivery; combined with idempotent consumers that deduplicate by event identifier, the result is **effectively-once** processing.
 
-If the transaction rolls back, the event disappears with it. If it commits, a separate **Message Relay** reads unpublished rows and pushes them to the broker via one of two mechanisms:
+**Ordering.** If order matters, events of the same aggregate (for example, one order) are published with the same partition key, so they arrive in order at the same consumer.
 
-| Relay mechanism | How it works | Advantage | Operational cost |
-|---|---|---|---|
-| **Polling publisher** | Periodic query (`SELECT ... FOR UPDATE SKIP LOCKED`) then sets `published_at` | Simple to implement on any SQL engine | Latency tied to poll interval plus steady DB query load |
-| **CDC (*log tailing*)** | Tools like Debezium stream the PostgreSQL WAL or MySQL binlog | Millisecond latency with zero polling queries | Extra infrastructure component to deploy and monitor |
+**Sagas.** A flow spanning several services cannot be a single transaction. A **saga** splits it into local steps, each with its **compensation** if a later step fails. It can be coordinated through **choreography** (each service reacts to events) or **orchestration** (an explicit coordinator, such as Temporal or Step Functions, drives the steps). The point of no return is called the **pivot transaction**: before it, steps are compensated; after it, they are retried until they complete.
 
-## The myth of exactly-once vs effectively-once processing
+## Worked example
 
-A relay can publish an event to the broker and crash one millisecond before marking the outbox row as published. On restart, it republishes the same row. Therefore Transactional Outbox guarantees **at-least-once** delivery, never end-to-end *exactly-once*.
+Fernando introduces the `outbox` table with columns `id`, `aggregate_id`, `type`, `payload`, `created_at` and `published_at`. Creating an order becomes a single transaction: `INSERT INTO orders` and `INSERT INTO outbox`. Phantom orders and lost events disappear.
 
-True end-to-end *exactly-once* delivery across distributed systems with external side effects does not exist because a crash window always separates execution from acknowledgement. Production teams achieve **effectively-once** processing by pairing **Transactional Outbox** on the producer with an **idempotent consumer** on the receiver.
+For the relay, Fernando starts with *polling*: every second, it reads up to 500 unpublished events, ordered by `created_at`, and publishes them to Kafka using `aggregate_id` as the key. Its theoretical capacity is 500 events per second, and the real peak is 180, so there is headroom. A daily job deletes events published more than seven days ago. When volume grows, the plan is to move to CDC with Debezium.
 
-## Sagas: orchestration vs choreography
+The kitchen and delivery consumers store each processed event identifier in their own table, in the same transaction as their effect. When the relay restarts and republishes a dozen events, they are discarded as duplicates.
 
-When a workflow spans multiple services with separate databases (order → payment → inventory → shipping), replace distributed transactions with a **saga**: a sequence of local transactions where each step defines a **compensating action** to undo its effect if a later step fails.
+For the full flow, Fernando picks orchestration because there are six steps, timeouts and conditional compensations. The orchestrator charges, reserves the kitchen and assigns a courier; if no courier is available within 15 minutes, it cancels the reservation and refunds the payment. Confirmation to the restaurant is the pivot transaction: from there on, delivery is retried until it completes. Manual refunds disappear.
 
-| Style | Flow control | When to use it | Primary risk |
-|---|---|---|---|
-| **Choreography** | Each service reacts to events and emits the next | Short workflows (2–3 services) needing loose coupling | Hard to observe global state; risk of cyclic event chains |
-| **Orchestration** | A central coordinator (dedicated service or Temporal) drives steps and compensations | Multi-step workflows with timeouts, branches and explicit rollbacks | Leaking too much domain business logic into the orchestrator |
+## Common mistakes and anti-patterns
 
-:::callout[Identify the pivot transaction]{type="tip"}
-Mark the **pivot step** in every saga (for example, capturing payment). Steps before the pivot must be compensatable (release reserved stock); steps after the pivot must be retriable until they succeed (create shipping label), because past the pivot the saga moves forward.
+| Mistake | Consequence | Alternative |
+|---|---|---|
+| Publishing and writing to the database separately | Phantom or lost events | Outbox in the same transaction |
+| Assuming the relay publishes exactly once | Duplicates that break consumers | Idempotent consumers |
+| An outbox table that grows without limit | Slow queries and a full disk | Periodic cleanup of published events |
+| Random partition keys | Events of one order arrive out of order | One key per aggregate |
+| Multi-service flows without compensations | Half-finished states and manual fixes | Sagas with a compensation per step |
+
+## Professional judgment
+
+Distrust any code that writes to two systems in a row and assumes both will succeed. Ask what happens if the process dies between the two lines; if the answer is "they get out of sync", you need an outbox or an equivalent design.
+
+Accept eventual consistency and make it explicit. For a few milliseconds or seconds, the order exists and the event has not yet been processed; design screens and processes to tolerate that instead of pretending it does not happen.
+
+Choose choreography for short, stable flows and orchestration when there are many steps, timeouts and compensations: keeping the flow state in one place makes it easier to understand, debug and change.
+
+## Checklist
+
+- [ ] No service publishes events outside its database transaction.
+- [ ] The relay publishes with a per-aggregate key and marks what was published.
+- [ ] Consumers are idempotent by event identifier.
+- [ ] The outbox table is cleaned up periodically and its lag is monitored.
+- [ ] Multi-service flows have compensations and a defined pivot transaction.
+
+:::callout[Key idea]{type="key"}
+Do not write to two systems at once: store the event in the same transaction as the data with an outbox, publish it with a relay that may repeat, make consumers idempotent and coordinate long flows with sagas that compensate each step.
 :::

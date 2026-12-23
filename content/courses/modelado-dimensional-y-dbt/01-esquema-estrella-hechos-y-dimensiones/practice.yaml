@@ -2,11 +2,13 @@ type: CODE
 shared:
   language: sql
   hidden:
-    count: 6
+    count: 12
 content:
   es:
     title: Ingresos netos sin fan-out entre hechos
     instructions: |
+      **Contexto:** el comité de Almacenes Sierra recibió dos cifras de ingresos para la misma región porque una consulta unía ventas y devoluciones antes de agrupar. Hugo necesita una consulta que cruce ambos procesos a través de las dimensiones conformadas sin multiplicar filas.
+
       Tienes un esquema estrella con dos tablas de hechos (`hechos_ventas` y `hechos_devoluciones`) que comparten las dimensiones conformadas `dim_tiendas` y `dim_productos`.
 
       Para cada combinación de `region` y `categoria` **presente en `hechos_ventas`**, calcula sin incurrir en fan-out:
@@ -61,24 +63,68 @@ content:
       - name: Varias ventas y varias devoluciones en el mismo par región-categoría
         data:
           dim_tiendas:
-            - { tienda_sk: 1, ciudad: Monterrey, region: Norte }
-            - { tienda_sk: 2, ciudad: Tijuana, region: Norte }
-            - { tienda_sk: 3, ciudad: Mérida, region: Sur }
+            - tienda_sk: 1
+              ciudad: Monterrey
+              region: Norte
+            - tienda_sk: 2
+              ciudad: Tijuana
+              region: Norte
+            - tienda_sk: 3
+              ciudad: Mérida
+              region: Sur
           dim_productos:
-            - { producto_sk: 10, nombre: Audífonos, categoria: audio }
-            - { producto_sk: 20, nombre: Bocina, categoria: audio }
-            - { producto_sk: 30, nombre: Lámpara, categoria: hogar }
+            - producto_sk: 10
+              nombre: Audífonos
+              categoria: audio
+            - producto_sk: 20
+              nombre: Bocina
+              categoria: audio
+            - producto_sk: 30
+              nombre: Lámpara
+              categoria: hogar
           hechos_ventas:
-            - { venta_id: 1, tienda_sk: 1, producto_sk: 10, unidades: 2, importe_neto: 100 }
-            - { venta_id: 2, tienda_sk: 1, producto_sk: 10, unidades: 1, importe_neto: 50 }
-            - { venta_id: 3, tienda_sk: 2, producto_sk: 20, unidades: 3, importe_neto: 120.5 }
-            - { venta_id: 4, tienda_sk: 3, producto_sk: 30, unidades: 4, importe_neto: 80 }
+            - venta_id: 1
+              tienda_sk: 1
+              producto_sk: 10
+              unidades: 2
+              importe_neto: 100
+            - venta_id: 2
+              tienda_sk: 1
+              producto_sk: 10
+              unidades: 1
+              importe_neto: 50
+            - venta_id: 3
+              tienda_sk: 2
+              producto_sk: 20
+              unidades: 3
+              importe_neto: 120.5
+            - venta_id: 4
+              tienda_sk: 3
+              producto_sk: 30
+              unidades: 4
+              importe_neto: 80
           hechos_devoluciones:
-            - { devolucion_id: 1, tienda_sk: 1, producto_sk: 10, importe: 25 }
-            - { devolucion_id: 2, tienda_sk: 2, producto_sk: 20, importe: 20.5 }
+            - devolucion_id: 1
+              tienda_sk: 1
+              producto_sk: 10
+              importe: 25
+            - devolucion_id: 2
+              tienda_sk: 2
+              producto_sk: 20
+              importe: 20.5
         expected:
-          - [Norte, audio, 6, 270.5, 45.5, 225]
-          - [Sur, hogar, 4, 80, 0, 80]
+          - - Norte
+            - audio
+            - 6
+            - 270.5
+            - 45.5
+            - 225
+          - - Sur
+            - hogar
+            - 4
+            - 80
+            - 0
+            - 80
     hidden:
       data:
         type: object
@@ -86,16 +132,30 @@ content:
           dim_tiendas:
             type: const
             value:
-              - { tienda_sk: 1, ciudad: Monterrey, region: Norte }
-              - { tienda_sk: 2, ciudad: Tijuana, region: Norte }
-              - { tienda_sk: 3, ciudad: Mérida, region: Sur }
+              - tienda_sk: 1
+                ciudad: Monterrey
+                region: Norte
+              - tienda_sk: 2
+                ciudad: Tijuana
+                region: Norte
+              - tienda_sk: 3
+                ciudad: Mérida
+                region: Sur
           dim_productos:
             type: const
             value:
-              - { producto_sk: 10, nombre: Audífonos, categoria: audio }
-              - { producto_sk: 20, nombre: Bocina, categoria: audio }
-              - { producto_sk: 30, nombre: Lámpara, categoria: hogar }
-              - { producto_sk: 40, nombre: Silla, categoria: oficina }
+              - producto_sk: 10
+                nombre: Audífonos
+                categoria: audio
+              - producto_sk: 20
+                nombre: Bocina
+                categoria: audio
+              - producto_sk: 30
+                nombre: Lámpara
+                categoria: hogar
+              - producto_sk: 40
+                nombre: Silla
+                categoria: oficina
           hechos_ventas:
             type: array
             minLength: 4
@@ -103,11 +163,33 @@ content:
             of:
               type: object
               fields:
-                venta_id: { type: index }
-                tienda_sk: { type: pick, values: [1, 2, 3] }
-                producto_sk: { type: pick, values: [10, 20, 30, 40] }
-                unidades: { type: int, min: 1, max: 5 }
-                importe_neto: { type: pick, values: [25, 40.5, 60, 100, 150] }
+                venta_id:
+                  type: index
+                tienda_sk:
+                  type: pick
+                  values:
+                    - 1
+                    - 2
+                    - 3
+                producto_sk:
+                  type: pick
+                  values:
+                    - 10
+                    - 20
+                    - 30
+                    - 40
+                unidades:
+                  type: int
+                  min: 1
+                  max: 5
+                importe_neto:
+                  type: pick
+                  values:
+                    - 25
+                    - 40.5
+                    - 60
+                    - 100
+                    - 150
           hechos_devoluciones:
             type: array
             minLength: 0
@@ -115,30 +197,78 @@ content:
             of:
               type: object
               fields:
-                devolucion_id: { type: index }
-                tienda_sk: { type: pick, values: [1, 2, 3] }
-                producto_sk: { type: pick, values: [10, 20, 30, 40] }
-                importe: { type: pick, values: [10, 15.5, 20, 35] }
+                devolucion_id:
+                  type: index
+                tienda_sk:
+                  type: pick
+                  values:
+                    - 1
+                    - 2
+                    - 3
+                producto_sk:
+                  type: pick
+                  values:
+                    - 10
+                    - 20
+                    - 30
+                    - 40
+                importe:
+                  type: pick
+                  values:
+                    - 10
+                    - 15.5
+                    - 20
+                    - 35
       edgeCases:
         - data:
             dim_tiendas:
-              - { tienda_sk: 1, ciudad: Monterrey, region: Norte }
+              - tienda_sk: 1
+                ciudad: Monterrey
+                region: Norte
             dim_productos:
-              - { producto_sk: 10, nombre: Audífonos, categoria: audio }
+              - producto_sk: 10
+                nombre: Audífonos
+                categoria: audio
             hechos_ventas:
-              - { venta_id: 1, tienda_sk: 1, producto_sk: 10, unidades: 2, importe_neto: 100 }
-              - { venta_id: 2, tienda_sk: 1, producto_sk: 10, unidades: 3, importe_neto: 150 }
-              - { venta_id: 3, tienda_sk: 1, producto_sk: 10, unidades: 1, importe_neto: 50 }
+              - venta_id: 1
+                tienda_sk: 1
+                producto_sk: 10
+                unidades: 2
+                importe_neto: 100
+              - venta_id: 2
+                tienda_sk: 1
+                producto_sk: 10
+                unidades: 3
+                importe_neto: 150
+              - venta_id: 3
+                tienda_sk: 1
+                producto_sk: 10
+                unidades: 1
+                importe_neto: 50
             hechos_devoluciones:
-              - { devolucion_id: 1, tienda_sk: 1, producto_sk: 10, importe: 20 }
-              - { devolucion_id: 2, tienda_sk: 1, producto_sk: 10, importe: 30 }
+              - devolucion_id: 1
+                tienda_sk: 1
+                producto_sk: 10
+                importe: 20
+              - devolucion_id: 2
+                tienda_sk: 1
+                producto_sk: 10
+                importe: 30
         - data:
             dim_tiendas:
-              - { tienda_sk: 1, ciudad: Mérida, region: Sur }
+              - tienda_sk: 1
+                ciudad: Mérida
+                region: Sur
             dim_productos:
-              - { producto_sk: 10, nombre: Lámpara, categoria: hogar }
+              - producto_sk: 10
+                nombre: Lámpara
+                categoria: hogar
             hechos_ventas:
-              - { venta_id: 1, tienda_sk: 1, producto_sk: 10, unidades: 5, importe_neto: 200 }
+              - venta_id: 1
+                tienda_sk: 1
+                producto_sk: 10
+                unidades: 5
+                importe_neto: 200
             hechos_devoluciones: []
       reference: |
         WITH ventas AS (
@@ -173,6 +303,8 @@ content:
   en:
     title: Net revenue without fan-out across facts
     instructions: |
+      **Context:** the Almacenes Sierra committee received two revenue figures for the same region because a query joined sales and returns before grouping. Hugo needs a query that combines both processes through the conformed dimensions without multiplying rows.
+
       You have a star schema with two fact tables (`fact_sales` and `fact_returns`) sharing the conformed dimensions `dim_stores` and `dim_products`.
 
       For every combination of `region` and `category` **present in `fact_sales`**, compute without introducing a fan-out trap:
@@ -227,24 +359,68 @@ content:
       - name: Multiple sales and multiple returns in the same region-category pair
         data:
           dim_stores:
-            - { store_sk: 1, city: Austin, region: North }
-            - { store_sk: 2, city: Seattle, region: North }
-            - { store_sk: 3, city: Miami, region: South }
+            - store_sk: 1
+              city: Austin
+              region: North
+            - store_sk: 2
+              city: Seattle
+              region: North
+            - store_sk: 3
+              city: Miami
+              region: South
           dim_products:
-            - { product_sk: 10, name: Headphones, category: audio }
-            - { product_sk: 20, name: Speaker, category: audio }
-            - { product_sk: 30, name: Lamp, category: home }
+            - product_sk: 10
+              name: Headphones
+              category: audio
+            - product_sk: 20
+              name: Speaker
+              category: audio
+            - product_sk: 30
+              name: Lamp
+              category: home
           fact_sales:
-            - { sale_id: 1, store_sk: 1, product_sk: 10, units: 2, net_amount: 100 }
-            - { sale_id: 2, store_sk: 1, product_sk: 10, units: 1, net_amount: 50 }
-            - { sale_id: 3, store_sk: 2, product_sk: 20, units: 3, net_amount: 120.5 }
-            - { sale_id: 4, store_sk: 3, product_sk: 30, units: 4, net_amount: 80 }
+            - sale_id: 1
+              store_sk: 1
+              product_sk: 10
+              units: 2
+              net_amount: 100
+            - sale_id: 2
+              store_sk: 1
+              product_sk: 10
+              units: 1
+              net_amount: 50
+            - sale_id: 3
+              store_sk: 2
+              product_sk: 20
+              units: 3
+              net_amount: 120.5
+            - sale_id: 4
+              store_sk: 3
+              product_sk: 30
+              units: 4
+              net_amount: 80
           fact_returns:
-            - { return_id: 1, store_sk: 1, product_sk: 10, amount: 25 }
-            - { return_id: 2, store_sk: 2, product_sk: 20, amount: 20.5 }
+            - return_id: 1
+              store_sk: 1
+              product_sk: 10
+              amount: 25
+            - return_id: 2
+              store_sk: 2
+              product_sk: 20
+              amount: 20.5
         expected:
-          - [North, audio, 6, 270.5, 45.5, 225]
-          - [South, home, 4, 80, 0, 80]
+          - - North
+            - audio
+            - 6
+            - 270.5
+            - 45.5
+            - 225
+          - - South
+            - home
+            - 4
+            - 80
+            - 0
+            - 80
     hidden:
       data:
         type: object
@@ -252,16 +428,30 @@ content:
           dim_stores:
             type: const
             value:
-              - { store_sk: 1, city: Austin, region: North }
-              - { store_sk: 2, city: Seattle, region: North }
-              - { store_sk: 3, city: Miami, region: South }
+              - store_sk: 1
+                city: Austin
+                region: North
+              - store_sk: 2
+                city: Seattle
+                region: North
+              - store_sk: 3
+                city: Miami
+                region: South
           dim_products:
             type: const
             value:
-              - { product_sk: 10, name: Headphones, category: audio }
-              - { product_sk: 20, name: Speaker, category: audio }
-              - { product_sk: 30, name: Lamp, category: home }
-              - { product_sk: 40, name: Chair, category: office }
+              - product_sk: 10
+                name: Headphones
+                category: audio
+              - product_sk: 20
+                name: Speaker
+                category: audio
+              - product_sk: 30
+                name: Lamp
+                category: home
+              - product_sk: 40
+                name: Chair
+                category: office
           fact_sales:
             type: array
             minLength: 4
@@ -269,11 +459,33 @@ content:
             of:
               type: object
               fields:
-                sale_id: { type: index }
-                store_sk: { type: pick, values: [1, 2, 3] }
-                product_sk: { type: pick, values: [10, 20, 30, 40] }
-                units: { type: int, min: 1, max: 5 }
-                net_amount: { type: pick, values: [25, 40.5, 60, 100, 150] }
+                sale_id:
+                  type: index
+                store_sk:
+                  type: pick
+                  values:
+                    - 1
+                    - 2
+                    - 3
+                product_sk:
+                  type: pick
+                  values:
+                    - 10
+                    - 20
+                    - 30
+                    - 40
+                units:
+                  type: int
+                  min: 1
+                  max: 5
+                net_amount:
+                  type: pick
+                  values:
+                    - 25
+                    - 40.5
+                    - 60
+                    - 100
+                    - 150
           fact_returns:
             type: array
             minLength: 0
@@ -281,30 +493,78 @@ content:
             of:
               type: object
               fields:
-                return_id: { type: index }
-                store_sk: { type: pick, values: [1, 2, 3] }
-                product_sk: { type: pick, values: [10, 20, 30, 40] }
-                amount: { type: pick, values: [10, 15.5, 20, 35] }
+                return_id:
+                  type: index
+                store_sk:
+                  type: pick
+                  values:
+                    - 1
+                    - 2
+                    - 3
+                product_sk:
+                  type: pick
+                  values:
+                    - 10
+                    - 20
+                    - 30
+                    - 40
+                amount:
+                  type: pick
+                  values:
+                    - 10
+                    - 15.5
+                    - 20
+                    - 35
       edgeCases:
         - data:
             dim_stores:
-              - { store_sk: 1, city: Austin, region: North }
+              - store_sk: 1
+                city: Austin
+                region: North
             dim_products:
-              - { product_sk: 10, name: Headphones, category: audio }
+              - product_sk: 10
+                name: Headphones
+                category: audio
             fact_sales:
-              - { sale_id: 1, store_sk: 1, product_sk: 10, units: 2, net_amount: 100 }
-              - { sale_id: 2, store_sk: 1, product_sk: 10, units: 3, net_amount: 150 }
-              - { sale_id: 3, store_sk: 1, product_sk: 10, units: 1, net_amount: 50 }
+              - sale_id: 1
+                store_sk: 1
+                product_sk: 10
+                units: 2
+                net_amount: 100
+              - sale_id: 2
+                store_sk: 1
+                product_sk: 10
+                units: 3
+                net_amount: 150
+              - sale_id: 3
+                store_sk: 1
+                product_sk: 10
+                units: 1
+                net_amount: 50
             fact_returns:
-              - { return_id: 1, store_sk: 1, product_sk: 10, amount: 20 }
-              - { return_id: 2, store_sk: 1, product_sk: 10, amount: 30 }
+              - return_id: 1
+                store_sk: 1
+                product_sk: 10
+                amount: 20
+              - return_id: 2
+                store_sk: 1
+                product_sk: 10
+                amount: 30
         - data:
             dim_stores:
-              - { store_sk: 1, city: Miami, region: South }
+              - store_sk: 1
+                city: Miami
+                region: South
             dim_products:
-              - { product_sk: 10, name: Lamp, category: home }
+              - product_sk: 10
+                name: Lamp
+                category: home
             fact_sales:
-              - { sale_id: 1, store_sk: 1, product_sk: 10, units: 5, net_amount: 200 }
+              - sale_id: 1
+                store_sk: 1
+                product_sk: 10
+                units: 5
+                net_amount: 200
             fact_returns: []
       reference: |
         WITH sales AS (

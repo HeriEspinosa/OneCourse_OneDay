@@ -5,46 +5,82 @@ objective: Calcular margen bruto, EBITDA, EBIT y utilidad neta, y evaluar las li
 minutes: 50
 ---
 
-## La cascada del Estado de Resultados
+## Situación real
 
-El **Estado de Resultados** (Income Statement o P&L) mide el desempeño económico de una empresa durante un periodo (mes, trimestre o año) bajo base de devengo. Cada subtotal responde una pregunta operativa distinta antes de llegar a la **utilidad neta**:
+Gabriel es analista en un fondo que estudia comprar Ferrolínea, una empresa de transporte de mercancías. La presentación del vendedor destaca un «EBITDA ajustado» de 4,2 millones de euros y un margen del 21 %. Gabriel revisa las cuentas y encuentra tres cosas: los «ajustes» excluyen costes de reestructuración que aparecen todos los años, la flota de camiones tiene una edad media de nueve años y habrá que renovarla, y la empresa paga 1,1 millones al año en intereses. El EBITDA parece una máquina de generar caja; el banco cuenta otra historia.
 
-| Línea | Fórmula / Concepto | Ejemplo (USD) | % sobre ingresos |
+## El concepto
+
+**La cascada del estado de resultados.** El estado de resultados mide el desempeño de un periodo con base de devengo. Cada subtotal responde a una pregunta distinta:
+
+| Línea | Cálculo | Ejemplo (€) | % sobre ingresos |
 |---|---|---|---|
-| Ingresos netos | Ventas brutas − devoluciones y descuentos | 1 000 000 | 100,0 % |
-| (−) COGS / Costo de ventas | Costo directo de producir o adquirir lo vendido | (550 000) | 55,0 % |
-| **= Utilidad bruta** | Ingresos netos − COGS | **450 000** | **45,0 %** |
-| (−) Gastos operativos sin D&A | Ventas, administración, marketing, I+D | (250 000) | 25,0 % |
-| **= EBITDA** | Utilidad antes de intereses, impuestos y D&A | **200 000** | **20,0 %** |
-| (−) Depreciación y amortización (D&A) | Desgaste contable de activos fijos e intangibles | (50 000) | 5,0 % |
-| **= EBIT (Utilidad operativa)** | EBITDA − D&A | **150 000** | **15,0 %** |
-| (−) Intereses netos | Costo financiero de la deuda | (30 000) | 3,0 % |
-| **= EBT (Utilidad antes de impuestos)** | EBIT − Intereses | **120 000** | **12,0 %** |
-| (−) Impuesto sobre la renta (25 %) | Carga fiscal devengada del periodo | (30 000) | 3,0 % |
-| **= Utilidad neta** | Resultado final atribuible al patrimonio | **90 000** | **9,0 %** |
+| Ingresos netos | Ventas − devoluciones y descuentos | 1 000 000 | 100 % |
+| (−) Coste de ventas | Coste directo de lo vendido | (550 000) | 55 % |
+| **= Margen bruto** | Ingresos − coste de ventas | **450 000** | **45 %** |
+| (−) Gastos operativos sin amortizaciones | Ventas, administración, marketing, I+D | (250 000) | 25 % |
+| **= EBITDA** | Antes de intereses, impuestos, depreciación y amortización | **200 000** | **20 %** |
+| (−) Depreciación y amortización | Desgaste contable de activos | (50 000) | 5 % |
+| **= EBIT (resultado operativo)** | EBITDA − amortizaciones | **150 000** | **15 %** |
+| (−) Intereses netos | Coste de la deuda | (30 000) | 3 % |
+| **= Resultado antes de impuestos** | EBIT − intereses | **120 000** | **12 %** |
+| (−) Impuesto (25 %) | Carga fiscal devengada | (30 000) | 3 % |
+| **= Resultado neto** | Lo que corresponde a los socios | **90 000** | **9 %** |
 
-## Por qué se usan EBIT y EBITDA
+**Para qué sirven EBIT y EBITDA.** El **EBIT** aísla la rentabilidad de la operación antes de la estructura de deuda y de los impuestos. El **EBITDA** suma además la depreciación y la amortización, que no son salidas de caja en el periodo, para comparar empresas con distintas políticas de amortización o antigüedad de activos.
 
-El **EBIT** aísla la capacidad operativa del negocio antes de la estructura de deuda e impuestos. El **EBITDA** añade la depreciación y amortización (partidas que no implican salida de efectivo en ese periodo) para facilitar comparaciones rápidas entre empresas del mismo sector con distintas políticas de depreciación o antigüedad de activos.
+**Qué dicen las normas.** El EBITDA no es un subtotal obligatorio ni en NIIF ni en US GAAP. La **NIIF 18**, obligatoria para los ejercicios que empiezan a partir del 1 de enero de 2027, exige presentar un subtotal de **resultado operativo** y obliga a explicar y conciliar en las notas las **medidas de rendimiento definidas por la dirección**, como el «EBITDA ajustado».
 
-En contabilidad internacional, el EBITDA **no es un subtotal obligatorio** bajo NIIF ni US GAAP. Con la entrada en vigor de **NIIF 18** a partir del 1 de enero de 2027 (en fase de adopción anticipada y preparación durante 2026), la utilidad operativa (**EBIT**) queda estandarizada en el Estado de Resultados y cualquier medida definida por la gerencia como *EBITDA ajustado* debe conciliarse en notas auditadas contra el subtotal NIIF más cercano.
+**Lo que el EBITDA no ve.** Tratarlo como caja disponible ignora cuatro salidas reales:
 
-## Los límites reales del EBITDA como aproximación a caja
+1. **Inversiones en activos (CapEx):** la amortización no sale hoy del banco, pero renovar camiones, máquinas o servidores sí.
+2. **Capital de trabajo:** vender a crédito sube el EBITDA aunque el cliente pague a 90 días.
+3. **Intereses:** una empresa muy endeudada puede tener buen EBITDA y un flujo consumido por la deuda.
+4. **Impuestos pagados.**
 
-Tratar el EBITDA como si fuera efectivo disponible es uno de los errores más costosos en análisis financiero. El EBITDA ignora cuatro salidas reales de dinero:
+## Ejemplo trabajado
 
-1. **Inversiones de capital (CapEx):** la depreciación no sale hoy del banco, pero reemplazar maquinaria, servidores o flota sí consume efectivo. En sectores intensivos en capital (manufactura, telecomunicaciones, aerolíneas), **EBITDA − CapEx** (o EBIT) refleja mucho mejor la generación económica real.
-2. **Cambios en capital de trabajo:** vender a crédito sube el EBITDA hoy aunque el cliente pague en 90 días o el inventario consuma caja.
-3. **Intereses reales de la deuda:** una empresa muy endeudada puede presumir un EBITDA sano mientras los intereses absorben su flujo.
-4. **Impuestos pagados en efectivo:** el fisco cobra sobre utilidades reales, no sobre EBITDA.
+Gabriel reconstruye las cifras de Ferrolínea (en millones de euros):
 
-### Antipatrones frecuentes
+| Concepto | Vendedor | Gabriel |
+|---|---|---|
+| EBITDA ajustado | 4,2 | — |
+| (−) Reestructuraciones «extraordinarias» que se repiten cada año | — | (0,6) |
+| **EBITDA comparable** | | **3,6** |
+| (−) Inversión anual necesaria para mantener la flota | | (1,9) |
+| (−) Intereses | | (1,1) |
+| (−) Impuestos pagados | | (0,3) |
+| **Caja disponible aproximada** | | **0,3** |
 
-- ✗ **Usar EBITDA ajustado para ocultar gastos recurrentes** (reestructuraciones repetidas cada año o compensación en acciones) como si fueran extraordinarios. ✓ Revisar siempre la conciliación entre utilidad operativa, EBITDA y flujo de efectivo operativo.
-- ✗ **Comparar margen bruto entre modelos distintos sin revisar qué entra en COGS** (soporte o alojamiento cloud en SaaS frente a gastos operativos). ✓ Verificar las notas de política contable antes de comparar múltiplos.
+El «EBITDA ajustado» de 4,2 millones se convierte en unos 0,3 millones de caja disponible. Gabriel calcula además el margen EBIT: con una amortización de 1,7 millones, el EBIT es de 1,9 millones (3,6 − 1,7), un margen del 9,5 % sobre 20 millones de ingresos, frente al 21 % que anunciaba la presentación.
 
-:::callout[Criterio de decisión: cuándo mirar EBIT o Flujo Libre]{type="warning"}
-Usa EBITDA solo para comparaciones preliminares entre pares con intensidad de capital similar. Para evaluar solvencia, capacidad de pago de deuda o caja distribuible, exige **EBIT**, **flujo de efectivo operativo** y **flujo de caja libre (FCF = CFO − CapEx)**.
+Su recomendación al comité de inversión: valorar la empresa con EBIT y flujo de caja libre, no con EBITDA ajustado, y negociar el precio teniendo en cuenta la renovación de la flota.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Tratar el EBITDA como caja disponible | Ignora inversiones, capital de trabajo, intereses e impuestos | Calcular el flujo de caja libre |
+| Aceptar «ajustes» que se repiten cada año | Convierte gastos recurrentes en extraordinarios | Revisar la conciliación y el historial de ajustes |
+| Comparar EBITDA de sectores con distinta intensidad de capital | Una aerolínea y un SaaS no reinvierten igual | Usar EBIT o EBITDA − CapEx |
+| Comparar márgenes brutos sin revisar qué entra en el coste de ventas | Cada empresa clasifica distinto | Leer las políticas contables |
+| Mirar solo el resultado neto | No dice si el problema es operativo o financiero | Analizar la cascada subtotal a subtotal |
+| Confundir el margen bruto con el beneficio | Faltan todos los gastos operativos | Llegar hasta el resultado operativo y el neto |
+
+## Criterio profesional
+
+Quien analiza un estado de resultados con criterio lee la cascada de arriba abajo y se pregunta en qué escalón se gana o se pierde el dinero. Usa el EBITDA solo para comparaciones preliminares entre empresas parecidas y nunca como sinónimo de caja. Cuando ve un «ajustado», pide la conciliación con el subtotal oficial y revisa si los ajustes se repiten. Para valorar la capacidad de pagar deuda o de repartir dividendos, mira el EBIT, el flujo de caja operativo y el flujo de caja libre. Y sabe que, desde 2027, la NIIF 18 obliga a explicar estas medidas en las notas, lo que facilita detectar cifras infladas.
+
+## Checklist
+
+- [ ] Calculo margen bruto, EBITDA, EBIT, resultado antes de impuestos y neto.
+- [ ] Expreso cada subtotal como porcentaje de los ingresos.
+- [ ] Reviso qué partidas incluye el coste de ventas.
+- [ ] Pido la conciliación de cualquier «EBITDA ajustado».
+- [ ] Compruebo si los ajustes «extraordinarios» se repiten.
+- [ ] Resto inversiones, capital de trabajo, intereses e impuestos para estimar la caja.
+- [ ] Uso EBIT y flujo de caja libre para decisiones de deuda o valoración.
+
+:::callout[Idea clave]{type="key"}
+El estado de resultados es una cascada: cada subtotal responde a una pregunta. El EBITDA sirve para comparar empresas parecidas, pero no es caja: antes de decidir, resta inversiones, capital de trabajo, intereses e impuestos, y revisa cualquier «ajuste».
 :::
-
-En la práctica calcularás cada eslabón de la cascada del Estado de Resultados y detectarás dónde el EBITDA engaña frente a la liquidez real.

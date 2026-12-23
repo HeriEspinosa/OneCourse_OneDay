@@ -1,11 +1,12 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Revisa la suite de pruebas
-    intro: Un equipo te pide opinión sobre sus pruebas unitarias.
-    itemsPerAttempt: 5
+    intro: 900 pruebas, un 92 % de cobertura y tres errores en producción en un trimestre. Responde 10 preguntas al azar sobre el patrón AAA, determinismo, dobles de prueba, casos límite y cobertura.
+    itemsPerAttempt: 10
     items:
       - id: aaa
         kind: order
@@ -17,30 +18,35 @@ content:
         explanation: Preparar, Actuar y Comprobar (AAA) hace que cada prueba se lea como una historia corta.
       - id: flaky-time
         kind: single
-        prompt: '`isExpired(token)` compara con `Date.now()` y su prueba falla algunas noches. ¿Qué haces?'
+        prompt: "`isExpired(token)` compara con `Date.now()` y su prueba falla algunas noches. ¿Qué haces?"
         options:
-          - { text: 'Fijar la hora con `vi.useFakeTimers()` y `vi.setSystemTime()`', correct: true }
-          - { text: 'Reintentar la prueba tres veces' }
-          - { text: 'Ejecutar las pruebas solo de día' }
-          - { text: 'Borrar la prueba' }
+          - text: Fijar la hora con `vi.useFakeTimers()` y `vi.setSystemTime()`
+            correct: true
+          - text: Reintentar la prueba tres veces
+          - text: Ejecutar las pruebas solo de día
+          - text: Borrar la prueba
         explanation: La hora real hace la prueba no determinista; controlarla la vuelve repetible.
       - id: good-props
         kind: multiple
         prompt: ¿Qué propiedades debe tener una buena prueba unitaria?
         options:
-          - { text: 'Rápida', correct: true }
-          - { text: 'Determinista', correct: true }
-          - { text: 'Independiente del orden de ejecución', correct: true }
-          - { text: 'Conectada a la base de datos de producción' }
+          - text: Rápida
+            correct: true
+          - text: Determinista
+            correct: true
+          - text: Independiente del orden de ejecución
+            correct: true
+          - text: Conectada a la base de datos de producción
         explanation: Las pruebas unitarias no tocan servicios reales; eso es terreno de las pruebas de integración en entornos controlados.
       - id: mocks
         kind: single
-        prompt: 'Una prueba de `checkout()` simula con `vi.mock` siete funciones internas del mismo módulo. Tras una refactorización sin cambios de comportamiento, falla. ¿Qué indica?'
+        prompt: Una prueba de `checkout()` simula con `vi.mock` siete funciones internas del mismo módulo. Tras una refactorización sin cambios de comportamiento, falla. ¿Qué indica?
         options:
-          - { text: 'Que la prueba comprobaba la implementación en lugar del comportamiento', correct: true }
-          - { text: 'Que la refactorización introdujo un error' }
-          - { text: 'Que faltan más mocks' }
-          - { text: 'Que Vitest tiene un fallo' }
+          - text: Que la prueba comprobaba la implementación en lugar del comportamiento
+            correct: true
+          - text: Que la refactorización introdujo un error
+          - text: Que faltan más mocks
+          - text: Que Vitest tiene un fallo
         explanation: Los dobles se reservan para las fronteras (pagos, correo, reloj); el resto se prueba por su resultado.
       - id: coverage
         kind: truefalse
@@ -49,22 +55,123 @@ content:
         explanation: La cobertura mide qué se ejecutó, no si se comprobó el resultado correcto.
       - id: spy
         kind: fill
-        prompt: 'En Vitest, la función que crea una función espía para comprobar cómo fue llamada es `vi.__()`.'
-        accept: [fn]
-        explanation: '`vi.fn()` registra llamadas y argumentos: `expect(spy).toHaveBeenCalledWith(...)`.'
+        prompt: En Vitest, la función que crea una función espía para comprobar cómo fue llamada es `vi.__()`.
+        accept:
+          - fn
+        explanation: "`vi.fn()` registra llamadas y argumentos: `expect(spy).toHaveBeenCalledWith(...)`."
       - id: name
         kind: single
         prompt: ¿Cuál es el mejor nombre para una prueba?
         options:
-          - { text: '`rechaza un cupón caducado`', correct: true }
-          - { text: '`test1`' }
-          - { text: '`applyCoupon funciona`' }
-          - { text: '`prueba del if de la línea 42`' }
+          - text: "`rechaza un cupón caducado`"
+            correct: true
+          - text: "`test1`"
+          - text: "`applyCoupon funciona`"
+          - text: "`prueba del if de la línea 42`"
         explanation: Un buen nombre describe el comportamiento esperado; si falla, explica qué se rompió.
+      - id: fake-timers
+        kind: single
+        prompt: ¿Cómo fijas la fecha actual en una prueba de Vitest?
+        options:
+          - text: Con `vi.useFakeTimers()` y `vi.setSystemTime(fecha)`
+            correct: true
+          - text: Cambiando la hora del sistema operativo
+          - text: Con `vi.mock('Date')` sin más
+          - text: "No se puede: hay que evitar las fechas"
+        explanation: Así la prueba da el mismo resultado cualquier día.
+      - id: it-each
+        kind: single
+        prompt: Tienes que probar la misma regla con 12 combinaciones de entrada. ¿Qué usas?
+        options:
+          - text: "`it.each` con una tabla de casos"
+            correct: true
+          - text: Doce pruebas copiadas y pegadas
+          - text: Un bucle `for` con un único `expect` al final
+          - text: Una sola prueba con el caso más común
+        explanation: Cada caso aparece como una prueba con su propio nombre.
+      - id: boundary
+        kind: single
+        prompt: La regla es «envío gratis a partir de 50 €». ¿Qué valores son imprescindibles en las pruebas?
+        options:
+          - text: 49,99, 50 y 50,01
+            correct: true
+          - text: Solo 100
+          - text: 0 y 1000
+          - text: Un valor aleatorio en cada ejecución
+        explanation: Los errores de `>` frente a `>=` solo aparecen en el borde exacto.
+      - id: refactor-break
+        kind: single
+        prompt: Renombras una función privada y fallan 30 pruebas, aunque el comportamiento es el mismo. ¿Qué indica?
+        options:
+          - text: Que las pruebas están acopladas a la implementación
+            correct: true
+          - text: Que la refactorización es incorrecta
+          - text: Que faltan pruebas
+          - text: Que hay que desactivar esas pruebas
+        explanation: Una buena prueba solo falla cuando cambia el comportamiento.
+      - id: random
+        kind: single
+        prompt: Una función usa `Math.random()` para asignar un cupón. ¿Cómo la haces determinista en las pruebas?
+        options:
+          - text: Inyectando el generador aleatorio como parámetro o dependencia
+            correct: true
+          - text: Ejecutando la prueba muchas veces
+          - text: Comprobando solo que devuelve algo
+          - text: Eliminando la aleatoriedad del producto
+        explanation: En producción se pasa el generador real; en la prueba, uno con valores fijos.
+      - id: bug-first
+        kind: single
+        prompt: Te asignan un error en producción. ¿Qué haces primero?
+        options:
+          - text: Escribir una prueba que lo reproduzca y verla fallar
+            correct: true
+          - text: Corregir el código y desplegar
+          - text: Subir el umbral de cobertura
+          - text: Añadir *logs*
+        explanation: La prueba confirma el error y evita que vuelva.
+      - id: to-be-close
+        kind: single
+        prompt: Comparas importes con decimales y `toBe(0.3)` falla con `0.1 + 0.2`. ¿Qué usas?
+        options:
+          - text: "`toBeCloseTo(0.3, 2)`"
+            correct: true
+          - text: "`toEqual(0.3)`"
+          - text: "`toBeTruthy()`"
+          - text: Redondear el `expect` a mano con `Math.round` en cada prueba
+        explanation: Los números de coma flotante no son exactos.
+      - id: bug-flow
+        kind: order
+        prompt: Ordena cómo corregir un error con pruebas.
+        steps:
+          - Reproducir el error con una prueba
+          - Ver la prueba fallar
+          - Corregir el código
+          - Ver la prueba pasar
+          - Ejecutar la suite completa
+        explanation: La prueba queda como protección permanente.
+      - id: set-time
+        kind: fill
+        prompt: "Completa: `vi.______(new Date('2026-01-31'))` fija la fecha del sistema en la prueba."
+        accept:
+          - setSystemTime
+        explanation: Se usa junto con `vi.useFakeTimers()`.
+      - id: boundary-doubles
+        kind: multiple
+        prompt: ¿Qué dependencias tiene sentido sustituir con dobles en una prueba unitaria?
+        options:
+          - text: La pasarela de pagos
+            correct: true
+          - text: El envío de correos
+            correct: true
+          - text: El reloj del sistema
+            correct: true
+          - text: Una función interna que suma importes
+          - text: El cálculo de impuestos del propio módulo
+        explanation: Los dobles van en las fronteras del sistema, no en la lógica interna.
   en:
     title: Review the test suite
-    intro: A team asks for your opinion on their unit tests.
-    itemsPerAttempt: 5
+    intro: 900 tests, 92% coverage and three production bugs in one quarter. Answer 10 random questions on the AAA pattern, determinism, test doubles, edge cases and coverage.
+    itemsPerAttempt: 10
     items:
       - id: aaa
         kind: order
@@ -76,30 +183,35 @@ content:
         explanation: Arrange, Act and Assert (AAA) makes each test read like a short story.
       - id: flaky-time
         kind: single
-        prompt: '`isExpired(token)` compares against `Date.now()` and its test fails some nights. What do you do?'
+        prompt: "`isExpired(token)` compares against `Date.now()` and its test fails some nights. What do you do?"
         options:
-          - { text: 'Freeze time with `vi.useFakeTimers()` and `vi.setSystemTime()`', correct: true }
-          - { text: 'Retry the test three times' }
-          - { text: 'Only run the tests during the day' }
-          - { text: 'Delete the test' }
+          - text: Freeze time with `vi.useFakeTimers()` and `vi.setSystemTime()`
+            correct: true
+          - text: Retry the test three times
+          - text: Only run the tests during the day
+          - text: Delete the test
         explanation: Real time makes the test non-deterministic; controlling it makes it repeatable.
       - id: good-props
         kind: multiple
         prompt: Which properties should a good unit test have?
         options:
-          - { text: 'Fast', correct: true }
-          - { text: 'Deterministic', correct: true }
-          - { text: 'Independent of execution order', correct: true }
-          - { text: 'Connected to the production database' }
+          - text: Fast
+            correct: true
+          - text: Deterministic
+            correct: true
+          - text: Independent of execution order
+            correct: true
+          - text: Connected to the production database
         explanation: Unit tests do not touch real services; that belongs to integration tests in controlled environments.
       - id: mocks
         kind: single
-        prompt: 'A `checkout()` test mocks seven internal functions of the same module with `vi.mock`. After a refactor that does not change behavior, it fails. What does that indicate?'
+        prompt: A `checkout()` test mocks seven internal functions of the same module with `vi.mock`. After a refactor that does not change behavior, it fails. What does that indicate?
         options:
-          - { text: 'The test was checking the implementation instead of the behavior', correct: true }
-          - { text: 'The refactor introduced a bug' }
-          - { text: 'More mocks are needed' }
-          - { text: 'Vitest has a bug' }
+          - text: The test was checking the implementation instead of the behavior
+            correct: true
+          - text: The refactor introduced a bug
+          - text: More mocks are needed
+          - text: Vitest has a bug
         explanation: Doubles are for boundaries (payments, email, clock); everything else is tested through its result.
       - id: coverage
         kind: truefalse
@@ -108,15 +220,116 @@ content:
         explanation: Coverage measures what ran, not whether the right result was checked.
       - id: spy
         kind: fill
-        prompt: 'In Vitest, the function that creates a spy to check how it was called is `vi.__()`.'
-        accept: [fn]
-        explanation: '`vi.fn()` records calls and arguments: `expect(spy).toHaveBeenCalledWith(...)`.'
+        prompt: In Vitest, the function that creates a spy to check how it was called is `vi.__()`.
+        accept:
+          - fn
+        explanation: "`vi.fn()` records calls and arguments: `expect(spy).toHaveBeenCalledWith(...)`."
       - id: name
         kind: single
         prompt: Which is the best name for a test?
         options:
-          - { text: '`rejects an expired coupon`', correct: true }
-          - { text: '`test1`' }
-          - { text: '`applyCoupon works`' }
-          - { text: '`test for the if on line 42`' }
+          - text: "`rejects an expired coupon`"
+            correct: true
+          - text: "`test1`"
+          - text: "`applyCoupon works`"
+          - text: "`test for the if on line 42`"
         explanation: A good name describes the expected behavior; if it fails, it explains what broke.
+      - id: fake-timers
+        kind: single
+        prompt: How do you pin the current date in a Vitest test?
+        options:
+          - text: With `vi.useFakeTimers()` and `vi.setSystemTime(date)`
+            correct: true
+          - text: By changing the operating system clock
+          - text: With `vi.mock('Date')` alone
+          - text: "You cannot: avoid dates"
+        explanation: That way the test gives the same result on any day.
+      - id: it-each
+        kind: single
+        prompt: You need to test the same rule with 12 input combinations. What do you use?
+        options:
+          - text: "`it.each` with a table of cases"
+            correct: true
+          - text: Twelve copy-pasted tests
+          - text: A `for` loop with a single `expect` at the end
+          - text: A single test with the most common case
+        explanation: Each case shows up as a test with its own name.
+      - id: boundary
+        kind: single
+        prompt: The rule is "free shipping from €50". Which values are essential in the tests?
+        options:
+          - text: 49.99, 50 and 50.01
+            correct: true
+          - text: Only 100
+          - text: 0 and 1000
+          - text: A random value on each run
+        explanation: "`>` versus `>=` bugs only show up at the exact boundary."
+      - id: refactor-break
+        kind: single
+        prompt: You rename a private function and 30 tests fail, although behavior is the same. What does it indicate?
+        options:
+          - text: The tests are coupled to the implementation
+            correct: true
+          - text: The refactor is wrong
+          - text: Tests are missing
+          - text: Those tests should be disabled
+        explanation: A good test only fails when behavior changes.
+      - id: random
+        kind: single
+        prompt: A function uses `Math.random()` to assign a coupon. How do you make it deterministic in tests?
+        options:
+          - text: Inject the random generator as a parameter or dependency
+            correct: true
+          - text: Run the test many times
+          - text: Only check that it returns something
+          - text: Remove randomness from the product
+        explanation: Production passes the real generator; the test passes one with fixed values.
+      - id: bug-first
+        kind: single
+        prompt: You are assigned a production bug. What do you do first?
+        options:
+          - text: Write a test that reproduces it and watch it fail
+            correct: true
+          - text: Fix the code and deploy
+          - text: Raise the coverage threshold
+          - text: Add *logs*
+        explanation: The test confirms the bug and stops it from coming back.
+      - id: to-be-close
+        kind: single
+        prompt: You compare amounts with decimals and `toBe(0.3)` fails with `0.1 + 0.2`. What do you use?
+        options:
+          - text: "`toBeCloseTo(0.3, 2)`"
+            correct: true
+          - text: "`toEqual(0.3)`"
+          - text: "`toBeTruthy()`"
+          - text: Round by hand with `Math.round` in every test
+        explanation: Floating-point numbers are not exact.
+      - id: bug-flow
+        kind: order
+        prompt: Put the steps to fix a bug with tests in order.
+        steps:
+          - Reproduce the bug with a test
+          - Watch the test fail
+          - Fix the code
+          - Watch the test pass
+          - Run the full suite
+        explanation: The test stays as permanent protection.
+      - id: set-time
+        kind: fill
+        prompt: "Complete: `vi.______(new Date('2026-01-31'))` pins the system date in the test."
+        accept:
+          - setSystemTime
+        explanation: It is used together with `vi.useFakeTimers()`.
+      - id: boundary-doubles
+        kind: multiple
+        prompt: Which dependencies make sense to replace with doubles in a unit test?
+        options:
+          - text: The payment gateway
+            correct: true
+          - text: Email sending
+            correct: true
+          - text: The system clock
+            correct: true
+          - text: An internal function that adds up amounts
+          - text: The module's own tax calculation
+        explanation: Doubles go at system boundaries, not in internal logic.

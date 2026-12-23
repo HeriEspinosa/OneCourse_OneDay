@@ -1,63 +1,84 @@
 type: QUIZ
 settings:
-  minTimeSec: 40
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Diagnóstico de flujo de valor, desperdicios TIMWOODS y takt time
-    intro: Calcula eficiencia de flujo y takt time con datos reales y diagnostica desperdicios en operaciones de manufactura, logística y salud.
-    itemsPerAttempt: 6
+    intro: Un pedido que tarda cinco días con tres horas de trabajo real. Responde 10 preguntas al azar sobre mapa de flujo de valor, desperdicios TIMWOODS, eficiencia de flujo y takt time.
+    itemsPerAttempt: 10
     items:
       - id: flow-efficiency-calc
         kind: numeric
-        prompt: 'Al mapear el flujo de atención de pedidos clínicos en el *gemba*, registras **{va_min} minutos** de trabajo activo de valor agregado y **{wait_min} minutos** acumulados en colas y traspasos antes de la entrega. ¿Cuál es la eficiencia de flujo del proceso? (1 decimal)'
+        prompt: Al mapear el flujo de atención de pedidos clínicos en el *gemba*, registras **{va_min} minutos** de trabajo activo de valor agregado y **{wait_min} minutos** acumulados en colas y traspasos antes de la entrega. ¿Cuál es la eficiencia de flujo del proceso? (1 decimal)
         vars:
-          va_min: { min: 15, max: 90, step: 15 }
-          wait_min: { min: 150, max: 900, step: 50 }
+          va_min:
+            min: 15
+            max: 90
+            step: 15
+          wait_min:
+            min: 150
+            max: 900
+            step: 50
         answer: round((va_min / (va_min + wait_min)) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'El lead time total equivale a trabajo activo + esperas (va_min + wait_min). La eficiencia de flujo es (va_min ÷ (va_min + wait_min)) × 100.'
+        unit: "%"
+        explanation: El lead time total equivale a trabajo activo + esperas (va_min + wait_min). La eficiencia de flujo es (va_min ÷ (va_min + wait_min)) × 100.
       - id: takt-time-calc
         kind: numeric
-        prompt: 'Una línea de empaque logístico opera un turno de **{shift_hours} horas** con **{break_min} minutos** de pausas y mantenimiento planificado. La demanda del cliente para ese turno es de **{demand} pedidos**. ¿Cuál es el takt time en minutos por pedido? (2 decimales)'
+        prompt: Una línea de empaque logístico opera un turno de **{shift_hours} horas** con **{break_min} minutos** de pausas y mantenimiento planificado. La demanda del cliente para ese turno es de **{demand} pedidos**. ¿Cuál es el takt time en minutos por pedido? (2 decimales)
         vars:
-          shift_hours: { min: 7, max: 10, step: 1 }
-          break_min: { min: 30, max: 60, step: 15 }
-          demand: { min: 60, max: 240, step: 20 }
+          shift_hours:
+            min: 7
+            max: 10
+            step: 1
+          break_min:
+            min: 30
+            max: 60
+            step: 15
+          demand:
+            min: 60
+            max: 240
+            step: 20
         answer: round(((shift_hours * 60) - break_min) / demand, 2)
         tolerance: 0.02
-        unit: 'min/pedido'
-        explanation: 'Tiempo operativo neto = (horas del turno × 60) − pausas planificadas. El takt time divide ese tiempo neto entre la demanda exacta del turno.'
+        unit: min/pedido
+        explanation: Tiempo operativo neto = (horas del turno × 60) − pausas planificadas. El takt time divide ese tiempo neto entre la demanda exacta del turno.
       - id: timwoods-worst-waste
         kind: single
-        prompt: 'Para mantener a todos los técnicos «ocupados al 100 %», un taller fabrica lotes semanales por adelantado antes de recibir pedidos confirmados. Pronto se satura el almacén, aumentan los traslados internos y aparecen defectos ocultos en lotes obsoletos. ¿Qué desperdicio TIMWOODS detonó el problema?'
+        prompt: Para mantener a todos los técnicos «ocupados al 100 %», un taller fabrica lotes semanales por adelantado antes de recibir pedidos confirmados. Pronto se satura el almacén, aumentan los traslados internos y aparecen defectos ocultos en lotes obsoletos. ¿Qué desperdicio TIMWOODS detonó el problema?
         options:
-          - { text: 'Sobreproducción, considerada el peor desperdicio Lean porque genera inventario, transporte extra y oculta defectos.', correct: true }
-          - { text: 'Movimiento, porque el personal camina más para buscar herramientas.' }
-          - { text: 'Sobreprocesamiento, porque el producto supera las tolerancias técnicas del cliente.' }
-          - { text: 'Talento desaprovechado, porque los técnicos trabajan horas extras sin autorización.' }
+          - text: Sobreproducción, considerada el peor desperdicio Lean porque genera inventario, transporte extra y oculta defectos.
+            correct: true
+          - text: Movimiento, porque el personal camina más para buscar herramientas.
+          - text: Sobreprocesamiento, porque el producto supera las tolerancias técnicas del cliente.
+          - text: Talento desaprovechado, porque los técnicos trabajan horas extras sin autorización.
         explanation: Producir antes o en mayor cantidad que la demanda real es sobreproducción; Taiichi Ohno la clasificó como el desperdicio raíz porque alimenta directamente al resto.
       - id: vsm-leverage-choice
         kind: single
-        prompt: 'Tu VSM muestra un lead time total de 300 minutos con apenas 24 minutos de valor agregado (8 % de eficiencia de flujo) y 276 minutos en tres colas de aprobación. Dirección evalúa dos proyectos con igual costo. ¿Cuál ofrece el mayor impacto real en el tiempo de entrega al cliente?'
+        prompt: Tu VSM muestra un lead time total de 300 minutos con apenas 24 minutos de valor agregado (8 % de eficiencia de flujo) y 276 minutos en tres colas de aprobación. Dirección evalúa dos proyectos con igual costo. ¿Cuál ofrece el mayor impacto real en el tiempo de entrega al cliente?
         options:
-          - { text: 'Eliminar dos traspasos de aprobación innecesarios reduciendo 150 minutos de espera, lo que baja el lead time total en un 50 %.', correct: true }
-          - { text: 'Comprar software para acelerar un 25 % la tarea activa de valor agregado, ahorrando 6 minutos.' }
-          - { text: 'Duplicar el tamaño del lote de entrada para que los analistas procesen más solicitudes juntas.' }
-          - { text: 'Redibujar el diagrama de flujo en la oficina sin medir nuevamente los tiempos en el gemba.' }
+          - text: Eliminar dos traspasos de aprobación innecesarios reduciendo 150 minutos de espera, lo que baja el lead time total en un 50 %.
+            correct: true
+          - text: Comprar software para acelerar un 25 % la tarea activa de valor agregado, ahorrando 6 minutos.
+          - text: Duplicar el tamaño del lote de entrada para que los analistas procesen más solicitudes juntas.
+          - text: Redibujar el diagrama de flujo en la oficina sin medir nuevamente los tiempos en el gemba.
         explanation: Cuando el 92 % del lead time son esperas, atacar las colas y traspasos reduce drásticamente la entrega al cliente; acelerar 6 minutos el paso activo apenas mueve el lead time en un 2 %.
       - id: timwoods-classify
         kind: multiple
-        prompt: 'Al auditar un centro hospitalario y su almacén de insumos, ¿cuáles de las siguientes asociaciones con los 8 desperdicios TIMWOODS son correctas?'
+        prompt: Al auditar un centro hospitalario y su almacén de insumos, ¿cuáles de las siguientes asociaciones con los 8 desperdicios TIMWOODS son correctas?
         options:
-          - { text: 'Enfermeras recorriendo 3 km por turno para buscar jeringas mal ubicadas → Movimiento (Motion).', correct: true }
-          - { text: 'Capturar manualmente el mismo número de expediente en tres sistemas distintos sin valor clínico → Sobreprocesamiento (Overprocessing).', correct: true }
-          - { text: 'Acumular 450 recetas sin validar en una bandeja compartida donde nadie detecta errores a tiempo → Inventario (Inventory).', correct: true }
-          - { text: 'Ajustar el ritmo de empaque al takt time real de la demanda clínica → Sobreproducción (Overproduction).' }
+          - text: Enfermeras recorriendo 3 km por turno para buscar jeringas mal ubicadas → Movimiento (Motion).
+            correct: true
+          - text: Capturar manualmente el mismo número de expediente en tres sistemas distintos sin valor clínico → Sobreprocesamiento (Overprocessing).
+            correct: true
+          - text: Acumular 450 recetas sin validar en una bandeja compartida donde nadie detecta errores a tiempo → Inventario (Inventory).
+            correct: true
+          - text: Ajustar el ritmo de empaque al takt time real de la demanda clínica → Sobreproducción (Overproduction).
         explanation: Caminar por falta de orden es Movimiento, duplicar capturas es Sobreprocesamiento y acumular colas sin procesar es Inventario; producir exactamente al ritmo del takt time evita la sobreproducción.
       - id: takt-vs-cycle-tf
         kind: truefalse
-        prompt: 'El takt time mide qué tan rápido trabaja actualmente una estación, por lo que contratar más operarios reduce directamente el takt time.'
+        prompt: El takt time mide qué tan rápido trabaja actualmente una estación, por lo que contratar más operarios reduce directamente el takt time.
         answer: false
         explanation: El takt time depende exclusivamente del tiempo operativo neto disponible y de la demanda del cliente. Añadir capacidad reduce el tiempo de ciclo (cycle time), no el takt time.
       - id: vsm-order
@@ -69,62 +90,180 @@ content:
           - Calcular lead time total y eficiencia de flujo para identificar dónde se concentra el desperdicio y el cuello de botella.
           - Diseñar el mapa de estado futuro eliminando colas y traspasos, y ejecutar eventos Kaizen priorizados.
         explanation: Un VSM efectivo parte de la demanda real del cliente, se alimenta de mediciones directas en el gemba, diagnostica con métricas de flujo y solo entonces diseña el estado futuro.
+      - id: flow-eff-def
+        kind: single
+        prompt: ¿Cómo se calcula la eficiencia de flujo?
+        options:
+          - text: Tiempo de valor agregado ÷ lead time total
+            correct: true
+          - text: Unidades producidas ÷ personas
+          - text: Lead time ÷ takt time
+          - text: Tiempo de ciclo ÷ tiempo disponible
+        explanation: Con 3 h de valor en 40 h de lead time, la eficiencia es del 7,5 %.
+      - id: lead-vs-process
+        kind: single
+        prompt: ¿Qué diferencia hay entre lead time y tiempo de proceso?
+        options:
+          - text: El lead time incluye esperas y colas; el tiempo de proceso solo el trabajo
+            correct: true
+          - text: Son lo mismo
+          - text: El tiempo de proceso siempre es mayor
+          - text: El lead time solo mide el transporte
+        explanation: La mayor parte del lead time suele ser espera.
+      - id: va-criteria
+        kind: single
+        prompt: ¿Qué hace que una actividad sea de valor agregado?
+        options:
+          - text: El cliente la pagaría, transforma el producto y se hace bien a la primera
+            correct: true
+          - text: La realiza una persona experta
+          - text: Lleva mucho tiempo
+          - text: Está en el procedimiento
+        explanation: Los tres criterios deben cumplirse.
+      - id: nnva
+        kind: single
+        prompt: ¿Qué hacer con una revisión obligatoria por normativa que no aporta valor al cliente?
+        options:
+          - text: Mantenerla pero minimizar su tiempo y esfuerzo
+            correct: true
+          - text: Eliminarla sin más
+          - text: Duplicarla por seguridad
+          - text: Ignorarla en el mapa
+        explanation: "Es necesaria sin valor agregado: se reduce, no se elimina."
+      - id: overprod-worst
+        kind: single
+        prompt: ¿Por qué se considera la sobreproducción el peor desperdicio?
+        options:
+          - text: "Porque genera los demás: inventario, transporte, esperas y defectos ocultos"
+            correct: true
+          - text: Porque es la más fácil de ver
+          - text: Porque solo afecta a fábricas
+          - text: Porque no tiene coste
+        explanation: Producir antes de que se necesite esconde problemas.
+      - id: skills-waste
+        kind: single
+        prompt: ¿A qué se refiere la S de TIMWOODS?
+        options:
+          - text: Al talento no aprovechado de las personas
+            correct: true
+          - text: A la seguridad laboral
+          - text: Al software
+          - text: A las existencias
+        explanation: Ideas y capacidades de la primera línea que nadie usa.
+      - id: waits-focus
+        kind: single
+        prompt: Tu mapa muestra 34 h de esperas y 3 h de trabajo. ¿Dónde está la mayor palanca?
+        options:
+          - text: Reducir colas y esperas entre etapas
+            correct: true
+          - text: Acelerar las tareas de valor
+          - text: Contratar más personal en cada etapa
+          - text: Automatizar el trabajo de valor
+        explanation: Acortar esperas reduce mucho más el lead time.
+      - id: timwoods-order
+        kind: order
+        prompt: Ordena los desperdicios según el acrónimo TIMWOODS.
+        steps:
+          - Transporte
+          - Inventario
+          - Movimiento
+          - Esperas
+          - Sobreproducción
+          - Sobreprocesamiento
+          - Defectos
+          - Talento no aprovechado
+        explanation: Transport, Inventory, Motion, Waiting, Overproduction, Overprocessing, Defects, Skills.
+      - id: takt-fill
+        kind: fill
+        prompt: El ritmo al que el cliente demanda el producto, tiempo disponible ÷ demanda, es el ______ time.
+        accept:
+          - takt
+          - Takt
+        explanation: Con 450 minutos y 300 unidades, es de 1,5 minutos.
+      - id: gemba-fill
+        kind: fill
+        prompt: El lugar real donde se crea el valor y donde se dibuja el mapa se llama ______.
+        accept:
+          - gemba
+          - Gemba
+          - genba
+        explanation: El mapa se hace caminando el proceso, no desde un despacho.
   en:
     title: Value stream diagnostics, TIMWOODS wastes, and takt time
-    intro: Calculate flow efficiency and takt time with fresh operational numbers and classify waste across manufacturing, logistics, and healthcare.
-    itemsPerAttempt: 6
+    intro: An order that takes five days with three hours of real work. Answer 10 random questions on value stream mapping, TIMWOODS wastes, flow efficiency and takt time.
+    itemsPerAttempt: 10
     items:
       - id: flow-efficiency-calc
         kind: numeric
-        prompt: 'While walking a clinical order workflow at the *gemba*, you measure **{va_min} minutes** of active value-added work and **{wait_min} minutes** spent waiting in queues and handoffs before delivery. What is the workflow''s flow efficiency? (1 decimal)'
+        prompt: While walking a clinical order workflow at the *gemba*, you measure **{va_min} minutes** of active value-added work and **{wait_min} minutes** spent waiting in queues and handoffs before delivery. What is the workflow's flow efficiency? (1 decimal)
         vars:
-          va_min: { min: 15, max: 90, step: 15 }
-          wait_min: { min: 150, max: 900, step: 50 }
+          va_min:
+            min: 15
+            max: 90
+            step: 15
+          wait_min:
+            min: 150
+            max: 900
+            step: 50
         answer: round((va_min / (va_min + wait_min)) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Total lead time equals active work plus waiting (va_min + wait_min). Flow efficiency = (va_min ÷ (va_min + wait_min)) × 100.'
+        unit: "%"
+        explanation: Total lead time equals active work plus waiting (va_min + wait_min). Flow efficiency = (va_min ÷ (va_min + wait_min)) × 100.
       - id: takt-time-calc
         kind: numeric
-        prompt: 'A logistics packing line runs a **{shift_hours}-hour** shift with **{break_min} minutes** of scheduled breaks and planned maintenance. Customer demand for the shift is **{demand} orders**. What is the takt time in minutes per order? (2 decimals)'
+        prompt: A logistics packing line runs a **{shift_hours}-hour** shift with **{break_min} minutes** of scheduled breaks and planned maintenance. Customer demand for the shift is **{demand} orders**. What is the takt time in minutes per order? (2 decimals)
         vars:
-          shift_hours: { min: 7, max: 10, step: 1 }
-          break_min: { min: 30, max: 60, step: 15 }
-          demand: { min: 60, max: 240, step: 20 }
+          shift_hours:
+            min: 7
+            max: 10
+            step: 1
+          break_min:
+            min: 30
+            max: 60
+            step: 15
+          demand:
+            min: 60
+            max: 240
+            step: 20
         answer: round(((shift_hours * 60) - break_min) / demand, 2)
         tolerance: 0.02
-        unit: 'min/order'
-        explanation: 'Net operating time = (shift hours × 60) − planned breaks. Takt time divides net operating time by exact shift demand.'
+        unit: min/order
+        explanation: Net operating time = (shift hours × 60) − planned breaks. Takt time divides net operating time by exact shift demand.
       - id: timwoods-worst-waste
         kind: single
-        prompt: 'To keep every technician "100% busy," a workshop builds weekly subassembly batches ahead of confirmed customer orders. Warehouse aisles clog up, internal transfers multiply, and defects surface late in obsolete lots. Which TIMWOODS waste triggered the chain reaction?'
+        prompt: To keep every technician "100% busy," a workshop builds weekly subassembly batches ahead of confirmed customer orders. Warehouse aisles clog up, internal transfers multiply, and defects surface late in obsolete lots. Which TIMWOODS waste triggered the chain reaction?
         options:
-          - { text: 'Overproduction, considered the worst Lean waste because it drives excess inventory, extra transport, and hidden defects.', correct: true }
-          - { text: 'Motion, because operators walk farther to retrieve tools.' }
-          - { text: 'Overprocessing, because component tolerances exceed engineering specs.' }
-          - { text: 'Unused skills, because technicians work overtime without prior sign-off.' }
+          - text: Overproduction, considered the worst Lean waste because it drives excess inventory, extra transport, and hidden defects.
+            correct: true
+          - text: Motion, because operators walk farther to retrieve tools.
+          - text: Overprocessing, because component tolerances exceed engineering specs.
+          - text: Unused skills, because technicians work overtime without prior sign-off.
         explanation: Producing earlier or in larger quantities than downstream demand is overproduction; Taiichi Ohno called it the worst waste because it spawns the remaining seven.
       - id: vsm-leverage-choice
         kind: single
-        prompt: 'Your VSM records a 300-minute total lead time made of just 24 minutes of value-added work (8% flow efficiency) and 276 minutes waiting across three approval queues. Leadership compares two equal-cost projects. Which delivers the real breakthrough for customer lead time?'
+        prompt: Your VSM records a 300-minute total lead time made of just 24 minutes of value-added work (8% flow efficiency) and 276 minutes waiting across three approval queues. Leadership compares two equal-cost projects. Which delivers the real breakthrough for customer lead time?
         options:
-          - { text: 'Removing two redundant approval handoffs to cut 150 minutes of wait time, shrinking total lead time by 50%.', correct: true }
-          - { text: 'Buying a tool that speeds up the active value-added step by 25%, saving 6 minutes.' }
-          - { text: 'Doubling intake batch sizes so analysts can review larger groups of requests together.' }
-          - { text: 'Redrawing the flowchart in a conference room without re-measuring live gemba timestamps.' }
+          - text: Removing two redundant approval handoffs to cut 150 minutes of wait time, shrinking total lead time by 50%.
+            correct: true
+          - text: Buying a tool that speeds up the active value-added step by 25%, saving 6 minutes.
+          - text: Doubling intake batch sizes so analysts can review larger groups of requests together.
+          - text: Redrawing the flowchart in a conference room without re-measuring live gemba timestamps.
         explanation: When 92% of lead time is waiting, removing queues and handoffs transforms delivery speed; shaving 6 minutes off touch time cuts total lead time by only 2%.
       - id: timwoods-classify
         kind: multiple
-        prompt: 'Auditing a hospital clinic and its supply depot, which mappings to the 8 TIMWOODS wastes are accurate?'
+        prompt: Auditing a hospital clinic and its supply depot, which mappings to the 8 TIMWOODS wastes are accurate?
         options:
-          - { text: 'Nurses walking 3 km per shift to fetch poorly located syringes → Motion.', correct: true }
-          - { text: 'Re-entering the same patient ID across three separate portals with no clinical benefit → Overprocessing.', correct: true }
-          - { text: 'Holding 450 unverified prescriptions in a shared queue where errors sit undetected → Inventory.', correct: true }
-          - { text: 'Pacing packing output strictly to customer takt time → Overproduction.' }
+          - text: Nurses walking 3 km per shift to fetch poorly located syringes → Motion.
+            correct: true
+          - text: Re-entering the same patient ID across three separate portals with no clinical benefit → Overprocessing.
+            correct: true
+          - text: Holding 450 unverified prescriptions in a shared queue where errors sit undetected → Inventory.
+            correct: true
+          - text: Pacing packing output strictly to customer takt time → Overproduction.
         explanation: Extra operator travel is Motion, redundant re-entry is Overprocessing, and unworked backlogs are Inventory; pacing output to takt time prevents overproduction.
       - id: takt-vs-cycle-tf
         kind: truefalse
-        prompt: 'Takt time measures how fast a workstation currently finishes a unit, so hiring more operators directly lowers takt time.'
+        prompt: Takt time measures how fast a workstation currently finishes a unit, so hiring more operators directly lowers takt time.
         answer: false
         explanation: Takt time is determined strictly by net available operating time divided by customer demand. Adding staff lowers station cycle time, not takt time.
       - id: vsm-order
@@ -136,3 +275,101 @@ content:
           - Compute total lead time and flow efficiency to pinpoint where waste and the primary constraint sit.
           - Design the future-state map removing queues and handoffs, then execute prioritized Kaizen improvements.
         explanation: Effective VSM starts with customer demand, relies on direct gemba measurements, quantifies flow metrics, and only then designs targeted future-state improvements.
+      - id: flow-eff-def
+        kind: single
+        prompt: How is flow efficiency calculated?
+        options:
+          - text: Value-added time ÷ total lead time
+            correct: true
+          - text: Units produced ÷ people
+          - text: Lead time ÷ takt time
+          - text: Cycle time ÷ available time
+        explanation: With 3 h of value in 40 h of lead time, efficiency is 7.5 %.
+      - id: lead-vs-process
+        kind: single
+        prompt: What is the difference between lead time and process time?
+        options:
+          - text: Lead time includes waits and queues; process time only the work
+            correct: true
+          - text: They are the same
+          - text: Process time is always longer
+          - text: Lead time only measures transport
+        explanation: Most of the lead time is usually waiting.
+      - id: va-criteria
+        kind: single
+        prompt: What makes an activity value-added?
+        options:
+          - text: The customer would pay for it, it transforms the product and it is done right the first time
+            correct: true
+          - text: An expert performs it
+          - text: It takes a long time
+          - text: It is in the procedure
+        explanation: All three criteria must be met.
+      - id: nnva
+        kind: single
+        prompt: What should you do with a regulatory review that adds no value for the customer?
+        options:
+          - text: Keep it but minimize its time and effort
+            correct: true
+          - text: Simply remove it
+          - text: Duplicate it for safety
+          - text: Leave it off the map
+        explanation: "It is necessary non-value-added: reduce it, do not remove it."
+      - id: overprod-worst
+        kind: single
+        prompt: Why is overproduction considered the worst waste?
+        options:
+          - text: "Because it causes the others: inventory, transport, waiting and hidden defects"
+            correct: true
+          - text: Because it is the easiest to see
+          - text: Because it only affects factories
+          - text: Because it has no cost
+        explanation: Producing before it is needed hides problems.
+      - id: skills-waste
+        kind: single
+        prompt: What does the S in TIMWOODS refer to?
+        options:
+          - text: People's unused talent
+            correct: true
+          - text: Workplace safety
+          - text: Software
+          - text: Stock
+        explanation: Frontline ideas and capabilities nobody uses.
+      - id: waits-focus
+        kind: single
+        prompt: Your map shows 34 h of waiting and 3 h of work. Where is the biggest lever?
+        options:
+          - text: Reducing queues and waits between stages
+            correct: true
+          - text: Speeding up value-added tasks
+          - text: Hiring more staff at every stage
+          - text: Automating the value-added work
+        explanation: Shortening waits cuts lead time far more.
+      - id: timwoods-order
+        kind: order
+        prompt: Put the wastes in the order of the TIMWOODS acronym.
+        steps:
+          - Transport
+          - Inventory
+          - Motion
+          - Waiting
+          - Overproduction
+          - Overprocessing
+          - Defects
+          - Skills (unused talent)
+        explanation: Transport, Inventory, Motion, Waiting, Overproduction, Overprocessing, Defects, Skills.
+      - id: takt-fill
+        kind: fill
+        prompt: The pace at which the customer demands the product, available time ÷ demand, is the ______ time.
+        accept:
+          - takt
+          - Takt
+        explanation: With 450 minutes and 300 units, it is 1.5 minutes.
+      - id: gemba-fill
+        kind: fill
+        prompt: The real place where value is created and where the map is drawn is called the ______.
+        accept:
+          - gemba
+          - Gemba
+          - genba
+        explanation: The map is made by walking the process, not from an office.

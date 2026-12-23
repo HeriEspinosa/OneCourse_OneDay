@@ -2,51 +2,94 @@
 title: Valuation multiples and discounted cash flow (DCF)
 slug: multiples-and-discounted-cash-flow
 objective: Calculate Enterprise Value with EV/EBITDA and EV/ARR multiples and estimate intrinsic value via DCF and terminal value.
-minutes: 45
+minutes: 50
 ---
 
-## Enterprise Value (EV) vs. Equity Value
+## The real-world situation
 
-Before valuing any business, separate two metrics that are routinely mixed up. **Equity Value** (market cap) belongs strictly to shareholders. **Enterprise Value (EV)** is the total operating value of the business available to all capital providers (debtholders plus shareholders), net of excess cash:
+Sara is an analyst at an M&A boutique. A client wants to sell Distribuciones Norte, a logistics company with €8M of EBITDA, €12M of debt and €4M of cash. The draft valuation Sara receives has three problems: it applies an EV/EBITDA multiple and presents the result as the share price, without subtracting debt; the DCF model uses 6% perpetual growth; and the terminal value is added without discounting it to today. The client loves the number. Sara knows the buyer will not.
+
+## The concept
+
+**Enterprise value versus equity value.** **Enterprise value** (EV) is the value of the operating business for everyone who finances it, shareholders and lenders. **Equity value** is what belongs to shareholders alone:
 
 ```text
-EV = Equity Value + Total Debt − Cash & Equivalents
-Equity Value = EV − Total Debt + Cash & Equivalents
+EV = equity value + debt − cash
+Equity value = EV − net debt
 ```
 
-Net debt (`Debt − Cash`) bridges the two figures. Preferred equity and minority interest, when present, are also added to EV. The golden rule of valuation is **claimant consistency**: numerator and denominator must match the exact same group of capital holders.
+If there are preferred shares or minority interests, they are also added to EV.
 
-## Relative valuation: EV/EBITDA and EV/ARR
+**Consistent multiples.** Numerator and denominator must belong to the same group of capital providers:
 
-Market multiples benchmark a firm against comparable public companies or recent M&A transactions:
-
-| Multiple | Numerator | Denominator | Typical use case |
+| Multiple | Numerator | Denominator | Use |
 |---|---|---|---|
-| **EV / EBITDA** | Total operating value | Operating cash earnings pre-debt & tax | Mature or EBITDA-positive businesses |
-| **EV / ARR** | Total operating value | Annual recurring revenue | High-growth B2B SaaS (paired with Rule of 40) |
-| **P / E** | Equity Value | Net income (post-interest & tax) | Stable firms with comparable leverage |
+| **EV/EBITDA** | Enterprise value | Operating profit before depreciation and amortization | Mature, profitable companies |
+| **EV/sales or EV/ARR** | Enterprise value | Revenue or annual recurring revenue | Growing SaaS with still-low EBITDA |
+| **P/E** | Equity value | Net income | Stable businesses with similar leverage |
 
-Worked bridge: a firm generating `8 M USD` in EBITDA valued at `7.5x EV/EBITDA` carries an EV of `60 M USD`. With `12 M USD` of debt and `4 M USD` of cash (`8 M USD` net debt), its **Equity Value** is `60 − 8 = 52 M USD`. In B2B SaaS, `EV / ARR` captures recurring growth when heavy sales and R&D spend still compress EBITDA, weighed alongside the **Rule of 40** (`ARR growth % + FCF margin % ≥ 40%`).
+In SaaS, revenue multiples are read alongside the **Rule of 40**: ARR growth plus free cash flow margin of at least 40%.
 
-## Discounted cash flow (DCF) and terminal value
+**Comparable multiples.** Choose companies or transactions similar in sector, size, growth and profitability. Transaction multiples usually include a control premium.
 
-Intrinsic valuation discounts **Free Cash Flow to the Firm (FCFF)** —cash available to both debt and equity after reinvestment— at WACC across an explicit forecast window (5–7 years) plus a **Terminal Value (TV)** at year `N`:
+**Normalize before applying a multiple.** EBITDA often includes one-off items: a lawsuit, a restructuring, an exceptional contract. Before multiplying, remove those items and use a recurring figure. Also check that the company and its comparables account for leases and capitalized costs in the same way, because differences in accounting policy can move EBITDA by several points.
+
+**The DCF.** Intrinsic valuation discounts **free cash flow to the firm** (FCFF), the cash left for shareholders and lenders after reinvestment, at the WACC:
 
 ```text
-FCFF = EBIT · (1 − t) + D&A − CapEx − ΔNet Working Capital
-TV_N (Gordon Growth) = FCFF_N · (1 + g) / (WACC − g)    where g < WACC
-EV   = Σ [ FCFF_t / (1 + WACC)^t ] + TV_N / (1 + WACC)^N
+FCFF = EBIT × (1 − t) + depreciation and amortization − capital expenditure − Δ working capital
+Terminal value (Gordon) = FCFF_N × (1 + g) ÷ (WACC − g)      with g < WACC
+EV = Σ FCFF_t ÷ (1 + WACC)^t + terminal value ÷ (1 + WACC)^N
 ```
 
-Alternatively, `TV_N` can be derived via an **exit multiple** (`EBITDA_N × Exit Multiple`). Either way, `TV_N` sits at year `N` and **must be discounted back to today** by dividing by `(1 + WACC)^N`.
+- The explicit horizon is usually 5 to 10 years.
+- **Perpetual growth g** cannot exceed the economy's nominal growth in the long run: 2% to 3% is typical.
+- The terminal value is in year-N euros and **is discounted to today**.
+- It can also be estimated with an **exit multiple** (EBITDA_N × multiple).
 
-## Valuation antipatterns
+**Triangulate.** A professional valuation compares the DCF with multiples and presents a range, not a single number.
 
-- **✗ Pairing EV with Net Income or Equity Value with EBITDA.**
-- **✓ Match unlevered metrics (Revenue, ARR, EBITDA, FCFF) exclusively with EV**, and levered metrics (Net Income, FCFE) exclusively with Equity Value.
-- **✗ Plugging a 6%–8% perpetual growth rate `g` or forgetting to discount terminal value to `t = 0`.**
-- **✓ Anchor `g` near long-run nominal GDP growth (2%–3%)**, discount `TV_N` by `(1 + WACC)^N`, and present a **sensitivity table** across WACC and `g`.
+## Worked example
 
-:::callout[Always triangulate DCF and multiples]{type="key"}
-No senior analyst delivers a single point estimate. DCF forces explicit assumptions on margins, reinvestment, and WACC, while trading and transaction multiples sanity-check what the market pays today. If the present value of terminal value exceeds 75%–80% of total EV, lengthen the explicit forecast or revisit `g`.
+**With multiples.** Comparable transactions trade at 7.5 times EBITDA. EV = 8 × 7.5 = **€60M**. With net debt of 12 − 4 = €8M, equity value is **€52M**, not 60.
+
+**With a DCF.** Sara projects FCFF of 4.0, 4.4, 4.8, 5.2 and 5.6 €M over the next five years, with a 10% WACC and 2.5% perpetual growth instead of 6%:
+
+1. Present value of the five cash flows: **€17.9M**.
+2. Terminal value in year 5: 5.6 × 1.025 ÷ (0.10 − 0.025) = **€76.5M**.
+3. Discounted to today: 76.5 ÷ 1.10⁵ = **€47.5M**.
+4. EV = 17.9 + 47.5 = **€65.4M**. Equity value: 65.4 − 8 = **€57.4M**.
+
+The terminal value accounts for 73% of EV, a common level but one that calls for careful review of g and WACC. With g at 6%, the terminal value would have jumped to about €148M and the valuation would have made no sense.
+
+Sara presents a range of €52M to €57M for equity, with a DCF sensitivity table on WACC and g.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Presenting EV as the share price | Ignores net debt | Subtract net debt |
+| Mixing EV with net income | Inconsistent numerator and denominator | EV with pre-debt metrics |
+| 6% perpetual growth | Outgrows the economy forever | g between 2% and 3% |
+| Not discounting the terminal value | Greatly overstates it | Divide by (1 + WACC)^N |
+| Poorly matched comparables | The multiple does not apply | Similar sector, size, growth and margin |
+| Giving a single number | Hides uncertainty | A range and a sensitivity table |
+
+## Professional judgment
+
+People who value companies with judgment always distinguish enterprise value from equity value and pair each multiple with the right metric. They choose truly similar comparables and explain their differences. In the DCF, they anchor perpetual growth to the economy, discount the terminal value and watch how much of the value depends on it. They triangulate methods and present a range with its assumptions, because a valuation is a reasoned argument, not an exact number.
+
+## Checklist
+
+- [ ] Enterprise value and equity value are distinguished.
+- [ ] Net debt is calculated and subtracted.
+- [ ] Each multiple uses a consistent numerator and denominator.
+- [ ] Comparables are genuinely comparable.
+- [ ] FCFF includes capital expenditure and working capital.
+- [ ] Perpetual growth is between 2% and 3%.
+- [ ] The terminal value is discounted to today.
+- [ ] A range is presented with a sensitivity table.
+
+:::callout[Key idea]{type="key"}
+Enterprise value is not the share price: subtract net debt. In a DCF, use prudent perpetual growth, discount the terminal value and check the result against comparable multiples.
 :::

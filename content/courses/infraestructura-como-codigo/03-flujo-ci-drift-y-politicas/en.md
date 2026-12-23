@@ -2,23 +2,37 @@
 title: CI/CD workflow, drift detection and Policy-as-Code
 slug: ci-workflow-drift-and-policies
 objective: Automate a secure PR-plan and protected-branch apply workflow using OIDC, drift detection and Policy-as-Code checks.
-minutes: 45
+minutes: 50
 ---
 
-## Plan on PR, apply on a protected branch
+## The real-world situation
 
-Production changes should never be applied from a developer laptop. The standard workflow splits **review** and **execution** into two distinct stages:
+Samuel coordinates the payments SaaS infrastructure and reviews the last quarter with concern. The pipeline uses an AWS access key with administrator permissions, stored as a repository secret for three years. Any branch can run `apply`. During an incident, someone added a security group rule in the console to debug; two days later, a routine `apply` removed it without anyone noticing, and the incident came back.
 
-1. **Pull Request (`plan`):** CI runs `fmt -check` and `validate`, produces a plan (`tofu plan -out=tfplan.bin`), exports the plan JSON (`tofu show -json tfplan.bin > tfplan.json`), evaluates **Policy-as-Code** rules, and posts a human-readable diff summary onto the PR for peer review.
-2. **Merge to `main` (`apply`):** after required approvals and branch/environment protection (`environment: production`), an isolated job applies changes with `concurrency: { group: iac-prod, cancel-in-progress: false }`. Setting `cancel-in-progress: false` is vital: killing a mid-flight `apply` leaves half-provisioned resources and stranded lock files.
+The final blow comes in a review: a PR approved in a hurry opened port 22 to `0.0.0.0/0` on the production bastion, and it stayed that way for nine days. Samuel needs a workflow where no change reaches production without a reviewed plan, without permanent credentials, and without automatic rules that stop known mistakes before anyone approves them.
 
-## Short-lived OIDC credentials and role separation
+## The concept
 
-Eliminate static `AWS_ACCESS_KEY_ID` keys from repository secrets. With **OIDC** (such as `id-token: write` in GitHub Actions exchanging a JWT via AWS STS `AssumeRoleWithWebIdentity`), each run receives short-lived credentials scoped strictly to the workflow context.
+**Plan in the PR, apply on a protected branch.** No production change is applied from a laptop. The standard workflow separates review and execution:
 
-Always separate two IAM roles:
-- **PR `plan` role:** read-only AWS permissions plus state bucket read/lock access. Never run this workflow on untrusted fork PRs via `pull_request_target`.
-- **Production `apply` role:** scoped write permissions whose AWS trust policy pins the `sub` claim to `repo:org/infra:ref:refs/heads/main` (or `environment:production`). A compromised feature branch cannot assume the production deploy role.
+1. **Pull request (`plan`):** the pipeline runs `fmt -check`, `validate` and static analysis, generates the plan (`tofu plan -out=tfplan.bin`), exports it to JSON (`tofu show -json tfplan.bin`), evaluates policies and posts a readable summary on the PR.
+2. **Merge into `main` (`apply`):** after mandatory approval and environment protections, an isolated job applies **the reviewed plan**. The concurrency group must have `cancel-in-progress: false`: cancelling an `apply` halfway leaves half-created resources and stuck locks.
+
+**Ephemeral credentials with OIDC.** Instead of static keys, the workflow obtains an OIDC token (`id-token: write`) and exchanges it with AWS STS for temporary credentials valid for a few minutes. Two roles are separated: the **`plan`** role, read-only plus access to the state and lock, and the **`apply`** role, with scoped write access and a trust policy that limits the `sub` claim to `repo:org/infra:ref:refs/heads/main` or the `production` environment. A compromised branch can never assume the deployment role.
+
+**Drift detection.** *Drift* appears when real infrastructure diverges from the code: an emergency change in the console, a modification outside Git, or a provider-managed update. A scheduled read-only job runs `tofu plan -detailed-exitcode`: `0` means no changes, `1` an error, and `2` drift detected, which opens an alert. It is never applied automatically, because the manual change may be an active mitigation.
+
+**Policy-as-Code.** Rules are evaluated in layers:
+
+| Layer | When | What it catches | Tools |
+|---|---|---|---|
+| Static HCL analysis | PR, before the plan | Bad practices visible in the code | Trivy, Checkov |
+| Policies on `tfplan.json` | PR, after the plan | Resolved values, unexpected deletions | OPA/Conftest |
+| Cloud guardrails | At the API | Limits nobody can bypass, even outside CI | SCPs, permission boundaries |
+
+## Worked example
+
+Samuel starts with credentials. An OIDC provider is created in each AWS account along with two roles per environment. The trust policy of the production `apply` role requires `sub = repo:acme/infra:environment:production`. Then the static key is removed from the repository and deactivated in IAM; its last recorded use confirms nobody else depended on it.
 
 ```yaml
 permissions:
@@ -31,29 +45,37 @@ concurrency:
   cancel-in-progress: false
 ```
 
-## Automated drift detection
+The PR job takes about three minutes: validation, Trivy, plan, JSON conversion and Conftest. Samuel writes three initial Rego policies: block ingress from `0.0.0.0/0` to ports 22 and 3389, require encryption on databases and volumes, and block any deletion or replacement of `aws_db_instance` unless the PR carries the `approved-destroy` label. When someone proposes opening port 22 again, the PR fails with a clear message before it reaches the reviewer.
 
-**Drift** happens when live cloud infrastructure diverges from declared code or state—an emergency console hotfix, an out-of-band edit by a teammate, or a provider-side change.
+Finally, drift detection is scheduled every six hours. In the first week it finds four differences: two legitimate mitigations that are codified in Git through a PR, and two forgotten changes that are reverted. No `apply` ever silently deletes an emergency fix again.
 
-Schedule a read-only CI cron job (daily or every few hours) running `tofu plan -detailed-exitcode`:
-- Exit code `0`: no changes, zero drift.
-- Exit code `1`: syntax, network, or authentication failure.
-- Exit code `2`: **drift detected**; trigger an alert or open a tracking issue.
+## Common mistakes and anti-patterns
 
-Never auto-apply on drift detection: a manual console tweak may be an active incident mitigation. Confirm with the team first, then either codify the change in Git or revert it through a reviewed PR.
+| Anti-pattern | Risk | Professional alternative |
+|---|---|---|
+| Static access keys in repository secrets | A leak grants permanent cloud access | OIDC with temporary credentials |
+| A single role with write permissions for everything | A malicious PR can modify production | Separate `plan` and `apply` roles with scoped trust |
+| `cancel-in-progress: true` on the `apply` job | Half-done resources and a locked state | Serialized concurrency without cancellation |
+| Auto-applying when drift is detected | An active incident mitigation gets deleted | Alert, investigate and resolve through a PR |
+| Posting the full plan JSON on the PR | Exposure of resolved sensitive values | A readable summary and encrypted artifacts with short retention |
+| Relying only on human review | Known mistakes slip through under rush or fatigue | Automatic policies on the plan |
 
-## Policy-as-Code before apply
+## Professional judgment
 
-Combining static scanning with rules evaluated against the **plan JSON** blocks security and cost mistakes before AWS APIs are called:
+The goal of the workflow is to make the right thing also the easiest thing. If applying from a laptop is faster than opening a PR, people will do it at the worst moment. Invest in making the pipeline fast and its messages clear.
 
-| Control layer | Stage | Best at catching | Typical tooling |
-|---|---|---|---|
-| Static HCL scan | PR (pre-plan) | Obvious source-level misconfigurations | Trivy, Checkov |
-| Plan-JSON Policy-as-Code | PR (post-plan) | Fully resolved module values, defaults, unexpected `delete` actions | OPA / Conftest (Rego) |
-| Cloud guardrails | API call time | Hard boundaries even if CI is bypassed | AWS SCPs / Permission Boundaries |
+Design credentials around what happens if they leak: with OIDC and scoped roles, a leak is worth minutes and only for one specific context. Combine control layers: static analysis is cheap and early, plan policies see real values, and cloud guardrails protect even against someone who bypasses the pipeline.
 
-Evaluating OPA/Conftest against `tfplan.json` lets you deny PRs that expose SSH to `0.0.0.0/0`, omit database encryption, or schedule a destructive change on `aws_db_instance` without explicit review.
+Treat drift as information, not as an error to fix blindly. Every difference has a story, and the decision to codify or revert it must be recorded in a PR.
 
-:::callout[A saved plan file can hold secrets]{type="warning"}
-Both `tfplan.bin` and `tfplan.json` can contain resolved sensitive values and internal provider metadata. Never dump raw plan JSON into PR comments or unencrypted artifacts; encrypt plans with OpenTofu (`encryption {}`) and keep retention minimal.
+## Checklist
+
+- [ ] No production change is applied outside the pipeline.
+- [ ] The pipeline uses OIDC and separate roles for `plan` and `apply`.
+- [ ] The `apply` job applies the reviewed plan and is never cancelled halfway.
+- [ ] Scheduled drift detection alerts without applying changes.
+- [ ] Plan policies block open ports, unencrypted data and unapproved deletions.
+
+:::callout[Key idea]{type="key"}
+A reviewed plan in the PR, a serialized apply on a protected branch, OIDC credentials that last minutes, automatic policies on the plan, and drift that is detected but never fixed blindly: that is how no change reaches production unchecked.
 :::

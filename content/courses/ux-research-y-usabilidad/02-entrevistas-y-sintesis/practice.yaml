@@ -2,215 +2,482 @@ type: SIMULATION
 content:
   es:
     title: Entrevista exploratoria y síntesis en NovaOps
-    intro: Eres investigador UX en NovaOps (SaaS B2B de operaciones). Tu product manager quiere construir un panel con IA para aprobar proveedores. Tienes una entrevista de 45 minutos con Elena, responsable de operaciones de una empresa de 60 personas, y luego presentarás la síntesis al equipo.
+    intro: Investigas UX en NovaOps, un SaaS B2B de operaciones. Tu product manager quiere construir un panel con IA para aprobar proveedores y espera que las entrevistas lo «validen». Tienes 45 minutos con Elena, responsable de operaciones de una empresa de 60 personas; después sintetizarás seis entrevistas y presentarás los hallazgos al equipo.
     competencies:
-      - { id: neutralidad, label: Moderación sin sesgos }
-      - { id: evidencia, label: Evidencia de hechos pasados }
-      - { id: sintesis, label: Síntesis accionable }
+      - id: neutralidad
+        label: Moderación sin sesgos
+      - id: evidencia
+        label: Evidencia de hechos pasados
+      - id: sintesis
+        label: Síntesis accionable
     start: apertura
     nodes:
       apertura:
-        text: 'Tras el encuadre inicial y el consentimiento de grabación, entras en el tema central con Elena. ¿Cómo abres la conversación?'
+        text: Empieza la sesión. ¿Cómo la abres?
         choices:
-          - text: '«Cuéntame la última vez que tuviste que aprobar un nuevo proveedor o factura. ¿Cómo empezó y qué hiciste paso a paso?»'
-            next: profundizar
-            effects: { neutralidad: 2, evidencia: 2 }
-            feedback: Anclaste la entrevista en un incidente reciente concreto en lugar de opiniones abstractas.
-          - text: '«Si lanzáramos un panel con alertas de IA para aprobar proveedores, ¿lo usarías cada semana?»'
+          - text: "Explicar el objetivo y la grabación, pedir consentimiento y preguntar: «Cuéntame la última vez que diste de alta a un proveedor nuevo, desde el principio»."
+            next: relato
+            effects: &a1
+              neutralidad: 2
+              evidencia: 2
+            feedback: Encuadre claro y un episodio real como ancla.
+          - text: Enseñar el prototipo del panel con IA y preguntar qué le parece.
             next: recuperar_sesgo
-            effects: { neutralidad: -2, evidencia: -2 }
-            feedback: Introdujiste una solución hipotética y una pregunta inductiva que invita a responder «sí» por cortesía.
-          - text: '«En general, ¿qué es lo que menos te gusta de los programas de gestión de proveedores?»'
+            effects: &a2
+              neutralidad: -2
+            feedback: El prototipo contamina el relato desde el primer minuto.
+          - text: "Preguntar: «¿Te gustaría un panel con IA que aprobara proveedores por ti?»."
             next: recuperar_sesgo
-            effects: { neutralidad: 0, evidencia: -1 }
-            feedback: Una pregunta demasiado genérica suele producir opiniones vagas en lugar de hechos verificables.
+            effects: &a3
+              neutralidad: -1
+              evidencia: -2
+            feedback: "Pregunta hipotética e inductiva: invita a decir que sí."
       recuperar_sesgo:
-        text: 'Elena responde con amabilidad: «Sí, suena muy práctico, aunque en general nos organizamos bastante bien». Tienes una respuesta de cortesía sin hechos concretos. ¿Cómo reconduces?'
+        text: "Elena responde: «Sí, sería genial, todo lo que ahorre tiempo me encanta». No has aprendido nada concreto. ¿Qué haces?"
         choices:
-          - text: 'Apartar la propuesta y preguntar por un caso real de la semana pasada, pidiéndole si puede mostrar el correo o archivo que utilizó.'
-            next: profundizar
-            effects: { neutralidad: 1, evidencia: 2 }
-            feedback: Recuperaste el control llevando la sesión a un episodio concreto y a artefactos reales.
-          - text: 'Preguntarle cuánto pagaría por asiento por ese panel con IA y qué gráficas pondría arriba.'
-            next: final_sesgado
-            effects: { neutralidad: -2, evidencia: -2 }
-            feedback: Insistir en precios y funciones hipotéticas acumula ruido sin validar que exista un problema real.
-      profundizar:
-        text: 'Elena comparte su pantalla y muestra una hoja de cálculo con 40 filas marcadas en amarillo. Dice: «Nuestro proceso actual es demasiado lento», y guarda silencio. ¿Qué haces?'
+          - text: "Apartar el prototipo y reconducir: «Olvidemos esto un momento. ¿Cómo fue la última vez que aprobaste un proveedor?»."
+            next: relato
+            effects: &a4
+              neutralidad: 1
+              evidencia: 1
+            feedback: Recuperas el rumbo, aunque con algo de contaminación.
+          - text: Seguir preguntando qué funciones le gustaría que tuviera el panel.
+            next: lista_funciones
+            effects: &a5
+              evidencia: -1
+            feedback: Acumulas deseos, no hechos.
+          - text: Explicar con detalle cómo funcionará la IA para que lo valore mejor.
+            next: venta
+            effects: &a6
+              neutralidad: -2
+            feedback: La entrevista se convierte en una demo comercial.
+      lista_funciones:
+        text: "Tras 30 minutos tienes ocho peticiones: alertas, exportar a CSV, modo oscuro, firma móvil… Quedan 15 minutos. ¿Qué haces?"
         choices:
-          - text: 'Sostener 4 segundos de silencio y preguntar en neutro: «¿Qué ocurrió en esa fila amarilla desde que llegó la solicitud hasta que se aprobó?»'
+          - text: Usar el tiempo restante para reconstruir el último alta real de proveedor.
             next: peticion_funcion
-            effects: { neutralidad: 2, evidencia: 2 }
-            feedback: El silencio y la repregunta neutral desempaquetan el adjetivo «lento» con hechos observables.
-          - text: 'Sugerir: «¿Es lento porque finanzas tarda en responder correos o porque no tienen aplicación móvil?»'
-            next: peticion_funcion
-            effects: { neutralidad: -2, evidencia: -1 }
-            feedback: Le diste dos explicaciones prefabricadas que sesgan su recuerdo hacia tus propias hipótesis.
-          - text: 'Explicarle que NovaOps ya tiene recordatorios automáticos para eliminar esas hojas de cálculo.'
-            next: final_sesgado
-            effects: { neutralidad: -3, evidencia: -1 }
-            feedback: Pasaste a modo venta en plena entrevista exploratoria; desde aquí la participante solo validará tu discurso.
-      peticion_funcion:
-        text: 'Elena explica que tres compras se atascaron la semana pasada porque finanzas no sabía si legal ya había revisado el contrato, así que copia estados a mano en Excel. Remata: «Solo necesito un botón para exportar todo a CSV cada mañana». ¿Qué respondes?'
-        choices:
-          - text: '«Cuando exportaras ese CSV por la mañana, ¿qué harías con él paso a paso y a quién se lo enviarías?»'
-            next: sintesis_equipo
-            effects: { neutralidad: 2, evidencia: 2, sintesis: 1 }
-            feedback: Trataste la petición de función como una pista y exploraste el trabajo subyacente.
-          - text: 'Anotar «Botón de exportación a CSV» como requisito prioritario y pasar al siguiente tema del guion.'
+            effects: &a7
+              evidencia: 1
+            feedback: Salvas parte de la sesión con hechos.
+          - text: Pedirle que ordene las ocho peticiones por importancia.
             next: sintesis_superficial
-            effects: { evidencia: -1, sintesis: -2 }
-            feedback: Aceptaste la solución pedida sin entender por qué necesita sacar los datos de la herramienta.
+            effects: &a8
+              sintesis: -1
+            feedback: Ordenar deseos no revela problemas.
+          - text: Cerrar y entregar la lista al product manager.
+            next: final_lista_deseos
+            effects: &a9
+              sintesis: -2
+            feedback: Una lista de deseos no es investigación.
+      relato:
+        text: "Elena cuenta: «El último proveedor tardó tres semanas en darse de alta; fue un caos». ¿Cómo sigues?"
+        choices:
+          - text: «¿Qué pasó exactamente en esas tres semanas? ¿Tienes algo de entonces que puedas enseñarme?».
+            next: artefacto
+            effects: &a10
+              evidencia: 2
+              neutralidad: 1
+            feedback: Desempaquetas «caos» y pides un artefacto real.
+          - text: «¿Fue por culpa del departamento legal?».
+            next: artefacto
+            effects: &a11
+              neutralidad: -1
+            feedback: Pregunta cerrada que sugiere la respuesta.
+          - text: «Justo para eso estamos construyendo un panel con IA».
+            next: venta
+            effects: &a12
+              neutralidad: -2
+            feedback: Defiendes la solución en mitad del relato.
+      venta:
+        text: "Elena se vuelve amable y elogia la idea: «Seguro que lo usaríamos». Quedan 20 minutos. ¿Qué haces?"
+        choices:
+          - text: Dejar de vender y pedirle un caso concreto reciente con sus detalles.
+            next: peticion_funcion
+            effects: &a13
+              neutralidad: 1
+              evidencia: 1
+            feedback: Recuperas algo de evidencia, aunque el elogio ya contamina.
+          - text: Seguir con la demo y anotar el elogio como validación.
+            next: final_sesgado
+            effects: &a14
+              neutralidad: -2
+              sintesis: -1
+            feedback: La cortesía se confunde con demanda.
+          - text: Pedirle que puntúe la idea del 1 al 10.
+            next: final_sesgado
+            effects: &a15
+              evidencia: -2
+            feedback: Una opinión con número sigue siendo una opinión.
+      artefacto:
+        text: Elena comparte una hoja de cálculo de seguimiento con 14 columnas y celdas de colores. ¿Qué haces?
+        choices:
+          - text: "Pedirle que recorra la última fila: qué significa cada color y quién actualiza cada columna."
+            next: silencio
+            effects: &a16
+              evidencia: 2
+            feedback: El artefacto revela el proceso real.
+          - text: Hacer una captura y pasar al siguiente tema.
+            next: peticion_funcion
+            effects: &a17
+              evidencia: -1
+            feedback: Guardas el artefacto sin entenderlo.
+          - text: "Comentar: «Uf, esto es muy ineficiente»."
+            next: peticion_funcion
+            effects: &a18
+              neutralidad: -2
+            feedback: Juzgar su trabajo la pone a la defensiva.
+      silencio:
+        text: "Preguntas quién actualiza la columna «Estado legal». Elena responde, breve: «La actualizo yo, los viernes». ¿Qué haces?"
+        choices:
+          - text: Esperar en silencio unos 4 segundos.
+            next: peticion_funcion
+            effects: &a19
+              neutralidad: 2
+              evidencia: 2
+            feedback: "Elena añade: «Legal y finanzas no ven el estado del otro, así que copio sus correos aquí. Si me pongo enferma, todo se para». Aparece la causa raíz."
+          - text: Pasar al siguiente tema de la guía.
+            next: peticion_funcion
+            effects: &a20
+              evidencia: -1
+            feedback: Pierdes el detalle clave.
+          - text: «¿Y eso te lleva mucho tiempo y te molesta?».
+            next: peticion_funcion
+            effects: &a21
+              neutralidad: -1
+            feedback: Pregunta doble e inductiva.
+      peticion_funcion:
+        text: "Elena dice: «Lo que de verdad necesito es un botón para exportarlo todo a CSV». ¿Cómo respondes?"
+        choices:
+          - text: «Si tuvieras ese archivo ahora mismo, ¿qué harías con él paso a paso y con quién lo compartirías?».
+            next: cierre
+            effects: &a22
+              evidencia: 2
+              sintesis: 1
+            feedback: "Elena: «Lo mandaría a cada director para que vea qué tiene pendiente». El problema real es la visibilidad de lo pendiente."
+          - text: Anotarlo como requisito.
+            next: cierre
+            effects: &a23
+              sintesis: -1
+            feedback: Tratas el síntoma como solución.
+          - text: Prometerle que estará en la próxima versión.
+            next: cierre
+            effects: &a24
+              neutralidad: -2
+            feedback: Comprometes al equipo y sesgas el resto de la sesión.
+      cierre:
+        text: Quedan 5 minutos. ¿Cómo cierras?
+        choices:
+          - text: «¿Hay algo que no te haya preguntado y debería?», agradecer y pedir permiso para un seguimiento breve.
+            next: sintesis_equipo
+            effects: &a25
+              evidencia: 1
+              neutralidad: 1
+            feedback: Elena añade que las altas se bloquean cuando un director está de viaje.
+          - text: Cerrar en cuanto se acaba la guía.
+            next: sintesis_equipo
+            effects: &a26
+              evidencia: -1
+            feedback: Pierdes lo que no estaba en la guía.
+          - text: Enseñarle por fin el prototipo para «validarlo» rápidamente.
+            next: sintesis_equipo
+            effects: &a27
+              neutralidad: -1
+            feedback: Cinco minutos de opiniones no validan nada.
       sintesis_equipo:
-        text: 'Tras 6 entrevistas, 5 responsables mantienen hojas paralelas porque finanzas y legal no comparten visibilidad del estado de aprobación; además, 2 mencionaron exportar a CSV. Mañana presentas al equipo de producto e ingeniería. ¿Qué entregas?'
+        text: Tienes seis entrevistas y 140 notas. ¿Cómo sintetizas?
         choices:
-          - text: 'Un hallazgo respaldado por evidencia (5/6 hojas paralelas, causa raíz en el traspaso invisible legal-finanzas, impacto en retrasos y citas), explicando que el CSV es un síntoma.'
-            next: final_ejemplar
-            effects: { sintesis: 3, evidencia: 1 }
-            feedback: Convertiste observaciones repetidas en un hallazgo verificable que orienta decisiones de producto sin dictar soluciones prematuras.
-          - text: 'Un ranking de peticiones de funciones ordenado por menciones («CSV», «alertas de IA», «modo oscuro») para priorizar el sprint.'
-            next: final_lista_deseos
-            effects: { sintesis: -2 }
-            feedback: Contar menciones de botones sin causa raíz ni contexto de uso confunde síntomas con problemas prioritarios.
+          - text: Diagrama de afinidad por comportamiento y fricción, contando cuántos participantes muestran cada patrón y separando observaciones, peticiones y hallazgos.
+            next: hallazgo_contraste
+            effects: &a28
+              sintesis: 2
+              evidencia: 1
+            feedback: "Patrón principal: 5 de 6 persiguen aprobaciones a mano y nadie ve el estado completo."
+          - text: Agrupar las notas por pregunta de la guía.
+            next: sintesis_superficial
+            effects: &a29
+              sintesis: -1
+            feedback: Los patrones quedan repartidos.
+          - text: Dejar que el product manager elija las citas que apoyan el panel.
+            next: final_sesgado
+            effects: &a30
+              sintesis: -2
+              neutralidad: -2
+            feedback: Sesgo de confirmación institucionalizado.
       sintesis_superficial:
-        text: 'Al revisar tus 6 grabaciones tienes muchas peticiones sueltas («CSV», «resumen PDF»), pero poca claridad sobre los traspasos entre áreas. El product manager pregunta qué construir en el próximo sprint. ¿Qué haces?'
+        text: El equipo ve una lista de peticiones y el product manager propone construirlas todas. ¿Qué haces?
         choices:
-          - text: 'Extraer los incidentes concretos que sí aparecieron, transparentar las lagunas de evidencia y agendar 2 sesiones enfocadas en los traspasos antes de diseñar UI.'
+          - text: Rehacer el análisis vinculando cada petición con su objetivo y hacer dos entrevistas de seguimiento para cubrir los huecos.
             next: final_parcial
-            effects: { sintesis: 2, evidencia: 1 }
-            feedback: Evitaste fabricar certezas falsas y propusiste cerrar el hueco con evidencia dirigida.
-          - text: 'Recomendar desarrollar la exportación a CSV de inmediato porque dos participantes la pidieron explícitamente.'
+            effects: &a31
+              sintesis: 1
+              evidencia: 1
+            feedback: Corriges el rumbo a costa de tiempo.
+          - text: Entregar la lista tal cual.
             next: final_lista_deseos
-            effects: { sintesis: -2, evidencia: -1 }
-            feedback: Construir el síntoma sin resolver la falta de visibilidad mantiene el trabajo manual fuera del producto.
+            effects: &a32
+              sintesis: -1
+            feedback: Nadie sabe qué problema resuelve cada petición.
+          - text: Votar en equipo las tres peticiones favoritas.
+            next: final_lista_deseos
+            effects: &a33
+              sintesis: -1
+            feedback: Las preferencias del equipo sustituyen a la evidencia.
+      hallazgo_contraste:
+        text: "El product manager objeta: «Dos personas dijeron que les gustaría un panel con IA; hagámoslo». ¿Cómo presentas los hallazgos?"
+        choices:
+          - text: "Un hallazgo por página con patrón, causa, impacto (3 días de retraso por factura bloqueada), citas, contraevidencia incluida, y la oportunidad: «¿Cómo podríamos hacer visible quién bloquea cada aprobación?»."
+            next: final_ejemplar
+            effects: &a34
+              sintesis: 2
+              evidencia: 1
+            feedback: El equipo decide sobre hechos y ve también los matices.
+          - text: Ceder y poner el panel con IA como prioridad principal.
+            next: final_parcial
+            effects: &a35
+              sintesis: -1
+            feedback: Dos opiniones pesan más que cinco comportamientos.
+          - text: Presentar solo las citas más llamativas, sin contar participantes.
+            next: final_lista_deseos
+            effects: &a36
+              sintesis: -2
+            feedback: Anécdotas sin patrón ni impacto.
       final_ejemplar:
-        text: Fin de la investigación.
+        text: Fin del estudio.
         ending:
           title: Entrevista neutral y síntesis basada en evidencia
-          text: Obtuviste hechos concretos, indagaste detrás de la petición de CSV y entregaste un hallazgo accionable que evita construir funciones innecesarias.
+          text: Anclaste la entrevista en hechos, sostuviste el silencio, trataste la petición como síntoma y sintetizaste por comportamiento. El equipo aparca el panel con IA y diseña visibilidad y recordatorios para quien bloquea la aprobación.
           score: 1
       final_parcial:
-        text: Fin de la investigación.
+        text: Fin del estudio.
         ending:
           title: Rumbo corregido con ronda complementaria
-          text: Perdiste profundidad durante la entrevista al no explorar el propósito del CSV, pero tu honestidad al sintetizar evitó comprometer un sprint a ciegas.
-          score: 0.65
+          text: Hubo evidencia útil, pero la síntesis o la presentación cedieron terreno. Hacen falta entrevistas de seguimiento o una nueva conversación con el equipo para que los hallazgos guíen la decisión.
+          score: 0.7
       final_lista_deseos:
-        text: Fin de la investigación.
+        text: Fin del estudio.
         ending:
           title: Lista de deseos en lugar de hallazgos
-          text: Entregaste peticiones de funciones como si fueran requisitos validados; el equipo construirá un parche sin resolver el cuello de botella entre legal y finanzas.
-          score: 0.35
+          text: El equipo recibe peticiones y anécdotas sin patrón, causa ni impacto. Se construyen funciones que nadie usa y el problema de fondo sigue sin resolver.
+          score: 0.4
       final_sesgado:
-        text: Fin de la investigación.
+        text: Fin del estudio.
         ending:
           title: Entrevista contaminada por sesgo y venta
-          text: Las preguntas hipotéticas o el tono comercial generaron respuestas de cortesía inutilizables para decidir qué construir.
+          text: La entrevista se convirtió en una demo y la síntesis en una búsqueda de confirmación. El equipo invierte en el panel con IA convencido de una demanda que solo era cortesía.
           score: 0.15
   en:
     title: Exploratory interview and synthesis at NovaOps
-    intro: You are a UX researcher at NovaOps (a B2B operations SaaS). Your product manager wants to build an AI vendor-approval dashboard. You have a 45-minute interview with Elena, ops lead at a 60-person company, followed by a team synthesis readout.
+    intro: You do UX research at NovaOps, a B2B operations SaaS. Your product manager wants to build an AI vendor-approval dashboard and expects the interviews to "validate" it. You have 45 minutes with Elena, ops lead at a 60-person company; afterwards you will synthesize six interviews and present the insights to the team.
     competencies:
-      - { id: neutralidad, label: Bias-free moderation }
-      - { id: evidencia, label: Past-behavior evidence }
-      - { id: sintesis, label: Actionable synthesis }
+      - id: neutralidad
+        label: Bias-free moderation
+      - id: evidencia
+        label: Past-behavior evidence
+      - id: sintesis
+        label: Actionable synthesis
     start: apertura
     nodes:
       apertura:
-        text: 'After framing the session and confirming recording consent, you transition into the core topic with Elena. How do you open?'
+        text: The session starts. How do you open it?
         choices:
-          - text: '"Walk me through the last time you had to approve a new vendor or invoice. How did it start and what did you do step by step?"'
-            next: profundizar
-            effects: { neutralidad: 2, evidencia: 2 }
-            feedback: You anchored the interview in a specific recent incident rather than abstract opinions.
-          - text: '"If we launched an AI dashboard with vendor-approval alerts, would you use it every week?"'
+          - text: 'Explain the goal and the recording, ask for consent and ask: "Tell me about the last time you onboarded a new supplier, from the beginning."'
+            next: relato
+            effects: *a1
+            feedback: Clear framing and a real episode as the anchor.
+          - text: Show the AI dashboard prototype and ask for Elena's opinion.
             next: recuperar_sesgo
-            effects: { neutralidad: -2, evidencia: -2 }
-            feedback: You pitched a hypothetical solution with a leading question that invites a polite "yes".
-          - text: '"In general, what do you dislike most about vendor-management software?"'
+            effects: *a2
+            feedback: The prototype contaminates the account from minute one.
+          - text: 'Ask: "Would you like an AI dashboard that approves suppliers for you?"'
             next: recuperar_sesgo
-            effects: { neutralidad: 0, evidencia: -1 }
-            feedback: Overly broad questions tend to trigger vague generalizations instead of verifiable facts.
+            effects: *a3
+            feedback: "A hypothetical, leading question: it invites a yes."
       recuperar_sesgo:
-        text: 'Elena answers politely: "Sure, that sounds handy, though overall we manage fine." You got a courtesy answer with zero concrete detail. How do you recover?'
+        text: 'Elena answers: "Yes, that would be great, I love anything that saves time." You have learned nothing concrete. What do you do?'
         choices:
-          - text: 'Set the idea aside and ask about one specific case from last week, inviting her to show the email thread or file she actually used.'
-            next: profundizar
-            effects: { neutralidad: 1, evidencia: 2 }
-            feedback: You recovered the session by steering back to a real past event and concrete artifacts.
-          - text: 'Ask how much she would pay per seat for that AI dashboard and which charts she wants on top.'
-            next: final_sesgado
-            effects: { neutralidad: -2, evidencia: -2 }
-            feedback: Drilling into hypothetical pricing and widgets creates noise without confirming a real problem exists.
-      profundizar:
-        text: 'Elena shares her screen and opens a spreadsheet with 40 rows highlighted in yellow. She says, "Our current process is way too slow," and stops talking. What do you do?'
+          - text: "Put the prototype away and redirect: \"Let's set this aside for a moment. How did the last supplier approval go?\""
+            next: relato
+            effects: *a4
+            feedback: You get back on track, with some contamination.
+          - text: Keep asking which features the dashboard should have.
+            next: lista_funciones
+            effects: *a5
+            feedback: You collect wishes, not facts.
+          - text: Explain in detail how the AI will work so Elena can judge it better.
+            next: venta
+            effects: *a6
+            feedback: The interview turns into a sales demo.
+      lista_funciones:
+        text: "After 30 minutes you have eight requests: alerts, CSV export, dark mode, mobile signing… 15 minutes left. What do you do?"
         choices:
-          - text: 'Hold 4 seconds of silence, then ask neutrally: "What happened on that yellow row between the request arriving and final approval?"'
+          - text: Use the remaining time to reconstruct the last real supplier onboarding.
             next: peticion_funcion
-            effects: { neutralidad: 2, evidencia: 2 }
-            feedback: Silence and a neutral probe unpack the vague label "slow" into observable events.
-          - text: 'Suggest: "Is it slow because finance takes too long to reply to emails, or because you lack mobile approvals?"'
-            next: peticion_funcion
-            effects: { neutralidad: -2, evidencia: -1 }
-            feedback: Offering pre-baked explanations steers her memory toward your own assumptions.
-          - text: 'Explain that NovaOps already includes automated reminders so she will not need spreadsheets anymore.'
-            next: final_sesgado
-            effects: { neutralidad: -3, evidencia: -1 }
-            feedback: Switching into sales mode ends discovery on the spot; from here on she will simply agree politely.
-      peticion_funcion:
-        text: 'Elena explains that three purchases stalled last week because finance could not tell if legal had already reviewed the contract, so she copies status updates manually into Excel. She adds: "I just need a button to export everything to CSV every morning." How do you respond?'
-        choices:
-          - text: '"Once you exported that CSV in the morning, what would you do with it step by step and who would you share it with?"'
-            next: sintesis_equipo
-            effects: { neutralidad: 2, evidencia: 2, sintesis: 1 }
-            feedback: You treated the feature request as a clue and uncovered the underlying workflow goal.
-          - text: 'Log "Add CSV export button" as the top requirement and move on to the next topic in your guide.'
+            effects: *a7
+            feedback: You save part of the session with facts.
+          - text: Ask Elena to rank the eight requests by importance.
             next: sintesis_superficial
-            effects: { evidencia: -1, sintesis: -2 }
-            feedback: You accepted the requested workaround at face value without learning why she needs to pull data out of the tool.
+            effects: *a8
+            feedback: Ranking wishes does not reveal problems.
+          - text: Wrap up and hand the list to the product manager.
+            next: final_lista_deseos
+            effects: *a9
+            feedback: A wishlist is not research.
+      relato:
+        text: 'Elena says: "The last supplier took three weeks to onboard; it was chaos." How do you continue?'
+        choices:
+          - text: '"What exactly happened in those three weeks? Do you have anything from then you could show me?"'
+            next: artefacto
+            effects: *a10
+            feedback: You unpack "chaos" and ask for a real artifact.
+          - text: "\"Was it the legal department's fault?\""
+            next: artefacto
+            effects: *a11
+            feedback: A closed question that suggests the answer.
+          - text: "\"That's exactly why we're building an AI dashboard.\""
+            next: venta
+            effects: *a12
+            feedback: You pitch the solution mid-story.
+      venta:
+        text: "Elena turns polite and praises the idea: \"We'd surely use it.\" 20 minutes left. What do you do?"
+        choices:
+          - text: Stop pitching and ask for a recent concrete case with its details.
+            next: peticion_funcion
+            effects: *a13
+            feedback: You recover some evidence, though the praise already contaminates.
+          - text: Continue the demo and record the praise as validation.
+            next: final_sesgado
+            effects: *a14
+            feedback: Courtesy is mistaken for demand.
+          - text: Ask Elena to rate the idea from 1 to 10.
+            next: final_sesgado
+            effects: *a15
+            feedback: An opinion with a number is still an opinion.
+      artefacto:
+        text: Elena shares a tracking spreadsheet with 14 columns and colored cells. What do you do?
+        choices:
+          - text: "Ask Elena to walk through the last row: what each color means and who updates each column."
+            next: silencio
+            effects: *a16
+            feedback: The artifact reveals the real process.
+          - text: Take a screenshot and move to the next topic.
+            next: peticion_funcion
+            effects: *a17
+            feedback: You keep the artifact without understanding it.
+          - text: "Comment: \"Wow, that's really inefficient.\""
+            next: peticion_funcion
+            effects: *a18
+            feedback: Judging Elena's work makes the conversation defensive.
+      silencio:
+        text: 'You ask who updates the "Legal status" column. Elena answers briefly: "I do, on Fridays." What do you do?'
+        choices:
+          - text: Wait silently for about 4 seconds.
+            next: peticion_funcion
+            effects: *a19
+            feedback: "Elena adds: \"Legal and finance can't see each other's status, so I copy their emails in here. If I get sick, everything stops.\" The root cause appears."
+          - text: Move to the next topic in the guide.
+            next: peticion_funcion
+            effects: *a20
+            feedback: You miss the key detail.
+          - text: '"And does that take a lot of time and annoy you?"'
+            next: peticion_funcion
+            effects: *a21
+            feedback: A double-barreled, leading question.
+      peticion_funcion:
+        text: 'Elena says: "What I really need is a button to export everything to CSV." How do you respond?'
+        choices:
+          - text: '"If you had that file right now, what would you do with it step by step and who would you share it with?"'
+            next: cierre
+            effects: *a22
+            feedback: "Elena: \"I'd send it to each director so they see what's pending.\" The real problem is visibility of pending items."
+          - text: Note it as a requirement.
+            next: cierre
+            effects: *a23
+            feedback: You treat the symptom as the solution.
+          - text: Promise it will be in the next release.
+            next: cierre
+            effects: *a24
+            feedback: You commit the team and bias the rest of the session.
+      cierre:
+        text: 5 minutes left. How do you close?
+        choices:
+          - text: "\"Is there anything I didn't ask that I should have?\", say thanks and ask permission for a brief follow-up."
+            next: sintesis_equipo
+            effects: *a25
+            feedback: Elena adds that onboarding stalls when a director is traveling.
+          - text: Close as soon as the guide runs out.
+            next: sintesis_equipo
+            effects: *a26
+            feedback: You miss what was not in the guide.
+          - text: Finally show Elena the prototype to "validate" it quickly.
+            next: sintesis_equipo
+            effects: *a27
+            feedback: Five minutes of opinions validate nothing.
       sintesis_equipo:
-        text: 'Across 6 interviews, 5 ops leads maintain shadow spreadsheets because finance and legal lack shared visibility into approval status; 2 also mentioned CSV export. Tomorrow you brief product and engineering. What do you deliver?'
+        text: You have six interviews and 140 notes. How do you synthesize?
         choices:
-          - text: 'An evidence-backed insight (5/6 shadow sheets, root cause in invisible legal-to-finance handoffs, delay impact, and real artifacts), framing CSV export as a symptom.'
-            next: final_ejemplar
-            effects: { sintesis: 3, evidencia: 1 }
-            feedback: You turned recurring behavioral evidence into an actionable insight that guides product decisions without rubber-stamping premature UI.
-          - text: 'A ranked feature wishlist ordered by mention count ("CSV export", "AI alerts", "dark mode") to prioritize next sprint.'
-            next: final_lista_deseos
-            effects: { sintesis: -2 }
-            feedback: Counting button requests without root cause or behavioral context mistakes symptoms for high-impact opportunities.
+          - text: An affinity diagram by behavior and friction, counting how many participants show each pattern and separating observations, requests and insights.
+            next: hallazgo_contraste
+            effects: *a28
+            feedback: "Main pattern: 5 of 6 chase approvals by hand and nobody sees the full status."
+          - text: Group notes by guide question.
+            next: sintesis_superficial
+            effects: *a29
+            feedback: Patterns end up scattered.
+          - text: Let the product manager pick the quotes that support the dashboard.
+            next: final_sesgado
+            effects: *a30
+            feedback: Institutionalized confirmation bias.
       sintesis_superficial:
-        text: 'Reviewing your 6 recordings, you have plenty of feature requests ("CSV export", "PDF summary") but thin evidence on cross-team handoffs. The PM asks what to build next sprint. What do you do?'
+        text: The team sees a list of requests and the product manager proposes building them all. What do you do?
         choices:
-          - text: 'Extract the concrete incidents that did surface, call out the evidence gaps transparently, and run 2 targeted follow-up sessions on handoffs before scoping UI.'
+          - text: Redo the analysis linking each request to its goal and run two follow-up interviews to fill the gaps.
             next: final_parcial
-            effects: { sintesis: 2, evidencia: 1 }
-            feedback: You refused to manufacture false certainty and proposed filling the gap with targeted evidence.
-          - text: 'Recommend shipping CSV export right away because two participants explicitly asked for it.'
+            effects: *a31
+            feedback: You correct course at the cost of time.
+          - text: Hand over the list as is.
             next: final_lista_deseos
-            effects: { sintesis: -2, evidencia: -1 }
-            feedback: Shipping the symptom leaves manual cross-team workarounds untouched outside the product.
+            effects: *a32
+            feedback: Nobody knows which problem each request solves.
+          - text: Have the team vote on its three favorite requests.
+            next: final_lista_deseos
+            effects: *a33
+            feedback: Team preferences replace evidence.
+      hallazgo_contraste:
+        text: "The product manager objects: \"Two people said they'd like an AI dashboard; let's build it.\" How do you present the insights?"
+        choices:
+          - text: "One insight per page with pattern, cause, impact (3 days' delay per blocked invoice), quotes, counter-evidence included, and the opportunity: \"How might we make visible who is blocking each approval?\""
+            next: final_ejemplar
+            effects: *a34
+            feedback: The team decides on facts and also sees the nuances.
+          - text: Give in and make the AI dashboard the top priority.
+            next: final_parcial
+            effects: *a35
+            feedback: Two opinions outweigh five behaviors.
+          - text: Present only the most striking quotes, without counting participants.
+            next: final_lista_deseos
+            effects: *a36
+            feedback: Anecdotes without pattern or impact.
       final_ejemplar:
-        text: End of the research study.
+        text: End of the study.
         ending:
           title: Neutral interviewing and evidence-backed synthesis
-          text: You gathered concrete past facts, probed behind the CSV request, and delivered an actionable insight that prevents building the wrong feature.
+          text: You anchored the interview in facts, held the silence, treated the request as a symptom and synthesized by behavior. The team shelves the AI dashboard and designs visibility and reminders for whoever is blocking the approval.
           score: 1
       final_parcial:
-        text: End of the research study.
+        text: End of the study.
         ending:
           title: Course corrected with targeted follow-up
-          text: You missed depth during the interview by skipping the goal behind the CSV request, yet honest synthesis stopped the team from committing a sprint blindly.
-          score: 0.65
+          text: There was useful evidence, but the synthesis or readout gave ground. Follow-up interviews or another conversation with the team are needed for the insights to guide the decision.
+          score: 0.7
       final_lista_deseos:
-        text: End of the research study.
+        text: End of the study.
         ending:
           title: Feature wishlist instead of insights
-          text: Presenting raw requests as validated requirements leads the team to ship a patch while the legal-to-finance visibility bottleneck remains broken.
-          score: 0.35
+          text: The team receives requests and anecdotes without pattern, cause or impact. Features nobody uses get built and the underlying problem remains unsolved.
+          score: 0.4
       final_sesgado:
-        text: End of the research study.
+        text: End of the study.
         ending:
           title: Interview compromised by bias and pitching
-          text: Hypothetical prompts or pitching mid-session produced polite answers that cannot reliably guide product decisions.
+          text: The interview became a demo and the synthesis a hunt for confirmation. The team invests in the AI dashboard convinced of demand that was only courtesy.
           score: 0.15

@@ -5,53 +5,82 @@ objective: Calcular el VAN y el payback de proyectos y decidir entre inversiones
 minutes: 50
 ---
 
-## VAN: el criterio rector de creación de valor
+## Situación real
 
-El **Valor Actual Neto (VAN o NPV)** mide exactamente cuánta riqueza en dólares de hoy añade un proyecto por encima de su coste de oportunidad (`r`, normalmente el WACC ajustado al riesgo):
+Álvaro es controller en Envasados Ribera, una empresa de envases para alimentación. Hay presupuesto para una sola de dos inversiones: una mejora pequeña de una línea existente o una línea nueva de envases reciclables. El director de planta defiende la mejora pequeña porque tiene una TIR del 31 % y se recupera antes. Además, el modelo de la línea nueva incluye los 50 000 € del estudio de mercado ya pagado y no tiene en cuenta que parte de sus ventas sustituirá a productos actuales. Álvaro tiene que ordenar el análisis antes del comité.
+
+## El concepto
+
+**VAN: el criterio principal.** El **valor actual neto** mide cuánta riqueza, en euros de hoy, añade un proyecto por encima de su coste de oportunidad *r* (normalmente el WACC ajustado al riesgo):
 
 ```text
-VAN = −I0 + FC1 / (1 + r)^1 + FC2 / (1 + r)^2 + ... + FCn / (1 + r)^n
+VAN = −I₀ + FC₁ ÷ (1 + r) + FC₂ ÷ (1 + r)² + … + FCₙ ÷ (1 + r)ⁿ
 ```
 
-La regla de decisión es directa: **acepta todo proyecto independiente con `VAN > 0`** (crea valor por encima del rendimiento mínimo exigido), **rechaza si `VAN < 0`** (destruye valor) y resulta indiferente en `VAN = 0`. Solo entran **flujos incrementales después de impuestos**, incluyendo variación de capital de trabajo y cualquier canibalización sobre productos existentes; los costes hundidos ya pagados quedan siempre fuera.
+Se acepta un proyecto independiente si el VAN es mayor que 0 y se rechaza si es menor.
 
-## TIR, payback e índice de rentabilidad
+**Qué flujos entran.** Solo los **flujos incrementales después de impuestos**: lo que cambia si se aprueba el proyecto. Incluyen la inversión en capital circulante (y su recuperación al final) y la **canibalización** de productos existentes. Los **costes hundidos**, ya pagados, quedan fuera porque no cambian con la decisión.
 
-Otros tres indicadores complementan el análisis, pero ninguno sustituye al VAN:
+**Otros indicadores:**
 
-| Métrica | Qué mide | Regla en proyectos independientes | Limitación principal |
+| Indicador | Qué mide | Regla | Limitación |
 |---|---|---|---|
-| **VAN (NPV)** | Riqueza neta creada en USD de hoy | Aceptar si `VAN > 0` | Requiere estimar la tasa de descuento `r` |
-| **TIR (IRR)** | Tasa `r*` donde `VAN = 0` | Aceptar si `TIR > WACC` (flujos convencionales) | Falla en escala, reinversión y cambios de signo |
-| **Payback simple** | Años para recuperar `I0` sin descontar | Menor al plazo máximo de liquidez | Ignora el valor del dinero y flujos posteriores |
-| **Índice de rentabilidad (PI)** | `VP de flujos ÷ I0` | Aceptar si `PI > 1` | Útil bajo restricción dura de capital; ignora escala |
+| **VAN** | Riqueza creada en euros de hoy | Aceptar si > 0 | Necesita una tasa de descuento |
+| **TIR** | Tasa con la que el VAN es 0 | Aceptar si TIR > WACC (flujos convencionales) | Falla con escala, reinversión y cambios de signo |
+| **Payback** | Años para recuperar la inversión | Menor que el plazo máximo aceptado | Ignora el valor del dinero y los flujos posteriores |
+| **Índice de rentabilidad** | VP de los flujos ÷ inversión | Aceptar si > 1 | Útil con presupuesto limitado; ignora la escala |
 
-El **payback simple** (`I0 ÷ FC` si el flujo anual es constante) mide exposición de liquidez, pero descarta cualquier cobro posterior al punto de corte. El **payback descontado** corrige el valor temporal, aunque sigue ciego a los flujos posteriores.
+El **payback descontado** corrige el valor del dinero, pero sigue sin ver lo que pasa después del punto de recuperación.
 
-## Por qué el VAN domina sobre la TIR en proyectos excluyentes
+**Por qué el VAN manda en proyectos excluyentes.** Si solo se puede hacer uno, la TIR engaña por tres motivos:
 
-Cuando dos proyectos son **mutuamente excluyentes** (solo puedes ejecutar uno), la TIR induce errores sistemáticos por tres motivos:
+1. **Escala:** un proyecto pequeño puede tener una TIR enorme y crear poca riqueza.
+2. **Reinversión:** la TIR supone que los flujos intermedios se reinvierten a la propia TIR; el VAN, al coste de capital, que es más realista.
+3. **Flujos no convencionales:** si el signo cambia más de una vez (por ejemplo, costes de desmantelamiento al final), puede haber varias TIR o ninguna.
 
-1. **Efecto escala:** una inversión pequeña puede ofrecer una TIR espectacular con poca creación absoluta de riqueza.
-2. **Supuesto de reinversión:** la TIR asume implícitamente que cada flujo intermedio se reinvierte a la propia TIR (a menudo irreal), mientras el VAN asume reinversión al coste de capital (`WACC`).
-3. **Flujos no convencionales:** si el signo de los flujos cambia más de una vez (por ejemplo, costes fuertes de desmantelamiento al cierre), existen múltiples TIR o ninguna.
+**Cuidado con la hoja de cálculo.** La función VNA (NPV) de Excel descuenta el primer valor como si ocurriera al final del año 1. La inversión inicial se suma fuera: `=VNA(tasa; flujos) + inversión`. Para fechas irregulares se usa VNA.NO.PER (XNPV).
 
-Observa este conflicto entre dos proyectos excluyentes con `WACC = 10 %`:
+## Ejemplo trabajado
 
-| Proyecto | Inversión (`I0`) | Flujo anual (3 años) | TIR | VAN al 10 % |
+Álvaro limpia los flujos de la línea nueva: elimina los 50 000 € del estudio ya pagado y resta cada año el margen de los productos actuales que dejarán de venderse. Con un WACC del 10 %, compara los dos proyectos excluyentes:
+
+| Proyecto | Inversión | Flujo anual (3 años) | TIR | VAN al 10 % |
 |---|---|---|---|---|
-| **A (pequeño)** | 100 000 USD | 56 000 USD | **31,2 %** | 39 264 USD |
-| **B (escala)** | 400 000 USD | 195 000 USD | 21,7 % | **84 936 USD** |
+| **A: mejora de la línea** | 100 000 € | 56 000 € | **31,2 %** | 39 264 € |
+| **B: línea reciclable** | 400 000 € | 195 000 € | 21,7 % | **84 936 €** |
 
-Elegir A por su TIR del 31,2 % sacrifica **45 672 USD** de valor real frente a B.
+Cálculo del VAN de B: el factor de descuento de una renta de 3 años al 10 % es 2,4869, así que 195 000 × 2,4869 − 400 000 = 84 936 €.
 
-## Antipatrones en evaluación de proyectos
+Elegir A por su TIR sacrificaría 45 672 € de valor. El payback de A es 1,8 años y el de B, 2,1: ambos están por debajo del máximo de tres años que fija la empresa, así que el payback no cambia la decisión.
 
-- **✗ Priorizar por TIR o payback más corto entre alternativas mutuamente excluyentes.**
-- **✓ Ordenar alternativas excluyentes por VAN absoluto**; recurrir al Índice de Rentabilidad (`PI`) únicamente cuando exista un tope estricto de presupuesto de capital para combinar varios proyectos independientes.
-- **✗ Cargar en el modelo estudios de mercado ya pagados (costes hundidos).**
-- **✓ Evaluar exclusivamente los flujos futuros diferenciales** que cambian al aprobar o rechazar el proyecto.
+Álvaro presenta el VAN como criterio principal, la TIR y el payback como información complementaria, y un análisis de sensibilidad: B sigue siendo mejor mientras sus flujos no caigan más de un 9 %.
 
-:::callout[La trampa clásica de VNA() / NPV() en Excel]{type="warning"}
-En Excel, `=VNA(tasa; rango)` o `=NPV(rate, range)` descuenta el primer valor del rango como si ocurriera al final del año 1. Nunca incluyas la inversión inicial `I0` dentro del paréntesis: súmala negativa por fuera (`=NPV(B1, C2:C5) + C1`). Si los cobros ocurren en fechas irregulares, utiliza `XNPV` (`VNA.NO.PER`).
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Elegir entre excluyentes por TIR | Premia proyectos pequeños | Ordenar por VAN |
+| Elegir por el payback más corto | Ignora los flujos posteriores | Usarlo solo como dato de liquidez |
+| Incluir costes hundidos | No cambian con la decisión | Solo flujos incrementales |
+| Olvidar la canibalización | Sobreestima el proyecto | Restar las ventas perdidas |
+| Olvidar el capital circulante | Infla el VAN | Incluir la inversión y su recuperación |
+| Incluir la inversión dentro de VNA() | Descuenta un año de más | Sumar la inversión fuera |
+
+## Criterio profesional
+
+Quien evalúa inversiones con criterio usa el VAN como criterio principal y explica la TIR y el payback como información complementaria. Construye los flujos con disciplina: solo lo incremental, después de impuestos, con capital circulante y canibalización, y sin costes hundidos. Elige entre proyectos excluyentes por el valor que crean, no por su porcentaje. Revisa la mecánica de la hoja de cálculo. Y acompaña la decisión de un análisis de sensibilidad que muestre cuánto pueden fallar los supuestos antes de que cambie la conclusión.
+
+## Checklist
+
+- [ ] Los flujos son incrementales y después de impuestos.
+- [ ] Los costes hundidos están excluidos.
+- [ ] La canibalización está incluida.
+- [ ] El capital circulante está incluido.
+- [ ] La tasa de descuento refleja el riesgo del proyecto.
+- [ ] Los proyectos excluyentes se ordenan por VAN.
+- [ ] La fórmula de la hoja de cálculo está revisada.
+- [ ] Hay un análisis de sensibilidad.
+
+:::callout[Idea clave]{type="key"}
+El VAN mide la riqueza que crea un proyecto en euros de hoy. Entre proyectos excluyentes, gana el de mayor VAN, aunque otro tenga una TIR más alta o se recupere antes.
 :::

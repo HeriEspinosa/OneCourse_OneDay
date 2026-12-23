@@ -1,0 +1,493 @@
+type: SIMULATION
+content:
+  es:
+    title: Doce equipos, una cuenta y una factura que crece
+    intro: Diriges la plataforma de un SaaS de pagos que ha pasado de un equipo de producto a doce en un año. Todo vive en una única cuenta de AWS, el 35 % del gasto está en recursos sin etiquetas, la factura ha crecido un 40 % en dos trimestres y el mes pasado la prueba de carga de un equipo afectó a los pagos reales. Tienes un trimestre para ordenarlo sin frenar a los equipos.
+    competencies:
+      - id: autonomia
+        label: Autonomía de los equipos
+      - id: control
+        label: Control y seguridad
+      - id: costes
+        label: Eficiencia de costes
+    start: inicio
+    nodes:
+      inicio:
+        text: ¿Por dónde empiezas?
+        choices:
+          - text: Una cuenta por equipo y entorno, creada con un módulo de *account vending* que incluye red, roles OIDC, auditoría y presupuesto.
+            next: cuentas
+            effects: &a1
+              control: 2
+              autonomia: 2
+            feedback: El aislamiento por cuentas contiene fallos y da a cada equipo su espacio.
+          - text: Bajar la factura ya borrando los recursos sin etiquetas.
+            next: borrado_ciego
+            effects: &a2
+              costes: 1
+              control: -2
+            feedback: Sin etiquetas no sabes de quién es cada recurso ni si se usa.
+          - text: Crear un comité semanal que apruebe cada cambio de infraestructura.
+            next: comite
+            effects: &a3
+              control: 1
+              autonomia: -2
+            feedback: Añades control, pero conviertes la plataforma en un cuello de botella.
+      borrado_ciego:
+        text: Entre los recursos borrados estaba el bucket de registros de auditoría del equipo de checkout, sin etiquetas pero en uso. Cumplimiento abre un incidente. ¿Qué haces?
+        choices:
+          - text: Parar, restaurar lo posible, definir responsables y etiquetas obligatorias, y ordenar primero las cuentas.
+            next: cuentas
+            effects: &a4
+              control: 1
+              costes: 1
+            feedback: "Rectificas: primero saber de quién es cada cosa, después optimizar."
+          - text: "Seguir borrando: la mayoría de esos recursos están abandonados."
+            next: final_desastre
+            effects: &a5
+              control: -3
+              costes: 1
+            feedback: El siguiente borrado alcanza la base de datos de conciliación y paraliza los cobros.
+          - text: Avisar por correo y borrar lo que nadie reclame en 24 horas.
+            next: cuentas
+            effects: &a6
+              control: -1
+            feedback: Mejor que borrar a ciegas, pero 24 horas no bastan para encontrar a todos los responsables.
+      comite:
+        text: Tras un mes, el tiempo medio para aprobar un cambio ha pasado de un día a nueve, y varios equipos han empezado a hacer cambios directamente en la consola. ¿Qué haces?
+        choices:
+          - text: Sustituir el comité por guardrails automáticos y cuentas separadas por equipo.
+            next: cuentas
+            effects: &a7
+              autonomia: 2
+              control: 1
+            feedback: Los límites automáticos no se cansan ni crean colas.
+          - text: Ampliar el comité para revisar más rápido.
+            next: cuentas
+            effects: &a8
+              autonomia: -2
+            feedback: Más personas revisando no eliminan la cola, la reparten.
+          - text: Bloquear el acceso a la consola para todo el mundo.
+            next: cuentas
+            effects: &a9
+              control: 1
+              autonomia: -2
+            feedback: Cortas el atajo, pero dejas a los equipos sin forma de depurar en un incidente.
+      cuentas:
+        text: "El *account vending* funciona: cada equipo pide sus cuentas con una PR y las recibe en 20 minutos. ¿Cómo pones los límites comunes?"
+        choices:
+          - text: SCP que limitan las regiones, protegen CloudTrail e impiden salir de la organización, probadas primero en una unidad organizativa de pruebas.
+            next: etiquetas
+            effects: &a10
+              control: 2
+              autonomia: 1
+            feedback: Límites inviolables, introducidos sin sorpresas.
+          - text: Una SCP que deniega todo salvo una lista de servicios, aplicada a todas las unidades a la vez.
+            next: scp_bloqueo
+            effects: &a11
+              control: 2
+              autonomia: -2
+            feedback: Una lista blanca estricta aplicada de golpe suele romper algo.
+          - text: "Sin SCP: las políticas del pipeline son suficientes."
+            next: etiquetas
+            effects: &a12
+              control: -2
+            feedback: Las políticas del pipeline no protegen frente a cambios desde la consola.
+      scp_bloqueo:
+        text: La SCP bloquea AWS Glue, que el equipo de datos usa para su proceso nocturno, y los informes de la mañana no se generan. ¿Qué haces?
+        choices:
+          - text: Revertir la SCP, probarla en la unidad de pruebas con los equipos y desplegarla por fases.
+            next: etiquetas
+            effects: &a13
+              autonomia: 2
+              control: 1
+            feedback: Los guardrails se diseñan con los equipos, no contra ellos.
+          - text: Mover la cuenta de datos a una unidad organizativa con una excepción.
+            next: etiquetas
+            effects: &a14
+              autonomia: 1
+            feedback: Resuelves el caso, aunque las excepciones sin revisar tienden a multiplicarse.
+          - text: Pedir al equipo de datos que deje de usar Glue.
+            next: etiquetas
+            effects: &a15
+              autonomia: -2
+            feedback: Una decisión de plataforma obliga a rehacer un sistema que funcionaba.
+      etiquetas:
+        text: Ahora toca el 35 % de gasto sin etiquetas. ¿Cómo garantizas que todo tenga responsable y centro de coste?
+        choices:
+          - text: "`default_tags` en la plantilla de los módulos raíz, una política sobre el plan que rechaza recursos sin `owner` o `cost-center`, y *tag policies* en la organización."
+            next: coste
+            effects: &a16
+              costes: 2
+              control: 2
+            feedback: En dos meses, el gasto sin etiquetar baja del 35 % al 3 %.
+          - text: Pedir a los equipos que etiqueten a mano desde la consola.
+            next: coste
+            effects: &a17
+              costes: -1
+            feedback: Las etiquetas manuales se olvidan y el siguiente `apply` puede borrarlas.
+          - text: Que finanzas etiquete los recursos cada trimestre.
+            next: coste
+            effects: &a18
+              costes: -1
+              autonomia: -1
+            feedback: Finanzas no sabe de quién es cada recurso y el gasto se atribuye con meses de retraso.
+      coste:
+        text: Los equipos siguen descubriendo el coste de sus cambios en la factura. ¿Qué haces?
+        choices:
+          - text: Estimación de coste en cada PR y presupuestos por cuenta con alertas al 80 % y al 100 %.
+            next: pr_cara
+            effects: &a19
+              costes: 2
+              autonomia: 1
+            feedback: El coste se convierte en un dato más de la revisión.
+          - text: Enviar un informe mensual de costes a cada equipo.
+            next: modulos
+            effects: &a20
+              costes: -1
+            feedback: "Informa, pero tarde: la decisión ya se tomó."
+          - text: Presupuestos que bloquean todos los despliegues de la cuenta al llegar al 100 %.
+            next: bloqueo_presupuesto
+            effects: &a21
+              costes: 1
+              autonomia: -2
+            feedback: Un tope duro protege la factura, pero puede bloquear justo cuando más hace falta desplegar.
+      bloqueo_presupuesto:
+        text: En pleno Black Friday, la cuenta de checkout llega al 100 % del presupuesto y el bloqueo impide desplegar una corrección urgente. ¿Qué haces?
+        choices:
+          - text: Convertir el bloqueo en alertas con escalado a responsables, sin frenar los despliegues de producción.
+            next: modulos
+            effects: &a22
+              autonomia: 2
+              costes: 1
+            feedback: El presupuesto informa y escala; no decide por encima del negocio.
+          - text: Subir el presupuesto a mano solo esta vez.
+            next: modulos
+            effects: &a23
+              autonomia: -1
+            feedback: Desbloqueas hoy, pero el problema volverá en el próximo pico.
+          - text: "Mantener el bloqueo: el presupuesto es el presupuesto."
+            next: final_fragil
+            effects: &a24
+              autonomia: -3
+            feedback: Checkout pasa la noche de más ventas con un error sin corregir.
+      pr_cara:
+        text: Una PR propone una base de datos `db.r6g.4xlarge` para un servicio nuevo y la estimación muestra `+1840 USD/mes`. ¿Qué haces?
+        choices:
+          - text: Revisar con el equipo las métricas de la versión de prueba y ajustar el tamaño, con una revisión programada a los tres meses.
+            next: modulos
+            effects: &a25
+              costes: 2
+              autonomia: 1
+            feedback: Eligen una instancia de `+460 USD/mes`, suficiente para el tráfico previsto.
+          - text: "Aprobarla: el coste es decisión del equipo de producto."
+            next: modulos
+            effects: &a26
+              autonomia: 1
+              costes: -1
+            feedback: Respetas la autonomía, pero sin datos la decisión se toma a ciegas.
+          - text: Bloquear automáticamente cualquier PR que suba más de 500 USD/mes.
+            next: modulos
+            effects: &a27
+              autonomia: -2
+              costes: 1
+            feedback: Un umbral fijo frena cambios legítimos y empuja a trocear PR para esquivarlo.
+      modulos:
+        text: Los equipos siguen copiando módulos entre repositorios y una vulnerabilidad corregida en uno sigue presente en otros siete. ¿Qué haces?
+        choices:
+          - text: Un registro interno de módulos con SemVer, responsables en `CODEOWNERS`, caminos dorados y avisos de obsolescencia.
+            next: herramienta
+            effects: &a28
+              control: 2
+              autonomia: 2
+            feedback: Un parche publicado una vez llega a todos con una actualización de versión.
+          - text: Obligar a todos a usar un único módulo gigante en un monorepo.
+            next: herramienta
+            effects: &a29
+              autonomia: -2
+              control: 1
+            feedback: Cada equipo depende de un módulo que intenta servir para todo.
+          - text: Dejar que cada equipo siga copiando lo que necesite.
+            next: herramienta
+            effects: &a30
+              control: -2
+            feedback: La próxima vulnerabilidad también tendrá ocho copias.
+      herramienta:
+        text: Cuatro equipos usan Terraform y ocho OpenTofu, con prácticas distintas. ¿Qué decides?
+        choices:
+          - text: Evaluar criterios (licencia, funciones como el cifrado de estado, soporte), decidir para toda la organización, documentarlo y planificar la migración.
+            next: cierre
+            effects: &a31
+              control: 2
+            feedback: Una decisión explícita y documentada evita debates repetidos y duplicidades.
+          - text: Que cada equipo elija libremente.
+            next: cierre
+            effects: &a32
+              control: -1
+              autonomia: 1
+            feedback: Los módulos compartidos tendrán que soportar las dos herramientas indefinidamente.
+          - text: Migrar todos los estados a una sola herramienta este fin de semana.
+            next: cierre
+            effects: &a33
+              control: -2
+            feedback: Una migración masiva sin pruebas pone en riesgo los doce entornos a la vez.
+      cierre:
+        text: Fin del trimestre. ¿Cómo mantienes el orden conseguido?
+        choices:
+          - text: Un panel con gasto sin etiquetar, tiempo de cambio y coste por equipo, revisión trimestral con los equipos y una hoja de ruta de módulos.
+            next: final_ideal
+            effects: &a34
+              control: 1
+              costes: 1
+              autonomia: 1
+            feedback: Lo que se mide y se revisa con los equipos se mantiene.
+          - text: Un informe final del trimestre para la dirección.
+            next: final_bueno
+            effects: &a35
+              control: 1
+            feedback: Queda constancia del avance, pero sin seguimiento continuo.
+          - text: "Nada: la plataforma ya está en orden."
+            next: final_fragil
+            effects: &a36
+              control: -2
+            feedback: Sin seguimiento, la deriva y el gasto sin atribuir volverán poco a poco.
+      final_ideal:
+        text: Fin del trimestre.
+        ending:
+          title: Autonomía con control
+          text: Doce equipos crean su infraestructura solos, dentro de límites inviolables, con el coste visible en cada PR y módulos compartidos que se mantienen en un único lugar.
+          score: 1
+      final_bueno:
+        text: Fin del trimestre.
+        ending:
+          title: Buen avance, sostenibilidad dudosa
+          text: La estructura es sólida, pero sin seguimiento continuo o con alguna fricción pendiente, el orden puede erosionarse.
+          score: 0.7
+      final_fragil:
+        text: Fin del trimestre.
+        ending:
+          title: Control a costa de los equipos
+          text: Hay más control y menos gasto, pero algún límite frenó al negocio en el peor momento o el orden no tiene quien lo mantenga.
+          score: 0.4
+      final_desastre:
+        text: Fin del trimestre.
+        ending:
+          title: Ahorro que paralizó los cobros
+          text: Los borrados a ciegas alcanzaron la base de datos de conciliación y los cobros se detuvieron. El ahorro de la factura no compensa el incidente.
+          score: 0.15
+  en:
+    title: Twelve teams, one account and a growing bill
+    intro: You run the platform at a payments SaaS that has grown from one product team to twelve in a year. Everything lives in a single AWS account, 35% of spend is on untagged resources, the bill has grown 40% in two quarters, and last month one team's load test affected real payments. You have one quarter to sort it out without slowing the teams down.
+    competencies:
+      - id: autonomia
+        label: Team autonomy
+      - id: control
+        label: Control and security
+      - id: costes
+        label: Cost efficiency
+    start: inicio
+    nodes:
+      inicio:
+        text: Where do you start?
+        choices:
+          - text: One account per team and environment, created with an *account vending* module that includes networking, OIDC roles, auditing and a budget.
+            next: cuentas
+            effects: *a1
+            feedback: Account isolation contains failures and gives each team its own space.
+          - text: Cut the bill now by deleting untagged resources.
+            next: borrado_ciego
+            effects: *a2
+            feedback: Without tags you do not know who owns each resource or whether it is in use.
+          - text: Create a weekly board that approves every infrastructure change.
+            next: comite
+            effects: *a3
+            feedback: You add control, but turn the platform into a bottleneck.
+      borrado_ciego:
+        text: Among the deleted resources was the checkout team's audit log bucket, untagged but in use. Compliance opens an incident. What do you do?
+        choices:
+          - text: Stop, restore what you can, define owners and mandatory tags, and sort out the accounts first.
+            next: cuentas
+            effects: *a4
+            feedback: "You correct course: first know who owns what, then optimize."
+          - text: "Keep deleting: most of those resources are abandoned."
+            next: final_desastre
+            effects: *a5
+            feedback: The next deletion hits the reconciliation database and halts billing.
+          - text: Send an email and delete whatever nobody claims within 24 hours.
+            next: cuentas
+            effects: *a6
+            feedback: Better than deleting blindly, but 24 hours is not enough to find every owner.
+      comite:
+        text: After a month, the average time to approve a change has gone from one day to nine, and several teams have started making changes straight in the console. What do you do?
+        choices:
+          - text: Replace the board with automatic guardrails and separate per-team accounts.
+            next: cuentas
+            effects: *a7
+            feedback: Automatic limits do not get tired or create queues.
+          - text: Enlarge the board to review faster.
+            next: cuentas
+            effects: *a8
+            feedback: More reviewers do not remove the queue; they just share it.
+          - text: Block console access for everyone.
+            next: cuentas
+            effects: *a9
+            feedback: You cut the shortcut, but leave teams with no way to debug during an incident.
+      cuentas:
+        text: "Account vending works: each team requests its accounts with a PR and gets them within 20 minutes. How do you set common limits?"
+        choices:
+          - text: SCPs that restrict regions, protect CloudTrail and prevent leaving the organization, tested first in a sandbox organizational unit.
+            next: etiquetas
+            effects: *a10
+            feedback: Inviolable limits, introduced without surprises.
+          - text: An SCP that denies everything except a list of services, applied to every unit at once.
+            next: scp_bloqueo
+            effects: *a11
+            feedback: A strict allowlist applied all at once usually breaks something.
+          - text: "No SCPs: pipeline policies are enough."
+            next: etiquetas
+            effects: *a12
+            feedback: Pipeline policies do not protect against console changes.
+      scp_bloqueo:
+        text: The SCP blocks AWS Glue, which the data team uses for its nightly job, and the morning reports are not generated. What do you do?
+        choices:
+          - text: Revert the SCP, test it in the sandbox unit with the teams, and roll it out in phases.
+            next: etiquetas
+            effects: *a13
+            feedback: Guardrails are designed with the teams, not against them.
+          - text: Move the data account into an organizational unit with an exception.
+            next: etiquetas
+            effects: *a14
+            feedback: You fix the case, although unreviewed exceptions tend to multiply.
+          - text: Tell the data team to stop using Glue.
+            next: etiquetas
+            effects: *a15
+            feedback: A platform decision forces a working system to be rebuilt.
+      etiquetas:
+        text: Next is the 35% of untagged spend. How do you ensure everything has an owner and a cost center?
+        choices:
+          - text: "`default_tags` in the root module template, a plan policy that rejects resources without `owner` or `cost-center`, and organization *tag policies*."
+            next: coste
+            effects: *a16
+            feedback: Within two months, untagged spend drops from 35% to 3%.
+          - text: Ask teams to tag by hand from the console.
+            next: coste
+            effects: *a17
+            feedback: Manual tags get forgotten, and the next `apply` may remove them.
+          - text: Have finance tag resources every quarter.
+            next: coste
+            effects: *a18
+            feedback: Finance does not know who owns each resource, and spend is attributed months late.
+      coste:
+        text: Teams still discover the cost of their changes on the bill. What do you do?
+        choices:
+          - text: Cost estimation on every PR and per-account budgets with alerts at 80% and 100%.
+            next: pr_cara
+            effects: *a19
+            feedback: Cost becomes one more review input.
+          - text: Send each team a monthly cost report.
+            next: modulos
+            effects: *a20
+            feedback: "It informs, but too late: the decision has already been made."
+          - text: Budgets that block every deployment in the account at 100%.
+            next: bloqueo_presupuesto
+            effects: *a21
+            feedback: A hard cap protects the bill, but may block exactly when deploying matters most.
+      bloqueo_presupuesto:
+        text: In the middle of Black Friday, the checkout account hits 100% of its budget, and the block prevents deploying an urgent fix. What do you do?
+        choices:
+          - text: Turn the block into alerts that escalate to owners, without stopping production deployments.
+            next: modulos
+            effects: *a22
+            feedback: The budget informs and escalates; it does not overrule the business.
+          - text: Raise the budget by hand just this once.
+            next: modulos
+            effects: *a23
+            feedback: You unblock today, but the problem will return at the next peak.
+          - text: "Keep the block: the budget is the budget."
+            next: final_fragil
+            effects: *a24
+            feedback: Checkout spends the biggest sales night with an unfixed bug.
+      pr_cara:
+        text: A PR proposes a `db.r6g.4xlarge` database for a new service, and the estimate shows `+1840 USD/month`. What do you do?
+        choices:
+          - text: Review the test version's metrics with the team and right-size it, with a review scheduled in three months.
+            next: modulos
+            effects: *a25
+            feedback: They choose a `+460 USD/month` instance, enough for the expected traffic.
+          - text: "Approve it: cost is the product team's call."
+            next: modulos
+            effects: *a26
+            feedback: You respect autonomy, but without data the decision is made blind.
+          - text: Automatically block any PR that adds more than 500 USD/month.
+            next: modulos
+            effects: *a27
+            feedback: A fixed threshold stops legitimate changes and pushes people to split PRs to dodge it.
+      modulos:
+        text: Teams keep copying modules between repositories, and a vulnerability fixed in one is still present in seven others. What do you do?
+        choices:
+          - text: An internal module registry with SemVer, owners in `CODEOWNERS`, golden paths and deprecation warnings.
+            next: herramienta
+            effects: *a28
+            feedback: A patch published once reaches everyone through a version bump.
+          - text: Force everyone onto one giant module in a monorepo.
+            next: herramienta
+            effects: *a29
+            feedback: Every team depends on a module that tries to fit everything.
+          - text: Let each team keep copying whatever it needs.
+            next: herramienta
+            effects: *a30
+            feedback: The next vulnerability will also have eight copies.
+      herramienta:
+        text: Four teams use Terraform and eight use OpenTofu, with different practices. What do you decide?
+        choices:
+          - text: Evaluate criteria (license, features such as state encryption, support), decide for the whole organization, document it and plan the migration.
+            next: cierre
+            effects: *a31
+            feedback: An explicit, documented decision avoids repeated debates and duplication.
+          - text: Let each team choose freely.
+            next: cierre
+            effects: *a32
+            feedback: Shared modules will have to support both tools indefinitely.
+          - text: Migrate every state to a single tool this weekend.
+            next: cierre
+            effects: *a33
+            feedback: A mass migration without testing puts all twelve environments at risk at once.
+      cierre:
+        text: End of the quarter. How do you keep the order you achieved?
+        choices:
+          - text: A dashboard with untagged spend, change lead time and cost per team, a quarterly review with the teams, and a module roadmap.
+            next: final_ideal
+            effects: *a34
+            feedback: What is measured and reviewed with the teams is sustained.
+          - text: A final quarterly report for management.
+            next: final_bueno
+            effects: *a35
+            feedback: Progress is recorded, but without ongoing follow-up.
+          - text: "Nothing: the platform is in order now."
+            next: final_fragil
+            effects: *a36
+            feedback: Without follow-up, drift and unattributed spend will slowly return.
+      final_ideal:
+        text: End of the quarter.
+        ending:
+          title: Autonomy with control
+          text: Twelve teams build their own infrastructure, within inviolable limits, with cost visible on every PR and shared modules maintained in one place.
+          score: 1
+      final_bueno:
+        text: End of the quarter.
+        ending:
+          title: Good progress, doubtful sustainability
+          text: The structure is solid, but without ongoing follow-up or with some friction left, the order may erode.
+          score: 0.7
+      final_fragil:
+        text: End of the quarter.
+        ending:
+          title: Control at the teams' expense
+          text: There is more control and less spend, but some limit held the business back at the worst moment, or nobody owns keeping the order.
+          score: 0.4
+      final_desastre:
+        text: End of the quarter.
+        ending:
+          title: Savings that halted billing
+          text: Blind deletions reached the reconciliation database and billing stopped. The savings on the bill do not make up for the incident.
+          score: 0.15

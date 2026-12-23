@@ -3,7 +3,7 @@ shared:
   language: javascript
   entry: guardRequests
   hidden:
-    count: 14
+    count: 12
     args:
       - type: array
         minLength: 1
@@ -11,31 +11,75 @@ shared:
         of:
           type: object
           fields:
-            id: { type: index, offset: 1 }
-            dt: { type: int, min: 0, max: 5 }
+            id:
+              type: index
+              offset: 1
+            dt:
+              type: int
+              min: 0
+              max: 5
             outcome:
               type: pick
-              values: [ok, fail]
+              values:
+                - ok
+                - fail
       - type: object
         fields:
-          capacity: { type: int, min: 1, max: 5 }
-          refillPerSec: { type: int, min: 0, max: 2 }
-          failureThreshold: { type: int, min: 1, max: 3 }
-          resetTimeoutSec: { type: int, min: 2, max: 6 }
-          successThreshold: { type: int, min: 1, max: 2 }
+          capacity:
+            type: int
+            min: 1
+            max: 5
+          refillPerSec:
+            type: int
+            min: 0
+            max: 2
+          failureThreshold:
+            type: int
+            min: 1
+            max: 3
+          resetTimeoutSec:
+            type: int
+            min: 2
+            max: 6
+          successThreshold:
+            type: int
+            min: 1
+            max: 2
     edgeCases:
       - args:
           - []
-          - { capacity: 3, refillPerSec: 1, failureThreshold: 2, resetTimeoutSec: 5, successThreshold: 1 }
+          - capacity: 3
+            refillPerSec: 1
+            failureThreshold: 2
+            resetTimeoutSec: 5
+            successThreshold: 1
       - args:
-          - - { id: 1, dt: 0, outcome: fail }
-            - { id: 2, dt: 1, outcome: ok }
-            - { id: 3, dt: 1, outcome: fail }
-          - { capacity: 5, refillPerSec: 1, failureThreshold: 2, resetTimeoutSec: 5, successThreshold: 1 }
+          - - id: 1
+              dt: 0
+              outcome: fail
+            - id: 2
+              dt: 1
+              outcome: ok
+            - id: 3
+              dt: 1
+              outcome: fail
+          - capacity: 5
+            refillPerSec: 1
+            failureThreshold: 2
+            resetTimeoutSec: 5
+            successThreshold: 1
       - args:
-          - - { id: 1, dt: 0, outcome: fail }
-            - { id: 2, dt: 10, outcome: ok }
-          - { capacity: 1, refillPerSec: 0, failureThreshold: 1, resetTimeoutSec: 5, successThreshold: 1 }
+          - - id: 1
+              dt: 0
+              outcome: fail
+            - id: 2
+              dt: 10
+              outcome: ok
+          - capacity: 1
+            refillPerSec: 0
+            failureThreshold: 1
+            resetTimeoutSec: 5
+            successThreshold: 1
     reference: |
       function guardRequests(requests, config) {
         let now = 0;
@@ -103,6 +147,8 @@ content:
   es:
     title: Cubeta de tokens y Circuit Breaker combinados
     instructions: |
+      **Contexto:** un proveedor de envíos lento agotó los hilos del checkout de Beatriz y un integrador mal configurado lanzó 2 000 peticiones por segundo contra la API. El equipo combina una cubeta de tokens con un Circuit Breaker para fallar rápido y limitar los abusos.
+
       Implementa `guardRequests(requests, config)` que protege una dependencia remota combinando un **limitador de tasa por cubeta de tokens** y un **Circuit Breaker** (`'closed'`, `'open'`, `'half_open'`).
 
       - `requests`: lista ordenada de `{ id, dt, outcome }`, donde `dt >= 0` son los segundos enteros transcurridos desde la petición anterior (el reloj `now` arranca en `0`) y `outcome` es `'ok'` o `'fail'`.
@@ -135,53 +181,146 @@ content:
     visibleTests:
       - name: Cubeta de tokens absorbe ráfaga, limita y recarga con el tiempo
         args:
-          - - { id: 1, dt: 0, outcome: ok }
-            - { id: 2, dt: 0, outcome: ok }
-            - { id: 3, dt: 0, outcome: ok }
-            - { id: 4, dt: 1, outcome: ok }
-          - { capacity: 2, refillPerSec: 1, failureThreshold: 3, resetTimeoutSec: 10, successThreshold: 1 }
+          - - id: 1
+              dt: 0
+              outcome: ok
+            - id: 2
+              dt: 0
+              outcome: ok
+            - id: 3
+              dt: 0
+              outcome: ok
+            - id: 4
+              dt: 1
+              outcome: ok
+          - capacity: 2
+            refillPerSec: 1
+            failureThreshold: 3
+            resetTimeoutSec: 10
+            successThreshold: 1
         expected:
-          - { id: 1, allowed: true, outcome: ok, state: closed }
-          - { id: 2, allowed: true, outcome: ok, state: closed }
-          - { id: 3, allowed: false, reason: rate_limited, state: closed }
-          - { id: 4, allowed: true, outcome: ok, state: closed }
+          - id: 1
+            allowed: true
+            outcome: ok
+            state: closed
+          - id: 2
+            allowed: true
+            outcome: ok
+            state: closed
+          - id: 3
+            allowed: false
+            reason: rate_limited
+            state: closed
+          - id: 4
+            allowed: true
+            outcome: ok
+            state: closed
       - name: El circuito abre tras fallos consecutivos y falla rápido
         args:
-          - - { id: 1, dt: 0, outcome: fail }
-            - { id: 2, dt: 1, outcome: fail }
-            - { id: 3, dt: 5, outcome: ok }
-          - { capacity: 5, refillPerSec: 1, failureThreshold: 2, resetTimeoutSec: 10, successThreshold: 1 }
+          - - id: 1
+              dt: 0
+              outcome: fail
+            - id: 2
+              dt: 1
+              outcome: fail
+            - id: 3
+              dt: 5
+              outcome: ok
+          - capacity: 5
+            refillPerSec: 1
+            failureThreshold: 2
+            resetTimeoutSec: 10
+            successThreshold: 1
         expected:
-          - { id: 1, allowed: true, outcome: fail, state: closed }
-          - { id: 2, allowed: true, outcome: fail, state: open }
-          - { id: 3, allowed: false, reason: circuit_open, state: open }
+          - id: 1
+            allowed: true
+            outcome: fail
+            state: closed
+          - id: 2
+            allowed: true
+            outcome: fail
+            state: open
+          - id: 3
+            allowed: false
+            reason: circuit_open
+            state: open
       - name: Sondas exitosas en half_open cierran el circuito
         args:
-          - - { id: 1, dt: 0, outcome: fail }
-            - { id: 2, dt: 0, outcome: fail }
-            - { id: 3, dt: 5, outcome: ok }
-            - { id: 4, dt: 1, outcome: ok }
-          - { capacity: 5, refillPerSec: 1, failureThreshold: 2, resetTimeoutSec: 5, successThreshold: 2 }
+          - - id: 1
+              dt: 0
+              outcome: fail
+            - id: 2
+              dt: 0
+              outcome: fail
+            - id: 3
+              dt: 5
+              outcome: ok
+            - id: 4
+              dt: 1
+              outcome: ok
+          - capacity: 5
+            refillPerSec: 1
+            failureThreshold: 2
+            resetTimeoutSec: 5
+            successThreshold: 2
         expected:
-          - { id: 1, allowed: true, outcome: fail, state: closed }
-          - { id: 2, allowed: true, outcome: fail, state: open }
-          - { id: 3, allowed: true, outcome: ok, state: half_open }
-          - { id: 4, allowed: true, outcome: ok, state: closed }
+          - id: 1
+            allowed: true
+            outcome: fail
+            state: closed
+          - id: 2
+            allowed: true
+            outcome: fail
+            state: open
+          - id: 3
+            allowed: true
+            outcome: ok
+            state: half_open
+          - id: 4
+            allowed: true
+            outcome: ok
+            state: closed
       - name: Fallo en sonda half_open reabre el circuito y reinicia el temporizador
         args:
-          - - { id: 1, dt: 0, outcome: fail }
-            - { id: 2, dt: 5, outcome: fail }
-            - { id: 3, dt: 3, outcome: ok }
-            - { id: 4, dt: 2, outcome: ok }
-          - { capacity: 5, refillPerSec: 1, failureThreshold: 1, resetTimeoutSec: 5, successThreshold: 1 }
+          - - id: 1
+              dt: 0
+              outcome: fail
+            - id: 2
+              dt: 5
+              outcome: fail
+            - id: 3
+              dt: 3
+              outcome: ok
+            - id: 4
+              dt: 2
+              outcome: ok
+          - capacity: 5
+            refillPerSec: 1
+            failureThreshold: 1
+            resetTimeoutSec: 5
+            successThreshold: 1
         expected:
-          - { id: 1, allowed: true, outcome: fail, state: open }
-          - { id: 2, allowed: true, outcome: fail, state: open }
-          - { id: 3, allowed: false, reason: circuit_open, state: open }
-          - { id: 4, allowed: true, outcome: ok, state: closed }
+          - id: 1
+            allowed: true
+            outcome: fail
+            state: open
+          - id: 2
+            allowed: true
+            outcome: fail
+            state: open
+          - id: 3
+            allowed: false
+            reason: circuit_open
+            state: open
+          - id: 4
+            allowed: true
+            outcome: ok
+            state: closed
   en:
     title: Combined token bucket and Circuit Breaker
     instructions: |
+      **Context:** a slow shipping provider exhausted Beatriz's checkout threads and a misconfigured integrator fired 2,000 requests per second at the API. The team combines a token bucket with a Circuit Breaker to fail fast and limit abuse.
+
       Implement `guardRequests(requests, config)` to shield a remote dependency with a **token bucket rate limiter** and a **Circuit Breaker** (`'closed'`, `'open'`, `'half_open'`).
 
       - `requests`: ordered list of `{ id, dt, outcome }`, where `dt >= 0` is whole seconds elapsed since the previous request (clock `now` starts at `0`) and `outcome` is `'ok'` or `'fail'`.
@@ -214,47 +353,138 @@ content:
     visibleTests:
       - name: Token bucket absorbs burst, rate-limits excess and refills over time
         args:
-          - - { id: 1, dt: 0, outcome: ok }
-            - { id: 2, dt: 0, outcome: ok }
-            - { id: 3, dt: 0, outcome: ok }
-            - { id: 4, dt: 1, outcome: ok }
-          - { capacity: 2, refillPerSec: 1, failureThreshold: 3, resetTimeoutSec: 10, successThreshold: 1 }
+          - - id: 1
+              dt: 0
+              outcome: ok
+            - id: 2
+              dt: 0
+              outcome: ok
+            - id: 3
+              dt: 0
+              outcome: ok
+            - id: 4
+              dt: 1
+              outcome: ok
+          - capacity: 2
+            refillPerSec: 1
+            failureThreshold: 3
+            resetTimeoutSec: 10
+            successThreshold: 1
         expected:
-          - { id: 1, allowed: true, outcome: ok, state: closed }
-          - { id: 2, allowed: true, outcome: ok, state: closed }
-          - { id: 3, allowed: false, reason: rate_limited, state: closed }
-          - { id: 4, allowed: true, outcome: ok, state: closed }
+          - id: 1
+            allowed: true
+            outcome: ok
+            state: closed
+          - id: 2
+            allowed: true
+            outcome: ok
+            state: closed
+          - id: 3
+            allowed: false
+            reason: rate_limited
+            state: closed
+          - id: 4
+            allowed: true
+            outcome: ok
+            state: closed
       - name: Circuit opens after consecutive failures and fails fast
         args:
-          - - { id: 1, dt: 0, outcome: fail }
-            - { id: 2, dt: 1, outcome: fail }
-            - { id: 3, dt: 5, outcome: ok }
-          - { capacity: 5, refillPerSec: 1, failureThreshold: 2, resetTimeoutSec: 10, successThreshold: 1 }
+          - - id: 1
+              dt: 0
+              outcome: fail
+            - id: 2
+              dt: 1
+              outcome: fail
+            - id: 3
+              dt: 5
+              outcome: ok
+          - capacity: 5
+            refillPerSec: 1
+            failureThreshold: 2
+            resetTimeoutSec: 10
+            successThreshold: 1
         expected:
-          - { id: 1, allowed: true, outcome: fail, state: closed }
-          - { id: 2, allowed: true, outcome: fail, state: open }
-          - { id: 3, allowed: false, reason: circuit_open, state: open }
+          - id: 1
+            allowed: true
+            outcome: fail
+            state: closed
+          - id: 2
+            allowed: true
+            outcome: fail
+            state: open
+          - id: 3
+            allowed: false
+            reason: circuit_open
+            state: open
       - name: Successful half_open probes recover circuit back to closed
         args:
-          - - { id: 1, dt: 0, outcome: fail }
-            - { id: 2, dt: 0, outcome: fail }
-            - { id: 3, dt: 5, outcome: ok }
-            - { id: 4, dt: 1, outcome: ok }
-          - { capacity: 5, refillPerSec: 1, failureThreshold: 2, resetTimeoutSec: 5, successThreshold: 2 }
+          - - id: 1
+              dt: 0
+              outcome: fail
+            - id: 2
+              dt: 0
+              outcome: fail
+            - id: 3
+              dt: 5
+              outcome: ok
+            - id: 4
+              dt: 1
+              outcome: ok
+          - capacity: 5
+            refillPerSec: 1
+            failureThreshold: 2
+            resetTimeoutSec: 5
+            successThreshold: 2
         expected:
-          - { id: 1, allowed: true, outcome: fail, state: closed }
-          - { id: 2, allowed: true, outcome: fail, state: open }
-          - { id: 3, allowed: true, outcome: ok, state: half_open }
-          - { id: 4, allowed: true, outcome: ok, state: closed }
+          - id: 1
+            allowed: true
+            outcome: fail
+            state: closed
+          - id: 2
+            allowed: true
+            outcome: fail
+            state: open
+          - id: 3
+            allowed: true
+            outcome: ok
+            state: half_open
+          - id: 4
+            allowed: true
+            outcome: ok
+            state: closed
       - name: Failed half_open probe reopens circuit and resets cooldown timer
         args:
-          - - { id: 1, dt: 0, outcome: fail }
-            - { id: 2, dt: 5, outcome: fail }
-            - { id: 3, dt: 3, outcome: ok }
-            - { id: 4, dt: 2, outcome: ok }
-          - { capacity: 5, refillPerSec: 1, failureThreshold: 1, resetTimeoutSec: 5, successThreshold: 1 }
+          - - id: 1
+              dt: 0
+              outcome: fail
+            - id: 2
+              dt: 5
+              outcome: fail
+            - id: 3
+              dt: 3
+              outcome: ok
+            - id: 4
+              dt: 2
+              outcome: ok
+          - capacity: 5
+            refillPerSec: 1
+            failureThreshold: 1
+            resetTimeoutSec: 5
+            successThreshold: 1
         expected:
-          - { id: 1, allowed: true, outcome: fail, state: open }
-          - { id: 2, allowed: true, outcome: fail, state: open }
-          - { id: 3, allowed: false, reason: circuit_open, state: open }
-          - { id: 4, allowed: true, outcome: ok, state: closed }
+          - id: 1
+            allowed: true
+            outcome: fail
+            state: open
+          - id: 2
+            allowed: true
+            outcome: fail
+            state: open
+          - id: 3
+            allowed: false
+            reason: circuit_open
+            state: open
+          - id: 4
+            allowed: true
+            outcome: ok
+            state: closed

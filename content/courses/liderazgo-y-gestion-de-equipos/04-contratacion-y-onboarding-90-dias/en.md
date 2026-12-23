@@ -2,41 +2,71 @@
 title: Structured hiring and 30-60-90 day onboarding
 slug: structured-hiring-and-90-day-onboarding
 objective: Design structured interviews with comparable rubrics and 30-60-90 day onboarding plans built around early wins.
-minutes: 45
+minutes: 50
 ---
 
-## Define the role before opening the interview funnel
+## The real-world situation
 
-The costliest hiring mistake happens before meeting the first candidate: opening a requisition around generic traits ("self-starter," "passionate") instead of a **role scorecard**. Before posting the job, align stakeholders on the **3 to 5 measurable outcomes** the hire must deliver in months 6 to 12, the observable competencies that predict those outcomes, and the non-negotiable disqualifiers.
+Patricia is head of product at Finvia, a personal finance app, and needs to hire a product designer. In the last process, each interviewer asked whatever questions they liked; the decision was made in a meeting where the director said first "I loved them" and everyone followed. The person hired left after five months: there was no laptop on day one, nobody explained what was expected and weeks went by reading documentation with no goal. Patricia wants the process to be fair this time and the new person to settle in well.
 
-Industrial-organizational psychology research—updated in the landmark meta-analysis by **Sackett et al. (2022)**—confirms that **structured interviews** and **work sample tests** consistently deliver far higher predictive validity for job performance than informal, chemistry-driven interviews.
+## The concept
 
-## Structured interviews and rubrics that curb bias
+**Define the role before interviewing.** The most expensive mistake happens before the first interview: opening a position with generic traits ("proactive," "passion for excellence"). A **role scorecard** lists 3 to 5 measurable outcomes for the first 6 to 12 months and the observable competencies needed to achieve them.
 
-To evaluate candidates fairly and counter common distortions (halo effect, affinity bias, and authority anchoring), standardize four safeguards:
+**What research says.** The meta-analysis by Sackett and co-authors (2022) reviewed the validity of selection methods and placed **structured interviews** among the best predictors of job performance, clearly above informal "chemistry" interviews. **Work sample tests** also add useful information when they reproduce real tasks of the role.
 
-- **Consistent competency questions:** every candidate gets the same behavioral (*STAR*: Situation, Task, Action, Result) and situational prompts mapped to the scorecard, split cleanly across interviewers so nothing is repeated or missed.
-- **Scoped, realistic work samples:** test actual job skills through a focused 45-to-60-minute exercise (code review, operational case analysis, or live pairing session) rather than trivia unrelated to daily work.
-- **Anchored 1-to-4 rating scale:** define concrete behavioral anchors for each tier (1 = Strong No, 2 = No / Concerns, 3 = Yes with evidence, 4 = Strong Yes). Removing a middle neutral score prevents fence-sitting.
-- **Independent written scores before debrief:** every interviewer submits ratings and verbatim evidence before reading peer notes; debriefs debate observed signals, never vague impressions.
+**Four practices to reduce bias** (halo effect, affinity, authority):
 
-## A 30-60-90 day onboarding plan built on early wins
+- **The same questions per competency** for every candidate, both behavioral (STAR method: situation, task, action, result) and situational, split among interviewers to avoid repetition.
+- **A short, realistic work sample**, 45 to 60 minutes: reviewing a design, analyzing a case or solving a problem from the role. No puzzles unrelated to the work.
+- **An anchored 1-to-4 scale:** 1 = clear no; 2 = no, with doubts; 3 = yes, with evidence; 4 = yes, with strong evidence. With no midpoint, every interviewer takes a position.
+- **Independent scoring before the debrief:** each interviewer records a score and evidence before seeing the others'. If the most senior person speaks first, everyone else gets anchored.
 
-Great hiring loses half its payoff when ramp-up is improvised. Before Day 1, prepare hardware, system access, core docs, and an assigned peer **buddy** (separate from the manager) for day-to-day questions. Structure the first quarter around explicit checkpoints:
+**30-60-90 day onboarding.** A good hire loses value with an improvised onboarding. Before day one: equipment, access, basic documentation and a **buddy**, different from the manager, for everyday questions.
 
-| Phase | Primary focus | Verifiable milestone and early win | Manager's role |
+| Phase | Focus | Milestone and early win | Manager's role |
 |---|---|---|---|
-| **Days 1–30** | Learn business context, users, systems, and team norms | Ship a real **early win** in weeks 2–3 (such as fixing a scoped bug or delivering a small production improvement) | Weekly 1:1 focused on clarity, clearing access friction, and confirming alignment at Day 30 |
-| **Days 31–60** | Contribute with rising autonomy on core deliverables | Deliver an end-to-end feature or workflow at delegation Level 2–3 with peer review feedback | Calibrate autonomy, share early SBI feedback, and close gaps at the Day 60 review |
-| **Days 61–90** | Own a defined scope and propose system improvements | Hold steady ownership of a stream or metric and present one concrete process or technical improvement | Confirm full role readiness at Day 90 and open the annual growth plan |
+| Days 1–30 | Learn the context, users, systems and team norms | A real **early win** in weeks 2–3 | Weekly 1:1; validate expectations on day 30 |
+| Days 31–60 | Contribute with growing autonomy | Deliver a full project with level 2–3 delegation | Calibrate autonomy and give early feedback |
+| Days 61–90 | Lead a defined area and propose improvements | Own a flow or metric and present a proposal | Confirm fit on day 90 and open the development plan |
 
-### Antipatterns that undermine hiring and retention
+## Worked example
 
-- ✗ **Verbal vibe consensus:** "I really liked them—great energy; should we make an offer?"
-- ✓ **Weighted evidence decision:** "Scored 3.5/4 on the work sample and 3/4 on collaboration with concrete examples; the minor SQL gap is addressable in month one."
-- ✗ **Sink-or-swim arrival:** handing over 40 wiki links on week one with no concrete first task or buddy.
-- ✓ **Designed ramp-up:** scheduled intro calls, working credentials on Day 1, and a scoped first production contribution by Day 15.
+Patricia redesigns the process:
 
-:::callout[The blind-submission rule for hiring debriefs]{type="tip"}
-Require every interviewer to submit anchored ratings and concrete notes before seeing anyone else's feedback. When the most senior person speaks first in a debrief, authority bias anchors the room and suppresses critical warning signs.
+1. **Role scorecard.** Outcomes: redesign new-user onboarding to raise activation from 35% to 50%; create the first version of the design system; run 10 user interviews per quarter. Competencies: user research, interaction design, collaboration with engineering.
+2. **Interviews.** Three interviewers with fixed, distinct questions, and a 60-minute work sample on the app's real signup flow.
+3. **Decision meeting.** All scores are submitted beforehand. The chosen candidate scores 3.5 out of 4 on the work sample and 3 on collaboration. The weak spot, tablet design, is covered in the onboarding plan.
+4. **Onboarding.** On day one there is a laptop, access and a buddy. In week two, the new designer ships a small improvement to the signup form (an early win). By day 60 the new signup flow is delivered, and on day 90 the design system proposal is presented.
+
+A year later, the designer is still on the team and activation has risen to 48%.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| A position with generic traits | Nobody knows what to assess | A scorecard with outcomes and competencies |
+| Each interviewer's own questions | Candidates cannot be compared | The same questions per competency |
+| Deciding on "chemistry" | Affinity bias | An anchored scale and evidence |
+| The boss speaks first | Authority bias | Scores submitted before the meeting |
+| Puzzles unrelated to the role | They do not predict performance | A realistic work sample |
+| Onboarding with no plan | Frustration and early departures | A 30-60-90 plan and a buddy |
+
+## Professional judgment
+
+People who hire with judgment define the role by the outcomes it must achieve before opening the process. They use structured interviews and realistic work samples, with a clear scale and independent scoring. They decide on evidence, not impressions, and protect the meeting from authority bias. They prepare onboarding before day one and organize it into 30, 60 and 90 day milestones with an early win. And they understand that hiring does not end when the contract is signed.
+
+## Checklist
+
+- [ ] There is a role scorecard with 3 to 5 measurable outcomes.
+- [ ] Questions are the same for every candidate.
+- [ ] There is a realistic work sample.
+- [ ] The scoring scale has clear anchors.
+- [ ] Each interviewer scores before the meeting.
+- [ ] Equipment and access are ready on day one.
+- [ ] A buddy is assigned.
+- [ ] The 30-60-90 plan includes an early win.
+
+:::callout[Key idea]{type="key"}
+Hire with an outcomes scorecard, structured questions, work samples and independent scores. Then onboard with a 30-60-90 day plan and an early win in the first weeks.
 :::

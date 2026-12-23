@@ -2,57 +2,94 @@
 title: Crawling, indexing, canonicals, and hreflang
 slug: crawling-indexing-canonicals-hreflang
 objective: Configure robots.txt, noindex directives, canonical links, and hreflang annotations in HTML to control which URLs search engines crawl and index.
-minutes: 45
+minutes: 50
 ---
 
-## Crawling versus indexing: two separate stages
+## The real-world situation
 
-Search engines process every URL through a sequential pipeline: **discovery** (internal links and XML sitemaps), **crawling** (HTTP fetches constrained by `robots.txt` and host capacity), **rendering** (executing HTML, CSS, and JavaScript), and **indexing** (canonicalization and storage in the search index).
+Lucas runs SEO for AcmeCloud, a cloud backup software company. After a deployment, the Spanish pricing page disappears from search results and a staging URL titled "Untitled" shows up instead. Google also shows the English version to users in Mexico, and Search Console reports 4,000 duplicate URLs with campaign parameters. To "fix" it, someone on the team added both `Disallow: /staging/` and a `noindex`, and nothing changed. Lucas needs to understand what each mechanism controls.
 
-Conflating crawling with indexing causes severe production bugs. A `Disallow` rule in `robots.txt` only prevents crawlers from fetching the URL; **it does not stop the URL from entering the index** when external or internal links point to it. Worse, blocking the fetch stops Googlebot from reading `<meta name="robots" content="noindex">`, leaving the URL stranded in search results without a snippet.
+## The concept
 
-| Control | Pipeline stage | Actual effect | When to use it |
+**Four phases for every URL.** A search engine processes each URL in sequence:
+
+1. **Discovery:** through internal links, external links and XML sitemaps.
+2. **Crawling:** the HTTP download, governed by `robots.txt` and server capacity.
+3. **Rendering:** executing HTML, CSS and JavaScript.
+4. **Indexing:** choosing the canonical URL and storing it in the index.
+
+**Crawling is not indexing.** A `Disallow` in `robots.txt` only prevents the download; **it does not stop the URL from appearing in the index** if it receives links. And if crawling is blocked, the robot never reads a `noindex` on the page, so the URL may stay indexed, without a description.
+
+| Mechanism | Phase | Effect | When to use it |
 |---|---|---|---|
-| `robots.txt` (`Disallow`) | Crawling | Prevents HTTP requests | Save crawl capacity on internal search results or infinite faceted URLs |
-| `meta robots` / `X-Robots-Tag: noindex` | Indexing | Drops URL from the index after crawling | Public low-value pages (thank-you views, accessible staging, filter states) |
-| `301` / `308` redirect | Crawling & indexing | Consolidates signals onto target URL | Migrations, domain moves, HTTP → HTTPS, or permanent merges |
-| `<link rel="canonical">` | Canonicalization | Strong hint for preferred URL | Parameterized duplicates (`utm_*`, sort order) or syndicated copies |
-| `404` / `410` status | Indexing | Removes URL once absence is confirmed | Permanently deleted pages without a direct replacement |
+| `robots.txt` with `Disallow` | Crawling | Prevents downloads | Internal search or infinite filters |
+| `noindex` (meta robots or `X-Robots-Tag`) | Indexing | Excludes the URL after crawling it | Public pages with no organic value |
+| `301` or `308` redirect | Crawling and indexing | Consolidates signals at the target | Migrations and permanent changes |
+| `<link rel="canonical">` | Canonicalization | Strong hint of the preferred URL | Parameter variants or syndicated content |
+| `404` or `410` code | Indexing | Removes the URL | Deleted resources with no replacement |
 
-## Canonicals and parameter duplication
+**Canonicals.** URLs multiply without the content changing: campaign parameters, filters, capitalization, trailing slashes. The canonical tag solves it if it follows four rules:
 
-In e-commerce and SaaS applications, URLs multiply while primary content stays identical: campaign tags (`?utm_source=ads`), combinable filters, uppercase paths, or trailing slashes. Serving `200 OK` across every variant without a canonical signal splits link equity and wastes crawl budget.
+- **An absolute HTTPS URL.**
+- **A self-referencing canonical** on the main version.
+- **It points only to indexable URLs** returning `200`.
+- **It is consistent** with internal links and the sitemap.
 
-Apply four strict rules to `<link rel="canonical">`: always use **absolute HTTPS URLs**, include a **self-referencing canonical** on the preferred page, target only indexable `200 OK` URLs, and keep internal links and XML sitemaps aligned with that same URL. Because `canonical` is a **strong hint** rather than a binding directive, contradicting it with internal links or redirects prompts Google to pick a different canonical.
+It is a strong hint, not an order: if internal links or redirects contradict it, the search engine may choose another URL.
 
-## Internationalization with hreflang and XML sitemaps
+**hreflang.** On multilingual sites, it indicates which version to show by language and country, using ISO codes (`es`, `es-MX`, `en-US`). Each page includes its self-reference, every alternate with **reciprocity** (if A points to B, B points to A) and an `x-default` entry. Each language keeps its own canonical: the Spanish version never canonicalizes to the English one.
 
-On multilingual or multi-regional sites, `hreflang` annotations specify which localized variant matches each user's language and region via ISO 639-1 and optional ISO 3166-1 Alpha-2 codes (`en`, `es`, `es-MX`). Every localized page must include a **self-referencing tag**, **strictly reciprocal pairs** (if page A links to B, B must link back to A), and an `x-default` fallback for unmatched locales. Never point the Spanish canonical to the English page: each language maintains its own self-referencing canonical.
-
-An **XML sitemap** accelerates discovery but should list only clean, indexable, canonical `200 OK` URLs. Update `<lastmod>` strictly when substantive content changes; Google ignores `<priority>` and `<changefreq>`.
+**XML sitemap.** It should list only canonical, indexable URLs returning `200`. `<lastmod>` is updated only on real changes; Google ignores `<priority>` and `<changefreq>`.
 
 ```html
-<!doctype html>
-<html lang="en">
+<html lang="es">
 <head>
-  <meta charset="utf-8">
-  <title>AcmeCloud plans and pricing</title>
-  <meta name="description" content="Compare monthly and annual AcmeCloud plans with guaranteed SLA and technical support.">
-  <meta name="robots" content="index, follow">
-  <link rel="canonical" href="https://acmecloud.example/en/pricing">
-  <link rel="alternate" hreflang="en" href="https://acmecloud.example/en/pricing">
+  <title>Planes y precios de AcmeCloud</title>
+  <link rel="canonical" href="https://acmecloud.example/es/precios">
   <link rel="alternate" hreflang="es" href="https://acmecloud.example/es/precios">
+  <link rel="alternate" hreflang="en" href="https://acmecloud.example/en/pricing">
   <link rel="alternate" hreflang="x-default" href="https://acmecloud.example/en/pricing">
 </head>
 ```
 
-## Decisions in practice
+## Worked example
 
-- **✗** Blocking a campaign or checkout URL in `robots.txt` while adding `noindex` to deindex it.
-- **✓** Leave the URL crawlable so Googlebot processes `noindex`, or enforce server authentication (`401`/`403`) on private routes.
-- **✗** Writing relative canonical paths or listing `301`-redirected URLs in `sitemap.xml`.
-- **✓** Generate `canonical`, `hreflang`, and `sitemap.xml` from one canonical route table using absolute HTTPS URLs.
+Lucas reviews each problem phase by phase.
 
-:::callout[robots.txt neither deindexes URLs nor secures private data]{type="warning"}
-`robots.txt` is publicly readable and only governs crawl activity. Keep public pages crawlable so search engines can observe `noindex`, and protect private resources with server-side authentication (`401`/`403`) rather than SEO directives.
+1. **Staging indexed.** The `Disallow` stopped the robot from reading the `noindex`. Lucas temporarily removes the `Disallow` so the `noindex` can be read and, above all, protects staging with authentication (`401`). That way, private content does not depend on SEO directives.
+2. **Pricing page gone.** URL inspection shows the deployment copied a `noindex` from staging and a canonical pointing to staging. Both are fixed and indexing is requested.
+3. **English version in Mexico.** The English page's hreflang did not link back to the Spanish one: reciprocity was missing. Annotations are now generated from the same router for every language.
+4. **4,000 parameter duplicates.** The `utm_` variants already had canonicals, but the sitemap listed some of them and a banner's internal links used them. The sitemap and links are cleaned up.
+5. **Prevention.** An automated deployment test fails if a production page contains `noindex` or a canonical to another domain.
+
+Within three weeks, the pricing page regains its positions and duplicate URLs stop growing.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| `Disallow` + `noindex` to deindex | The robot cannot read the `noindex` | Allow crawling or use authentication |
+| Protecting data with `robots.txt` | It is public and protects nothing | Server-side authentication |
+| Relative canonicals | They get misread | Absolute HTTPS URLs |
+| Canonical from one language to another | The local version is lost | A self-referencing canonical per language |
+| hreflang without reciprocity | The annotation is ignored | Generate every link from one source |
+| A sitemap with redirects or `noindex` | Contradictory signals | Only canonical URLs returning `200` |
+
+## Professional judgment
+
+SEO practitioners with judgment separate crawling from indexing and choose the mechanism by the phase they want to control. They never use `robots.txt` to deindex or to protect data. They generate canonicals, hreflang and sitemaps from the same source of truth, with absolute URLs consistent with internal links. They also automate checks on every deployment so a staging mistake never reaches production.
+
+## Checklist
+
+- [ ] `robots.txt` only controls crawling.
+- [ ] Pages to be deindexed are crawlable.
+- [ ] Private environments require authentication.
+- [ ] Every indexable page has an absolute, self-referencing canonical.
+- [ ] hreflang is reciprocal and includes `x-default`.
+- [ ] Each language has its own canonical.
+- [ ] The sitemap lists only canonical URLs returning `200`.
+- [ ] There are automated tests against `noindex` in production.
+
+:::callout[Key idea]{type="key"}
+`robots.txt` controls crawling, `noindex` controls indexing and the canonical sets the preferred URL. Generate canonicals, hreflang and sitemaps from one source and protect private content with authentication.
 :::

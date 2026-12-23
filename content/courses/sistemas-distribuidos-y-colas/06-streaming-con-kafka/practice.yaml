@@ -1,0 +1,506 @@
+type: SIMULATION
+content:
+  es:
+    title: "Primer día de rebajas: el lag de Kafka no deja de crecer"
+    intro: Eres responsable de la plataforma de datos de un marketplace. Todos los pedidos pasan por el *topic* `orders`, con 12 particiones y clave igual al identificador del vendedor, y un grupo de 12 consumidores actualiza inventario y facturación. A media mañana del primer día de rebajas, el *lag* del grupo supera los 700 000 mensajes y sigue creciendo. Los clientes ven sus pedidos «en proceso» durante una hora.
+    competencies:
+      - id: diagnostico
+        label: Diagnóstico con métricas
+      - id: orden
+        label: Orden y claves de partición
+      - id: operacion
+        label: Operación segura
+    start: inicio
+    nodes:
+      inicio:
+        text: ¿Qué haces primero?
+        choices:
+          - text: "Medir: *lag* por partición, tiempo de procesamiento por mensaje y capacidad del grupo frente al ritmo de llegada."
+            next: medicion
+            effects: &a1
+              diagnostico: 3
+            feedback: Sin estos números cualquier cambio es una apuesta.
+          - text: Escalar de 12 a 30 consumidores.
+            next: escalar_consumidores
+            effects: &a2
+              diagnostico: -2
+            feedback: Con 12 particiones, solo 12 consumidores pueden trabajar a la vez.
+          - text: Reiniciar todos los consumidores por si están bloqueados.
+            next: reinicio
+            effects: &a3
+              operacion: -2
+            feedback: Un reinicio masivo provoca rebalanceos y no ataca ninguna causa.
+      escalar_consumidores:
+        text: Con 30 consumidores, 18 están ociosos y el grupo se detiene a rebalancear cada vez que entra una instancia. El *lag* sigue creciendo. ¿Qué haces?
+        choices:
+          - text: Volver a 12 consumidores y medir por partición.
+            next: medicion
+            effects: &a4
+              diagnostico: 2
+            feedback: Corriges el rumbo y buscas la causa con datos.
+          - text: Ampliar ahora el *topic* a 48 particiones.
+            next: ampliar_en_caliente
+            effects: &a5
+              orden: -2
+              operacion: -1
+            feedback: Cambiar particiones en caliente altera a qué partición va cada clave.
+          - text: Subir `max.poll.records` para que cada consumidor procese lotes enormes.
+            next: rebalanceos
+            effects: &a6
+              operacion: -1
+            feedback: Lotes enormes pueden superar el tiempo máximo entre sondeos.
+      reinicio:
+        text: Los consumidores se reinician, el grupo pasa varios minutos rebalanceando y algunos mensajes se reprocesan. El *lag* ya supera los 800 000. ¿Qué haces?
+        choices:
+          - text: Parar los cambios y medir por partición.
+            next: medicion
+            effects: &a7
+              diagnostico: 2
+            feedback: Vuelves al diagnóstico antes de seguir tocando.
+          - text: Mover los *offsets* al final para saltarse el atraso.
+            next: saltar_mensajes
+            effects: &a8
+              operacion: -3
+            feedback: Saltarse mensajes significa pedidos que nunca actualizan inventario ni facturación.
+          - text: Reiniciar de nuevo con más memoria.
+            next: rebalanceos
+            effects: &a9
+              operacion: -2
+            feedback: Repites una acción que no ataca la causa.
+      saltar_mensajes:
+        text: "Has saltado 800 000 pedidos: no constan en inventario ni en facturación. ¿Qué haces?"
+        choices:
+          - text: Volver los *offsets* al instante anterior al salto y reprocesar con consumidores idempotentes.
+            next: medicion
+            effects: &a10
+              operacion: 1
+            feedback: "Kafka conserva los mensajes: puedes reprocesarlos sin duplicar efectos si los consumidores son idempotentes."
+          - text: Dejarlo así y conciliar a mano después de la campaña.
+            next: final_caida
+            effects: &a11
+              operacion: -3
+            feedback: Semanas de conciliación manual y clientes sin pedido.
+          - text: Reprocesar aunque los consumidores no sean idempotentes.
+            next: final_fragil
+            effects: &a12
+              operacion: -2
+            feedback: Recuperas pedidos, pero duplicas facturas en los que ya se habían procesado.
+      rebalanceos:
+        text: "El grupo rebalancea cada pocos minutos: procesar un lote tarda más que `max.poll.interval.ms` y Kafka expulsa al consumidor. ¿Qué haces?"
+        choices:
+          - text: Reducir el tamaño de lote, pasar al nuevo protocolo de grupos y medir el tiempo por mensaje.
+            next: medicion
+            effects: &a13
+              operacion: 2
+              diagnostico: 1
+            feedback: Atacas la causa del rebalanceo y vuelves a medir.
+          - text: Subir `max.poll.interval.ms` a una hora.
+            next: medicion
+            effects: &a14
+              operacion: -1
+            feedback: Desaparecen los rebalanceos, pero un consumidor colgado tardará una hora en detectarse.
+          - text: Desactivar los *commits* y confirmar los *offsets* al final del día.
+            next: final_fragil
+            effects: &a15
+              operacion: -3
+            feedback: Cualquier reinicio reprocesa un día entero de pedidos.
+      medicion:
+        text: "Los datos: 5 ms por mensaje, 200 mensajes/s por consumidor, 2 400/s en total frente a un pico de 3 600/s. Además, la partición 7 recibe 1 080/s porque un gran vendedor genera el 30 % de los pedidos. ¿Qué haces primero?"
+        choices:
+          - text: "Optimizar el procesamiento: agrupar escrituras en la base de datos para bajar de 5 a 2 ms por mensaje."
+            next: particion_caliente
+            effects: &a16
+              diagnostico: 2
+            feedback: Cada consumidor pasa a 500 mensajes/s sin tocar particiones ni claves.
+          - text: Ampliar el *topic* actual a 48 particiones ahora mismo.
+            next: ampliar_en_caliente
+            effects: &a17
+              orden: -2
+            feedback: Ampliar en plena campaña reparte las claves de otra forma y rompe el orden.
+          - text: Pasar el grupo a *share groups* para tener más consumidores que particiones.
+            next: share_groups
+            effects: &a18
+              orden: -2
+            feedback: Los *share groups* no garantizan el orden por clave, y los pedidos lo necesitan.
+      share_groups:
+        text: "Con *share groups*, algunos pedidos se cancelan antes de crearse: los eventos de un mismo pedido se procesan desordenados. ¿Qué haces?"
+        choices:
+          - text: Volver al grupo de consumidores para los pedidos y reservar los *share groups* para notificaciones, donde el orden no importa.
+            next: particion_caliente
+            effects: &a19
+              orden: 2
+            feedback: Usas cada modelo donde encaja.
+          - text: Mantenerlos y añadir lógica de compensación para los casos desordenados.
+            next: final_fragil
+            effects: &a20
+              orden: -2
+            feedback: Complejidad y errores de estado difíciles de reproducir.
+          - text: Mantenerlos y desactivar la validación de transiciones de estado.
+            next: final_caida
+            effects: &a21
+              orden: -3
+            feedback: Pedidos cancelados que se envían y pedidos pagados que se anulan.
+      ampliar_en_caliente:
+        text: Tras ampliar a 48 particiones, los eventos nuevos de algunos pedidos caen en una partición distinta que los antiguos y se procesan fuera de orden. ¿Qué haces?
+        choices:
+          - text: Crear un *topic* nuevo con las particiones necesarias, drenar el antiguo y migrar los productores en una ventana tranquila.
+            next: particion_caliente
+            effects: &a22
+              orden: 1
+              operacion: 1
+            feedback: Corriges con una migración ordenada, aunque el desorden ya causó algunos errores.
+          - text: "Seguir así: la mayoría de pedidos salen bien."
+            next: final_fragil
+            effects: &a23
+              orden: -2
+            feedback: Los pedidos afectados generan reclamaciones durante semanas.
+          - text: Borrar el *topic* y crearlo de nuevo.
+            next: final_caida
+            effects: &a24
+              operacion: -3
+            feedback: Pierdes todos los mensajes pendientes.
+      particion_caliente:
+        text: La partición del gran vendedor sigue siendo el cuello de botella. El orden solo importa entre los eventos de un mismo pedido. ¿Qué clave usas?
+        choices:
+          - text: El identificador del pedido.
+            next: nuevo_topic
+            effects: &a25
+              orden: 3
+            feedback: Mantienes el orden que importa y repartes la carga del vendedor entre todas las particiones.
+          - text: Mantener el identificador del vendedor.
+            next: envenenado
+            effects: &a26
+              diagnostico: -2
+            feedback: Pides más orden del necesario y la partición caliente sigue ahí.
+          - text: Una clave aleatoria para repartir al máximo.
+            next: desorden
+            effects: &a27
+              orden: -2
+            feedback: Repartes la carga, pero pierdes el orden dentro de cada pedido.
+      desorden:
+        text: Con clave aleatoria, algunos pedidos reciben «enviado» antes que «pagado». ¿Qué haces?
+        choices:
+          - text: Cambiar a la clave del pedido.
+            next: nuevo_topic
+            effects: &a28
+              orden: 2
+            feedback: Recuperas el orden por pedido sin la partición caliente.
+          - text: Mantenerla y corregir a mano los pedidos afectados.
+            next: final_fragil
+            effects: &a29
+              orden: -2
+            feedback: Un problema de diseño convertido en trabajo manual permanente.
+          - text: Añadir marcas de tiempo y reordenar en cada consumidor.
+            next: envenenado
+            effects: &a30
+              orden: -1
+            feedback: Funciona a veces, pero añade búferes y estados difíciles de mantener.
+      nuevo_topic:
+        text: Con 2 ms por mensaje, cada consumidor procesa 500/s. ¿Cómo aumentas el margen de capacidad?
+        choices:
+          - text: "*Topic* nuevo con 24 particiones y clave por pedido, migración de productores en una ventana tranquila, drenaje del antiguo y clientes con `group.protocol=consumer`."
+            next: envenenado
+            effects: &a31
+              operacion: 3
+            feedback: Capacidad de 12 000/s, más del triple del pico, sin romper el orden.
+          - text: Mantener las 12 particiones y confiar en la optimización.
+            next: envenenado
+            effects: &a32
+              diagnostico: -1
+            feedback: 12 × 500 = 6 000/s cubre el pico de hoy, pero con poco margen para el crecimiento.
+          - text: Ampliar ya el *topic* actual a 24 particiones.
+            next: envenenado
+            effects: &a33
+              orden: -2
+            feedback: Las claves cambian de partición y aparecen eventos desordenados durante la transición.
+      envenenado:
+        text: "Un mensaje con formato inválido bloquea la partición 3: el consumidor lo reintenta sin parar. ¿Qué haces?"
+        choices:
+          - text: Reintentar tres veces, enviarlo a un *topic* de fallidos con alerta y seguir.
+            next: postmortem
+            effects: &a34
+              operacion: 3
+            feedback: La partición avanza y el mensaje queda guardado para corregirlo.
+          - text: Mover el *offset* a mano para saltarlo, sin registrarlo.
+            next: postmortem
+            effects: &a35
+              operacion: -2
+            feedback: El pedido desaparece sin rastro.
+          - text: Seguir reintentando hasta que alguien corrija el código.
+            next: final_fragil
+            effects: &a36
+              operacion: -2
+            feedback: Todos los pedidos de esa partición quedan bloqueados.
+      postmortem:
+        text: La campaña termina. ¿Qué dejas para la próxima?
+        choices:
+          - text: Alertas de *lag* por partición, el cálculo de capacidad documentado y una prueba de carga antes de cada campaña.
+            next: final_ideal
+            effects: &a37
+              diagnostico: 2
+            feedback: El próximo pico se prepara con números, no con sorpresas.
+          - text: Una alerta sobre el *lag* total del grupo.
+            next: final_parcial
+            effects: &a38
+              diagnostico: -1
+            feedback: Una partición atascada puede pasar desapercibida en el total.
+          - text: "Nada: al final funcionó."
+            next: final_fragil
+            effects: &a39
+              diagnostico: -2
+            feedback: El próximo pico encontrará los mismos huecos.
+      final_ideal:
+        text: Fin de la campaña.
+        ending:
+          title: Streaming bajo control
+          text: Mediste antes de actuar, elegiste la clave con el orden mínimo necesario, ampliaste capacidad con una migración segura, apartaste los mensajes envenenados y dejaste alertas y cálculos para el próximo pico.
+          score: 1
+      final_parcial:
+        text: Fin de la campaña.
+        ending:
+          title: Campaña salvada, visibilidad corta
+          text: El sistema aguantó, pero la vigilancia no detectará a tiempo una partición atascada.
+          score: 0.7
+      final_fragil:
+        text: Fin de la campaña.
+        ending:
+          title: Datos inconsistentes
+          text: El retraso se resolvió a costa de pedidos desordenados, duplicados o bloqueados que exigen trabajo manual.
+          score: 0.4
+      final_caida:
+        text: Fin de la campaña.
+        ending:
+          title: Pedidos perdidos
+          text: Las decisiones hicieron perder o corromper pedidos en plena campaña. El impacto en clientes y facturación es grave.
+          score: 0.15
+  en:
+    title: "First day of the sales: Kafka lag keeps growing"
+    intro: You lead the data platform of a marketplace. Every order goes through the `orders` *topic*, with 12 partitions and the seller identifier as key, and a group of 12 consumers updates inventory and billing. By mid-morning on the first day of the sales, the group *lag* exceeds 700,000 messages and keeps growing. Customers see their orders "in progress" for an hour.
+    competencies:
+      - id: diagnostico
+        label: Metrics-driven diagnosis
+      - id: orden
+        label: Ordering and partition keys
+      - id: operacion
+        label: Safe operations
+    start: inicio
+    nodes:
+      inicio:
+        text: What do you do first?
+        choices:
+          - text: "Measure: lag per partition, processing time per message and group capacity against the arrival rate."
+            next: medicion
+            effects: *a1
+            feedback: Without these numbers any change is a gamble.
+          - text: Scale from 12 to 30 consumers.
+            next: escalar_consumidores
+            effects: *a2
+            feedback: With 12 partitions, only 12 consumers can work at a time.
+          - text: Restart every consumer in case they are stuck.
+            next: reinicio
+            effects: *a3
+            feedback: A mass restart triggers rebalances and addresses no cause.
+      escalar_consumidores:
+        text: With 30 consumers, 18 sit idle and the group stops to rebalance whenever an instance joins. Lag keeps growing. What do you do?
+        choices:
+          - text: Go back to 12 consumers and measure per partition.
+            next: medicion
+            effects: *a4
+            feedback: You correct course and look for the cause with data.
+          - text: Expand the *topic* to 48 partitions now.
+            next: ampliar_en_caliente
+            effects: *a5
+            feedback: Changing partitions live alters which partition each key goes to.
+          - text: Raise `max.poll.records` so each consumer processes huge batches.
+            next: rebalanceos
+            effects: *a6
+            feedback: Huge batches can exceed the maximum time between polls.
+      reinicio:
+        text: The consumers restart, the group spends several minutes rebalancing and some messages are reprocessed. Lag now exceeds 800,000. What do you do?
+        choices:
+          - text: Stop making changes and measure per partition.
+            next: medicion
+            effects: *a7
+            feedback: You return to diagnosis before touching anything else.
+          - text: Move the *offsets* to the end to skip the backlog.
+            next: saltar_mensajes
+            effects: *a8
+            feedback: Skipping messages means orders that never update inventory or billing.
+          - text: Restart again with more memory.
+            next: rebalanceos
+            effects: *a9
+            feedback: You repeat an action that does not address the cause.
+      saltar_mensajes:
+        text: "You have skipped 800,000 orders: they are missing from inventory and billing. What do you do?"
+        choices:
+          - text: Reset the *offsets* to the moment before the skip and reprocess with idempotent consumers.
+            next: medicion
+            effects: *a10
+            feedback: "Kafka keeps the messages: you can reprocess them without duplicating effects if consumers are idempotent."
+          - text: Leave it and reconcile by hand after the campaign.
+            next: final_caida
+            effects: *a11
+            feedback: Weeks of manual reconciliation and customers without orders.
+          - text: Reprocess even though consumers are not idempotent.
+            next: final_fragil
+            effects: *a12
+            feedback: You recover orders, but duplicate invoices for those already processed.
+      rebalanceos:
+        text: "The group rebalances every few minutes: processing a batch takes longer than `max.poll.interval.ms` and Kafka evicts the consumer. What do you do?"
+        choices:
+          - text: Reduce batch size, move to the new group protocol and measure time per message.
+            next: medicion
+            effects: *a13
+            feedback: You address the rebalance cause and measure again.
+          - text: Raise `max.poll.interval.ms` to one hour.
+            next: medicion
+            effects: *a14
+            feedback: Rebalances go away, but a hung consumer will take an hour to be detected.
+          - text: Disable commits and confirm *offsets* at the end of the day.
+            next: final_fragil
+            effects: *a15
+            feedback: Any restart reprocesses a whole day of orders.
+      medicion:
+        text: "The data: 5 ms per message, 200 messages/s per consumer, 2,400/s in total against a 3,600/s peak. Also, partition 7 receives 1,080/s because one large seller generates 30% of the orders. What do you do first?"
+        choices:
+          - text: "Optimize processing: batch database writes to drop from 5 to 2 ms per message."
+            next: particion_caliente
+            effects: *a16
+            feedback: Each consumer reaches 500 messages/s without touching partitions or keys.
+          - text: Expand the current *topic* to 48 partitions right now.
+            next: ampliar_en_caliente
+            effects: *a17
+            feedback: Expanding mid-campaign redistributes keys and breaks ordering.
+          - text: Move the group to *share groups* to have more consumers than partitions.
+            next: share_groups
+            effects: *a18
+            feedback: Share groups do not guarantee per-key ordering, and orders need it.
+      share_groups:
+        text: "With share groups, some orders get cancelled before they are created: events of one order are processed out of order. What do you do?"
+        choices:
+          - text: Return to the consumer group for orders and keep share groups for notifications, where ordering does not matter.
+            next: particion_caliente
+            effects: *a19
+            feedback: You use each model where it fits.
+          - text: Keep them and add compensation logic for out-of-order cases.
+            next: final_fragil
+            effects: *a20
+            feedback: Complexity and state errors that are hard to reproduce.
+          - text: Keep them and disable state transition validation.
+            next: final_caida
+            effects: *a21
+            feedback: Cancelled orders that ship and paid orders that get voided.
+      ampliar_en_caliente:
+        text: After expanding to 48 partitions, new events of some orders land on a different partition than older ones and are processed out of order. What do you do?
+        choices:
+          - text: Create a new *topic* with the partitions needed, drain the old one and migrate producers in a quiet window.
+            next: particion_caliente
+            effects: *a22
+            feedback: You correct with an orderly migration, although the disorder already caused some errors.
+          - text: "Carry on: most orders turn out fine."
+            next: final_fragil
+            effects: *a23
+            feedback: The affected orders generate complaints for weeks.
+          - text: Delete the *topic* and create it again.
+            next: final_caida
+            effects: *a24
+            feedback: You lose every pending message.
+      particion_caliente:
+        text: The large seller partition is still the bottleneck. Ordering only matters among events of the same order. Which key do you use?
+        choices:
+          - text: The order identifier.
+            next: nuevo_topic
+            effects: *a25
+            feedback: You keep the ordering that matters and spread the seller load across all partitions.
+          - text: Keep the seller identifier.
+            next: envenenado
+            effects: *a26
+            feedback: You ask for more ordering than needed and the hot partition remains.
+          - text: A random key to spread as much as possible.
+            next: desorden
+            effects: *a27
+            feedback: You spread the load, but lose ordering within each order.
+      desorden:
+        text: With a random key, some orders receive "shipped" before "paid". What do you do?
+        choices:
+          - text: Switch to the order key.
+            next: nuevo_topic
+            effects: *a28
+            feedback: You regain per-order ordering without the hot partition.
+          - text: Keep it and fix the affected orders by hand.
+            next: final_fragil
+            effects: *a29
+            feedback: A design problem turned into permanent manual work.
+          - text: Add timestamps and reorder in each consumer.
+            next: envenenado
+            effects: *a30
+            feedback: It works sometimes, but adds buffers and state that are hard to maintain.
+      nuevo_topic:
+        text: At 2 ms per message, each consumer handles 500/s. How do you increase capacity headroom?
+        choices:
+          - text: A new *topic* with 24 partitions and order key, producers migrated in a quiet window, the old one drained and clients on `group.protocol=consumer`.
+            next: envenenado
+            effects: *a31
+            feedback: Capacity of 12,000/s, more than three times the peak, without breaking ordering.
+          - text: Keep 12 partitions and rely on the optimization.
+            next: envenenado
+            effects: *a32
+            feedback: 12 × 500 = 6,000/s covers today peak, but with little headroom for growth.
+          - text: Expand the current *topic* to 24 partitions right away.
+            next: envenenado
+            effects: *a33
+            feedback: Keys move partitions and out-of-order events appear during the transition.
+      envenenado:
+        text: "A message with an invalid format blocks partition 3: the consumer retries it nonstop. What do you do?"
+        choices:
+          - text: Retry three times, send it to a dead-letter *topic* with an alert and move on.
+            next: postmortem
+            effects: *a34
+            feedback: The partition moves on and the message is kept for fixing.
+          - text: Move the *offset* by hand to skip it, without recording it.
+            next: postmortem
+            effects: *a35
+            feedback: The order disappears without a trace.
+          - text: Keep retrying until someone fixes the code.
+            next: final_fragil
+            effects: *a36
+            feedback: Every order in that partition is blocked.
+      postmortem:
+        text: The campaign ends. What do you leave in place for the next one?
+        choices:
+          - text: Per-partition lag alerts, the documented capacity calculation and a load test before every campaign.
+            next: final_ideal
+            effects: *a37
+            feedback: The next peak is prepared with numbers, not surprises.
+          - text: An alert on total group lag.
+            next: final_parcial
+            effects: *a38
+            feedback: A stuck partition can go unnoticed in the total.
+          - text: "Nothing: it worked in the end."
+            next: final_fragil
+            effects: *a39
+            feedback: The next peak will find the same gaps.
+      final_ideal:
+        text: End of the campaign.
+        ending:
+          title: Streaming under control
+          text: You measured before acting, chose the key with the minimum ordering needed, grew capacity through a safe migration, set poison messages aside and left alerts and calculations for the next peak.
+          score: 1
+      final_parcial:
+        text: End of the campaign.
+        ending:
+          title: Campaign saved, limited visibility
+          text: The system held, but monitoring will not catch a stuck partition in time.
+          score: 0.7
+      final_fragil:
+        text: End of the campaign.
+        ending:
+          title: Inconsistent data
+          text: The lag was resolved at the cost of out-of-order, duplicated or blocked orders that require manual work.
+          score: 0.4
+      final_caida:
+        text: End of the campaign.
+        ending:
+          title: Lost orders
+          text: The decisions lost or corrupted orders mid-campaign. The impact on customers and billing is severe.
+          score: 0.15

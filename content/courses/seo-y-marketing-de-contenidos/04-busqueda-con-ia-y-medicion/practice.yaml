@@ -1,20 +1,22 @@
 type: QUIZ
 settings:
-  minTimeSec: 35
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Búsqueda con IA, AI Overviews y diagnóstico en Search Console
-    intro: Aplica el modelo RAG + query fan-out, distingue prácticas reales de mitos y diagnostica caídas en Google Search Console.
-    itemsPerAttempt: 5
+    intro: Una caída del 22 % en clics, una agencia que vende «esquemas de IA» y dos problemas mezclados. Responde 10 preguntas al azar sobre AI Overviews, AI Mode, estructura citable y diagnóstico en Search Console.
+    itemsPerAttempt: 10
     items:
       - id: aio-rag-mechanism
         kind: single
         prompt: ¿Cómo selecciona y sintetiza Google las fuentes que aparecen citadas dentro de un AI Overview?
         options:
-          - { text: 'Descompone la pregunta mediante query fan-out, recupera pasajes del índice web vía RAG y sintetiza citando fuentes verificables', correct: true }
-          - { text: 'Lee únicamente las páginas que declaran el tipo Schema.org propietario AISummary en su cabecera' }
-          - { text: 'Responde solo desde la memoria estática de entrenamiento del modelo sin consultar el índice web' }
-          - { text: 'Prioriza páginas con directiva nosnippet para proteger la integridad de los resúmenes' }
+          - text: Descompone la pregunta mediante query fan-out, recupera pasajes del índice web vía RAG y sintetiza citando fuentes verificables
+            correct: true
+          - text: Lee únicamente las páginas que declaran el tipo Schema.org propietario AISummary en su cabecera
+          - text: Responde solo desde la memoria estática de entrenamiento del modelo sin consultar el índice web
+          - text: Prioriza páginas con directiva nosnippet para proteger la integridad de los resúmenes
         explanation: AI Overviews combina query fan-out y RAG sobre el índice web de Google. No existe un esquema mágico de IA y nosnippet impide extraer fragmentos.
       - id: ai-schema-myth
         kind: truefalse
@@ -23,21 +25,25 @@ content:
         explanation: Google no exige ni reconoce ningún esquema especial de IA; la elegibilidad depende del SEO técnico estándar, HTML claro, Schema.org convencional y contenido verificable.
       - id: gsc-ctr-drop-diagnosis
         kind: single
-        prompt: 'En Google Search Console, tus guías informacionales suben un 16 % en impresiones, mantienen su posición media en 3,1 y no muestran errores de indexación, pero su CTR cae del 5,8 % al 3,2 %. ¿Cuál es el diagnóstico más probable?'
+        prompt: En Google Search Console, tus guías informacionales suben un 16 % en impresiones, mantienen su posición media en 3,1 y no muestran errores de indexación, pero su CTR cae del 5,8 % al 3,2 %. ¿Cuál es el diagnóstico más probable?
         options:
-          - { text: 'Un cambio en la SERP (como la aparición de un AI Overview o anuncios) absorbe respuestas rápidas; revisa títulos y prioriza conversiones de consultas comerciales', correct: true }
-          - { text: 'Un bloqueo accidental en robots.txt impide que Googlebot rastree el sitio completo' }
-          - { text: 'Todas las guías recibieron una etiqueta noindex tras el último despliegue' }
-          - { text: 'El servidor está devolviendo errores HTTP 503 a los usuarios y a Googlebot' }
+          - text: Un cambio en la SERP (como la aparición de un AI Overview o anuncios) absorbe respuestas rápidas; revisa títulos y prioriza conversiones de consultas comerciales
+            correct: true
+          - text: Un bloqueo accidental en robots.txt impide que Googlebot rastree el sitio completo
+          - text: Todas las guías recibieron una etiqueta noindex tras el último despliegue
+          - text: El servidor está devolviendo errores HTTP 503 a los usuarios y a Googlebot
         explanation: Con impresiones crecientes, posición estable y cero errores de indexación, no hay fallo técnico de rastreo ni desindexación; el patrón apunta a un cambio de composición de la SERP que reduce clics informacionales.
       - id: citable-structure-practices
         kind: multiple
         prompt: ¿Qué prácticas aumentan la probabilidad de que tus pasajes sean recuperados y citados con precisión en AI Overviews?
         options:
-          - { text: 'Responder cada subpregunta de forma directa bajo encabezados H2 y H3 claros', correct: true }
-          - { text: 'Presentar criterios, precios y métricas en tablas HTML estructuradas con unidades explícitas', correct: true }
-          - { text: 'Publicar datos originales verificables en HTML renderizado en servidor con Schema.org estándar', correct: true }
-          - { text: 'Añadir la directiva meta robots nosnippet para destacar los datos principales' }
+          - text: Responder cada subpregunta de forma directa bajo encabezados H2 y H3 claros
+            correct: true
+          - text: Presentar criterios, precios y métricas en tablas HTML estructuradas con unidades explícitas
+            correct: true
+          - text: Publicar datos originales verificables en HTML renderizado en servidor con Schema.org estándar
+            correct: true
+          - text: Añadir la directiva meta robots nosnippet para destacar los datos principales
         explanation: Encabezados claros, tablas HTML, datos propios verificables y HTML SSR facilitan la recuperación por pasajes en RAG; nosnippet bloquea precisamente la extracción de fragmentos.
       - id: gsc-drop-triage-order
         kind: order
@@ -50,33 +56,151 @@ content:
         explanation: Diagnosticar de mayor a menor amplitud (Rendimiento → Indexación → Inspección en vivo → correlación con despliegues/SERP) evita corregir síntomas falsos.
       - id: gsc-ctr-calc
         kind: numeric
-        prompt: 'En los últimos 28 días de Google Search Console, tus páginas comerciales acumulan **{impressions}** impresiones y **{clicks}** clics. ¿Cuál es el CTR en porcentaje? (redondea a 2 decimales)'
+        prompt: En los últimos 28 días de Google Search Console, tus páginas comerciales acumulan **{impressions}** impresiones y **{clicks}** clics. ¿Cuál es el CTR en porcentaje? (redondea a 2 decimales)
         vars:
-          impressions: { min: 4000, max: 20000, step: 2000 }
-          clicks: { min: 120, max: 960, step: 40 }
+          impressions:
+            min: 4000
+            max: 20000
+            step: 2000
+          clicks:
+            min: 120
+            max: 960
+            step: 40
         answer: round((clicks / impressions) * 100, 2)
         tolerance: 0.02
-        unit: '%'
+        unit: "%"
         explanation: El CTR se obtiene dividiendo los clics entre las impresiones y multiplicando por 100.
       - id: fanout-term
         kind: fill
-        prompt: 'La técnica mediante la cual la búsqueda con IA de Google divide una consulta compleja en múltiples subconsultas paralelas para recuperar fragmentos se denomina ________.'
-        accept: [query fan-out, fan-out, query fanout, fanout]
+        prompt: La técnica mediante la cual la búsqueda con IA de Google divide una consulta compleja en múltiples subconsultas paralelas para recuperar fragmentos se denomina ________.
+        accept:
+          - query fan-out
+          - fan-out
+          - query fanout
+          - fanout
         caseSensitive: false
         explanation: Query fan-out descompone una pregunta amplia en subconsultas simultáneas cuyos resultados alimentan la síntesis generativa.
+      - id: no-shortcut
+        kind: single
+        prompt: Una agencia ofrece un archivo especial para aparecer en AI Overviews. ¿Qué haces?
+        options:
+          - text: "Rechazarlo: no existe ese atajo; los requisitos son los del SEO técnico sólido"
+            correct: true
+          - text: Contratarlo de inmediato
+          - text: Pedir un descuento
+          - text: Probarlo en todas las páginas
+        explanation: No hay esquema ni archivo mágico.
+      - id: nosnippet
+        kind: single
+        prompt: ¿Qué efecto tiene `nosnippet` en una página?
+        options:
+          - text: Limita que sus fragmentos se muestren, también como cita
+            correct: true
+          - text: La desindexa
+          - text: Bloquea el rastreo
+          - text: Mejora su posición
+        explanation: Los controles clásicos siguen mandando.
+      - id: ssr
+        kind: single
+        prompt: ¿Por qué conviene renderizar en el servidor el contenido clave?
+        options:
+          - text: Para que el texto no quede oculto tras JavaScript y se pueda recuperar
+            correct: true
+          - text: Porque es más bonito
+          - text: Porque lo exige Schema.org
+          - text: Porque reduce el CTR
+        explanation: Facilita indexación y recuperación.
+      - id: direct-answer
+        kind: single
+        prompt: ¿Qué estructura facilita que un pasaje se recupere para una subconsulta?
+        options:
+          - text: Un encabezado con una respuesta directa de una o dos frases
+            correct: true
+          - text: Una introducción larga antes de la respuesta
+          - text: Texto en imágenes
+          - text: Un acordeón cargado con JavaScript
+        explanation: Bloques autocontenidos.
+      - id: genai-report
+        kind: single
+        prompt: ¿Qué muestra el informe de rendimiento de IA generativa de Search Console?
+        options:
+          - text: Clics, impresiones y CTR en funciones de IA de la Búsqueda, por páginas, países, fechas y dispositivos
+            correct: true
+          - text: Solo el tráfico de la aplicación Gemini
+          - text: Las conversiones de la tienda
+          - text: Las posiciones por palabra clave
+        explanation: Presentado el 3 de junio de 2026.
+      - id: genai-included
+        kind: single
+        prompt: ¿Las apariciones en AI Overviews y AI Mode siguen contando en el informe de rendimiento general?
+        options:
+          - text: Sí; el informe de IA generativa es una vista separada de esos datos
+            correct: true
+          - text: No, se restan del total
+          - text: Solo AI Mode
+          - text: Solo en móviles
+        explanation: Se siguen sumando en los totales.
+      - id: indexing-drop
+        kind: single
+        prompt: Caen las impresiones de una sección y crecen las exclusiones de indexación desde la misma fecha. ¿Qué indica?
+        options:
+          - text: Una regresión técnica, como un `noindex` o un canonical incorrecto
+            correct: true
+          - text: Un cambio de diseño en los resultados
+          - text: Más competencia
+          - text: Mejor CTR
+        explanation: Se confirma con la inspección de URL.
+      - id: segment
+        kind: single
+        prompt: ¿Por qué segmentar el rendimiento por marca e intención?
+        options:
+          - text: Para no mezclar problemas distintos y ver dónde está realmente la caída
+            correct: true
+          - text: Para que el informe sea más largo
+          - text: Porque lo exige Google
+          - text: Para ocultar la caída
+        explanation: Informacional sin marca suele sufrir más con la IA.
+      - id: conversions
+        kind: single
+        prompt: ¿Con qué conviene medir el éxito del SEO ante las respuestas generativas?
+        options:
+          - text: Con conversiones y consultas comerciales, además de los clics
+            correct: true
+          - text: Solo con clics de consultas de definición
+          - text: Con el número de palabras publicadas
+          - text: Con la posición media global
+        explanation: La IA absorbe consultas triviales.
+      - id: diagnose-order
+        kind: order
+        prompt: Ordena el diagnóstico de una caída de clics orgánicos.
+        steps:
+          - Segmentar por marca, intención y sección
+          - Comparar impresiones, posición y CTR
+          - Revisar la indexación y las exclusiones
+          - Inspeccionar URLs afectadas
+          - Cruzar con conversiones antes de actuar
+        explanation: Diagnosticar antes de reescribir.
+      - id: rag-fill
+        kind: fill
+        prompt: La arquitectura que recupera fragmentos del índice para generar respuestas se conoce por las siglas ______.
+        accept:
+          - RAG
+          - rag
+        explanation: Retrieval-Augmented Generation.
   en:
     title: AI search, AI Overviews, and Search Console diagnostics
-    intro: Apply the RAG + query fan-out model, separate real practices from myths, and diagnose drops in Google Search Console.
-    itemsPerAttempt: 5
+    intro: A 22 % drop in clicks, an agency selling "AI schemas" and two problems mixed together. Answer 10 random questions on AI Overviews, AI Mode, citable structure and Search Console diagnosis.
+    itemsPerAttempt: 10
     items:
       - id: aio-rag-mechanism
         kind: single
         prompt: How does Google select and synthesize sources cited inside an AI Overview?
         options:
-          - { text: 'It decomposes the prompt via query fan-out, retrieves grounded passages from the web index via RAG, and synthesizes with source links', correct: true }
-          - { text: 'It reads only pages that declare a proprietary AISummary Schema.org type in the document head' }
-          - { text: 'It answers strictly from static training memory without querying the live web index' }
-          - { text: 'It prioritizes pages carrying a nosnippet directive to protect summary accuracy' }
+          - text: It decomposes the prompt via query fan-out, retrieves grounded passages from the web index via RAG, and synthesizes with source links
+            correct: true
+          - text: It reads only pages that declare a proprietary AISummary Schema.org type in the document head
+          - text: It answers strictly from static training memory without querying the live web index
+          - text: It prioritizes pages carrying a nosnippet directive to protect summary accuracy
         explanation: AI Overviews pair query fan-out with RAG over Google's web index. There is no special AI schema, and nosnippet prevents snippet extraction.
       - id: ai-schema-myth
         kind: truefalse
@@ -85,21 +209,25 @@ content:
         explanation: Google does not require or recognize any special AI schema; eligibility relies on standard technical SEO, clear HTML, conventional Schema.org JSON-LD, and verifiable content.
       - id: gsc-ctr-drop-diagnosis
         kind: single
-        prompt: 'In Google Search Console, your informational guides rise 16% in impressions, hold an average position of 3.1, and show zero indexing errors, yet CTR drops from 5.8% to 3.2%. What is the most likely diagnosis?'
+        prompt: In Google Search Console, your informational guides rise 16% in impressions, hold an average position of 3.1, and show zero indexing errors, yet CTR drops from 5.8% to 3.2%. What is the most likely diagnosis?
         options:
-          - { text: 'A SERP layout change (such as an AI Overview or added ads) absorbs quick answers; audit titles and prioritize commercial-intent conversions', correct: true }
-          - { text: 'An accidental robots.txt Disallow rule is blocking Googlebot from crawling the entire site' }
-          - { text: 'Every guide accidentally received a noindex tag in the latest deployment' }
-          - { text: 'The origin server is returning HTTP 503 errors to both users and Googlebot' }
+          - text: A SERP layout change (such as an AI Overview or added ads) absorbs quick answers; audit titles and prioritize commercial-intent conversions
+            correct: true
+          - text: An accidental robots.txt Disallow rule is blocking Googlebot from crawling the entire site
+          - text: Every guide accidentally received a noindex tag in the latest deployment
+          - text: The origin server is returning HTTP 503 errors to both users and Googlebot
         explanation: Growing impressions, steady average position, and clean indexing rule out a crawl or deindexing outage; the pattern indicates a SERP shift reducing clicks on quick informational queries.
       - id: citable-structure-practices
         kind: multiple
         prompt: Which practices increase the likelihood that your passages are accurately retrieved and cited in AI Overviews?
         options:
-          - { text: 'Answering each sub-question directly underneath clear H2 and H3 headings', correct: true }
-          - { text: 'Presenting criteria, pricing, and specs in structured HTML tables with explicit units', correct: true }
-          - { text: 'Publishing verifiable original data in server-rendered HTML with standard Schema.org markup', correct: true }
-          - { text: 'Adding a meta robots nosnippet directive to emphasize key figures' }
+          - text: Answering each sub-question directly underneath clear H2 and H3 headings
+            correct: true
+          - text: Presenting criteria, pricing, and specs in structured HTML tables with explicit units
+            correct: true
+          - text: Publishing verifiable original data in server-rendered HTML with standard Schema.org markup
+            correct: true
+          - text: Adding a meta robots nosnippet directive to emphasize key figures
         explanation: Direct headings, HTML tables, verifiable primary data, and SSR HTML make passage retrieval straightforward; nosnippet blocks snippet surfacing.
       - id: gsc-drop-triage-order
         kind: order
@@ -112,17 +240,134 @@ content:
         explanation: Moving from broad trend segmentation to indexing, live URL inspection, and deployment/SERP correlation prevents fixing the wrong problem.
       - id: gsc-ctr-calc
         kind: numeric
-        prompt: 'Over the last 28 days in Google Search Console, your commercial pages record **{impressions}** impressions and **{clicks}** clicks. What is the CTR as a percentage? (round to 2 decimals)'
+        prompt: Over the last 28 days in Google Search Console, your commercial pages record **{impressions}** impressions and **{clicks}** clicks. What is the CTR as a percentage? (round to 2 decimals)
         vars:
-          impressions: { min: 4000, max: 20000, step: 2000 }
-          clicks: { min: 120, max: 960, step: 40 }
+          impressions:
+            min: 4000
+            max: 20000
+            step: 2000
+          clicks:
+            min: 120
+            max: 960
+            step: 40
         answer: round((clicks / impressions) * 100, 2)
         tolerance: 0.02
-        unit: '%'
+        unit: "%"
         explanation: CTR equals clicks divided by impressions multiplied by 100.
       - id: fanout-term
         kind: fill
-        prompt: 'The technique Google AI search uses to split a complex prompt into multiple parallel sub-queries for grounded passage retrieval is called ________.'
-        accept: [query fan-out, fan-out, query fanout, fanout]
+        prompt: The technique Google AI search uses to split a complex prompt into multiple parallel sub-queries for grounded passage retrieval is called ________.
+        accept:
+          - query fan-out
+          - fan-out
+          - query fanout
+          - fanout
         caseSensitive: false
         explanation: Query fan-out breaks a broad question into simultaneous sub-queries whose retrieved passages ground the synthesized answer.
+      - id: no-shortcut
+        kind: single
+        prompt: An agency offers a special file to appear in AI Overviews. What do you do?
+        options:
+          - text: "Reject it: no such shortcut exists; the requirements are solid technical SEO"
+            correct: true
+          - text: Hire it immediately
+          - text: Ask for a discount
+          - text: Try it on every page
+        explanation: There is no magic schema or file.
+      - id: nosnippet
+        kind: single
+        prompt: What effect does `nosnippet` have on a page?
+        options:
+          - text: It limits how its snippets are shown, including as a citation
+            correct: true
+          - text: It deindexes it
+          - text: It blocks crawling
+          - text: It improves its ranking
+        explanation: Classic controls still apply.
+      - id: ssr
+        kind: single
+        prompt: Why render key content on the server?
+        options:
+          - text: So the text is not hidden behind JavaScript and can be retrieved
+            correct: true
+          - text: Because it looks nicer
+          - text: Because Schema.org requires it
+          - text: Because it lowers CTR
+        explanation: It eases indexing and retrieval.
+      - id: direct-answer
+        kind: single
+        prompt: Which structure makes a passage easier to retrieve for a sub-query?
+        options:
+          - text: A heading with a direct one- or two-sentence answer
+            correct: true
+          - text: A long intro before the answer
+          - text: Text inside images
+          - text: An accordion loaded with JavaScript
+        explanation: Self-contained blocks.
+      - id: genai-report
+        kind: single
+        prompt: What does Search Console's generative AI performance report show?
+        options:
+          - text: Clicks, impressions and CTR in Search AI features, by pages, countries, dates and devices
+            correct: true
+          - text: Only Gemini app traffic
+          - text: Store conversions
+          - text: Rankings by keyword
+        explanation: Introduced on June 3, 2026.
+      - id: genai-included
+        kind: single
+        prompt: Do AI Overviews and AI Mode appearances still count in the overall Performance report?
+        options:
+          - text: Yes; the generative AI report is a separate view of that data
+            correct: true
+          - text: No, they are subtracted from the total
+          - text: Only AI Mode
+          - text: Only on mobile
+        explanation: They are still included in the totals.
+      - id: indexing-drop
+        kind: single
+        prompt: A section's impressions fall and indexing exclusions grow from the same date. What does it indicate?
+        options:
+          - text: A technical regression, such as a `noindex` or a wrong canonical
+            correct: true
+          - text: A design change on the results page
+          - text: More competition
+          - text: Better CTR
+        explanation: Confirm it with URL inspection.
+      - id: segment
+        kind: single
+        prompt: Why segment performance by brand and intent?
+        options:
+          - text: To avoid mixing different problems and see where the drop really is
+            correct: true
+          - text: To make the report longer
+          - text: Because Google requires it
+          - text: To hide the drop
+        explanation: Non-brand informational queries usually suffer most from AI.
+      - id: conversions
+        kind: single
+        prompt: What should SEO success be measured with, given generative answers?
+        options:
+          - text: Conversions and commercial queries, as well as clicks
+            correct: true
+          - text: Only clicks from definition queries
+          - text: Number of words published
+          - text: Overall average position
+        explanation: AI absorbs trivial queries.
+      - id: diagnose-order
+        kind: order
+        prompt: Put the diagnosis of an organic click drop in order.
+        steps:
+          - Segment by brand, intent and section
+          - Compare impressions, position and CTR
+          - Review indexing and exclusions
+          - Inspect affected URLs
+          - Cross-check with conversions before acting
+        explanation: Diagnose before rewriting.
+      - id: rag-fill
+        kind: fill
+        prompt: The architecture that retrieves passages from the index to generate answers is known by the acronym ______.
+        accept:
+          - RAG
+          - rag
+        explanation: Retrieval-Augmented Generation.

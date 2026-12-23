@@ -2,42 +2,51 @@
 title: 'Esquema estrella: hechos, dimensiones y grano'
 slug: esquema-estrella-hechos-y-dimensiones
 objective: Diseñar consultas sobre un esquema estrella respetando el grano de la tabla de hechos para evitar duplicaciones por fan-out.
-minutes: 45
+minutes: 50
 ---
 
-## Por qué el esquema estrella sigue vigente
+## Situación real
 
-Las bases operacionales (OLTP) se normalizan en tercera forma normal para evitar anomalías de escritura. En analítica (OLAP), ese diseño obliga a encadenar decenas de uniones costosas y frágiles. El **modelado dimensional de Kimball** resuelve ese problema mediante un **esquema estrella**: una tabla central de **hechos** con eventos medibles, rodeada por tablas de **dimensiones** desnormalizadas que aportan contexto de negocio.
+Hugo es analista de datos en Almacenes Sierra, una cadena de tiendas de electrodomésticos. El comité de dirección recibió dos informes el mismo lunes: el de ventas decía que la región norte había facturado 4,2 millones en el trimestre y el de devoluciones, cruzado con ventas, decía 6,8 millones. Nadie había vendido más; la segunda consulta unía las ventas con las devoluciones por producto y tienda antes de agrupar, y cada venta se repetía tantas veces como devoluciones tuviera ese producto en esa tienda.
 
-A diferencia del esquema copo de nieve, que vuelve a normalizar las dimensiones en subtablas, la estrella mantiene un único salto de `JOIN` entre hechos y cada dimensión. Esto simplifica el SQL, mejora la previsibilidad en herramientas de BI y reduce el riesgo de multiplicar filas accidentalmente.
+El error no estaba en los datos, sino en el modelo mental. Nadie había declarado qué representaba una fila de cada tabla, así que nadie sabía qué uniones eran seguras. Hugo propuso empezar por ahí: definir el grano de cada tabla de hechos y cruzarlas solo a través de dimensiones compartidas.
+
+## El concepto
+
+### Por qué el esquema estrella sigue vigente
+
+Las bases operacionales (OLTP) se normalizan para evitar anomalías de escritura. En analítica, ese diseño obliga a encadenar decenas de uniones costosas y frágiles. El **modelado dimensional de Kimball** lo resuelve con un **esquema estrella**: una tabla central de **hechos** con eventos medibles rodeada de tablas de **dimensiones** desnormalizadas que aportan el contexto de negocio.
 
 | Característica | Tabla de hechos (`fct_`) | Tabla de dimensiones (`dim_`) |
 |---|---|---|
-| **Propósito** | Registrar eventos o mediciones de negocio | Describir el quién, qué, dónde y cuándo |
-| **Columnas clave** | Claves foráneas sustitutas + métricas numéricas | Clave sustituta (`_sk`), clave natural y atributos |
-| **Volumen típico** | Millones o miles de millones de filas estrechas | Cientos a millones de filas anchas |
-| **Cambio** | Crece de forma continua por eventos | Cambia de forma periódica al actualizar atributos |
+| **Propósito** | Registrar eventos o mediciones | Describir el quién, qué, dónde y cuándo |
+| **Columnas clave** | Claves sustitutas foráneas y métricas | Clave sustituta (`_sk`), clave natural y atributos |
+| **Volumen típico** | Millones de filas estrechas | Cientos a millones de filas anchas |
+| **Cambio** | Crece con cada evento | Cambia al actualizar atributos |
 
-## Definir el grano y clasificar métricas
+A diferencia del copo de nieve, que vuelve a normalizar las dimensiones, la estrella mantiene un único salto de `JOIN` entre los hechos y cada dimensión. El SQL es más simple y el riesgo de multiplicar filas, menor.
 
-El **grano** declara en una frase exacta qué representa una fila de la tabla de hechos: por ejemplo, *una línea de artículo dentro de un pedido*, nunca una descripción vaga como *ventas*. Todas las métricas de esa tabla deben coincidir con ese grano. Guardar el costo de envío del pedido en una tabla a grano de línea provoca que `SUM(costo_envio)` cuente el mismo envío tantas veces como artículos tenga el pedido.
+### Definir el grano y clasificar las métricas
 
-Además conviene distinguir tres tipos de métricas al agregar:
+El **grano** declara en una frase exacta qué representa una fila de hechos: *una línea de artículo dentro de un pedido*, nunca algo vago como *ventas*. Todas las métricas deben coincidir con ese grano. Guardar el coste de envío del pedido en una tabla a grano de línea hace que `SUM(coste_envio)` cuente el mismo envío tantas veces como artículos tenga el pedido.
 
-- **Aditivas:** pueden sumarse por cualquier dimensión (`unidades`, `importe_neto`).
-- **Semiaditivas:** se suman entre tiendas o cuentas, pero no a lo largo del tiempo (`saldo_diario`, `stock`).
-- **No aditivas:** razones o porcentajes (`margen_pct`, `precio_unitario`); nunca promedies porcentajes ya calculados, suma primero numerador y denominador.
+Al agregar, distingue tres tipos de métricas:
 
-## Dimensiones conformadas y claves sustitutas
+- **Aditivas:** se suman por cualquier dimensión (`unidades`, `importe_neto`).
+- **Semiaditivas:** se suman entre tiendas o cuentas, pero no en el tiempo (`saldo_diario`, `stock`).
+- **No aditivas:** razones y porcentajes (`margen_pct`); nunca promedies porcentajes ya calculados: suma numerador y denominador y divide al final.
 
-Una **dimensión conformada** (`dim_productos`, `dim_tiendas`, `dim_fecha`) se comparte entre múltiples procesos de negocio —como ventas, devoluciones e inventario— para que los reportes de distintas áreas concilien sin discrepancias. Sus **claves sustitutas** (`producto_sk`, `tienda_sk`), generadas como enteros secuenciales o hashes deterministas en ELT, aíslan el warehouse de reciclajes de IDs en el ERP y habilitan el control histórico.
+### Dimensiones conformadas y claves sustitutas
 
-## El fan-out trap y el cruce seguro entre hechos
+Una **dimensión conformada** (`dim_productos`, `dim_tiendas`, `dim_fecha`) se comparte entre procesos de negocio como ventas, devoluciones e inventario, para que los informes de distintas áreas cuadren. Sus **claves sustitutas**, enteros secuenciales o *hashes* deterministas, aíslan el *warehouse* de los identificadores reciclados del ERP y permiten guardar la historia.
 
-El **fan-out trap** ocurre cuando una unión multiplica filas de la tabla de hechos porque el lado derecho no es único para la clave de unión. El caso más frecuente aparece al unir directamente dos tablas de hechos con distinto grano o cardinalidad muchos a muchos (por ejemplo, `hechos_ventas` con `hechos_devoluciones` por producto y tienda).
+### La trampa del fan-out y el cruce seguro
 
-- **✗ Antipatrón:** unir `hechos_ventas` y `hechos_devoluciones` antes de agrupar infla tanto los ingresos como las devoluciones en silencio.
-- **✓ Patrón seguro (drill-across):** preagrega cada tabla de hechos en su propia CTE al grano común de las dimensiones conformadas y realiza la unión al final.
+El **fan-out** ocurre cuando una unión multiplica filas porque el lado derecho no es único para la clave de unión. El caso típico es unir dos tablas de hechos de distinto grano. El patrón seguro, llamado *drill-across*, preagrega cada tabla de hechos al grano común de las dimensiones conformadas y une al final.
+
+## Ejemplo trabajado
+
+Hugo declaró los granos: `hechos_ventas` tiene una fila por línea de *ticket* y `hechos_devoluciones` una fila por artículo devuelto. Comprobó el problema contando filas: tras el `JOIN` directo, las 1,2 millones de líneas de venta se convertían en 1,9 millones.
 
 ```sql
 WITH ventas AS (
@@ -61,6 +70,33 @@ LEFT JOIN devoluciones d
   ON d.region = v.region AND d.categoria = v.categoria;
 ```
 
-:::callout[Regla de oro del grano]{type="key"}
-Después de unir una tabla de hechos con sus dimensiones, el conteo total de filas de la tabla de hechos debe permanecer idéntico. Si aumenta, tienes un fan-out trap en alguna clave de unión.
+Con el *drill-across*, la región norte volvió a 4,2 millones brutos y 0,3 millones devueltos. Hugo añadió una comprobación al proceso: el número de filas de hechos debe ser el mismo antes y después de unir con las dimensiones. También detectó que el margen por región se calculaba promediando márgenes de tienda; lo cambió por suma de margen entre suma de ventas.
+
+## Errores frecuentes y antipatrones
+
+| Error | Consecuencia | Alternativa |
+|---|---|---|
+| Unir dos tablas de hechos antes de agrupar | Importes inflados en silencio | Preagregar cada una y unir al grano común |
+| No declarar el grano | Nadie sabe qué uniones son seguras | Una frase de grano por tabla de hechos |
+| Métricas de pedido en una tabla de líneas | Sumas que se repiten por artículo | Cada métrica en la tabla de su grano |
+| Promediar porcentajes | Resultados ponderados de forma incorrecta | Sumar numerador y denominador |
+| Usar los identificadores del ERP como claves | Historia rota al reciclar identificadores | Claves sustitutas en las dimensiones |
+
+## Criterio profesional
+
+Antes de escribir una consulta, pregúntate cuál es el grano de cada tabla y si la unión lo conserva. Si no puedes contestar, la cifra resultante no es fiable, por muy razonable que parezca.
+
+Invierte en las dimensiones conformadas: son lo que permite que finanzas, ventas y operaciones hablen de los mismos números. Y desconfía de cualquier informe que no puedas cuadrar con otro que usa las mismas dimensiones.
+
+## Checklist
+
+- [ ] Cada tabla de hechos tiene su grano declarado en una frase.
+- [ ] Las métricas viven en la tabla de su grano.
+- [ ] Distingo métricas aditivas, semiaditivas y no aditivas.
+- [ ] Las dimensiones compartidas son conformadas y usan claves sustitutas.
+- [ ] Nunca uno dos tablas de hechos directamente.
+- [ ] Compruebo que el conteo de filas de hechos no cambia al unir dimensiones.
+
+:::callout[Idea clave]{type="key"}
+El grano manda. Después de unir una tabla de hechos con sus dimensiones, su número de filas debe ser idéntico; si aumenta, hay fan-out. Para cruzar procesos, preagrega cada tabla de hechos al grano común y une al final.
 :::

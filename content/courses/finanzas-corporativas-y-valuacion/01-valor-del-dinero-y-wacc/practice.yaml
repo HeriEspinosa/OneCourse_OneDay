@@ -1,160 +1,463 @@
 type: QUIZ
 settings:
-  minTimeSec: 35
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Valor del dinero en el tiempo y cálculo del WACC
-    intro: Los datos cambian en cada intento. Redondea según lo indicado en cada pregunta.
-    itemsPerAttempt: 6
+    intro: Diez años de ahorros sumados como si llegaran hoy y descontados al tipo del préstamo. Responde 10 preguntas al azar sobre valor presente y futuro, CAPM, coste de la deuda y WACC; los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: future-value
         kind: numeric
-        prompt: 'Inviertes **{vp} USD** hoy a una tasa efectiva anual del **{r} %** durante **{n} años** con capitalización anual. ¿Cuál es el valor futuro (VF) en USD? (redondea a 2 decimales)'
+        prompt: Inviertes **{vp} USD** hoy a una tasa efectiva anual del **{r} %** durante **{n} años** con capitalización anual. ¿Cuál es el valor futuro (VF) en USD? (redondea a 2 decimales)
         vars:
-          vp: { min: 5000, max: 30000, step: 2500 }
-          r: { min: 4, max: 12, step: 2 }
-          n: { min: 2, max: 5, step: 1 }
+          vp:
+            min: 5000
+            max: 30000
+            step: 2500
+          r:
+            min: 4
+            max: 12
+            step: 2
+          n:
+            min: 2
+            max: 5
+            step: 1
         answer: round(vp * pow(1 + r / 100, n), 2)
         tolerance: 0.5
         unit: USD
-        explanation: 'Aplica capitalización compuesta: VF = VP × (1 + r)^n. Cada año los intereses acumulados también generan nuevos intereses.'
+        explanation: "Aplica capitalización compuesta: VF = VP × (1 + r)^n. Cada año los intereses acumulados también generan nuevos intereses."
       - id: present-value
         kind: numeric
-        prompt: 'Recibirás un cobro garantizado de **{vf} USD** exactamente dentro de **{n} años**. Si tu tasa de descuento anual es del **{r} %**, ¿cuál es su valor presente (VP) hoy en USD? (redondea a 2 decimales)'
+        prompt: Recibirás un cobro garantizado de **{vf} USD** exactamente dentro de **{n} años**. Si tu tasa de descuento anual es del **{r} %**, ¿cuál es su valor presente (VP) hoy en USD? (redondea a 2 decimales)
         vars:
-          vf: { min: 10000, max: 60000, step: 5000 }
-          r: { min: 6, max: 14, step: 2 }
-          n: { min: 2, max: 5, step: 1 }
+          vf:
+            min: 10000
+            max: 60000
+            step: 5000
+          r:
+            min: 6
+            max: 14
+            step: 2
+          n:
+            min: 2
+            max: 5
+            step: 1
         answer: round(vf / pow(1 + r / 100, n), 2)
         tolerance: 0.5
         unit: USD
-        explanation: 'Descuenta el flujo futuro con VP = VF ÷ (1 + r)^n. A mayor tasa o mayor horizonte, menor es el valor actual.'
+        explanation: Descuenta el flujo futuro con VP = VF ÷ (1 + r)^n. A mayor tasa o mayor horizonte, menor es el valor actual.
       - id: implied-discount-rate
         kind: numeric
-        prompt: 'Un instrumento cupón cero se adquiere hoy en **{vp} USD** y paga **{vf} USD** exactamente dentro de **{n} años**. ¿Qué tasa de descuento efectiva anual (en %, redondeada a 2 decimales) iguala ambos montos?'
+        prompt: Un instrumento cupón cero se adquiere hoy en **{vp} USD** y paga **{vf} USD** exactamente dentro de **{n} años**. ¿Qué tasa de descuento efectiva anual (en %, redondeada a 2 decimales) iguala ambos montos?
         vars:
-          vp: { min: 7000, max: 9000, step: 500 }
-          vf: { min: 11000, max: 14000, step: 1000 }
-          n: { min: 3, max: 5, step: 1 }
+          vp:
+            min: 7000
+            max: 9000
+            step: 500
+          vf:
+            min: 11000
+            max: 14000
+            step: 1000
+          n:
+            min: 3
+            max: 5
+            step: 1
         answer: round((pow(vf / vp, 1 / n) - 1) * 100, 2)
         tolerance: 0.05
-        unit: '%'
-        explanation: 'Despeja r de VF = VP × (1 + r)^n: r = ((VF ÷ VP)^(1 ÷ n) − 1) × 100.'
+        unit: "%"
+        explanation: "Despeja r de VF = VP × (1 + r)^n: r = ((VF ÷ VP)^(1 ÷ n) − 1) × 100."
       - id: after-tax-debt-cost
         kind: numeric
-        prompt: 'Una compañía toma deuda corporativa a una tasa antes de impuestos (Kd) del **{kd} %** anual. Su tasa efectiva de impuesto sobre la renta es del **{tax} %** y los intereses son totalmente deducibles. ¿Cuál es el coste de deuda después de impuestos, en %? (redondea a 2 decimales)'
+        prompt: Una compañía toma deuda corporativa a una tasa antes de impuestos (Kd) del **{kd} %** anual. Su tasa efectiva de impuesto sobre la renta es del **{tax} %** y los intereses son totalmente deducibles. ¿Cuál es el coste de deuda después de impuestos, en %? (redondea a 2 decimales)
         vars:
-          kd: { min: 5, max: 12, step: 1 }
-          tax: { min: 20, max: 35, step: 5 }
+          kd:
+            min: 5
+            max: 12
+            step: 1
+          tax:
+            min: 20
+            max: 35
+            step: 5
         answer: round(kd * (1 - tax / 100), 2)
         tolerance: 0.05
-        unit: '%'
-        explanation: 'El escudo fiscal reduce el coste efectivo de la deuda: Kd neto = Kd × (1 − t).'
+        unit: "%"
+        explanation: "El escudo fiscal reduce el coste efectivo de la deuda: Kd neto = Kd × (1 − t)."
       - id: wacc-weighted
         kind: numeric
-        prompt: 'A valores de mercado, una empresa se financia con **{wd} %** de deuda y **{=100 - wd} %** de patrimonio. Su coste de patrimonio (Ke) es **{ke} %**, el coste de deuda antes de impuestos (Kd) es **{kd} %** y la tasa fiscal es **{tax} %**. ¿Cuál es su WACC en %? (redondea a 2 decimales)'
+        prompt: A valores de mercado, una empresa se financia con **{wd} %** de deuda y **{=100 - wd} %** de patrimonio. Su coste de patrimonio (Ke) es **{ke} %**, el coste de deuda antes de impuestos (Kd) es **{kd} %** y la tasa fiscal es **{tax} %**. ¿Cuál es su WACC en %? (redondea a 2 decimales)
         vars:
-          wd: { min: 20, max: 50, step: 10 }
-          ke: { min: 11, max: 17, step: 1 }
-          kd: { min: 5, max: 9, step: 1 }
-          tax: { min: 20, max: 30, step: 5 }
+          wd:
+            min: 20
+            max: 50
+            step: 10
+          ke:
+            min: 11
+            max: 17
+            step: 1
+          kd:
+            min: 5
+            max: 9
+            step: 1
+          tax:
+            min: 20
+            max: 30
+            step: 5
         answer: round(((100 - wd) / 100) * ke + (wd / 100) * kd * (1 - tax / 100), 2)
         tolerance: 0.05
-        unit: '%'
-        explanation: 'WACC = We × Ke + Wd × Kd × (1 − t). Recuerda aplicar el escudo fiscal (1 − t) únicamente a la deuda.'
+        unit: "%"
+        explanation: WACC = We × Ke + Wd × Kd × (1 − t). Recuerda aplicar el escudo fiscal (1 − t) únicamente a la deuda.
       - id: market-weights
         kind: single
-        prompt: 'Al calcular el WACC de una empresa rentable cuya capitalización bursátil triplica su patrimonio contable en balance, ¿qué ponderaciones debes emplear?'
+        prompt: Al calcular el WACC de una empresa rentable cuya capitalización bursátil triplica su patrimonio contable en balance, ¿qué ponderaciones debes emplear?
         options:
-          - { text: 'Valores de mercado actuales de deuda y patrimonio, porque reflejan el coste de oportunidad real de reemplazar hoy cada fuente de capital', correct: true }
-          - { text: 'Valores contables en libros, porque son más estables y provienen de estados auditados' }
-          - { text: 'Un reparto estándar 50 % deuda y 50 % patrimonio para evitar sesgos de mercado' }
-          - { text: 'Solo el valor de mercado de la deuda, porque el patrimonio no tiene pagos contractuales' }
-        explanation: 'El WACC mide el coste de oportunidad actual del capital invertido. Usar libros subestima el peso del patrimonio y sesga a la baja la tasa de descuento.'
+          - text: Valores de mercado actuales de deuda y patrimonio, porque reflejan el coste de oportunidad real de reemplazar hoy cada fuente de capital
+            correct: true
+          - text: Valores contables en libros, porque son más estables y provienen de estados auditados
+          - text: Un reparto estándar 50 % deuda y 50 % patrimonio para evitar sesgos de mercado
+          - text: Solo el valor de mercado de la deuda, porque el patrimonio no tiene pagos contractuales
+        explanation: El WACC mide el coste de oportunidad actual del capital invertido. Usar libros subestima el peso del patrimonio y sesga a la baja la tasa de descuento.
       - id: discount-rules
         kind: multiple
-        prompt: '¿Qué principios son correctos al seleccionar una tasa de descuento para valorar flujos futuros?'
+        prompt: ¿Qué principios son correctos al seleccionar una tasa de descuento para valorar flujos futuros?
         options:
-          - { text: 'La moneda y el tratamiento de la inflación deben coincidir exactamente entre los flujos y la tasa', correct: true }
-          - { text: 'Si un proyecto nuevo es mucho más arriesgado que el negocio principal, exige una tasa superior al WACC histórico de la empresa', correct: true }
-          - { text: 'El escudo fiscal reduce el coste efectivo de la deuda solo cuando los intereses son deducibles y la empresa genera base imponible', correct: true }
-          - { text: 'Si una empresa financia una nueva línea 100 % con préstamo bancario al 6 %, su tasa de descuento debe ser siempre del 6 %' }
-        explanation: 'La tasa de descuento responde al riesgo de los activos donde se invierte el capital y debe ser coherente con la moneda, inflación y fiscalidad de los flujos.'
+          - text: La moneda y el tratamiento de la inflación deben coincidir exactamente entre los flujos y la tasa
+            correct: true
+          - text: Si un proyecto nuevo es mucho más arriesgado que el negocio principal, exige una tasa superior al WACC histórico de la empresa
+            correct: true
+          - text: El escudo fiscal reduce el coste efectivo de la deuda solo cuando los intereses son deducibles y la empresa genera base imponible
+            correct: true
+          - text: Si una empresa financia una nueva línea 100 % con préstamo bancario al 6 %, su tasa de descuento debe ser siempre del 6 %
+        explanation: La tasa de descuento responde al riesgo de los activos donde se invierte el capital y debe ser coherente con la moneda, inflación y fiscalidad de los flujos.
+      - id: why-discount
+        kind: single
+        prompt: ¿Por qué un euro hoy vale más que un euro dentro de tres años?
+        options:
+          - text: Por el coste de oportunidad, la inflación y el riesgo
+            correct: true
+          - text: Solo por la inflación
+          - text: Porque lo exige la contabilidad
+          - text: No vale más
+        explanation: Las tres razones se suman.
+      - id: loan-rate-trap
+        kind: single
+        prompt: El equipo descuenta un proyecto al 6 % porque es el tipo del préstamo. ¿Qué falla?
+        options:
+          - text: Ignora el coste del patrimonio y el riesgo del proyecto
+            correct: true
+          - text: Nada, es lo correcto
+          - text: El tipo debería ser 0
+          - text: Habría que usar la inflación
+        explanation: La tasa es el WACC ajustado al riesgo.
+      - id: risk-not-source
+        kind: single
+        prompt: Un proyecto muy arriesgado se financia con un préstamo barato. ¿Qué tasa usas?
+        options:
+          - text: Una tasa acorde al riesgo del proyecto, aunque sea mayor que el WACC
+            correct: true
+          - text: El tipo del préstamo
+          - text: El WACC de la empresa sin ajustes
+          - text: La inflación
+        explanation: La financiación no cambia el riesgo económico.
+      - id: capm-ke
+        kind: numeric
+        prompt: Con una tasa libre de riesgo del **{rf} %**, una beta de **{b}** y una prima de mercado del **{p} %**, ¿cuál es el coste del patrimonio según el CAPM? (2 decimales, en %)
+        vars:
+          rf:
+            min: 1
+            max: 5
+            step: 0.5
+          b:
+            min: 0.6
+            max: 1.8
+            step: 0.1
+          p:
+            min: 4
+            max: 7
+            step: 0.5
+        answer: round(rf + b * p, 2)
+        tolerance: 0.01
+        unit: "%"
+        explanation: Ke = Rf + β × prima de mercado.
+      - id: book-weights
+        kind: single
+        prompt: ¿Qué pasa si se pondera el WACC con el patrimonio contable en una empresa rentable?
+        options:
+          - text: El WACC suele salir demasiado bajo
+            correct: true
+          - text: El WACC sale exacto
+          - text: El WACC sube siempre
+          - text: No afecta
+        explanation: El valor contable suele ser menor que el de mercado y aumenta el peso de la deuda.
+      - id: currency-consistency
+        kind: single
+        prompt: Flujos en pesos con inflación incluida y un WACC en euros sin inflación. ¿Qué problema hay?
+        options:
+          - text: Incoherencia de moneda e inflación entre flujos y tasa
+            correct: true
+          - text: Ninguno
+          - text: Que el WACC es demasiado alto
+          - text: Que faltan flujos
+        explanation: Flujos nominales con tasa nominal y misma moneda.
+      - id: wacc-order
+        kind: order
+        prompt: Ordena el cálculo del WACC.
+        steps:
+          - Estimar el coste del patrimonio con el CAPM
+          - Calcular el coste de la deuda después de impuestos
+          - Obtener los valores de mercado del patrimonio y la deuda
+          - Calcular los pesos
+          - Ponderar los dos costes
+        explanation: Costes, pesos y ponderación.
+      - id: discount-order
+        kind: order
+        prompt: Ordena la comparación de flujos de fechas distintas.
+        steps:
+          - Elegir la tasa según el riesgo
+          - Comprobar la coherencia de moneda e inflación
+          - Descontar cada flujo a hoy
+          - Sumar los valores presentes
+          - Analizar la sensibilidad a la tasa
+        explanation: Todo a la misma fecha antes de sumar.
+      - id: tax-shield-fill
+        kind: fill
+        prompt: El ahorro de impuestos por la deducibilidad de los intereses se llama escudo ______.
+        accept:
+          - fiscal
+        explanation: Por eso el coste de la deuda es Kd × (1 − t).
+      - id: capm-fill
+        kind: fill
+        prompt: El modelo que estima el coste del patrimonio como Rf + β × prima de mercado se abrevia ______.
+        accept:
+          - CAPM
+        explanation: "*Capital Asset Pricing Model*."
   en:
     title: Time value of money and WACC calculation
-    intro: Numbers change on every attempt. Round as instructed in each question.
-    itemsPerAttempt: 6
+    intro: Ten years of savings added up as if they arrived today and discounted at the loan rate. Answer 10 random questions on present and future value, CAPM, cost of debt and WACC; the numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
       - id: future-value
         kind: numeric
-        prompt: 'You invest **{vp} USD** today at an effective annual rate of **{r}%** for **{n} years** with annual compounding. What is the future value (FV) in USD? (round to 2 decimals)'
+        prompt: You invest **{vp} USD** today at an effective annual rate of **{r}%** for **{n} years** with annual compounding. What is the future value (FV) in USD? (round to 2 decimals)
         vars:
-          vp: { min: 5000, max: 30000, step: 2500 }
-          r: { min: 4, max: 12, step: 2 }
-          n: { min: 2, max: 5, step: 1 }
+          vp:
+            min: 5000
+            max: 30000
+            step: 2500
+          r:
+            min: 4
+            max: 12
+            step: 2
+          n:
+            min: 2
+            max: 5
+            step: 1
         answer: round(vp * pow(1 + r / 100, n), 2)
         tolerance: 0.5
         unit: USD
-        explanation: 'Apply compound growth: FV = PV × (1 + r)^n. Each year accumulated interest earns additional interest.'
+        explanation: "Apply compound growth: FV = PV × (1 + r)^n. Each year accumulated interest earns additional interest."
       - id: present-value
         kind: numeric
-        prompt: 'You will receive a guaranteed payment of **{vf} USD** exactly **{n} years** from today. At an annual discount rate of **{r}%**, what is its present value (PV) today in USD? (round to 2 decimals)'
+        prompt: You will receive a guaranteed payment of **{vf} USD** exactly **{n} years** from today. At an annual discount rate of **{r}%**, what is its present value (PV) today in USD? (round to 2 decimals)
         vars:
-          vf: { min: 10000, max: 60000, step: 5000 }
-          r: { min: 6, max: 14, step: 2 }
-          n: { min: 2, max: 5, step: 1 }
+          vf:
+            min: 10000
+            max: 60000
+            step: 5000
+          r:
+            min: 6
+            max: 14
+            step: 2
+          n:
+            min: 2
+            max: 5
+            step: 1
         answer: round(vf / pow(1 + r / 100, n), 2)
         tolerance: 0.5
         unit: USD
-        explanation: 'Discount the future cash flow using PV = FV ÷ (1 + r)^n. Higher discount rates or longer horizons reduce present value.'
+        explanation: Discount the future cash flow using PV = FV ÷ (1 + r)^n. Higher discount rates or longer horizons reduce present value.
       - id: implied-discount-rate
         kind: numeric
-        prompt: 'A zero-coupon instrument trades today at **{vp} USD** and pays **{vf} USD** in exactly **{n} years**. What effective annual discount rate (in %, rounded to 2 decimals) equates both values?'
+        prompt: A zero-coupon instrument trades today at **{vp} USD** and pays **{vf} USD** in exactly **{n} years**. What effective annual discount rate (in %, rounded to 2 decimals) equates both values?
         vars:
-          vp: { min: 7000, max: 9000, step: 500 }
-          vf: { min: 11000, max: 14000, step: 1000 }
-          n: { min: 3, max: 5, step: 1 }
+          vp:
+            min: 7000
+            max: 9000
+            step: 500
+          vf:
+            min: 11000
+            max: 14000
+            step: 1000
+          n:
+            min: 3
+            max: 5
+            step: 1
         answer: round((pow(vf / vp, 1 / n) - 1) * 100, 2)
         tolerance: 0.05
-        unit: '%'
-        explanation: 'Solve for r from FV = PV × (1 + r)^n: r = ((FV ÷ PV)^(1 ÷ n) − 1) × 100.'
+        unit: "%"
+        explanation: "Solve for r from FV = PV × (1 + r)^n: r = ((FV ÷ PV)^(1 ÷ n) − 1) × 100."
       - id: after-tax-debt-cost
         kind: numeric
-        prompt: 'A company issues corporate debt at a pre-tax cost (Kd) of **{kd}%** per year. Its effective corporate tax rate is **{tax}%** and interest is fully deductible. What is the after-tax cost of debt, in %? (round to 2 decimals)'
+        prompt: A company issues corporate debt at a pre-tax cost (Kd) of **{kd}%** per year. Its effective corporate tax rate is **{tax}%** and interest is fully deductible. What is the after-tax cost of debt, in %? (round to 2 decimals)
         vars:
-          kd: { min: 5, max: 12, step: 1 }
-          tax: { min: 20, max: 35, step: 5 }
+          kd:
+            min: 5
+            max: 12
+            step: 1
+          tax:
+            min: 20
+            max: 35
+            step: 5
         answer: round(kd * (1 - tax / 100), 2)
         tolerance: 0.05
-        unit: '%'
-        explanation: 'The interest tax shield lowers the effective borrowing cost: after-tax Kd = Kd × (1 − t).'
+        unit: "%"
+        explanation: "The interest tax shield lowers the effective borrowing cost: after-tax Kd = Kd × (1 − t)."
       - id: wacc-weighted
         kind: numeric
-        prompt: 'At market values, a firm is funded with **{wd}%** debt and **{=100 - wd}%** equity. Its cost of equity (Ke) is **{ke}%**, pre-tax cost of debt (Kd) is **{kd}%**, and the tax rate is **{tax}%**. What is its WACC in %? (round to 2 decimals)'
+        prompt: At market values, a firm is funded with **{wd}%** debt and **{=100 - wd}%** equity. Its cost of equity (Ke) is **{ke}%**, pre-tax cost of debt (Kd) is **{kd}%**, and the tax rate is **{tax}%**. What is its WACC in %? (round to 2 decimals)
         vars:
-          wd: { min: 20, max: 50, step: 10 }
-          ke: { min: 11, max: 17, step: 1 }
-          kd: { min: 5, max: 9, step: 1 }
-          tax: { min: 20, max: 30, step: 5 }
+          wd:
+            min: 20
+            max: 50
+            step: 10
+          ke:
+            min: 11
+            max: 17
+            step: 1
+          kd:
+            min: 5
+            max: 9
+            step: 1
+          tax:
+            min: 20
+            max: 30
+            step: 5
         answer: round(((100 - wd) / 100) * ke + (wd / 100) * kd * (1 - tax / 100), 2)
         tolerance: 0.05
-        unit: '%'
-        explanation: 'WACC = We × Ke + Wd × Kd × (1 − t). Remember to apply the (1 − t) tax shield only to debt.'
+        unit: "%"
+        explanation: WACC = We × Ke + Wd × Kd × (1 − t). Remember to apply the (1 − t) tax shield only to debt.
       - id: market-weights
         kind: single
-        prompt: 'When computing WACC for a profitable company whose market capitalization is triple its book equity, which weights should you use?'
+        prompt: When computing WACC for a profitable company whose market capitalization is triple its book equity, which weights should you use?
         options:
-          - { text: 'Current market values of debt and equity, because they reflect the true opportunity cost of replacing capital today', correct: true }
-          - { text: 'Balance-sheet book values, because they are audited and less volatile' }
-          - { text: 'A standard 50% debt and 50% equity split to avoid market noise' }
-          - { text: 'Market value of debt only, since equity carries no contractual coupon' }
-        explanation: 'WACC measures the current opportunity cost of capital. Book weights understate equity and bias WACC downward.'
+          - text: Current market values of debt and equity, because they reflect the true opportunity cost of replacing capital today
+            correct: true
+          - text: Balance-sheet book values, because they are audited and less volatile
+          - text: A standard 50% debt and 50% equity split to avoid market noise
+          - text: Market value of debt only, since equity carries no contractual coupon
+        explanation: WACC measures the current opportunity cost of capital. Book weights understate equity and bias WACC downward.
       - id: discount-rules
         kind: multiple
-        prompt: 'Which principles are correct when choosing a discount rate to value future cash flows?'
+        prompt: Which principles are correct when choosing a discount rate to value future cash flows?
         options:
-          - { text: 'Currency and inflation treatment must match strictly between cash flows and the discount rate', correct: true }
-          - { text: 'A new venture significantly riskier than the core business requires a hurdle rate above historical corporate WACC', correct: true }
-          - { text: 'The interest tax shield reduces effective debt cost only when interest is deductible against taxable income', correct: true }
-          - { text: 'If a firm finances a new business line 100% with a 6% bank loan, the project discount rate must always be 6%' }
-        explanation: 'Discount rates reflect the risk of the project cash flows and must stay consistent in currency, inflation, and tax treatment.'
+          - text: Currency and inflation treatment must match strictly between cash flows and the discount rate
+            correct: true
+          - text: A new venture significantly riskier than the core business requires a hurdle rate above historical corporate WACC
+            correct: true
+          - text: The interest tax shield reduces effective debt cost only when interest is deductible against taxable income
+            correct: true
+          - text: If a firm finances a new business line 100% with a 6% bank loan, the project discount rate must always be 6%
+        explanation: Discount rates reflect the risk of the project cash flows and must stay consistent in currency, inflation, and tax treatment.
+      - id: why-discount
+        kind: single
+        prompt: Why is a euro today worth more than a euro in three years?
+        options:
+          - text: Because of opportunity cost, inflation and risk
+            correct: true
+          - text: Only because of inflation
+          - text: Because accounting requires it
+          - text: It is not worth more
+        explanation: The three reasons add up.
+      - id: loan-rate-trap
+        kind: single
+        prompt: The team discounts a project at 6% because it is the loan rate. What is wrong?
+        options:
+          - text: It ignores the cost of equity and the project's risk
+            correct: true
+          - text: Nothing, it is correct
+          - text: The rate should be 0
+          - text: Inflation should be used
+        explanation: The rate is the risk-adjusted WACC.
+      - id: risk-not-source
+        kind: single
+        prompt: A very risky project is financed with a cheap loan. Which rate do you use?
+        options:
+          - text: A rate matching the project's risk, even if above WACC
+            correct: true
+          - text: The loan rate
+          - text: The company WACC unadjusted
+          - text: Inflation
+        explanation: Financing does not change economic risk.
+      - id: capm-ke
+        kind: numeric
+        prompt: With a **{rf}%** risk-free rate, a beta of **{b}** and a **{p}%** market premium, what is the cost of equity under CAPM? (2 decimals, in %)
+        vars:
+          rf:
+            min: 1
+            max: 5
+            step: 0.5
+          b:
+            min: 0.6
+            max: 1.8
+            step: 0.1
+          p:
+            min: 4
+            max: 7
+            step: 0.5
+        answer: round(rf + b * p, 2)
+        tolerance: 0.01
+        unit: "%"
+        explanation: Ke = Rf + β × market premium.
+      - id: book-weights
+        kind: single
+        prompt: What happens if WACC is weighted with book equity in a profitable company?
+        options:
+          - text: WACC usually comes out too low
+            correct: true
+          - text: WACC comes out exact
+          - text: WACC always rises
+          - text: It has no effect
+        explanation: Book value is usually below market value and increases the weight of debt.
+      - id: currency-consistency
+        kind: single
+        prompt: Cash flows in pesos with inflation included and a WACC in euros without inflation. What is the problem?
+        options:
+          - text: Inconsistent currency and inflation between cash flows and rate
+            correct: true
+          - text: None
+          - text: WACC is too high
+          - text: Cash flows are missing
+        explanation: Nominal cash flows with a nominal rate and the same currency.
+      - id: wacc-order
+        kind: order
+        prompt: Put the WACC calculation in order.
+        steps:
+          - Estimate the cost of equity with CAPM
+          - Calculate the after-tax cost of debt
+          - Obtain market values of equity and debt
+          - Calculate the weights
+          - Weight the two costs
+        explanation: Costs, weights and weighting.
+      - id: discount-order
+        kind: order
+        prompt: Put the comparison of cash flows from different dates in order.
+        steps:
+          - Choose the rate according to risk
+          - Check currency and inflation consistency
+          - Discount each cash flow to today
+          - Add up the present values
+          - Analyze sensitivity to the rate
+        explanation: Everything to the same date before adding.
+      - id: tax-shield-fill
+        kind: fill
+        prompt: The tax saving from deductible interest is called the tax ______.
+        accept:
+          - shield
+        explanation: That is why the cost of debt is Kd × (1 − t).
+      - id: capm-fill
+        kind: fill
+        prompt: The model that estimates the cost of equity as Rf + β × market premium is abbreviated ______.
+        accept:
+          - CAPM
+        explanation: Capital Asset Pricing Model.

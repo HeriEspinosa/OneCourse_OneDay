@@ -5,37 +5,76 @@ objective: Seleccionar y diseñar experimentos rápidos con criterios de éxito 
 minutes: 50
 ---
 
-## Máxima señal con el mínimo código
+## Situación real
 
-Un experimento de descubrimiento no busca construir software escalable, sino **reducir incertidumbre sobre un acto de fe en días** en lugar de descubrir el error tras meses de ingeniería. El criterio de selección es directo: elegir la prueba más barata capaz de medir **comportamiento real** (clics, tiempo invertido, archivos reales compartidos, compromiso comercial o uso efectivo) en vez de opiniones hipotéticas («¿usarías esto si existiera?»).
+El trío de Facturia ya sabe qué supuesto probar primero: «al menos 6 de cada 10 usuarios que reciben un aviso lo abren y corrigen el dato antes de enviar». El ingeniero propone construir una versión mínima de la revisión automática en tres semanas «para tener datos reales». El diseñador prefiere una encuesta: «¿te ayudaría que te avisáramos de errores antes de enviar?». Marta, la product manager, intuye que ninguna de las dos opciones es la adecuada. Quiere una prueba que dé evidencia sólida en días, no en semanas.
 
-## Catálogo de pruebas rápidas y cuándo usar cada una
+## El concepto
 
-Cada técnica responde mejor a determinadas categorías de riesgo y nivel de madurez de la solución:
+**Máxima señal con el mínimo código.** Un experimento de discovery no construye software escalable: reduce la incertidumbre sobre un acto de fe en días. El criterio es elegir la prueba más barata que mida **comportamiento real** (clics, datos reales introducidos, compromisos, uso) y no opiniones sobre el futuro («¿usarías esto?»). Lo que las personas dicen que harán predice mal lo que hacen.
+
+**Catálogo de pruebas.**
 
 | Experimento | Cómo funciona | Qué valida mejor | Cuándo evitarlo |
 |---|---|---|---|
-| **Entrevista de hechos pasados** | Indagar episodios recientes y alternativas actuales del usuario | Existencia del dolor y contexto (deseabilidad temprana) | Para estimar disposición futura a pagar con preguntas hipotéticas |
-| **Puerta falsa (*Fake Door*)** | Botón, enlace o *landing* que anuncia una función aún inexistente; al pulsar, informa con honestidad y ofrece lista de espera o entrevista | Intención real de uso sobre tráfico existente (**deseabilidad**) | En flujos críticos (pagos, alertas legales) o sin límite de tráfico |
-| **Conserje (*Concierge*)** | El equipo entrega el resultado **manualmente y de forma transparente** a pocos clientes reales (hojas de cálculo, correo, llamadas) | **Deseabilidad**, valor real del resultado y reglas de negocio ocultas | Cuando la interfaz interactiva en tiempo real es el núcleo del valor |
-| **Mago de Oz (*Wizard of Oz*)** | Interfaz aparentemente funcional respaldada por trabajo humano detrás del telón | **Deseabilidad y usabilidad** del flujo interactivo antes de automatizar o entrenar IA | Cuando no puedes cumplir tiempos de respuesta creíbles o violas acuerdos de privacidad |
-| **Prototipo interactivo** | Flujos clicables de baja o media fidelidad evaluados con tareas realistas | **Usabilidad** y comprensión de conceptos | Como sustituto de pruebas de demanda o disposición a pagar |
-| **Spike técnico (*PoC*)** | Código desechable acotado (1–2 días) para medir APIs, precisión o latencia | **Factibilidad** y costes unitarios (**viabilidad**) | Si el problema o la deseabilidad aún no tienen ninguna evidencia |
+| Entrevista sobre hechos pasados | Indagar episodios recientes y alternativas actuales | Que el problema existe y su contexto | Para estimar si pagarán en el futuro |
+| Puerta falsa | Un botón o página anuncia algo que aún no existe y explica con honestidad que está en evaluación | Intención real de uso con tráfico existente | En flujos críticos como pagos o avisos legales |
+| Conserje | El equipo entrega el resultado a mano, de forma transparente, a pocos clientes | Valor del resultado y reglas ocultas | Si la interacción en tiempo real es el núcleo del valor |
+| Mago de Oz | Una interfaz que parece automática, pero con personas detrás | Deseabilidad y usabilidad antes de automatizar | Si no se pueden cumplir tiempos creíbles o la privacidad |
+| Prototipo interactivo | Flujos clicables probados con tareas realistas | Usabilidad y comprensión | Como sustituto de pruebas de demanda |
+| Spike técnico | Código desechable de uno o dos días | Factibilidad y costes | Si aún no hay evidencia de deseabilidad |
 
-## Protocolo mínimo para evitar el autoengaño
+**Protocolo contra el autoengaño.** Sin reglas previas, cualquier resultado se puede racionalizar. Antes de empezar, el trío deja por escrito cinco elementos:
 
-Diseñar un experimento sin reglas previas invita a racionalizar cualquier resultado flojo. Antes de ejecutar la prueba, el trío debe dejar escritos cinco elementos:
+1. **Supuesto falsable,** tomado del mapa de supuestos.
+2. **Métrica de comportamiento** observable.
+3. **Umbral de decisión:** qué valor confirma el supuesto y cuál obliga a descartar o cambiar. Entre ambos queda una zona inconclusa.
+4. **Ventana y muestra:** duración fija y número mínimo de observaciones.
+5. **Salvaguarda ética:** consentimiento cuando se usan datos reales y comunicación transparente.
 
-1. **Supuesto falsable** exacto tomado de la matriz de riesgo frente a evidencia.
-2. **Métrica conductual** observable (por ejemplo, porcentaje de cuentas que completan el flujo o suben datos reales).
-3. **Umbral previo de decisión:** qué valor confirma el supuesto y qué valor obliga a pivotar o descartar (por ejemplo, «≥ 4 de 6 clientes corrigen al menos una incidencia real en el piloto Conserje»).
-4. **Ventana y muestra acotadas:** duración fija y número mínimo de observaciones para cerrar la prueba sin eternizarla.
-5. **Salvaguarda de confianza y ética:** consentimiento explícito cuando se procesan datos reales y plan de comunicación transparente.
+**Escalar la evidencia.** Las pruebas se encadenan de menos a más coste: primero una prueba de 48 horas (puerta falsa, conserje o Mago de Oz) y, solo si supera el umbral, un prototipo o un spike más caro. Cada paso compra el derecho a invertir en el siguiente.
 
-- ✗ **Mover la portería:** fijar el listón después de ver resultados bajos («solo clicó el 2 %, pero eran usuarios clave»).
-- ✗ **Construir sobre encuestas de intención:** convertir un «4,3/5 en interés» en ocho semanas de desarrollo sin observar comportamiento real.
-- ✓ **Validación escalonada:** arrancar en 48 horas con puerta falsa o conserje; escalar a prototipo interactivo y *spike* técnico únicamente si el supuesto de mayor riesgo supera el umbral acordado.
+**Ética.** Una puerta falsa mal hecha erosiona la confianza. Hay que limitarla a una parte pequeña del tráfico, no interrumpir tareas obligatorias, no cobrar por algo que no existe, explicar con honestidad que la función está en evaluación y apagarla al alcanzar la muestra.
 
-:::callout[Ética en puertas falsas y Mago de Oz]{type="warning"}
-Una puerta falsa mal ejecutada erosiona la confianza y dispara tickets de soporte. Limítala a una fracción pequeña del tráfico, nunca interrumpas una tarea obligatoria ni cobres por algo inexistente, explica con transparencia que la función está en evaluación y apágala en cuanto alcances tu muestra objetivo.
+## Ejemplo trabajado
+
+Marta descarta las dos propuestas: la encuesta mide opiniones y la versión mínima tarda semanas. El trío diseña un **Mago de Oz**.
+
+1. **Supuesto.** Al menos 6 de cada 10 usuarios que reciben un aviso lo abren y corrigen el dato antes de enviar.
+2. **Prueba.** Durante dos semanas, en las cuentas nuevas que lo aceptan, una persona de soporte revisa cada borrador de primera factura. Si encuentra un error, envía un aviso dentro de la aplicación con el mismo diseño que tendría la versión automática.
+3. **Umbrales previos.** El supuesto se confirma con un 60 % o más y se descarta por debajo del 30 %. Entre ambos valores, el resultado es inconcluso y se rediseña la prueba. Hacen falta al menos 25 usuarios con aviso.
+4. **Resultado.** De 40 cuentas, 31 reciben al menos un aviso y 21 corrigen el dato antes de enviar: un 68 %. Supera el umbral.
+5. **Aprendizaje inesperado.** El 70 % de los errores son del mismo tipo: el IVA de servicios a clientes de otros países. Esto cambia el alcance: la primera versión solo necesita cubrir ese caso.
+6. **Siguiente paso.** Un prototipo para comprobar que los usuarios entienden cómo corregir ese IVA y un spike de dos días sobre las reglas fiscales.
+
+En dos semanas, el trío tiene evidencia de comportamiento real y un alcance cinco veces menor que el previsto.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Encuestas de intención | Miden opiniones, no comportamiento | Observar lo que hacen |
+| Construir para «tener datos» | Semanas antes de aprender | La prueba más barata que mida comportamiento |
+| Mover la portería | Se racionaliza un mal resultado | Umbrales escritos antes de empezar |
+| Pruebas eternas | No se llega a decidir | Ventana y muestra fijadas |
+| Spike antes de saber si lo quieren | Se resuelve el riesgo equivocado | Primero el acto de fe |
+| Puertas falsas sin límites | Se pierde la confianza | Poco tráfico, transparencia y fin claro |
+
+## Criterio profesional
+
+Un buen trío elige la prueba por el supuesto que quiere refutar y por su coste, no por costumbre. Mide comportamiento, no opiniones. Escribe los umbrales antes de ver los datos y los respeta, incluso cuando el resultado no gusta. Escala la inversión solo cuando la evidencia lo justifica, cuida la confianza de los usuarios y está atento a lo que aprende sin haberlo buscado.
+
+## Checklist
+
+- [ ] El experimento prueba un supuesto concreto del mapa.
+- [ ] Mide comportamiento real.
+- [ ] Es la prueba más barata capaz de responder.
+- [ ] Los umbrales de éxito y descarte están escritos antes.
+- [ ] Hay una ventana y una muestra mínima.
+- [ ] Hay consentimiento y transparencia.
+- [ ] La inversión se escala solo si se supera el umbral.
+- [ ] Se registran los aprendizajes inesperados.
+
+:::callout[Idea clave]{type="key"}
+Elige la prueba más barata que mida comportamiento real, escribe los umbrales antes de empezar y escala la inversión solo cuando la evidencia lo justifique.
 :::

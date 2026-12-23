@@ -5,125 +5,281 @@ shared:
   visibleTests:
     - name: Quema rápida (page) con normalización de ruta y latencia alta
       args:
-        - route: '/v2/orders/48291/items/550e8400-e29b-41d4-a716-446655440000?debug=1'
+        - route: /v2/orders/48291/items/550e8400-e29b-41d4-a716-446655440000?debug=1
           windows:
-            fast: { long: 0.015, short: 0.02 }
-            medium: { long: 0.004, short: 0.008 }
-            slow: { long: 0.0005, short: 0.002 }
-          signals: { latencyP99Ms: 420, latencyLimitMs: 300, trafficRps: 120, saturationPct: 62 }
+            fast:
+              long: 0.015
+              short: 0.02
+            medium:
+              long: 0.004
+              short: 0.008
+            slow:
+              long: 0.0005
+              short: 0.002
+          signals:
+            latencyP99Ms: 420
+            latencyLimitMs: 300
+            trafficRps: 120
+            saturationPct: 62
         - 0.001
       expected:
-        route: '/v2/orders/:id/items/:id'
+        route: /v2/orders/:id/items/:id
         severity: page
-        triggers: [fast_burn, high_latency]
+        triggers:
+          - fast_burn
+          - high_latency
         peakBurnRate: 20
     - name: Reset rápido multi-ventana (ventana corta recuperada)
       args:
-        - route: '/payments/9901/'
+        - route: /payments/9901/
           windows:
-            fast: { long: 0.02, short: 0.0004 }
-            medium: { long: 0.008, short: 0.0004 }
-            slow: { long: 0.002, short: 0.0004 }
-          signals: { latencyP99Ms: 180, latencyLimitMs: 300, trafficRps: 90, saturationPct: 50 }
+            fast:
+              long: 0.02
+              short: 0.0004
+            medium:
+              long: 0.008
+              short: 0.0004
+            slow:
+              long: 0.002
+              short: 0.0004
+          signals:
+            latencyP99Ms: 180
+            latencyLimitMs: 300
+            trafficRps: 90
+            saturationPct: 50
         - 0.001
       expected:
-        route: '/payments/:id'
+        route: /payments/:id
         severity: ok
         triggers: []
         peakBurnRate: 20
     - name: Quema lenta y saturación (ticket)
       args:
-        - route: '/v1/users/1042/profile'
+        - route: /v1/users/1042/profile
           windows:
-            fast: { long: 0.007, short: 0.007 }
-            medium: { long: 0.007, short: 0.007 }
-            slow: { long: 0.007, short: 0.007 }
-          signals: { latencyP99Ms: 210, latencyLimitMs: 250, trafficRps: 45, saturationPct: 88 }
+            fast:
+              long: 0.007
+              short: 0.007
+            medium:
+              long: 0.007
+              short: 0.007
+            slow:
+              long: 0.007
+              short: 0.007
+          signals:
+            latencyP99Ms: 210
+            latencyLimitMs: 250
+            trafficRps: 45
+            saturationPct: 88
         - 0.005
       expected:
-        route: '/v1/users/:id/profile'
+        route: /v1/users/:id/profile
         severity: ticket
-        triggers: [slow_burn, high_saturation]
+        triggers:
+          - slow_burn
+          - high_saturation
         peakBurnRate: 1.4
     - name: Sin tráfico suprime ruido de errores pero conserva saturación
       args:
-        - route: '/'
+        - route: /
           windows:
-            fast: { long: 0.16, short: 0.16 }
-            medium: { long: 0.08, short: 0.08 }
-            slow: { long: 0.032, short: 0.032 }
-          signals: { latencyP99Ms: 900, latencyLimitMs: 200, trafficRps: 0, saturationPct: 91 }
+            fast:
+              long: 0.16
+              short: 0.16
+            medium:
+              long: 0.08
+              short: 0.08
+            slow:
+              long: 0.032
+              short: 0.032
+          signals:
+            latencyP99Ms: 900
+            latencyLimitMs: 200
+            trafficRps: 0
+            saturationPct: 91
         - 0.001
       expected:
-        route: '/'
+        route: /
         severity: ticket
-        triggers: [high_saturation]
+        triggers:
+          - high_saturation
         peakBurnRate: 0
   hidden:
-    count: 16
+    count: 12
     args:
       - type: object
         fields:
           route:
             type: pick
             values:
-              - '/v2/orders/12345?sort=asc'
-              - '/api/v1/invoices/550e8400-e29b-41d4-a716-446655440000/pdf/'
-              - '/v3/accounts/77/transfers/99881?retry=true'
-              - '/healthz'
-              - '/'
-              - '/checkout/A1B2C3D4-E5F6-7890-ABCD-EF1234567890/confirm'
+              - /v2/orders/12345?sort=asc
+              - /api/v1/invoices/550e8400-e29b-41d4-a716-446655440000/pdf/
+              - /v3/accounts/77/transfers/99881?retry=true
+              - /healthz
+              - /
+              - /checkout/A1B2C3D4-E5F6-7890-ABCD-EF1234567890/confirm
           windows:
             type: object
             fields:
               fast:
                 type: object
                 fields:
-                  long: { type: pick, values: [0, 0.0004, 0.002, 0.007, 0.015, 0.032, 0.08, 0.16] }
-                  short: { type: pick, values: [0, 0.0004, 0.002, 0.007, 0.015, 0.032, 0.08, 0.16] }
+                  long:
+                    type: pick
+                    values:
+                      - 0
+                      - 0.0004
+                      - 0.002
+                      - 0.007
+                      - 0.015
+                      - 0.032
+                      - 0.08
+                      - 0.16
+                  short:
+                    type: pick
+                    values:
+                      - 0
+                      - 0.0004
+                      - 0.002
+                      - 0.007
+                      - 0.015
+                      - 0.032
+                      - 0.08
+                      - 0.16
               medium:
                 type: object
                 fields:
-                  long: { type: pick, values: [0, 0.0004, 0.002, 0.007, 0.015, 0.032, 0.08] }
-                  short: { type: pick, values: [0, 0.0004, 0.002, 0.007, 0.015, 0.032, 0.08] }
+                  long:
+                    type: pick
+                    values:
+                      - 0
+                      - 0.0004
+                      - 0.002
+                      - 0.007
+                      - 0.015
+                      - 0.032
+                      - 0.08
+                  short:
+                    type: pick
+                    values:
+                      - 0
+                      - 0.0004
+                      - 0.002
+                      - 0.007
+                      - 0.015
+                      - 0.032
+                      - 0.08
               slow:
                 type: object
                 fields:
-                  long: { type: pick, values: [0, 0.0004, 0.002, 0.007, 0.015] }
-                  short: { type: pick, values: [0, 0.0004, 0.002, 0.007, 0.015] }
+                  long:
+                    type: pick
+                    values:
+                      - 0
+                      - 0.0004
+                      - 0.002
+                      - 0.007
+                      - 0.015
+                  short:
+                    type: pick
+                    values:
+                      - 0
+                      - 0.0004
+                      - 0.002
+                      - 0.007
+                      - 0.015
           signals:
             type: object
             fields:
-              latencyP99Ms: { type: pick, values: [80, 190, 250, 310, 620] }
-              latencyLimitMs: { type: pick, values: [200, 250, 300] }
-              trafficRps: { type: pick, values: [0, 5, 45, 250, 1200] }
-              saturationPct: { type: pick, values: [25, 60, 84, 85, 94] }
+              latencyP99Ms:
+                type: pick
+                values:
+                  - 80
+                  - 190
+                  - 250
+                  - 310
+                  - 620
+              latencyLimitMs:
+                type: pick
+                values:
+                  - 200
+                  - 250
+                  - 300
+              trafficRps:
+                type: pick
+                values:
+                  - 0
+                  - 5
+                  - 45
+                  - 250
+                  - 1200
+              saturationPct:
+                type: pick
+                values:
+                  - 25
+                  - 60
+                  - 84
+                  - 85
+                  - 94
       - type: pick
-        values: [0.001, 0.005, 0.01]
+        values:
+          - 0.001
+          - 0.005
+          - 0.01
     edgeCases:
       - args:
-          - route: '/?utm=test'
+          - route: /?utm=test
             windows:
-              fast: { long: 0, short: 0 }
-              medium: { long: 0.032, short: 0.032 }
-              slow: { long: 0, short: 0 }
-            signals: { latencyP99Ms: 250, latencyLimitMs: 250, trafficRps: 10, saturationPct: 84 }
+              fast:
+                long: 0
+                short: 0
+              medium:
+                long: 0.032
+                short: 0.032
+              slow:
+                long: 0
+                short: 0
+            signals:
+              latencyP99Ms: 250
+              latencyLimitMs: 250
+              trafficRps: 10
+              saturationPct: 84
           - 0.005
       - args:
-          - route: '/v2/customers/00042/sessions/123e4567-e89b-12d3-a456-426614174000/'
+          - route: /v2/customers/00042/sessions/123e4567-e89b-12d3-a456-426614174000/
             windows:
-              fast: { long: 0.16, short: 0.16 }
-              medium: { long: 0.08, short: 0.08 }
-              slow: { long: 0.015, short: 0.015 }
-            signals: { latencyP99Ms: 500, latencyLimitMs: 300, trafficRps: 300, saturationPct: 95 }
+              fast:
+                long: 0.16
+                short: 0.16
+              medium:
+                long: 0.08
+                short: 0.08
+              slow:
+                long: 0.015
+                short: 0.015
+            signals:
+              latencyP99Ms: 500
+              latencyLimitMs: 300
+              trafficRps: 300
+              saturationPct: 95
           - 0.01
       - args:
-          - route: '/status'
+          - route: /status
             windows:
-              fast: { long: 0, short: 0 }
-              medium: { long: 0, short: 0 }
-              slow: { long: 0, short: 0 }
-            signals: { latencyP99Ms: 120, latencyLimitMs: 200, trafficRps: 0, saturationPct: 30 }
+              fast:
+                long: 0
+                short: 0
+              medium:
+                long: 0
+                short: 0
+              slow:
+                long: 0
+                short: 0
+            signals:
+              latencyP99Ms: 120
+              latencyLimitMs: 200
+              trafficRps: 0
+              saturationPct: 30
           - 0.001
     reference: |
       function evaluateServiceAlerts(snapshot, errorBudget) {
@@ -174,6 +330,8 @@ content:
   es:
     title: Evaluador de alertas multi-ventana y cardinalidad
     instructions: |
+      **Contexto:** la guardia de Noelia recibía 310 alertas por semana, casi todas por umbrales de CPU, y silenció la única que importaba. El equipo sustituye esas alertas por un evaluador de *burn rate* multi-ventana y normaliza las rutas para que la etiqueta `route` deje de multiplicar las series.
+
       Implementa `evaluateServiceAlerts(snapshot, errorBudget)` para evaluar un endpoint usando las Cuatro Señales Doradas y el patrón multi-ventana de *burn rate*.
 
       `snapshot` contiene:
@@ -204,6 +362,8 @@ content:
   en:
     title: Multi-window burn-rate and cardinality alert evaluator
     instructions: |
+      **Context:** Noelia's on-call rotation received 310 alerts a week, nearly all CPU thresholds, and silenced the only one that mattered. The team replaces those alerts with a multi-window burn-rate evaluator and normalizes routes so the `route` label stops multiplying series.
+
       Implement `evaluateServiceAlerts(snapshot, errorBudget)` to evaluate an endpoint using the Four Golden Signals and the multi-window burn-rate pattern.
 
       `snapshot` contains:

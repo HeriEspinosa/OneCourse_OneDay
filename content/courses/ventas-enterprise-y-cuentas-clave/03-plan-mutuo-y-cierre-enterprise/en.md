@@ -5,32 +5,72 @@ objective: Structure a Mutual Action Plan with the economic buyer to unblock sec
 minutes: 50
 ---
 
-## What a Mutual Action Plan is and when to introduce it
+## The real-world situation
 
-A **Mutual Action Plan (MAP)**—also called a mutual close plan—is a shared, living project timeline co-owned by buyer and seller that works **backward from the customer's business go-live date** to today. Never anchor it to your fiscal quarter-end: an enterprise buying committee does not care about your quota, only about its own compelling event (a regulatory audit, a legacy contract renewal cliff, or a peak operational deadline).
+Andrés has access to Carlos, Meridian Group's CFO, and the business case is approved. But the quarter closes in four weeks and nothing is moving: security has not opened the questionnaire, legal sent back the master agreement with 40 changes and procurement demands a 20% discount "to be able to continue." Meridian faces a regulatory audit in 14 weeks and implementation takes 8. If nothing is signed within 4 weeks, Meridian will reach the audit without the platform. Andrés needs a plan that buyer and seller follow together.
 
-Introduce the MAP right after discovery confirms quantified business impact and a target go-live date, as you enter formal evaluation. Bringing it out in the final week of the quarter looks like a closing tactic rather than joint risk management.
+## The concept
 
-## Anatomy of a MAP that actually unblocks the close
+**What a Mutual Action Plan is.** A mutual action plan (MAP) is a shared, living document, edited by buyer and seller, that plans **backwards** every milestone from the **customer's go-live date**. Never from the seller's quarter end: the buying committee is not in a hurry for anyone's quota but for its own **critical event**, such as an audit, a contract expiring or an operational peak.
 
-Every line item needs five explicit fields with zero ambiguity: **verifiable milestone**, **named owner** (buyer or seller—never "TBD" or "Legal"), **target date**, **dependencies**, and **status**. On six-figure deals, the difference between closing on schedule and slipping six weeks comes down to running four workstreams in **parallel**:
+**When to introduce it.** As soon as discovery confirms the economic impact and the target date, at the start of evaluation. Presenting it in the last week of the quarter feels like pressure, not joint risk management.
 
-| Parallel workstream | Key verifiable milestone | Typical owners | Risk if run sequentially at the end |
+**The anatomy of each line.** Five unambiguous fields: **verifiable milestone**, **named owner** (never "Legal" or "TBD"), **date**, **dependencies** and **status**.
+
+**Four parallel tracks.** In six-figure contracts, the difference between closing on time or six weeks late lies in running these tracks at once, not one after another:
+
+| Track | Key milestone | Typical owners | Risk if run in series at the end |
 |---|---|---|---|
-| **Business case** | ROI and budget sign-off by the economic buyer | Champion + VP/CFO | Deal stalls in investment review for lack of urgency |
-| **Security (InfoSec)** | Trust Center packet (SOC 2 Type II, ISO 27001, DPA) and questionnaire sign-off | Security architect + SE | 3–6 week security backlog pushes implementation past deadline |
-| **Legal (MSA/DPA)** | Executive resolution of redlines (liability cap, IP, SLA, exit terms) | Buyer counsel + Seller counsel | Slow redline ping-pong with no executive escalation path |
-| **Procurement** | Vendor onboarding, payment terms, and purchase order (PO) issuance | Procurement lead + AE | Last-minute unilateral discount demand with no trade-off |
+| Business case | Return and budget approved by the economic buyer | Champion and CFO | It stalls at the finance committee |
+| Security | Trust package (SOC 2 Type II, ISO 27001, DPA) and questionnaire closed | Head of security and solutions engineer | A 3-to-6-week queue |
+| Legal | Master agreement and DPA changes agreed | Legal on both sides | Slow exchange of drafts |
+| Procurement | Supplier onboarding, payment terms and purchase order | Procurement and account executive | A last-minute discount demand |
 
-## Unblocking security, procurement, and quarter-end pressure
+**Unblocking without giving away margin.**
 
-When a six-figure enterprise deal gets stuck across InfoSec, Legal, and Procurement, begging or slashing price only makes the bottleneck worse:
+- **Do not anchor discounts to quarter end.** "Sign before the 31st and I'll take off 15%" teaches procurement to always wait until the 30th and destroys price credibility.
+- **Share the trust package early:** security report, data architecture, subprocessor list and standard DPA from evaluation onward, plus a 45-minute technical session to resolve questions in hours.
+- **Escalate legal at executive level:** one call between legal leads with decision power settles in an hour what emails drag out for weeks.
+- **Give-get discipline:** every concession requires a measurable, dated counterpart, such as a multi-year contract, annual prepayment or signing tied to the start date.
 
-- ✗ **Tying discounts to your fiscal deadline**: saying "sign by the 31st for 15% off" trains Procurement to stall every signature until day 30 and undermines list-price credibility.
-- ✗ **Running Security, Legal, and Procurement sequentially**: waiting for final security approval before sending the Master Services Agreement (MSA) adds avoidable weeks to the critical path.
-- ✓ **Front-loading your Trust Center packet**: share SOC 2 Type II documentation, data-flow architecture, sub-processor lists, and your standard DPA early in evaluation, and book a live 45-minute technical walkthrough to close open security items in hours rather than weeks of email threads.
-- ✓ **Enforcing give-get discipline with Procurement**: every commercial concession (onboarding credit, license ramp, or renewal uplift cap) requires a dated, measurable trade-off—multi-year commitment, annual prepayment, Net-30 terms, or signed PO locked to the go-live schedule validated with the economic buyer.
+**A qualification signal.** If the buyer refuses to put internal names and dates in the plan, it is rarely a lack of time: it usually means there is no critical event, executive sponsorship is missing or the project is exploratory.
 
-:::callout[When a buyer refuses to co-own the MAP, you have a qualification signal]{type="info"}
-Pushback against adding internal owners and dates to a shared plan rarely means "too much paperwork." It usually reveals a missing compelling event, weak executive sponsorship, or an exploratory project. Uncovering that gap six weeks early protects both your forecast and your team's time.
+## Worked example
+
+1. **Plan backwards.** Audit in week 14; 8-week implementation; signature in week 4 at the latest. Andrés presents it this way to Lucía and Carlos: the deadline is Meridian's, not AtlasGrid's.
+2. **The plan.** Together they write 18 milestones with owners and dates. Carlos assigns someone from the finance team to follow procurement.
+3. **Security.** Andrés shares the trust package the same day and arranges a 45-minute session with the head of security: the questionnaire closes in 6 days instead of 4 weeks.
+4. **Legal.** Of the 40 changes, 32 are accepted using the standard template. The remaining 8, mainly the liability cap, are settled in one call between legal leads.
+5. **Procurement.** Faced with the 20% discount, Andrés offers 8% in exchange for a 3-year contract with annual prepayment and signature in week 4. Procurement accepts.
+
+The contract is signed in week 4 and implementation starts in time for the audit.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Planning from your quarter end | The customer does not care about your quota | Plan backwards from their critical event |
+| A MAP in the last week | It feels like pressure | Introduce it at the start of evaluation |
+| Generic owners | Nobody feels responsible | Named owners and dates |
+| Security, legal and procurement in series | Weeks of delay | Parallel tracks |
+| A discount for closing this month | Procurement learns to wait | Give-get with a counterpart |
+| Ignoring a refusal to co-edit the plan | A false forecast | Treat it as a qualification signal |
+
+## Professional judgment
+
+People who run an enterprise close with judgment plan backwards from the customer's critical event, co-edit the plan with the economic buyer and run security, legal and procurement in parallel. They protect margin with give-get discipline and use the customer's willingness to commit to the plan as one more test of the opportunity's quality.
+
+## Checklist
+
+- [ ] The plan starts from the customer's critical event.
+- [ ] The MAP is introduced at the start of evaluation.
+- [ ] Every milestone has a named owner and a date.
+- [ ] The economic buyer has validated the plan.
+- [ ] Security, legal and procurement move in parallel.
+- [ ] The trust package is shared early.
+- [ ] Every concession has a dated counterpart.
+- [ ] A refusal to co-edit the plan is treated as a risk signal.
+
+:::callout[Key idea]{type="key"}
+The mutual action plan is built backwards from the customer's critical event, not from your quarter. With names, dates and parallel tracks, security, legal and procurement stop being last-day surprises.
 :::

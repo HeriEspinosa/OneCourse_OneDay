@@ -5,36 +5,72 @@ objective: Design value-based Good-Better-Best tiers, interpret Van Westendorp r
 minutes: 50
 ---
 
-## Value-based pricing versus cost-plus
+## The real-world situation
 
-Three anchors govern pricing decisions: **cost-plus**, **competitor matching**, and **value-based pricing**. Cost sets only your **floor** (below it you burn cash); willingness to pay (WTP), grounded in the economic advantage over the buyer's next-best alternative, defines the **ceiling**.
+Celia leads pricing at Flotia, fleet management software for delivery companies. The price was set years ago with a simple rule: cost per vehicle plus 40%. There are three plans, but the cheapest includes almost everything, so 78% of mid-sized companies choose it and average revenue per account has been flat for two years. The top plan hides multi-factor authentication, and two large customers have complained in writing. When the board asks to raise prices, nobody knows how much customers are willing to pay or how much volume can be lost without losing money.
 
-Quantify that ceiling with **Economic Value Estimation (EVE)**:
+## The concept
 
-> EVE = reference price + positive differentiation value − switching costs
+**Three reference points for pricing.** **Cost-plus** only sets the **floor**: below it, you destroy cash. **Competitive parity** positions the price in the market. **Value-based pricing** uses willingness to pay (WTP), which comes from the economic benefit compared with the customer's current alternative, and sets the **ceiling**. To quantify it, use **Economic Value Estimation** (EVE):
 
-A durable price typically captures **15% to 35%** of the differentiation value above the reference price, leaving an indisputable return for the buyer. Pricing also carries the sharpest operating leverage on the income statement: in a business running a 20% operating margin, a 5% price increase at flat volume boosts operating profit by **25%** (`5% ÷ 20%`). When assessing a price rise, the maximum tolerable volume drop that preserves total contribution margin equals `ΔP ÷ (CM% + ΔP)`.
+> EVE = price of the reference alternative + positive differential value − switching costs
 
-## Good-Better-Best architecture without cannibalization
+A competitive price usually captures 15% to 35% of the differential value, leaving the buyer an obvious return.
 
-Packaging into three tiers (*Good*, *Better*, *Best*) captures distinct willingness to pay through explicit **versioning fences**: value-metric allowances, team workflows, key integrations, governance, and service-level agreements (SLAs).
+**Price leverage.** With a 20% operating margin, raising price 5% without losing volume lifts operating profit by 25% (5% ÷ 20%). And the volume drop you can tolerate after an increase before losing contribution margin is:
 
-| Tier | Commercial role | Target buyer | Recommended fence |
+> maximum volume drop = ΔP ÷ (CM + ΔP)
+
+where ΔP is the price increase and CM the contribution margin, both as a percentage of the current price.
+
+**Good-Better-Best architecture.** Three tiers capture different willingness to pay through **fences**: limits on the value metric, collaboration features, integrations, governance and service levels.
+
+| Tier | Role | Profile | Fence |
 |---|---|---|---|
-| **Good** (*Starter*) | Low-friction entry point | Small teams or single-location shops | Core workflow with clear usage caps |
-| **Better** (*Growth*) | Anchor tier where most buyers land | Mid-market teams scaling repeatable ops | Automation, integrations, and team collaboration |
-| **Best** (*Enterprise*) | High-value capture in complex accounts | Large organizations with compliance needs | SSO/SAML, audit logs, granular roles, and SLA |
+| Good | Low-friction entry | Small teams | Basic capacity and clear limits |
+| Better | Anchor plan where most converge | Mid-sized companies | Automations, integrations, advanced collaboration |
+| Best | Value capture in complex accounts | Enterprises | Single sign-on, audit logs, fine-grained permissions, service levels |
 
-- ✗ **Overstuffing the Good tier**: if 80% of mid-market buyers get everything they need in your cheapest tier, downward cannibalization stalls average revenue per account (ARPA).
-- ✗ **Gating baseline security in Best**: locking multi-factor authentication (MFA) or basic encryption behind an enterprise plan erodes buyer trust and violates modern security expectations.
-- ✓ **Mapping each tier to a distinct buyer profile**: stepping from *Good* to *Better* unlocks team productivity, while stepping to *Best* unlocks governance, compliance, and scale.
+Basic security, such as multi-factor authentication, should not be a luxury of the top tier.
 
-## Measuring willingness to pay with Van Westendorp
+**Van Westendorp.** The price sensitivity meter asks customers in one segment for four thresholds: too cheap (they doubt the quality), cheap (a bargain), expensive (needs thought) and too expensive (ruled out). Crossing the cumulative curves, the acceptable range runs from the **point of marginal cheapness** (too cheap × expensive) to the **point of marginal expensiveness** (too expensive × cheap). It measures stated perception: always segment and validate with real purchases.
 
-The **Van Westendorp Price Sensitivity Meter (PSM)** asks respondents within a homogeneous segment four questions about a clearly scoped offer: at what price is it **too cheap** (quality becomes suspect), **cheap** (a bargain), **expensive** (worth thinking twice, yet still considered), and **too expensive** (rejected outright).
+## Worked example
 
-Plotting cumulative frequencies reveals the **Range of Acceptable Prices**: the **Point of Marginal Cheapness (PMC)** (where *too cheap* intersects *expensive*) sets the lower bound, and the **Point of Marginal Expensiveness (PME)** (where *too expensive* intersects *cheap*) sets the upper bound. The intersection of *too cheap* and *too expensive* marks the **Optimal Price Point (OPP)** of minimal perceived resistance.
+Celia redesigns the offer for mid-sized companies:
 
-:::callout[Segment respondents before reading Van Westendorp curves]{type="info"}
-Van Westendorp captures stated perception, not actual checkout behavior. Pooling solo operators and 500-person enterprises into one chart produces a meaningless middle ground; always segment by buyer persona, pair with conjoint analysis when testing feature bundles, and validate final prices through live offers.
+1. **Value.** The usual alternative is a spreadsheet plus a basic tracker at €8 per vehicle a month. Flotia saves about €22 per vehicle a month in fuel and planning hours, with an estimated switching cost of €2 a month in the first year. EVE = 8 + 22 − 2 = **€28**. The current €12 price captures only 18% of the differential value.
+2. **Van Westendorp.** With 140 responses from mid-sized companies, the acceptable range runs from €13 to €19 per vehicle.
+3. **Tiers.** Good at €11 (tracking and basic routes, up to 15 vehicles); Better at €16 (route optimization, ERP integrations, alerts); Best at €21 (single sign-on, audit logs and service levels). Multi-factor authentication moves into every plan.
+4. **Volume risk.** For mid-sized accounts moving from €12 to €16 (ΔP of 33%) with a 75% contribution margin, the maximum tolerable drop is 33 ÷ (75 + 33) ≈ **31%**. Forecast churn is 6%.
+
+Six months later, 61% of mid-sized companies choose Better and average revenue per account is up 29%.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Setting price with cost-plus | Ignores value and leaves money uncaptured | Cost as the floor; value as the ceiling |
+| An overloaded entry plan | Most customers never upgrade | Fences aligned with different profiles |
+| Basic security only in the top tier | Damages trust | Basic security in every plan |
+| Mixing segments in Van Westendorp | The resulting range is useless | Segment before asking |
+| Treating Van Westendorp as truth | It measures perception, not purchase | Validate with real offers |
+| Raising price without calculating tolerable volume | Decisions made blind | Use ΔP ÷ (CM + ΔP) |
+
+## Professional judgment
+
+Someone who sets prices with good judgment uses cost as the floor and value as the guide. They quantify the benefit against the customer's real alternative and decide what share to capture, always leaving a visible return. They design tiers for different profiles with clear fences and do not turn basics, like security, into luxuries. They measure willingness to pay by segment and check it against real behavior. And before changing price, they calculate how much volume they can lose without losing money, because that turns an argument about opinions into a decision.
+
+## Checklist
+
+- [ ] I know the customer's reference alternative and the differential value.
+- [ ] I have calculated EVE and the share of value I capture.
+- [ ] Each tier answers a profile with different needs.
+- [ ] Fences are based on the value metric, advanced features or governance.
+- [ ] Basic security is in every plan.
+- [ ] I have measured willingness to pay by segment.
+- [ ] I have calculated the tolerable volume drop before raising the price.
+
+:::callout[Key idea]{type="key"}
+Cost sets the floor and value sets the ceiling. Quantify value against the customer's alternative, design three tiers with clear fences for different profiles and calculate how much volume you can lose before deciding on an increase.
 :::

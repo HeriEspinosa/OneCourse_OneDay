@@ -2,44 +2,86 @@
 title: Diseñar OKR orientados a impacto, contrapesos y calibración
 slug: disenar-okr-de-impacto
 objective: Redactar Objetivos y Resultados Clave medibles orientados a impacto, combinando metas comprometidas, aspiracionales y métricas de contrapeso.
-minutes: 45
+minutes: 50
 ---
 
-## Del núcleo estratégico a los Resultados Clave de impacto
+## Situación real
 
-Una vez definido el núcleo estratégico, los **OKR** (*Objectives and Key Results*, originados por Andy Grove en Intel como iMBO y popularizados por John Doerr en Google) traducen la política guía en tracción trimestral medible. El **Objetivo** describe de forma cualitativa y memorable *qué queremos lograr*; los **Resultados Clave (KR)** prueban con cifras verificables *si realmente lo logramos*.
+Óscar es jefe de producto en Cobrable, un software de facturación para autónomos. Su equipo cerró el trimestre con todos los Resultados Clave en verde: «lanzar el nuevo flujo de alta», «publicar diez artículos de ayuda» y «migrar tres servicios». Sin embargo, la activación de clientes no se movió y las incidencias de facturación subieron. Además, el 20 % del bono del equipo dependía de la puntuación de los OKR, así que nadie propuso metas ambiciosas. Los OKR medían tareas, no impacto, y premiaban la comodidad.
 
-El error más frecuente en implementaciones corporativas consiste en llenar los KR con **outputs** (entregables o tareas disfrazadas) en lugar de **outcomes** (cambios observables en el comportamiento del cliente o del sistema):
+## El concepto
 
-- **Iniciativa (*output*):** lo que el equipo construye o ejecuta («lanzar flujo de alta guiado», «publicar 10 artículos», «migrar 3 microservicios»). Son hipótesis de trabajo, no pruebas de valor.
-- **Resultado Clave (*outcome*):** el impacto medible que justifica la inversión («elevar del 29 % al 55 % la proporción de cuentas que completan su primera integración en menos de 48 horas»).
+Los **OKR** (*Objectives and Key Results*) nacieron con Andy Grove en Intel y los popularizó John Doerr en Google. Traducen la estrategia en avances trimestrales medibles:
 
-Si el equipo entrega la funcionalidad a tiempo pero la métrica de comportamiento no se mueve, la hipótesis falló y el KR obliga a cambiar de enfoque en lugar de celebrar una tarea cumplida.
+- El **Objetivo** describe de forma cualitativa y memorable qué se quiere lograr.
+- Los **Resultados Clave (KR)** demuestran con cifras verificables si se ha logrado. Lo habitual son de dos a cuatro por Objetivo.
 
-## OKR comprometidos frente a aspiracionales
+**Impacto frente a entregables.** El error más común es llenar los KR de **entregables** (*outputs*) en lugar de **resultados** (*outcomes*):
 
-Mezclar obligaciones críticas con apuestas de ruptura bajo la misma regla de evaluación destruye la confianza del equipo. Separar ambos tipos fija expectativas explícitas desde el primer día:
+- **Iniciativa (entregable):** lo que el equipo construye o hace («lanzar el flujo de alta guiado»). Es una hipótesis de trabajo, no una prueba de valor.
+- **Resultado Clave (impacto):** el cambio medible que justifica el trabajo («subir del 29 % al 55 % las cuentas que emiten su primera factura en 48 horas»).
 
-| Dimensión | OKR comprometido (*committed*) | OKR aspiracional (*aspirational*) |
+Si la función se entrega a tiempo pero la métrica no se mueve, la hipótesis ha fallado y hay que cambiar de enfoque, no celebrar la tarea.
+
+**Línea base y meta.** Cada KR se escribe «de X a Y». Sin línea base no se sabe si la meta exige un salto real o un ajuste trivial.
+
+**Comprometidos frente a aspiracionales.** Mezclar obligaciones con apuestas bajo la misma regla destruye la confianza:
+
+| Dimensión | Comprometido | Aspiracional |
 |---|---|---|
-| **Calificación esperada** | 1,0 (100 % cumplido en tiempo y alcance) | 0,6 a 0,7 (ambicioso, diseñado para estirar capacidades) |
-| **Gestión de capacidad** | Se reasignan recursos y se recortan otras tareas para protegerlo | Inversión acotada; si una hipótesis falla, se pivota de iniciativa |
-| **Casos de uso reales** | Cumplimiento normativo, SLO contractuales, cierre de incidentes críticos | Crecimiento de activación, expansión a nuevos segmentos, saltos de eficiencia |
-| **Riesgo de mal uso** | Tratarlo como opcional y fallar compromisos externos | Castigar un 0,7 como fracaso y provocar metas infladas a la baja |
+| Puntuación esperada | 1,0 (se cumple entero) | 0,6–0,7 se considera un buen resultado |
+| Capacidad | Se reasignan recursos para protegerlo | Inversión acotada; si una hipótesis falla, se cambia de iniciativa |
+| Usos típicos | Normativa, niveles de servicio contractuales, incidencias críticas | Crecimiento, nuevos segmentos, saltos de eficiencia |
+| Mal uso | Tratarlo como opcional | Castigar un 0,7 como fracaso |
 
-## Métricas de contrapeso y desacoplamiento de bonos
+**Métricas de contrapeso.** La **ley de Goodhart** dice que cuando una medida se convierte en objetivo deja de ser una buena medida. Optimizar un número suele empeorar otro en silencio. Por eso cada KR ambicioso lleva una **métrica de contrapeso** (*guardrail*): «reducir el tiempo de entrega de cambios de 5 días a 1, manteniendo la tasa de fallo en despliegues por debajo del 5 %».
 
-La **ley de Goodhart** advierte que cuando una métrica se convierte en objetivo aislado deja de medir bien: optimizar un solo número suele degradar otra dimensión en silencio. Por eso cada KR agresivo se acompaña de una **métrica de contrapeso** (*guardrail*):
+**OKR separados del bono.** Ligar la puntuación de los OKR a la retribución provoca metas infladas a la baja (*sandbagging*), elimina la ambición, incentiva maquillar cifras y frena la colaboración. La retribución debe valorar el impacto sostenido y la contribución, no la puntuación de un trimestre.
 
-- ✗ **KR sin contrapeso ni línea base:** «Acelerar las entregas de ingeniería y mejorar el onboarding».
-- ✓ **KR de impacto con línea base y contrapeso:** «Reducir el *Lead Time for Changes* de 5 días a 1 día manteniendo la tasa de fallo en despliegues ≤ 5 % y la tasa de retrabajo (*Deployment Rework Rate*) por debajo del 3 %».
-- ✗ **KR disfrazado de tarea:** «Entregar el nuevo módulo de facturación v2 antes del 31 de marzo».
-- ✓ **KR de impacto con contrapeso:** «Reducir errores de facturación del 4,2 % al 0,8 % de las facturas emitidas manteniendo el cierre contable mensual ≤ 2 días».
+## Ejemplo trabajado
 
-### Por qué nunca ligar OKR al bono individual
+Óscar reescribe los OKR del siguiente trimestre con su equipo.
 
-Andy Grove alertó contra convertir los OKR en fórmula mecánica de compensación, y la práctica moderna en empresas tecnológicas mantiene ambos sistemas separados. Vincular el porcentaje de KR al bono provoca **sandbagging** (negociar metas cómodas para asegurar el 1,0), elimina la ambición aspiracional, incentiva maquillar cifras y frena la colaboración entre equipos. La compensación evalúa impacto sostenido, criterio y contribución al rol, no la puntuación bruta de un trimestre.
+**Objetivo (aspiracional):** «Que cada autónomo nuevo facture con Cobrable desde su primer día».
 
-:::callout[Regla de la línea base y el contrapeso]{type="warning"}
-No apruebes ningún Resultado Clave sin línea base verificada («de X a Y») ni métrica de contrapeso explícita. Sin línea base resulta imposible saber si la meta exige un salto real o un ajuste trivial; sin contrapeso, cualquier mejora aparente puede estar ocultando fuga de clientes, deuda técnica o caída de margen.
+- **KR1:** subir del 29 % al 55 % las cuentas que emiten su primera factura en 48 horas. Contrapeso: las facturas con errores no superan el 1 %.
+- **KR2:** reducir del 18 % al 9 % las altas abandonadas en el paso de datos fiscales.
+- **KR3:** subir la retención a 30 días de los nuevos clientes del 61 % al 70 %.
+
+Las iniciativas (flujo guiado, importación de clientes, plantillas) quedan fuera de los KR, en el plan del equipo.
+
+**Objetivo (comprometido):** «Facturación fiable para todos los clientes».
+
+- **KR:** reducir los errores de facturación del 4,2 % al 0,8 % de las facturas emitidas, sin alargar el cierre mensual más de dos días.
+
+Además, Óscar consigue que dirección retire el 20 % del bono ligado a la puntuación. Al final del trimestre, el Objetivo aspiracional puntúa 0,68 —un buen resultado— y el comprometido, 1,0.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| KR que son tareas | Se cumplen sin generar impacto | Medir el cambio de comportamiento |
+| KR sin línea base | No se sabe si la meta es ambiciosa | Escribir «de X a Y» |
+| KR sin contrapeso | La mejora esconde daños en otra métrica | Añadir una métrica de contrapeso |
+| Tratar igual comprometidos y aspiracionales | Se castiga la ambición o se relajan las obligaciones | Etiquetar cada Objetivo y su expectativa |
+| Ligar la puntuación al bono | Metas infladas a la baja y cifras maquilladas | Separar OKR y retribución |
+| Demasiados KR | Se pierde el foco | De dos a cuatro KR por Objetivo |
+
+## Criterio profesional
+
+Quien diseña OKR con criterio parte de la estrategia y escribe Objetivos que inspiran y se recuerdan. Mide resultados, no tareas, y exige línea base y meta para cada KR. Acompaña cada meta ambiciosa con una métrica de contrapeso y deja claro desde el principio si un Objetivo es comprometido o aspiracional. Separa los OKR de la retribución para que el equipo se atreva a proponer metas ambiciosas. Y trata las iniciativas como hipótesis: si no mueven el KR, las cambia sin rebajar la meta.
+
+## Checklist
+
+- [ ] Cada Objetivo está conectado con la estrategia.
+- [ ] Los KR miden resultados, no tareas.
+- [ ] Cada KR tiene línea base y meta («de X a Y»).
+- [ ] Cada KR ambicioso tiene una métrica de contrapeso.
+- [ ] Cada Objetivo está etiquetado como comprometido o aspiracional.
+- [ ] Hay entre dos y cuatro KR por Objetivo.
+- [ ] La puntuación de los OKR no está ligada al bono.
+- [ ] Las iniciativas están separadas de los KR.
+
+:::callout[Idea clave]{type="key"}
+Un buen Resultado Clave mide un cambio de comportamiento con línea base, meta y contrapeso. Las tareas son hipótesis para moverlo, y la puntuación nunca debe decidir el bono.
 :::

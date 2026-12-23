@@ -1,128 +1,347 @@
 type: QUIZ
 settings:
-  minTimeSec: 35
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Diagnóstico con DORA, SPACE y Ley de Goodhart
-    intro: Evalúa señales reales de entrega, calcula el Deployment Rework Rate y detecta trampas de medición antes de distorsionar la cultura del equipo.
-    itemsPerAttempt: 5
+    intro: Un panel de *pull requests* por persona que duplicó los cambios y no mejoró nada. Responde 10 preguntas al azar sobre las 5 métricas DORA, el marco SPACE y la ley de Goodhart; los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: dora-fifth-metric
         kind: single
-        prompt: 'Un squad ejecutó 24 despliegues planificados este mes. Dos causaron incidentes en producción y estabilizarlos exigió 7 despliegues urgentes no planificados (hotfixes). ¿Qué métrica DORA refleja específicamente la proporción de despliegues consumidos por ese retrabajo no planificado?'
+        prompt: Un squad ejecutó 24 despliegues planificados este mes. Dos causaron incidentes en producción y estabilizarlos exigió 7 despliegues urgentes no planificados (hotfixes). ¿Qué métrica DORA refleja específicamente la proporción de despliegues consumidos por ese retrabajo no planificado?
         options:
-          - { text: 'Deployment Rework Rate', correct: true }
-          - { text: 'Lead Time for Changes' }
-          - { text: 'Deployment Frequency' }
-          - { text: 'Failed Deployment Recovery Time' }
-        explanation: 'Deployment Rework Rate es la quinta métrica DORA: mide qué fracción del total de despliegues corresponde a cambios no planificados para corregir fallos o incidentes en producción.'
+          - text: Deployment Rework Rate
+            correct: true
+          - text: Lead Time for Changes
+          - text: Deployment Frequency
+          - text: Failed Deployment Recovery Time
+        explanation: "Deployment Rework Rate es la quinta métrica DORA: mide qué fracción del total de despliegues corresponde a cambios no planificados para corregir fallos o incidentes en producción."
       - id: rework-rate-calc
         kind: numeric
-        prompt: 'En un trimestre, un equipo realizó {planned} despliegues planificados de producto y {unplanned} despliegues no planificados para corregir errores o incidentes en producción. Calcula el **Deployment Rework Rate** en porcentaje redondeado a 1 decimal.'
+        prompt: En un trimestre, un equipo realizó {planned} despliegues planificados de producto y {unplanned} despliegues no planificados para corregir errores o incidentes en producción. Calcula el **Deployment Rework Rate** en porcentaje redondeado a 1 decimal.
         vars:
-          planned: { min: 20, max: 60, step: 5 }
-          unplanned: { min: 3, max: 15, step: 1 }
-        answer: 'round((unplanned / (planned + unplanned)) * 100, 1)'
+          planned:
+            min: 20
+            max: 60
+            step: 5
+          unplanned:
+            min: 3
+            max: 15
+            step: 1
+        answer: round((unplanned / (planned + unplanned)) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'El Deployment Rework Rate se calcula como despliegues no planificados divididos entre el total de despliegues (planificados + no planificados), multiplicado por 100.'
+        unit: "%"
+        explanation: El Deployment Rework Rate se calcula como despliegues no planificados divididos entre el total de despliegues (planificados + no planificados), multiplicado por 100.
       - id: space-blindspot
         kind: single
-        prompt: 'Un Engineering Manager monitoriza únicamente número de PRs fusionados y Deployment Frequency. Ambos suben un 35 % en un trimestre, pero el tiempo de espera en CI se duplica y dos ingenieros senior reportan agotamiento. ¿Qué principio del marco SPACE se incumplió?'
+        prompt: Un Engineering Manager monitoriza únicamente número de PRs fusionados y Deployment Frequency. Ambos suben un 35 % en un trimestre, pero el tiempo de espera en CI se duplica y dos ingenieros senior reportan agotamiento. ¿Qué principio del marco SPACE se incumplió?
         options:
-          - { text: 'Combinar al menos tres dimensiones de SPACE —incluyendo satisfacción/bienestar y eficiencia/flujo— en lugar de depender solo de actividad y volumen', correct: true }
-          - { text: 'Sustituir todas las encuestas de equipo por líneas de código por semana' }
-          - { text: 'Eliminar el seguimiento de despliegues porque SPACE prohíbe usar telemetría automatizada' }
-          - { text: 'Medir únicamente Performance financiera individual de cada desarrollador' }
-        explanation: 'SPACE exige equilibrar múltiples dimensiones (al menos 3, combinando percepción del equipo y telemetría) para evitar ganar volumen a costa de fricción y burnout.'
+          - text: Combinar al menos tres dimensiones de SPACE —incluyendo satisfacción/bienestar y eficiencia/flujo— en lugar de depender solo de actividad y volumen
+            correct: true
+          - text: Sustituir todas las encuestas de equipo por líneas de código por semana
+          - text: Eliminar el seguimiento de despliegues porque SPACE prohíbe usar telemetría automatizada
+          - text: Medir únicamente Performance financiera individual de cada desarrollador
+        explanation: SPACE exige equilibrar múltiples dimensiones (al menos 3, combinando percepción del equipo y telemetría) para evitar ganar volumen a costa de fricción y burnout.
       - id: goodhart-leaderboard
         kind: truefalse
-        prompt: 'Publicar un ranking individual por número de PRs fusionados y Lead Time por desarrollador es una buena práctica de DORA para aumentar la responsabilidad del equipo.'
+        prompt: Publicar un ranking individual por número de PRs fusionados y Lead Time por desarrollador es una buena práctica de DORA para aumentar la responsabilidad del equipo.
         answer: false
-        explanation: 'Evaluar individuos con métricas de flujo o actividad dispara la Ley de Goodhart: se fragmentan cambios triviales, se evita ayudar en revisiones o deuda compleja y se manipulan los datos.'
+        explanation: "Evaluar individuos con métricas de flujo o actividad dispara la Ley de Goodhart: se fragmentan cambios triviales, se evita ayudar en revisiones o deuda compleja y se manipulan los datos."
       - id: dora-principles
         kind: multiple
-        prompt: '¿Qué afirmaciones sobre las 5 métricas DORA vigentes son correctas?'
+        prompt: ¿Qué afirmaciones sobre las 5 métricas DORA vigentes son correctas?
         options:
-          - { text: 'Deployment Frequency y Lead Time for Changes evalúan el eje de flujo (throughput)', correct: true }
-          - { text: 'Change Fail Rate, Failed Deployment Recovery Time y Deployment Rework Rate evalúan el eje de estabilidad', correct: true }
-          - { text: 'Los equipos de alto desempeño mejoran velocidad y estabilidad juntas mediante lotes pequeños y automatización', correct: true }
-          - { text: 'Aumentar Deployment Frequency siempre obliga a aceptar un aumento proporcional en Change Fail Rate' }
-        explanation: 'La investigación DORA demuestra que velocidad y estabilidad se refuerzan mutuamente; las 5 métricas cubren flujo (2) y estabilidad/retrabajo (3) a nivel de sistema.'
+          - text: Deployment Frequency y Lead Time for Changes evalúan el eje de flujo (throughput)
+            correct: true
+          - text: Change Fail Rate, Failed Deployment Recovery Time y Deployment Rework Rate evalúan el eje de estabilidad
+            correct: true
+          - text: Los equipos de alto desempeño mejoran velocidad y estabilidad juntas mediante lotes pequeños y automatización
+            correct: true
+          - text: Aumentar Deployment Frequency siempre obliga a aceptar un aumento proporcional en Change Fail Rate
+        explanation: La investigación DORA demuestra que velocidad y estabilidad se refuerzan mutuamente; las 5 métricas cubren flujo (2) y estabilidad/retrabajo (3) a nivel de sistema.
       - id: goodhart-fill
         kind: fill
-        prompt: 'El principio que advierte que «cuando una medida se convierte en objetivo, deja de ser una buena medida» se denomina Ley de ________.'
-        accept: [Goodhart, goodhart]
+        prompt: El principio que advierte que «cuando una medida se convierte en objetivo, deja de ser una buena medida» se denomina Ley de ________.
+        accept:
+          - Goodhart
+          - goodhart
         caseSensitive: false
-        explanation: 'La Ley de Goodhart explica por qué convertir indicadores diagnósticos de equipo en objetivos o rankings individuales induce comportamientos de gaming que degradan el sistema real.'
+        explanation: La Ley de Goodhart explica por qué convertir indicadores diagnósticos de equipo en objetivos o rankings individuales induce comportamientos de gaming que degradan el sistema real.
       - id: metrics-rollout-order
         kind: order
-        prompt: 'Ordena los pasos para implantar DORA y SPACE de forma saludable en un área de ingeniería.'
+        prompt: Ordena los pasos para implantar DORA y SPACE de forma saludable en un área de ingeniería.
         steps:
-          - 'Acordar el propósito diagnóstico a nivel de equipo y descartar explícitamente rankings o bonos individuales'
-          - 'Instrumentar telemetría automatizada de las 5 métricas DORA y lanzar una encuesta breve trimestral de SPACE'
-          - 'Cruzar flujo, estabilidad y satisfacción en equipo para identificar cuellos de botella sistémicos'
-          - 'Financiar mejoras concretas del sistema (CI, tamaño de lote, pruebas) y evaluar tendencias trimestrales'
-        explanation: 'Establecer seguridad psicológica primero evita el gaming; después se instrumentan telemetría y percepción, se diagnostica en conjunto y se invierte en el sistema.'
+          - Acordar el propósito diagnóstico a nivel de equipo y descartar explícitamente rankings o bonos individuales
+          - Instrumentar telemetría automatizada de las 5 métricas DORA y lanzar una encuesta breve trimestral de SPACE
+          - Cruzar flujo, estabilidad y satisfacción en equipo para identificar cuellos de botella sistémicos
+          - Financiar mejoras concretas del sistema (CI, tamaño de lote, pruebas) y evaluar tendencias trimestrales
+        explanation: Establecer seguridad psicológica primero evita el gaming; después se instrumentan telemetría y percepción, se diagnostica en conjunto y se invierte en el sistema.
+      - id: naive-metrics
+        kind: single
+        prompt: ¿Por qué contar líneas de código o *commits* es una mala métrica?
+        options:
+          - text: Premia inflar y trocear el trabajo y castiga la arquitectura y la mentoría
+            correct: true
+          - text: Porque es difícil de calcular
+          - text: Porque las herramientas no lo permiten
+          - text: Es una buena métrica
+        explanation: Mide actividad, no valor.
+      - id: speed-stability
+        kind: single
+        prompt: ¿Qué mostró la investigación de DORA sobre velocidad y estabilidad?
+        options:
+          - text: "No se oponen: los mejores equipos mejoran ambas"
+            correct: true
+          - text: Hay que elegir una de las dos
+          - text: La estabilidad no importa
+          - text: La velocidad siempre empeora la estabilidad
+        explanation: Lotes pequeños y automatización.
+      - id: cfr-vs-rework
+        kind: single
+        prompt: Un despliegue defectuoso obliga a cuatro correcciones urgentes. ¿Qué métrica refleja mejor el esfuerzo perdido?
+        options:
+          - text: La tasa de retrabajo
+            correct: true
+          - text: La frecuencia de despliegue
+          - text: El número de *commits*
+          - text: El tiempo de entrega
+        explanation: La tasa de fallo solo cuenta un fallo.
+      - id: recovery-scope
+        kind: single
+        prompt: ¿Qué mide el tiempo de recuperación tras un despliegue fallido?
+        options:
+          - text: El tiempo para restaurar el servicio tras un despliegue que falla
+            correct: true
+          - text: El tiempo de cualquier caída, incluidas las de proveedores
+          - text: El tiempo de revisión de código
+          - text: El tiempo de compilación
+        explanation: Se centra en fallos causados por despliegues.
+      - id: space-minimum
+        kind: single
+        prompt: ¿Cuántas dimensiones de SPACE se recomienda combinar como mínimo?
+        options:
+          - text: Tres
+            correct: true
+          - text: Una
+          - text: Las cinco siempre
+          - text: Ninguna
+        explanation: Mezclando datos de herramientas y encuestas.
+      - id: activity-role
+        kind: single
+        prompt: ¿Qué papel tiene la dimensión de actividad en SPACE?
+        options:
+          - text: Solo aporta contexto junto a otras dimensiones
+            correct: true
+          - text: Es la más importante
+          - text: Sirve para clasificar personas
+          - text: No existe
+        explanation: Por sí sola engaña.
+      - id: team-level
+        kind: single
+        prompt: ¿A qué nivel se usan las métricas DORA?
+        options:
+          - text: Equipo o flujo de valor
+            correct: true
+          - text: Individual
+          - text: Por línea de código
+          - text: Por cliente
+        explanation: Diagnostican el sistema.
+      - id: survey
+        kind: single
+        prompt: El 70 % del equipo dice perder más de una hora al día esperando a la integración continua. ¿Qué dimensión de SPACE refleja?
+        options:
+          - text: Eficiencia y flujo
+            correct: true
+          - text: Actividad
+          - text: Rendimiento
+          - text: Ninguna
+        explanation: Tiempo perdido en esperas.
+      - id: diagnose-order
+        kind: order
+        prompt: Ordena un diagnóstico de entrega con el equipo.
+        steps:
+          - Medir las 5 métricas DORA del equipo
+          - Pasar una encuesta breve de SPACE
+          - Buscar juntos el cuello de botella
+          - Decidir una inversión de mejora
+          - Medir de nuevo tras el cambio
+        explanation: Medir, entender, actuar y comprobar.
+      - id: space-fill
+        kind: fill
+        prompt: El marco que mide la productividad en cinco dimensiones (satisfacción, rendimiento, actividad, comunicación y eficiencia) se llama ______.
+        accept:
+          - SPACE
+        explanation: Propuesto por Nicole Forsgren y otros autores.
   en:
     title: Diagnosing with DORA, SPACE and Goodhart's Law
-    intro: Interpret real delivery signals, compute Deployment Rework Rate, and spot measurement traps before they distort engineering culture.
-    itemsPerAttempt: 5
+    intro: A pull-requests-per-person dashboard that doubled changes and improved nothing. Answer 10 random questions on the 5 DORA metrics, the SPACE framework and Goodhart's law; the numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
       - id: dora-fifth-metric
         kind: single
-        prompt: 'A squad shipped 24 planned deployments this month. Two caused production regressions, and stabilizing them required 7 additional unplanned hotfix deployments. Which DORA metric specifically captures the share of deployments consumed by that unplanned corrective work?'
+        prompt: A squad shipped 24 planned deployments this month. Two caused production regressions, and stabilizing them required 7 additional unplanned hotfix deployments. Which DORA metric specifically captures the share of deployments consumed by that unplanned corrective work?
         options:
-          - { text: 'Deployment Rework Rate', correct: true }
-          - { text: 'Lead Time for Changes' }
-          - { text: 'Deployment Frequency' }
-          - { text: 'Failed Deployment Recovery Time' }
-        explanation: 'Deployment Rework Rate is the fifth DORA metric: it measures the proportion of total deployments that are unplanned changes made to fix production bugs or incidents.'
+          - text: Deployment Rework Rate
+            correct: true
+          - text: Lead Time for Changes
+          - text: Deployment Frequency
+          - text: Failed Deployment Recovery Time
+        explanation: "Deployment Rework Rate is the fifth DORA metric: it measures the proportion of total deployments that are unplanned changes made to fix production bugs or incidents."
       - id: rework-rate-calc
         kind: numeric
-        prompt: 'Over a quarter, a team shipped {planned} planned feature deployments and {unplanned} unplanned deployments to fix production bugs or incidents. Compute the **Deployment Rework Rate** as a percentage rounded to 1 decimal place.'
+        prompt: Over a quarter, a team shipped {planned} planned feature deployments and {unplanned} unplanned deployments to fix production bugs or incidents. Compute the **Deployment Rework Rate** as a percentage rounded to 1 decimal place.
         vars:
-          planned: { min: 20, max: 60, step: 5 }
-          unplanned: { min: 3, max: 15, step: 1 }
-        answer: 'round((unplanned / (planned + unplanned)) * 100, 1)'
+          planned:
+            min: 20
+            max: 60
+            step: 5
+          unplanned:
+            min: 3
+            max: 15
+            step: 1
+        answer: round((unplanned / (planned + unplanned)) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Deployment Rework Rate equals unplanned corrective deployments divided by total deployments (planned + unplanned), multiplied by 100.'
+        unit: "%"
+        explanation: Deployment Rework Rate equals unplanned corrective deployments divided by total deployments (planned + unplanned), multiplied by 100.
       - id: space-blindspot
         kind: single
-        prompt: 'An Engineering Manager tracks only merged PR count and Deployment Frequency. Both jump 35% in one quarter, yet CI wait times double and two senior engineers report burnout. Which SPACE principle was violated?'
+        prompt: An Engineering Manager tracks only merged PR count and Deployment Frequency. Both jump 35% in one quarter, yet CI wait times double and two senior engineers report burnout. Which SPACE principle was violated?
         options:
-          - { text: 'Pairing at least three SPACE dimensions—including satisfaction/well-being and efficiency/flow—instead of tracking only activity and volume', correct: true }
-          - { text: 'Replacing team surveys with weekly lines-of-code counters' }
-          - { text: 'Dropping deployment tracking because SPACE forbids automated telemetry' }
-          - { text: 'Measuring only individual revenue attribution per developer' }
-        explanation: 'SPACE requires balancing at least three dimensions (combining perceptual surveys and system telemetry) so higher output does not hide burnout and pipeline friction.'
+          - text: Pairing at least three SPACE dimensions—including satisfaction/well-being and efficiency/flow—instead of tracking only activity and volume
+            correct: true
+          - text: Replacing team surveys with weekly lines-of-code counters
+          - text: Dropping deployment tracking because SPACE forbids automated telemetry
+          - text: Measuring only individual revenue attribution per developer
+        explanation: SPACE requires balancing at least three dimensions (combining perceptual surveys and system telemetry) so higher output does not hide burnout and pipeline friction.
       - id: goodhart-leaderboard
         kind: truefalse
-        prompt: 'Publishing an individual leaderboard ranking developers by merged PRs and personal Lead Time is a recommended DORA practice for raising accountability.'
+        prompt: Publishing an individual leaderboard ranking developers by merged PRs and personal Lead Time is a recommended DORA practice for raising accountability.
         answer: false
-        explanation: 'Turning flow or activity metrics into individual rankings triggers Goodhart''s Law: engineers slice trivial PRs, skip code reviews or hard debt work, and game incident tags.'
+        explanation: "Turning flow or activity metrics into individual rankings triggers Goodhart's Law: engineers slice trivial PRs, skip code reviews or hard debt work, and game incident tags."
       - id: dora-principles
         kind: multiple
-        prompt: 'Which statements accurately describe the 5 current DORA metrics?'
+        prompt: Which statements accurately describe the 5 current DORA metrics?
         options:
-          - { text: 'Deployment Frequency and Lead Time for Changes measure delivery throughput', correct: true }
-          - { text: 'Change Fail Rate, Failed Deployment Recovery Time, and Deployment Rework Rate measure stability', correct: true }
-          - { text: 'High-performing teams improve speed and stability together via smaller batches and automation', correct: true }
-          - { text: 'Increasing Deployment Frequency inevitably forces a proportional increase in Change Fail Rate' }
-        explanation: 'DORA research shows throughput and stability reinforce each other; the 5 metrics span throughput (2) and stability/rework (3) at the system level.'
+          - text: Deployment Frequency and Lead Time for Changes measure delivery throughput
+            correct: true
+          - text: Change Fail Rate, Failed Deployment Recovery Time, and Deployment Rework Rate measure stability
+            correct: true
+          - text: High-performing teams improve speed and stability together via smaller batches and automation
+            correct: true
+          - text: Increasing Deployment Frequency inevitably forces a proportional increase in Change Fail Rate
+        explanation: DORA research shows throughput and stability reinforce each other; the 5 metrics span throughput (2) and stability/rework (3) at the system level.
       - id: goodhart-fill
         kind: fill
-        prompt: 'The principle stating that "when a measure becomes a target, it ceases to be a good measure" is known as ________''s Law.'
-        accept: [Goodhart, goodhart]
+        prompt: The principle stating that "when a measure becomes a target, it ceases to be a good measure" is known as ________'s Law.
+        accept:
+          - Goodhart
+          - goodhart
         caseSensitive: false
-        explanation: 'Goodhart''s Law explains why turning diagnostic team indicators into rigid targets or personal leaderboards causes gaming that harms real delivery.'
+        explanation: Goodhart's Law explains why turning diagnostic team indicators into rigid targets or personal leaderboards causes gaming that harms real delivery.
       - id: metrics-rollout-order
         kind: order
-        prompt: 'Order the steps to roll out DORA and SPACE responsibly across an engineering organization.'
+        prompt: Order the steps to roll out DORA and SPACE responsibly across an engineering organization.
         steps:
-          - 'Align on a team-level diagnostic purpose and explicitly rule out individual rankings or bonus ties'
-          - 'Instrument automated telemetry for the 5 DORA metrics alongside a brief quarterly SPACE survey'
-          - 'Review throughput, stability, and satisfaction together as a team to spot systemic bottlenecks'
-          - 'Fund targeted system improvements (CI speed, batch size, test stability) and track quarterly trends'
-        explanation: 'Establishing psychological safety first prevents gaming; pairing automated telemetry with perception surveys then reveals systemic bottlenecks worth funding.'
+          - Align on a team-level diagnostic purpose and explicitly rule out individual rankings or bonus ties
+          - Instrument automated telemetry for the 5 DORA metrics alongside a brief quarterly SPACE survey
+          - Review throughput, stability, and satisfaction together as a team to spot systemic bottlenecks
+          - Fund targeted system improvements (CI speed, batch size, test stability) and track quarterly trends
+        explanation: Establishing psychological safety first prevents gaming; pairing automated telemetry with perception surveys then reveals systemic bottlenecks worth funding.
+      - id: naive-metrics
+        kind: single
+        prompt: Why is counting lines of code or commits a bad metric?
+        options:
+          - text: It rewards inflating and splitting work and penalizes architecture and mentoring
+            correct: true
+          - text: Because it is hard to calculate
+          - text: Because tools do not allow it
+          - text: It is a good metric
+        explanation: It measures activity, not value.
+      - id: speed-stability
+        kind: single
+        prompt: What did DORA research show about speed and stability?
+        options:
+          - text: "They are not opposed: the best teams improve both"
+            correct: true
+          - text: You must choose one
+          - text: Stability does not matter
+          - text: Speed always worsens stability
+        explanation: Small batches and automation.
+      - id: cfr-vs-rework
+        kind: single
+        prompt: One faulty deployment forces four urgent fixes. Which metric best reflects the lost effort?
+        options:
+          - text: Rework rate
+            correct: true
+          - text: Deployment frequency
+          - text: Number of commits
+          - text: Lead time
+        explanation: Change fail rate counts only one failure.
+      - id: recovery-scope
+        kind: single
+        prompt: What does failed deployment recovery time measure?
+        options:
+          - text: Time to restore service after a failed deployment
+            correct: true
+          - text: Time for any outage, including vendors'
+          - text: Code review time
+          - text: Build time
+        explanation: It focuses on failures caused by deployments.
+      - id: space-minimum
+        kind: single
+        prompt: How many SPACE dimensions should be combined at minimum?
+        options:
+          - text: Three
+            correct: true
+          - text: One
+          - text: Always all five
+          - text: None
+        explanation: Mixing tool data and surveys.
+      - id: activity-role
+        kind: single
+        prompt: What role does the activity dimension play in SPACE?
+        options:
+          - text: It only adds context alongside other dimensions
+            correct: true
+          - text: It is the most important
+          - text: It is used to rank people
+          - text: It does not exist
+        explanation: On its own it misleads.
+      - id: team-level
+        kind: single
+        prompt: At what level are DORA metrics used?
+        options:
+          - text: Team or value stream
+            correct: true
+          - text: Individual
+          - text: Per line of code
+          - text: Per customer
+        explanation: They diagnose the system.
+      - id: survey
+        kind: single
+        prompt: 70% of the team say they lose more than an hour a day waiting for continuous integration. Which SPACE dimension does it reflect?
+        options:
+          - text: Efficiency and flow
+            correct: true
+          - text: Activity
+          - text: Performance
+          - text: None
+        explanation: Time lost waiting.
+      - id: diagnose-order
+        kind: order
+        prompt: Put a delivery diagnosis with the team in order.
+        steps:
+          - Measure the team's 5 DORA metrics
+          - Run a short SPACE survey
+          - Find the bottleneck together
+          - Decide on an improvement investment
+          - Measure again after the change
+        explanation: Measure, understand, act and check.
+      - id: space-fill
+        kind: fill
+        prompt: The framework that measures productivity in five dimensions (satisfaction, performance, activity, communication and efficiency) is called ______.
+        accept:
+          - SPACE
+        explanation: Proposed by Nicole Forsgren and co-authors.

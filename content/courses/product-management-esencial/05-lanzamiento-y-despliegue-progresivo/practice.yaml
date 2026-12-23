@@ -1,0 +1,428 @@
+type: CODE
+shared:
+  language: javascript
+  entry: evaluateRollout
+  visibleTests:
+    - name: Mejora suficiente y salvaguardas en verde
+      args:
+        - exposure: 0.05
+          sample: 6000
+          minSample: 5000
+          baseline:
+            conversion: 0.2
+            errorRate: 0.004
+            p95Ms: 800
+          current:
+            conversion: 0.215
+            errorRate: 0.005
+            p95Ms: 840
+          minLiftPct: 5
+          maxErrorDelta: 0.002
+          maxLatencyPct: 10
+      expected:
+        decision: expand
+        liftPct: 7.5
+        errorDeltaPp: 0.1
+        latencyPct: 5
+        breaches: []
+        nextExposure: 0.25
+    - name: Salvaguardas rotas aunque la conversión sube
+      args:
+        - exposure: 0.05
+          sample: 6000
+          minSample: 5000
+          baseline:
+            conversion: 0.2
+            errorRate: 0.004
+            p95Ms: 800
+          current:
+            conversion: 0.23
+            errorRate: 0.009
+            p95Ms: 950
+          minLiftPct: 5
+          maxErrorDelta: 0.002
+          maxLatencyPct: 10
+      expected:
+        decision: rollback
+        liftPct: 15
+        errorDeltaPp: 0.5
+        latencyPct: 18.8
+        breaches:
+          - error_rate
+          - latency
+        nextExposure: 0
+    - name: Muestra todavía insuficiente
+      args:
+        - exposure: 0.05
+          sample: 1200
+          minSample: 5000
+          baseline:
+            conversion: 0.2
+            errorRate: 0.004
+            p95Ms: 800
+          current:
+            conversion: 0.215
+            errorRate: 0.005
+            p95Ms: 840
+          minLiftPct: 5
+          maxErrorDelta: 0.002
+          maxLatencyPct: 10
+      expected:
+        decision: wait
+        liftPct: 7.5
+        errorDeltaPp: 0.1
+        latencyPct: 5
+        breaches: []
+        nextExposure: 0.05
+    - name: Mejora por debajo del objetivo
+      args:
+        - exposure: 0.05
+          sample: 6000
+          minSample: 5000
+          baseline:
+            conversion: 0.2
+            errorRate: 0.004
+            p95Ms: 800
+          current:
+            conversion: 0.205
+            errorRate: 0.004
+            p95Ms: 800
+          minLiftPct: 5
+          maxErrorDelta: 0.002
+          maxLatencyPct: 10
+      expected:
+        decision: hold
+        liftPct: 2.5
+        errorDeltaPp: 0
+        latencyPct: 0
+        breaches: []
+        nextExposure: 0.05
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values:
+          - exposure: 0.05
+            sample: 6000
+            minSample: 5000
+            baseline:
+              conversion: 0.2
+              errorRate: 0.004
+              p95Ms: 800
+            current:
+              conversion: 0.215
+              errorRate: 0.005
+              p95Ms: 840
+            minLiftPct: 5
+            maxErrorDelta: 0.002
+            maxLatencyPct: 10
+          - exposure: 0.05
+            sample: 6000
+            minSample: 5000
+            baseline:
+              conversion: 0.2
+              errorRate: 0.004
+              p95Ms: 800
+            current:
+              conversion: 0.23
+              errorRate: 0.009
+              p95Ms: 950
+            minLiftPct: 5
+            maxErrorDelta: 0.002
+            maxLatencyPct: 10
+          - exposure: 0.05
+            sample: 1200
+            minSample: 5000
+            baseline:
+              conversion: 0.2
+              errorRate: 0.004
+              p95Ms: 800
+            current:
+              conversion: 0.215
+              errorRate: 0.005
+              p95Ms: 840
+            minLiftPct: 5
+            maxErrorDelta: 0.002
+            maxLatencyPct: 10
+          - exposure: 0.05
+            sample: 6000
+            minSample: 5000
+            baseline:
+              conversion: 0.2
+              errorRate: 0.004
+              p95Ms: 800
+            current:
+              conversion: 0.205
+              errorRate: 0.004
+              p95Ms: 800
+            minLiftPct: 5
+            maxErrorDelta: 0.002
+            maxLatencyPct: 10
+          - exposure: 1
+            sample: 90000
+            minSample: 5000
+            baseline:
+              conversion: 0.2
+              errorRate: 0.004
+              p95Ms: 800
+            current:
+              conversion: 0.215
+              errorRate: 0.005
+              p95Ms: 840
+            minLiftPct: 5
+            maxErrorDelta: 0.002
+            maxLatencyPct: 10
+          - exposure: 0.25
+            sample: 6000
+            minSample: 5000
+            baseline:
+              conversion: 0.2
+              errorRate: 0.004
+              p95Ms: 800
+            current:
+              conversion: 0.215
+              errorRate: 0.005
+              p95Ms: 840
+            minLiftPct: 5
+            maxErrorDelta: 0.002
+            maxLatencyPct: 10
+          - exposure: 0.5
+            sample: 6000
+            minSample: 5000
+            baseline:
+              conversion: 0.2
+              errorRate: 0.004
+              p95Ms: 800
+            current:
+              conversion: 0.215
+              errorRate: 0.005
+              p95Ms: 840
+            minLiftPct: 5
+            maxErrorDelta: 0.002
+            maxLatencyPct: 10
+          - exposure: 0.01
+            sample: 300
+            minSample: 200
+            baseline:
+              conversion: 0.2
+              errorRate: 0.004
+              p95Ms: 800
+            current:
+              conversion: 0.215
+              errorRate: 0.005
+              p95Ms: 840
+            minLiftPct: 5
+            maxErrorDelta: 0.002
+            maxLatencyPct: 10
+          - exposure: 0.05
+            sample: 100
+            minSample: 5000
+            baseline:
+              conversion: 0.2
+              errorRate: 0.004
+              p95Ms: 800
+            current:
+              conversion: 0.21
+              errorRate: 0.004
+              p95Ms: 900
+            minLiftPct: 5
+            maxErrorDelta: 0.002
+            maxLatencyPct: 10
+          - exposure: 0.05
+            sample: 6000
+            minSample: 5000
+            baseline:
+              conversion: 0.2
+              errorRate: 0.004
+              p95Ms: 800
+            current:
+              conversion: 0.198
+              errorRate: 0.003
+              p95Ms: 780
+            minLiftPct: -2
+            maxErrorDelta: 0.002
+            maxLatencyPct: 10
+    edgeCases:
+      - args:
+          - null
+      - args:
+          - exposure: 0
+            sample: 6000
+            minSample: 5000
+            baseline:
+              conversion: 0.2
+              errorRate: 0.004
+              p95Ms: 800
+            current:
+              conversion: 0.215
+              errorRate: 0.005
+              p95Ms: 840
+            minLiftPct: 5
+            maxErrorDelta: 0.002
+            maxLatencyPct: 10
+      - args:
+          - exposure: 0.05
+            sample: 6000
+            minSample: 5000
+            baseline:
+              conversion: 0
+              errorRate: 0
+              p95Ms: 800
+            current:
+              conversion: 0.215
+              errorRate: 0.005
+              p95Ms: 840
+            minLiftPct: 5
+            maxErrorDelta: 0.002
+            maxLatencyPct: 10
+      - args:
+          - exposure: 0.05
+            sample: 10.5
+            minSample: 5000
+            baseline:
+              conversion: 0.2
+              errorRate: 0.004
+              p95Ms: 800
+            current:
+              conversion: 0.215
+              errorRate: 0.005
+              p95Ms: 840
+            minLiftPct: 5
+            maxErrorDelta: 0.002
+            maxLatencyPct: 10
+      - args:
+          - exposure: 0.05
+            sample: 6000
+            minSample: 5000
+            baseline:
+              conversion: 0.2
+              errorRate: 0.004
+              p95Ms: 800
+            current:
+              conversion: 1.2
+              errorRate: 0
+              p95Ms: 800
+            minLiftPct: 5
+            maxErrorDelta: 0.002
+            maxLatencyPct: 10
+      - args:
+          - exposure: 0.05
+            sample: 6000
+            minSample: 5000
+            baseline:
+              conversion: 0.2
+              errorRate: 0.004
+              p95Ms: 800
+            current:
+              conversion: 0.215
+              errorRate: 0.005
+              p95Ms: 840
+            minLiftPct: 5
+            maxErrorDelta: -0.001
+            maxLatencyPct: 10
+      - args:
+          - exposure: 0.3
+            sample: 6000
+            minSample: 5000
+            baseline:
+              conversion: 0.2
+              errorRate: 0.004
+              p95Ms: 800
+            current:
+              conversion: 0.215
+              errorRate: 0.005
+              p95Ms: 840
+            minLiftPct: 5
+            maxErrorDelta: 0.002
+            maxLatencyPct: 10
+      - args:
+          - exposure: 0.05
+            sample: 6000
+            minSample: 5000
+            baseline:
+              conversion: 0.2
+              errorRate: 0.004
+              p95Ms: 800
+            current:
+              conversion: 0.215
+              errorRate: 0.006
+              p95Ms: 880
+            minLiftPct: 5
+            maxErrorDelta: 0.002
+            maxLatencyPct: 10
+    reference: |-
+      function evaluateRollout(input) {
+        const invalid = { error: 'invalid_input' };
+        const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
+        const isRate = (x) => isNum(x) && x >= 0 && x <= 1;
+        const isMetrics = (m) => m !== null && typeof m === 'object' && isRate(m.conversion) && isRate(m.errorRate) && isNum(m.p95Ms) && m.p95Ms > 0;
+        if (input === null || typeof input !== 'object' || Array.isArray(input)) return invalid;
+        const { exposure, sample, minSample, baseline, current, minLiftPct, maxErrorDelta, maxLatencyPct } = input;
+        if (!isNum(exposure) || exposure <= 0 || exposure > 1) return invalid;
+        if (!Number.isInteger(sample) || sample < 0 || !Number.isInteger(minSample) || minSample < 1) return invalid;
+        if (!isMetrics(baseline) || !isMetrics(current) || baseline.conversion === 0) return invalid;
+        if (!isNum(minLiftPct) || !isNum(maxErrorDelta) || maxErrorDelta < 0 || !isNum(maxLatencyPct) || maxLatencyPct < 0) return invalid;
+        const STEPS = [0.01, 0.05, 0.25, 0.5, 1];
+        const liftPct = ((current.conversion - baseline.conversion) / baseline.conversion) * 100;
+        const errorDelta = current.errorRate - baseline.errorRate;
+        const latencyPct = ((current.p95Ms - baseline.p95Ms) / baseline.p95Ms) * 100;
+        const breaches = [];
+        if (errorDelta > maxErrorDelta) breaches.push('error_rate');
+        if (latencyPct > maxLatencyPct) breaches.push('latency');
+        let decision;
+        let nextExposure = exposure;
+        if (breaches.length > 0) {
+          decision = 'rollback';
+          nextExposure = 0;
+        } else if (sample < minSample) {
+          decision = 'wait';
+        } else if (liftPct >= minLiftPct) {
+          if (exposure >= 1) {
+            decision = 'complete';
+          } else {
+            decision = 'expand';
+            nextExposure = STEPS.find((s) => s > exposure);
+          }
+        } else {
+          decision = 'hold';
+        }
+        const r = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
+        return { decision, liftPct: r(liftPct, 1), errorDeltaPp: r(errorDelta * 100, 2), latencyPct: r(latencyPct, 1), breaches, nextExposure };
+      }
+content:
+  es:
+    title: Decidir un despliegue progresivo con salvaguardas
+    instructions: |-
+      **Contexto:** Agendo lanza los recordatorios con reprogramación detrás de un *feature flag*. El equipo sube la exposición por pasos (1 %, 5 %, 25 %, 50 % y 100 %), pero cada revisión es una discusión: unos quieren acelerar porque «la conversión sube» y otros frenar porque «algo va más lento». Paula, la product manager, quiere que la decisión siga las reglas acordadas en el PRD. Vas a programarla.
+
+      Escribe `evaluateRollout(input)`. `input` tiene `exposure` (proporción expuesta), `sample` y `minSample` (enteros), `baseline` y `current` (cada uno con `conversion`, `errorRate` y `p95Ms`), `minLiftPct` (mejora mínima en %), `maxErrorDelta` (aumento máximo de la tasa de error, como proporción) y `maxLatencyPct` (aumento máximo de la latencia p95, en %).
+
+      1. **Entrada inválida** → `{ error: 'invalid_input' }` si: `input` no es un objeto; `exposure` no es un número en (0, 1]; `sample` no es un entero ≥ 0 o `minSample` no es un entero ≥ 1; `conversion` o `errorRate` no están entre 0 y 1, o `p95Ms` no es un número > 0, en `baseline` o `current`; `baseline.conversion` es 0; `minLiftPct` no es un número finito; o `maxErrorDelta` o `maxLatencyPct` no son números ≥ 0.
+      2. **Cálculos:** `liftPct` = (conversión actual − base) ÷ base × 100; `errorDelta` = error actual − error base; `latencyPct` = (p95 actual − base) ÷ base × 100.
+      3. **`breaches`:** añade `'error_rate'` si `errorDelta > maxErrorDelta` y `'latency'` si `latencyPct > maxLatencyPct`, en ese orden.
+      4. **Decisión,** en este orden: `'rollback'` si hay alguna salvaguarda rota (aunque la muestra sea pequeña); `'wait'` si `sample < minSample`; si `liftPct >= minLiftPct`, `'complete'` cuando `exposure` ya es 1 o `'expand'` en otro caso; si no, `'hold'`.
+      5. **`nextExposure`:** 0 en `'rollback'`; en `'expand'`, el primer paso de [0,01, 0,05, 0,25, 0,5, 1] mayor que `exposure`; en los demás casos, `exposure`.
+
+      Devuelve `{ decision, liftPct, errorDeltaPp, latencyPct, breaches, nextExposure }`, con `liftPct` y `latencyPct` redondeados a 1 decimal y `errorDeltaPp` (el `errorDelta` en puntos porcentuales, × 100) a 2 decimales. Compara siempre con los valores sin redondear.
+    starter: |
+      function evaluateRollout(input) {
+        // 1. Validar  2. Calcular  3. Salvaguardas  4. Decisión  5. Siguiente exposición
+      }
+  en:
+    title: Deciding a progressive rollout with guardrails
+    instructions: |-
+      **Context:** Agendo is launching reminders with rescheduling behind a feature flag. The team raises exposure in steps (1 %, 5 %, 25 %, 50 % and 100 %), but every review becomes an argument: some want to speed up because "conversion is rising" and others want to slow down because "something is slower." Paula, the product manager, wants the decision to follow the rules agreed in the PRD. You are going to code it.
+
+      Write `evaluateRollout(input)`. `input` has `exposure` (exposed share), `sample` and `minSample` (integers), `baseline` and `current` (each with `conversion`, `errorRate` and `p95Ms`), `minLiftPct` (minimum lift in %), `maxErrorDelta` (maximum increase in error rate, as a proportion) and `maxLatencyPct` (maximum increase in p95 latency, in %).
+
+      1. **Invalid input** → `{ error: 'invalid_input' }` if: `input` is not an object; `exposure` is not a number in (0, 1]; `sample` is not an integer ≥ 0 or `minSample` is not an integer ≥ 1; `conversion` or `errorRate` are not between 0 and 1, or `p95Ms` is not a number > 0, in `baseline` or `current`; `baseline.conversion` is 0; `minLiftPct` is not a finite number; or `maxErrorDelta` or `maxLatencyPct` are not numbers ≥ 0.
+      2. **Calculations:** `liftPct` = (current conversion − baseline) ÷ baseline × 100; `errorDelta` = current error − baseline error; `latencyPct` = (current p95 − baseline) ÷ baseline × 100.
+      3. **`breaches`:** add `'error_rate'` if `errorDelta > maxErrorDelta` and `'latency'` if `latencyPct > maxLatencyPct`, in that order.
+      4. **Decision,** in this order: `'rollback'` if any guardrail is broken (even with a small sample); `'wait'` if `sample < minSample`; if `liftPct >= minLiftPct`, `'complete'` when `exposure` is already 1 or `'expand'` otherwise; else `'hold'`.
+      5. **`nextExposure`:** 0 on `'rollback'`; on `'expand'`, the first step in [0.01, 0.05, 0.25, 0.5, 1] greater than `exposure`; otherwise, `exposure`.
+
+      Return `{ decision, liftPct, errorDeltaPp, latencyPct, breaches, nextExposure }`, with `liftPct` and `latencyPct` rounded to 1 decimal and `errorDeltaPp` (`errorDelta` in percentage points, × 100) to 2 decimals. Always compare using unrounded values.
+    starter: |
+      function evaluateRollout(input) {
+        // 1. Validate  2. Calculate  3. Guardrails  4. Decision  5. Next exposure
+      }

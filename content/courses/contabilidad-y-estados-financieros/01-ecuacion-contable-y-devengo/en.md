@@ -2,55 +2,84 @@
 title: Accounting equation, double entry and accrual
 slug: accounting-equation-and-accrual
 objective: Apply double-entry bookkeeping and accrual revenue recognition under IFRS 15 and ASC 606.
-minutes: 45
+minutes: 50
 ---
 
-## The accounting equation that never breaks
+## The real-world situation
 
-All financial accounting rests on one exact identity:
+Sofía founded Nubia, a software company for veterinary clinics. In January, Nubia signs a 40-clinic chain to a €120,000 annual contract paid up front, and the bookkeeper records it as January revenue. The monthly report shows a record €95,000 profit, and Sofía hires three people. February, March and April show losses, although customers have not changed. The bank, reviewing the accounts for a loan, asks why there is no liability for the service Nubia still owes over the next eleven months. The money was in the bank; the revenue was not yet earned.
+
+## The concept
+
+**The accounting equation.** All accounting rests on an identity that always holds:
 
 > Assets = Liabilities + Equity
 
-**Assets** are economic resources controlled by the entity expected to produce future benefits (cash, accounts receivable, inventory, equipment). **Liabilities** represent present obligations to third parties (trade payables, bank debt, deferred revenue). **Equity** is the residual claim belonging to owners: contributed capital plus retained earnings.
+**Assets** are resources the company controls that will generate future benefits (cash, receivables, inventory, equipment). **Liabilities** are present obligations to third parties (suppliers, loans, deferred revenue). **Equity** is what is left for the owners: contributed capital plus accumulated earnings. With the period's results, the equation expands:
 
-Expanded to include current-period performance, the equation becomes:
+> Assets = Liabilities + Capital + Opening retained earnings + Revenue − Expenses − Dividends
 
-> Assets = Liabilities + Contributed Capital + Beginning Retained Earnings + Revenue − Expenses − Dividends
+**Double entry.** Every transaction affects at least two accounts so that total **debits** always equal total **credits**:
 
-## Double-entry bookkeeping in action
-
-Under **double-entry bookkeeping**, every transaction affects at least two accounts so that total **debits** always equal total **credits**. Normal-balance rules are not arbitrary; they keep the equation balanced at every entry:
-
-| Account category | Increases with | Decreases with | Normal balance |
+| Account type | Increases with | Decreases with | Normal balance |
 |---|---|---|---|
-| Assets & Expenses | Debit | Credit | Debit |
-| Liabilities, Equity & Revenue | Credit | Debit | Credit |
+| Assets and expenses | Debit | Credit | Debit |
+| Liabilities, equity and revenue | Credit | Debit | Credit |
 
-Worked example: a software vendor collects 12,000 USD upfront on January 1 for an annual subscription. On that date it records a Debit to **Cash** (+12,000 USD, Asset) and a Credit to **Deferred Revenue** (+12,000 USD, Liability). No revenue is recognized yet because the service has not been delivered. Each month the platform is provided, the firm Debits **Deferred Revenue** (1,000 USD) and Credits **Service Revenue** (1,000 USD).
+These rules are not arbitrary: they keep the equation balanced after every entry.
 
-## Accrual versus cash-basis accounting
+**Accrual versus cash.** On a **cash basis**, revenue or an expense exists when money comes in or goes out. On an **accrual basis**—required under IFRS and US GAAP—events are recorded when they happen, even if the money moves at another time. The **matching** principle ties each expense to the revenue it helps generate: the cost of goods sold is recognized in the same period as the sale.
 
-Under **cash-basis accounting**, revenue and expenses exist only when money enters or leaves the bank. While simple for tiny cash businesses, it distorts true profitability whenever credit terms, prepayments or inventory exist.
+**Revenue recognition: IFRS 15 and ASC 606.** Both standards share a five-step model:
 
-**Accrual accounting** (mandatory under IFRS and US GAAP) records economic events when they occur, regardless of cash timing, enforcing the **matching principle**: cost of goods sold hits the income statement in the exact period the related sale is recognized.
-
-## Revenue recognition: IFRS 15 and ASC 606
-
-Both standards share a unified **five-step model** governing when and how much revenue to book:
-
-1. Identify the contract with a customer.
-2. Identify separate performance obligations.
+1. Identify the contract with the customer.
+2. Identify the performance obligations (each distinct good or service promised).
 3. Determine the transaction price.
-4. Allocate the transaction price across obligations.
-5. Recognize revenue when or as each performance obligation is satisfied (at a point in time or over time).
+4. Allocate the price to each obligation.
+5. Recognize revenue when, or as, each obligation is satisfied: at a point in time or over time.
 
-### Common antipatterns
+The key question is: **have we transferred control of the good or delivered the service yet?** An issued invoice or a payment received is not enough on its own.
 
-- ✗ **Booking customer prepayments as immediate revenue:** inflates current-period profit while hiding the obligation to deliver. ✓ Record **deferred revenue** (a liability) and recognize revenue as service is performed.
-- ✗ **Expensing inventory the day you pay the supplier:** depresses one month with goods sold in later months. ✓ Capitalize as **inventory** (an asset) and transfer to cost of goods sold upon delivery.
+## Worked example
 
-:::callout[Core audit test]{type="key"}
-Before recognizing revenue, always ask: **have we transferred control of the good or delivered the promised service?** Issuing an invoice or receiving cash alone never satisfies IFRS 15 or ASC 606.
+With a new accountant, Sofía redoes the entries for the €120,000 contract, which includes a 12-month software license and initial training delivered in January.
+
+1. **Performance obligations.** There are two: training (standalone selling price: €6,000) and one year of software access (€114,000).
+2. **January 1, payment received in advance:**
+   - Debit **Cash** €120,000 (an asset increases).
+   - Credit **Deferred revenue** €120,000 (a liability increases).
+3. **January 31, training delivered:** debit Deferred revenue €6,000 and credit **Training revenue** €6,000.
+4. **Each month end, service delivered:** debit Deferred revenue €9,500 (114,000 ÷ 12) and credit **Subscription revenue** €9,500.
+
+Result: January recognizes €15,500 of revenue, not €120,000. At the end of January, the balance sheet shows €104,500 of deferred revenue: the obligation to deliver eleven more months of service. The equation balances at every step: cash rises by €120,000; the liability rises by €120,000 and then falls as revenue flows into equity through the results.
+
+With these figures, Sofía sees that real monthly profit is around €8,000 and revises the hiring plan.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Recording an advance payment as revenue | Inflates early profit and hides the pending obligation | Record deferred revenue and recognize it as the service is delivered |
+| Expensing the whole inventory purchase | Penalizes one month for goods sold later | Capitalize inventory and expense it when sold |
+| Recognizing revenue on invoicing | The invoice does not prove the obligation was met | Recognize it when control transfers |
+| Treating a multi-service contract as one | Revenue lands in the wrong period | Separate obligations and allocate the price |
+| Entries that do not balance | The equation breaks and the statements are unreliable | Check that debits and credits are equal |
+| Running the business only from the bank account | Confuses liquidity with profitability | Use accrual for results and cash for treasury |
+
+## Professional judgment
+
+Someone who understands accounting does not ask only "how much came in?" but "what have we really earned, and what do we still owe?" Before recording revenue, they identify the contract's obligations and check whether they have been met. They clearly separate cash, which says whether bills can be paid, from results, which say whether the business makes money; both matter and neither replaces the other. They check that every entry keeps the equation balanced and that balances have the expected nature. And when a month looks too good or too bad, they look for an accrual problem before making decisions.
+
+## Checklist
+
+- [ ] Every entry has debits and credits for the same amount.
+- [ ] Assets = Liabilities + Equity holds after every transaction.
+- [ ] Advance payments are recorded as deferred revenue.
+- [ ] Contracts are split into performance obligations with an allocated price.
+- [ ] Revenue is recognized when control transfers, not on invoicing or payment.
+- [ ] Inventory is capitalized and moved to cost of sales when sold.
+- [ ] I distinguish available cash from the period's results.
+
+:::callout[Key idea]{type="key"}
+The accounting equation always holds, and double entry keeps it balanced. Under accrual accounting, revenue is recognized when the obligation to the customer is met, not when the money arrives: an advance payment is a liability until the service is delivered.
 :::
-
-In the practice you will verify the accounting equation, classify double-entry postings and apply accrual recognition rules to realistic billing scenarios.

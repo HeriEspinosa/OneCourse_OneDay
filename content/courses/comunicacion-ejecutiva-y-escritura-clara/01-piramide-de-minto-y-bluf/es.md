@@ -2,46 +2,79 @@
 title: Pirámide de Minto, SCQA, BLUF y lógica MECE
 slug: piramide-de-minto-y-bluf
 objective: Estructurar comunicaciones ejecutivas empezando por la conclusión (BLUF) y sustentándola con encuadre SCQA y argumentos MECE.
-minutes: 45
+minutes: 50
 ---
 
-## Invierte el orden: primero la conclusión
+## Situación real
 
-La escritura académica acumula pistas hasta revelar la conclusión al final. Ante dirección ese orden fracasa: el comité lee bajo presión de tiempo y necesita saber en diez segundos qué recomiendas, cuánto impacta y qué aprobación pides.
+Andrea es jefa de operaciones en EnvíaNorte, una empresa de logística. Tras tres semanas analizando retrasos, envía al director general un correo de 900 palabras: empieza contando cómo revisó los registros, sigue con las reuniones con los transportistas y, en el penúltimo párrafo, sugiere «quizá convendría plantearse» automatizar la asignación de rutas. El director lo lee en el móvil entre dos reuniones, no llega al final y responde: «¿Qué necesitas de mí?». La propuesta, que ahorraría 200 000 € al año, se queda tres semanas parada. El análisis era bueno; el orden, no.
 
-**Barbara Minto** formuló en McKinsey el **Principio de la Pirámide**: retenemos mucho mejor ideas agrupadas de arriba abajo. En la cúspide va una sola conclusión rectora; debajo, entre dos y cuatro argumentos principales; y en la base, los hechos verificables de cada argumento.
+## El concepto
 
-La regla **BLUF** (*Bottom Line Up Front*, originada en la comunicación militar estadounidense) aplica esta disciplina al primer párrafo: abre siempre con la recomendación, el impacto cuantificado y la acción con fecha límite. Solo después despliega el sustento.
+**Primero la conclusión.** La escritura académica acumula pruebas hasta revelar la conclusión al final. Ante la dirección ese orden fracasa: el lector tiene poco tiempo y necesita saber en segundos qué recomiendas, cuánto impacta y qué le pides.
 
-## Encuadre SCQA para dar contexto sin rodeos
+**El principio de la pirámide.** Barbara Minto lo formuló en McKinsey: las ideas se entienden mejor agrupadas de arriba abajo. En la cúspide va **una sola idea rectora**; debajo, entre dos y cuatro argumentos; y en la base, los hechos que sostienen cada argumento.
 
-Cuando la audiencia necesita contexto antes de evaluar tu recomendación, utiliza la estructura **SCQA** (*Situación, Complicación, Pregunta, Respuesta*). Su función es recordar un hecho compartido, introducir la tensión que exige actuar y desembocar en tu propuesta:
+**BLUF** (*Bottom Line Up Front*, «la conclusión por delante»). Nacida en la comunicación militar estadounidense, aplica la pirámide al primer párrafo: recomendación, impacto cuantificado y acción con fecha. El resto es sustento.
 
-| Elemento | Función exacta | Ejemplo en operaciones de software | Error habitual |
+**SCQA.** Cuando el lector necesita contexto antes de evaluar la recomendación, se usa Situación, Complicación, Pregunta y Respuesta:
+
+| Elemento | Función | Ejemplo | Error habitual |
 |---|---|---|---|
-| **Situación (S)** | Hecho estable y aceptado por todos | Procesamos 42 000 pedidos mensuales con un SLA de 24 horas | Extenderse en antecedentes irrelevantes o polémicos |
-| **Complicación (C)** | Cambio, riesgo o brecha que rompe la estabilidad | El módulo de facturación heredado acumuló 14 horas de fallos en Q4 y disparó penalizaciones | Ocultar el problema tras eufemismos («oportunidades de mejora») |
-| **Pregunta (Q)** | Interrogante lógico que surge en la mente del lector | ¿Cómo restauramos el SLA por debajo del 0,5 % de incidencias antes de Q2? | Formular una pregunta abierta sin foco decisorio |
-| **Respuesta (A)** | Tu conclusión rectora (la cúspide de la pirámide) | Invertir 90 000 USD en desacoplar la cola de facturación en 6 semanas | Dejar la respuesta para el último párrafo del informe |
+| Situación | Hecho estable que todos aceptan | Entregamos 42 000 pedidos al mes con un compromiso de 24 horas | Extenderse en antecedentes irrelevantes |
+| Complicación | Cambio o riesgo que rompe la estabilidad | Los retrasos subieron del 3 % al 11 % y generan penalizaciones | Ocultar el problema con eufemismos |
+| Pregunta | La duda que surge en el lector | ¿Cómo volvemos al 3 % antes del verano? | Una pregunta abierta sin decisión |
+| Respuesta | La idea rectora de la pirámide | Automatizar la asignación de rutas con 90 000 € en 8 semanas | Dejar la respuesta para el final |
 
-### Variante directa para audiencias con contexto
+Si el lector ya conoce el problema (un comité semanal, un incidente en curso), se invierte a **Respuesta → Situación → Complicación**.
 
-Si el destinatario ya conoce el problema —como en un comité semanal o un incidente activo—, invierte el orden a **Respuesta → Situación → Complicación** para acelerar el acuerdo.
+**Lógica vertical y horizontal.** La lógica **vertical** exige que cada idea superior resuma a las de debajo y responda «¿por qué?» o «¿cómo?». La lógica **horizontal** exige que las ideas del mismo nivel sean del mismo tipo, sigan un orden claro y sean **MECE**:
 
-## Lógica vertical, horizontal y rigor MECE
+- **Mutuamente excluyentes:** ninguna se solapa con otra, así no se cuenta dos veces el mismo coste o causa.
+- **Colectivamente exhaustivas:** juntas cubren todo lo relevante, sin huecos.
 
-Una pirámide sólida cumple dos reglas estructurales. La **lógica vertical** exige que cada afirmación superior resuma a sus hijas respondiendo «¿por qué?» o «¿cómo?». La **lógica horizontal** exige que las ramas del mismo nivel sigan una secuencia coherente (inductiva por categorías paralelas —más rápida de escanear en dirección— o deductiva paso a paso) y sean **MECE**:
+## Ejemplo trabajado
 
-- **Mutuamente excluyentes:** ninguna categoría se solapa con otra; así evitas contar dos veces el mismo coste, causa o riesgo.
-- **Colectivamente exhaustivos:** la suma de las ramas cubre todo el universo relevante sin dejar puntos ciegos.
+Andrea reescribe el correo:
 
-Compara estos antipatrones frecuentes con su versión corregida:
+> **Asunto:** Aprobación antes del viernes: 90 000 € para reducir retrasos del 11 % al 3 %
+>
+> Recomiendo aprobar 90 000 € para automatizar la asignación de rutas. Reduciría los retrasos del 11 % al 3 % en 8 semanas y ahorraría unos 200 000 € al año en penalizaciones. Necesito tu aprobación antes del viernes para empezar el día 1.
+>
+> Tres razones:
+> 1. **El problema es la asignación, no los transportistas:** el 70 % de los retrasos ocurre en rutas asignadas a mano después de las 18:00.
+> 2. **La solución está probada:** el piloto en Valladolid bajó los retrasos del 10 % al 2,5 % en seis semanas.
+> 3. **El riesgo es acotado:** se despliega por zonas y podemos volver al sistema manual en un día.
+>
+> Detalle del análisis y del presupuesto en el documento adjunto.
 
-- ✗ **Correo cronológico:** «El martes revisamos logs, el miércoles hablamos con Soporte y el jueves comparamos proveedores; creemos que convendría migrar».
-- ✓ **Apertura BLUF:** «Recomiendo aprobar 48 000 USD antes del viernes para migrar el enrutador de tickets y reducir el tiempo de respuesta de 6 h a 1,5 h».
-- ✗ **Desglose no MECE de costes:** «Infraestructura cloud, AWS, licencias SaaS y personal» (AWS se solapa con cloud y faltan costes de terceros).
-- ✓ **Desglose MECE de costes:** «Infraestructura cloud, licencias de software, nómina interna y servicios profesionales externos».
+Antes de enviarlo, Andrea comprueba que las tres razones son MECE: causa, evidencia y riesgo no se solapan y responden juntas a «¿por qué aprobarlo?». El director responde en 20 minutos con una pregunta sobre el calendario y aprueba al día siguiente.
 
-:::callout[La prueba del escaneo de 15 segundos]{type="key"}
-Antes de enviar un correo o informe, lee únicamente el asunto, el primer párrafo y los subtítulos. Si un directivo no puede identificar la recomendación, sus tres pilares y la decisión que necesita tomar sin leer el detalle, reescribe la cúspide de tu pirámide.
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Relato cronológico («el martes revisamos…») | El lector no sabe qué se le pide hasta el final | Abrir con la recomendación, el impacto y la petición |
+| Varias ideas rectoras en un correo | El lector no sabe cuál es la principal | Una sola idea en la cúspide; el resto, en otro mensaje |
+| Desglose que se solapa («cloud, AWS, licencias») | Cuenta dos veces y deja huecos | Categorías MECE: infraestructura, licencias, personal, servicios externos |
+| Asunto genérico («Informe de retrasos») | No anticipa la decisión | Asunto con la acción, la cifra y la fecha |
+| Lenguaje tentativo («quizá convendría») | Resta autoridad a una recomendación sólida | Recomendar con claridad y explicar los riesgos |
+| Más de cuatro argumentos | Diluye el mensaje | Agrupar en dos a cuatro pilares |
+
+## Criterio profesional
+
+Una profesional con criterio escribe pensando en el tiempo del lector, no en el esfuerzo propio. Antes de redactar, formula en una frase qué quiere que el lector haga y por qué; si no puede, todavía no está lista para escribir. Elige SCQA cuando el lector necesita contexto y BLUF directo cuando ya lo tiene. Revisa la pirámide de abajo arriba: cada hecho debe sostener un argumento, y cada argumento, la recomendación. Y aplica la prueba del escaneo: si alguien que solo lee el asunto, el primer párrafo y los subtítulos no sabe qué se le pide, reescribe la cúspide.
+
+## Checklist
+
+- [ ] Puedo resumir en una frase qué quiero que haga el lector.
+- [ ] El asunto incluye la acción, la cifra clave y la fecha.
+- [ ] El primer párrafo contiene la recomendación, el impacto y la petición.
+- [ ] Hay entre dos y cuatro argumentos, y son MECE.
+- [ ] Cada argumento se apoya en hechos verificables.
+- [ ] Uso SCQA si el lector necesita contexto y BLUF directo si no.
+- [ ] El texto supera la prueba del escaneo de 15 segundos.
+
+:::callout[Idea clave]{type="key"}
+Empieza por la conclusión: recomendación, impacto y petición en el primer párrafo. Sostenla con dos a cuatro argumentos MECE basados en hechos, y usa SCQA solo cuando el lector necesite contexto.
 :::

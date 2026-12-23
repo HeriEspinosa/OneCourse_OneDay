@@ -5,51 +5,78 @@ objective: Prioritize vulnerabilities using CVSS, EPSS v4 and CISA KEV to lead c
 minutes: 50
 ---
 
-## Why prioritizing by CVSS alone burns out teams
+## The real-world situation
 
-**CVSS** measures theoretical technical severity if a flaw were exploited, not the likelihood that anyone will exploit it. More than half of published CVEs score High or Critical, yet only a small fraction are ever exploited in the wild. Blindly patching every CVSS 9.0+ alert exhausts engineering while an actively exploited CVSS 7.8 flaw sits in the backlog.
+Ignacio coordinates vulnerability management at a fintech. The scanner reports 1,240 open findings, 312 of them with high or critical CVSS. The team fixes them in score order, at about 40 per week: at that pace, the critical ones alone would take two months, and new ones keep arriving. Meanwhile, a CVSS 7.5 vulnerability in the image processing library of the public document upload service waits its turn at position 180.
 
-## The three-signal triage model
+That vulnerability has been in the CISA catalog of exploited vulnerabilities for three weeks. One Thursday, GuardDuty alerts on AWS API calls from an unknown IP using the upload service role credentials. Ignacio has to contain the incident and, afterwards, change the way the team prioritizes.
 
-Effective triage combines real-world exploitation evidence, statistical probability and asset exposure context:
+## The concept
 
-- **CISA KEV (*Known Exploited Vulnerabilities*):** binary ground truth of confirmed active exploitation. If the component is reachable in production, escalate to an immediate emergency.
-- **EPSS v4** (released by FIRST in March 2025): probabilistic model scoring from `0` to `1` the likelihood of exploitation in the wild within the next **30 days**, covering 12,000+ vulnerabilities monthly with expanded threat telemetry and exploit signals.
-- **Reachability and exposure (VEX + asset criticality):** confirms whether the vulnerable function is actually invoked at runtime, whether the service faces the internet and what IAM privileges or sensitive data it holds.
+**Three different signals.** Each source answers a different question:
 
-| Combined signal | Priority | Operational action |
+| Signal | Question it answers | Scale |
 |---|---|---|
-| In **CISA KEV** + exposed and reachable | **P0 (hours)** | Contain, patch immediately and hunt for indicators of compromise |
-| **EPSS v4 ≥ 0.20** + exposed and reachable | **P1 (24–72 h)** | Ship verified patch or apply temporary virtual mitigation (WAF/policy) |
-| **CVSS ≥ 9.0** but **EPSS < 0.05**, not in KEV, internal | **P2 (next sprint)** | Schedule routine upgrade without triggering pager fatigue |
-| Confirmed unreachable via **VEX** | **Low / document** | Record `not_affected` status and upgrade during planned maintenance |
+| **CVSS** | How severe is it if exploited? | 0 to 10 |
+| **EPSS v4** | How likely is it to be exploited in the next 30 days? | 0 to 1, updated daily |
+| **CISA KEV** | Is there evidence it is already being exploited? | Yes or no |
 
-## Cloud incident response: sequence matters
+CVSS measures technical impact, not real risk: most critical vulnerabilities are never exploited. EPSS, maintained by FIRST, estimates exploitation probability from real activity data; its fourth version was released on 17 March 2025. The CISA KEV catalog lists vulnerabilities with confirmed exploitation, and it is the strongest signal of all.
 
-When active exploitation is confirmed, improvising erases evidence or widens the blast radius. Follow four phases in strict order:
+**Asset context.** The same vulnerability does not weigh the same everywhere. It matters whether the asset is exposed to the internet, whether the vulnerable code is reachable from an input, what data it handles and what permissions its identity has.
 
-1. **Preserve and contain:** snapshot CloudTrail, service logs and network flows before deleting pods or instances; block outbound egress and revoke active IAM sessions using an explicit deny on `aws:TokenIssueTime`.
-2. **Close the vector and hunt persistence:** deploy a patched image rebuilt from clean source with verified signature/SLSA provenance; audit CloudTrail for newly created IAM users, backdoor roles or modified CI rules.
-3. **Rotate credentials:** rotate keys, secrets and certificates **after** closing the entry vector and revoking active sessions; rotating earlier lets the attacker harvest fresh credentials within seconds.
-4. **Communicate with facts:** deliver concise, time-stamped briefs to leadership and Legal/DPO (triggering statutory clocks such as 72 h under GDPR), notify affected customers with verified scope and run a blameless postmortem.
+**Priority tiers.** A reasonable policy combines the signals:
 
-```json
-{
-  "Effect": "Deny",
-  "Action": "*",
-  "Resource": "*",
-  "Condition": {
-    "DateLessThan": { "aws:TokenIssueTime": "2026-12-19T10:15:00Z" }
-  }
-}
-```
+1. In KEV and on an exposed asset: fix or mitigate within 24–72 hours.
+2. High EPSS (for example, above 0.1) on exposed or critical assets: within a week.
+3. High CVSS with no evidence of exploitation: within the usual window, for example 30 days.
+4. Everything else: in the regular dependency update cycle.
 
-## Common antipatterns
+**Incident response.** Revision 3 of NIST SP 800-61, from April 2025, places response within the functions of the CSF 2.0 framework: govern, identify, protect, detect, respond and recover. In practice, for a cloud incident:
 
-- ✗ **Deleting compromised pods to "clean up" before capturing logs** → ✓ Quarantine network traffic, preserve forensic telemetry and then replace with clean artifacts.
-- ✗ **Rotating secrets while the vulnerable service stays exposed** → ✓ Close the entry hole and revoke active sessions before rotating credentials.
-- ✗ **Hiding confirmed access or claiming "no data impacted" before forensics finishes** → ✓ Share verified facts only, with an explicit timestamp for the next update.
+- **Contain while preserving evidence:** isolate with an empty security group, revoke sessions, take disk *snapshots* before terminating anything.
+- **Rotate credentials:** everything the attacker could have seen, not only the one known to be used.
+- **Investigate scope:** CloudTrail, access logs, which data was read.
+- **Communicate within deadlines:** GDPR requires notifying a personal data breach to the authority within 72 hours; the Cyber Resilience Act requires manufacturers to send an early warning within 24 hours about exploited vulnerabilities in their products.
 
-:::callout[Contain before rotating, preserve before destroying]{type="warning"}
-Terminating a compromised instance before capturing telemetry wipes out the only proof of breach scope. Rotating secrets while the entry vector remains open simply hands fresh credentials to the attacker.
+## Worked example
+
+First, the incident. Ignacio declares a P1 and takes coordination. The upload service is isolated with an empty security group, active role sessions are revoked with a deny policy conditioned on token issue time and volume *snapshots* are taken for forensics. CloudTrail shows the attacker listed buckets and downloaded 2,300 identity documents from a bucket the role could reach through an inherited permission. The team also rotates the database credentials that sat in the container environment variables. Legal notifies the data protection authority within 72 hours, and communications prepares the notice to affected customers.
+
+Then, prioritization. Ignacio cross-references the 1,240 findings with KEV, EPSS and the asset inventory:
+
+- 4 findings are in KEV, 3 of them on internet-facing services.
+- 11 have EPSS above 0.1 on exposed or critical assets.
+- Of the 312 with high CVSS, 260 are in unreachable code or in internal services without sensitive data.
+
+Instead of 312 emergencies, the team has 15 tasks for this week, with 72-hour deadlines for the KEV ones. The rest goes into the 30-day cycle or automatic dependency updates. The board is recomputed daily, because EPSS and KEV change. The postmortem adds an action: review inherited permissions of public service roles, because the identity decided the impact more than the vulnerability did.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Consequence | Alternative |
+|---|---|---|
+| Prioritizing by CVSS alone | Exploited vulnerabilities wait their turn | Combine KEV, EPSS and context |
+| Ignoring asset exposure | Same effort on internal and public services | Inventory with exposure and criticality |
+| Terminating compromised instances at once | Evidence is lost | Isolate and snapshot first |
+| Rotating only the known credential | The attacker keeps other access | Rotate everything it could see |
+| Notifying late | Penalties and lost trust | Know the legal deadlines before the incident |
+
+## Professional judgment
+
+The vulnerability list will never reach zero, and it does not need to. The goal is to reduce real risk as soon as possible: first what is already exploited, then what is likely on exposed assets and, last, what is severe but unlikely. Explain the change of metric to leadership: not "how many findings we close" but "how long we take to fix what is being exploited".
+
+In an incident, contain without destroying. The evidence you erase in the first minute is what you will need to know what the attacker took and whom you must notify.
+
+Remember that identity decides the blast radius. A vulnerability in a service with minimal permissions is a problem; the same vulnerability in a service with access to every bucket is a breach.
+
+## Checklist
+
+- [ ] Findings are cross-referenced daily with KEV and EPSS.
+- [ ] The inventory records exposure, criticality and data for each asset.
+- [ ] There are remediation deadlines per priority tier.
+- [ ] The containment procedure preserves evidence before destroying.
+- [ ] Legal notification deadlines are documented and assigned.
+
+:::callout[Key idea]{type="key"}
+Prioritize by real risk: first what is in KEV, then what EPSS rates as likely on exposed assets and, last, what is severe but unlikely; and in an incident, contain while preserving evidence, rotate everything exposed and notify within the legal deadlines.
 :::

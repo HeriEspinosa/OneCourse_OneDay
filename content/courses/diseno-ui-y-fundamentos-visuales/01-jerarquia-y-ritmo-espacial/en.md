@@ -2,62 +2,85 @@
 title: Visual hierarchy, Gestalt laws and spatial rhythm
 slug: visual-hierarchy-spatial-rhythm
 objective: Structure visual hierarchy in cards and interfaces using Gestalt principles and a 4/8 px spatial scale.
-minutes: 45
+minutes: 50
 ---
 
-## How the eye scans an interface before reading
+## The real-world situation
 
-Users do not read screens from top to bottom like a novel; they scan in milliseconds looking for anchor points, related groups and the main action. **Visual hierarchy** guides that scan effortlessly by controlling four independent levers: size, tonal contrast, typographic weight and space.
+Clara is a designer at Estudio Norte, an online course platform. The plans catalog converts poorly, and user testing explains why: nobody knows where to look. Every card has a bold title, an orange label, a huge price and two filled buttons in the same color. Margins were set by eye—13, 19, 27 pixels—and on some cards the subtitle sits as far from its paragraph as from the previous block, so it seems to float. Engineering asks for exact measurements, and every new screen comes out different.
 
-A frequent mistake is emphasizing every element at once—bold title, bright badge, oversized price and two filled buttons. When everything competes for attention, the layout collapses into flat noise. Cap every card or component at **three hierarchy tiers**: one primary focal point (the datum or title driving the decision), supporting metadata (context and short copy) and clearly differentiated actions (one primary, the rest secondary).
+## The concept
 
-## Gestalt principles that govern real screens
+**How an interface is scanned.** Nobody reads a screen top to bottom: it is scanned in milliseconds for anchors, groups and the main action. **Visual hierarchy** guides that reading with four levers: size, tonal contrast, font weight and space. If everything is emphasized at once, nothing stands out. Every card or component should have **three levels**: a primary focus (the figure or title that drives the action), supporting information and actions with different weights (one primary; the rest secondary).
 
-The human visual system groups elements automatically before parsing words. Four Gestalt principles resolve most clarity problems in UI design:
+**Gestalt laws.** The brain groups before it reads:
 
-| Principle | Perceptual mechanism | Concrete UI application |
+| Principle | Mechanism | UI application |
 |---|---|---|
-| **Proximity** | Closer elements are perceived as a single unit | Pair label and input at `4–8 px`; separate distinct fields by `16–24 px` |
-| **Similarity** | Shared shape, weight or color signals shared function | Secondary buttons share border and fill; never mix styles for equal actions |
-| **Common region** | A border or subtle background binds mixed elements together | Product cards, filter panels and grouped alerts inside a clean container |
-| **Figure-ground** | Contrast separates active planes from the base canvas | Modals over a dimmed backdrop and light cards over a softly tinted canvas |
+| Proximity | Things close together are seen as a unit | Label 4–8 px from its field; separate fields 16–24 px apart |
+| Similarity | The same shape, weight or color signals the same function | All secondary buttons share a style |
+| Common region | A background or border groups different elements | Product cards, filter panels |
+| Figure-ground | Contrast separates the active plane from the background | Modals with a scrim and light cards on a neutral background |
 
-Common region overrides proximity whenever a card combines heterogeneous pieces—category label, title, price and action row—without wasting large blank gaps.
+Common region beats proximity when different pieces—image, price, rating and button—need to be grouped without relying on large gaps.
 
-## The 4/8 px spatial scale and the inner-vs-outer rule
+**A 4 and 8 px spatial scale.** An 8 px base, with a fine 4 px step for micro-spacing, fits 1×, 2× and 3× density screens and maps directly to `rem`:
 
-Eyeballing margins (`13 px`, `19 px`, `27 px`) erodes visual rhythm and slows handoff between Figma Auto Layout and CSS. An **8 px base scale** (with a **4 px** half-step for tight details) stays crisp across 1×, 2× and 3× pixel densities and maps cleanly to `rem` (`0.25rem`, `0.5rem`, `1rem`, `1.5rem`, `2rem`).
-
-| Step | Value | Typical UI usage |
+| Step | Value | Typical use |
 |---|---|---|
-| Micro | `4 px` (`0.25rem`) | Icon-to-label gap, tight badge spacing |
-| Tight | `8 px` (`0.5rem`) | Label above input, internal gap between title and metadata |
-| Compact | `12 px` (`0.75rem`) | Horizontal gap between sibling buttons or chips |
-| Base | `16 px` (`1rem`) | Compact padding, margin separating copy from action rows |
-| Container | `24 px` (`1.5rem`) | Card padding and outer gap between neighboring cards |
-| Section | `32–48 px` (`2–3rem`) | Breathing room between major page sections |
+| Micro | 4 px (`0.25rem`) | Icon and label |
+| Tight | 8 px (`0.5rem`) | Label above field, title and metadata |
+| Compact | 12 px (`0.75rem`) | Sibling buttons |
+| Base | 16 px (`1rem`) | Text and actions |
+| Container | 24 px (`1.5rem`) | Card padding and spacing between cards |
+| Section | 32–48 px | Main blocks of a view |
 
-To ensure proximity never misleads the reader, follow the **inner ≤ outer rule**: spacing between items inside a group must be strictly smaller than the gap separating that group from adjacent blocks.
+**The inside ≤ outside rule.** The space inside a group must be smaller than the space separating it from the neighboring group. If they are equal, proximity misleads.
 
 ```css
-.catalog {
-  display: grid;
-  gap: 24px; /* outer space separating distinct cards */
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px; /* tight inner space binding parts of the same card */
-  padding: 24px;
-  border: 1px solid #cbd5e1;
-  border-radius: 12px;
-}
+.catalog { display: grid; gap: 24px; }          /* outer space */
+.card    { display: flex; flex-direction: column;
+           gap: 8px; padding: 24px; }            /* inner space */
 ```
 
-- `✗` Placing `16 px` below a subheading and `16 px` above it leaves the heading visually orphaned between two paragraphs.
-- `✓` Using `8 px` between heading and content and `24 px` above the next block makes ownership unmistakable at a glance.
+**Nested radii.** For rounded corners inside others, the inner radius is smaller: `inner radius = outer radius − padding`, or at least clearly smaller (12 px on the card, 8 px on the button).
 
-:::callout[Optical alignment and nested radii]{type="tip"}
-Mathematical precision can still look awkward to the eye. For nested rounded corners, compute the inner radius by subtracting padding (`inner_radius = outer_radius - padding`) or keep the inner radius visibly smaller (`12 px` card, `8 px` internal button) so concentric curves stay balanced.
+## Worked example
+
+Clara redesigns the plan card in four steps:
+
+1. **Three levels.** Focus: the plan name and price. Support: one line of description and the "Most popular" label in dark gray, not orange. Actions: "Get started" as the filled primary button; "See details" as an outlined secondary.
+2. **Common region.** Each plan sits in a white card with a light gray border on a slightly tinted background.
+3. **Spatial scale.** Everything moves onto the scale: 8 px between label, title and price; 16 px before the actions; 24 px of padding and 24 px between cards.
+4. **Inside ≤ outside.** Each section subtitle sits 8 px from its paragraph and 32 px from the previous block: it now visually belongs to its content.
+
+Clara documents the scale as variables, and engineering applies it across the product. In the next user test, time to tap "Get started" drops from 9 to 4 seconds and catalog conversion rises 12%.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Emphasizing everything at once | Everything competes and nothing stands out | Three levels of hierarchy per component |
+| Margins set by eye (13, 19, 27 px) | Inconsistency and confusing handoffs | A 4 and 8 px scale |
+| The same space inside and outside a group | Elements seem to float with no owner | The inside ≤ outside rule |
+| Two identical primary buttons | Users hesitate about what to do | One primary action and the rest secondary |
+| Different styles for equivalent actions | Breaks similarity | The same style for the same function |
+| Inner radius equal to the outer one | Curves that do not look concentric | A smaller inner radius |
+
+## Professional judgment
+
+A designer with good judgment first decides what the user must see in the first second and builds the hierarchy around that decision. They use few resources, deliberately: size, contrast, weight and space, without adding colors to highlight what spacing could already highlight. They work with a closed spatial scale engineering can apply without interpretation, and they check the inside ≤ outside rule in every grouping. And they validate with real users: a hierarchy is good if people find the main action without thinking.
+
+## Checklist
+
+- [ ] Every component has a primary focus, supporting information and distinct actions.
+- [ ] There is only one primary action per card or view.
+- [ ] Groups are formed through proximity or common region.
+- [ ] Every spacing value comes from the 4 and 8 px scale.
+- [ ] Each group's inner space is smaller than its outer space.
+- [ ] Equivalent actions share a style.
+- [ ] Nested radii are concentric.
+
+:::callout[Key idea]{type="key"}
+Visual hierarchy guides the eye with size, contrast, weight and space. Limit each component to three levels, group with Gestalt laws and use a 4 and 8 px scale where a group's inner space is always smaller than its outer space.
 :::

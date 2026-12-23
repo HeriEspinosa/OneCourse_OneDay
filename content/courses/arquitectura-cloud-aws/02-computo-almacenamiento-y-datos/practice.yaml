@@ -1,126 +1,367 @@
 type: QUIZ
 settings:
-  minTimeSec: 35
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Cómputo, S3 y bases de datos en AWS
-    intro: Decide qué servicio y configuración encajan mejor en cada escenario de producción.
-    itemsPerAttempt: 5
+    intro: Un proceso de 45 minutos en Lambda, 500 conexiones contra RDS y 80 TB de vídeos en S3 Standard. Responde 10 preguntas al azar sobre cómputo, clases de S3 y bases de datos gestionadas; los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: compute-etl
         kind: single
-        prompt: 'Un proceso nocturno en contenedor tarda 40 minutos en transformar ficheros y solo se ejecuta una vez al día. No requiere GPUs ni gestión de sistema operativo. ¿Qué servicio de cómputo encaja mejor?'
+        prompt: Un proceso nocturno en contenedor tarda 40 minutos en transformar ficheros y solo se ejecuta una vez al día. No requiere GPUs ni gestión de sistema operativo. ¿Qué servicio de cómputo encaja mejor?
         options:
-          - { text: 'Amazon ECS sobre Fargate como tarea programada', correct: true }
-          - { text: 'Una única invocación de AWS Lambda' }
-          - { text: 'Una instancia EC2 On-Demand encendida 24/7' }
-          - { text: 'Amazon S3 Intelligent-Tiering' }
+          - text: Amazon ECS sobre Fargate como tarea programada
+            correct: true
+          - text: Una única invocación de AWS Lambda
+          - text: Una instancia EC2 On-Demand encendida 24/7
+          - text: Amazon S3 Intelligent-Tiering
         explanation: Lambda tiene un límite máximo de 15 minutos por ejecución y mantener una EC2 encendida todo el día desperdicia dinero; ECS Fargate ejecuta el contenedor sin gestionar nodos y solo cobra los 40 minutos activos.
       - id: lambda-db-pool
         kind: single
-        prompt: 'Un pico de 450 invocaciones concurrentes de AWS Lambda agota el límite `max_connections` de tu RDS PostgreSQL y empieza a devolver errores. ¿Qué componente soluciona el problema sin reescribir la base de datos?'
+        prompt: Un pico de 450 invocaciones concurrentes de AWS Lambda agota el límite `max_connections` de tu RDS PostgreSQL y empieza a devolver errores. ¿Qué componente soluciona el problema sin reescribir la base de datos?
         options:
-          - { text: 'Interponer Amazon RDS Proxy para agrupar y multiplexar conexiones', correct: true }
-          - { text: 'Cambiar el bucket S3 asociado a S3 Express One Zone' }
-          - { text: 'Aumentar el tiempo máximo de ejecución de Lambda a 15 minutos' }
-          - { text: 'Mover la instancia RDS a una subred pública' }
+          - text: Interponer Amazon RDS Proxy para agrupar y multiplexar conexiones
+            correct: true
+          - text: Cambiar el bucket S3 asociado a S3 Express One Zone
+          - text: Aumentar el tiempo máximo de ejecución de Lambda a 15 minutos
+          - text: Mover la instancia RDS a una subred pública
         explanation: RDS Proxy mantiene un pool de conexiones hacia la base de datos y multiplexa cientos de conexiones efímeras desde Lambda, además de reducir el tiempo de conmutación ante failover.
       - id: s3-archive
         kind: single
-        prompt: 'Por regulación debes conservar registros de auditoría durante 7 años; rara vez se consultan y el negocio acepta esperar hasta 12 horas para restaurarlos. ¿Qué clase de S3 minimiza el coste?'
+        prompt: Por regulación debes conservar registros de auditoría durante 7 años; rara vez se consultan y el negocio acepta esperar hasta 12 horas para restaurarlos. ¿Qué clase de S3 minimiza el coste?
         options:
-          - { text: 'S3 Glacier Deep Archive', correct: true }
-          - { text: 'S3 Standard' }
-          - { text: 'S3 Express One Zone' }
-          - { text: 'S3 Standard-IA' }
+          - text: S3 Glacier Deep Archive
+            correct: true
+          - text: S3 Standard
+          - text: S3 Express One Zone
+          - text: S3 Standard-IA
         explanation: S3 Glacier Deep Archive está diseñado para retención de largo plazo (mínimo 180 días) con el menor coste por GB cuando las restauraciones en horas son aceptables.
       - id: s3-security
         kind: multiple
-        prompt: '¿Qué prácticas siguen el estándar recomendado de seguridad y coste en Amazon S3?'
+        prompt: ¿Qué prácticas siguen el estándar recomendado de seguridad y coste en Amazon S3?
         options:
-          - { text: 'Mantener Block Public Access activo y servir contenido vía CloudFront con Origin Access Control (OAC)', correct: true }
-          - { text: 'Usar SSE-KMS con S3 Bucket Keys cuando se requiere auditoría de clave en CloudTrail', correct: true }
-          - { text: 'Activar ACLs públicas en cada objeto para evitar configurar CloudFront' }
-          - { text: 'Desactivar ACLs mediante Bucket Owner Enforced para gobernar permisos solo con políticas', correct: true }
+          - text: Mantener Block Public Access activo y servir contenido vía CloudFront con Origin Access Control (OAC)
+            correct: true
+          - text: Usar SSE-KMS con S3 Bucket Keys cuando se requiere auditoría de clave en CloudTrail
+            correct: true
+          - text: Activar ACLs públicas en cada objeto para evitar configurar CloudFront
+          - text: Desactivar ACLs mediante Bucket Owner Enforced para gobernar permisos solo con políticas
+            correct: true
         explanation: Block Public Access + CloudFront OAC elimina la exposición pública directa del bucket, Bucket Owner Enforced simplifica el acceso y S3 Bucket Keys reduce drásticamente el coste de llamadas a KMS.
       - id: aurora-copies
         kind: truefalse
-        prompt: 'El almacenamiento distribuido de Amazon Aurora mantiene automáticamente 6 copias de los datos repartidas en 3 Zonas de Disponibilidad.'
+        prompt: El almacenamiento distribuido de Amazon Aurora mantiene automáticamente 6 copias de los datos repartidas en 3 Zonas de Disponibilidad.
         answer: true
         explanation: Aurora desacopla cómputo y almacenamiento, replicando 6 copias en 3 AZ para tolerar fallos de AZ sin perder datos y compartir el volumen entre el escritor y hasta 15 réplicas de lectura.
       - id: s3-intelligent
         kind: fill
-        prompt: 'Cuando el patrón de acceso a los objetos de S3 es impredecible y quieres moverlos automáticamente entre niveles sin cargos por recuperación, usa S3 ________-Tiering.'
-        accept: [Intelligent, intelligent]
+        prompt: Cuando el patrón de acceso a los objetos de S3 es impredecible y quieres moverlos automáticamente entre niveles sin cargos por recuperación, usa S3 ________-Tiering.
+        accept:
+          - Intelligent
+          - intelligent
         caseSensitive: false
         explanation: S3 Intelligent-Tiering supervisa el acceso real y mueve objetos entre niveles frecuente, infrecuente y archivo instantáneo sin cobrar tarifas de recuperación.
       - id: ec2-criteria
         kind: multiple
-        prompt: '¿En qué casos sigue teniendo sentido elegir Amazon EC2 frente a ECS Fargate o AWS Lambda?'
+        prompt: ¿En qué casos sigue teniendo sentido elegir Amazon EC2 frente a ECS Fargate o AWS Lambda?
         options:
-          - { text: 'Cargas que requieren GPUs específicas o discos locales NVMe de alta velocidad', correct: true }
-          - { text: 'Aplicaciones legacy con módulos de kernel propios o licencias ligadas al servidor físico/núcleo', correct: true }
-          - { text: 'Webhooks esporádicos de 200 ms que se ejecutan 50 veces al día' }
-          - { text: 'Equipos que quieren evitar gestionar parches del sistema operativo' }
+          - text: Cargas que requieren GPUs específicas o discos locales NVMe de alta velocidad
+            correct: true
+          - text: Aplicaciones legacy con módulos de kernel propios o licencias ligadas al servidor físico/núcleo
+            correct: true
+          - text: Webhooks esporádicos de 200 ms que se ejecutan 50 veces al día
+          - text: Equipos que quieren evitar gestionar parches del sistema operativo
         explanation: EC2 brilla cuando necesitas hardware especializado o control completo del sistema operativo; para webhooks esporádicos encaja Lambda y para evitar parches de SO encaja Fargate.
+      - id: graviton
+        kind: single
+        prompt: ¿Qué suele aportar migrar una API Linux en Fargate a Graviton (ARM64)?
+        options:
+          - text: Mejor relación precio-rendimiento
+            correct: true
+          - text: Compatibilidad con Windows
+          - text: Más de 15 minutos de ejecución
+          - text: Acceso directo a GPU
+        explanation: Conviene verificar que las imágenes y dependencias tengan versión ARM64.
+      - id: cold-start
+        kind: single
+        prompt: La función de inicio de sesión en Lambda sufre arranques en frío de varios segundos. ¿Qué opciones la mitigan?
+        options:
+          - text: SnapStart o Provisioned Concurrency
+            correct: true
+          - text: Aumentar el timeout a 15 minutos
+          - text: Mover la función a S3
+          - text: Usar una cola FIFO
+        explanation: SnapStart está disponible para Java, Python y .NET.
+      - id: private-content
+        kind: single
+        prompt: ¿Cómo sirves vídeos de un bucket privado a alumnos de todo el mundo?
+        options:
+          - text: CloudFront con Origin Access Control
+            correct: true
+          - text: Haciendo público el bucket
+          - text: Desactivando Block Public Access
+          - text: Copiando los vídeos a cada región
+        explanation: El bucket sigue privado y CloudFront acerca el contenido a los usuarios.
+      - id: ia-minimums
+        kind: single
+        prompt: Quieres mover a Standard-IA dos millones de registros de 20 KB que se borran a los 10 días. ¿Qué ocurre?
+        options:
+          - text: "Sale más caro: se cobran mínimos de 128 KB y 30 días por objeto"
+            correct: true
+          - text: Ahorras un 80 %
+          - text: S3 rechaza la regla
+          - text: Los objetos se vuelven públicos
+        explanation: Las clases de acceso infrecuente penalizan objetos pequeños y de vida corta.
+      - id: aurora-serverless
+        kind: single
+        prompt: Una base de datos de desarrollo solo se usa dos horas al día. ¿Qué opción reduce su coste?
+        options:
+          - text: Aurora Serverless v2 con pausa a 0 ACU sin actividad
+            correct: true
+          - text: Una instancia RDS de mayor tamaño
+          - text: Aurora con 15 réplicas de lectura
+          - text: Una base de datos en EC2 encendida 24/7
+        explanation: Escala en segundos y deja de cobrar cómputo cuando está inactiva.
+      - id: multiaz-standby
+        kind: single
+        prompt: En RDS con *Multi-AZ DB Instance*, ¿puede la réplica en espera atender lecturas?
+        options:
+          - text: No, solo se usa para la conmutación por error
+            correct: true
+          - text: Sí, es una réplica de lectura más
+          - text: Sí, pero solo de noche
+          - text: Solo si es Aurora
+        explanation: Para lecturas, usa réplicas de lectura o *Multi-AZ DB Cluster*.
+      - id: lambda-fit
+        kind: multiple
+        prompt: ¿Qué cargas encajan bien en Lambda?
+        options:
+          - text: Procesar un archivo cuando llega a S3
+            correct: true
+          - text: Consumir mensajes de una cola SQS
+            correct: true
+          - text: Un webhook con tráfico irregular
+            correct: true
+          - text: Un ETL de 45 minutos
+          - text: Un servicio que necesita GPU dedicada
+        explanation: Eventos cortos e irregulares; lo largo o con hardware especial, en otro servicio.
+      - id: choose-compute
+        kind: order
+        prompt: Ordena las preguntas para elegir el servicio de cómputo.
+        steps:
+          - ¿Necesita GPU, control del sistema operativo o licencias por núcleo? Entonces EC2
+          - ¿Dura más de 15 minutos o es un servicio continuo? Entonces Fargate
+          - ¿Es un evento corto e irregular? Entonces Lambda
+        explanation: De las restricciones más duras a la mayor abstracción.
+      - id: lifecycle-design
+        kind: order
+        prompt: Ordena el diseño de una política de ciclo de vida para un bucket de vídeos.
+        steps:
+          - Medir el patrón de acceso con S3 Storage Lens
+          - Definir reglas por prefijo según ese patrón
+          - Pasar a Intelligent-Tiering a los 30 días
+          - Pasar a Glacier Instant Retrieval a los 180 días
+          - Expirar las versiones antiguas no actuales
+        explanation: Medir primero y mover los datos según su uso real.
+      - id: rds-proxy
+        kind: fill
+        prompt: El servicio que multiplexa las conexiones de cientos de funciones Lambda hacia RDS es ________.
+        accept:
+          - RDS Proxy
+          - Amazon RDS Proxy
+        explanation: Mantiene un pool de conexiones reales y lo reparte entre las invocaciones.
+      - id: s3-savings
+        kind: numeric
+        prompt: Mueves **{tb}** TB de S3 Standard (0,023 USD por GB al mes) a Glacier Instant Retrieval (0,004 USD por GB al mes). ¿Cuántos USD al mes ahorras aproximadamente (1 TB = 1000 GB)?
+        vars:
+          tb:
+            min: 5
+            max: 200
+            step: 5
+        answer: tb * 1000 * 0.019
+        tolerance: 1
+        unit: USD
+        explanation: Ahorro = GB × diferencia de precio por GB.
   en:
     title: Compute, S3 and databases on AWS
-    intro: Decide which AWS service and configuration fit each production scenario.
-    itemsPerAttempt: 5
+    intro: A 45-minute job on Lambda, 500 connections against RDS and 80 TB of videos in S3 Standard. Answer 10 random questions on compute, S3 classes and managed databases; the numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
       - id: compute-etl
         kind: single
-        prompt: 'A nightly containerized job takes 40 minutes to transform files and runs once per day. It needs no GPUs and you want no OS management. Which compute service fits best?'
+        prompt: A nightly containerized job takes 40 minutes to transform files and runs once per day. It needs no GPUs and you want no OS management. Which compute service fits best?
         options:
-          - { text: 'Amazon ECS on Fargate as a scheduled task', correct: true }
-          - { text: 'A single AWS Lambda invocation' }
-          - { text: 'An On-Demand EC2 instance running 24/7' }
-          - { text: 'Amazon S3 Intelligent-Tiering' }
+          - text: Amazon ECS on Fargate as a scheduled task
+            correct: true
+          - text: A single AWS Lambda invocation
+          - text: An On-Demand EC2 instance running 24/7
+          - text: Amazon S3 Intelligent-Tiering
         explanation: Lambda has a hard 15-minute execution limit and leaving an EC2 instance running all day wastes budget; ECS Fargate runs the container without node management and bills only the 40 active minutes.
       - id: lambda-db-pool
         kind: single
-        prompt: 'A spike of 450 concurrent AWS Lambda invocations exhausts `max_connections` on your RDS PostgreSQL database and starts failing requests. Which component solves this without rewriting the database?'
+        prompt: A spike of 450 concurrent AWS Lambda invocations exhausts `max_connections` on your RDS PostgreSQL database and starts failing requests. Which component solves this without rewriting the database?
         options:
-          - { text: 'Place Amazon RDS Proxy in front of RDS to pool and multiplex connections', correct: true }
-          - { text: 'Switch the associated S3 bucket to S3 Express One Zone' }
-          - { text: 'Increase Lambda timeout to 15 minutes' }
-          - { text: 'Move the RDS instance into a public subnet' }
+          - text: Place Amazon RDS Proxy in front of RDS to pool and multiplex connections
+            correct: true
+          - text: Switch the associated S3 bucket to S3 Express One Zone
+          - text: Increase Lambda timeout to 15 minutes
+          - text: Move the RDS instance into a public subnet
         explanation: RDS Proxy maintains a shared connection pool to the database, multiplexes hundreds of short-lived Lambda connections and shortens failover recovery time.
       - id: s3-archive
         kind: single
-        prompt: 'Regulations require keeping audit logs for 7 years; they are almost never read and the business accepts up to 12 hours for restoration. Which S3 class minimizes cost?'
+        prompt: Regulations require keeping audit logs for 7 years; they are almost never read and the business accepts up to 12 hours for restoration. Which S3 class minimizes cost?
         options:
-          - { text: 'S3 Glacier Deep Archive', correct: true }
-          - { text: 'S3 Standard' }
-          - { text: 'S3 Express One Zone' }
-          - { text: 'S3 Standard-IA' }
+          - text: S3 Glacier Deep Archive
+            correct: true
+          - text: S3 Standard
+          - text: S3 Express One Zone
+          - text: S3 Standard-IA
         explanation: S3 Glacier Deep Archive is built for long-term retention (180-day minimum) at the lowest per-GB storage price when multi-hour retrieval times are acceptable.
       - id: s3-security
         kind: multiple
-        prompt: 'Which practices follow AWS security and cost best practices for Amazon S3?'
+        prompt: Which practices follow AWS security and cost best practices for Amazon S3?
         options:
-          - { text: 'Keep Block Public Access enabled and serve content via CloudFront with Origin Access Control (OAC)', correct: true }
-          - { text: 'Use SSE-KMS with S3 Bucket Keys when key-level CloudTrail auditing is required', correct: true }
-          - { text: 'Enable public ACLs on every object to avoid setting up CloudFront' }
-          - { text: 'Disable ACLs via Bucket Owner Enforced so access is governed purely by policies', correct: true }
+          - text: Keep Block Public Access enabled and serve content via CloudFront with Origin Access Control (OAC)
+            correct: true
+          - text: Use SSE-KMS with S3 Bucket Keys when key-level CloudTrail auditing is required
+            correct: true
+          - text: Enable public ACLs on every object to avoid setting up CloudFront
+          - text: Disable ACLs via Bucket Owner Enforced so access is governed purely by policies
+            correct: true
         explanation: Block Public Access plus CloudFront OAC avoids exposing the bucket directly, Bucket Owner Enforced simplifies permissions and S3 Bucket Keys sharply cuts KMS request costs.
       - id: aurora-copies
         kind: truefalse
-        prompt: 'Amazon Aurora''s distributed storage layer automatically keeps 6 copies of your data spread across 3 Availability Zones.'
+        prompt: Amazon Aurora's distributed storage layer automatically keeps 6 copies of your data spread across 3 Availability Zones.
         answer: true
         explanation: Aurora decouples compute from storage, replicating 6 copies across 3 AZs to survive AZ failures without data loss while sharing that volume across the writer and up to 15 read replicas.
       - id: s3-intelligent
         kind: fill
-        prompt: 'When S3 object access patterns are unpredictable and you want AWS to move objects across tiers automatically with no retrieval fees, use S3 ________-Tiering.'
-        accept: [Intelligent, intelligent]
+        prompt: When S3 object access patterns are unpredictable and you want AWS to move objects across tiers automatically with no retrieval fees, use S3 ________-Tiering.
+        accept:
+          - Intelligent
+          - intelligent
         caseSensitive: false
         explanation: S3 Intelligent-Tiering monitors real access patterns and transitions objects across frequent, infrequent and instant archive tiers without retrieval charges.
       - id: ec2-criteria
         kind: multiple
-        prompt: 'In which scenarios does Amazon EC2 remain preferable over ECS Fargate or AWS Lambda?'
+        prompt: In which scenarios does Amazon EC2 remain preferable over ECS Fargate or AWS Lambda?
         options:
-          - { text: 'Workloads requiring specialized GPUs or high-speed local NVMe disks', correct: true }
-          - { text: 'Legacy applications needing custom kernel modules or host/core-based licensing', correct: true }
-          - { text: 'Sporadic 200 ms webhooks running 50 times per day' }
-          - { text: 'Teams aiming to avoid operating system patching altogether' }
+          - text: Workloads requiring specialized GPUs or high-speed local NVMe disks
+            correct: true
+          - text: Legacy applications needing custom kernel modules or host/core-based licensing
+            correct: true
+          - text: Sporadic 200 ms webhooks running 50 times per day
+          - text: Teams aiming to avoid operating system patching altogether
         explanation: EC2 shines when you need specialized hardware or full OS control; sporadic webhooks fit Lambda and avoiding OS patching fits Fargate.
+      - id: graviton
+        kind: single
+        prompt: What does moving a Linux API on Fargate to Graviton (ARM64) usually bring?
+        options:
+          - text: Better price-performance
+            correct: true
+          - text: Windows compatibility
+          - text: Runs longer than 15 minutes
+          - text: Direct GPU access
+        explanation: Check that images and dependencies have ARM64 builds.
+      - id: cold-start
+        kind: single
+        prompt: The login function on Lambda suffers cold starts of several seconds. Which options mitigate them?
+        options:
+          - text: SnapStart or Provisioned Concurrency
+            correct: true
+          - text: Raising the timeout to 15 minutes
+          - text: Moving the function to S3
+          - text: Using a FIFO queue
+        explanation: SnapStart is available for Java, Python and .NET.
+      - id: private-content
+        kind: single
+        prompt: How do you serve videos from a private bucket to learners worldwide?
+        options:
+          - text: CloudFront with Origin Access Control
+            correct: true
+          - text: Making the bucket public
+          - text: Disabling Block Public Access
+          - text: Copying the videos to every region
+        explanation: The bucket stays private and CloudFront brings content closer to users.
+      - id: ia-minimums
+        kind: single
+        prompt: You want to move two million 20 KB records that are deleted after 10 days to Standard-IA. What happens?
+        options:
+          - text: "It costs more: 128 KB and 30-day minimums are charged per object"
+            correct: true
+          - text: You save 80%
+          - text: S3 rejects the rule
+          - text: The objects become public
+        explanation: Infrequent-access classes penalize small, short-lived objects.
+      - id: aurora-serverless
+        kind: single
+        prompt: A development database is only used two hours a day. Which option reduces its cost?
+        options:
+          - text: Aurora Serverless v2 pausing at 0 ACUs when idle
+            correct: true
+          - text: A larger RDS instance
+          - text: Aurora with 15 read replicas
+          - text: A database on EC2 running 24/7
+        explanation: It scales in seconds and stops charging compute when idle.
+      - id: multiaz-standby
+        kind: single
+        prompt: With RDS *Multi-AZ DB Instance*, can the standby replica serve reads?
+        options:
+          - text: No, it is only used for failover
+            correct: true
+          - text: Yes, it is just another read replica
+          - text: Yes, but only at night
+          - text: Only on Aurora
+        explanation: For reads, use read replicas or a *Multi-AZ DB Cluster*.
+      - id: lambda-fit
+        kind: multiple
+        prompt: Which workloads fit Lambda well?
+        options:
+          - text: Processing a file when it lands in S3
+            correct: true
+          - text: Consuming messages from an SQS queue
+            correct: true
+          - text: A webhook with irregular traffic
+            correct: true
+          - text: A 45-minute ETL
+          - text: A service that needs a dedicated GPU
+        explanation: Short, irregular events; long or hardware-specific work goes elsewhere.
+      - id: choose-compute
+        kind: order
+        prompt: Put the questions for choosing a compute service in order.
+        steps:
+          - Does it need a GPU, OS control or per-core licenses? Then EC2
+          - Does it run longer than 15 minutes or as a continuous service? Then Fargate
+          - Is it a short, irregular event? Then Lambda
+        explanation: From the hardest constraints to the highest abstraction.
+      - id: lifecycle-design
+        kind: order
+        prompt: Put the design of a lifecycle policy for a video bucket in order.
+        steps:
+          - Measure the access pattern with S3 Storage Lens
+          - Define rules by prefix based on that pattern
+          - Move to Intelligent-Tiering after 30 days
+          - Move to Glacier Instant Retrieval after 180 days
+          - Expire old noncurrent versions
+        explanation: Measure first and move data according to real use.
+      - id: rds-proxy
+        kind: fill
+        prompt: The service that multiplexes connections from hundreds of Lambda functions to RDS is ________.
+        accept:
+          - RDS Proxy
+          - Amazon RDS Proxy
+        explanation: It keeps a pool of real connections and shares it across invocations.
+      - id: s3-savings
+        kind: numeric
+        prompt: You move **{tb}** TB from S3 Standard (0.023 USD per GB per month) to Glacier Instant Retrieval (0.004 USD per GB per month). Roughly how many USD a month do you save (1 TB = 1000 GB)?
+        vars:
+          tb:
+            min: 5
+            max: 200
+            step: 5
+        answer: tb * 1000 * 0.019
+        tolerance: 1
+        unit: USD
+        explanation: Savings = GB × price difference per GB.

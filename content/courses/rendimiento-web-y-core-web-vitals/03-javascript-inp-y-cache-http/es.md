@@ -2,20 +2,28 @@
 title: JavaScript, INP y caché HTTP
 slug: javascript-inp-y-cache-http
 objective: Diseñar estrategias para reducir tareas largas en el hilo principal y definir cabeceras Cache-Control según el tipo de recurso.
-minutes: 45
+minutes: 50
 ---
 
-## Anatomía de INP y tareas largas en el hilo principal
+## Situación real
 
-Cada interacción del usuario atraviesa tres fases hasta pintar el siguiente fotograma: **input delay** (espera a que el hilo principal quede libre), **processing duration** (ejecución de los manejadores de eventos) y **presentation delay** (cálculo de estilos, layout y pintado). Para mantener **INP ≤ 200 ms** en el p75 móvil, las tres fases juntas no pueden superar ese presupuesto.
+Tomás trabaja en Mercalia, un *marketplace* de segunda mano. Los vendedores se quejaban de que el panel de filtros «se congelaba»: al marcar una categoría, la casilla tardaba casi un segundo en aparecer marcada. El INP móvil en el p75 era de 620 ms.
 
-El navegador comparte un único hilo principal para ejecutar JavaScript, atender eventos y pintar la interfaz. Toda tarea síncrona superior a **50 ms** es una **Long Task** que bloquea la entrada del usuario. Con la API **Long Animation Frames (LoAF)** en navegadores Chromium puedes atribuir exactamente qué script —propio o de terceros— retrasó el fotograma.
+La misma semana, un despliegue dejó a parte de los usuarios con una versión antigua de la aplicación durante horas, y alguien propuso «poner `no-store` en todo» para evitarlo. Tomás tenía delante dos problemas que parecían distintos (un hilo principal saturado y una caché mal configurada) y una causa común: nadie había decidido qué trabajo debía hacerse en cada momento ni qué podía guardarse y durante cuánto tiempo.
 
-Para mantener el hilo principal receptivo:
+## El concepto
 
-- **Trocea trabajo pesado cediendo el hilo:** usa `scheduler.yield()` cuando esté disponible con respaldo en `setTimeout(..., 0)` para permitir que el navegador pinte y atienda toques urgentes entre bloques.
-- **Prioriza el feedback visual:** aplica el cambio ligero inmediato (por ejemplo, marcar un filtro activo) y pospón el trabajo secundario con `startTransition` en React o un Web Worker para cómputo puro.
-- **Envía menos JavaScript y limita el DOM:** con Server Components en Next.js App Router el código estático nunca viaja al cliente ni requiere hidratación, y mantener el DOM contenido reduce el *presentation delay*.
+### Anatomía de INP y tareas largas
+
+Cada interacción atraviesa tres fases hasta pintar el siguiente fotograma: **retraso de entrada** (espera a que el hilo principal quede libre), **procesamiento** (ejecución de los manejadores de eventos) y **retraso de presentación** (estilos, diseño y pintado). Para un **INP ≤ 200 ms** en el p75 móvil, las tres juntas no pueden superar ese presupuesto.
+
+El navegador usa un único hilo principal para ejecutar JavaScript, atender eventos y pintar. Toda tarea de más de **50 ms** es una **tarea larga** que bloquea la respuesta. La API **Long Animation Frames (LoAF)** de Chromium permite atribuir qué *script*, propio o de terceros, retrasó el fotograma.
+
+Para mantener el hilo receptivo:
+
+- **Trocea el trabajo pesado cediendo el hilo:** usa `scheduler.yield()` cuando exista y `setTimeout(..., 0)` como respaldo, para que el navegador pinte y atienda toques entre bloques.
+- **Da primero la respuesta visual:** aplica el cambio ligero (marcar el filtro) y pospón lo secundario con `startTransition` en React o con un Web Worker si es cálculo puro.
+- **Envía menos JavaScript y limita el DOM:** con Server Components el código estático no viaja al cliente ni se hidrata, y un DOM contenido reduce el retraso de presentación.
 
 ```js
 async function yieldToMain() {
@@ -31,23 +39,52 @@ async function applyBulkFilters(items, renderChunk) {
 }
 ```
 
-## Caché HTTP: el ahorro que elimina TTFB y red
+### Caché HTTP: la petición más rápida es la que no se hace
 
-La petición más rápida es la que nunca sale del dispositivo o se sirve desde un nodo edge cercano. La cabecera `Cache-Control` (RFC 9111) coordina tanto la caché privada del navegador como cachés compartidas (CDN).
+La cabecera `Cache-Control` (RFC 9111) coordina la caché privada del navegador y las cachés compartidas, como un CDN.
 
 | Tipo de recurso | Cabecera recomendada | Efecto práctico |
 |---|---|---|
-| **JS/CSS/imágenes con hash** (`app.8f3a1c.js`) | `public, max-age=31536000, immutable` | Cero revalidaciones durante un año; el despliegue cambia el nombre del archivo |
-| **HTML público o ISR** | `public, max-age=0, s-maxage=60, stale-while-revalidate=300` | El navegador valida frescura; el CDN responde en milisegundos y refresca en segundo plano |
-| **API pública de lectura** | `public, max-age=30, stale-while-revalidate=120` | Absorbe picos de tráfico en navegador y edge con baja latencia |
-| **Datos privados** (sesión, carrito, checkout) | `private, no-store` | Impide almacenamiento compartido y fugas de datos entre usuarios |
+| **JS, CSS o imágenes con hash** (`app.8f3a1c.js`) | `public, max-age=31536000, immutable` | Sin revalidaciones durante un año; cada despliegue cambia el nombre |
+| **HTML público** | `public, max-age=0, s-maxage=60, stale-while-revalidate=300` | El navegador revalida; el CDN responde al instante y refresca en segundo plano |
+| **API pública de lectura** | `public, max-age=30, stale-while-revalidate=120` | Absorbe picos con baja latencia |
+| **Datos privados** (sesión, carrito, pago) | `private, no-store` | Impide el almacenamiento compartido y las fugas entre usuarios |
 
-## Antipatrones que rompen despliegues o seguridad
+`no-cache` no significa «no guardar»: permite almacenar, pero obliga a revalidar con el origen (por ejemplo con `ETag` y `304 Not Modified`) antes de reutilizar.
 
-- **✗** Poner `immutable` en `/index.html` o en `bundle.js` sin hash: los clientes quedan atrapados en versiones obsoletas.
-- **✗** Marcar respuestas dependientes de cookies como `public` o con `s-maxage`: el CDN puede servir el carrito de un usuario a otro.
-- **✓** Separar activos inmutables por hash de contenido, servir HTML público desde CDN con `s-maxage` + `stale-while-revalidate` y blindar toda respuesta personalizada con `private, no-store`.
+## Ejemplo trabajado
 
-:::callout[no-cache no significa «no guardar»]{type="info"}
-Según RFC 9111, `no-cache` permite almacenar la respuesta pero obliga a revalidarla con el origen (por ejemplo con `ETag` y `304 Not Modified`) antes de reutilizarla. Si la respuesta contiene datos sensibles que nunca deben escribirse en caché, usa siempre `private, no-store`.
+Tomás grabó una traza con la CPU limitada 4× al marcar un filtro. El manejador de clic recalculaba y volvía a pintar 1200 tarjetas en una sola tarea de 540 ms. La atribución LoAF señalaba además un *script* de chat de 90 ms que se ejecutaba en el mismo fotograma.
+
+Primero marcó la casilla y mostró el contador de resultados de inmediato. Después movió el filtrado a `startTransition` y pintó la lista en bloques de 50 cediendo el hilo entre ellos. Por último cargó el chat solo al pulsar su botón. El INP p75 bajó a 170 ms.
+
+Para la caché, revisó por qué los usuarios veían versiones antiguas: el `index.html` llevaba `max-age=86400`, así que los navegadores no pedían el nuevo HTML que apuntaba a los nuevos *bundles*. La solución no era `no-store` en todo, sino la tabla anterior: HTML con `max-age=0` y `s-maxage`, activos con hash e `immutable`, y `private, no-store` solo en carrito y mensajes.
+
+## Errores frecuentes y antipatrones
+
+| Error | Consecuencia | Alternativa |
+|---|---|---|
+| Hacer todo el trabajo en el manejador de clic | Tarea larga e INP alto | Respuesta visual primero; el resto, troceado o en transición |
+| `immutable` en `index.html` o en archivos sin hash | Usuarios atrapados en versiones antiguas | `immutable` solo con hash de contenido |
+| `public` o `s-maxage` en respuestas que dependen de *cookies* | El CDN sirve datos de un usuario a otro | `private, no-store` en todo lo personalizado |
+| `no-store` en todo «por seguridad» | Más latencia, más carga en el origen y peor uso de la caché atrás/adelante | Decidir por tipo de recurso |
+| Cargar *widgets* de terceros al inicio | Tareas largas ajenas en cada interacción | Fachada ligera que carga al pulsar |
+
+## Criterio profesional
+
+Ante un INP alto, identifica qué fase domina antes de tocar código: un retraso de entrada alto apunta a tareas largas ajenas a la interacción; un procesamiento alto, a tu manejador; una presentación alta, a un DOM grande o a estilos costosos.
+
+En caché, la pregunta no es «¿cacheo o no?», sino «¿quién puede guardar esto y cuánto tiempo puede estar desactualizado?». La privacidad manda sobre el rendimiento: si hay duda sobre si una respuesta es personalizada, trátala como privada.
+
+## Checklist
+
+- [ ] Sé qué fase de INP domina en mis interacciones lentas.
+- [ ] Ninguna interacción frecuente ejecuta tareas de más de 50 ms.
+- [ ] Doy la respuesta visual antes del trabajo pesado.
+- [ ] Los activos llevan hash de contenido e `immutable`.
+- [ ] El HTML se revalida en el navegador y se cachea en el CDN.
+- [ ] Todo lo personalizado usa `private, no-store`.
+
+:::callout[Idea clave]{type="key"}
+INP mejora cuando el hilo principal queda libre para responder: cede el hilo y da la respuesta visual primero. La caché mejora cuando cada recurso tiene la política que corresponde a su naturaleza: inmutable con hash, revalidado si es HTML y privado si es personal.
 :::

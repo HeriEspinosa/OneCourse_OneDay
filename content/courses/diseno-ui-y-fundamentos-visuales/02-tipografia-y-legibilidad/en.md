@@ -2,61 +2,82 @@
 title: Interface typography, modular scale and WCAG 2.2 contrast
 slug: typography-and-legibility
 objective: Calculate modular type scales, legible line measures and text contrast ratios meeting WCAG 2.2 AA.
-minutes: 45
+minutes: 50
 ---
 
-## Functional typography built for fast scanning
+## The real-world situation
 
-In product UI, typography prioritizes instant recognition and zero ambiguity over editorial flair. A strong interface typeface pairs a generous **x-height** with open counters and unambiguous glyph shapes (`1`, `I`, `l`; `0`, `O`). Whenever you display prices, KPIs or financial tables, enable tabular figures (`font-variant-numeric: tabular-nums`) so digits share equal width and columns stay aligned as numbers update.
+Mateo designs the dashboard for Cifra, a finance app for small businesses. Customers complain that it is "hard to read." Reviewing it, Mateo finds eleven different text sizes (13, 14, 15, 17 px…), subtitles barely distinguishable from body text, help paragraphs 120 characters per line long and help text in light gray on white. In the transactions table, figures jump around when they update because each digit has a different width. A customer with low vision has written to support: the form field text is unreadable.
 
-## Modular type scales
+## The concept
 
-Picking font sizes ad hoc produces muddy hierarchy where subheadings barely separate from body copy. A **modular scale** anchors on a base size (commonly `16 px` = `1rem`) and multiplies each step by a constant geometric ratio `r`:
+**Functional typography.** In product design, typography aims for fast recognition and zero ambiguity. A good interface font has a generous x-height, open shapes and clearly distinguishes `1`, `I`, `l` and `0`, `O`. For prices, metrics and tables, turn on **tabular figures** (`font-variant-numeric: tabular-nums`): every digit takes the same width and columns stay put.
+
+**Modular scale.** Start from a base size (usually 16 px = `1rem`) and multiply each level by a constant ratio:
 
 > size(n) = base × rⁿ
 
-| Ratio (`r`) | Name | Steps 0 / +1 / +2 (`16 px` base) | Recommended context |
+| Ratio | Name | Levels 0 / +1 / +2 (16 px base) | Context |
 |---|---|---|---|
-| `1.125` | Major Second | `16 / 18 / 20.3 px` | Dense dashboards, data tables, analytical SaaS |
-| `1.200` | Minor Third | `16 / 19.2 / 23.0 px` | General-purpose web and mobile applications |
-| `1.250` | Major Third | `16 / 20 / 25.0 px` | Marketing pages, storefronts and spacious product sites |
+| 1.125 | Major second | 16 / 18 / 20.3 px | Dense dashboards and tables |
+| 1.200 | Minor third | 16 / 19.2 / 23 px | General-purpose apps |
+| 1.250 | Major third | 16 / 20 / 25 px | Product and commerce sites |
 
-Keep the active ramp disciplined at **five to six stops** (metadata, body, subheading and two to three heading levels) and express them in **`rem`** so CSS honors each user's browser root font-size setting. Avoid main reading copy below `16 px` and supporting metadata below `12–14 px`.
+Keep it to five or six steps and express them in `rem` to respect the size the user set in the browser. Reading text stays at 16 px or more, and metadata at 12–14 px or more.
 
-## Optimal line measure and proportional line height
+**Line length and line height.**
 
-Two proportions govern whether a text block reads smoothly or causes eye fatigue:
+- **Measure:** **45 to 75 characters per line** for continuous reading, with a sweet spot around 60–65 (`max-inline-size: 65ch`).
+- **Line height:** varies **inversely** with size. 16 px body: `1.5`. 20–24 px subtitles: `1.25–1.35`. 32–48 px headings: `1.1–1.2`. Declare it unitless so children inherit the factor.
 
-- **Measure (line length)**: continuous reading on screens peaks between **45 and 75 characters per line**, with a sweet spot around `60–65ch`. Shorter lines chop reading rhythm; wider lines make it harder for the eye to locate the start of the next line.
-- **Line height (`line-height`)**: scales **inversely** with font size. Body copy (`16 px`) needs **`1.5`** (`24 px`, also supporting WCAG 1.4.12 text spacing); subheadings (`20–24 px`) sit cleanly at `1.25–1.35`; display headlines (`32–48 px`) tighten to `1.1–1.2` so wrapped titles stay unified.
-
-```css
-.article-copy {
-  font-size: 1rem;
-  line-height: 1.5;
-  max-inline-size: 65ch;
-}
-
-.metric-table td {
-  font-variant-numeric: tabular-nums;
-}
-```
-
-- `✗` Leaving `line-height: 1.5` on a `48 px` headline (`72 px` per line): wrapped words drift apart until they read like two disconnected lines.
-- `✓` Declaring unitless `line-height` values (`1.5`, `1.2`) so descendants inherit the multiplier rather than a rigid pixel height.
-
-## Text contrast under WCAG 2.2 AA
-
-The WCAG contrast ratio compares the relative luminance of the lighter color (`L1`) and darker color (`L2`), spanning `1:1` to `21:1`:
+**Contrast under WCAG 2.2 AA.** The contrast ratio compares the relative luminance of the lighter color (L₁) and the darker one (L₂), from 1:1 to 21:1:
 
 > contrast = (L₁ + 0.05) ÷ (L₂ + 0.05)
 
-| Element category | WCAG 2.2 AA minimum | AAA reference | Criterion |
+| Element | AA minimum | AAA reference | Criterion |
 |---|---|---|---|
-| **Normal text** (`< 24 px`, or `< 18.66 px` bold) | **4.5:1** | 7:1 | 1.4.3 |
-| **Large text** (`≥ 24 px` regular, or `≥ 18.66 px` bold) | **3:1** | 4.5:1 | 1.4.3 |
-| **UI components & informative icons** (input borders, controls) | **3:1** | — | 1.4.11 |
+| Normal text (under 24 px, or under 18.66 px bold) | 4.5:1 | 7:1 | 1.4.3 |
+| Large text (24 px or more, or 18.66 px or more bold) | 3:1 | 4.5:1 | 1.4.3 |
+| UI components and informative icons | 3:1 | — | 1.4.11 |
 
-:::callout[Placeholders and light font weights still count]{type="warning"}
-WCAG 1.4.3 applies to helper copy and visible input placeholders too. A muted slate like `#94a3b8` on pure white sits around `2.6:1` and fails AA—and ultra-thin weights (`300`) erode perceived contrast even when the formula barely clears the threshold.
+Criterion 1.4.3 also applies to help text and visible placeholders. Very thin weights lower perceived contrast even when the calculation is borderline.
+
+## Worked example
+
+Mateo rebuilds the dashboard typography:
+
+1. **Scale.** A 1.2 ratio suits a general-purpose app with tables: 13.3 px (metadata, `0.833rem`), 16 px (body), 19.2 px (subtitle), 23 px (section title) and 27.6 px (page title). Eleven sizes become five.
+2. **Figures.** `tabular-nums` goes on the transactions table, with amounts right-aligned.
+3. **Measure and line height.** Help text is capped at `65ch` with `line-height: 1.5`; headings move to `1.2`.
+4. **Contrast.** The help text gray, `#94a3b8` on white, gives about 2.6:1 and fails. It becomes `#475569`, about 7.6:1. Placeholders move to `#64748b`, about 4.8:1, and every field gets a visible label so nothing depends on the placeholder.
+
+In the next round of testing, time to find a specific transaction drops 30%, and the customer with low vision confirms the forms are now usable.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Arbitrary sizes | Soft, inconsistent hierarchies | A modular scale of five or six steps |
+| Fixed px sizes | Ignores the size the user configured | Use `rem` |
+| Lines over 75 characters | Readers lose the next line | Cap at about 65 characters |
+| `line-height: 1.5` on large headings | Lines look like separate sentences | Line height inverse to size |
+| Light gray help text or placeholders | Fails 4.5:1 | Check contrast on all text |
+| Proportional figures in tables | Columns jump around | `tabular-nums` |
+
+## Professional judgment
+
+A designer with good judgment wants interface text to be read effortlessly and scanned quickly. They work with a closed scale of few steps in relative units and adjust measure and line height by size. They check the contrast of all text, including help text, placeholders and disabled states that convey information, instead of trusting their eyes. They use tabular figures wherever numbers are compared. And they test with people of varied visual abilities, because text makes up most of almost any interface.
+
+## Checklist
+
+- [ ] There is a modular scale of five or six steps in `rem`.
+- [ ] Reading text is at least 16 px.
+- [ ] Text blocks do not exceed 75 characters per line.
+- [ ] Line height is larger for body text and smaller for headings, unitless.
+- [ ] All normal text meets 4.5:1 and large text 3:1.
+- [ ] Placeholders and help text also meet contrast.
+- [ ] Numeric tables use tabular figures.
+
+:::callout[Key idea]{type="key"}
+Good interface typography is predictable: a short modular scale in `rem`, lines of 45–75 characters, line height inverse to size and a minimum contrast of 4.5:1 for normal text, including help text and placeholders.
 :::

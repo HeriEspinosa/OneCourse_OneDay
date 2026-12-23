@@ -5,36 +5,72 @@ objective: Diseñar planes Good-Better-Best basados en valor, interpretar rangos
 minutes: 50
 ---
 
-## Fijación basada en valor frente a coste más margen
+## Situación real
 
-Existen tres referencias para fijar precios: **coste más margen** (*cost-plus*), **paridad competitiva** y **fijación basada en valor**. El coste marca únicamente tu **piso** (por debajo destruyes caja); la disposición a pagar (*willingness to pay*, WTP) derivada del beneficio económico diferencial frente a la alternativa actual del cliente fija el **techo**.
+Celia dirige *pricing* en Flotia, un software de gestión de flotas de reparto. El precio se fijó hace años con una regla sencilla: coste por vehículo más un 40 %. Hay tres planes, pero el más barato incluye casi todo, así que el 78 % de las empresas medianas lo elige y el ingreso medio por cuenta lleva dos años estancado. El plan superior esconde la autenticación multifactor, y dos clientes grandes se han quejado por escrito. Cuando el consejo pide subir precios, nadie sabe cuánto están dispuestos a pagar los clientes ni cuánto volumen se puede perder sin perder dinero.
 
-Para cuantificar ese techo, usa la **Estimación de Valor Económico (EVE)**:
+## El concepto
 
-> EVE = precio de referencia + valor diferencial positivo − costes de cambio
+**Tres referencias para fijar precios.** El **coste más margen** solo marca el **suelo**: por debajo se destruye caja. La **paridad competitiva** sitúa el precio en el mercado. La **fijación por valor** usa la disposición a pagar (*willingness to pay*, WTP), que nace del beneficio económico frente a la alternativa actual del cliente, y marca el **techo**. Para cuantificarlo se usa la **Estimación del Valor Económico** (EVE):
 
-Un precio competitivo suele capturar entre un **15 % y un 35 %** del valor diferencial sobre la referencia, dejando un retorno evidente al comprador. Además, el precio ejerce el mayor apalancamiento operativo del estado de resultados: en una empresa con 20 % de margen operativo, subir precios un 5 % sin perder volumen eleva la utilidad operativa un **25 %** (`5 % ÷ 20 %`). Y cuando evalúas una subida, el descenso máximo de volumen tolerable para empatar margen de contribución sigue la relación `ΔP ÷ (MC % + ΔP)`.
+> EVE = precio de la alternativa de referencia + valor diferencial positivo − costes de cambio
 
-## Arquitectura Good-Better-Best sin canibalización
+Un precio competitivo suele capturar entre el 15 % y el 35 % del valor diferencial, dejando un retorno evidente al comprador.
 
-Empaquetar en tres niveles (*Good*, *Better*, *Best*) captura distinta disposición a pagar mediante **vallas de versión** (*fences*): umbrales de tu métrica de valor, flujos colaborativos, integraciones clave, gobernanza y acuerdos de nivel de servicio (SLA).
+**El apalancamiento del precio.** Con un margen operativo del 20 %, subir un 5 % el precio sin perder volumen eleva el beneficio operativo un 25 % (5 % ÷ 20 %). Y la caída de volumen que se puede tolerar antes de perder margen de contribución tras una subida es:
 
-| Nivel | Rol comercial | Perfil objetivo | Valla recomendada |
+> caída máxima de volumen = ΔP ÷ (MC + ΔP)
+
+donde ΔP es la subida de precio y MC el margen de contribución, ambos en porcentaje del precio actual.
+
+**Arquitectura Good-Better-Best.** Tres niveles capturan disposiciones a pagar distintas mediante **vallas** (*fences*): límites de la métrica de valor, funciones de colaboración, integraciones, gobierno y niveles de servicio.
+
+| Nivel | Rol | Perfil | Valla |
 |---|---|---|---|
-| **Good** (*Starter*) | Puerta de entrada con mínima fricción | Equipos pequeños o tiendas únicas | Capacidad básica y límites claros de uso |
-| **Better** (*Growth*) | Plan ancla donde converge la mayoría | Empresas medianas con operación repetible | Automatizaciones, integraciones y colaboración avanzada |
-| **Best** (*Enterprise*) | Captura de valor en cuentas complejas | Corporativos con cumplimiento y escala | SSO/SAML, registros de auditoría, permisos granulares y SLA |
+| Good | Entrada con poca fricción | Equipos pequeños | Capacidad básica y límites claros |
+| Better | Plan ancla donde converge la mayoría | Empresas medianas | Automatizaciones, integraciones, colaboración avanzada |
+| Best | Captura de valor en cuentas complejas | Corporativos | Inicio de sesión único, auditoría, permisos finos, niveles de servicio |
 
-- ✗ **Sobrecargar el plan Good**: si el 80 % de los compradores medianos resuelve todo en el plan más barato, sufres canibalización hacia abajo y estancas el ingreso medio por cuenta (ARPA).
-- ✗ **Esconder seguridad básica tras el plan Best**: bloquear la autenticación multifactor (MFA) o el cifrado elemental como lujo corporativo daña la confianza y contradice estándares modernos de seguridad.
-- ✓ **Alinear cada nivel a un perfil con necesidades distintas**: el salto de *Good* a *Better* responde a productividad de equipo, y el salto a *Best* responde a control, cumplimiento y escala.
+La seguridad básica, como la autenticación multifactor, no debe ser un lujo del plan superior.
 
-## Medir disposición a pagar con Van Westendorp
+**Van Westendorp.** El medidor de sensibilidad al precio pregunta a clientes de un mismo segmento por cuatro umbrales: demasiado barato (dudan de la calidad), barato (una ganga), caro (hay que pensarlo) y demasiado caro (descartado). Al cruzar las curvas acumuladas, el rango aceptable va del **punto de baratura marginal** (demasiado barato × caro) al **punto de carestía marginal** (demasiado caro × barato). Mide percepción declarada: se segmenta siempre y se valida con compras reales.
 
-El **Medidor de Sensibilidad de Precios de Van Westendorp (PSM)** pregunta a clientes del mismo segmento cuatro umbrales sobre una oferta bien definida: **demasiado barato** (dudas de la calidad), **barato** (buena ganga), **caro** (exige pensarlo, pero aún aceptable) y **demasiado caro** (descartado).
+## Ejemplo trabajado
 
-Al graficar las frecuencias acumuladas, dos cruces delimitan el **Rango de Precios Aceptables**: el **Punto de Baratura Marginal (PMC)** (cruce de *demasiado barato* con *caro*) marca el límite inferior, y el **Punto de Carestía Marginal (PME)** (cruce de *demasiado caro* con *barato*) marca el límite superior. El cruce de *demasiado barato* con *demasiado caro* señala el **Punto de Precio Óptimo (OPP)** de mínima resistencia percibida.
+Celia rediseña la oferta para empresas medianas:
 
-:::callout[Segmenta antes de cruzar curvas Van Westendorp]{type="info"}
-Van Westendorp mide percepción declarada, no compras reales. Si mezclas autónomos y empresas de 500 empleados en una sola muestra obtendrás un corredor inservible; segmenta siempre por perfil ideal, complementa con análisis *conjoint* cuando compares atributos entre planes y valida el precio final con ofertas reales.
+1. **Valor.** La alternativa habitual es una hoja de cálculo más un localizador básico de 8 € por vehículo al mes. Flotia ahorra unos 22 € por vehículo y mes en combustible y horas de planificación, con un coste de cambio estimado de 2 € mensuales en el primer año. EVE = 8 + 22 − 2 = **28 €**. El precio actual, 12 €, captura solo el 18 % del valor diferencial.
+2. **Van Westendorp.** Con 140 respuestas de empresas medianas, el rango aceptable va de 13 a 19 € por vehículo.
+3. **Planes.** Good a 11 € (seguimiento y rutas básicas, hasta 15 vehículos); Better a 16 € (optimización de rutas, integraciones con el ERP, alertas); Best a 21 € (inicio de sesión único, auditoría y niveles de servicio). La autenticación multifactor pasa a todos los planes.
+4. **Riesgo de volumen.** Para las cuentas medianas que pasan de 12 a 16 € (ΔP del 33 %) con un margen de contribución del 75 %, la caída máxima tolerable es 33 ÷ (75 + 33) ≈ **31 %**. La previsión de cancelaciones es del 6 %.
+
+Seis meses después, el 61 % de las empresas medianas elige Better y el ingreso medio por cuenta sube un 29 %.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Fijar el precio con coste más margen | Ignora el valor y deja dinero sin capturar | Coste como suelo; valor como techo |
+| Plan básico demasiado completo | La mayoría no sube de plan | Vallas alineadas con perfiles distintos |
+| Seguridad básica solo en el plan superior | Daña la confianza | Seguridad básica en todos los planes |
+| Mezclar segmentos en Van Westendorp | El rango resultante no sirve | Segmentar antes de preguntar |
+| Tratar Van Westendorp como verdad | Mide percepción, no compra | Validar con ofertas reales |
+| Subir precio sin calcular el volumen tolerable | Decisiones a ciegas | Usar ΔP ÷ (MC + ΔP) |
+
+## Criterio profesional
+
+Quien fija precios con criterio usa el coste como suelo y el valor como guía. Cuantifica el beneficio frente a la alternativa real del cliente y decide qué parte captura, dejando siempre un retorno visible. Diseña planes para perfiles distintos con vallas claras, y no convierte en lujo lo que es básico, como la seguridad. Mide la disposición a pagar por segmento y la contrasta con comportamiento real. Y antes de cambiar el precio, calcula cuánto volumen puede perder sin perder dinero, porque eso convierte una discusión de opiniones en una decisión.
+
+## Checklist
+
+- [ ] Conozco la alternativa de referencia del cliente y el valor diferencial.
+- [ ] He calculado la EVE y la parte del valor que capturo.
+- [ ] Cada plan responde a un perfil con necesidades distintas.
+- [ ] Las vallas se basan en la métrica de valor, funciones avanzadas o gobierno.
+- [ ] La seguridad básica está en todos los planes.
+- [ ] He medido la disposición a pagar por segmento.
+- [ ] He calculado la caída de volumen tolerable antes de subir el precio.
+
+:::callout[Idea clave]{type="key"}
+El coste fija el suelo y el valor fija el techo. Cuantifica el valor frente a la alternativa del cliente, diseña tres planes con vallas claras para perfiles distintos y calcula cuánto volumen puedes perder antes de decidir una subida.
 :::

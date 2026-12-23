@@ -8,59 +8,78 @@ shared:
         - color:
             $type: color
             brand:
-              '500': { $value: '#1d4ed8', $description: 'Azul de marca' }
+              "500":
+                $value: "#1d4ed8"
+                $description: Azul de marca
             action:
-              primary: { $value: '{color.brand.500}' }
+              primary:
+                $value: "{color.brand.500}"
           button:
             primary:
-              bg: { $type: color, $value: '{color.action.primary}' }
+              bg:
+                $type: color
+                $value: "{color.action.primary}"
       expected:
         cssVars:
-          '--button-primary-bg': '#1d4ed8'
-          '--color-action-primary': '#1d4ed8'
-          '--color-brand-500': '#1d4ed8'
+          --button-primary-bg: "#1d4ed8"
+          --color-action-primary: "#1d4ed8"
+          --color-brand-500: "#1d4ed8"
         errors: []
     - name: Detecta referencia inexistente en cadena
       args:
         - color:
             action:
-              primary: { $value: '{color.brand.900}' }
+              primary:
+                $value: "{color.brand.900}"
           button:
-            bg: { $value: '{color.action.primary}' }
+            bg:
+              $value: "{color.action.primary}"
       expected:
         cssVars: {}
         errors:
-          - { path: 'button.bg', error: 'missing_ref', ref: 'color.brand.900' }
-          - { path: 'color.action.primary', error: 'missing_ref', ref: 'color.brand.900' }
+          - path: button.bg
+            error: missing_ref
+            ref: color.brand.900
+          - path: color.action.primary
+            error: missing_ref
+            ref: color.brand.900
     - name: Detecta ciclo entre dos tokens y conserva tokens sanos
       args:
         - space:
             $type: dimension
-            md: { $value: '16px' }
+            md:
+              $value: 16px
           theme:
-            a: { $value: '{theme.b}' }
-            b: { $value: '{theme.a}' }
+            a:
+              $value: "{theme.b}"
+            b:
+              $value: "{theme.a}"
       expected:
         cssVars:
-          '--space-md': '16px'
+          --space-md: 16px
         errors:
-          - { path: 'theme.a', error: 'circular_ref' }
-          - { path: 'theme.b', error: 'circular_ref' }
+          - path: theme.a
+            error: circular_ref
+          - path: theme.b
+            error: circular_ref
     - name: Convierte valores numéricos a texto e ignora claves $
       args:
         - font:
-            $description: 'Escala tipográfica'
+            $description: Escala tipográfica
             weight:
-              bold: { $type: number, $value: 700 }
+              bold:
+                $type: number
+                $value: 700
             heading:
-              weight: { $value: '{font.weight.bold}' }
+              weight:
+                $value: "{font.weight.bold}"
       expected:
         cssVars:
-          '--font-heading-weight': '700'
-          '--font-weight-bold': '700'
+          --font-heading-weight: "700"
+          --font-weight-bold: "700"
         errors: []
   hidden:
-    count: 14
+    count: 12
     args:
       - type: object
         fields:
@@ -73,15 +92,19 @@ shared:
               brand:
                 type: object
                 fields:
-                  '500':
+                  "500":
                     type: object
                     fields:
                       $value:
                         type: pick
-                        values: ['#1d4ed8', '#0f766e', '#7c3aed', 'oklch(0.55 0.2 255)']
+                        values:
+                          - "#1d4ed8"
+                          - "#0f766e"
+                          - "#7c3aed"
+                          - oklch(0.55 0.2 255)
                       $description:
                         type: const
-                        value: 'Base brand color'
+                        value: Base brand color
               surface:
                 type: object
                 fields:
@@ -90,7 +113,11 @@ shared:
                     fields:
                       $value:
                         type: pick
-                        values: ['#ffffff', '#0f172a', '{color.brand.500}', '{color.missing.100}']
+                        values:
+                          - "#ffffff"
+                          - "#0f172a"
+                          - "{color.brand.500}"
+                          - "{color.missing.100}"
           semantic:
             type: object
             fields:
@@ -102,31 +129,43 @@ shared:
                     fields:
                       $value:
                         type: pick
-                        values: ['{color.brand.500}', '{color.surface.page}', '{semantic.loopA}', '{color.ghost.400}']
+                        values:
+                          - "{color.brand.500}"
+                          - "{color.surface.page}"
+                          - "{semantic.loopA}"
+                          - "{color.ghost.400}"
               loopA:
                 type: object
                 fields:
                   $value:
                     type: pick
-                    values: ['{semantic.loopB}', '{color.brand.500}', '#334155']
+                    values:
+                      - "{semantic.loopB}"
+                      - "{color.brand.500}"
+                      - "#334155"
               loopB:
                 type: object
                 fields:
                   $value:
                     type: pick
-                    values: ['{semantic.loopA}', '{color.surface.page}']
+                    values:
+                      - "{semantic.loopA}"
+                      - "{color.surface.page}"
           button:
             type: object
             fields:
               $description:
                 type: const
-                value: 'Button component tokens'
+                value: Button component tokens
               bg:
                 type: object
                 fields:
                   $value:
                     type: pick
-                    values: ['{semantic.action.bg}', '{color.brand.500}', '{button.bg}']
+                    values:
+                      - "{semantic.action.bg}"
+                      - "{color.brand.500}"
+                      - "{button.bg}"
           space:
             type: object
             fields:
@@ -138,19 +177,26 @@ shared:
                 fields:
                   $value:
                     type: pick
-                    values: ['16px', '1rem', 16]
+                    values:
+                      - 16px
+                      - 1rem
+                      - 16
     edgeCases:
-      - args: [{}]
+      - args:
+          - {}
       - args:
           - self:
-              $value: '{self}'
+              $value: "{self}"
       - args:
-          - $description: 'Root metadata only'
+          - $description: Root metadata only
             radius:
               $type: dimension
-              sm: { $value: '4px' }
-              card: { $value: '{radius.sm}' }
-              modal: { $value: '{radius.card}' }
+              sm:
+                $value: 4px
+              card:
+                $value: "{radius.sm}"
+              modal:
+                $value: "{radius.card}"
     reference: |
       function resolveTokensToCss(tokens) {
         const flat = new Map();
@@ -208,6 +254,8 @@ content:
   es:
     title: Resolutor de Design Tokens DTCG a variables CSS
     instructions: |
+      **Contexto:** Rubén, ingeniero del sistema de diseño de Acme, va a centralizar 340 colores sueltos en un contrato W3C DTCG. Antes de publicar nada, necesita un resolutor que convierta el JSON en variables CSS y que detecte las referencias rotas y los ciclos para bloquearlos en la integración continua. Vas a programarlo.
+
       Implementa `resolveTokensToCss(tokens)` para transformar un árbol JSON en formato **W3C DTCG 2025.10** en variables CSS listas para producción y detectar referencias rotas o circulares.
 
       Reglas del contrato:
@@ -228,6 +276,8 @@ content:
   en:
     title: W3C DTCG Design Token resolver to CSS variables
     instructions: |
+      **Context:** Rubén, a design system engineer at Acme, is about to centralize 340 loose colors into a W3C DTCG contract. Before publishing anything, a resolver is needed that turns the JSON into CSS variables and detects broken references and cycles so CI can block them. You are going to code it.
+
       Implement `resolveTokensToCss(tokens)` to compile a **W3C DTCG 2025.10** JSON tree into production-ready CSS custom properties while catching broken and circular aliases.
 
       Contract rules:

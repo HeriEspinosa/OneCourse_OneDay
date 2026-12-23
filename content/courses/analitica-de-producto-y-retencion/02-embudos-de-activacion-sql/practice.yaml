@@ -7,6 +7,8 @@ content:
   es:
     title: Embudo secuencial de activación en PostgreSQL
     instructions: |
+      **Contexto:** En tu SaaS de informes, el panel de analítica cuenta un embudo abierto y suma eventos en lugar de personas, así que la dirección cree que el 70 % de los registrados activa. Necesitas el embudo real, secuencial y por usuarios, para decidir dónde intervenir.
+
       Tienes la tabla `eventos` con las acciones de los usuarios de un SaaS. Construye un **embudo secuencial estricto** de 3 etapas:
 
       1. `registro` (`orden = 1`)
@@ -50,32 +52,101 @@ content:
       - name: Progresión secuencial con duplicados, mismo día y eventos fuera de orden
         data:
           eventos:
-            - { id: 1, usuario_id: 1, evento: registro, fecha: '2026-03-01' }
-            - { id: 2, usuario_id: 1, evento: proyecto_creado, fecha: '2026-03-01' }
-            - { id: 3, usuario_id: 1, evento: proyecto_creado, fecha: '2026-03-02' }
-            - { id: 4, usuario_id: 1, evento: primer_informe, fecha: '2026-03-03' }
-            - { id: 5, usuario_id: 2, evento: registro, fecha: '2026-03-01' }
-            - { id: 6, usuario_id: 2, evento: proyecto_creado, fecha: '2026-03-04' }
-            - { id: 7, usuario_id: 3, evento: registro, fecha: '2026-03-02' }
-            - { id: 8, usuario_id: 3, evento: primer_informe, fecha: '2026-03-05' }
-            - { id: 9, usuario_id: 4, evento: proyecto_creado, fecha: '2026-03-01' }
-            - { id: 10, usuario_id: 4, evento: registro, fecha: '2026-03-03' }
-            - { id: 11, usuario_id: 5, evento: registro, fecha: '2026-03-02' }
-            - { id: 12, usuario_id: 5, evento: proyecto_creado, fecha: '2026-03-05' }
-            - { id: 13, usuario_id: 5, evento: primer_informe, fecha: '2026-03-04' }
+            - id: 1
+              usuario_id: 1
+              evento: registro
+              fecha: 2026-03-01
+            - id: 2
+              usuario_id: 1
+              evento: proyecto_creado
+              fecha: 2026-03-01
+            - id: 3
+              usuario_id: 1
+              evento: proyecto_creado
+              fecha: 2026-03-02
+            - id: 4
+              usuario_id: 1
+              evento: primer_informe
+              fecha: 2026-03-03
+            - id: 5
+              usuario_id: 2
+              evento: registro
+              fecha: 2026-03-01
+            - id: 6
+              usuario_id: 2
+              evento: proyecto_creado
+              fecha: 2026-03-04
+            - id: 7
+              usuario_id: 3
+              evento: registro
+              fecha: 2026-03-02
+            - id: 8
+              usuario_id: 3
+              evento: primer_informe
+              fecha: 2026-03-05
+            - id: 9
+              usuario_id: 4
+              evento: proyecto_creado
+              fecha: 2026-03-01
+            - id: 10
+              usuario_id: 4
+              evento: registro
+              fecha: 2026-03-03
+            - id: 11
+              usuario_id: 5
+              evento: registro
+              fecha: 2026-03-02
+            - id: 12
+              usuario_id: 5
+              evento: proyecto_creado
+              fecha: 2026-03-05
+            - id: 13
+              usuario_id: 5
+              evento: primer_informe
+              fecha: 2026-03-04
         expected:
-          - [1, registro, 5, 100, 100]
-          - [2, proyecto_creado, 3, 60, 60]
-          - [3, primer_informe, 1, 20, 33.3]
+          - - 1
+            - registro
+            - 5
+            - 100
+            - 100
+          - - 2
+            - proyecto_creado
+            - 3
+            - 60
+            - 60
+          - - 3
+            - primer_informe
+            - 1
+            - 20
+            - 33.3
       - name: Etapas posteriores vacías sin división por cero
         data:
           eventos:
-            - { id: 1, usuario_id: 10, evento: registro, fecha: '2026-04-01' }
-            - { id: 2, usuario_id: 11, evento: registro, fecha: '2026-04-02' }
+            - id: 1
+              usuario_id: 10
+              evento: registro
+              fecha: 2026-04-01
+            - id: 2
+              usuario_id: 11
+              evento: registro
+              fecha: 2026-04-02
         expected:
-          - [1, registro, 2, 100, 100]
-          - [2, proyecto_creado, 0, 0, 0]
-          - [3, primer_informe, 0, 0, 0]
+          - - 1
+            - registro
+            - 2
+            - 100
+            - 100
+          - - 2
+            - proyecto_creado
+            - 0
+            - 0
+            - 0
+          - - 3
+            - primer_informe
+            - 0
+            - 0
+            - 0
     hidden:
       data:
         type: object
@@ -87,21 +158,58 @@ content:
             of:
               type: object
               fields:
-                id: { type: index }
-                usuario_id: { type: pick, values: [1, 2, 3, 4, 5, 6] }
-                evento: { type: pick, values: [registro, registro, proyecto_creado, proyecto_creado, primer_informe] }
-                fecha: { type: date, from: '2026-01-01', to: '2026-01-20' }
+                id:
+                  type: index
+                usuario_id:
+                  type: pick
+                  values:
+                    - 1
+                    - 2
+                    - 3
+                    - 4
+                    - 5
+                    - 6
+                evento:
+                  type: pick
+                  values:
+                    - registro
+                    - registro
+                    - proyecto_creado
+                    - proyecto_creado
+                    - primer_informe
+                fecha:
+                  type: date
+                  from: 2026-01-01
+                  to: 2026-01-20
       edgeCases:
         - data:
             eventos:
-              - { id: 1, usuario_id: 1, evento: proyecto_creado, fecha: '2026-02-01' }
-              - { id: 2, usuario_id: 1, evento: registro, fecha: '2026-02-05' }
-              - { id: 3, usuario_id: 1, evento: proyecto_creado, fecha: '2026-02-07' }
-              - { id: 4, usuario_id: 1, evento: primer_informe, fecha: '2026-02-07' }
+              - id: 1
+                usuario_id: 1
+                evento: proyecto_creado
+                fecha: 2026-02-01
+              - id: 2
+                usuario_id: 1
+                evento: registro
+                fecha: 2026-02-05
+              - id: 3
+                usuario_id: 1
+                evento: proyecto_creado
+                fecha: 2026-02-07
+              - id: 4
+                usuario_id: 1
+                evento: primer_informe
+                fecha: 2026-02-07
         - data:
             eventos:
-              - { id: 1, usuario_id: 9, evento: proyecto_creado, fecha: '2026-02-03' }
-              - { id: 2, usuario_id: 9, evento: primer_informe, fecha: '2026-02-04' }
+              - id: 1
+                usuario_id: 9
+                evento: proyecto_creado
+                fecha: 2026-02-03
+              - id: 2
+                usuario_id: 9
+                evento: primer_informe
+                fecha: 2026-02-04
       reference: |
         WITH paso1 AS (
           SELECT usuario_id, MIN(fecha) AS t1
@@ -153,6 +261,8 @@ content:
   en:
     title: Sequential activation funnel in PostgreSQL
     instructions: |
+      **Context:** In your reporting SaaS, the analytics dashboard counts an open funnel and sums events instead of people, so leadership believes 70% of signups activate. You need the real funnel, sequential and per user, to decide where to act.
+
       You have the `events` table containing SaaS user actions. Build a **strict sequential 3-step funnel**:
 
       1. `signup` (`step_order = 1`)
@@ -196,32 +306,101 @@ content:
       - name: Sequential progression with duplicates, same-day events, and out-of-order dates
         data:
           events:
-            - { id: 1, user_id: 1, event_name: signup, event_date: '2026-03-01' }
-            - { id: 2, user_id: 1, event_name: project_created, event_date: '2026-03-01' }
-            - { id: 3, user_id: 1, event_name: project_created, event_date: '2026-03-02' }
-            - { id: 4, user_id: 1, event_name: first_report, event_date: '2026-03-03' }
-            - { id: 5, user_id: 2, event_name: signup, event_date: '2026-03-01' }
-            - { id: 6, user_id: 2, event_name: project_created, event_date: '2026-03-04' }
-            - { id: 7, user_id: 3, event_name: signup, event_date: '2026-03-02' }
-            - { id: 8, user_id: 3, event_name: first_report, event_date: '2026-03-05' }
-            - { id: 9, user_id: 4, event_name: project_created, event_date: '2026-03-01' }
-            - { id: 10, user_id: 4, event_name: signup, event_date: '2026-03-03' }
-            - { id: 11, user_id: 5, event_name: signup, event_date: '2026-03-02' }
-            - { id: 12, user_id: 5, event_name: project_created, event_date: '2026-03-05' }
-            - { id: 13, user_id: 5, event_name: first_report, event_date: '2026-03-04' }
+            - id: 1
+              user_id: 1
+              event_name: signup
+              event_date: 2026-03-01
+            - id: 2
+              user_id: 1
+              event_name: project_created
+              event_date: 2026-03-01
+            - id: 3
+              user_id: 1
+              event_name: project_created
+              event_date: 2026-03-02
+            - id: 4
+              user_id: 1
+              event_name: first_report
+              event_date: 2026-03-03
+            - id: 5
+              user_id: 2
+              event_name: signup
+              event_date: 2026-03-01
+            - id: 6
+              user_id: 2
+              event_name: project_created
+              event_date: 2026-03-04
+            - id: 7
+              user_id: 3
+              event_name: signup
+              event_date: 2026-03-02
+            - id: 8
+              user_id: 3
+              event_name: first_report
+              event_date: 2026-03-05
+            - id: 9
+              user_id: 4
+              event_name: project_created
+              event_date: 2026-03-01
+            - id: 10
+              user_id: 4
+              event_name: signup
+              event_date: 2026-03-03
+            - id: 11
+              user_id: 5
+              event_name: signup
+              event_date: 2026-03-02
+            - id: 12
+              user_id: 5
+              event_name: project_created
+              event_date: 2026-03-05
+            - id: 13
+              user_id: 5
+              event_name: first_report
+              event_date: 2026-03-04
         expected:
-          - [1, signup, 5, 100, 100]
-          - [2, project_created, 3, 60, 60]
-          - [3, first_report, 1, 20, 33.3]
+          - - 1
+            - signup
+            - 5
+            - 100
+            - 100
+          - - 2
+            - project_created
+            - 3
+            - 60
+            - 60
+          - - 3
+            - first_report
+            - 1
+            - 20
+            - 33.3
       - name: Empty downstream stages without division by zero
         data:
           events:
-            - { id: 1, user_id: 10, event_name: signup, event_date: '2026-04-01' }
-            - { id: 2, user_id: 11, event_name: signup, event_date: '2026-04-02' }
+            - id: 1
+              user_id: 10
+              event_name: signup
+              event_date: 2026-04-01
+            - id: 2
+              user_id: 11
+              event_name: signup
+              event_date: 2026-04-02
         expected:
-          - [1, signup, 2, 100, 100]
-          - [2, project_created, 0, 0, 0]
-          - [3, first_report, 0, 0, 0]
+          - - 1
+            - signup
+            - 2
+            - 100
+            - 100
+          - - 2
+            - project_created
+            - 0
+            - 0
+            - 0
+          - - 3
+            - first_report
+            - 0
+            - 0
+            - 0
     hidden:
       data:
         type: object
@@ -233,21 +412,58 @@ content:
             of:
               type: object
               fields:
-                id: { type: index }
-                user_id: { type: pick, values: [1, 2, 3, 4, 5, 6] }
-                event_name: { type: pick, values: [signup, signup, project_created, project_created, first_report] }
-                event_date: { type: date, from: '2026-01-01', to: '2026-01-20' }
+                id:
+                  type: index
+                user_id:
+                  type: pick
+                  values:
+                    - 1
+                    - 2
+                    - 3
+                    - 4
+                    - 5
+                    - 6
+                event_name:
+                  type: pick
+                  values:
+                    - signup
+                    - signup
+                    - project_created
+                    - project_created
+                    - first_report
+                event_date:
+                  type: date
+                  from: 2026-01-01
+                  to: 2026-01-20
       edgeCases:
         - data:
             events:
-              - { id: 1, user_id: 1, event_name: project_created, event_date: '2026-02-01' }
-              - { id: 2, user_id: 1, event_name: signup, event_date: '2026-02-05' }
-              - { id: 3, user_id: 1, event_name: project_created, event_date: '2026-02-07' }
-              - { id: 4, user_id: 1, event_name: first_report, event_date: '2026-02-07' }
+              - id: 1
+                user_id: 1
+                event_name: project_created
+                event_date: 2026-02-01
+              - id: 2
+                user_id: 1
+                event_name: signup
+                event_date: 2026-02-05
+              - id: 3
+                user_id: 1
+                event_name: project_created
+                event_date: 2026-02-07
+              - id: 4
+                user_id: 1
+                event_name: first_report
+                event_date: 2026-02-07
         - data:
             events:
-              - { id: 1, user_id: 9, event_name: project_created, event_date: '2026-02-03' }
-              - { id: 2, user_id: 9, event_name: first_report, event_date: '2026-02-04' }
+              - id: 1
+                user_id: 9
+                event_name: project_created
+                event_date: 2026-02-03
+              - id: 2
+                user_id: 9
+                event_name: first_report
+                event_date: 2026-02-04
       reference: |
         WITH step1 AS (
           SELECT user_id, MIN(event_date) AS t1

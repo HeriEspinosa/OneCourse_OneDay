@@ -1,144 +1,419 @@
 type: QUIZ
 settings:
-  minTimeSec: 45
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Velocidad del pipeline, cobertura y auditoría de forecast
-    intro: Calcula velocidad y cobertura de pipeline, evalúa palancas de aceleración y aplica criterios verificables por el comprador para clasificar el forecast.
-    itemsPerAttempt: 5
+    intro: Un forecast de 1,4 millones con «cobertura 5×» que terminó en 760.000. Responde 10 preguntas al azar sobre velocidad del pipeline, cobertura, etapas con criterios del comprador y categorías de forecast. Los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: pipeline-velocity-daily
         kind: numeric
-        prompt: 'Un equipo enterprise tiene **{opps} oportunidades calificadas** activas, un ticket medio anual (ACV) de **{acv} USD**, una tasa de cierre del **{win_rate} %** y un ciclo medio de venta de **{ciclo} días**. ¿Cuál es su velocidad diaria del pipeline, en USD/día? (redondea al entero más cercano)'
+        prompt: Un equipo enterprise tiene **{opps} oportunidades calificadas** activas, un ticket medio anual (ACV) de **{acv} USD**, una tasa de cierre del **{win_rate} %** y un ciclo medio de venta de **{ciclo} días**. ¿Cuál es su velocidad diaria del pipeline, en USD/día? (redondea al entero más cercano)
         vars:
-          opps: { min: 20, max: 60, step: 10 }
-          acv: { min: 40000, max: 120000, step: 20000 }
-          win_rate: { min: 20, max: 35, step: 5 }
-          ciclo: { min: 60, max: 120, step: 15 }
+          opps:
+            min: 20
+            max: 60
+            step: 10
+          acv:
+            min: 40000
+            max: 120000
+            step: 20000
+          win_rate:
+            min: 20
+            max: 35
+            step: 5
+          ciclo:
+            min: 60
+            max: 120
+            step: 15
         answer: round(opps * acv * (win_rate / 100) / ciclo, 0)
         tolerance: 1
         unit: USD/día
-        explanation: 'Velocidad diaria = (oportunidades × ticket medio × tasa de cierre en decimal) ÷ ciclo en días.'
+        explanation: Velocidad diaria = (oportunidades × ticket medio × tasa de cierre en decimal) ÷ ciclo en días.
       - id: pipeline-coverage-multiple
         kind: numeric
-        prompt: 'Al inicio del trimestre, tu cuota restante es de **{cuota} miles de USD** y cuentas con **{pipeline} miles de USD** en pipeline calificado con cierre previsto en el trimestre. ¿Cuál es tu múltiplo de cobertura de pipeline? (redondea a 1 decimal)'
+        prompt: Al inicio del trimestre, tu cuota restante es de **{cuota} miles de USD** y cuentas con **{pipeline} miles de USD** en pipeline calificado con cierre previsto en el trimestre. ¿Cuál es tu múltiplo de cobertura de pipeline? (redondea a 1 decimal)
         vars:
-          cuota: { min: 400, max: 1000, step: 100 }
-          pipeline: { min: 1400, max: 3600, step: 200 }
+          cuota:
+            min: 400
+            max: 1000
+            step: 100
+          pipeline:
+            min: 1400
+            max: 3600
+            step: 200
         answer: round(pipeline / cuota, 1)
         tolerance: 0.1
-        unit: '×'
-        explanation: 'Cobertura de pipeline = pipeline abierto calificado para el periodo ÷ cuota restante.'
+        unit: ×
+        explanation: Cobertura de pipeline = pipeline abierto calificado para el periodo ÷ cuota restante.
       - id: cycle-reduction-velocity
         kind: numeric
-        prompt: 'Un equipo comercial registra una velocidad base de **{vel_base} USD/día**. Tras implantar criterios de salida verificables y multithreading, logra reducir el ciclo medio de venta de **{ciclo_ant} días** a **{ciclo_nuevo} días**, manteniendo constantes el número de oportunidades, el ticket medio y la tasa de cierre. ¿Cuál es la nueva velocidad del pipeline, en USD/día? (redondea al entero más cercano)'
+        prompt: Un equipo comercial registra una velocidad base de **{vel_base} USD/día**. Tras implantar criterios de salida verificables y multithreading, logra reducir el ciclo medio de venta de **{ciclo_ant} días** a **{ciclo_nuevo} días**, manteniendo constantes el número de oportunidades, el ticket medio y la tasa de cierre. ¿Cuál es la nueva velocidad del pipeline, en USD/día? (redondea al entero más cercano)
         vars:
-          vel_base: { min: 4000, max: 12000, step: 1000 }
-          ciclo_ant: { min: 90, max: 120, step: 10 }
-          ciclo_nuevo: { min: 60, max: 80, step: 10 }
+          vel_base:
+            min: 4000
+            max: 12000
+            step: 1000
+          ciclo_ant:
+            min: 90
+            max: 120
+            step: 10
+          ciclo_nuevo:
+            min: 60
+            max: 80
+            step: 10
         answer: round(vel_base * ciclo_ant / ciclo_nuevo, 0)
         tolerance: 1
         unit: USD/día
-        explanation: 'Como el ciclo está en el denominador, al pasar de ciclo_ant a ciclo_nuevo manteniendo el numerador constante, la nueva velocidad es vel_base × (ciclo_ant ÷ ciclo_nuevo).'
+        explanation: Como el ciclo está en el denominador, al pasar de ciclo_ant a ciclo_nuevo manteniendo el numerador constante, la nueva velocidad es vel_base × (ciclo_ant ÷ ciclo_nuevo).
       - id: buyer-verifiable-exit
         kind: single
         prompt: ¿Cuál de los siguientes requisitos funciona como criterio de salida verificable por el comprador para avanzar una oportunidad enterprise de Evaluación a Alineación ejecutiva?
         options:
-          - { text: 'El equipo técnico del cliente confirmó por escrito que la prueba cumplió los criterios de éxito y el campeón agendó la revisión de ROI con el comprador económico', correct: true }
-          - { text: 'El ejecutivo comercial envió la grabación de la demo y adjuntó la propuesta comercial en PDF' }
-          - { text: 'El representante de ventas registró una probabilidad estimada del 60 % tras una llamada cordial' }
-          - { text: 'Se enviaron tres correos de seguimiento confirmando la disponibilidad del equipo de implementación' }
-        explanation: 'Un criterio verificable exige una acción o confirmación observable del comprador, nunca una actividad unilateral ejecutada por el vendedor.'
+          - text: El equipo técnico del cliente confirmó por escrito que la prueba cumplió los criterios de éxito y el campeón agendó la revisión de ROI con el comprador económico
+            correct: true
+          - text: El ejecutivo comercial envió la grabación de la demo y adjuntó la propuesta comercial en PDF
+          - text: El representante de ventas registró una probabilidad estimada del 60 % tras una llamada cordial
+          - text: Se enviaron tres correos de seguimiento confirmando la disponibilidad del equipo de implementación
+        explanation: Un criterio verificable exige una acción o confirmación observable del comprador, nunca una actividad unilateral ejecutada por el vendedor.
       - id: forecast-commit-criteria
         kind: single
         prompt: Quedan 15 días hábiles para cerrar el trimestre. Una oportunidad de 240 000 USD tiene entusiasmo del gerente de TI, pero el CFO aún no valida el caso de negocio y Seguridad no ha recibido el cuestionario. ¿Por qué NO debe clasificarse en Commit y dónde corresponde ubicarla?
         options:
-          - { text: 'Porque faltan validación del comprador económico y revisión de seguridad acotada; corresponde a Best Case o Pipeline hasta desbloquear ambos riesgos', correct: true }
-          - { text: 'Sí debe ir en Commit porque el monto es alto y conviene presionar al equipo para cerrarla' }
-          - { text: 'Debe pasar directamente a Omitted aunque el cliente siga activo y con presupuesto para el próximo mes' }
-          - { text: 'Solo se requiere el visto bueno del gerente de TI para clasificar cualquier contrato SaaS en Commit' }
-        explanation: 'Commit exige criterios de salida verificables completos hasta alineación ejecutiva y carriles de seguridad/legal acotados en plazo; incluir tratos sin comprador económico ni seguridad infla artificialmente el forecast.'
+          - text: Porque faltan validación del comprador económico y revisión de seguridad acotada; corresponde a Best Case o Pipeline hasta desbloquear ambos riesgos
+            correct: true
+          - text: Sí debe ir en Commit porque el monto es alto y conviene presionar al equipo para cerrarla
+          - text: Debe pasar directamente a Omitted aunque el cliente siga activo y con presupuesto para el próximo mes
+          - text: Solo se requiere el visto bueno del gerente de TI para clasificar cualquier contrato SaaS en Commit
+        explanation: Commit exige criterios de salida verificables completos hasta alineación ejecutiva y carriles de seguridad/legal acotados en plazo; incluir tratos sin comprador económico ni seguridad infla artificialmente el forecast.
       - id: higher-coverage-drivers
         kind: multiple
         prompt: ¿Qué factores operativos obligan a un equipo de RevOps enterprise a exigir una cobertura de pipeline inicial superior a 3× al arrancar el trimestre?
         options:
-          - { text: 'Una tasa histórica de cierre menor al 25 % sobre oportunidades calificadas', correct: true }
-          - { text: 'Un índice alto de deslizamiento (slippage) de tratos que se posponen al trimestre siguiente', correct: true }
-          - { text: 'Ciclos de venta superiores a 90 días que impiden cerrar dentro del mismo trimestre las oportunidades recién creadas', correct: true }
-          - { text: 'Reemplazar los hitos del comprador en el CRM por el conteo semanal de llamadas en frío enviadas' }
-        explanation: 'La cobertura necesaria sube cuando baja la tasa de cierre, aumenta el slippage o el ciclo largo impide generar y cerrar pipeline nuevo dentro del mismo trimestre.'
+          - text: Una tasa histórica de cierre menor al 25 % sobre oportunidades calificadas
+            correct: true
+          - text: Un índice alto de deslizamiento (slippage) de tratos que se posponen al trimestre siguiente
+            correct: true
+          - text: Ciclos de venta superiores a 90 días que impiden cerrar dentro del mismo trimestre las oportunidades recién creadas
+            correct: true
+          - text: Reemplazar los hitos del comprador en el CRM por el conteo semanal de llamadas en frío enviadas
+        explanation: La cobertura necesaria sube cuando baja la tasa de cierre, aumenta el slippage o el ciclo largo impide generar y cerrar pipeline nuevo dentro del mismo trimestre.
       - id: zombie-pipeline-tf
         kind: truefalse
         prompt: Mantener abiertas en el CRM oportunidades estancadas durante más del doble del ciclo medio sin próxima acción fechada con el comprador fortalece el forecast porque sostiene la cobertura por encima de 4×.
         answer: false
-        explanation: 'Las oportunidades zombi generan una ilusión de cobertura que oculta déficits reales de prospección y distorsiona la asignación de recursos comerciales y de preventa.'
+        explanation: Las oportunidades zombi generan una ilusión de cobertura que oculta déficits reales de prospección y distorsiona la asignación de recursos comerciales y de preventa.
+      - id: volume-tradeoff
+        kind: single
+        prompt: ¿Qué suele pasar si se empuja más volumen de oportunidades sin calificar?
+        options:
+          - text: Baja la tasa de cierre y se alarga el ciclo, y la velocidad no mejora
+            correct: true
+          - text: La velocidad se duplica
+          - text: El ticket medio sube
+          - text: El ciclo se acorta
+        explanation: Las palancas interactúan.
+      - id: coverage-def
+        kind: single
+        prompt: ¿Cómo se calcula la cobertura de pipeline?
+        options:
+          - text: Pipeline abierto calificado del periodo ÷ cuota restante
+            correct: true
+          - text: Oportunidades ganadas ÷ perdidas
+          - text: Ticket medio × ciclo
+          - text: Cuota ÷ número de vendedores
+        explanation: Se compara con 1 ÷ tasa de cierre.
+      - id: long-cycle-coverage
+        kind: single
+        prompt: ¿Por qué en enterprise se exige cobertura de 3× a 4× al empezar el trimestre?
+        options:
+          - text: Porque casi ninguna oportunidad creada durante el trimestre cerrará en él
+            correct: true
+          - text: Porque lo exige la ley
+          - text: Porque las cuotas son anuales
+          - text: Porque así se cobra antes
+        explanation: Ciclos de más de 90 días.
+      - id: omitted-rule
+        kind: single
+        prompt: ¿Qué oportunidades pasan a Omitted?
+        options:
+          - text: Las que no responden o llevan paradas más del doble del ciclo medio
+            correct: true
+          - text: Las más grandes
+          - text: Las que están en negociación
+          - text: Las de clientes nuevos
+        explanation: Depurar evita la cobertura ficticia.
+      - id: best-case-def
+        kind: single
+        prompt: ¿Qué caracteriza a una oportunidad en Best case?
+        options:
+          - text: Valor validado, pero con una dependencia abierta que puede mover el cierre
+            correct: true
+          - text: Todo cumplido y fecha de firma pactada
+          - text: Sin contacto con el cliente
+          - text: Recién creada
+        explanation: Por ejemplo, un cambio legal pendiente.
+      - id: stage-evidence
+        kind: single
+        prompt: ¿Qué criterio de salida de «Evaluación» es verificable por el comprador?
+        options:
+          - text: Validación técnica aprobada frente a criterios de éxito y campeón confirmado
+            correct: true
+          - text: Demo realizada
+          - text: Propuesta enviada por correo
+          - text: Llamada agendada
+        explanation: Evidencias del comprador, no acciones del vendedor.
+      - id: velocity-levers
+        kind: multiple
+        prompt: ¿Qué palancas forman la ecuación de velocidad del pipeline?
+        options:
+          - text: Oportunidades calificadas
+            correct: true
+          - text: Ticket medio
+            correct: true
+          - text: Tasa de cierre
+            correct: true
+          - text: Ciclo de venta
+            correct: true
+          - text: Número de correos enviados
+        explanation: El ciclo está en el denominador.
+      - id: velocity-order
+        kind: order
+        prompt: Ordena los pasos para calcular la velocidad diaria del pipeline.
+        steps:
+          - Multiplicar oportunidades por ticket medio
+          - Multiplicar por la tasa de cierre
+          - Dividir entre el ciclo de venta en días
+          - Multiplicar por 90 para estimar el trimestre
+        explanation: (N × ACV × tasa) ÷ ciclo.
+      - id: forecast-order
+        kind: order
+        prompt: Ordena las categorías de forecast de mayor a menor certeza.
+        steps:
+          - Commit
+          - Best case
+          - Pipeline
+          - Omitted
+        explanation: Commit exige al menos un 90 % de cierre esperado.
+      - id: coverage-fill
+        kind: fill
+        prompt: Con una tasa de cierre del 25 %, la cobertura mínima necesaria es de ________× (escribe solo el número).
+        accept:
+          - "4"
+        explanation: 1 ÷ 0,25 = 4.
+      - id: omitted-fill
+        kind: fill
+        prompt: La categoría de forecast para oportunidades sin respuesta o paradas más del doble del ciclo medio se llama ________.
+        accept:
+          - Omitted
+          - omitted
+        explanation: No cuenta para la cobertura.
   en:
     title: Pipeline velocity, coverage, and forecast audit
-    intro: Calculate pipeline velocity and coverage ratios, evaluate acceleration levers, and apply buyer-verifiable criteria to classify enterprise forecasts.
-    itemsPerAttempt: 5
+    intro: A 1.4 million forecast with "5× coverage" that ended at 760,000. Answer 10 random questions on pipeline velocity, coverage, stages with buyer criteria and forecast categories. Numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
       - id: pipeline-velocity-daily
         kind: numeric
-        prompt: 'An enterprise team has **{opps} qualified opportunities** active, an average annual contract value (ACV) of **{acv} USD**, a **{win_rate}%** win rate, and an average sales cycle of **{ciclo} days**. What is its daily pipeline velocity, in USD/day? (round to the nearest integer)'
+        prompt: An enterprise team has **{opps} qualified opportunities** active, an average annual contract value (ACV) of **{acv} USD**, a **{win_rate}%** win rate, and an average sales cycle of **{ciclo} days**. What is its daily pipeline velocity, in USD/day? (round to the nearest integer)
         vars:
-          opps: { min: 20, max: 60, step: 10 }
-          acv: { min: 40000, max: 120000, step: 20000 }
-          win_rate: { min: 20, max: 35, step: 5 }
-          ciclo: { min: 60, max: 120, step: 15 }
+          opps:
+            min: 20
+            max: 60
+            step: 10
+          acv:
+            min: 40000
+            max: 120000
+            step: 20000
+          win_rate:
+            min: 20
+            max: 35
+            step: 5
+          ciclo:
+            min: 60
+            max: 120
+            step: 15
         answer: round(opps * acv * (win_rate / 100) / ciclo, 0)
         tolerance: 1
         unit: USD/day
-        explanation: 'Daily velocity = (qualified opportunities × ACV × win rate as a decimal) ÷ sales cycle in days.'
+        explanation: Daily velocity = (qualified opportunities × ACV × win rate as a decimal) ÷ sales cycle in days.
       - id: pipeline-coverage-multiple
         kind: numeric
-        prompt: 'Entering the quarter, your remaining quota is **{cuota} thousand USD** and you hold **{pipeline} thousand USD** in qualified pipeline scheduled to close this quarter. What is your pipeline coverage multiple? (round to 1 decimal)'
+        prompt: Entering the quarter, your remaining quota is **{cuota} thousand USD** and you hold **{pipeline} thousand USD** in qualified pipeline scheduled to close this quarter. What is your pipeline coverage multiple? (round to 1 decimal)
         vars:
-          cuota: { min: 400, max: 1000, step: 100 }
-          pipeline: { min: 1400, max: 3600, step: 200 }
+          cuota:
+            min: 400
+            max: 1000
+            step: 100
+          pipeline:
+            min: 1400
+            max: 3600
+            step: 200
         answer: round(pipeline / cuota, 1)
         tolerance: 0.1
-        unit: '×'
-        explanation: 'Pipeline coverage multiple = qualified open pipeline for the period ÷ remaining quota.'
+        unit: ×
+        explanation: Pipeline coverage multiple = qualified open pipeline for the period ÷ remaining quota.
       - id: cycle-reduction-velocity
         kind: numeric
-        prompt: 'A sales team runs at a baseline pipeline velocity of **{vel_base} USD/day**. Through buyer-verifiable exit criteria and multithreading, it shortens average sales cycle length from **{ciclo_ant} days** to **{ciclo_nuevo} days**, holding opportunity count, ACV, and win rate constant. What is the new pipeline velocity, in USD/day? (round to the nearest integer)'
+        prompt: A sales team runs at a baseline pipeline velocity of **{vel_base} USD/day**. Through buyer-verifiable exit criteria and multithreading, it shortens average sales cycle length from **{ciclo_ant} days** to **{ciclo_nuevo} days**, holding opportunity count, ACV, and win rate constant. What is the new pipeline velocity, in USD/day? (round to the nearest integer)
         vars:
-          vel_base: { min: 4000, max: 12000, step: 1000 }
-          ciclo_ant: { min: 90, max: 120, step: 10 }
-          ciclo_nuevo: { min: 60, max: 80, step: 10 }
+          vel_base:
+            min: 4000
+            max: 12000
+            step: 1000
+          ciclo_ant:
+            min: 90
+            max: 120
+            step: 10
+          ciclo_nuevo:
+            min: 60
+            max: 80
+            step: 10
         answer: round(vel_base * ciclo_ant / ciclo_nuevo, 0)
         tolerance: 1
         unit: USD/day
-        explanation: 'Because cycle length sits in the denominator, shortening it from ciclo_ant to ciclo_nuevo with the numerator unchanged multiplies velocity by (ciclo_ant ÷ ciclo_nuevo).'
+        explanation: Because cycle length sits in the denominator, shortening it from ciclo_ant to ciclo_nuevo with the numerator unchanged multiplies velocity by (ciclo_ant ÷ ciclo_nuevo).
       - id: buyer-verifiable-exit
         kind: single
         prompt: Which requirement serves as a true buyer-verifiable exit criterion to advance an enterprise opportunity from Evaluation to Executive Alignment?
         options:
-          - { text: 'The customer technical team confirmed in writing that the evaluation met success criteria and the champion booked an ROI review with the economic buyer', correct: true }
-          - { text: 'The account executive emailed the demo recording along with a PDF commercial proposal' }
-          - { text: 'The rep updated the CRM probability field to 60% after an upbeat discovery call' }
-          - { text: 'Three follow-up emails were sent confirming implementation team availability' }
-        explanation: 'A verifiable exit criterion requires observable buyer action or written confirmation, never unilateral seller activity.'
+          - text: The customer technical team confirmed in writing that the evaluation met success criteria and the champion booked an ROI review with the economic buyer
+            correct: true
+          - text: The account executive emailed the demo recording along with a PDF commercial proposal
+          - text: The rep updated the CRM probability field to 60% after an upbeat discovery call
+          - text: Three follow-up emails were sent confirming implementation team availability
+        explanation: A verifiable exit criterion requires observable buyer action or written confirmation, never unilateral seller activity.
       - id: forecast-commit-criteria
         kind: single
         prompt: Fifteen business days remain in the quarter. A $240,000 opportunity has an enthusiastic IT Manager, yet the CFO has not reviewed the ROI case and InfoSec has not received the security questionnaire. Why should it NOT be in Commit, and where does it belong?
         options:
-          - { text: 'Economic buyer sign-off and bounded security review are missing; place it in Best Case or Pipeline until both risks are retired', correct: true }
-          - { text: 'Keep it in Commit because the deal size is large and adds positive pressure to close' }
-          - { text: 'Move it directly to Omitted even though the buyer remains active with budget next month' }
-          - { text: 'IT Manager enthusiasm alone qualifies any enterprise SaaS deal for Commit' }
-        explanation: 'Commit requires completed buyer-verifiable gates through executive alignment plus date-bounded security and legal paths; counting unvetted deals creates painful quarter-end misses.'
+          - text: Economic buyer sign-off and bounded security review are missing; place it in Best Case or Pipeline until both risks are retired
+            correct: true
+          - text: Keep it in Commit because the deal size is large and adds positive pressure to close
+          - text: Move it directly to Omitted even though the buyer remains active with budget next month
+          - text: IT Manager enthusiasm alone qualifies any enterprise SaaS deal for Commit
+        explanation: Commit requires completed buyer-verifiable gates through executive alignment plus date-bounded security and legal paths; counting unvetted deals creates painful quarter-end misses.
       - id: higher-coverage-drivers
         kind: multiple
         prompt: Which operational factors require an enterprise RevOps team to hold higher than 3× starting pipeline coverage entering a quarter?
         options:
-          - { text: 'A historical qualified win rate below 25%', correct: true }
-          - { text: 'High historical deal slippage where opportunities push into the next quarter', correct: true }
-          - { text: 'Sales cycles longer than 90 days that prevent newly sourced deals from closing within the same quarter', correct: true }
-          - { text: 'Replacing buyer milestones in the CRM with weekly outbound cold-call volume' }
-        explanation: 'Required coverage rises when win rates are lower, slippage is high, or long cycles eliminate meaningful in-quarter create-and-close contribution.'
+          - text: A historical qualified win rate below 25%
+            correct: true
+          - text: High historical deal slippage where opportunities push into the next quarter
+            correct: true
+          - text: Sales cycles longer than 90 days that prevent newly sourced deals from closing within the same quarter
+            correct: true
+          - text: Replacing buyer milestones in the CRM with weekly outbound cold-call volume
+        explanation: Required coverage rises when win rates are lower, slippage is high, or long cycles eliminate meaningful in-quarter create-and-close contribution.
       - id: zombie-pipeline-tf
         kind: truefalse
         prompt: Keeping opportunities open in the CRM after stalling for more than 2× the average sales cycle with no dated buyer next step strengthens forecast reliability by keeping coverage above 4×.
         answer: false
-        explanation: 'Zombie deals manufacture artificial coverage that hides real pipeline-generation shortfalls and wastes AE and Solutions Engineering focus.'
+        explanation: Zombie deals manufacture artificial coverage that hides real pipeline-generation shortfalls and wastes AE and Solutions Engineering focus.
+      - id: volume-tradeoff
+        kind: single
+        prompt: What usually happens if you push more unqualified opportunity volume?
+        options:
+          - text: The win rate drops and the cycle lengthens, so velocity does not improve
+            correct: true
+          - text: Velocity doubles
+          - text: Average deal size rises
+          - text: The cycle shortens
+        explanation: The levers interact.
+      - id: coverage-def
+        kind: single
+        prompt: How is pipeline coverage calculated?
+        options:
+          - text: Open qualified pipeline for the period ÷ remaining quota
+            correct: true
+          - text: Won ÷ lost opportunities
+          - text: Average deal size × cycle
+          - text: Quota ÷ number of sellers
+        explanation: It is compared with 1 ÷ win rate.
+      - id: long-cycle-coverage
+        kind: single
+        prompt: Why does enterprise require 3× to 4× coverage at the start of the quarter?
+        options:
+          - text: Because almost no opportunity created during the quarter will close within it
+            correct: true
+          - text: Because the law requires it
+          - text: Because quotas are annual
+          - text: Because it means getting paid sooner
+        explanation: Cycles over 90 days.
+      - id: omitted-rule
+        kind: single
+        prompt: Which opportunities move to Omitted?
+        options:
+          - text: Those with no response or stalled more than twice the average cycle
+            correct: true
+          - text: The largest ones
+          - text: Those in negotiation
+          - text: Those from new customers
+        explanation: Cleaning up avoids fictitious coverage.
+      - id: best-case-def
+        kind: single
+        prompt: What characterizes a Best case opportunity?
+        options:
+          - text: Validated value, but with an open dependency that could move the close
+            correct: true
+          - text: Everything met and a signing date agreed
+          - text: No contact with the customer
+          - text: Just created
+        explanation: For example, a pending legal change.
+      - id: stage-evidence
+        kind: single
+        prompt: Which "Evaluation" exit criterion is buyer-verifiable?
+        options:
+          - text: Technical validation passed against success criteria and champion confirmed
+            correct: true
+          - text: Demo delivered
+          - text: Proposal emailed
+          - text: Call scheduled
+        explanation: Buyer evidence, not seller actions.
+      - id: velocity-levers
+        kind: multiple
+        prompt: Which levers make up the pipeline velocity equation?
+        options:
+          - text: Qualified opportunities
+            correct: true
+          - text: Average deal size
+            correct: true
+          - text: Win rate
+            correct: true
+          - text: Sales cycle
+            correct: true
+          - text: Number of emails sent
+        explanation: The cycle is in the denominator.
+      - id: velocity-order
+        kind: order
+        prompt: Order the steps to calculate daily pipeline velocity.
+        steps:
+          - Multiply opportunities by average deal size
+          - Multiply by the win rate
+          - Divide by the sales cycle in days
+          - Multiply by 90 to estimate the quarter
+        explanation: (N × ACV × rate) ÷ cycle.
+      - id: forecast-order
+        kind: order
+        prompt: Order the forecast categories from most to least certain.
+        steps:
+          - Commit
+          - Best case
+          - Pipeline
+          - Omitted
+        explanation: Commit requires at least 90% expected to close.
+      - id: coverage-fill
+        kind: fill
+        prompt: With a 25% win rate, the minimum coverage needed is ________× (type only the number).
+        accept:
+          - "4"
+        explanation: 1 ÷ 0.25 = 4.
+      - id: omitted-fill
+        kind: fill
+        prompt: The forecast category for opportunities with no response or stalled more than twice the average cycle is called ________.
+        accept:
+          - Omitted
+          - omitted
+        explanation: It does not count toward coverage.

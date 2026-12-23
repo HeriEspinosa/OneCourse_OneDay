@@ -4,88 +4,261 @@ content:
     title: Gobernanza trimestral de @acme/ui para 4 equipos
     intro: Lideras el sistema de diseño @acme/ui usado por 4 squads de producto (Checkout, Billing, Analytics y Onboarding). Durante este trimestre debes decidir qué entra al core, cómo gestionar contribuciones y cómo migrar tokens sin frenar el negocio.
     competencies:
-      - { id: coherence, label: Coherencia del sistema }
-      - { id: velocity, label: Velocidad de producto }
-      - { id: trust, label: Confianza y adopción }
+      - id: coherence
+        label: Coherencia del sistema
+      - id: velocity
+        label: Velocidad de producto
+      - id: trust
+        label: Confianza y adopción
     start: solicitud_checkout
     nodes:
       solicitud_checkout:
-        text: 'El squad de Checkout lanza en 10 días un desglose de cuotas multimoneda específico de su dominio y abre un PR para añadir ese componente directamente al core de `@acme/ui`. ¿Cómo respondes?'
+        text: El squad de Checkout lanza en 10 días un desglose de cuotas multimoneda propio de su dominio y abre un PR para añadir ese componente directamente al core de `@acme/ui`. ¿Cómo respondes?
         choices:
-          - text: Mantener el widget en el repo local de Checkout compuesto con tokens semánticos y primitivas `Card`/`Stack` del core, y ofrecer 30 minutos de pairing para validar accesibilidad WCAG 2.2 AA.
+          - text: Mantener el widget en el repositorio de Checkout, compuesto con tokens semánticos y las primitivas `Card` y `Stack` del core, y ofrecer 30 minutos de pairing para validar la accesibilidad WCAG 2.2 AA.
             next: contribucion_federada
-            effects: { coherence: 2, velocity: 2, trust: 1 }
-            feedback: Checkout lanza a tiempo sobre tokens oficiales y el core evita cargar lógica exclusiva de un solo dominio.
-          - text: Bloquear el lanzamiento y pedirles esperar 6 semanas hasta que el equipo core diseñe un componente universal de pagos en cuotas.
-            next: crisis_adopcion
-            effects: { coherence: 1, velocity: -2, trust: -2 }
-            feedback: Proteges el core, pero el equipo percibe el sistema como un cuello de botella que frena objetivos comerciales.
-          - text: Aceptar el PR tal cual en el core con 14 props opcionales para no frenar el lanzamiento.
-            next: crisis_adopcion
-            effects: { coherence: -2, velocity: 1, trust: -1 }
-            feedback: El componente entra rápido, pero contamina la API pública y otros squads empiezan a confundir qué es estándar.
+            effects: &a1
+              coherence: 2
+              velocity: 2
+              trust: 1
+            feedback: Checkout lanza a tiempo sobre tokens oficiales y el core no carga con lógica de un solo dominio.
+          - text: Bloquear el lanzamiento y pedirles esperar 6 semanas a que el core diseñe un componente universal de pagos en cuotas.
+            next: presion_bloqueo
+            effects: &a2
+              coherence: 1
+              velocity: -2
+              trust: -2
+            feedback: Proteges el core, pero el sistema parece un cuello de botella.
+          - text: Aceptar el PR tal cual en el core, con 14 propiedades opcionales, para no frenar el lanzamiento.
+            next: api_contaminada
+            effects: &a3
+              coherence: -2
+              velocity: 1
+              trust: -1
+            feedback: Entra rápido, pero contamina la API pública.
+      presion_bloqueo:
+        text: "La dirección de Checkout escala el bloqueo: si el sistema no les deja lanzar, crearán su propia librería de botones y tarjetas. ¿Qué haces?"
+        choices:
+          - text: "Rectificar: el widget vive en local sobre primitivas y tokens del core, y se revisa en 6 meses si otro squad lo necesita."
+            next: contribucion_federada
+            effects: &a4
+              velocity: 1
+              trust: 1
+            feedback: Recuperas parte de la confianza, aunque el bloqueo dejó huella.
+          - text: "Mantener el bloqueo: la coherencia es lo primero."
+            next: final_rigido
+            effects: &a5
+              velocity: -2
+              trust: -2
+            feedback: El sistema gana una fama de freno difícil de borrar.
+          - text: Dejar que creen su librería propia para evitar el conflicto.
+            next: fragmentacion
+            effects: &a6
+              coherence: -2
+            feedback: Evitas el conflicto hoy y creas un sistema paralelo.
+      api_contaminada:
+        text: Un mes después, Billing y Onboarding usan el componente de cuotas para casos que no son de pago, y piden 6 propiedades más. ¿Qué haces?
+        choices:
+          - text: Marcarlo como obsoleto en una versión menor, devolverlo a Checkout y ofrecer a los demás una composición con `Card` y `Stack`, con un codemod para migrar.
+            next: contribucion_federada
+            effects: &a7
+              coherence: 2
+              trust: 1
+            feedback: Corriges el error de alcance con una transición ordenada.
+          - text: "Añadir las 6 propiedades: ya es parte del core."
+            next: fragmentacion
+            effects: &a8
+              coherence: -2
+              velocity: 1
+            feedback: El componente se convierte en un cajón de sastre de 20 propiedades.
+          - text: Borrarlo del core en un parche sin aviso.
+            next: ruptura_confianza
+            effects: &a9
+              trust: -2
+            feedback: Un cambio incompatible en un parche rompe a dos squads.
       contribucion_federada:
-        text: 'Dos semanas después, Analytics y Billing necesitan un `DataToolbar` con filtros y atajos de teclado. Tu equipo core (2 personas) está al límite de capacidad. ¿Qué modelo aplicas?'
+        text: Analytics y Billing necesitan un `DataToolbar` con filtros y atajos de teclado. El equipo core, de 2 personas, está al límite. ¿Qué modelo aplicas?
         choices:
-          - text: 'Activar contribución federada con un RFC ligero: Analytics construye el patrón con vuestro checklist de tokens y WCAG 2.2 AA, Billing valida la API y el core revisa la integración al paquete.'
+          - text: "Contribución federada con un RFC ligero: Analytics lo construye con el checklist de tokens y WCAG 2.2 AA, Billing valida la API y el core revisa la integración."
             next: migracion_tokens
-            effects: { coherence: 2, velocity: 2, trust: 2 }
-            feedback: Multiplicas capacidad sin perder el estándar de calidad y ambos squads sienten propiedad compartida del sistema.
-          - text: Dar permisos de publicación directa en `@acme/ui` a los 4 squads sin revisión del core para eliminar colas.
-            next: crisis_migracion
-            effects: { coherence: -2, velocity: 1, trust: -1 }
-            feedback: En dos sprints aparecen props incoherentes y controles sin foco visible en el paquete compartido.
-          - text: Posponer `DataToolbar` al backlog del core para el próximo trimestre y pedir a Analytics y Billing que creen copias temporales separadas.
-            next: crisis_adopcion
-            effects: { coherence: -1, velocity: -1, trust: -2 }
-            feedback: Duplican esfuerzo, divergen en UX y pierden incentivo para contribuir al sistema.
-      crisis_adopcion:
-        text: 'La fricción acumulada hace que Onboarding y Billing desvinculen el 40 % de sus instancias en Figma y acumulen overrides con `!important` sobre `Modal`. ¿Cuál es tu movimiento para recuperar alineación?'
+            effects: &a10
+              coherence: 2
+              velocity: 2
+              trust: 2
+            feedback: Multiplicas la capacidad sin perder el estándar.
+          - text: Dar a los 4 squads permiso de publicación directa en `@acme/ui` sin revisión.
+            next: calidad_degradada
+            effects: &a11
+              coherence: -2
+              velocity: 1
+            feedback: Se eliminan las colas y también los controles.
+          - text: Posponerlo al próximo trimestre y pedirles copias temporales separadas.
+            next: fragmentacion
+            effects: &a12
+              coherence: -1
+              velocity: -1
+              trust: -2
+            feedback: Lo temporal se vuelve permanente.
+      calidad_degradada:
+        text: En dos sprints aparecen propiedades incoherentes y controles sin foco visible en el paquete compartido. ¿Qué haces?
         choices:
-          - text: Auditar los overrides junto a diseñadores e ingenieros de ambos squads, incorporar un tamaño compacto aditivo en versión `MINOR` y abrir un canal de RFC federado.
-            next: crisis_migracion
-            effects: { coherence: 2, velocity: 1, trust: 2 }
-            feedback: Escuchar los overrides como señal de producto desbloquea la adopción y reconstruye la confianza entre equipos.
-          - text: Añadir una regla en CI que rompa el build ante cualquier override CSS sobre clases de `@acme/ui` sin cambiar la API de `Modal`.
+          - text: "Restaurar la revisión: propietarios de código del core, checklist en el PR y pruebas de accesibilidad automáticas como puerta, manteniendo las contribuciones abiertas."
+            next: migracion_tokens
+            effects: &a13
+              coherence: 2
+              trust: 1
+            feedback: Recuperas la calidad sin cerrar la puerta a los squads.
+          - text: Revertir todo y cerrar las contribuciones externas.
             next: final_rigido
-            effects: { coherence: 0, velocity: -2, trust: -2 }
-          - text: Proponer que cada squad mantenga su propia bifurcación del sistema para que nadie bloquee a nadie.
+            effects: &a14
+              velocity: -2
+              trust: -1
+            feedback: La calidad vuelve, la capacidad desaparece.
+          - text: "Dejarlo así: los squads ya lo están usando."
             next: final_roto
-            effects: { coherence: -3, velocity: 1, trust: -2 }
+            effects: &a15
+              coherence: -2
+            feedback: Los fallos de accesibilidad llegan a producción en 4 aplicaciones.
+      fragmentacion:
+        text: Una auditoría encuentra tres variantes de botón y dos tarjetas duplicadas entre squads, con colores fuera de los tokens. ¿Qué haces?
+        choices:
+          - text: Medir el uso real, priorizar las duplicaciones más usadas y ofrecer migración asistida con pairing y un codemod.
+            next: migracion_tokens
+            effects: &a16
+              coherence: 2
+              trust: 1
+            feedback: Reduces la fragmentación con datos y ayuda.
+          - text: Exigir por decreto que todos migren antes de fin de mes.
+            next: ruptura_confianza
+            effects: &a17
+              velocity: -2
+              trust: -2
+            feedback: Sin ayuda, el decreto se percibe como castigo.
+          - text: "Aceptarlo: cada squad conoce mejor su producto."
+            next: final_roto
+            effects: &a18
+              coherence: -2
+            feedback: El sistema deja de ser la fuente única.
       migracion_tokens:
-        text: 'Un refresco de marca exige renombrar 12 tokens semánticos (`--color-brand-primary` → `--color-action-primary`) y ajustar el contraste de botones secundarios a WCAG 2.2 AA. Los 4 squads están en `@acme/ui@2.4.0`. ¿Cómo despliegas el cambio?'
+        text: Para lanzar una segunda marca hay que renombrar `color-primary` a `action.primary` en la capa semántica. Lo usan 4 aplicaciones en 1.200 sitios del código. ¿Cómo lo migras?
         choices:
-          - text: Publicar `2.5.0` (`MINOR`) añadiendo los nuevos tokens, manteniendo los antiguos como alias `$deprecated` con aviso en desarrollo y un codemod, y fijar el retiro para `3.0.0` (`MAJOR`) el trimestre siguiente.
-            next: auditoria_overrides
-            effects: { coherence: 2, velocity: 2, trust: 2 }
-            feedback: Cada squad migra en su ritmo mediante el codemod sin romper compilaciones ni frenar entregas activas.
-          - text: Publicar `3.0.0` (`MAJOR`) de inmediato eliminando los tokens viejos y pedir a los 4 squads que detengan sus sprints para actualizar.
+          - text: "En dos tiempos: versión menor con el nombre nuevo y el antiguo como alias obsoleto con aviso, codemod para los squads, y retirada en la siguiente versión mayor."
+            next: metricas_adopcion
+            effects: &a19
+              coherence: 2
+              velocity: 1
+              trust: 2
+            feedback: Nadie se rompe y la migración avanza a su ritmo.
+          - text: Renombrarlo de golpe en un parche.
+            next: ruptura_confianza
+            effects: &a20
+              trust: -2
+              velocity: -1
+            feedback: Un parche nunca debería romper nada.
+          - text: No renombrar nunca y crear la segunda marca con valores sueltos.
+            next: deuda_marca
+            effects: &a21
+              coherence: -2
+            feedback: Evitas la migración y siembras deuda.
+      deuda_marca:
+        text: La segunda marca lleva 300 valores sueltos y cada cambio de su paleta exige tocar componentes a mano. ¿Qué haces?
+        choices:
+          - text: Hacer ahora la migración en dos tiempos y llevar los valores de la marca a un modo semántico propio.
+            next: metricas_adopcion
+            effects: &a22
+              coherence: 1
+              trust: 1
+            feedback: Tarde, pero corriges el rumbo.
+          - text: Bifurcar el paquete para la segunda marca.
+            next: final_roto
+            effects: &a23
+              coherence: -2
+            feedback: Dos sistemas divergentes que mantener.
+          - text: Prohibir cambios en la paleta de la segunda marca.
             next: final_rigido
-            effects: { coherence: 1, velocity: -2, trust: -1 }
-          - text: Renombrar los tokens directamente dentro de `2.4.1` (`PATCH`) para que CI actualice todas las apps automáticamente esta noche.
-            next: final_roto
-            effects: { coherence: -2, velocity: -3, trust: -3 }
-      crisis_migracion:
-        text: 'Con la confianza aún en recuperación, llega el refresco de marca: hay que renombrar 12 tokens semánticos usados por los 4 squads en `@acme/ui@2.4.0`. ¿Cómo ejecutas la transición?'
+            effects: &a24
+              velocity: -2
+            feedback: El negocio queda atado a una limitación técnica.
+      ruptura_confianza:
+        text: Onboarding se queda sin poder desplegar por el cambio incompatible y fija la versión antigua del paquete. ¿Qué haces?
         choices:
-          - text: Publicar primero `2.5.0` (`MINOR`) con alias retrocompatibles marcados `$deprecated`, entregar un codemod y acordar una fecha clara de retirada para `3.0.0` (`MAJOR`).
-            next: final_estable
-            effects: { coherence: 2, velocity: 1, trust: 2 }
-          - text: Forzar la actualización directa a `3.0.0` (`MAJOR`) el viernes por la tarde para cerrar el rebranding cuanto antes.
+          - text: Publicar una corrección que restaura el alias, redactar un post-mortem sin culpables y ofrecer el codemod con acompañamiento.
+            next: metricas_adopcion
+            effects: &a25
+              trust: 1
+              coherence: 1
+            feedback: Asumir el error recupera parte de la confianza.
+          - text: Culpar a Onboarding por no leer el registro de cambios.
             next: final_roto
-            effects: { coherence: -1, velocity: -3, trust: -3 }
-      auditoria_overrides:
-        text: 'Con `2.5.0` adoptado sin incidentes, la telemetría detecta 9 pantallas de Onboarding sobrescribiendo el relleno interno de `Modal` con `!important`. ¿Cómo cierras el trimestre?'
+            effects: &a26
+              trust: -2
+            feedback: Los squads dejan de actualizar el paquete.
+          - text: Forzar la actualización bloqueando la versión antigua en el registro de paquetes.
+            next: final_roto
+            effects: &a27
+              trust: -2
+              velocity: -2
+            feedback: Conviertes un incidente en una crisis.
+      metricas_adopcion:
+        text: La dirección pregunta si el sistema compensa su coste. ¿Qué evidencia presentas?
         choices:
-          - text: 'Tratar los 9 overrides como señal de diseño: revisarlos con Onboarding, publicar una variante aditiva `density="compact"` + slot de pie en `2.6.0` y medir la caída de overrides.'
+          - text: Adopción medida en el código (porcentaje de componentes de `@acme/ui` frente a locales), instancias desvinculadas en Figma, defectos de accesibilidad y tiempo para construir una pantalla.
+            next: peticion_excepcion
+            effects: &a28
+              coherence: 1
+              trust: 2
+            feedback: Métricas de uso y resultado, no de vanidad.
+          - text: El número de descargas del paquete en el registro.
+            next: peticion_excepcion
+            effects: &a29
+              trust: -1
+            feedback: Las descargas no dicen si se usa ni si ayuda.
+          - text: Una encuesta de satisfacción a los diseñadores.
+            next: peticion_excepcion
+            effects: &a30
+              trust: -1
+            feedback: Útil, pero insuficiente para justificar inversión.
+      peticion_excepcion:
+        text: Onboarding sobrescribe con CSS el color del botón principal para una campaña, con un contraste de 2,8:1. ¿Qué haces?
+        choices:
+          - text: Entender la necesidad y añadir una variante de campaña aditiva en la API, con un token que cumple 4,5:1, en una versión menor.
+            next: cierre_trimestre
+            effects: &a31
+              coherence: 2
+              velocity: 1
+              trust: 2
+            feedback: Conviertes el override en una mejora del sistema.
+          - text: "Permitirlo: es solo una campaña."
+            next: cierre_trimestre
+            effects: &a32
+              coherence: -1
+            feedback: El fallo de contraste llega a producción.
+          - text: Bloquear los PR de Onboarding en CI hasta que eliminen el override.
+            next: final_rigido
+            effects: &a33
+              velocity: -2
+              trust: -2
+            feedback: Proteges la regla sin resolver la necesidad.
+      cierre_trimestre:
+        text: Cierra el trimestre. ¿Cómo planificas el siguiente?
+        choices:
+          - text: Hoja de ruta pública, proceso de RFC, horas de oficina semanales y un calendario de obsolescencias acordado con los 4 squads.
             next: final_optimo
-            effects: { coherence: 2, velocity: 1, trust: 2 }
-          - text: Congelar la API de `Modal` todo el año y pedir a Onboarding que mantenga sus overrides locales.
+            effects: &a34
+              coherence: 1
+              velocity: 1
+              trust: 2
+            feedback: Gobernanza predecible y compartida.
+          - text: Que el equipo core decida la hoja de ruta en privado y la anuncie.
             next: final_estable
-            effects: { coherence: 0, velocity: -1, trust: -1 }
-          - text: Bloquear los PRs de Onboarding en CI hasta que eliminen los overrides y usen el relleno estándar.
-            next: final_rigido
-            effects: { coherence: 0, velocity: -2, trust: -2 }
+            effects: &a35
+              trust: -1
+            feedback: Funciona, pero los squads no se sienten parte.
+          - text: Congelar el sistema un trimestre para consolidar.
+            next: final_estable
+            effects: &a36
+              velocity: -1
+            feedback: Estabilidad a costa de necesidades sin atender.
       final_optimo:
         text: Fin del trimestre.
         ending:
@@ -96,106 +269,212 @@ content:
         text: Fin del trimestre.
         ending:
           title: Sistema estable en consolidación
-          text: Evitaste rupturas críticas aplicando SemVer y deprecaciones graduales, aunque aún quedan focos de fricción o deuda de API que conviene cerrar junto a los squads el próximo trimestre.
+          text: Evitaste rupturas críticas aplicando SemVer y obsolescencias graduales, aunque quedan focos de fricción o deuda de API que conviene cerrar con los squads el próximo trimestre.
           score: 0.7
       final_rigido:
         text: Fin del trimestre.
         ending:
           title: Consistencia rígida con alta fricción
-          text: Imponer cambios bruscos o prohibiciones en CI sin resolver las necesidades reales de producto frena a los equipos y alimenta la desvinculación silenciosa del sistema.
+          text: Imponer cambios bruscos o prohibiciones en CI sin resolver las necesidades reales de producto frena a los equipos y alimenta el abandono silencioso del sistema.
           score: 0.4
       final_roto:
         text: Fin del trimestre.
         ending:
           title: Confianza rota o sistema fragmentado
-          text: Un cambio incompatible sin puente o la bifurcación por squad destruye la fuente única de verdad y multiplica los fallos visuales y de accesibilidad en producción.
+          text: Un cambio incompatible sin puente, la bifurcación o la falta de control destruyen la fuente única de verdad y multiplican los fallos visuales y de accesibilidad en producción.
           score: 0.15
   en:
     title: Quarterly governance of @acme/ui across 4 product squads
     intro: You lead the @acme/ui design system shared by 4 product squads (Checkout, Billing, Analytics and Onboarding). Over this quarter you must decide core-vs-local scope, contribution workflows and token migrations without stalling business delivery.
     competencies:
-      - { id: coherence, label: System coherence }
-      - { id: velocity, label: Product velocity }
-      - { id: trust, label: Trust and adoption }
+      - id: coherence
+        label: System coherence
+      - id: velocity
+        label: Product velocity
+      - id: trust
+        label: Trust and adoption
     start: solicitud_checkout
     nodes:
       solicitud_checkout:
-        text: 'Checkout is launching a domain-specific multi-currency installment breakdown in 10 days and opens a PR to add the component straight into `@acme/ui` core. How do you respond?'
+        text: The Checkout squad launches a domain-specific multi-currency installment breakdown in 10 days and opens a PR to add that component straight into the `@acme/ui` core. How do you respond?
         choices:
-          - text: Keep the widget local in Checkout composed from core semantic tokens and `Card`/`Stack` primitives, and offer a 30-minute pairing session to verify WCAG 2.2 AA accessibility.
+          - text: Keep the widget in the Checkout repository, composed from semantic tokens and the core `Card` and `Stack` primitives, and offer 30 minutes of pairing to validate WCAG 2.2 AA accessibility.
             next: contribucion_federada
-            effects: { coherence: 2, velocity: 2, trust: 1 }
-            feedback: Checkout ships on time using official tokens while core stays free of single-domain business logic.
-          - text: Block the launch and tell them to wait 6 weeks until the core team designs a universal installment component.
-            next: crisis_adopcion
-            effects: { coherence: 1, velocity: -2, trust: -2 }
-            feedback: Core stays clean, but squads now see the design system as a bottleneck slowing revenue goals.
-          - text: Merge the PR directly into core with 14 optional props so nobody gets slowed down.
-            next: crisis_adopcion
-            effects: { coherence: -2, velocity: 1, trust: -1 }
-            feedback: Checkout ships quickly, but core APIs bloat and other squads lose clarity on what is canonical.
+            effects: *a1
+            feedback: Checkout ships on time on official tokens and the core avoids single-domain logic.
+          - text: Block the launch and ask them to wait 6 weeks for the core team to design a universal installment component.
+            next: presion_bloqueo
+            effects: *a2
+            feedback: You protect the core, but the system looks like a bottleneck.
+          - text: Merge the PR into the core as is, with 14 optional props, so the launch is not delayed.
+            next: api_contaminada
+            effects: *a3
+            feedback: It lands fast, but pollutes the public API.
+      presion_bloqueo:
+        text: "Checkout leadership escalates the block: if the system will not let them launch, they will build their own button and card library. What do you do?"
+        choices:
+          - text: "Course-correct: the widget lives locally on core primitives and tokens, and is reviewed in 6 months if another squad needs it."
+            next: contribucion_federada
+            effects: *a4
+            feedback: You regain some trust, though the block left a mark.
+          - text: "Hold the block: coherence comes first."
+            next: final_rigido
+            effects: *a5
+            feedback: The system earns a reputation as a brake that is hard to shake.
+          - text: Let them build their own library to avoid conflict.
+            next: fragmentacion
+            effects: *a6
+            feedback: You avoid conflict today and create a parallel system.
+      api_contaminada:
+        text: A month later, Billing and Onboarding use the installment component for non-payment cases and ask for 6 more props. What do you do?
+        choices:
+          - text: Deprecate it in a minor version, move it back to Checkout and offer the others a `Card` and `Stack` composition, with a codemod to migrate.
+            next: contribucion_federada
+            effects: *a7
+            feedback: You fix the scope mistake with an orderly transition.
+          - text: "Add the 6 props: it is already part of the core."
+            next: fragmentacion
+            effects: *a8
+            feedback: The component becomes a 20-prop catch-all.
+          - text: Remove it from the core in a patch without notice.
+            next: ruptura_confianza
+            effects: *a9
+            feedback: A breaking change in a patch breaks two squads.
       contribucion_federada:
-        text: 'Two weeks later, both Analytics and Billing need a filterable `DataToolbar` with keyboard shortcuts. Your 2-person core team is at capacity. Which model do you apply?'
+        text: Analytics and Billing need a `DataToolbar` with filters and keyboard shortcuts. The 2-person core team is at capacity. Which model do you apply?
         choices:
-          - text: 'Run a lightweight RFC and federated contribution: Analytics builds the pattern against your token and WCAG 2.2 AA checklist, Billing reviews the API and core pairs on final package acceptance.'
+          - text: "Federated contribution with a light RFC: Analytics builds it with the token and WCAG 2.2 AA checklist, Billing validates the API and the core reviews the integration."
             next: migracion_tokens
-            effects: { coherence: 2, velocity: 2, trust: 2 }
-            feedback: You scale throughput without sacrificing standards, and both squads share ownership of the system.
-          - text: Grant direct publish rights to `@acme/ui` for all 4 squads with no core review to remove queues.
-            next: crisis_migracion
-            effects: { coherence: -2, velocity: 1, trust: -1 }
-            feedback: Within two sprints, inconsistent props and controls missing visible focus rings ship to the shared package.
-          - text: Push `DataToolbar` to next quarter's core backlog and tell Analytics and Billing to build temporary duplicate versions.
-            next: crisis_adopcion
-            effects: { coherence: -1, velocity: -1, trust: -2 }
-            feedback: Both squads duplicate effort, diverge in UX and lose motivation to invest in the shared system.
-      crisis_adopcion:
-        text: 'Accumulated friction has caused Onboarding and Billing to detach 40% of their Figma instances and stack `!important` overrides onto `Modal`. How do you restore alignment?'
+            effects: *a10
+            feedback: You multiply capacity without losing the standard.
+          - text: Give all 4 squads direct publishing rights to `@acme/ui` without review.
+            next: calidad_degradada
+            effects: *a11
+            feedback: Queues disappear, and so do the checks.
+          - text: Postpone it to next quarter and ask for separate temporary copies.
+            next: fragmentacion
+            effects: *a12
+            feedback: Temporary becomes permanent.
+      calidad_degradada:
+        text: Within two sprints, inconsistent props and controls with no visible focus appear in the shared package. What do you do?
         choices:
-          - text: Audit the overrides alongside designers and engineers from both squads, ship an additive compact size in a `MINOR` release and open a federated RFC path.
-            next: crisis_migracion
-            effects: { coherence: 2, velocity: 1, trust: 2 }
-            feedback: Treating overrides as product telemetry unblocks adoption and rebuilds cross-team trust.
-          - text: Add a CI rule that fails builds on any CSS override targeting `@acme/ui` classes without updating `Modal`'s API.
+          - text: "Restore review: core code owners, a PR checklist and automated accessibility tests as a gate, while keeping contributions open."
+            next: migracion_tokens
+            effects: *a13
+            feedback: You restore quality without shutting squads out.
+          - text: Revert everything and close external contributions.
             next: final_rigido
-            effects: { coherence: 0, velocity: -2, trust: -2 }
-          - text: Suggest each squad fork its own component library so nobody blocks anyone else.
+            effects: *a14
+            feedback: Quality returns; capacity disappears.
+          - text: "Leave it: the squads are already using it."
             next: final_roto
-            effects: { coherence: -3, velocity: 1, trust: -2 }
+            effects: *a15
+            feedback: Accessibility failures reach production in 4 apps.
+      fragmentacion:
+        text: An audit finds three button variants and two duplicated cards across squads, with colors outside the tokens. What do you do?
+        choices:
+          - text: Measure real usage, prioritize the most-used duplicates and offer assisted migration with pairing and a codemod.
+            next: migracion_tokens
+            effects: *a16
+            feedback: You reduce fragmentation with data and help.
+          - text: Mandate by decree that everyone migrates by month-end.
+            next: ruptura_confianza
+            effects: *a17
+            feedback: Without help, the decree feels like punishment.
+          - text: "Accept it: each squad knows its product best."
+            next: final_roto
+            effects: *a18
+            feedback: The system stops being the single source.
       migracion_tokens:
-        text: 'A brand refresh requires renaming 12 semantic tokens (`--color-brand-primary` → `--color-action-primary`) and tightening secondary button contrast for WCAG 2.2 AA. All 4 squads run `@acme/ui@2.4.0`. How do you ship it?'
+        text: To launch a second brand, `color-primary` must be renamed to `action.primary` in the semantic layer. Four apps use it in 1,200 places. How do you migrate?
         choices:
-          - text: Release `2.5.0` (`MINOR`) adding the new tokens, keeping old names as `$deprecated` aliases with dev warnings plus a codemod, and schedule removal for `3.0.0` (`MAJOR`) next quarter.
-            next: auditoria_overrides
-            effects: { coherence: 2, velocity: 2, trust: 2 }
-            feedback: Every squad runs the codemod on its own sprint cadence with zero broken builds or stalled launches.
-          - text: Publish `3.0.0` (`MAJOR`) immediately removing old tokens and ask all 4 squads to pause feature work to migrate.
+          - text: "In two steps: a minor version with the new name and the old one as a deprecated alias with a warning, a codemod for squads, and removal in the next major version."
+            next: metricas_adopcion
+            effects: *a19
+            feedback: Nothing breaks and migration proceeds at its own pace.
+          - text: Rename it all at once in a patch.
+            next: ruptura_confianza
+            effects: *a20
+            feedback: A patch should never break anything.
+          - text: Never rename it and build the second brand with loose values.
+            next: deuda_marca
+            effects: *a21
+            feedback: You avoid the migration and sow debt.
+      deuda_marca:
+        text: The second brand carries 300 loose values and every palette change requires editing components by hand. What do you do?
+        choices:
+          - text: Run the two-step migration now and move the brand's values into its own semantic mode.
+            next: metricas_adopcion
+            effects: *a22
+            feedback: Late, but you correct course.
+          - text: Fork the package for the second brand.
+            next: final_roto
+            effects: *a23
+            feedback: Two diverging systems to maintain.
+          - text: Forbid changes to the second brand's palette.
             next: final_rigido
-            effects: { coherence: 1, velocity: -2, trust: -1 }
-          - text: Rename the tokens directly inside `2.4.1` (`PATCH`) so CI auto-updates every app overnight.
-            next: final_roto
-            effects: { coherence: -2, velocity: -3, trust: -3 }
-      crisis_migracion:
-        text: 'With trust still fragile, the brand refresh arrives: 12 semantic tokens used across all 4 squads on `@acme/ui@2.4.0` must be renamed. How do you execute the transition?'
+            effects: *a24
+            feedback: The business is tied to a technical limitation.
+      ruptura_confianza:
+        text: Onboarding cannot deploy because of the breaking change and pins the package's old version. What do you do?
         choices:
-          - text: Ship `2.5.0` (`MINOR`) first with backward-compatible `$deprecated` aliases, a codemod and an agreed removal date for `3.0.0` (`MAJOR`).
-            next: final_estable
-            effects: { coherence: 2, velocity: 1, trust: 2 }
-          - text: Force an immediate breaking upgrade to `3.0.0` (`MAJOR`) on Friday afternoon to finish the rebrand quickly.
+          - text: Publish a fix restoring the alias, write a blameless post-mortem and offer the codemod with support.
+            next: metricas_adopcion
+            effects: *a25
+            feedback: Owning the mistake regains some trust.
+          - text: Blame Onboarding for not reading the changelog.
             next: final_roto
-            effects: { coherence: -1, velocity: -3, trust: -3 }
-      auditoria_overrides:
-        text: 'With `2.5.0` adopted cleanly, telemetry shows 9 Onboarding screens overriding `Modal` internal padding with `!important`. How do you close the quarter?'
+            effects: *a26
+            feedback: Squads stop upgrading the package.
+          - text: Force the upgrade by blocking the old version in the package registry.
+            next: final_roto
+            effects: *a27
+            feedback: You turn an incident into a crisis.
+      metricas_adopcion:
+        text: Leadership asks whether the system is worth its cost. What evidence do you present?
         choices:
-          - text: 'Treat the 9 overrides as product signal: inspect them with Onboarding, add an additive `density="compact"` variant plus footer slot in `2.6.0` and track override reduction.'
+          - text: Adoption measured in code (share of `@acme/ui` components versus local ones), detached instances in Figma, accessibility defects and time to build a screen.
+            next: peticion_excepcion
+            effects: *a28
+            feedback: Usage and outcome metrics, not vanity.
+          - text: The package download count in the registry.
+            next: peticion_excepcion
+            effects: *a29
+            feedback: Downloads say nothing about use or value.
+          - text: A satisfaction survey of designers.
+            next: peticion_excepcion
+            effects: *a30
+            feedback: Useful, but not enough to justify investment.
+      peticion_excepcion:
+        text: Onboarding overrides the primary button color with CSS for a campaign, at 2.8:1 contrast. What do you do?
+        choices:
+          - text: Understand the need and add an additive campaign variant to the API, with a token that meets 4.5:1, in a minor version.
+            next: cierre_trimestre
+            effects: *a31
+            feedback: You turn the override into a system improvement.
+          - text: "Allow it: it is just a campaign."
+            next: cierre_trimestre
+            effects: *a32
+            feedback: The contrast failure reaches production.
+          - text: Block Onboarding's PRs in CI until the override is removed.
+            next: final_rigido
+            effects: *a33
+            feedback: You protect the rule without solving the need.
+      cierre_trimestre:
+        text: The quarter closes. How do you plan the next one?
+        choices:
+          - text: A public roadmap, an RFC process, weekly office hours and a deprecation calendar agreed with all 4 squads.
             next: final_optimo
-            effects: { coherence: 2, velocity: 1, trust: 2 }
-          - text: Freeze the `Modal` API for the year and ask Onboarding to keep maintaining local overrides.
+            effects: *a34
+            feedback: Predictable, shared governance.
+          - text: Have the core team decide the roadmap privately and announce it.
             next: final_estable
-            effects: { coherence: 0, velocity: -1, trust: -1 }
-          - text: Block Onboarding PRs in CI until they delete their overrides and adopt the standard padding.
-            next: final_rigido
-            effects: { coherence: 0, velocity: -2, trust: -2 }
+            effects: *a35
+            feedback: It works, but squads do not feel involved.
+          - text: Freeze the system for a quarter to consolidate.
+            next: final_estable
+            effects: *a36
+            feedback: Stability at the cost of unmet needs.
       final_optimo:
         text: End of the quarter.
         ending:
@@ -212,11 +491,11 @@ content:
         text: End of the quarter.
         ending:
           title: Rigid consistency with high friction
-          text: Enforcing abrupt breaking upgrades or policing CSS overrides without solving product needs slows teams down and drives quiet abandonment of the design system.
+          text: Enforcing abrupt changes or CI bans without solving real product needs slows teams down and drives quiet abandonment of the design system.
           score: 0.4
       final_roto:
         text: End of the quarter.
         ending:
           title: Broken trust or fragmented system
-          text: Shipping unannounced breaking changes or forking per squad destroys the single source of truth and multiplies visual and accessibility regressions in production.
+          text: An unbridged breaking change, forking or a lack of control destroys the single source of truth and multiplies visual and accessibility regressions in production.
           score: 0.15

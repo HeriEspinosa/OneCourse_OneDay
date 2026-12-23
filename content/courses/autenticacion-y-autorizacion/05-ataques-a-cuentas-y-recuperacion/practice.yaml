@@ -1,0 +1,212 @@
+type: CODE
+shared:
+  language: javascript
+  entry: evaluateLoginAttempt
+  visibleTests:
+    - name: A clean account is allowed
+      args:
+        - - { time: 100, ip: 1.1.1.1, username: ana, success: true }
+        - { ip: 1.1.1.1, username: ana }
+        - 1000
+        - { windowSec: 900, maxFailuresPerAccount: 5, maxFailuresPerIp: 20, maxAccountsPerIp: 10, baseDelaySec: 1, maxDelaySec: 30 }
+      expected: { action: allow, reason: clean, accountFailures: 0, ipFailures: 0, distinctAccounts: 0 }
+    - name: Recent failures add an exponential delay
+      args:
+        - - { time: 900, ip: 2.2.2.2, username: luis, success: false }
+          - { time: 950, ip: 2.2.2.2, username: luis, success: false }
+          - { time: 980, ip: 2.2.2.2, username: luis, success: false }
+        - { ip: 2.2.2.2, username: luis }
+        - 1000
+        - { windowSec: 900, maxFailuresPerAccount: 5, maxFailuresPerIp: 20, maxAccountsPerIp: 10, baseDelaySec: 1, maxDelaySec: 30 }
+      expected: { action: delay, reason: recent_failures, delaySec: 4, accountFailures: 3, ipFailures: 3, distinctAccounts: 1 }
+    - name: A successful sign-in resets the account counter
+      args:
+        - - { time: 800, ip: 3.3.3.3, username: eva, success: false }
+          - { time: 810, ip: 3.3.3.3, username: eva, success: false }
+          - { time: 820, ip: 3.3.3.3, username: eva, success: true }
+          - { time: 900, ip: 3.3.3.3, username: eva, success: false }
+        - { ip: 3.3.3.3, username: eva }
+        - 1000
+        - { windowSec: 900, maxFailuresPerAccount: 5, maxFailuresPerIp: 20, maxAccountsPerIp: 10, baseDelaySec: 1, maxDelaySec: 30 }
+      expected: { action: delay, reason: recent_failures, delaySec: 1, accountFailures: 1, ipFailures: 3, distinctAccounts: 1 }
+    - name: One IP failing on many accounts is credential stuffing
+      args:
+        - - { time: 500, ip: 9.9.9.9, username: user0, success: false }
+          - { time: 501, ip: 9.9.9.9, username: user1, success: false }
+          - { time: 502, ip: 9.9.9.9, username: user2, success: false }
+          - { time: 503, ip: 9.9.9.9, username: user3, success: false }
+          - { time: 504, ip: 9.9.9.9, username: user4, success: false }
+          - { time: 505, ip: 9.9.9.9, username: user5, success: false }
+        - { ip: 9.9.9.9, username: user9 }
+        - 1000
+        - { windowSec: 900, maxFailuresPerAccount: 5, maxFailuresPerIp: 20, maxAccountsPerIp: 5, baseDelaySec: 1, maxDelaySec: 30 }
+      expected: { action: block_ip, reason: credential_stuffing, accountFailures: 0, ipFailures: 6, distinctAccounts: 6 }
+    - name: Distributed failures on one account trigger a challenge, not a lockout
+      args:
+        - - { time: 600, ip: 10.0.0.1, username: marta, success: false }
+          - { time: 630, ip: 10.0.0.2, username: marta, success: false }
+          - { time: 660, ip: 10.0.0.3, username: marta, success: false }
+          - { time: 690, ip: 10.0.0.4, username: marta, success: false }
+          - { time: 720, ip: 10.0.0.5, username: marta, success: false }
+        - { ip: 10.0.0.9, username: marta }
+        - 1000
+        - { windowSec: 900, maxFailuresPerAccount: 5, maxFailuresPerIp: 20, maxAccountsPerIp: 10, baseDelaySec: 1, maxDelaySec: 30 }
+      expected: { action: challenge, reason: account_failures, accountFailures: 5, ipFailures: 0, distinctAccounts: 0 }
+    - name: An invalid policy is rejected
+      args:
+        - []
+        - { ip: 1.1.1.1, username: ana }
+        - 1000
+        - { windowSec: 0, maxFailuresPerAccount: 5, maxFailuresPerIp: 20, maxAccountsPerIp: 10, baseDelaySec: 1, maxDelaySec: 30 }
+      expected: { error: invalid_input }
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 8
+        of:
+          type: object
+          fields:
+            time: { type: pick, values: [50, 120, 400, 700, 880, 950, 999, 1000] }
+            ip: { type: pick, values: [1.1.1.1, 2.2.2.2, 9.9.9.9] }
+            username: { type: pick, values: [ana, luis, eva, marta] }
+            success: { type: bool }
+      - type: object
+        fields:
+          ip: { type: pick, values: [1.1.1.1, 9.9.9.9] }
+          username: { type: pick, values: [ana, marta] }
+      - type: pick
+        values: [1000]
+      - type: object
+        fields:
+          windowSec: { type: pick, values: [300, 900, 0] }
+          maxFailuresPerAccount: { type: pick, values: [2, 3, 5] }
+          maxFailuresPerIp: { type: pick, values: [3, 6, 20] }
+          maxAccountsPerIp: { type: pick, values: [2, 3, 10] }
+          baseDelaySec: { type: pick, values: [1, 2] }
+          maxDelaySec: { type: pick, values: [4, 30] }
+    edgeCases:
+      - args:
+          - - { time: 10, ip: 4.4.4.4, username: rosa, success: false }
+            - { time: 11, ip: 4.4.4.4, username: rosa, success: false }
+            - { time: 100, ip: 4.4.4.4, username: rosa, success: false }
+          - { ip: 4.4.4.4, username: rosa }
+          - 1000
+          - { windowSec: 900, maxFailuresPerAccount: 5, maxFailuresPerIp: 20, maxAccountsPerIp: 10, baseDelaySec: 1, maxDelaySec: 30 }
+      - args:
+          - - { time: 990, ip: 5.5.5.5, username: teo, success: false }
+            - { time: 991, ip: 5.5.5.5, username: teo, success: false }
+            - { time: 992, ip: 5.5.5.5, username: teo, success: false }
+            - { time: 993, ip: 5.5.5.5, username: teo, success: false }
+          - { ip: 5.5.5.5, username: teo }
+          - 1000
+          - { windowSec: 900, maxFailuresPerAccount: 5, maxFailuresPerIp: 20, maxAccountsPerIp: 10, baseDelaySec: 10, maxDelaySec: 30 }
+      - args:
+          - - { time: 700, ip: 6.6.6.6, username: ana, success: false }
+            - { time: 710, ip: 6.6.6.6, username: ana, success: false }
+            - { time: 720, ip: 6.6.6.6, username: ana, success: false }
+          - { ip: 6.6.6.6, username: bea }
+          - 1000
+          - { windowSec: 900, maxFailuresPerAccount: 5, maxFailuresPerIp: 3, maxAccountsPerIp: 10, baseDelaySec: 1, maxDelaySec: 30 }
+      - args:
+          - - { time: 1001, ip: 7.7.7.7, username: ana, success: false }
+          - { ip: 7.7.7.7, username: ana }
+          - 1000
+          - { windowSec: 900, maxFailuresPerAccount: 5, maxFailuresPerIp: 20, maxAccountsPerIp: 10, baseDelaySec: 1, maxDelaySec: 30 }
+    reference: |
+      function evaluateLoginAttempt(events, attempt, now, policy) {
+        const p = policy || {};
+        const posInt = (n) => Number.isInteger(n) && n >= 1;
+        if (!Array.isArray(events) || !attempt || typeof attempt.ip !== 'string' || typeof attempt.username !== 'string' ||
+            !Number.isFinite(now) || !posInt(p.windowSec) || !posInt(p.maxFailuresPerAccount) || !posInt(p.maxFailuresPerIp) ||
+            !posInt(p.maxAccountsPerIp) || !posInt(p.baseDelaySec) || !posInt(p.maxDelaySec)) {
+          return { error: 'invalid_input' };
+        }
+        const recent = events.filter((e) => e.time > now - p.windowSec && e.time <= now);
+        const lastSuccess = recent
+          .filter((e) => e.success && e.username === attempt.username)
+          .reduce((m, e) => Math.max(m, e.time), -Infinity);
+        const accountFailures = recent.filter((e) => !e.success && e.username === attempt.username && e.time > lastSuccess).length;
+        const ipFails = recent.filter((e) => !e.success && e.ip === attempt.ip);
+        const ipFailures = ipFails.length;
+        const distinctAccounts = new Set(ipFails.map((e) => e.username)).size;
+        const counters = { accountFailures, ipFailures, distinctAccounts };
+        if (distinctAccounts >= p.maxAccountsPerIp) return { action: 'block_ip', reason: 'credential_stuffing', ...counters };
+        if (ipFailures >= p.maxFailuresPerIp) return { action: 'block_ip', reason: 'ip_failures', ...counters };
+        if (accountFailures >= p.maxFailuresPerAccount) return { action: 'challenge', reason: 'account_failures', ...counters };
+        if (accountFailures > 0) {
+          const delaySec = Math.min(p.maxDelaySec, p.baseDelaySec * 2 ** (accountFailures - 1));
+          return { action: 'delay', reason: 'recent_failures', delaySec, ...counters };
+        }
+        return { action: 'allow', reason: 'clean', ...counters };
+      }
+content:
+  es:
+    title: Decide qué hacer con un intento de inicio de sesión
+    instructions: |
+      **Contexto:** la plataforma de Clara sufre oleadas de *credential stuffing*: listas de usuarios y contraseñas filtradas en otros sitios que se prueban de forma automática. Bloquear la cuenta tras cinco fallos permitía a cualquiera dejar sin acceso a una víctima, así que el equipo quiere retrasos progresivos, desafíos adicionales y bloqueo de las IP que prueban muchas cuentas.
+
+      Implementa `evaluateLoginAttempt(events, attempt, now, policy)`.
+
+      - `events`: array de `{ time, ip, username, success }` (`time` en segundos).
+      - `attempt`: `{ ip, username }`, el intento que se va a evaluar.
+      - `now`: instante actual en segundos.
+      - `policy`: `{ windowSec, maxFailuresPerAccount, maxFailuresPerIp, maxAccountsPerIp, baseDelaySec, maxDelaySec }`.
+
+      Reglas:
+
+      1. **Validación:** devuelve `{ error: 'invalid_input' }` si `events` no es un array, si `attempt.ip` o `attempt.username` no son strings, si `now` no es un número finito o si algún campo de `policy` no es un entero `>= 1`.
+      2. **Ventana:** usa solo los eventos con `now - windowSec < time <= now`.
+      3. **Contadores:**
+         - `accountFailures`: fallos de `attempt.username` (desde cualquier IP) posteriores a su último éxito dentro de la ventana.
+         - `ipFailures`: fallos desde `attempt.ip`.
+         - `distinctAccounts`: usuarios distintos en esos fallos desde `attempt.ip`.
+      4. **Decisión**, en este orden:
+         - `distinctAccounts >= maxAccountsPerIp` → `action: 'block_ip'`, `reason: 'credential_stuffing'`.
+         - `ipFailures >= maxFailuresPerIp` → `action: 'block_ip'`, `reason: 'ip_failures'`.
+         - `accountFailures >= maxFailuresPerAccount` → `action: 'challenge'`, `reason: 'account_failures'`.
+         - `accountFailures > 0` → `action: 'delay'`, `reason: 'recent_failures'` y `delaySec = min(maxDelaySec, baseDelaySec * 2 ** (accountFailures - 1))`.
+         - En otro caso → `action: 'allow'`, `reason: 'clean'`.
+
+      Devuelve `{ action, reason, accountFailures, ipFailures, distinctAccounts }`, y añade `delaySec` solo cuando `action` es `'delay'`.
+    starter: |
+      function evaluateLoginAttempt(events, attempt, now, policy) {
+        // Filtra la ventana, calcula los contadores y decide
+        // entre block_ip, challenge, delay o allow
+        return { action: 'allow', reason: 'clean', accountFailures: 0, ipFailures: 0, distinctAccounts: 0 };
+      }
+  en:
+    title: Decide what to do with a sign-in attempt
+    instructions: |
+      **Context:** Clara's platform suffers waves of *credential stuffing*: lists of usernames and passwords leaked from other sites, tried automatically. Locking the account after five failures let anyone lock a victim out, so the team wants progressive delays, extra challenges and blocking of IPs that try many accounts.
+
+      Implement `evaluateLoginAttempt(events, attempt, now, policy)`.
+
+      - `events`: array of `{ time, ip, username, success }` (`time` in seconds).
+      - `attempt`: `{ ip, username }`, the attempt to evaluate.
+      - `now`: current time in seconds.
+      - `policy`: `{ windowSec, maxFailuresPerAccount, maxFailuresPerIp, maxAccountsPerIp, baseDelaySec, maxDelaySec }`.
+
+      Rules:
+
+      1. **Validation:** return `{ error: 'invalid_input' }` if `events` is not an array, if `attempt.ip` or `attempt.username` are not strings, if `now` is not a finite number or if any `policy` field is not an integer `>= 1`.
+      2. **Window:** use only events with `now - windowSec < time <= now`.
+      3. **Counters:**
+         - `accountFailures`: failures of `attempt.username` (from any IP) after its last success within the window.
+         - `ipFailures`: failures from `attempt.ip`.
+         - `distinctAccounts`: distinct usernames among those failures from `attempt.ip`.
+      4. **Decision**, in this order:
+         - `distinctAccounts >= maxAccountsPerIp` → `action: 'block_ip'`, `reason: 'credential_stuffing'`.
+         - `ipFailures >= maxFailuresPerIp` → `action: 'block_ip'`, `reason: 'ip_failures'`.
+         - `accountFailures >= maxFailuresPerAccount` → `action: 'challenge'`, `reason: 'account_failures'`.
+         - `accountFailures > 0` → `action: 'delay'`, `reason: 'recent_failures'` and `delaySec = min(maxDelaySec, baseDelaySec * 2 ** (accountFailures - 1))`.
+         - Otherwise → `action: 'allow'`, `reason: 'clean'`.
+
+      Return `{ action, reason, accountFailures, ipFailures, distinctAccounts }`, adding `delaySec` only when `action` is `'delay'`.
+    starter: |
+      function evaluateLoginAttempt(events, attempt, now, policy) {
+        // Filter the window, compute the counters and decide
+        // between block_ip, challenge, delay or allow
+        return { action: 'allow', reason: 'clean', accountFailures: 0, ipFailures: 0, distinctAccounts: 0 };
+      }

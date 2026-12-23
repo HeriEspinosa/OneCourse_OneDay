@@ -5,48 +5,83 @@ objective: Configurar límites WIP en un sistema pull Kanban, localizar cuellos 
 minutes: 50
 ---
 
-## De empujar trabajo (push) a jalar por capacidad (pull)
+## Situación real
 
-Cuando una operación trabaja bajo esquema **push**, cada etapa libera trabajo según pronósticos o disponibilidad local sin verificar si la etapa siguiente puede absorberlo. El resultado son colas invisibles, cambio de contexto y plazos erráticos. Un sistema **Kanban** invierte esa señal mediante flujo **pull**: cada estación toma un nuevo elemento solo cuando libera capacidad por debajo de su **límite WIP** (*Work in Progress*).
+Felipe coordina la unidad de tramitación de siniestros de Segurmax, una aseguradora de hogar. El equipo cierra unos 10 expedientes al día, pero tiene 60 abiertos y los clientes esperan seis días de media. Cuando un expediente se atasca esperando el informe del perito, el equipo abre otro «para no estar parado». La dirección propone contratar a tres personas más para la fase de alta de expedientes, que es la más visible. Felipe sospecha que el problema está en otra parte.
 
-Un tablero Kanban real no es una lista de pendientes; exige **políticas de salida explícitas** en cada columna y **límites WIP estrictos** por etapa activa. Cuando una columna llega al tope, se frena todo nuevo inicio y el equipo colabora (*swarming*) para desbloquear y terminar lo abierto: «deja de empezar, empieza a terminar».
+## El concepto
 
-| Dimensión | Sistema push tradicional | Sistema pull (Kanban) |
+**De empujar a tirar.** En un sistema **push** (empujar), cada etapa libera trabajo según previsiones o disponibilidad propia, sin comprobar si la siguiente puede absorberlo. Aparecen colas invisibles, cambios constantes de tarea y plazos impredecibles. En un sistema **pull** (tirar), como **Kanban**, cada etapa solo empieza un trabajo nuevo cuando tiene capacidad libre.
+
+Un tablero Kanban no es una lista de tareas: tiene **políticas explícitas** para pasar de una columna a otra y **límites de trabajo en curso (WIP)** por etapa. Cuando una columna llega a su límite, no se empieza nada nuevo y el equipo se centra en desbloquear y terminar: «deja de empezar, empieza a terminar».
+
+| Aspecto | Push | Pull (Kanban) |
 |---|---|---|
-| **Disparador de inicio** | Pronóstico, cuota local o disponibilidad aguas arriba | Capacidad libre confirmada aguas abajo bajo límite WIP |
-| **Comportamiento de colas** | Crecen sin tope frente a las etapas lentas | Acotadas explícitamente; cualquier saturación salta a la vista |
-| **Respuesta a bloqueos** | Se inician más tareas en paralelo para «no quedar ociosos» | Se frena la entrada y el equipo resuelve el bloqueo primero |
-| **Efecto en el lead time** | Volátil y creciente a medida que aumenta el WIP | Predecible y estable, controlado directamente por el WIP |
+| Qué inicia un trabajo | Previsión o disponibilidad propia | Capacidad libre en la etapa siguiente |
+| Colas | Crecen sin límite ante las etapas lentas | Acotadas; la saturación se ve |
+| Ante un bloqueo | Se empiezan más trabajos | Se para la entrada y se resuelve el bloqueo |
+| Plazo de entrega | Variable y creciente | Predecible |
 
-## La Ley de Little como palanca de flujo
-
-Formulada por John D. C. Little (1961), la **Ley de Little** vincula tres promedios operativos en cualquier sistema estable:
+**La ley de Little.** Formulada por John D. C. Little en 1961, relaciona tres promedios en un sistema estable:
 
 ```text
-WIP = Throughput × Lead Time
-Lead Time = WIP / Throughput
-Throughput = WIP / Lead Time
+WIP = throughput × lead time
+Lead time = WIP ÷ throughput
+Throughput = WIP ÷ lead time
 ```
 
-Si un equipo sostiene un **throughput** de 10 pedidos por día y mantiene 60 pedidos abiertos (WIP), el **lead time** promedio será de 6 días. Duplicar el WIP sin ampliar el cuello de botella nunca duplica el throughput: solo duplica el plazo de entrega y añade coste de cambio de contexto. Limitar el WIP es la palanca más rápida y barata para acortar entregas.
+Con 10 expedientes cerrados al día y 60 abiertos, el plazo medio es de 6 días. Duplicar el trabajo en curso sin ampliar el cuello de botella no duplica la producción: duplica el plazo. Limitar el WIP es la palanca más rápida para reducirlo.
 
-## Teoría de restricciones (TOC) y cuellos de botella
+**Supuestos.** La ley se cumple con promedios en **estado estable**: entra más o menos lo mismo que sale, las unidades son coherentes y los trabajos abandonados se contabilizan. Si entra más de lo que sale, el WIP crece sin parar.
 
-Todo flujo tiene al menos una restricción o **cuello de botella** que dicta la tasa máxima de salida del sistema completo. Eliyahu Goldratt sintetizó en *La Meta* cinco pasos de enfoque para gestionarlo:
+**Teoría de las restricciones.** Todo flujo tiene una **restricción** o cuello de botella que limita la producción del sistema. Eliyahu Goldratt, en *La meta*, propuso cinco pasos:
 
-1. **Identificar** la restricción real donde se forma la cola persistente.
-2. **Explotar** la restricción: cero tiempos muertos, insumos sin defectos y descargar tareas rutinarias.
-3. **Subordinar** el resto del flujo al ritmo del cuello de botella con límites WIP aguas arriba.
-4. **Elevar** la capacidad con inversión solo tras explotar el cuello de botella.
-5. **Repetir** el ciclo evitando inercia cuando la restricción se desplace.
+1. **Identificar** la restricción: donde se forma la cola persistente.
+2. **Explotarla:** que no pierda tiempo, que reciba trabajo sin defectos y que no haga tareas que otros pueden hacer.
+3. **Subordinar** el resto al ritmo de la restricción, con límites WIP antes de ella.
+4. **Elevar** su capacidad, invirtiendo solo después de explotarla.
+5. **Repetir** cuando la restricción cambie de lugar.
 
-Compara estos antipatrones frecuentes con el manejo riguroso de restricciones:
+Una hora perdida en la restricción se pierde para todo el sistema; una hora ganada fuera de ella no cambia nada.
 
-- ✗ **Subir el límite WIP cada vez que una columna se llena:** destruye la señal de alerta y devuelve al equipo al caos push.
-- ✓ **Respetar el tope WIP como alarma operativa:** reasignar ayuda temporal al bloqueo hasta vaciar la columna.
-- ✗ **Invertir en acelerar una estación que no es cuello de botella:** solo infla el inventario acumulado frente a la restricción real.
-- ✓ **Proteger y subordinar al cuello de botella:** una hora perdida en la restricción se pierde para todo el negocio; una hora ganada fuera de ella es un espejismo.
+## Ejemplo trabajado
 
-:::callout[Supuestos de estabilidad de la Ley de Little]{type="warning"}
-La Ley de Little describe promedios en **estado estacionario**: la tasa de llegada debe ser similar a la de salida en la ventana medida, las unidades deben coincidir y los ítems no pueden abandonarse a mitad de camino sin contabilizarlos. Si entran más solicitudes de las que salen, el WIP crece indefinidamente y la fórmula subestima el tiempo real que esperarán los nuevos pedidos.
+Felipe dibuja el tablero con las columnas reales: alta, peritación, valoración, pago.
+
+1. **Datos.** Throughput: 10 expedientes al día. WIP: 60. Plazo: 60 ÷ 10 = **6 días**.
+2. **Restricción.** La cola persistente está en valoración: 32 expedientes esperan a las dos personas que valoran daños. El alta, donde se quería contratar, no tiene cola.
+3. **Explotar.** Las personas de valoración dejan de atender llamadas de clientes (lo asume el alta) y reciben expedientes con la documentación completa gracias a una lista de comprobación en el alta.
+4. **Subordinar.** Límites WIP: 8 en peritación y 10 en valoración. Cuando valoración está llena, el resto ayuda a completar documentación.
+5. **Resultado.** El WIP baja a 30 y el throughput sube a 11 al día. Plazo: 30 ÷ 11 ≈ **2,7 días**.
+
+La contratación se reduce a una persona para valoración, que es donde realmente eleva la capacidad del sistema.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Subir el límite WIP cuando una columna se llena | Se pierde la señal de alarma | Ayudar a desbloquear |
+| Empezar trabajos nuevos ante un bloqueo | Aumenta el WIP y el plazo | Dejar de empezar, empezar a terminar |
+| Invertir fuera del cuello de botella | Solo aumenta el inventario | Identificar la restricción con datos |
+| Elevar antes de explotar | Se gasta sin necesidad | Explotar y subordinar primero |
+| Aplicar Little con el sistema inestable | El cálculo engaña | Comprobar que entra lo mismo que sale |
+| Tablero sin políticas | Cada persona decide distinto | Políticas explícitas por columna |
+
+## Criterio profesional
+
+Quien gestiona el flujo con criterio limita el trabajo en curso y trata el límite como una alarma, no como un obstáculo. Usa la ley de Little para explicar con números por qué menos trabajo abierto significa entregas más rápidas. Encuentra la restricción con datos de las colas, la protege y subordina el resto a ella antes de invertir. Hace visibles las políticas del tablero. Y vuelve a buscar la restricción cada vez que el sistema cambia.
+
+## Checklist
+
+- [ ] El tablero refleja las etapas reales.
+- [ ] Cada columna tiene políticas explícitas.
+- [ ] Hay límites WIP por etapa.
+- [ ] Se miden throughput, WIP y plazo.
+- [ ] Se ha comprobado que el sistema es estable.
+- [ ] La restricción está identificada con datos.
+- [ ] La restricción se explota y se subordina antes de elevarla.
+- [ ] Los límites se respetan cuando se llena una columna.
+
+:::callout[Idea clave]{type="key"}
+Con la ley de Little, plazo = WIP ÷ throughput: limitar el trabajo en curso es la forma más rápida de acortar los plazos. Invierte solo en la restricción, y después de explotarla.
 :::

@@ -5,78 +5,80 @@ objective: Adapt components to their container width using Container Queries, cl
 minutes: 50
 ---
 
-## The limit of viewport media queries
+## The real-world situation
 
-For years we built responsive components by querying the full browser viewport (`@media (min-width: 48rem)`). That model breaks down as soon as you place the same product card inside a wide catalog grid and also inside a narrow sidebar: on desktop the viewport exceeds `1280px`, yet the sidebar only offers `320px` of space.
+Sara is a *frontend* developer at an outdoor gear store. The product card is used in three places: the main grid, a sidebar of recommendations and a carousel in the welcome email. It is laid out with *media queries* based on screen width, so in the sidebar on a large monitor the card thinks it has plenty of room and shows two columns squashed into 280 pixels.
 
-Modern responsive design replaces global page breakpoints with three intrinsic techniques: **Container Queries**, **fluid typography with `clamp()`** and **automatic grids using `minmax()`**.
+On top of that, the page title has five fixed sizes, one per breakpoint, and jumps abruptly between them. And the grid uses fixed columns that, at certain tablet widths, leave a single card alone on the last row with a huge gap. Sara wants components that adapt to the space they actually have.
 
-## Container Queries: truly reusable components
+## The concept
 
-Before querying an ancestor's size, you must establish it as a containment context. Setting `container-type: inline-size` isolates the horizontal axis for measurement without collapsing the element's natural content height.
+***Media queries* versus *container queries*.** A *media query* asks about the size of the window; a ***container query*** asks about the size of the component's container. The same component can sit in a narrow column and in a wide area of the same page, so it should decide its layout based on its container.
 
 ```css
-.card-slot {
-  container-type: inline-size;
-  container-name: card;
-}
+.card-wrap { container: card / inline-size; }
 
-.card {
-  display: grid;
-  gap: 0.75rem;
-}
-
-@container card (min-width: 28rem) {
-  .card {
-    grid-template-columns: 10rem 1fr;
-    align-items: center;
-  }
+@container card (min-width: 26rem) {
+  .card { display: grid; grid-template-columns: 1fr 1fr; }
 }
 ```
 
-| Criterion | `@media` (viewport) | `@container` (container) |
+`container-type: inline-size` turns an element into a container based on its width. `cqi` units (1% of the container width) let you size things inside it. Container queries have been Baseline since 2023.
+
+**Fluid typography with `clamp()`.** `clamp(minimum, preferred, maximum)` makes a value grow smoothly between two limits. For a font to go from 1 rem to 1.5 rem between 320 px and 1,280 px of width, you compute the line through those points:
+
+| Item | Calculation | Result |
 |---|---|---|
-| What it measures | Full window width or user media features | Inline size of the nearest matching container |
-| Best suited for | Page shells, global navigation, user preferences | Cards, data panels, sidebars, reusable widgets |
-| Relative units | `vw`, `vh`, `svh`, `dvh` | `cqi` (1% of container inline size), `cqb` |
+| Slope | (24 − 16) px ÷ (1,280 − 320) px | 0.833 vw |
+| Intercept | 16 px − 0.008333 × 320 px | 13.33 px ≈ 0.833 rem |
+| Expression | `clamp(1rem, 0.833rem + 0.833vw, 1.5rem)` | 16 px at 320 px and 24 px at 1,280 px |
 
-Naming your container (`container-name: card` or shorthand `container: card / inline-size`) prevents accidental matches against intermediate containers in nested layouts.
+Combining `rem` with `vw` respects user zoom: using `vw` alone would stop text from growing when the page is zoomed, an accessibility problem.
 
-## Fluid typography with `clamp()` without breaking zoom
-
-`clamp(min, preferred, max)` scales text smoothly between lower and upper bounds without abrupt breakpoint jumps:
+**Intrinsic grids.** Instead of fixing the number of columns, let the grid decide how many fit:
 
 ```css
-h1 {
-  font-size: clamp(1.75rem, 1.2rem + 2.2vw, 3rem);
-  line-height: 1.15;
-}
+grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
 ```
 
-The most dangerous mistake is using pure viewport units in the preferred argument. Under **WCAG 1.4.4 (Resize Text)**, users must be able to zoom text to 200%; without a `rem` component in the preferred expression, browser zoom stops scaling the heading proportionally.
+Each column is at least 16 rem (or 100% if there is less room) and they share the remaining space. `min(100%, 16rem)` prevents overflow on very narrow screens. `subgrid` lets elements inside the cards align with the rows of the parent grid.
 
-- `✗` `font-size: clamp(1.5rem, 4vw, 3rem);` — at 200% zoom, `4vw` stays tied to the viewport width and can prevent text from enlarging properly.
-- `✓` `font-size: clamp(1.5rem, 1rem + 2vw, 3rem);` — the `rem` term responds to root font settings and browser zoom.
+## Worked example
 
-## Intrinsic grids with `repeat()` and `minmax()`
+Sara rebuilds the showcase without touching the card HTML. First comes the `<meta name="viewport" content="width=device-width, initial-scale=1">` tag, without which phones emulate a desktop screen and nothing else works properly.
 
-Instead of maintaining three separate media queries for one, two and three columns, an intrinsic grid lets the browser compute track counts automatically:
+The title moves to `font-size: clamp(1.75rem, 1.2rem + 2vw, 3rem)`: it grows continuously and respects zoom. The `.catalog` container uses `display: grid`, `gap: 1.5rem` and the intrinsic column rule with `minmax(min(100%, 16rem), 1fr)`: one column on a phone, two on a tablet and three or four on desktop, with no isolated gaps.
 
-```css
-.catalog {
-  display: grid;
-  gap: 1.5rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-}
-```
+Each `.card-wrap` is declared a container with `container: card / inline-size`, and the `@container card (min-width: 26rem)` rule shows the card in two columns only when its container has room. In the 280 px sidebar, the card stacks; in the main grid, it splits. Images get `max-inline-size: 100%` so they never overflow.
 
-Wrapping the track minimum with `min(100%, 16rem)` ensures that when a narrow screen drops below `16rem`, the column shrinks to `100%` instead of causing horizontal overflow.
+The result is checked in all three places of use and at widths from 320 to 1,920 px: the same card works everywhere. Sara removes five specific *media queries* and two duplicated variants of the component.
 
-| Keyword | Behavior when fewer items exist than available tracks |
-|---|---|
-| `auto-fit` | Collapses empty tracks and stretches existing items across the full row |
-| `auto-fill` | Preserves empty tracks so items retain their grid column width |
+## Common mistakes and anti-patterns
 
-:::callout[Why you almost always want inline-size, not size]{type="key"}
-Declaring `container-type: size` adds block-axis containment as well: unless the box has an explicit `height` or `block-size`, it collapses to `0px`. Stick to `container-type: inline-size` by default outside fixed-height shells.
+| Mistake | Consequence | Alternative |
+|---|---|---|
+| *Media queries* for reusable components | Broken layouts in narrow columns | *Container queries* |
+| Font sizes that jump per breakpoint | Abrupt jumps and many rules | `clamp()` with `rem` and `vw` |
+| Typography in `vw` only | Text does not grow with zoom | Combine `rem` with `vw` |
+| A fixed number of columns | Gaps and overflow | `repeat(auto-fit, minmax(...))` |
+| Forgetting the viewport tag | Phones emulating desktop | `<meta name="viewport">` on every page |
+
+## Professional judgment
+
+Think of components as pieces that do not know where they will be used. If their layout depends on the screen, they will fail the day someone places them elsewhere; if it depends on their container, they will work anywhere.
+
+Let the browser do the math. Intrinsic grids and `clamp()` replace dozens of breakpoints with a few rules that adapt continuously. Fewer rules means fewer cases to test.
+
+Always check the extremes: the narrowest width, the widest and 200% zoom. That is where overflow and unreadable text show up that a design focused on three fixed sizes misses.
+
+## Checklist
+
+- [ ] Reusable components use *container queries*.
+- [ ] Headings use `clamp()` combining `rem` with `vw` or `cqi`.
+- [ ] Grids use `auto-fit` with `minmax(min(100%, ...), 1fr)`.
+- [ ] Images never exceed their container width.
+- [ ] Testing covers 320 px to wide screens and 200% zoom.
+
+:::callout[Key idea]{type="key"}
+Design components that respond to their container, not the screen: *container queries* for layout, `clamp()` with `rem` and `vw` for fluid typography that respects zoom, and intrinsic grids that decide how many columns fit.
 :::

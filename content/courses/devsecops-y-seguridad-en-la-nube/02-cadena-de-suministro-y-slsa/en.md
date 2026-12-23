@@ -2,69 +2,70 @@
 title: Software supply chain, SBOM and SLSA v1.2
 slug: software-supply-chain-and-slsa
 objective: Design supply chain controls using SBOMs, pinned SHA digests, SLSA v1.2 and artifact signing against OWASP A03:2025.
-minutes: 45
+minutes: 50
 ---
 
-## OWASP A03:2025: risk starts before production
+## The real-world situation
 
-In the **OWASP Top 10:2025** (November 2025), **A03:2025 — Software Supply Chain Failures** elevated attacks on transitive dependencies, hijacked CI actions, poisoned base images and tampered build pipelines into a top-three category. Clean application code still ships malware if an upstream tag is repointed or a build step injects code.
+One Monday morning, Gonzalo, platform lead at a company with 40 microservices, reads that a version of a very popular npm library was published compromised over the weekend: on install, it steals CI tokens and spreads to other packages. Leadership's first question is simple: "are we affected?". Nobody can answer. Each team checks its *lockfiles* by hand and, two days later, some services are still unchecked.
 
-## Immutable pinning by SHA digest
+While investigating, Gonzalo uncovers other problems: *workflows* use third-party actions by tag (`@v4`), some teams build images on developer machines and nothing stops deploying an image that did not come out of the official *pipeline*. The organization depends on thousands of pieces of external code and cannot prove where any of them comes from.
 
-Tags (`@v4`, `:24-alpine`, `@main`) are mutable pointers: anyone who compromises the upstream repository can move them to a malicious commit without touching your config file. Defense requires cryptographic pinning and strict lockfiles:
+## The concept
 
-- **GitHub Actions:** reference every action by its **full 40-character commit SHA** with a human-readable version comment, and let Dependabot or Renovate open update PRs.
-- **Base images:** pin the `@sha256:...` digest in your `Dockerfile` so every build consumes the exact same bytes.
-- **Dependencies:** commit the lockfile and run `pnpm install --frozen-lockfile` in CI so unexpected graph changes fail the build.
+**The risk.** The 2025 OWASP Top 10 gives its own category, **A03:2025 Software Supply Chain Failures**, to compromised dependencies, hijacked *pipelines* and tampered images. An attacker does not need to break your application if they can slip into something your application installs or into the machine that builds it.
 
-## SBOM: a verifiable component inventory
+**SBOM.** A *Software Bill of Materials* is the machine-readable inventory of every component in an artifact, direct and transitive, with version and hash. The standard formats are **CycloneDX** (OWASP) and **SPDX** (ISO/IEC 5962). It is generated automatically on every *build* and stored with the artifact: that way, "are we affected?" is answered with a query.
 
-An **SBOM** (*Software Bill of Materials*) is a machine-readable inventory of all direct and transitive dependencies, versions, licenses and hashes. Without it, answering "where does this zero-day run?" takes manual repo hunting.
+**Pin what you run.** A tag like `@v4` or a `:latest` image is mutable: someone can repoint it to malicious code. CI actions are pinned by the **full commit SHA** and images by **digest**; dependencies, with a *lockfile* and an install that honors it (`pnpm install --frozen-lockfile`, `npm ci`). A minimum waiting period before adopting freshly published versions, such as `minimumReleaseAge` in pnpm, reduces exposure to compromised packages that get pulled within hours.
 
-| Standard | Maintained by | Primary strength |
+**SLSA v1.2.** *Supply-chain Levels for Software Artifacts* defines verifiable levels. Published in November 2025, version 1.2 adds a **Source Track** to the build track:
+
+| Track | Level | What it guarantees |
 |---|---|---|
-| **CycloneDX** | OWASP | Security focus, native VEX vulnerability linkage and compact schema |
-| **SPDX** | Linux Foundation (ISO/IEC 5962) | Legal compliance, license provenance and enterprise governance |
+| Build | L1 | Provenance exists that describes how it was built |
+| Build | L2 | Provenance is generated and signed by a hosted build platform |
+| Build | L3 | The platform isolates each build and the code cannot forge provenance |
+| Source | L1–L4 | Version-controlled code, preserved history and provenance, continuous technical controls and, at L4, two-party review |
 
-Generate the SBOM **during the build** from the actual artifact and attach it as a signed attestation; a static SBOM checked into Git goes stale on the first upgrade.
+**Signing and verification.** With **Sigstore**, the *pipeline* signs the artifact without static keys: it obtains a short-lived certificate tied to its OIDC identity, signs with `cosign` and records the signature in the public **Rekor** transparency log. The signature only helps if someone **verifies** it: at deployment, an admission policy rejects images without a valid signature or whose provenance does not come from the expected repository and branch.
 
-## SLSA v1.2: Build Track and the normative Source Track
+**Regulatory context.** In the European Union, the Cyber Resilience Act (CRA) has required manufacturers of products with digital elements, since 11 September 2026, to report actively exploited vulnerabilities through ENISA's single reporting platform, and its main requirements apply from 11 December 2027. An up-to-date component inventory is no longer optional.
 
-**SLSA v1.2** (approved late 2025) formalizes two complementary tracks proving integrity from repository to final artifact:
+## Worked example
 
-| Track and level | Practical guarantee |
-|---|---|
-| **Build L1** | Automated build process that outputs provenance metadata |
-| **Build L2** | Hosted build service generating **signed provenance** resistant to tampering |
-| **Build L3** | Hardened, isolated ephemeral build platform isolating signing keys from user-controlled steps |
-| **Source L1–L2** | Version-controlled source (**L1**) plus immutable history without force-push and verified identity (**L2**) |
-| **Source L3** | Enforced **two-party review** with tamper-resistant bypass prevention backed by signed attestations |
+Gonzalo prioritizes by impact. First, inventory: every *pipeline* gets a step that generates a CycloneDX SBOM and publishes it alongside the image. Within a week, all 40 services have an SBOM. When the next compromised-package alert appears, a query over the SBOMs finds the affected version in 7 services in fifteen minutes.
 
-Promoting the **Source Track** to normative status in SLSA v1.2 closes the pre-build gap: a hardened build pipeline cannot save you if unreviewed malicious code was merged into `main`.
+Next comes closing what is mutable: a *bot* replaces `@v4` references with full SHAs and opens update PRs when new versions appear; base images are pinned by digest and the organization sets a minimum period of one day before installing new dependency versions.
 
-## Cryptographic signing and deploy-time verification
+Finally, build integrity. All images are built on ephemeral CI *runners*, which produce SLSA Build L3 provenance and sign with Sigstore using the *workflow* OIDC identity. In the cluster, an admission policy verifies that each image is signed by an organization *workflow* from the main branch. In the first week it blocks two deployments: images built on someone's laptop "for a quick test".
 
-With **Sigstore (Cosign + Fulcio + Rekor)**, CI signs artifacts without storing long-lived private keys: it exchanges its OIDC token for an ephemeral certificate bound to the exact workflow identity, signs the image digest and records the proof in the Rekor transparency log.
+## Common mistakes and anti-patterns
 
-```yaml
-permissions:
-  contents: read
-  id-token: write
-  attestations: write
-steps:
-  - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-  - uses: actions/attest-build-provenance@1c608d11d69870c2092266b3f9a6f3abbf170022 # v2.2.0
-    with:
-      subject-name: ghcr.io/org/payments-api
-      subject-digest: ${{ steps.build.outputs.digest }}
-```
+| Mistake | Consequence | Alternative |
+|---|---|---|
+| Actions and images by mutable tag | Code other than what was reviewed runs in your CI | Full SHA and digest |
+| SBOM produced by hand or once | Stale inventory on the day it matters | Automatic SBOM on every build |
+| Signing without verifying at deploy | The signature protects nothing | Admission policy requiring signature and provenance |
+| Builds on personal machines | Artifacts with no provable origin | Ephemeral runners with provenance |
+| Installing versions published minutes ago | Maximum exposure to compromised packages | A minimum period before adopting |
 
-## Common antipatterns
+## Professional judgment
 
-- ✗ **Pinning actions with `@v4` or images with `:latest`** → ✓ Pin full commit SHAs and `@sha256:...` digests.
-- ✗ **Signing images without enforcing verification on deploy** → ✓ Enforce signature and OIDC workflow identity checks in the cluster admission controller.
-- ✗ **Maintaining a manual annual SBOM** → ✓ Emit a signed CycloneDX or SPDX SBOM in every CI build.
+Assume one of your dependencies will be compromised and design to respond fast: know where every component lives, be able to block a version across the organization and rebuild from a known state.
 
-:::callout[Signing without verification blocks nothing]{type="warning"}
-Cryptographic signatures and SLSA provenance only protect production when your deployment gate (such as Kyverno or Policy Controller) rejects any image whose digest, signature or workflow identity violates policy.
+Progress in levels. Inventory first, because without it you cannot even assess impact; then pinning references; finally, provenance and mandatory verification. SLSA gives you a language to set realistic targets per team and measure progress.
+
+Remember that every control has an enforcement point. An SBOM nobody queries, a signature nobody verifies or a *lockfile* the CI ignores is decoration. Always ask where each guarantee is checked and what happens when it fails.
+
+## Checklist
+
+- [ ] Every build generates a CycloneDX or SPDX SBOM stored with the artifact.
+- [ ] CI actions are pinned by SHA and images by digest.
+- [ ] CI installs honoring the *lockfile* and with a minimum period for new versions.
+- [ ] Artifacts are built on ephemeral runners with SLSA provenance.
+- [ ] Deployment verifies signature and provenance before admitting an image.
+
+:::callout[Key idea]{type="key"}
+You cannot defend what you do not know you run: generate an SBOM on every build, pin dependencies and actions by hash, build on platforms that produce SLSA provenance and verify the signature before deploying.
 :::

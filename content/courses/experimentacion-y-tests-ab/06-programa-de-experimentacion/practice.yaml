@@ -1,0 +1,364 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    intro: Ganadores que suman un +14 % y reservas que solo crecen un 5 %. Responde 10 preguntas al azar sobre plataforma, revisión, tests simultáneos, holdouts, bandits y ética; los números cambian en cada intento.
+    items:
+      - id: expected-winners
+        kind: numeric
+        prompt: Un programa hace **{t}** tests al año y la tasa de éxito es del **{w} %**. ¿Cuántos ganadores cabe esperar? (redondea a entero)
+        vars:
+          t:
+            min: 20
+            max: 300
+            step: 10
+          w:
+            min: 5
+            max: 35
+            step: 1
+        answer: round(t * w / 100, 0)
+        tolerance: 1
+        unit: tests
+        explanation: "La mayoría de las ideas no gana: la velocidad importa."
+      - id: holdout-size
+        kind: numeric
+        prompt: Tienes **{u}** usuarios activos y reservas un holdout global del **{h} %**. ¿Cuántos usuarios quedan fuera de los lanzamientos? (redondea a entero)
+        vars:
+          u:
+            min: 100000
+            max: 2000000
+            step: 50000
+          h:
+            min: 1
+            max: 10
+            step: 1
+        answer: round(u * h / 100, 0)
+        tolerance: 1
+        unit: usuarios
+        explanation: Un holdout pequeño basta para medir el efecto acumulado.
+      - id: winners-curse
+        kind: single
+        prompt: ¿Por qué la suma de los efectos de los tests ganadores exagera el impacto real?
+        options:
+          - text: Los ganadores se eligen por haber salido altos y sobreestiman su efecto
+            correct: true
+          - text: Porque los tests están mal programados
+          - text: Porque los usuarios cambian
+          - text: No lo exagera
+        explanation: Es la maldición del ganador.
+      - id: holdout-purpose
+        kind: single
+        prompt: ¿Para qué sirve un holdout global?
+        options:
+          - text: Para medir el efecto acumulado real de todos los lanzamientos
+            correct: true
+          - text: Para hacer tests A/A
+          - text: Para probar precios
+          - text: Para reducir costes
+        explanation: Un grupo que no recibe cambios durante un periodo.
+      - id: bandit-when
+        kind: single
+        prompt: ¿En qué caso encaja mejor un bandit multibrazo?
+        options:
+          - text: Banners de una oferta de 48 horas
+            correct: true
+          - text: Un cambio permanente del proceso de pago
+          - text: Medir la retención a 90 días
+          - text: Un cambio de precios
+        explanation: Contenidos efímeros donde importa maximizar.
+      - id: bandit-not
+        kind: single
+        prompt: ¿Qué desventaja tiene un bandit frente a un test A/B?
+        options:
+          - text: Las estimaciones del efecto quedan sesgadas
+            correct: true
+          - text: Siempre tarda más
+          - text: No se puede automatizar
+          - text: No reparte tráfico
+        explanation: Es peor para aprender el efecto causal.
+      - id: concurrent
+        kind: single
+        prompt: ¿Pueden convivir varios tests sobre los mismos usuarios?
+        options:
+          - text: Sí, si se asignan de forma independiente; las interacciones fuertes son raras
+            correct: true
+          - text: No, nunca
+          - text: Solo si duran un día
+          - text: Solo en móvil
+        explanation: Bloquearlos ralentiza el aprendizaje.
+      - id: exclusive
+        kind: single
+        prompt: Dos tests cambian el mismo botón. ¿Qué haces?
+        options:
+          - text: Hacerlos excluyentes mediante capas
+            correct: true
+          - text: Lanzarlos sobre los mismos usuarios
+          - text: Cancelar los dos
+          - text: Sumar sus resultados
+        explanation: Lo que toca lo mismo no puede mezclarse.
+      - id: review
+        kind: single
+        prompt: ¿Qué se revisa antes de lanzar un test?
+        options:
+          - text: Hipótesis, OEC, muestra y riesgos
+            correct: true
+          - text: Solo el diseño visual
+          - text: El presupuesto de marketing
+          - text: Nada, se revisa al final
+        explanation: Una revisión breve evita la mayoría de los errores.
+      - id: dark-patterns
+        kind: single
+        prompt: ¿Qué prohíbe el Reglamento de Servicios Digitales a las plataformas en línea?
+        options:
+          - text: Diseños de interfaz que engañan o manipulan las decisiones de los usuarios
+            correct: true
+          - text: Hacer tests A/B
+          - text: Usar bandits
+          - text: Medir conversiones
+        explanation: Los patrones oscuros no se prueban.
+      - id: ethics
+        kind: multiple
+        prompt: ¿Qué tests necesitan revisión legal y ética?
+        options:
+          - text: Los que afectan a precios
+            correct: true
+          - text: Los que usan datos personales sensibles
+            correct: true
+          - text: Los que afectan a usuarios vulnerables
+            correct: true
+          - text: Un cambio de color de un icono
+          - text: Un nuevo texto de ayuda
+        explanation: Pregúntate si el test sería aceptable si se publicara.
+      - id: platform
+        kind: multiple
+        prompt: ¿Qué debe ofrecer una plataforma de experimentación común?
+        options:
+          - text: Asignación estable por usuario
+            correct: true
+          - text: Comprobación automática del SRM
+            correct: true
+          - text: Fichas de resultados con intervalos
+            correct: true
+          - text: Una herramienta distinta por equipo
+          - text: Resultados solo en diapositivas
+        explanation: Una sola forma de asignar, registrar y analizar.
+      - id: program-order
+        kind: order
+        prompt: Ordena la puesta en marcha de un programa de experimentación.
+        steps:
+          - Unificar la plataforma de asignación y análisis
+          - Automatizar SRM y barreras
+          - Crear la revisión previa con plantilla
+          - Reservar un holdout global
+          - Documentar todos los tests en un repositorio
+        explanation: Primero la base, después el volumen.
+      - id: ai-order
+        kind: order
+        prompt: Ordena la evaluación de una función con IA.
+        steps:
+          - Definir qué es una buena respuesta
+          - Evaluarla sin usuarios con un conjunto de prueba
+          - Fijar barreras de coste, latencia y calidad
+          - Lanzar un test A/B
+          - Decidir con la OEC y las barreras
+        explanation: De la evaluación sin usuarios al test real.
+      - id: holdout-fill
+        kind: fill
+        prompt: El grupo de usuarios que no recibe ningún lanzamiento durante un periodo se llama ______ global.
+        accept:
+          - holdout
+        explanation: Mide el efecto acumulado real.
+      - id: bandit-fill
+        kind: fill
+        prompt: El método que reparte más tráfico a la variante que va ganando se llama bandit ______.
+        accept:
+          - multibrazo
+          - multi-brazo
+        explanation: En inglés, *multi-armed bandit*.
+      - id: losers-tf
+        kind: truefalse
+        prompt: Los tests que no ganan no hace falta documentarlos.
+        answer: false
+        explanation: Documentarlos evita repetir ideas fallidas.
+    itemsPerAttempt: 10
+  en:
+    intro: Winners adding up to +14% and bookings growing only 5%. Answer 10 random questions on platforms, reviews, concurrent tests, holdouts, bandits and ethics; the numbers change on every attempt.
+    items:
+      - id: expected-winners
+        kind: numeric
+        prompt: A program runs **{t}** tests a year and the win rate is **{w}%**. How many winners can be expected? (round to an integer)
+        vars:
+          t:
+            min: 20
+            max: 300
+            step: 10
+          w:
+            min: 5
+            max: 35
+            step: 1
+        answer: round(t * w / 100, 0)
+        tolerance: 1
+        unit: tests
+        explanation: "Most ideas do not win: velocity matters."
+      - id: holdout-size
+        kind: numeric
+        prompt: You have **{u}** active users and reserve a **{h}%** global holdout. How many users stay out of launches? (round to an integer)
+        vars:
+          u:
+            min: 100000
+            max: 2000000
+            step: 50000
+          h:
+            min: 1
+            max: 10
+            step: 1
+        answer: round(u * h / 100, 0)
+        tolerance: 1
+        unit: users
+        explanation: A small holdout is enough to measure cumulative effect.
+      - id: winners-curse
+        kind: single
+        prompt: Why does the sum of winning tests' effects exaggerate real impact?
+        options:
+          - text: Winners are chosen for coming out high and overestimate their effect
+            correct: true
+          - text: Because tests are badly coded
+          - text: Because users change
+          - text: It does not exaggerate it
+        explanation: It is the winner's curse.
+      - id: holdout-purpose
+        kind: single
+        prompt: What is a global holdout for?
+        options:
+          - text: Measuring the real cumulative effect of all launches
+            correct: true
+          - text: Running A/A tests
+          - text: Testing prices
+          - text: Reducing costs
+        explanation: A group that receives no changes for a period.
+      - id: bandit-when
+        kind: single
+        prompt: In which case does a multi-armed bandit fit best?
+        options:
+          - text: Banners for a 48-hour deal
+            correct: true
+          - text: A permanent checkout change
+          - text: Measuring 90-day retention
+          - text: A price change
+        explanation: Short-lived content where maximizing matters.
+      - id: bandit-not
+        kind: single
+        prompt: What is a bandit's disadvantage compared with an A/B test?
+        options:
+          - text: Effect estimates are biased
+            correct: true
+          - text: It always takes longer
+          - text: It cannot be automated
+          - text: It does not allocate traffic
+        explanation: It is worse for learning the causal effect.
+      - id: concurrent
+        kind: single
+        prompt: Can several tests run on the same users?
+        options:
+          - text: Yes, if assigned independently; strong interactions are rare
+            correct: true
+          - text: No, never
+          - text: Only if they last one day
+          - text: Only on mobile
+        explanation: Blocking them slows learning.
+      - id: exclusive
+        kind: single
+        prompt: Two tests change the same button. What do you do?
+        options:
+          - text: Make them mutually exclusive through layers
+            correct: true
+          - text: Run them on the same users
+          - text: Cancel both
+          - text: Add up their results
+        explanation: Tests touching the same thing cannot be mixed.
+      - id: review
+        kind: single
+        prompt: What is reviewed before launching a test?
+        options:
+          - text: Hypothesis, OEC, sample size and risks
+            correct: true
+          - text: Only the visual design
+          - text: The marketing budget
+          - text: Nothing; it is reviewed at the end
+        explanation: A short review prevents most mistakes.
+      - id: dark-patterns
+        kind: single
+        prompt: What does the Digital Services Act prohibit online platforms from doing?
+        options:
+          - text: Interface designs that deceive or manipulate users' decisions
+            correct: true
+          - text: Running A/B tests
+          - text: Using bandits
+          - text: Measuring conversions
+        explanation: Dark patterns are not tested.
+      - id: ethics
+        kind: multiple
+        prompt: Which tests need legal and ethical review?
+        options:
+          - text: Those affecting prices
+            correct: true
+          - text: Those using sensitive personal data
+            correct: true
+          - text: Those affecting vulnerable users
+            correct: true
+          - text: An icon color change
+          - text: New help text
+        explanation: Ask whether the test would be acceptable if made public.
+      - id: platform
+        kind: multiple
+        prompt: What should a shared experimentation platform provide?
+        options:
+          - text: Stable per-user assignment
+            correct: true
+          - text: Automatic SRM checks
+            correct: true
+          - text: Result scorecards with intervals
+            correct: true
+          - text: A different tool per team
+          - text: Results only in slides
+        explanation: One way to assign, log and analyze.
+      - id: program-order
+        kind: order
+        prompt: Put the launch of an experimentation program in order.
+        steps:
+          - Unify the assignment and analysis platform
+          - Automate SRM and guardrails
+          - Set up the prior review with a template
+          - Reserve a global holdout
+          - Document every test in a repository
+        explanation: Foundations first, then volume.
+      - id: ai-order
+        kind: order
+        prompt: Put the evaluation of an AI feature in order.
+        steps:
+          - Define what a good answer is
+          - Evaluate it without users on a test set
+          - Set guardrails for cost, latency and quality
+          - Launch an A/B test
+          - Decide with the OEC and guardrails
+        explanation: From offline evaluation to the live test.
+      - id: holdout-fill
+        kind: fill
+        prompt: The group of users that receives no launches for a period is called a global ______.
+        accept:
+          - holdout
+        explanation: It measures the real cumulative effect.
+      - id: bandit-fill
+        kind: fill
+        prompt: The method that sends more traffic to the winning variant is called a multi-armed ______.
+        accept:
+          - bandit
+        explanation: Good for short-lived content.
+      - id: losers-tf
+        kind: truefalse
+        prompt: Tests that do not win need not be documented.
+        answer: false
+        explanation: Documenting them avoids repeating failed ideas.
+    itemsPerAttempt: 10

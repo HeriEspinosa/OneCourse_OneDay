@@ -1,0 +1,317 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Seguridad de IA y agentes en la práctica
+    intro: Un ticket con texto oculto hizo que el agente de soporte publicara datos de empleados, y un asistente propuso un paquete que no existía. Responde 10 preguntas al azar sobre seguridad de IA, agentes y código generado.
+    itemsPerAttempt: 10
+    items:
+      - id: indirect-injection
+        kind: single
+        prompt: ¿Qué es la inyección indirecta de instrucciones?
+        options:
+          - text: Contenido externo que el agente lee (un ticket, una web) y que contiene órdenes que el modelo sigue
+            correct: true
+          - text: Un ataque de inyección SQL contra la base de datos del modelo
+          - text: Robar la clave de API del proveedor del modelo
+          - text: Entrenar el modelo con datos falsos
+        explanation: El modelo no separa de forma fiable datos de instrucciones.
+      - id: agentic-top1
+        kind: single
+        prompt: ¿Qué riesgo encabeza el OWASP Top 10 para aplicaciones agénticas publicado en diciembre de 2025?
+        options:
+          - text: El secuestro del objetivo del agente
+            correct: true
+          - text: El consumo excesivo de tokens
+          - text: La alucinación de datos
+          - text: La latencia de las herramientas
+        explanation: Le siguen el mal uso de herramientas y el abuso de identidad y privilegios.
+      - id: system-prompt
+        kind: single
+        prompt: El equipo añade al *prompt* de sistema «nunca publiques datos personales». ¿Es suficiente?
+        options:
+          - text: "No: una inyección puede anularlo; los controles deben estar fuera del modelo"
+            correct: true
+          - text: Sí, los modelos siempre respetan el *prompt* de sistema
+          - text: Sí, si el texto está en mayúsculas
+          - text: Solo si se repite tres veces
+        explanation: La seguridad se impone con permisos, no con instrucciones al modelo.
+      - id: output-untrusted
+        kind: single
+        prompt: El agente genera una consulta SQL que tu código ejecuta. ¿Cómo debes tratar esa salida?
+        options:
+          - text: "Como entrada no confiable: validarla y ejecutarla con permisos mínimos"
+            correct: true
+          - text: Como código de confianza, porque la generó tu modelo
+          - text: Igual que una consulta escrita por un DBA
+          - text: No hace falta tratarla de ninguna forma especial
+        explanation: Una inyección puede hacer que el modelo genere cualquier cosa.
+      - id: slopsquatting
+        kind: single
+        prompt: ¿Qué es el *slopsquatting*?
+        options:
+          - text: Registrar con código malicioso nombres de paquetes que los asistentes de IA inventan
+            correct: true
+          - text: Copiar código de un repositorio público
+          - text: Usar demasiadas dependencias
+          - text: Publicar paquetes sin licencia
+        explanation: Antes de instalar, comprueba que el paquete existe y quién lo mantiene.
+      - id: mcp-server
+        kind: single
+        prompt: Vas a conectar un servidor MCP de terceros a tu agente. ¿Qué es lo más prudente?
+        options:
+          - text: Fijar su versión, revisar los permisos que pide y darle un token propio con el mínimo alcance
+            correct: true
+          - text: Darle el token personal del administrador para evitar errores
+          - text: Instalar siempre la última versión automáticamente
+          - text: Confiar en él si es de código abierto
+        explanation: Cada servidor de herramientas es una dependencia más de la cadena de suministro.
+      - id: approval
+        kind: single
+        prompt: ¿Qué acciones de un agente deberían requerir aprobación humana?
+        options:
+          - text: "Las que tienen consecuencias: publicar, borrar, pagar o fusionar"
+            correct: true
+          - text: Todas las lecturas de datos
+          - text: Ninguna, para no frenar la automatización
+          - text: Solo las que fallan
+        explanation: La aprobación se pone donde el daño sería irreversible o externo.
+      - id: ai-pr
+        kind: single
+        prompt: Un asistente abre una *pull request* que corrige un fallo. ¿Qué debe pasar antes de fusionarla?
+        options:
+          - text: "Las mismas puertas que cualquier PR: SAST, SCA, secretos y revisión humana"
+            correct: true
+          - text: "Nada: el asistente ya la revisó"
+          - text: Solo las pruebas unitarias
+          - text: Una aprobación automática de otro asistente
+        explanation: El origen del código no cambia los controles.
+      - id: trifecta
+        kind: multiple
+        prompt: ¿Qué tres capacidades, juntas en un agente, crean la combinación más peligrosa?
+        options:
+          - text: Acceso a datos privados
+            correct: true
+          - text: Exposición a contenido no confiable
+            correct: true
+          - text: Capacidad de comunicarse hacia fuera
+            correct: true
+          - text: Uso de un modelo de código abierto
+          - text: Respuestas en varios idiomas
+        explanation: Quitar una de las tres rompe la cadena de exfiltración.
+      - id: agent-controls
+        kind: multiple
+        prompt: ¿Qué controles limitan el daño de una inyección en un agente?
+        options:
+          - text: Identidad propia con mínimo privilegio
+            correct: true
+          - text: Lista de destinos de red permitidos
+            correct: true
+          - text: Registro de cada llamada a herramienta
+            correct: true
+          - text: Un *prompt* de sistema más largo
+          - text: Ocultar al agente el nombre de la empresa
+        explanation: Los controles efectivos están en el entorno, no en el texto del *prompt*.
+      - id: agent-redesign
+        kind: order
+        prompt: Ordena el rediseño de un agente tras un incidente de inyección.
+        steps:
+          - Preguntar qué es lo peor que puede hacer si obedece al atacante
+          - Reducir sus datos a lo imprescindible y de solo lectura
+          - Sustituir la salida externa por un borrador con aprobación
+          - Restringir los destinos de red
+          - Ejecutar en el CI un conjunto de casos de inyección
+        explanation: Primero el radio de impacto, después los controles y, al final, la verificación continua.
+      - id: dependency-check
+        kind: order
+        prompt: Ordena las comprobaciones antes de añadir una dependencia sugerida por un asistente.
+        steps:
+          - Comprobar que el paquete existe en el registro oficial
+          - Revisar quién lo mantiene y desde cuándo
+          - Respetar el periodo mínimo de adopción
+          - Pasar el análisis de dependencias en la PR
+          - Revisión humana antes de fusionar
+        explanation: El asistente propone; la cadena de suministro decide.
+      - id: llm01
+        kind: fill
+        prompt: En el OWASP Top 10 para aplicaciones LLM de 2025, ¿qué riesgo ocupa el puesto LLM01? (en inglés)
+        accept:
+          - Prompt Injection
+          - prompt injection
+        explanation: La inyección de instrucciones, directa o indirecta.
+      - id: hitl
+        kind: fill
+        prompt: ¿Cómo se llama en inglés el patrón de exigir aprobación de una persona antes de una acción con consecuencias? (human-in-the-...)
+        accept:
+          - human-in-the-loop
+          - loop
+          - human in the loop
+        explanation: Se aplica en el punto donde el daño sería irreversible o externo.
+      - id: injection-solved
+        kind: truefalse
+        prompt: Con un buen *prompt* de sistema, la inyección de instrucciones queda resuelta por completo.
+        answer: false
+        explanation: Hoy no tiene solución completa dentro del modelo.
+      - id: paste-secrets
+        kind: truefalse
+        prompt: Pegar secretos o datos personales en un asistente no aprobado puede hacer que salgan de la organización.
+        answer: true
+        explanation: Usa solo herramientas aprobadas con acuerdos que excluyan el entrenamiento.
+  en:
+    title: AI and agent security in practice
+    intro: A ticket with hidden text made the support agent publish employee data, and an assistant suggested a package that did not exist. Answer 10 random questions on AI, agent and generated-code security.
+    itemsPerAttempt: 10
+    items:
+      - id: indirect-injection
+        kind: single
+        prompt: What is indirect prompt injection?
+        options:
+          - text: External content the agent reads (a ticket, a web page) that contains orders the model follows
+            correct: true
+          - text: A SQL injection attack against the model database
+          - text: Stealing the model provider API key
+          - text: Training the model with fake data
+        explanation: The model does not reliably separate data from instructions.
+      - id: agentic-top1
+        kind: single
+        prompt: Which risk tops the OWASP Top 10 for agentic applications published in December 2025?
+        options:
+          - text: Agent goal hijack
+            correct: true
+          - text: Excessive token consumption
+          - text: Data hallucination
+          - text: Tool latency
+        explanation: It is followed by tool misuse and identity and privilege abuse.
+      - id: system-prompt
+        kind: single
+        prompt: The team adds "never publish personal data" to the system prompt. Is that enough?
+        options:
+          - text: "No: an injection can override it; controls must live outside the model"
+            correct: true
+          - text: Yes, models always honor the system prompt
+          - text: Yes, if the text is in capitals
+          - text: Only if repeated three times
+        explanation: Security is enforced with permissions, not with instructions to the model.
+      - id: output-untrusted
+        kind: single
+        prompt: The agent generates a SQL query that your code executes. How should you treat that output?
+        options:
+          - text: "As untrusted input: validate it and run it with minimal permissions"
+            correct: true
+          - text: As trusted code, because your model produced it
+          - text: The same as a query written by a DBA
+          - text: It needs no special treatment
+        explanation: An injection can make the model generate anything.
+      - id: slopsquatting
+        kind: single
+        prompt: What is *slopsquatting*?
+        options:
+          - text: Registering, with malicious code, package names that AI assistants invent
+            correct: true
+          - text: Copying code from a public repository
+          - text: Using too many dependencies
+          - text: Publishing packages without a license
+        explanation: Before installing, check that the package exists and who maintains it.
+      - id: mcp-server
+        kind: single
+        prompt: You are about to connect a third-party MCP server to your agent. What is the most prudent choice?
+        options:
+          - text: Pin its version, review the permissions it asks for and give it its own minimal-scope token
+            correct: true
+          - text: Give it the administrator personal token to avoid errors
+          - text: Always auto-install the latest version
+          - text: Trust it if it is open source
+        explanation: Every tool server is one more supply chain dependency.
+      - id: approval
+        kind: single
+        prompt: Which agent actions should require human approval?
+        options:
+          - text: "Consequential ones: publishing, deleting, paying or merging"
+            correct: true
+          - text: Every data read
+          - text: None, so automation is not slowed down
+          - text: Only the ones that fail
+        explanation: Approval goes where the damage would be irreversible or external.
+      - id: ai-pr
+        kind: single
+        prompt: An assistant opens a *pull request* that fixes a bug. What must happen before merging it?
+        options:
+          - text: "The same gates as any PR: SAST, SCA, secrets and human review"
+            correct: true
+          - text: "Nothing: the assistant already reviewed it"
+          - text: Only the unit tests
+          - text: Automatic approval from another assistant
+        explanation: The origin of the code does not change the controls.
+      - id: trifecta
+        kind: multiple
+        prompt: Which three capabilities, together in one agent, create the most dangerous combination?
+        options:
+          - text: Access to private data
+            correct: true
+          - text: Exposure to untrusted content
+            correct: true
+          - text: The ability to communicate externally
+            correct: true
+          - text: Using an open source model
+          - text: Answering in several languages
+        explanation: Removing any one of the three breaks the exfiltration chain.
+      - id: agent-controls
+        kind: multiple
+        prompt: Which controls limit the damage of an injection in an agent?
+        options:
+          - text: A dedicated least-privilege identity
+            correct: true
+          - text: An allowlist of network destinations
+            correct: true
+          - text: Logging every tool call
+            correct: true
+          - text: A longer system prompt
+          - text: Hiding the company name from the agent
+        explanation: Effective controls live in the environment, not in the prompt text.
+      - id: agent-redesign
+        kind: order
+        prompt: Put the redesign of an agent after an injection incident in order.
+        steps:
+          - Ask what the worst thing is it can do if it obeys the attacker
+          - Reduce its data to the essential and read-only
+          - Replace external output with a draft that needs approval
+          - Restrict network destinations
+          - Run a set of injection cases in CI
+        explanation: Blast radius first, then controls and, finally, continuous verification.
+      - id: dependency-check
+        kind: order
+        prompt: Put the checks before adding a dependency suggested by an assistant in order.
+        steps:
+          - Check that the package exists in the official registry
+          - Review who maintains it and since when
+          - Respect the minimum adoption period
+          - Pass dependency analysis in the PR
+          - Human review before merging
+        explanation: The assistant suggests; the supply chain decides.
+      - id: llm01
+        kind: fill
+        prompt: In the 2025 OWASP Top 10 for LLM applications, which risk holds position LLM01?
+        accept:
+          - Prompt Injection
+          - prompt injection
+        explanation: Prompt injection, direct or indirect.
+      - id: hitl
+        kind: fill
+        prompt: What is the pattern of requiring a person approval before a consequential action called? (human-in-the-...)
+        accept:
+          - human-in-the-loop
+          - loop
+          - human in the loop
+        explanation: It is applied where the damage would be irreversible or external.
+      - id: injection-solved
+        kind: truefalse
+        prompt: With a good system prompt, prompt injection is completely solved.
+        answer: false
+        explanation: Today it has no complete solution inside the model.
+      - id: paste-secrets
+        kind: truefalse
+        prompt: Pasting secrets or personal data into an unapproved assistant can make them leave the organization.
+        answer: true
+        explanation: Use only approved tools with agreements that exclude training.

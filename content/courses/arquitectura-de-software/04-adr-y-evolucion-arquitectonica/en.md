@@ -2,43 +2,82 @@
 title: 'ADRs and architectural evolution: modular monolith vs microservices'
 slug: adr-and-architectural-evolution
 objective: Evaluate modular monolith versus microservices trade-offs and draft a defensible ADR with context, alternatives and consequences.
-minutes: 45
+minutes: 50
 ---
 
-## Architecture as trade-off management
+## The real-world situation
 
-The First Law of Software Architecture (Mark Richards and Neal Ford) summarizes the craft: **everything in architecture is a trade-off**. If you believe you found a design with no downsides, you have not uncovered its hidden costs yet.
+Raquel is the lead architect at FlowLedger, a supplier payments fintech that has grown from 8 to 25 developers in a year. The Node.js monolith takes 40 minutes to pass the *pipeline*, ships twice a week and every deployment is tense. In a meeting, the CTO proposes splitting it into twelve microservices "like the big companies do". Others argue the problem is the lack of internal order, not the monolith.
 
-The most expensive organizational mistake in product engineering is **premature distribution**: adopting microservices to fix poor modularity. If two modules lack clean boundaries inside one process, putting a network hop between them does not remove coupling; it creates a **distributed monolith** plagued by network latency, partial failures, distributed transactions, and lockstep deployments.
+Nobody remembers why earlier decisions were made: why there are two different queues, why reports read from a replica or why GraphQL was abandoned. Every discussion starts from scratch. Raquel needs to decide with judgment and write down the why, so the decision can be revisited with data instead of opinions.
 
-## Modular monolith vs microservices
+## The concept
 
-| Dimension | Modular monolith | Microservices |
+**Modular monolith and microservices.** A **modular monolith** deploys as one unit but is internally split into modules with strict boundaries. **Microservices** are separately deployable units, each with its own data. Neither option is better in the abstract:
+
+| Aspect | Modular monolith | Microservices |
 |---|---|---|
-| **Team shape (Conway's Law)** | 1 to 3 teams sharing a release pipeline | Multiple autonomous teams shipping independently |
-| **Boundaries and data** | CI-enforced module facades and isolated schemas | Dedicated datastores and versioned network contracts |
-| **Consistency** | Local ACID transactions when appropriate | Eventual consistency, sagas and outbox patterns |
-| **Refactoring cost** | Low: moving code across modules fits in one PR | High: requires backward-compatible contracts and rollouts |
-| **Observability** | Simple in-process traces and profiling | Requires OpenTelemetry and W3C Trace Context (`traceparent`) from day one |
+| Deployment | One for everything | Independent per service |
+| Consistency | Local transactions | Eventual consistency and sagas |
+| Operations | One application to observe | Many, with network, queues and traces |
+| Team autonomy | Limited by the shared deployment | High if boundaries are good |
+| Cost of a boundary mistake | Low: code moves | High: data and contracts move |
 
-Time your architectural evolution using objective signals such as the **5 DORA metrics**: *Deployment Frequency*, *Lead Time for Changes*, *Failed Deployment Recovery Time*, *Change Fail Rate*, and **Deployment Rework Rate** (unplanned deployments caused by incidents). Extract a service only when a concrete driver demands it: a sharply different scaling profile (such as CPU-heavy PDF rendering), genuine multi-team release contention, or strict compliance isolation. When that trigger fires, extract the capability incrementally with the **Strangler Fig** pattern—never through a risky big-bang rewrite.
+Microservices pay off when there are real needs for independent deployment, different scaling per part or autonomy for many teams. If internal boundaries are unclear, splitting code into services just turns function calls into network calls: a **distributed monolith**.
 
-## Architecture Decision Records (ADRs)
+**Conway's law.** Systems tend to mirror the communication structure of the teams that build them. Architecture boundaries and team boundaries must be designed together.
 
-An **Architecture Decision Record (ADR)** is a concise Markdown document versioned alongside the codebase (`docs/adr/0012-modular-monolith.md`) recording **why** an architecturally significant choice was made under the constraints of that moment.
+**Architecture Decision Records.** An ADR is a short document that records an important decision:
 
-- **Status:** `Proposed`, `Accepted`, `Deprecated`, or `Superseded by ADR-XXXX`.
-- **Context and drivers:** measurable facts (team size, traffic, bottlenecks), never vague opinions.
-- **Options considered:** at least two realistic alternatives with their costs.
-- **Decision and consequences:** active voice, expected gains, accepted downsides, and **revisit triggers**.
+- **Title and status:** proposed, accepted, superseded.
+- **Context:** the problem, forces and constraints, with data.
+- **Alternatives considered:** with their pros and cons.
+- **Decision:** what will be done.
+- **Consequences:** what is gained, what is lost and what will be monitored.
 
-Never silently edit an accepted ADR to rewrite history: when constraints shift, create a new ADR that supersedes the previous one so future engineers understand the full rationale.
+ADRs are stored next to the code and are not rewritten: if a decision changes, a new ADR supersedes the previous one.
 
-## Weak vs defensible ADRs
+**Reversibility.** Some decisions are two-way doors (easy to undo) and others one-way. The latter deserve more analysis and are best delayed until there is evidence.
 
-- `✗` "We chose microservices because they are modern and scale better."
-- `✓` "With 10 engineers and 1,800 req/min we keep a modular monolith with isolated PostgreSQL schemas plus an async PDF worker; we will revisit extracting `billing` if engineering grows past 3 squads or release queue wait exceeds 2 days."
+## Worked example
 
-:::callout[Document revisit triggers up front]{type="info"}
-Writing down measurable thresholds that invalidate an ADR ends circular debates and gives the organization clear, objective criteria for when to evolve the architecture.
+Raquel gathers data before deciding. The *pipeline* takes 40 minutes because the whole test suite runs on every change; deployments fail mostly because of database migrations touching tables shared by several teams; and only the notifications module has a different load pattern, with month-end peaks ten times larger.
+
+Raquel writes ADR-012, "FlowLedger evolution: modular monolith with selective extraction":
+
+- **Context:** 25 developers in four teams, 2 deployments a week, a 40-minute *pipeline* and 60% of deployment failures caused by shared migrations.
+- **Alternatives:** twelve microservices; the monolith as it is; a modular monolith.
+- **Decision:** reorganize into five modules aligned with the four teams plus a platform module, with per-module database schemas and dependency rules in CI; run only the tests of affected modules; extract notifications as the first independent service.
+- **Consequences:** transactional consistency in payments is kept; the cost of running one extra service is accepted; it will be reviewed in six months with deployment frequency, lead time and change failure rate.
+
+Six months later, the *pipeline* takes 12 minutes, the team deploys daily and deployment failures have halved. The next extraction candidate will be decided with a new ADR and with data.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Consequence | Alternative |
+|---|---|---|
+| Microservices because it is fashionable | A distributed monolith, slower and more fragile | Decide based on measured needs |
+| Splitting without clear internal boundaries | Services coupled by synchronous calls | Modularize before distributing |
+| A database shared between services | Deployments coupled through the schema | Own data per module or service |
+| Unrecorded decisions | Repeated debates and lost context | Short ADRs next to the code |
+| ADRs without alternatives or consequences | Decisions that cannot be revisited | Context with data, options and review criteria |
+
+## Professional judgment
+
+Start from the problem, not the solution. "We need microservices" is not a problem; "deployments fail because of shared migrations" is, and it admits several solutions with very different costs.
+
+Prefer reversible decisions and postpone irreversible ones until there is evidence. Modularizing a monolith is cheap to adjust; undoing a bad split into services is not.
+
+Write short, honest ADRs. Their value lies in the context and the accepted consequences: a year from now, someone will know why it was decided that way and which data to look at to change it.
+
+## Checklist
+
+- [ ] The problem is described with data before choosing an architecture.
+- [ ] At least three alternatives have been compared.
+- [ ] Module and team boundaries have been designed together.
+- [ ] The ADR records context, decision, consequences and review criteria.
+- [ ] Irreversible decisions are made with evidence.
+
+:::callout[Key idea]{type="key"}
+Decide architecture by the problems you measure, not by fashion: modularize before distributing, extract services only where there is a real need and record each decision in an ADR with context, alternatives, consequences and when to revisit it.
 :::

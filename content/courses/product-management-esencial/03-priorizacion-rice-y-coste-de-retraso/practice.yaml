@@ -1,140 +1,421 @@
 type: QUIZ
 settings:
-  minTimeSec: 40
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Prioriza con RICE, Coste de Retraso y criterio
-    intro: Calcula puntuaciones RICE, CD3 y WSJF con datos que cambian en cada intento y detecta cuándo una fórmula engaña.
-    itemsPerAttempt: 6
+    intro: Doce iniciativas, capacidad para tres y una reunión que siempre gana quien más alto habla. Responde 10 preguntas al azar sobre RICE, Coste de Retraso, CD3, WSJF y los límites de las fórmulas.
+    itemsPerAttempt: 10
     items:
       - id: rice-calc
         kind: numeric
-        prompt: 'Una iniciativa alcanza a **{reach}** usuarios al trimestre, tiene un impacto estimado de **{impact}**, una confianza del **{confidence} %** y exige **{effort}** personas-mes. ¿Cuál es su puntuación RICE? (1 decimal)'
+        prompt: Una iniciativa alcanza a **{reach}** usuarios al trimestre, tiene un impacto estimado de **{impact}**, una confianza del **{confidence} %** y exige **{effort}** personas-mes. ¿Cuál es su puntuación RICE? (1 decimal)
         vars:
-          reach: { min: 400, max: 4000, step: 200 }
-          impact: { min: 0.5, max: 3, step: 0.5 }
-          confidence: { min: 50, max: 100, step: 10 }
-          effort: { min: 1, max: 8, step: 0.5 }
+          reach:
+            min: 400
+            max: 4000
+            step: 200
+          impact:
+            min: 0.5
+            max: 3
+            step: 0.5
+          confidence:
+            min: 50
+            max: 100
+            step: 10
+          effort:
+            min: 1
+            max: 8
+            step: 0.5
         answer: round((reach * impact * (confidence / 100)) / effort, 1)
         tolerance: 0.2
-        explanation: 'RICE = (Reach × Impact × Confidence) ÷ Effort, con Confidence expresada en decimal (por ejemplo, 80 % = 0,8).'
+        explanation: RICE = (Reach × Impact × Confidence) ÷ Effort, con Confidence expresada en decimal (por ejemplo, 80 % = 0,8).
       - id: cd3-calc
         kind: numeric
-        prompt: 'Retrasar una mejora en el flujo de pago cuesta **{cod} USD** por semana y su implementación dura **{duration}** semanas. ¿Cuál es su índice CD3 (Coste de Retraso dividido entre duración)? (1 decimal)'
+        prompt: Retrasar una mejora en el flujo de pago cuesta **{cod} USD** por semana y su implementación dura **{duration}** semanas. ¿Cuál es su índice CD3 (Coste de Retraso dividido entre duración)? (1 decimal)
         vars:
-          cod: { min: 2000, max: 20000, step: 1000 }
-          duration: { min: 1, max: 10, step: 1 }
+          cod:
+            min: 2000
+            max: 20000
+            step: 1000
+          duration:
+            min: 1
+            max: 10
+            step: 1
         answer: round(cod / duration, 1)
         tolerance: 0.2
-        explanation: 'CD3 = Coste de Retraso semanal ÷ duración en semanas; priorizar el CD3 más alto minimiza la pérdida económica acumulada.'
+        explanation: CD3 = Coste de Retraso semanal ÷ duración en semanas; priorizar el CD3 más alto minimiza la pérdida económica acumulada.
       - id: wsjf-calc
         kind: numeric
-        prompt: 'En una escala relativa de 1 a 10, una iniciativa tiene Valor de negocio = **{bv}**, Criticidad temporal = **{tc}**, Reducción de riesgo = **{rr}** y Tamaño del trabajo = **{size}**. Calcula su puntuación WSJF (2 decimales).'
+        prompt: En una escala relativa de 1 a 10, una iniciativa tiene Valor de negocio = **{bv}**, Criticidad temporal = **{tc}**, Reducción de riesgo = **{rr}** y Tamaño del trabajo = **{size}**. Calcula su puntuación WSJF (2 decimales).
         vars:
-          bv: { min: 2, max: 10, step: 1 }
-          tc: { min: 1, max: 10, step: 1 }
-          rr: { min: 1, max: 8, step: 1 }
-          size: { min: 1, max: 8, step: 1 }
+          bv:
+            min: 2
+            max: 10
+            step: 1
+          tc:
+            min: 1
+            max: 10
+            step: 1
+          rr:
+            min: 1
+            max: 8
+            step: 1
+          size:
+            min: 1
+            max: 8
+            step: 1
         answer: round((bv + tc + rr) / size, 2)
         tolerance: 0.05
-        explanation: 'WSJF = (Valor de negocio + Criticidad temporal + Reducción de riesgo) ÷ Tamaño del trabajo.'
+        explanation: WSJF = (Valor de negocio + Criticidad temporal + Reducción de riesgo) ÷ Tamaño del trabajo.
       - id: cod-order
         kind: single
         prompt: Tienes dos iniciativas independientes y capacidad para hacer una tras otra. X tiene un Coste de Retraso de 10 000 USD/semana y tarda 2 semanas; Y tiene un Coste de Retraso de 12 000 USD/semana y tarda 6 semanas. ¿Cuál debes entregar primero para minimizar el coste total de retraso?
         options:
-          - { text: 'X primero (CD3 = 5 000 frente a 2 000 de Y); retrasar Y solo 2 semanas cuesta 24 000 USD frente a 60 000 USD si empiezas por Y', correct: true }
-          - { text: 'Y primero, porque su Coste de Retraso semanal absoluto (12 000 USD) es mayor que el de X' }
-          - { text: 'Da igual el orden, porque la duración total de ambas es 8 semanas en cualquier secuencia' }
-          - { text: 'Empezar ambas a la vez al 50 % de capacidad para entregar las dos en la semana 8' }
+          - text: X primero (CD3 = 5 000 frente a 2 000 de Y); retrasar Y solo 2 semanas cuesta 24 000 USD frente a 60 000 USD si empiezas por Y
+            correct: true
+          - text: Y primero, porque su Coste de Retraso semanal absoluto (12 000 USD) es mayor que el de X
+          - text: Da igual el orden, porque la duración total de ambas es 8 semanas en cualquier secuencia
+          - text: Empezar ambas a la vez al 50 % de capacidad para entregar las dos en la semana 8
         explanation: Con CD3 (5 000 vs 2 000), entregar X primero hace esperar a Y solo 2 semanas (24 000 USD), mientras que hacer Y primero hace esperar a X 6 semanas (60 000 USD) y trabajar en paralelo retrasa ambos beneficios hasta el final.
       - id: low-confidence
         kind: single
         prompt: Una iniciativa aparece primera en la tabla RICE porque tiene gran alcance e impacto estimado de 3, pero su confianza es solo del 30 % (0,3) porque nadie la validó con clientes. ¿Qué decisión es correcta?
         options:
-          - { text: 'No comprometer todavía desarrollo completo; ejecutar descubrimiento rápido para probar la hipótesis más riesgosa y elevar la confianza', correct: true }
-          - { text: 'Construirla de inmediato porque encabeza el ranking numérico de RICE' }
-          - { text: 'Subir manualmente la confianza al 80 % para que dirección apruebe el presupuesto' }
-          - { text: 'Descartarla de forma definitiva porque ninguna idea buena nace con baja confianza' }
+          - text: No comprometer todavía desarrollo completo; ejecutar descubrimiento rápido para probar la hipótesis más riesgosa y elevar la confianza
+            correct: true
+          - text: Construirla de inmediato porque encabeza el ranking numérico de RICE
+          - text: Subir manualmente la confianza al 80 % para que dirección apruebe el presupuesto
+          - text: Descartarla de forma definitiva porque ninguna idea buena nace con baja confianza
         explanation: Una confianza baja en una apuesta de gran potencial señala dónde invertir en descubrimiento rápido antes de comprometer capacidad de ingeniería.
       - id: formula-pitfalls
         kind: multiple
         prompt: ¿En qué situaciones NO debes obedecer ciegamente el orden arrojado por una hoja de cálculo RICE?
         options:
-          - { text: 'Cuando dos iniciativas quedan a menos de un 10 % de distancia con estimaciones aproximadas', correct: true }
-          - { text: 'Cuando un trabajo crítico de seguridad o plataforma habilitadora tiene poco alcance visible inmediato', correct: true }
-          - { text: 'Cuando pequeñas mejoras rápidas desplazan repetidamente una apuesta estratégica central', correct: true }
-          - { text: 'Siempre que el esfuerzo se estime en personas-mes en lugar de horas exactas' }
+          - text: Cuando dos iniciativas quedan a menos de un 10 % de distancia con estimaciones aproximadas
+            correct: true
+          - text: Cuando un trabajo crítico de seguridad o plataforma habilitadora tiene poco alcance visible inmediato
+            correct: true
+          - text: Cuando pequeñas mejoras rápidas desplazan repetidamente una apuesta estratégica central
+            correct: true
+          - text: Siempre que el esfuerzo se estime en personas-mes en lugar de horas exactas
         explanation: Las fórmulas no sustituyen el filtrado estratégico, la reserva para salud de plataforma ni el juicio frente al ruido estadístico de estimaciones cercanas.
       - id: rice-objectivity
         kind: truefalse
         prompt: Como RICE produce una puntuación numérica única, elimina la subjetividad y hace innecesario alinear las iniciativas con la estrategia de producto antes de puntuarlas.
         answer: false
         explanation: Los valores de impacto, confianza y esfuerzo contienen supuestos humanos; RICE solo es útil después de filtrar por estrategia y para transparentar esos supuestos.
+      - id: rice-scale
+        kind: single
+        prompt: En RICE, ¿qué valor de impacto corresponde a «masivo»?
+        options:
+          - text: "3"
+            correct: true
+          - text: "1"
+          - text: "10"
+          - text: 0,25
+        explanation: "Escala: 3, 2, 1, 0,5 y 0,25."
+      - id: confidence-low
+        kind: single
+        prompt: Una iniciativa tiene confianza 0,5 o menos. ¿Qué hacer?
+        options:
+          - text: Pasarla por discovery antes de desarrollarla
+            correct: true
+          - text: Construirla primero
+          - text: Subir la confianza a 1
+          - text: Descartarla sin más
+        explanation: Falta evidencia.
+      - id: quick-win
+        kind: single
+        prompt: ¿Por qué «cambiar los colores de la agenda» puntúa 2.000 en RICE y aun así no entra?
+        options:
+          - text: Su esfuerzo diminuto infla la puntuación y no mueve el resultado
+            correct: true
+          - text: Porque el alcance es bajo
+          - text: Porque la confianza es baja
+          - text: Porque RICE no admite cambios visuales
+        explanation: Trampa de las victorias rápidas.
+      - id: enabler
+        kind: single
+        prompt: ¿Cómo se trata una migración técnica de la que dependen otras iniciativas?
+        options:
+          - text: Con capacidad reservada para fiabilidad, fuera del ranking
+            correct: true
+          - text: Con RICE como cualquier otra
+          - text: Se aplaza siempre
+          - text: Se pide a ventas que la priorice
+        explanation: El trabajo habilitador tiene poco alcance visible.
+      - id: small-diff
+        kind: single
+        prompt: Dos iniciativas puntúan 640 y 600. ¿Qué haces?
+        options:
+          - text: Reducir la incertidumbre con un experimento en lugar de discutir decimales
+            correct: true
+          - text: Elegir la de 640 sin más
+          - text: Recalcular hasta que una gane claramente
+          - text: Hacer las dos a la vez
+        explanation: Una diferencia menor del 15 % está dentro del error.
+      - id: strategy-first
+        kind: single
+        prompt: ¿Qué se hace antes de aplicar RICE?
+        options:
+          - text: Filtrar las iniciativas por la estrategia
+            correct: true
+          - text: Calcular el WSJF
+          - text: Pedir estimaciones a ventas
+          - text: Ordenar por fecha de petición
+        explanation: Las fórmulas solo comparan opciones comparables.
+      - id: rice-vs-cd3
+        kind: multiple
+        prompt: ¿Qué afirmaciones son correctas?
+        options:
+          - text: RICE compara mejoras dentro de un objetivo
+            correct: true
+          - text: CD3 secuencia trabajo según la urgencia
+            correct: true
+          - text: WSJF es una versión relativa cuando no se puede estimar el coste en dinero
+            correct: true
+          - text: RICE captura directamente la urgencia
+          - text: CD3 multiplica coste por duración
+        explanation: CD3 divide el coste de retraso por la duración.
+      - id: rice-steps-order
+        kind: order
+        prompt: Ordena cómo aplicar RICE con criterio.
+        steps:
+          - Filtrar por estrategia
+          - Estimar alcance con datos reales
+          - Asignar impacto y confianza con evidencia
+          - Estimar el esfuerzo en una unidad común
+          - Calcular y debatir los supuestos
+        explanation: La puntuación sirve para discutir supuestos.
+      - id: cd3-sequence-order
+        kind: order
+        prompt: "Ordena por CD3: A (20.000 €/semana, 4 semanas), B (12.000 €/semana, 6 semanas), C (3.000 €/semana, 2 semanas)."
+        steps:
+          - A (CD3 5.000)
+          - B (CD3 2.000)
+          - C (CD3 1.500)
+        explanation: Mayor CD3 primero.
+      - id: reinertsen-fill
+        kind: fill
+        prompt: El autor que introdujo el Coste de Retraso en el desarrollo de producto es Don ______.
+        accept:
+          - Reinertsen
+          - reinertsen
+        explanation: "*The Principles of Product Development Flow*."
+      - id: intercom-fill
+        kind: fill
+        prompt: La empresa que popularizó el marco RICE es ______.
+        accept:
+          - Intercom
+          - intercom
+        explanation: Sean McBride lo describió en su blog.
   en:
     title: Prioritize with RICE, Cost of Delay, and judgment
-    intro: Calculate RICE, CD3, and WSJF scores with fresh numbers each attempt and recognize when a formula misleads.
-    itemsPerAttempt: 6
+    intro: Twelve initiatives, capacity for three and a meeting always won by the loudest voice. Answer 10 random questions on RICE, Cost of Delay, CD3, WSJF and the limits of formulas.
+    itemsPerAttempt: 10
     items:
       - id: rice-calc
         kind: numeric
-        prompt: 'An initiative reaches **{reach}** users per quarter, has an estimated impact of **{impact}**, **{confidence}%** confidence, and requires **{effort}** person-months. What is its RICE score? (1 decimal)'
+        prompt: An initiative reaches **{reach}** users per quarter, has an estimated impact of **{impact}**, **{confidence}%** confidence, and requires **{effort}** person-months. What is its RICE score? (1 decimal)
         vars:
-          reach: { min: 400, max: 4000, step: 200 }
-          impact: { min: 0.5, max: 3, step: 0.5 }
-          confidence: { min: 50, max: 100, step: 10 }
-          effort: { min: 1, max: 8, step: 0.5 }
+          reach:
+            min: 400
+            max: 4000
+            step: 200
+          impact:
+            min: 0.5
+            max: 3
+            step: 0.5
+          confidence:
+            min: 50
+            max: 100
+            step: 10
+          effort:
+            min: 1
+            max: 8
+            step: 0.5
         answer: round((reach * impact * (confidence / 100)) / effort, 1)
         tolerance: 0.2
-        explanation: 'RICE = (Reach × Impact × Confidence) ÷ Effort, with Confidence expressed as a decimal (e.g., 80% = 0.8).'
+        explanation: RICE = (Reach × Impact × Confidence) ÷ Effort, with Confidence expressed as a decimal (e.g., 80% = 0.8).
       - id: cd3-calc
         kind: numeric
-        prompt: 'Delaying a checkout improvement costs **{cod} USD** per week and implementation takes **{duration}** weeks. What is its CD3 score (Cost of Delay divided by duration)? (1 decimal)'
+        prompt: Delaying a checkout improvement costs **{cod} USD** per week and implementation takes **{duration}** weeks. What is its CD3 score (Cost of Delay divided by duration)? (1 decimal)
         vars:
-          cod: { min: 2000, max: 20000, step: 1000 }
-          duration: { min: 1, max: 10, step: 1 }
+          cod:
+            min: 2000
+            max: 20000
+            step: 1000
+          duration:
+            min: 1
+            max: 10
+            step: 1
         answer: round(cod / duration, 1)
         tolerance: 0.2
-        explanation: 'CD3 = weekly Cost of Delay ÷ duration in weeks; prioritizing the highest CD3 minimizes total economic delay.'
+        explanation: CD3 = weekly Cost of Delay ÷ duration in weeks; prioritizing the highest CD3 minimizes total economic delay.
       - id: wsjf-calc
         kind: numeric
-        prompt: 'On a 1–10 relative scale, an initiative has Business Value = **{bv}**, Time Criticality = **{tc}**, Risk Reduction = **{rr}**, and Job Size = **{size}**. Calculate its WSJF score (2 decimals).'
+        prompt: On a 1–10 relative scale, an initiative has Business Value = **{bv}**, Time Criticality = **{tc}**, Risk Reduction = **{rr}**, and Job Size = **{size}**. Calculate its WSJF score (2 decimals).
         vars:
-          bv: { min: 2, max: 10, step: 1 }
-          tc: { min: 1, max: 10, step: 1 }
-          rr: { min: 1, max: 8, step: 1 }
-          size: { min: 1, max: 8, step: 1 }
+          bv:
+            min: 2
+            max: 10
+            step: 1
+          tc:
+            min: 1
+            max: 10
+            step: 1
+          rr:
+            min: 1
+            max: 8
+            step: 1
+          size:
+            min: 1
+            max: 8
+            step: 1
         answer: round((bv + tc + rr) / size, 2)
         tolerance: 0.05
-        explanation: 'WSJF = (Business Value + Time Criticality + Risk Reduction) ÷ Job Size.'
+        explanation: WSJF = (Business Value + Time Criticality + Risk Reduction) ÷ Job Size.
       - id: cod-order
         kind: single
         prompt: You have two independent initiatives and capacity to build them sequentially. X has a Cost of Delay of $10,000/week and takes 2 weeks; Y has a Cost of Delay of $12,000/week and takes 6 weeks. Which should you build first to minimize total Cost of Delay?
         options:
-          - { text: 'X first (CD3 = 5,000 vs. 2,000 for Y); delaying Y by 2 weeks costs $24,000 versus $60,000 if you start with Y', correct: true }
-          - { text: 'Y first, because its weekly Cost of Delay ($12,000) is higher than X''s' }
-          - { text: 'The sequence does not matter because both finish in 8 total weeks either way' }
-          - { text: 'Split capacity 50/50 and run both in parallel so both ship in week 8' }
+          - text: X first (CD3 = 5,000 vs. 2,000 for Y); delaying Y by 2 weeks costs $24,000 versus $60,000 if you start with Y
+            correct: true
+          - text: Y first, because its weekly Cost of Delay ($12,000) is higher than X's
+          - text: The sequence does not matter because both finish in 8 total weeks either way
+          - text: Split capacity 50/50 and run both in parallel so both ship in week 8
         explanation: Ranking by CD3 (5,000 vs. 2,000) delays Y by only 2 weeks ($24,000), whereas building Y first delays X by 6 weeks ($60,000) and splitting capacity delays both benefits until week 8.
       - id: low-confidence
         kind: single
         prompt: An initiative ranks first in your RICE sheet because of huge reach and an impact estimate of 3, yet confidence is only 30% (0.3) because nobody has tested it with customers. What is the right call?
         options:
-          - { text: 'Hold off on full build; run lightweight discovery to test the riskiest assumption and raise confidence first', correct: true }
-          - { text: 'Start full engineering build immediately because it tops the RICE ranking' }
-          - { text: 'Bump confidence manually to 80% so leadership approves funding' }
-          - { text: 'Drop the idea permanently because promising ideas never start with low confidence' }
+          - text: Hold off on full build; run lightweight discovery to test the riskiest assumption and raise confidence first
+            correct: true
+          - text: Start full engineering build immediately because it tops the RICE ranking
+          - text: Bump confidence manually to 80% so leadership approves funding
+          - text: Drop the idea permanently because promising ideas never start with low confidence
         explanation: Low confidence on a high-upside bet tells you where to invest in fast discovery before committing full engineering capacity.
       - id: formula-pitfalls
         kind: multiple
         prompt: In which situations should you NOT blindly follow the ranking produced by a RICE spreadsheet?
         options:
-          - { text: 'When two initiatives sit within 10% of each other based on rough assumptions', correct: true }
-          - { text: 'When critical security or platform-enabling work has low immediate user reach', correct: true }
-          - { text: 'When tiny quick wins repeatedly crowd out a core strategic bet', correct: true }
-          - { text: 'Whenever effort is estimated in person-months instead of exact hours' }
+          - text: When two initiatives sit within 10% of each other based on rough assumptions
+            correct: true
+          - text: When critical security or platform-enabling work has low immediate user reach
+            correct: true
+          - text: When tiny quick wins repeatedly crowd out a core strategic bet
+            correct: true
+          - text: Whenever effort is estimated in person-months instead of exact hours
         explanation: Formulas do not replace strategic filtering, ring-fenced capacity for platform health, or judgment when estimates fall inside estimation noise.
       - id: rice-objectivity
         kind: truefalse
         prompt: Because RICE outputs a single numerical score, it removes subjectivity and makes strategic alignment unnecessary before scoring initiatives.
         answer: false
         explanation: Impact, confidence, and effort still rely on human judgment; RICE works only after strategic filtering and to make those assumptions transparent.
+      - id: rice-scale
+        kind: single
+        prompt: In RICE, which impact value means "massive"?
+        options:
+          - text: "3"
+            correct: true
+          - text: "1"
+          - text: "10"
+          - text: "0.25"
+        explanation: "Scale: 3, 2, 1, 0.5 and 0.25."
+      - id: confidence-low
+        kind: single
+        prompt: An initiative has a confidence of 0.5 or less. What should you do?
+        options:
+          - text: Send it through discovery before developing it
+            correct: true
+          - text: Build it first
+          - text: Raise confidence to 1
+          - text: Simply discard it
+        explanation: Evidence is missing.
+      - id: quick-win
+        kind: single
+        prompt: Why does "changing calendar colors" score 2,000 on RICE and still not make the cut?
+        options:
+          - text: Its tiny effort inflates the score and it does not move the outcome
+            correct: true
+          - text: Because its reach is low
+          - text: Because its confidence is low
+          - text: Because RICE does not allow visual changes
+        explanation: The quick-win trap.
+      - id: enabler
+        kind: single
+        prompt: How is a technical migration that other initiatives depend on handled?
+        options:
+          - text: With capacity reserved for reliability, outside the ranking
+            correct: true
+          - text: With RICE like any other
+          - text: It is always postponed
+          - text: Sales is asked to prioritize it
+        explanation: Enabling work has little visible reach.
+      - id: small-diff
+        kind: single
+        prompt: Two initiatives score 640 and 600. What do you do?
+        options:
+          - text: Reduce uncertainty with an experiment instead of arguing over decimals
+            correct: true
+          - text: Simply pick 640
+          - text: Recalculate until one clearly wins
+          - text: Do both at once
+        explanation: A difference under 15 % is within the error.
+      - id: strategy-first
+        kind: single
+        prompt: What happens before applying RICE?
+        options:
+          - text: Filtering initiatives by strategy
+            correct: true
+          - text: Calculating WSJF
+          - text: Asking sales for estimates
+          - text: Sorting by request date
+        explanation: Formulas only compare comparable options.
+      - id: rice-vs-cd3
+        kind: multiple
+        prompt: Which statements are correct?
+        options:
+          - text: RICE compares improvements within a goal
+            correct: true
+          - text: CD3 sequences work by urgency
+            correct: true
+          - text: WSJF is a relative version when cost cannot be estimated in money
+            correct: true
+          - text: RICE directly captures urgency
+          - text: CD3 multiplies cost by duration
+        explanation: CD3 divides cost of delay by duration.
+      - id: rice-steps-order
+        kind: order
+        prompt: Put the steps to apply RICE with judgment in order.
+        steps:
+          - Filter by strategy
+          - Estimate reach with real data
+          - Assign impact and confidence with evidence
+          - Estimate effort in a common unit
+          - Calculate and debate the assumptions
+        explanation: The score is for discussing assumptions.
+      - id: cd3-sequence-order
+        kind: order
+        prompt: "Order by CD3: A (€20,000/week, 4 weeks), B (€12,000/week, 6 weeks), C (€3,000/week, 2 weeks)."
+        steps:
+          - A (CD3 5,000)
+          - B (CD3 2,000)
+          - C (CD3 1,500)
+        explanation: Highest CD3 first.
+      - id: reinertsen-fill
+        kind: fill
+        prompt: The author who introduced Cost of Delay to product development is Don ______.
+        accept:
+          - Reinertsen
+          - reinertsen
+        explanation: "*The Principles of Product Development Flow*."
+      - id: intercom-fill
+        kind: fill
+        prompt: The company that popularized the RICE framework is ______.
+        accept:
+          - Intercom
+          - intercom
+        explanation: Sean McBride described it on its blog.

@@ -1,214 +1,473 @@
 type: SIMULATION
 content:
   es:
-    title: 'Incidente en PayMesh: triaje con EPSS v4 y respuesta cloud'
-    intro: 'Lunes 09:00. Eres responsable de seguridad cloud en la fintech PayMesh. El escáner dispara tres alertas simultáneas en producción y debes dirigir el triaje y la respuesta.'
+    title: "Incidente en PayMesh: triaje con EPSS v4 y respuesta cloud"
+    intro: "Lunes 09:00. Eres responsable de seguridad cloud en la fintech PayMesh. Llegan tres avisos a la vez: una vulnerabilidad con CVSS 9,8 en el servicio interno de informes (sin exposición a Internet, EPSS 0,02); una con CVSS 7,5 en la librería de imágenes del servicio público de subida de documentos (en el catálogo KEV, EPSS 0,94); y una alerta de GuardDuty por llamadas a la API de AWS desde una IP desconocida con las credenciales del rol del servicio de subidas."
     competencies:
-      - { id: triaje, label: Triaje basado en riesgo (CVSS + EPSS v4 + KEV) }
-      - { id: contencion, label: Contención forense y rotación }
-      - { id: comunicacion, label: Comunicación y gobierno del incidente }
+      - id: triaje
+        label: Triaje basado en riesgo (CVSS + EPSS v4 + KEV)
+      - id: contencion
+        label: Contención forense y rotación
+      - id: comunicacion
+        label: Comunicación y gobierno del incidente
     start: inicio
     nodes:
       inicio:
-        text: 'El panel muestra tres vulnerabilidades: (A) CVE-A con CVSS 9.8, EPSS v4 0.012, fuera de CISA KEV, en un proceso batch interno cuya función vulnerable no es alcanzable según VEX; (B) CVE-B con CVSS 7.8, EPSS v4 0.89 y EN CISA KEV, en el gateway público `edge-proxy` que tiene un rol IAM con lectura a buckets S3 de liquidaciones; (C) CVE-C con CVSS 8.1, EPSS v4 0.04, fuera de KEV, en una herramienta interna de documentación. ¿Cómo priorizas?'
+        text: ¿Por dónde empiezas?
         choices:
-          - text: 'Escalar CVE-B como P0 (en CISA KEV, EPSS v4 0.89 y expuesto con rol S3), pasar CVE-A a mantenimiento planificado y revisar de inmediato logs de `edge-proxy` y CloudTrail buscando explotación.'
-            next: evidencia
-            effects: { triaje: 2 }
-            feedback: Combinaste explotación confirmada (KEV), probabilidad a 30 días (EPSS v4) y exposición real en lugar de dejarte llevar solo por CVSS.
-          - text: 'Atacar primero CVE-A porque su CVSS 9.8 es el más alto y planificar CVE-B para el sprint de esta semana.'
-            next: brecha_tardia
-            effects: { triaje: -2 }
-            feedback: Priorizar únicamente por CVSS dejó sin atender un fallo explotado activamente en un servicio expuesto a internet.
-          - text: 'Congelar todos los despliegues y exigir parchear las tres vulnerabilidades en paralelo antes de revisar logs.'
-            next: brecha_tardia
-            effects: { triaje: -1 }
-            feedback: Diluir el esfuerzo sin revisar indicadores de compromiso retrasó detectar la intrusión en curso.
-      brecha_tardia:
-        text: 'Cuatro horas después, GuardDuty alerta de lecturas inusuales en el bucket S3 de liquidaciones usando la sesión del rol de `edge-proxy` desde una IP externa: CVE-B fue explotada mientras el equipo atendía otras tareas. ¿Cuál es tu acción inmediata?'
+          - text: "Tratar la vulnerabilidad en KEV y la alerta de GuardDuty como un incidente activo: declarar un P1 y contener el servicio de subidas."
+            next: contencion
+            effects: &a1
+              triaje: 3
+              comunicacion: 1
+            feedback: "Unes las señales: explotación conocida, activo expuesto y actividad sospechosa con su identidad."
+          - text: Parchear primero la vulnerabilidad con CVSS 9,8, que es la de mayor puntuación.
+            next: cvss_primero
+            effects: &a2
+              triaje: -2
+            feedback: "La puntuación mide gravedad potencial, no riesgo real: ese servicio no está expuesto y su EPSS es bajo."
+          - text: Abrir tres tickets ordenados por CVSS y seguir con la planificación de la semana.
+            next: tickets
+            effects: &a3
+              triaje: -2
+              comunicacion: -1
+            feedback: Tratas como rutina una alerta que indica un ataque en curso.
+      cvss_primero:
+        text: Tras dos horas parcheando el servicio interno, GuardDuty muestra llamadas `ListBuckets` y `GetObject` desde la misma IP. ¿Qué haces?
         choices:
-          - text: 'Preservar logs y CloudTrail, aislar la red de `edge-proxy`, revocar sesiones IAM activas con `aws:TokenIssueTime`, desplegar imagen parcheada firmada con SLSA, auditar persistencia IAM, rotar secretos y escalar con hechos a Legal y clientes.'
-            next: final_tardio
-            effects: { contencion: 2, comunicacion: 1 }
-            feedback: Ejecutaste la secuencia técnica y legal correcta, aunque el triaje inicial ya permitió horas de exfiltración.
-          - text: 'Ejecutar `kubectl delete pod` en todo `edge-proxy` para expulsar al atacante de inmediato sin volcar logs ni aislar antes.'
-            next: final_sin_forense
-            effects: { contencion: -2 }
-            feedback: Destruir los pods sin preservar evidencia borró rastros forenses críticos y no revocó las sesiones IAM ya exfiltradas.
-      evidencia:
-        text: 'Al revisar de inmediato, hallas peticiones con el payload de CVE-B hace 40 minutos en `edge-proxy`, seguidas en CloudTrail por `sts:GetCallerIdentity` y `s3:ListBucket` desde la sesión temporal del contenedor. ¿Cómo contienes?'
+          - text: Parar, declarar un P1 y contener el servicio de subidas.
+            next: contencion
+            effects: &a4
+              triaje: 1
+            feedback: Corriges la prioridad, aunque el atacante ya ha tenido dos horas.
+          - text: Terminar el parche en curso y después ocuparte de la alerta.
+            next: exfiltracion
+            effects: &a5
+              triaje: -2
+            feedback: El ataque sigue mientras terminas una tarea de bajo riesgo.
+          - text: Bloquear la IP en el WAF y seguir con el parche.
+            next: bloqueo_ip
+            effects: &a6
+              contencion: -1
+            feedback: Bloquear una IP no invalida las credenciales que el atacante ya tiene.
+      tickets:
+        text: Al día siguiente, el equipo de datos avisa de un tráfico de salida inusual desde el bucket de documentos. ¿Qué haces?
         choices:
-          - text: 'Capturar telemetría forense (logs de pod, CloudTrail, VPC Flow Logs), aplicar una política de red que bloquee el tráfico saliente de los pods comprometidos y adjuntar un `Deny` por `aws:TokenIssueTime` al rol IAM.'
-            next: rotacion
-            effects: { contencion: 2 }
-            feedback: Preservaste evidencia, cortaste la exfiltración y revocaste sesiones activas antes de tocar credenciales.
-          - text: 'Rotar de inmediato todos los secretos y llaves de base de datos mientras `edge-proxy` sigue recibiendo tráfico sin parchear y sin revisar persistencia.'
-            next: final_persistencia
-            effects: { contencion: -2 }
-            feedback: Con la puerta aún abierta, el atacante capturó las credenciales recién rotadas en cuestión de minutos.
-          - text: 'Terminar de inmediato todas las instancias de `edge-proxy` para cortar la brecha sin guardar snapshots ni logs.'
-            next: final_sin_forense
-            effects: { contencion: -2 }
-            feedback: Sin telemetría forense ni revocación de sesiones IAM, perdiste visibilidad del alcance real y dejaste tokens temporales activos.
-      rotacion:
-        text: 'Los pods comprometidos están aislados, la telemetría está preservada y las sesiones IAM anteriores quedaron revocadas. ¿Cuál es la secuencia correcta de erradicación y recuperación?'
+          - text: Declarar un P1 de inmediato y tomar el mando de la respuesta.
+            next: exfiltracion
+            effects: &a7
+              comunicacion: 1
+            feedback: Reaccionas, pero el atacante ha tenido un día entero.
+          - text: Asignar el ticket de la vulnerabilidad en KEV al siguiente sprint.
+            next: final_caida
+            effects: &a8
+              triaje: -3
+            feedback: Ignoras la evidencia de un ataque en curso.
+          - text: Bloquear la IP de la alerta original en el WAF.
+            next: bloqueo_ip
+            effects: &a9
+              contencion: -1
+            feedback: Una medida de red no resuelve el uso de credenciales robadas.
+      bloqueo_ip:
+        text: Veinte minutos después, el atacante vuelve desde otra IP con las mismas credenciales. ¿Qué haces?
         choices:
-          - text: 'Reconstruir y desplegar `edge-proxy` parcheado desde un artefacto limpio firmado con proveniencia SLSA, auditar CloudTrail buscando persistencia (nuevos roles, usuarios o políticas S3) y solo entonces rotar los secretos accesibles por el rol comprometido.'
+          - text: Revocar las sesiones del rol y aislar el servicio de subidas.
+            next: contencion
+            effects: &a10
+              contencion: 2
+            feedback: "Atacas el problema real: la identidad comprometida."
+          - text: Bloquear también la IP nueva.
+            next: exfiltracion
+            effects: &a11
+              contencion: -2
+            feedback: El atacante puede cambiar de IP indefinidamente.
+          - text: Reiniciar los contenedores del servicio para expulsarlo.
+            next: evidencia_perdida
+            effects: &a12
+              contencion: -2
+            feedback: Pierdes el estado de los contenedores y las credenciales robadas siguen siendo válidas.
+      contencion:
+        text: Has declarado el P1. ¿Cómo contienes el servicio de subidas?
+        choices:
+          - text: Aislarlo con un grupo de seguridad sin reglas, revocar las sesiones del rol con una denegación por fecha de emisión y hacer *snapshots* de los volúmenes.
+            next: alcance
+            effects: &a13
+              contencion: 3
+            feedback: Cortas el acceso y conservas las evidencias para el análisis.
+          - text: Terminar las instancias y redesplegar una versión limpia.
+            next: evidencia_perdida
+            effects: &a14
+              contencion: -2
+            feedback: Destruyes evidencias, y las credenciales robadas siguen siendo válidas.
+          - text: Rotar solo las credenciales del rol y mantener el servicio en línea.
+            next: rotacion_parcial
+            effects: &a15
+              contencion: -1
+            feedback: El servicio sigue vulnerable y puede haber otros secretos expuestos.
+      exfiltracion:
+        text: CloudTrail muestra que se han descargado 2 300 documentos de identidad y que el atacante sigue activo. ¿Qué haces?
+        choices:
+          - text: Aislar el servicio, revocar las sesiones del rol y hacer *snapshots* antes de tocar nada más.
+            next: alcance
+            effects: &a16
+              contencion: 2
+            feedback: Contienes correctamente, aunque tarde.
+          - text: Terminar todo el servicio y redesplegar desde cero.
+            next: evidencia_perdida
+            effects: &a17
+              contencion: -2
+            feedback: Eliminas lo que necesitarías para saber qué más se llevó.
+          - text: Rotar solo las credenciales del rol.
+            next: rotacion_parcial
+            effects: &a18
+              contencion: -1
+            feedback: Una medida parcial ante un atacante que ya ha tenido tiempo de moverse.
+      evidencia_perdida:
+        text: Las instancias ya no existen y no hay *snapshots*. Solo quedan CloudTrail y los logs de acceso de S3. ¿Qué haces?
+        choices:
+          - text: Reconstruir el alcance con CloudTrail y los logs de S3, revocar las sesiones del rol y endurecer el servicio antes de volver a publicarlo.
+            next: alcance
+            effects: &a19
+              contencion: 1
+            feedback: Recuperas lo que puedes de los registros que quedan.
+          - text: Concluir que no hubo acceso a datos, ya que no se encuentran pruebas.
+            next: final_fragil
+            effects: &a20
+              comunicacion: -3
+            feedback: Ausencia de evidencias no es evidencia de ausencia, sobre todo si las destruiste.
+          - text: Redesplegar la misma imagen para recuperar el servicio cuanto antes.
+            next: final_caida
+            effects: &a21
+              contencion: -3
+            feedback: La imagen sigue teniendo la vulnerabilidad explotada.
+      rotacion_parcial:
+        text: Una hora después, aparecen accesos a la base de datos con las credenciales que estaban en las variables de entorno del contenedor. ¿Qué haces?
+        choices:
+          - text: Aislar el servicio y rotar todas las credenciales que el contenedor podía ver.
+            next: alcance
+            effects: &a22
+              contencion: 2
+            feedback: Rotas todo lo expuesto, no solo lo que sabes usado.
+          - text: Cambiar solo la contraseña de la base de datos.
+            next: final_fragil
+            effects: &a23
+              contencion: -2
+            feedback: Sigues persiguiendo cada credencial cuando aparece, en lugar de cerrar el acceso.
+          - text: Esperar a más alertas para entender el patrón.
+            next: final_caida
+            effects: &a24
+              contencion: -3
+            feedback: El atacante tiene tiempo para moverse a otros sistemas.
+      alcance:
+        text: El análisis confirma la descarga de 2 300 documentos de identidad desde un bucket al que el rol accedía por un permiso heredado. ¿Cuál es el siguiente paso?
+        choices:
+          - text: Rotar todas las credenciales visibles para el servicio, conservar los registros, documentar el alcance e implicar a legal y a protección de datos.
             next: comunicacion
-            effects: { contencion: 2, triaje: 1 }
-            feedback: Cerraste el vector con artefactos verificables, descartaste persistencia y rotaste credenciales en el momento seguro.
-          - text: 'Aplicar un parche manual por SSH dentro de los contenedores en ejecución para volver en cinco minutos y omitir la auditoría de persistencia IAM.'
-            next: final_persistencia
-            effects: { contencion: -2 }
-            feedback: Parchear en caliente mantiene un entorno posiblemente adulterado y deja sin detectar accesos persistentes creados por el atacante.
-      comunicacion:
-        text: 'El servicio opera ya sobre imágenes limpias verificadas. El análisis forense confirma que se listó el bucket y se descargaron 4 archivos CSV de liquidación de comercios corporativos antes de la contención. ¿Cómo comunicas el incidente?'
+            effects: &a25
+              contencion: 2
+              comunicacion: 2
+            feedback: Cierras el acceso y activas a tiempo a quien debe decidir la notificación.
+          - text: Rotar solo las credenciales del rol y dar por cerrado el incidente técnico.
+            next: comunicacion
+            effects: &a26
+              contencion: -2
+            feedback: Dejas sin rotar secretos que el atacante pudo leer.
+          - text: Mantener la investigación dentro del equipo técnico hasta tener todos los detalles.
+            next: retraso_legal
+            effects: &a27
+              comunicacion: -2
+            feedback: Los plazos legales empiezan a correr aunque no avises.
+      retraso_legal:
+        text: "Es el cuarto día. Legal se entera del incidente: el plazo de 72 horas del RGPD para notificar a la autoridad ya ha vencido. ¿Qué haces?"
         choices:
-          - text: 'Enviar un informe factual con marcas de tiempo a dirección y Legal/DPO para activar plazos regulatorios (como 72 h donde aplique), notificar con transparencia el alcance confirmado a los 4 comercios afectados y agendar un postmortem sin culpas.'
-            next: final_ejemplar
-            effects: { comunicacion: 2 }
-            feedback: Comunicación precisa, verificable y alineada con requisitos legales y confianza del cliente.
-          - text: 'Esperar 10 días hasta terminar el postmortem completo antes de avisar a Legal o a los comercios afectados para evitar alarmas.'
-            next: final_opaco
-            effects: { comunicacion: -2 }
-            feedback: Ocultar un acceso confirmado incumple plazos regulatorios y destruye la confianza cuando los clientes se enteran por terceros.
-          - text: 'Enviar un correo masivo a todos los clientes asegurando que «no se accedió a ningún dato» mientras el equipo termina de revisar el resto de buckets.'
-            next: final_opaco
-            effects: { comunicacion: -2 }
-            feedback: Afirmar hechos no verificados obliga a rectificar después y expone a la empresa a sanciones y crisis reputacional.
-      final_ejemplar:
-        text: Fin de la simulación.
+          - text: Notificar ahora, explicando el retraso, y fijar un procedimiento para que legal entre en las primeras horas.
+            next: priorizacion
+            effects: &a28
+              comunicacion: 1
+            feedback: Corriges el rumbo con transparencia, aunque el retraso tendrá consecuencias.
+          - text: "No notificar: 2 300 documentos son pocos para preocupar a la autoridad."
+            next: final_fragil
+            effects: &a29
+              comunicacion: -3
+            feedback: Los documentos de identidad son datos de alto riesgo; ocultarlo agrava la situación.
+          - text: Negarlo cuando un periodista pregunta por una posible filtración.
+            next: final_caida
+            effects: &a30
+              comunicacion: -3
+            feedback: Negar una brecha confirmada destruye la confianza y multiplica el daño.
+      comunicacion:
+        text: ¿Cómo gestionas la comunicación del incidente?
+        choices:
+          - text: Notificar a la autoridad dentro de las 72 horas, preparar un aviso claro para los clientes afectados y mantener actualizaciones internas con cadencia fija.
+            next: priorizacion
+            effects: &a31
+              comunicacion: 3
+            feedback: Cumples los plazos y explicas con hechos qué pasó y qué deben hacer los afectados.
+          - text: Comunicar solo «un incidente menor ya resuelto».
+            next: priorizacion
+            effects: &a32
+              comunicacion: -2
+            feedback: Minimizar una exposición de documentos de identidad erosiona la confianza cuando se conocen los hechos.
+          - text: Esperar a tener todos los detalles antes de notificar, aunque se superen las 72 horas.
+            next: retraso_legal
+            effects: &a33
+              comunicacion: -2
+            feedback: La notificación puede completarse por fases; el plazo no espera.
+      priorizacion:
+        text: Pasado el incidente, quedan 1 240 hallazgos abiertos, 312 con CVSS alto o crítico. ¿Cómo cambias la priorización?
+        choices:
+          - text: "Niveles por riesgo: KEV en activos expuestos en 72 horas, EPSS alto en una semana y el resto por plazos; recálculo diario."
+            next: final_ideal
+            effects: &a34
+              triaje: 3
+            feedback: De 312 urgencias pasas a 15 tareas que reducen el riesgo real esta semana.
+          - text: Mantener el orden por CVSS, pero con más personas.
+            next: final_fragil
+            effects: &a35
+              triaje: -2
+            feedback: Más esfuerzo en el mismo orden que dejó una vulnerabilidad explotada en el puesto 180.
+          - text: Congelar el desarrollo dos semanas para corregirlo todo.
+            next: final_parcial
+            effects: &a36
+              triaje: -1
+            feedback: Reduces deuda, pero sin criterio de riesgo y con un coste alto para el negocio.
+      final_ideal:
+        text: Fin del incidente.
         ending:
-          title: Respuesta DevSecOps ejemplar
-          text: 'Priorizaste con CISA KEV y EPSS v4, contuviste preservando evidencia forense, cerraste el vector con artefactos firmados antes de rotar credenciales y comunicaste el alcance confirmado con transparencia y rigor legal.'
+          title: Respuesta madura
+          text: Uniste las señales correctas, contuviste preservando evidencias, rotaste todo lo expuesto, notificaste en plazo y cambiaste la priorización para que no vuelva a pasar.
           score: 1
-      final_tardio:
-        text: Fin de la simulación.
+      final_parcial:
+        text: Fin del incidente.
         ending:
-          title: Recuperación sólida tras un triaje tardío
-          text: 'La respuesta posterior al incidente fue ordenada, pero guiarte por CVSS en lugar de KEV y EPSS v4 regaló cuatro horas de ventaja al atacante sobre datos de liquidación.'
-          score: 0.6
-      final_opaco:
-        text: Fin de la simulación.
+          title: Incidente bien llevado, deuda mal priorizada
+          text: La respuesta fue sólida, pero la gestión de vulnerabilidades sigue sin un criterio de riesgo sostenible.
+          score: 0.7
+      final_fragil:
+        text: Fin del incidente.
         ending:
-          title: Contención técnica válida, fallo de comunicación y cumplimiento
-          text: 'Resolviste bien la parte técnica, pero ocultar evidencia o emitir afirmaciones prematuras incumple plazos legales de notificación y agrava el daño reputacional.'
-          score: 0.45
-      final_sin_forense:
-        text: Fin de la simulación.
+          title: Contenido a medias
+          text: El incidente terminó con evidencias perdidas, credenciales sin rotar o una comunicación deficiente. El riesgo de repetición es alto.
+          score: 0.4
+      final_caida:
+        text: Fin del incidente.
         ending:
-          title: Evidencia forense destruida
-          text: 'Eliminar cargas comprometidas sin capturar telemetría ni revocar sesiones IAM impide determinar qué datos salieron realmente y bloquea una notificación precisa a clientes y reguladores.'
-          score: 0.25
-      final_persistencia:
-        text: Fin de la simulación.
-        ending:
-          title: Brecha abierta o persistencia no erradicada
-          text: 'Rotar secretos antes de cerrar la vulnerabilidad o parchear en caliente sin revisar persistencia IAM permite que el atacante conserve acceso tras la supuesta recuperación.'
+          title: Brecha agravada
+          text: Las decisiones permitieron que el atacante siguiera activo o dañaron la confianza de clientes y autoridades. El impacto supera con creces al del ataque inicial.
           score: 0.15
   en:
-    title: 'PayMesh incident: EPSS v4 triage and cloud response'
-    intro: 'Monday 09:00. You lead cloud security at fintech PayMesh. The scanner fires three simultaneous production alerts and you must drive triage and response.'
+    title: "PayMesh incident: EPSS v4 triage and cloud response"
+    intro: "Monday 09:00. You lead cloud security at the fintech PayMesh. Three alerts arrive at once: a CVSS 9.8 vulnerability in the internal reporting service (not internet-facing, EPSS 0.02); a CVSS 7.5 one in the image library of the public document upload service (in the KEV catalog, EPSS 0.94); and a GuardDuty alert for AWS API calls from an unknown IP using the upload service role credentials."
     competencies:
-      - { id: triaje, label: Risk-based triage (CVSS + EPSS v4 + KEV) }
-      - { id: contencion, label: Forensic containment and rotation }
-      - { id: comunicacion, label: Incident communication and governance }
+      - id: triaje
+        label: Risk-based triage (CVSS + EPSS v4 + KEV)
+      - id: contencion
+        label: Forensic containment and rotation
+      - id: comunicacion
+        label: Incident communication and governance
     start: inicio
     nodes:
       inicio:
-        text: 'The dashboard flags three vulnerabilities: (A) CVE-A with CVSS 9.8, EPSS v4 0.012, not in CISA KEV, inside an internal batch job whose vulnerable function is unreachable per VEX; (B) CVE-B with CVSS 7.8, EPSS v4 0.89 and IN CISA KEV, inside the public `edge-proxy` gateway holding an IAM role that reads settlement S3 buckets; (C) CVE-C with CVSS 8.1, EPSS v4 0.04, not in KEV, in an internal docs tool. How do you prioritize?'
+        text: Where do you start?
         choices:
-          - text: 'Escalate CVE-B to P0 (in CISA KEV, EPSS v4 0.89 and internet-facing with S3 access), move CVE-A to planned maintenance and immediately inspect `edge-proxy` and CloudTrail logs for active exploitation.'
-            next: evidencia
-            effects: { triaje: 2 }
-            feedback: You combined confirmed exploitation (KEV), 30-day probability (EPSS v4) and real exposure instead of chasing raw CVSS alone.
-          - text: 'Fix CVE-A first because CVSS 9.8 is the highest score and schedule CVE-B for this week''s sprint.'
-            next: brecha_tardia
-            effects: { triaje: -2 }
-            feedback: Sorting strictly by CVSS left an actively exploited internet-facing flaw unaddressed.
-          - text: 'Freeze all deployments and require teams to patch all three CVEs in parallel before checking any logs.'
-            next: brecha_tardia
-            effects: { triaje: -1 }
-            feedback: Spreading effort without checking indicators of compromise delayed spotting the live intrusion.
-      brecha_tardia:
-        text: 'Four hours later, GuardDuty alerts on unusual reads against the settlement S3 bucket using the `edge-proxy` IAM role from an external IP: CVE-B was exploited while the team worked elsewhere. What is your immediate move?'
+          - text: "Treat the KEV vulnerability and the GuardDuty alert as an active incident: declare a P1 and contain the upload service."
+            next: contencion
+            effects: *a1
+            feedback: "You connect the signals: known exploitation, an exposed asset and suspicious activity with its identity."
+          - text: Patch the CVSS 9.8 vulnerability first, since it has the highest score.
+            next: cvss_primero
+            effects: *a2
+            feedback: "The score measures potential severity, not real risk: that service is not exposed and its EPSS is low."
+          - text: Open three tickets ordered by CVSS and carry on with the weekly plan.
+            next: tickets
+            effects: *a3
+            feedback: You treat as routine an alert that signals an ongoing attack.
+      cvss_primero:
+        text: After two hours patching the internal service, GuardDuty shows `ListBuckets` and `GetObject` calls from the same IP. What do you do?
         choices:
-          - text: 'Preserve logs and CloudTrail, quarantine `edge-proxy` network egress, revoke active IAM sessions via `aws:TokenIssueTime`, deploy a clean SLSA-signed patched image, audit IAM persistence, rotate secrets and escalate factually to Legal and clients.'
-            next: final_tardio
-            effects: { contencion: 2, comunicacion: 1 }
-            feedback: You executed the right technical and legal sequence, though the initial triage already cost four hours of exfiltration.
-          - text: 'Run `kubectl delete pod` across `edge-proxy` to evict the attacker immediately without capturing logs or isolating first.'
-            next: final_sin_forense
-            effects: { contencion: -2 }
-            feedback: Deleting pods without capturing evidence erased critical forensic telemetry and left already exfiltrated IAM tokens active.
-      evidencia:
-        text: 'Immediate inspection reveals requests carrying the CVE-B exploit payload 40 minutes ago on `edge-proxy`, followed in CloudTrail by `sts:GetCallerIdentity` and `s3:ListBucket` from the container''s temporary session. How do you contain it?'
+          - text: Stop, declare a P1 and contain the upload service.
+            next: contencion
+            effects: *a4
+            feedback: You correct the priority, although the attacker has already had two hours.
+          - text: Finish the current patch and deal with the alert afterwards.
+            next: exfiltracion
+            effects: *a5
+            feedback: The attack continues while you finish a low-risk task.
+          - text: Block the IP in the WAF and continue patching.
+            next: bloqueo_ip
+            effects: *a6
+            feedback: Blocking an IP does not invalidate the credentials the attacker already holds.
+      tickets:
+        text: The next day, the data team reports unusual egress traffic from the documents bucket. What do you do?
         choices:
-          - text: 'Preserve forensic telemetry (pod logs, CloudTrail, VPC Flow Logs), apply a network policy blocking egress from the compromised pods and attach an `aws:TokenIssueTime` Deny policy to the IAM role.'
-            next: rotacion
-            effects: { contencion: 2 }
-            feedback: You preserved evidence, cut off exfiltration and revoked active sessions before touching credentials.
-          - text: 'Immediately rotate all database secrets and keys while `edge-proxy` keeps serving unpatched internet traffic and skip checking for persistence.'
-            next: final_persistencia
-            effects: { contencion: -2 }
-            feedback: With the entry hole still open, the attacker harvested the freshly rotated credentials within minutes.
-          - text: 'Terminate every `edge-proxy` instance right away to stop the bleeding without taking snapshots or saving logs.'
-            next: final_sin_forense
-            effects: { contencion: -2 }
-            feedback: Without forensic telemetry or IAM session revocation, you lost visibility into breach scope and left temporary tokens active.
-      rotacion:
-        text: 'Compromised pods are quarantined, telemetry is preserved and prior IAM sessions are revoked. What is the right eradication and recovery sequence?'
+          - text: Declare a P1 immediately and take command of the response.
+            next: exfiltracion
+            effects: *a7
+            feedback: You react, but the attacker has had a whole day.
+          - text: Assign the KEV vulnerability ticket to the next sprint.
+            next: final_caida
+            effects: *a8
+            feedback: You ignore the evidence of an ongoing attack.
+          - text: Block the original alert IP in the WAF.
+            next: bloqueo_ip
+            effects: *a9
+            feedback: A network measure does not address the use of stolen credentials.
+      bloqueo_ip:
+        text: Twenty minutes later, the attacker returns from another IP with the same credentials. What do you do?
         choices:
-          - text: 'Rebuild and deploy patched `edge-proxy` from a clean, signed SLSA-verified image, audit CloudTrail for persistence (new IAM users, roles or S3 policy changes) and only then rotate secrets reachable by the compromised role.'
+          - text: Revoke the role sessions and isolate the upload service.
+            next: contencion
+            effects: *a10
+            feedback: "You address the real problem: the compromised identity."
+          - text: Block the new IP as well.
+            next: exfiltracion
+            effects: *a11
+            feedback: The attacker can switch IPs indefinitely.
+          - text: Restart the service containers to kick the attacker out.
+            next: evidencia_perdida
+            effects: *a12
+            feedback: You lose the container state and the stolen credentials remain valid.
+      contencion:
+        text: You have declared the P1. How do you contain the upload service?
+        choices:
+          - text: Isolate it with an empty security group, revoke role sessions with a deny on token issue time and take volume *snapshots*.
+            next: alcance
+            effects: *a13
+            feedback: You cut off access and keep the evidence for analysis.
+          - text: Terminate the instances and redeploy a clean version.
+            next: evidencia_perdida
+            effects: *a14
+            feedback: You destroy evidence, and the stolen credentials remain valid.
+          - text: Rotate only the role credentials and keep the service online.
+            next: rotacion_parcial
+            effects: *a15
+            feedback: The service is still vulnerable and other secrets may be exposed.
+      exfiltracion:
+        text: CloudTrail shows 2,300 identity documents downloaded and the attacker still active. What do you do?
+        choices:
+          - text: Isolate the service, revoke role sessions and take *snapshots* before touching anything else.
+            next: alcance
+            effects: *a16
+            feedback: You contain correctly, if late.
+          - text: Terminate the whole service and redeploy from scratch.
+            next: evidencia_perdida
+            effects: *a17
+            feedback: You remove what you would need to know what else was taken.
+          - text: Rotate only the role credentials.
+            next: rotacion_parcial
+            effects: *a18
+            feedback: A partial measure against an attacker who has had time to move.
+      evidencia_perdida:
+        text: The instances are gone and there are no *snapshots*. Only CloudTrail and the S3 access logs remain. What do you do?
+        choices:
+          - text: Rebuild the scope from CloudTrail and S3 logs, revoke role sessions and harden the service before republishing it.
+            next: alcance
+            effects: *a19
+            feedback: You recover what you can from the remaining logs.
+          - text: Conclude there was no data access, since no evidence is found.
+            next: final_fragil
+            effects: *a20
+            feedback: Absence of evidence is not evidence of absence, especially if you destroyed it.
+          - text: Redeploy the same image to restore service as soon as possible.
+            next: final_caida
+            effects: *a21
+            feedback: The image still has the exploited vulnerability.
+      rotacion_parcial:
+        text: An hour later, database access appears using the credentials that sat in the container environment variables. What do you do?
+        choices:
+          - text: Isolate the service and rotate every credential the container could see.
+            next: alcance
+            effects: *a22
+            feedback: You rotate everything exposed, not only what you know was used.
+          - text: Change only the database password.
+            next: final_fragil
+            effects: *a23
+            feedback: You keep chasing each credential as it appears instead of closing access.
+          - text: Wait for more alerts to understand the pattern.
+            next: final_caida
+            effects: *a24
+            feedback: The attacker gets time to move to other systems.
+      alcance:
+        text: The analysis confirms 2,300 identity documents downloaded from a bucket the role reached through an inherited permission. What is the next step?
+        choices:
+          - text: Rotate every credential visible to the service, keep the logs, document the scope and bring in legal and data protection.
             next: comunicacion
-            effects: { contencion: 2, triaje: 1 }
-            feedback: You closed the entry vector with verified artifacts, ruled out persistence and rotated credentials at the safe point.
-          - text: 'Hot-patch the running containers over SSH so recovery finishes in five minutes and skip the IAM persistence audit.'
-            next: final_persistencia
-            effects: { contencion: -2 }
-            feedback: Live patching preserves a potentially tampered runtime and leaves attacker-created persistent access undetected.
-      comunicacion:
-        text: 'Service is back on clean verified images. Forensics confirm the bucket was listed and 4 corporate merchant settlement CSV files were downloaded before containment. How do you communicate the incident?'
+            effects: *a25
+            feedback: You close access and bring in, in time, those who must decide on notification.
+          - text: Rotate only the role credentials and consider the technical incident closed.
+            next: comunicacion
+            effects: *a26
+            feedback: You leave unrotated secrets the attacker could have read.
+          - text: Keep the investigation within the technical team until every detail is known.
+            next: retraso_legal
+            effects: *a27
+            feedback: Legal deadlines start running whether or not you notify anyone.
+      retraso_legal:
+        text: "It is day four. Legal learns about the incident: the 72-hour GDPR deadline to notify the authority has already passed. What do you do?"
         choices:
-          - text: 'Deliver a factual, time-stamped brief to leadership and Legal/DPO to start statutory notification clocks (such as 72 h where applicable), transparently notify the 4 affected merchants with confirmed scope and schedule a blameless postmortem.'
-            next: final_ejemplar
-            effects: { comunicacion: 2 }
-            feedback: Accurate, verifiable communication aligned with regulatory timelines and customer trust.
-          - text: 'Wait 10 days until the entire postmortem is complete before informing Legal or the affected merchants to avoid causing alarm.'
-            next: final_opaco
-            effects: { comunicacion: -2 }
-            feedback: Withholding confirmed access violates statutory deadlines and shatters trust when clients learn from third parties.
-          - text: 'Blast an email to all customers claiming "no data was accessed" while forensics is still auditing the remaining buckets.'
-            next: final_opaco
-            effects: { comunicacion: -2 }
-            feedback: Publishing unverified assurances forces painful retractions and creates legal and reputational fallout.
-      final_ejemplar:
-        text: End of simulation.
+          - text: Notify now, explaining the delay, and set a procedure so legal joins in the first hours.
+            next: priorizacion
+            effects: *a28
+            feedback: You correct course transparently, although the delay will have consequences.
+          - text: "Do not notify: 2,300 documents are too few to worry the authority."
+            next: final_fragil
+            effects: *a29
+            feedback: Identity documents are high-risk data; hiding it makes things worse.
+          - text: Deny it when a journalist asks about a possible leak.
+            next: final_caida
+            effects: *a30
+            feedback: Denying a confirmed breach destroys trust and multiplies the damage.
+      comunicacion:
+        text: How do you handle the incident communication?
+        choices:
+          - text: Notify the authority within 72 hours, prepare a clear notice for affected customers and keep internal updates on a fixed cadence.
+            next: priorizacion
+            effects: *a31
+            feedback: You meet the deadlines and explain with facts what happened and what those affected should do.
+          - text: Communicate only "a minor incident, already resolved".
+            next: priorizacion
+            effects: *a32
+            feedback: Downplaying an exposure of identity documents erodes trust once the facts come out.
+          - text: Wait for every detail before notifying, even if 72 hours pass.
+            next: retraso_legal
+            effects: *a33
+            feedback: Notification can be completed in phases; the deadline does not wait.
+      priorizacion:
+        text: After the incident, 1,240 findings remain open, 312 with high or critical CVSS. How do you change prioritization?
+        choices:
+          - text: "Risk tiers: KEV on exposed assets within 72 hours, high EPSS within a week and the rest by deadline; recomputed daily."
+            next: final_ideal
+            effects: *a34
+            feedback: From 312 emergencies you move to 15 tasks that reduce real risk this week.
+          - text: Keep CVSS order, but with more people.
+            next: final_fragil
+            effects: *a35
+            feedback: More effort in the same order that left an exploited vulnerability at position 180.
+          - text: Freeze development for two weeks to fix everything.
+            next: final_parcial
+            effects: *a36
+            feedback: You reduce debt, but with no risk criterion and at a high business cost.
+      final_ideal:
+        text: End of the incident.
         ending:
-          title: Exemplary DevSecOps response
-          text: 'You prioritized using CISA KEV and EPSS v4, contained while preserving forensic evidence, closed the entry vector with signed artifacts before rotating credentials and communicated confirmed scope with legal rigor and transparency.'
+          title: Mature response
+          text: You connected the right signals, contained while preserving evidence, rotated everything exposed, notified on time and changed prioritization so it does not happen again.
           score: 1
-      final_tardio:
-        text: End of simulation.
+      final_parcial:
+        text: End of the incident.
         ending:
-          title: Solid recovery after delayed triage
-          text: 'Your post-incident response was disciplined, but chasing CVSS instead of KEV and EPSS v4 gave the attacker a four-hour head start on settlement data.'
-          score: 0.6
-      final_opaco:
-        text: End of simulation.
+          title: Well-handled incident, poorly prioritized debt
+          text: The response was solid, but vulnerability management still lacks a sustainable risk criterion.
+          score: 0.7
+      final_fragil:
+        text: End of the incident.
         ending:
-          title: Sound technical containment, failed communication and compliance
-          text: 'You handled the technical containment well, but delaying disclosure or making premature claims breaches statutory notification duties and compounds reputational damage.'
-          score: 0.45
-      final_sin_forense:
-        text: End of simulation.
+          title: Half contained
+          text: The incident ended with lost evidence, unrotated credentials or poor communication. The risk of a repeat is high.
+          score: 0.4
+      final_caida:
+        text: End of the incident.
         ending:
-          title: Forensic evidence destroyed
-          text: 'Deleting compromised workloads before capturing telemetry and revoking IAM sessions makes it impossible to prove true breach scope or deliver accurate notices to clients and regulators.'
-          score: 0.25
-      final_persistencia:
-        text: End of simulation.
-        ending:
-          title: Open entry vector or unremoved persistence
-          text: 'Rotating secrets before closing the vulnerability or hot-patching live containers without hunting IAM persistence lets the attacker keep access after recovery.'
+          title: Breach made worse
+          text: The decisions let the attacker stay active or damaged the trust of customers and authorities. The impact far exceeds that of the initial attack.
           score: 0.15

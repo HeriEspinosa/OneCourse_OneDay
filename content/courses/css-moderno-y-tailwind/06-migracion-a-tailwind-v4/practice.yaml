@@ -1,0 +1,504 @@
+type: SIMULATION
+content:
+  es:
+    title: Tailwind v4 en un monorepo de 300 componentes
+    intro: "Lideras el *frontend* de una plataforma de reservas: cuatro aplicaciones y una librería de 300 componentes en Tailwind v3, con estilos `@apply` en componentes de Vue. El equipo quiere pasar a Tailwind v4 este mismo *sprint* por la velocidad de compilación. El panel de administración lo usan empleados en ordenadores corporativos."
+    competencies:
+      - id: compatibilidad
+        label: Compatibilidad y alcance
+      - id: fidelidad
+        label: Fidelidad visual
+      - id: despliegue
+        label: Despliegue seguro
+    start: inicio
+    nodes:
+      inicio:
+        text: ¿Cómo empiezas?
+        choices:
+          - text: Revisar las analíticas de navegadores de cada aplicación, inventariar los usos de `@apply` y planificar.
+            next: alcance
+            effects: &a1
+              compatibilidad: 3
+            feedback: Conoces el terreno antes de tocar nada.
+          - text: Ejecutar la herramienta de actualización en la rama principal y publicar el viernes.
+            next: viernes
+            effects: &a2
+              despliegue: -3
+            feedback: Un cambio amplio, sin revisión ni pruebas, justo antes del fin de semana.
+          - text: Reescribir todos los componentes desde cero en v4.
+            next: reescritura
+            effects: &a3
+              despliegue: -2
+            feedback: Conviertes una migración en un proyecto enorme y arriesgado.
+      viernes:
+        text: "El lunes: bordes de tablas negros, anillos de foco finísimos y el panel de administración sin estilos. ¿Qué haces?"
+        choices:
+          - text: Revertir el cambio y planificar la migración con datos.
+            next: alcance
+            effects: &a4
+              despliegue: 1
+            feedback: Recuperas la estabilidad y empiezas bien, aunque tarde.
+          - text: Corregir cada queja con un parche en producción.
+            next: parches
+            effects: &a5
+              fidelidad: -2
+            feedback: Persigues síntomas sin entender las causas.
+          - text: Pedir a los empleados del panel que actualicen su navegador.
+            next: panel_roto
+            effects: &a6
+              compatibilidad: -2
+            feedback: "No controlan esos equipos: los gestiona el departamento de sistemas."
+      reescritura:
+        text: Tras dos meses, la mitad de los componentes están reescritos y ya difieren del diseño original. ¿Qué haces?
+        choices:
+          - text: Parar y migrar con la herramienta de actualización, componente a componente y con revisión.
+            next: alcance
+            effects: &a7
+              despliegue: 1
+            feedback: Vuelves a un enfoque incremental.
+          - text: Continuar hasta terminar la reescritura.
+            next: final_fragil
+            effects: &a8
+              despliegue: -2
+            feedback: Meses sin entregar valor y un diseño que se aleja del original.
+          - text: Publicar mezclando componentes de v3 y v4 en las mismas páginas.
+            next: parches
+            effects: &a9
+              fidelidad: -2
+            feedback: Dos sistemas de estilos que chocan en la misma pantalla.
+      parches:
+        text: Hay 40 parches con valores arbitrarios y la interfaz es inconsistente. ¿Qué haces?
+        choices:
+          - text: Revertir y hacer una migración metódica.
+            next: alcance
+            effects: &a10
+              despliegue: 1
+            feedback: Cortas la deriva antes de que crezca más.
+          - text: Seguir parcheando según lleguen las quejas.
+            next: final_fragil
+            effects: &a11
+              fidelidad: -2
+            feedback: La deuda visual crece sin control.
+          - text: Congelar cambios y añadir pruebas visuales para ver el alcance real.
+            next: pruebas_visuales
+            effects: &a12
+              fidelidad: 1
+            feedback: Por fin mides lo que ha cambiado.
+      panel_roto:
+        text: El 18 % de las visitas al panel vienen de un navegador corporativo antiguo y esos empleados no pueden trabajar. Finanzas escala el problema. ¿Qué haces?
+        choices:
+          - text: Devolver el panel a v3 y planificar el resto con las analíticas de cada aplicación.
+            next: alcance
+            effects: &a13
+              compatibilidad: 2
+            feedback: Separas el alcance según los usuarios reales de cada aplicación.
+          - text: Añadir trucos y *polyfills* para que v4 funcione en ese navegador.
+            next: final_fragil
+            effects: &a14
+              compatibilidad: -2
+            feedback: v4 depende de funciones del navegador que no se pueden emular de forma fiable.
+          - text: Forzar hoy la actualización de navegador en todos los equipos sin coordinar con sistemas.
+            next: final_caida
+            effects: &a15
+              compatibilidad: -3
+            feedback: Rompes otras aplicaciones corporativas y paralizas departamentos.
+      alcance:
+        text: "Las analíticas: las tres aplicaciones públicas tienen un 99,2 % de visitas con navegadores compatibles; el panel, un 18 % con un navegador antiguo. ¿Qué alcance decides?"
+        choices:
+          - text: Migrar las aplicaciones públicas y la librería; el panel sigue en v3 hasta que sistemas actualice los equipos.
+            next: rama
+            effects: &a16
+              compatibilidad: 3
+            feedback: Cada aplicación migra según sus usuarios reales.
+          - text: Migrar todo, panel incluido, y que los usuarios del panel se adapten.
+            next: rama
+            effects: &a17
+              compatibilidad: -2
+            feedback: Dejas sin herramienta de trabajo a casi uno de cada cinco usuarios del panel.
+          - text: Aplazar la migración de forma indefinida.
+            next: final_parcial
+            effects: &a18
+              despliegue: -1
+            feedback: Evitas el riesgo, pero renuncias a las mejoras en las aplicaciones que sí podían migrar.
+      rama:
+        text: En una rama, la herramienta de actualización cambia dependencias y clases. El *diff* muestra que el color de borde y el anillo por defecto ahora son distintos. ¿Qué haces?
+        choices:
+          - text: Restaurar los valores anteriores de forma explícita en la capa base y en `@theme`, y cambiarlos después a propósito.
+            next: apply
+            effects: &a19
+              fidelidad: 3
+            feedback: La migración no altera el diseño; los cambios estéticos se deciden aparte.
+          - text: Aceptar los nuevos valores sin avisar a diseño.
+            next: apply
+            effects: &a20
+              fidelidad: -2
+            feedback: Cambias el aspecto de cientos de pantallas sin decisión de diseño.
+          - text: Descartar el *diff* y buscar y reemplazar clases a mano.
+            next: apply
+            effects: &a21
+              despliegue: -1
+            feedback: Más lento y con más riesgo de olvidos que revisar el resultado de la herramienta.
+      apply:
+        text: Los 42 componentes de Vue que usan `@apply` en su bloque `<style>` fallan al compilar. ¿Qué haces?
+        choices:
+          - text: Añadir `@reference` al CSS principal en cada bloque de estilos.
+            next: pruebas_visuales
+            effects: &a22
+              fidelidad: 2
+            feedback: Los componentes acceden al tema sin duplicar CSS.
+          - text: Importar `tailwindcss` completo en cada componente.
+            next: pruebas_visuales
+            effects: &a23
+              despliegue: -2
+            feedback: Duplicas el CSS base en cada componente y el tamaño se dispara.
+          - text: Sustituir los `@apply` por valores copiados a mano.
+            next: pruebas_visuales
+            effects: &a24
+              fidelidad: -1
+            feedback: Funciona, pero rompes el vínculo con los tokens del tema.
+      pruebas_visuales:
+        text: ¿Cómo verificas que nada ha cambiado visualmente?
+        choices:
+          - text: Capturas de los 300 componentes y de 60 pantallas clave en tres anchos, antes y después.
+            next: diferencias
+            effects: &a25
+              fidelidad: 3
+            feedback: Comparas píxel a píxel lo que ningún humano revisaría entero.
+          - text: Revisar a mano cinco pantallas importantes.
+            next: diferencias_ocultas
+            effects: &a26
+              fidelidad: -2
+            feedback: Cinco pantallas no representan 300 componentes.
+          - text: Confiar en la herramienta de actualización.
+            next: diferencias_ocultas
+            effects: &a27
+              fidelidad: -2
+            feedback: La herramienta no ve las clases construidas dinámicamente.
+      diferencias_ocultas:
+        text: En el entorno de pruebas, el equipo de QA encuentra sombras y radios distintos en varias pantallas que nadie había revisado. ¿Qué haces?
+        choices:
+          - text: Añadir ahora las pruebas visuales completas antes de seguir.
+            next: diferencias
+            effects: &a28
+              fidelidad: 2
+            feedback: Corriges el método de verificación a tiempo.
+          - text: Corregir solo lo encontrado y publicar.
+            next: despliegue
+            effects: &a29
+              fidelidad: -1
+            feedback: Seguro que quedan diferencias que nadie ha visto.
+          - text: "Publicar igualmente: son detalles menores."
+            next: final_fragil
+            effects: &a30
+              fidelidad: -3
+            feedback: Los detalles acumulados degradan la percepción de calidad.
+      diferencias:
+        text: "La comparación encuentra 23 diferencias: 19 regresiones por clases construidas dinámicamente y 4 cambios que parecen mejoras. ¿Qué haces?"
+        choices:
+          - text: Corregir las 19 usando nombres de clase completos y pedir a diseño que apruebe las 4 mejoras.
+            next: despliegue
+            effects: &a31
+              fidelidad: 3
+            feedback: Cada diferencia tiene una decisión explícita.
+          - text: Aceptarlas todas como «el aspecto nuevo».
+            next: despliegue
+            effects: &a32
+              fidelidad: -2
+            feedback: Las regresiones pasan a producción disfrazadas de rediseño.
+          - text: Abandonar la migración.
+            next: final_parcial
+            effects: &a33
+              despliegue: -1
+            feedback: Las diferencias tenían solución; pierdes el trabajo hecho.
+      despliegue:
+        text: ¿Cómo despliegas la migración?
+        choices:
+          - text: "Por fases: la librería, después una aplicación con poco tráfico durante una semana y luego el resto, con vuelta atrás preparada."
+            next: cierre
+            effects: &a34
+              despliegue: 3
+            feedback: Cualquier problema afecta a pocos usuarios y se revierte rápido.
+          - text: Todas las aplicaciones el mismo día.
+            next: cierre
+            effects: &a35
+              despliegue: -2
+            feedback: Un problema no detectado afectaría a todos a la vez.
+          - text: Desplegar sin vigilar errores ni métricas de rendimiento.
+            next: cierre
+            effects: &a36
+              despliegue: -1
+            feedback: No sabrás si algo empeora hasta que alguien se queje.
+      cierre:
+        text: La migración ha terminado. ¿Qué dejas preparado?
+        choices:
+          - text: Documentar las decisiones, mantener las pruebas visuales en el CI, planificar el panel con sistemas y adoptar los nuevos valores por defecto como cambios de diseño explícitos.
+            next: final_ideal
+            effects: &a37
+              despliegue: 1
+              fidelidad: 1
+            feedback: El equipo queda preparado para las próximas actualizaciones.
+          - text: Eliminar las pruebas visuales para ahorrar tiempo de CI.
+            next: final_parcial
+            effects: &a38
+              fidelidad: -1
+            feedback: La próxima actualización volverá a ser a ciegas.
+          - text: Dejar el panel en v3 sin fecha ni plan.
+            next: final_parcial
+            effects: &a39
+              compatibilidad: -1
+            feedback: Dos versiones conviviendo sin plan se convierten en deuda permanente.
+      final_ideal:
+        text: Fin de la migración.
+        ending:
+          title: Migración invisible
+          text: Decidiste el alcance con datos, migraste sin cambio visual, verificaste con capturas, desplegaste por fases y dejaste el proceso listo para el futuro.
+          score: 1
+      final_parcial:
+        text: Fin de la migración.
+        ending:
+          title: Migración incompleta
+          text: La migración funciona donde se hizo, pero falta método para el futuro o quedó una parte del sistema sin plan.
+          score: 0.7
+      final_fragil:
+        text: Fin de la migración.
+        ending:
+          title: Interfaz degradada
+          text: La migración dejó regresiones visuales, parches arbitrarios o meses de trabajo sin entregar.
+          score: 0.4
+      final_caida:
+        text: Fin de la migración.
+        ending:
+          title: Operaciones paralizadas
+          text: Las decisiones dejaron a departamentos enteros sin poder trabajar. El coste supera con creces al de la migración.
+          score: 0.15
+  en:
+    title: Tailwind v4 in a 300-component monorepo
+    intro: "You lead *frontend* at a booking platform: four applications and a library of 300 components on Tailwind v3, with `@apply` styles in Vue components. The team wants to move to Tailwind v4 this very *sprint* for the build speed. The admin panel is used by employees on corporate computers."
+    competencies:
+      - id: compatibilidad
+        label: Compatibility and scope
+      - id: fidelidad
+        label: Visual fidelity
+      - id: despliegue
+        label: Safe rollout
+    start: inicio
+    nodes:
+      inicio:
+        text: How do you start?
+        choices:
+          - text: Review each application's browser analytics, inventory `@apply` usage and plan.
+            next: alcance
+            effects: *a1
+            feedback: You know the terrain before touching anything.
+          - text: Run the upgrade tool on the main branch and ship on Friday.
+            next: viernes
+            effects: *a2
+            feedback: A broad change, unreviewed and untested, right before the weekend.
+          - text: Rewrite every component from scratch in v4.
+            next: reescritura
+            effects: *a3
+            feedback: You turn a migration into a huge, risky project.
+      viernes:
+        text: "On Monday: black table borders, razor-thin focus rings and the admin panel unstyled. What do you do?"
+        choices:
+          - text: Revert the change and plan the migration with data.
+            next: alcance
+            effects: *a4
+            feedback: You restore stability and start properly, if late.
+          - text: Fix each complaint with a hotfix in production.
+            next: parches
+            effects: *a5
+            feedback: You chase symptoms without understanding the causes.
+          - text: Ask admin panel employees to update their browser.
+            next: panel_roto
+            effects: *a6
+            feedback: "They do not control those machines: IT manages them."
+      reescritura:
+        text: After two months, half the components are rewritten and already differ from the original design. What do you do?
+        choices:
+          - text: Stop and migrate with the upgrade tool, component by component and with review.
+            next: alcance
+            effects: *a7
+            feedback: You return to an incremental approach.
+          - text: Keep going until the rewrite is done.
+            next: final_fragil
+            effects: *a8
+            feedback: Months without delivering value and a design drifting from the original.
+          - text: Ship mixing v3 and v4 components on the same pages.
+            next: parches
+            effects: *a9
+            feedback: Two styling systems clashing on the same screen.
+      parches:
+        text: There are 40 hotfixes with arbitrary values and the interface is inconsistent. What do you do?
+        choices:
+          - text: Revert and do a methodical migration.
+            next: alcance
+            effects: *a10
+            feedback: You stop the drift before it grows further.
+          - text: Keep patching as complaints arrive.
+            next: final_fragil
+            effects: *a11
+            feedback: Visual debt grows out of control.
+          - text: Freeze changes and add visual tests to see the real scope.
+            next: pruebas_visuales
+            effects: *a12
+            feedback: You finally measure what changed.
+      panel_roto:
+        text: 18% of admin panel visits come from an old corporate browser and those employees cannot work. Finance escalates. What do you do?
+        choices:
+          - text: Return the panel to v3 and plan the rest with each application's analytics.
+            next: alcance
+            effects: *a13
+            feedback: You split scope by each application's real users.
+          - text: Add hacks and *polyfills* so v4 works in that browser.
+            next: final_fragil
+            effects: *a14
+            feedback: v4 depends on browser features that cannot be reliably emulated.
+          - text: Force a browser update on every machine today without coordinating with IT.
+            next: final_caida
+            effects: *a15
+            feedback: You break other corporate applications and paralyze departments.
+      alcance:
+        text: "The analytics: the three public applications have 99.2% of visits on compatible browsers; the panel, 18% on an old browser. What scope do you decide?"
+        choices:
+          - text: Migrate the public applications and the library; the panel stays on v3 until IT updates the machines.
+            next: rama
+            effects: *a16
+            feedback: Each application migrates according to its real users.
+          - text: Migrate everything, panel included, and let panel users adapt.
+            next: rama
+            effects: *a17
+            feedback: You leave almost one in five panel users without a working tool.
+          - text: Postpone the migration indefinitely.
+            next: final_parcial
+            effects: *a18
+            feedback: You avoid the risk, but give up improvements in the apps that could migrate.
+      rama:
+        text: On a branch, the upgrade tool changes dependencies and classes. The *diff* shows the default border color and ring are now different. What do you do?
+        choices:
+          - text: Restore the previous values explicitly in the base layer and `@theme`, and change them later on purpose.
+            next: apply
+            effects: *a19
+            feedback: The migration does not alter the design; aesthetic changes are decided separately.
+          - text: Accept the new defaults without telling design.
+            next: apply
+            effects: *a20
+            feedback: You change the look of hundreds of screens without a design decision.
+          - text: Discard the *diff* and find and replace classes by hand.
+            next: apply
+            effects: *a21
+            feedback: Slower and more error-prone than reviewing the tool output.
+      apply:
+        text: The 42 Vue components using `@apply` in their `<style>` block fail to compile. What do you do?
+        choices:
+          - text: Add `@reference` to the main CSS in each style block.
+            next: pruebas_visuales
+            effects: *a22
+            feedback: Components access the theme without duplicating CSS.
+          - text: Import the full `tailwindcss` in each component.
+            next: pruebas_visuales
+            effects: *a23
+            feedback: You duplicate base CSS in every component and size balloons.
+          - text: Replace the `@apply` calls with hand-copied values.
+            next: pruebas_visuales
+            effects: *a24
+            feedback: It works, but you break the link to the theme tokens.
+      pruebas_visuales:
+        text: How do you verify nothing changed visually?
+        choices:
+          - text: Screenshots of the 300 components and 60 key screens at three widths, before and after.
+            next: diferencias
+            effects: *a25
+            feedback: You compare pixel by pixel what no human would fully review.
+          - text: Review five important screens by hand.
+            next: diferencias_ocultas
+            effects: *a26
+            feedback: Five screens do not represent 300 components.
+          - text: Trust the upgrade tool.
+            next: diferencias_ocultas
+            effects: *a27
+            feedback: The tool cannot see dynamically built classes.
+      diferencias_ocultas:
+        text: In staging, QA finds different shadows and radii on several screens nobody had reviewed. What do you do?
+        choices:
+          - text: Add full visual tests now before continuing.
+            next: diferencias
+            effects: *a28
+            feedback: You fix the verification method in time.
+          - text: Fix only what was found and ship.
+            next: despliegue
+            effects: *a29
+            feedback: There are surely differences nobody has seen.
+          - text: "Ship anyway: they are minor details."
+            next: final_fragil
+            effects: *a30
+            feedback: Accumulated details degrade the perception of quality.
+      diferencias:
+        text: "The comparison finds 23 differences: 19 regressions from dynamically built classes and 4 changes that look like improvements. What do you do?"
+        choices:
+          - text: Fix the 19 using full class names and ask design to approve the 4 improvements.
+            next: despliegue
+            effects: *a31
+            feedback: Every difference has an explicit decision.
+          - text: Accept them all as "the new look".
+            next: despliegue
+            effects: *a32
+            feedback: Regressions reach production disguised as a redesign.
+          - text: Abandon the migration.
+            next: final_parcial
+            effects: *a33
+            feedback: The differences had a fix; you lose the work done.
+      despliegue:
+        text: How do you roll out the migration?
+        choices:
+          - text: "In phases: the library, then a low-traffic application for a week and then the rest, with rollback ready."
+            next: cierre
+            effects: *a34
+            feedback: Any problem affects few users and is reverted quickly.
+          - text: All applications on the same day.
+            next: cierre
+            effects: *a35
+            feedback: An undetected problem would hit everyone at once.
+          - text: Deploy without watching errors or performance metrics.
+            next: cierre
+            effects: *a36
+            feedback: You will not know if something gets worse until someone complains.
+      cierre:
+        text: The migration is done. What do you leave in place?
+        choices:
+          - text: Document the decisions, keep visual tests in CI, plan the panel with IT and adopt the new defaults as explicit design changes.
+            next: final_ideal
+            effects: *a37
+            feedback: The team is ready for future upgrades.
+          - text: Remove visual tests to save CI time.
+            next: final_parcial
+            effects: *a38
+            feedback: The next upgrade will be blind again.
+          - text: Leave the panel on v3 with no date or plan.
+            next: final_parcial
+            effects: *a39
+            feedback: Two versions coexisting without a plan become permanent debt.
+      final_ideal:
+        text: End of the migration.
+        ending:
+          title: Invisible migration
+          text: You decided scope with data, migrated with no visual change, verified with screenshots, rolled out in phases and left the process ready for the future.
+          score: 1
+      final_parcial:
+        text: End of the migration.
+        ending:
+          title: Incomplete migration
+          text: The migration works where it was done, but method for the future is missing or part of the system was left without a plan.
+          score: 0.7
+      final_fragil:
+        text: End of the migration.
+        ending:
+          title: Degraded interface
+          text: The migration left visual regressions, arbitrary patches or months of undelivered work.
+          score: 0.4
+      final_caida:
+        text: End of the migration.
+        ending:
+          title: Operations paralyzed
+          text: The decisions left whole departments unable to work. The cost far exceeds that of the migration.
+          score: 0.15

@@ -2,23 +2,37 @@
 title: Flujo CI/CD, detección de drift y Policy-as-Code
 slug: flujo-ci-drift-y-politicas
 objective: Automatizar un flujo seguro de plan en PR y apply en rama protegida con OIDC, detección de drift y Policy-as-Code.
-minutes: 45
+minutes: 50
 ---
 
-## Plan en PR, apply en rama protegida
+## Situación real
 
-Ningún cambio en producción debería aplicarse desde un portátil. El patrón estándar separa **revisión** y **ejecución** en dos fases claras:
+Samuel coordina la infraestructura del SaaS de pagos y repasa el último trimestre con preocupación. El pipeline usa una clave de acceso de AWS con permisos de administrador guardada como secreto del repositorio desde hace tres años. Cualquier rama puede ejecutar `apply`. Durante un incidente, alguien abrió en la consola una regla en un grupo de seguridad para depurar; dos días después, un `apply` rutinario la eliminó sin que nadie lo notara y el incidente volvió.
 
-1. **Pull Request (`plan`):** el pipeline corre `fmt -check`, `validate`, genera un plan (`tofu plan -out=tfplan.bin`), exporta el JSON del plan (`tofu show -json tfplan.bin > tfplan.json`), evalúa reglas de **Policy-as-Code** y publica el resumen legible como comentario del PR para revisión humana.
-2. **Fusión en `main` (`apply`):** tras aprobación obligatoria y protecciones de rama/entorno (`environment: production`), un job aislado aplica los cambios con `concurrency: { group: iac-prod, cancel-in-progress: false }`. Poner `cancel-in-progress: false` es crítico: cancelar un `apply` a mitad deja recursos a medias y bloqueos colgados.
+El golpe final llega en una revisión: una PR aprobada con prisa abría el puerto 22 a `0.0.0.0/0` en el bastión de producción, y estuvo así nueve días. Samuel necesita un flujo en el que ningún cambio llegue a producción sin plan revisado, sin credenciales permanentes y sin reglas automáticas que frenen los errores conocidos antes de que alguien los apruebe.
 
-## Credenciales efímeras con OIDC y separación de roles
+## El concepto
 
-Elimina claves estáticas `AWS_ACCESS_KEY_ID` de los secretos del repositorio. Con **OIDC** (por ejemplo, `id-token: write` en GitHub Actions hacia AWS STS `AssumeRoleWithWebIdentity`), cada ejecución obtiene credenciales temporales válidas solo unos minutos y ligadas al contexto exacto del workflow.
+**Plan en PR, apply en rama protegida.** Ningún cambio de producción se aplica desde un portátil. El flujo estándar separa revisión y ejecución:
 
-Separa siempre dos roles IAM distintos:
-- **Rol de `plan` (PR):** permisos de solo lectura sobre recursos de AWS + acceso al bucket de estado para leer y adquirir `.tflock`. Jamás dispares este job en PRs de forks con `pull_request_target`.
-- **Rol de `apply` (producción):** permisos acotados de escritura cuya política de confianza AWS restringe el claim `sub` a `repo:org/infra:ref:refs/heads/main` (o `environment:production`). Así, una rama de desarrollo comprometida nunca puede asumir el rol de despliegue.
+1. **Pull request (`plan`):** el pipeline ejecuta `fmt -check`, `validate` y análisis estático, genera el plan (`tofu plan -out=tfplan.bin`), lo exporta a JSON (`tofu show -json tfplan.bin`), evalúa las políticas y publica un resumen legible en la PR.
+2. **Fusión en `main` (`apply`):** tras la aprobación obligatoria y las protecciones del entorno, un job aislado aplica **el plan revisado**. El grupo de concurrencia debe tener `cancel-in-progress: false`: cancelar un `apply` a medias deja recursos a medio crear y bloqueos colgados.
+
+**Credenciales efímeras con OIDC.** En lugar de claves estáticas, el workflow obtiene un token OIDC (`id-token: write`) y lo cambia en AWS STS por credenciales temporales válidas unos minutos. Se separan dos roles: el de **`plan`**, de solo lectura más acceso al estado y al bloqueo, y el de **`apply`**, con escritura acotada y una política de confianza que limita el claim `sub` a `repo:org/infra:ref:refs/heads/main` o al entorno `production`. Una rama comprometida nunca puede asumir el rol de despliegue.
+
+**Detección de drift.** El *drift* aparece cuando la infraestructura real diverge del código: un cambio de urgencia en la consola, una modificación fuera de Git o una actualización del proveedor. Un job programado de solo lectura ejecuta `tofu plan -detailed-exitcode`: `0` significa sin cambios, `1` error y `2` drift detectado, que abre una alerta. Nunca se aplica automáticamente, porque el cambio manual puede ser una mitigación activa.
+
+**Policy-as-Code.** Las reglas se evalúan en capas:
+
+| Capa | Momento | Qué detecta | Herramientas |
+|---|---|---|---|
+| Análisis estático del HCL | PR, antes del plan | Malas prácticas visibles en el código | Trivy, Checkov |
+| Políticas sobre `tfplan.json` | PR, después del plan | Valores ya resueltos, borrados inesperados | OPA/Conftest |
+| Guardrails de la nube | En la API | Límites que nadie puede saltarse, ni fuera de CI | SCP, permission boundaries |
+
+## Ejemplo trabajado
+
+Samuel empieza por las credenciales. Crea un proveedor OIDC en cada cuenta de AWS y dos roles por entorno. La política de confianza del rol de `apply` en producción exige `sub = repo:acme/infra:environment:production`. Después elimina la clave estática del repositorio y la desactiva en IAM; el último uso registrado confirma que nadie más dependía de ella.
 
 ```yaml
 permissions:
@@ -31,29 +45,37 @@ concurrency:
   cancel-in-progress: false
 ```
 
-## Detección automatizada de drift
+El job de PR tarda unos tres minutos: validación, Trivy, plan, conversión a JSON y Conftest. Samuel escribe tres políticas iniciales en Rego: bloquear ingresos desde `0.0.0.0/0` a los puertos 22 y 3389, exigir cifrado en bases de datos y volúmenes, y bloquear cualquier borrado o reemplazo de `aws_db_instance` salvo que la PR tenga la etiqueta `approved-destroy`. Cuando alguien vuelve a proponer abrir el puerto 22, la PR falla con un mensaje claro antes de llegar al revisor.
 
-El **drift** aparece cuando la infraestructura real diverge de tu código o estado: un arreglo de urgencia en la consola de AWS, un cambio de un compañero fuera de Git o una actualización gestionada por el proveedor.
+Por último, programa la detección de drift cada seis horas. En la primera semana encuentra cuatro diferencias: dos mitigaciones legítimas que se codifican en Git mediante PR y dos cambios olvidados que se revierten. Ningún `apply` vuelve a borrar en silencio un arreglo de urgencia.
 
-Programa un job de solo lectura (diario o cada pocas horas) que ejecute `tofu plan -detailed-exitcode`:
-- Código `0`: sin cambios ni drift.
-- Código `1`: error de sintaxis, red o credenciales.
-- Código `2`: **drift detectado**; el job abre una alerta o incidencia.
+## Errores frecuentes y antipatrones
 
-Nunca ejecutes `apply` automáticamente al detectar drift: un cambio manual puede ser una mitigación activa de un incidente en producción. Primero confirma con el equipo si debes codificarlo en Git o revertirlo mediante PR.
+| Antipatrón | Riesgo | Alternativa profesional |
+|---|---|---|
+| Claves de acceso estáticas en los secretos del repositorio | Una filtración da acceso permanente a la nube | OIDC con credenciales temporales |
+| Un solo rol con permisos de escritura para todo | Una PR maliciosa puede modificar producción | Roles separados de `plan` y `apply` con confianza acotada |
+| `cancel-in-progress: true` en el job de `apply` | Recursos a medias y estado bloqueado | Concurrencia serializada sin cancelación |
+| Aplicar automáticamente al detectar drift | Se borra una mitigación activa de un incidente | Alertar, investigar y resolver mediante PR |
+| Publicar el plan JSON completo en la PR | Exposición de valores sensibles resueltos | Resumen legible y artefactos cifrados con retención corta |
+| Confiar solo en la revisión humana | Los errores conocidos pasan con prisa o cansancio | Políticas automáticas sobre el plan |
 
-## Policy-as-Code antes de aplicar
+## Criterio profesional
 
-Combinar análisis estático y reglas sobre el **plan JSON** bloquea errores de seguridad y coste antes de tocar AWS:
+El objetivo del flujo es que lo correcto sea también lo más fácil. Si aplicar desde un portátil es más rápido que abrir una PR, la gente lo hará en el peor momento. Invierte en que el pipeline sea rápido y sus mensajes claros.
 
-| Capa de control | Momento | Qué detecta mejor | Ejemplo de herramienta |
-|---|---|---|---|
-| Análisis estático HCL | PR (pre-plan) | Malas prácticas obvias en código fuente | Trivy, Checkov |
-| Policy-as-Code sobre `tfplan.json` | PR (post-plan) | Valores ya resueltos (módulos, variables, `delete` inesperados) | OPA / Conftest (Rego) |
-| Guardrails en la nube | Tiempo de API | Límites inviolables aunque alguien evite CI | AWS SCPs / Permission Boundaries |
+Diseña las credenciales pensando en qué ocurre si se filtran: con OIDC y roles acotados, una filtración vale minutos y solo para un contexto concreto. Combina las capas de control: el análisis estático es barato y temprano, las políticas sobre el plan ven valores reales y los guardrails de la nube protegen incluso de quien salte el pipeline.
 
-Con OPA/Conftest sobre `tfplan.json` puedes impedir que un PR abra el puerto 22 a `0.0.0.0/0`, cree bases de datos sin cifrado o destruya un `aws_db_instance` sin etiqueta de aprobación explícita.
+Trata el drift como información, no como un error que corregir a ciegas. Cada diferencia tiene una historia, y la decisión de codificarla o revertirla debe quedar registrada en una PR.
 
-:::callout[Un plan guardado puede contener secretos]{type="warning"}
-Un archivo `tfplan.bin` o `tfplan.json` incluye valores sensibles resueltos y metadatos internos. Nunca imprimas el JSON completo en comentarios del PR ni subas artefactos sin cifrar; cifra el plan con OpenTofu (`encryption {}`) y aplica retención mínima.
+## Checklist
+
+- [ ] Ningún cambio de producción se aplica fuera del pipeline.
+- [ ] El pipeline usa OIDC y roles separados para `plan` y `apply`.
+- [ ] El job de `apply` aplica el plan revisado y nunca se cancela a medias.
+- [ ] Hay detección de drift programada que alerta, sin aplicar cambios.
+- [ ] Las políticas sobre el plan bloquean puertos abiertos, datos sin cifrar y borrados no aprobados.
+
+:::callout[Idea clave]{type="key"}
+Plan revisado en la PR, apply serializado en rama protegida, credenciales OIDC de minutos, políticas automáticas sobre el plan y drift detectado pero nunca corregido a ciegas: así ningún cambio llega a producción sin control.
 :::

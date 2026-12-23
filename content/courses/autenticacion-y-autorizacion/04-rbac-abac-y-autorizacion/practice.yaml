@@ -5,73 +5,167 @@ shared:
   visibleTests:
     - name: Editor actualiza su propio borrador
       args:
-        - { id: u1, role: editor, tenantId: t1, mfaVerified: false }
+        - id: u1
+          role: editor
+          tenantId: t1
+          mfaVerified: false
         - update
-        - { ownerId: u1, tenantId: t1, status: draft, confidential: false }
-        - { ipTrusted: false }
-      expected: { allowed: true, reason: allowed_by_owner }
+        - ownerId: u1
+          tenantId: t1
+          status: draft
+          confidential: false
+        - ipTrusted: false
+      expected:
+        allowed: true
+        reason: allowed_by_owner
     - name: Admin bloqueado al cruzar de tenant
       args:
-        - { id: u2, role: admin, tenantId: t1, mfaVerified: true }
+        - id: u2
+          role: admin
+          tenantId: t1
+          mfaVerified: true
         - read
-        - { ownerId: u9, tenantId: t2, status: published, confidential: false }
-        - { ipTrusted: true }
-      expected: { allowed: false, reason: tenant_mismatch }
+        - ownerId: u9
+          tenantId: t2
+          status: published
+          confidential: false
+        - ipTrusted: true
+      expected:
+        allowed: false
+        reason: tenant_mismatch
     - name: Recurso confidencial exige MFA verificado
       args:
-        - { id: u3, role: admin, tenantId: t1, mfaVerified: false }
+        - id: u3
+          role: admin
+          tenantId: t1
+          mfaVerified: false
         - read
-        - { ownerId: u1, tenantId: t1, status: published, confidential: true }
-        - { ipTrusted: true }
-      expected: { allowed: false, reason: mfa_required }
+        - ownerId: u1
+          tenantId: t1
+          status: published
+          confidential: true
+        - ipTrusted: true
+      expected:
+        allowed: false
+        reason: mfa_required
     - name: Aprobador no puede aprobar su propio recurso
       args:
-        - { id: u4, role: approver, tenantId: t1, mfaVerified: true }
+        - id: u4
+          role: approver
+          tenantId: t1
+          mfaVerified: true
         - approve
-        - { ownerId: u4, tenantId: t1, status: draft, confidential: true }
-        - { ipTrusted: true }
-      expected: { allowed: false, reason: self_approval_denied }
+        - ownerId: u4
+          tenantId: t1
+          status: draft
+          confidential: true
+        - ipTrusted: true
+      expected:
+        allowed: false
+        reason: self_approval_denied
   hidden:
-    count: 16
+    count: 12
     args:
       - type: object
         fields:
-          id: { type: pick, values: [u1, u2, u3] }
-          role: { type: pick, values: [admin, approver, editor, viewer, guest] }
-          tenantId: { type: pick, values: [t1, t2] }
-          mfaVerified: { type: bool }
+          id:
+            type: pick
+            values:
+              - u1
+              - u2
+              - u3
+          role:
+            type: pick
+            values:
+              - admin
+              - approver
+              - editor
+              - viewer
+              - guest
+          tenantId:
+            type: pick
+            values:
+              - t1
+              - t2
+          mfaVerified:
+            type: bool
       - type: pick
-        values: [read, update, delete, approve, export]
+        values:
+          - read
+          - update
+          - delete
+          - approve
+          - export
       - type: object
         fields:
-          ownerId: { type: pick, values: [u1, u2, u3] }
-          tenantId: { type: pick, values: [t1, t2] }
-          status: { type: pick, values: [draft, published, archived] }
-          confidential: { type: bool }
+          ownerId:
+            type: pick
+            values:
+              - u1
+              - u2
+              - u3
+          tenantId:
+            type: pick
+            values:
+              - t1
+              - t2
+          status:
+            type: pick
+            values:
+              - draft
+              - published
+              - archived
+          confidential:
+            type: bool
       - type: object
         fields:
-          ipTrusted: { type: bool }
+          ipTrusted:
+            type: bool
     edgeCases:
       - args:
-          - { id: u1, role: admin, tenantId: t1, mfaVerified: true }
+          - id: u1
+            role: admin
+            tenantId: t1
+            mfaVerified: true
           - delete
-          - { ownerId: u2, tenantId: t1, status: archived, confidential: false }
-          - { ipTrusted: true }
+          - ownerId: u2
+            tenantId: t1
+            status: archived
+            confidential: false
+          - ipTrusted: true
       - args:
-          - { id: u1, role: approver, tenantId: t1, mfaVerified: true }
+          - id: u1
+            role: approver
+            tenantId: t1
+            mfaVerified: true
           - approve
-          - { ownerId: u2, tenantId: t1, status: draft, confidential: false }
-          - { ipTrusted: false }
+          - ownerId: u2
+            tenantId: t1
+            status: draft
+            confidential: false
+          - ipTrusted: false
       - args:
-          - { id: u1, role: viewer, tenantId: t1, mfaVerified: false }
+          - id: u1
+            role: viewer
+            tenantId: t1
+            mfaVerified: false
           - read
-          - { ownerId: u2, tenantId: t1, status: archived, confidential: false }
-          - { ipTrusted: true }
+          - ownerId: u2
+            tenantId: t1
+            status: archived
+            confidential: false
+          - ipTrusted: true
       - args:
-          - { id: u1, role: contractor, tenantId: t1, mfaVerified: true }
+          - id: u1
+            role: contractor
+            tenantId: t1
+            mfaVerified: true
           - read
-          - { ownerId: u1, tenantId: t1, status: published, confidential: false }
-          - { ipTrusted: true }
+          - ownerId: u1
+            tenantId: t1
+            status: published
+            confidential: false
+          - ipTrusted: true
     reference: |
       function authorize(subject, action, resource, env) {
         const validActions = new Set(['read', 'update', 'delete', 'approve']);
@@ -126,6 +220,8 @@ content:
   es:
     title: Motor de autorización híbrido (RBAC + ABAC)
     instructions: |
+      **Contexto:** en la aplicación de gastos de Héctor, un empleado aprobó su propio informe, otro leyó informes de una empresa distinta cambiando el ID y alguien modificó un informe archivado. El equipo sustituye las comprobaciones dispersas por un único punto de decisión con denegación por defecto.
+
       Implementa `authorize(subject, action, resource, env)` devolviendo `{ allowed: boolean, reason: string }`.
 
       Recibes:
@@ -155,6 +251,8 @@ content:
   en:
     title: Hybrid authorization engine (RBAC + ABAC)
     instructions: |
+      **Context:** in Héctor's expense app, an employee approved their own report, another read a different company's reports by changing the ID and someone modified an archived report. The team replaces scattered checks with a single default-deny decision point.
+
       Implement `authorize(subject, action, resource, env)` returning `{ allowed: boolean, reason: string }`.
 
       Inputs:

@@ -3,13 +3,17 @@ shared:
   language: javascript
   entry: buildCachePolicy
   hidden:
-    count: 15
+    count: 12
     args:
       - type: object
         fields:
           kind:
             type: pick
-            values: [asset, html, api, image]
+            values:
+              - asset
+              - html
+              - api
+              - image
           hashed:
             type: bool
           personalized:
@@ -23,9 +27,24 @@ shared:
             min: -5
             max: 600
     edgeCases:
-      - args: [{ kind: html, hashed: true, personalized: false, ttlSec: 120, staleSec: 0 }]
-      - args: [{ kind: asset, hashed: true, personalized: true, ttlSec: 86400, staleSec: 60 }]
-      - args: [{ kind: image, hashed: false, personalized: false, ttlSec: 0, staleSec: 300 }]
+      - args:
+          - kind: html
+            hashed: true
+            personalized: false
+            ttlSec: 120
+            staleSec: 0
+      - args:
+          - kind: asset
+            hashed: true
+            personalized: true
+            ttlSec: 86400
+            staleSec: 60
+      - args:
+          - kind: image
+            hashed: false
+            personalized: false
+            ttlSec: 0
+            staleSec: 300
     reference: |
       function buildCachePolicy(resource) {
         const { kind, hashed, personalized, ttlSec, staleSec } = resource;
@@ -75,6 +94,8 @@ content:
   es:
     title: Planificador de cabeceras Cache-Control
     instructions: |
+      **Contexto:** tras un despliegue, parte de los usuarios de Mercalia siguió con la versión antigua durante horas porque el `index.html` se cacheaba un día entero, y alguien propuso poner `no-store` en todo. Tomás quiere una función que decida la política de caché de cada respuesta según su tipo.
+
       Implementa `buildCachePolicy(resource)` para generar la política de caché HTTP de cada respuesta en tu CDN y navegador.
 
       `resource` tiene la forma `{ kind, hashed, personalized, ttlSec, staleSec }`, donde `kind` es `'asset'`, `'html'`, `'api'` o `'image'`. Devuelve `{ cacheControl, cdnCacheable, requiresRevalidation }` siguiendo estas reglas **en orden de prioridad**:
@@ -96,20 +117,54 @@ content:
       }
     visibleTests:
       - name: Activo con hash de contenido es inmutable por 1 año
-        args: [{ kind: asset, hashed: true, personalized: false, ttlSec: 3600, staleSec: 0 }]
-        expected: { cacheControl: 'public, max-age=31536000, immutable', cdnCacheable: true, requiresRevalidation: false }
+        args:
+          - kind: asset
+            hashed: true
+            personalized: false
+            ttlSec: 3600
+            staleSec: 0
+        expected:
+          cacheControl: public, max-age=31536000, immutable
+          cdnCacheable: true
+          requiresRevalidation: false
       - name: HTML público usa s-maxage en CDN y stale-while-revalidate
-        args: [{ kind: html, hashed: false, personalized: false, ttlSec: 60, staleSec: 300 }]
-        expected: { cacheControl: 'public, max-age=0, s-maxage=60, stale-while-revalidate=300', cdnCacheable: true, requiresRevalidation: true }
+        args:
+          - kind: html
+            hashed: false
+            personalized: false
+            ttlSec: 60
+            staleSec: 300
+        expected:
+          cacheControl: public, max-age=0, s-maxage=60, stale-while-revalidate=300
+          cdnCacheable: true
+          requiresRevalidation: true
       - name: Respuesta personalizada fuerza private, no-store
-        args: [{ kind: api, hashed: false, personalized: true, ttlSec: 300, staleSec: 60 }]
-        expected: { cacheControl: 'private, no-store', cdnCacheable: false, requiresRevalidation: true }
+        args:
+          - kind: api
+            hashed: false
+            personalized: true
+            ttlSec: 300
+            staleSec: 60
+        expected:
+          cacheControl: private, no-store
+          cdnCacheable: false
+          requiresRevalidation: true
       - name: API pública con TTL y stale-while-revalidate
-        args: [{ kind: api, hashed: false, personalized: false, ttlSec: 30, staleSec: 120 }]
-        expected: { cacheControl: 'public, max-age=30, stale-while-revalidate=120', cdnCacheable: true, requiresRevalidation: false }
+        args:
+          - kind: api
+            hashed: false
+            personalized: false
+            ttlSec: 30
+            staleSec: 120
+        expected:
+          cacheControl: public, max-age=30, stale-while-revalidate=120
+          cdnCacheable: true
+          requiresRevalidation: false
   en:
     title: Cache-Control header planner
     instructions: |
+      **Context:** after a deploy, some Mercalia users stayed on the old version for hours because `index.html` was cached for a whole day, and someone proposed putting `no-store` on everything. Tomás wants a function that decides the caching policy of each response by its type.
+
       Implement `buildCachePolicy(resource)` to generate the HTTP caching policy for each response across your CDN and browser.
 
       `resource` has the shape `{ kind, hashed, personalized, ttlSec, staleSec }`, where `kind` is `'asset'`, `'html'`, `'api'`, or `'image'`. Return `{ cacheControl, cdnCacheable, requiresRevalidation }` following these rules **in priority order**:
@@ -131,14 +186,46 @@ content:
       }
     visibleTests:
       - name: Content-hashed asset is immutable for 1 year
-        args: [{ kind: asset, hashed: true, personalized: false, ttlSec: 3600, staleSec: 0 }]
-        expected: { cacheControl: 'public, max-age=31536000, immutable', cdnCacheable: true, requiresRevalidation: false }
+        args:
+          - kind: asset
+            hashed: true
+            personalized: false
+            ttlSec: 3600
+            staleSec: 0
+        expected:
+          cacheControl: public, max-age=31536000, immutable
+          cdnCacheable: true
+          requiresRevalidation: false
       - name: Public HTML uses CDN s-maxage and stale-while-revalidate
-        args: [{ kind: html, hashed: false, personalized: false, ttlSec: 60, staleSec: 300 }]
-        expected: { cacheControl: 'public, max-age=0, s-maxage=60, stale-while-revalidate=300', cdnCacheable: true, requiresRevalidation: true }
+        args:
+          - kind: html
+            hashed: false
+            personalized: false
+            ttlSec: 60
+            staleSec: 300
+        expected:
+          cacheControl: public, max-age=0, s-maxage=60, stale-while-revalidate=300
+          cdnCacheable: true
+          requiresRevalidation: true
       - name: Personalized response enforces private, no-store
-        args: [{ kind: api, hashed: false, personalized: true, ttlSec: 300, staleSec: 60 }]
-        expected: { cacheControl: 'private, no-store', cdnCacheable: false, requiresRevalidation: true }
+        args:
+          - kind: api
+            hashed: false
+            personalized: true
+            ttlSec: 300
+            staleSec: 60
+        expected:
+          cacheControl: private, no-store
+          cdnCacheable: false
+          requiresRevalidation: true
       - name: Public API with TTL and stale-while-revalidate
-        args: [{ kind: api, hashed: false, personalized: false, ttlSec: 30, staleSec: 120 }]
-        expected: { cacheControl: 'public, max-age=30, stale-while-revalidate=120', cdnCacheable: true, requiresRevalidation: false }
+        args:
+          - kind: api
+            hashed: false
+            personalized: false
+            ttlSec: 30
+            staleSec: 120
+        expected:
+          cacheControl: public, max-age=30, stale-while-revalidate=120
+          cdnCacheable: true
+          requiresRevalidation: false

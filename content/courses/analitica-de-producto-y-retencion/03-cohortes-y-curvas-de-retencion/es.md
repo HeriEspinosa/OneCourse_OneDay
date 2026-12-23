@@ -5,43 +5,77 @@ objective: Construir matrices de retención por cohorte mensual en PostgreSQL y 
 minutes: 50
 ---
 
-## Por qué el promedio global oculta los problemas de retención
+## Situación real
 
-Un tablero que solo muestra usuarios activos mensuales (MAU) o una retención promedio global mezcla cuentas maduras con registros recién llegados. Si triplicas la inversión en campañas en octubre, el MAU sube durante dos meses aunque cada cohorte nueva abandone más rápido que la anterior. Este fenómeno —el **balde agujereado** disfrazado por adquisición— solo se descubre agrupando usuarios en **cohortes**.
+Irene dirige producto en Cuadra, un SaaS de contabilidad para pymes. En noviembre, el tablero muestra un récord de usuarios activos mensuales (MAU): +18 % en tres meses. El consejo lo celebra. Irene sospecha algo: en septiembre se triplicó la inversión en campañas y el equipo de soporte dice que muchos clientes nuevos abandonan tras el primer cierre de mes. Una sola cifra de MAU mezcla cuentas con tres años de antigüedad con registros de hace dos semanas. Si cada cohorte nueva se va más rápido que la anterior, el crecimiento es un balde agujereado que la adquisición está tapando.
 
-Una **cohorte** agrupa usuarios que compartieron un evento inicial (registro o activación) dentro del mismo periodo calendario y los sigue por **periodos relativos** desde su entrada: **D1, D7 y D30** en productos de consumo o apps móviles de uso diario; **W1, W4 y W12** en herramientas de trabajo semanal; **M0, M1, M3 y M6** en SaaS B2B de frecuencia mensual.
+## El concepto
 
-## Cómo leer una matriz de cohortes y el aplanamiento de la curva
+**Cohorte.** Grupo de usuarios que compartieron un evento inicial (registro o activación) en el mismo periodo de calendario y a los que se sigue por **periodos relativos** desde su entrada. La cadencia depende del uso natural del producto: D1, D7 y D30 en apps de consumo diario; W1, W4 y W12 en herramientas de trabajo semanal; M0, M1, M3 y M6 en SaaS B2B de uso mensual.
+
+**Matriz de retención.** Cada fila es una cohorte y cada columna un periodo relativo. El valor es el porcentaje de usuarios de la cohorte que siguen activos en ese periodo:
 
 | Cohorte | Tamaño | M0 | M1 | M2 | M3 |
 |---|---|---|---|---|---|
-| **2026-01** | 400 | 100,0 % | 46,0 % | 34,0 % | 32,0 % |
-| **2026-02** | 480 | 100,0 % | 49,0 % | 38,0 % | 37,0 % |
-| **2026-03** | 520 | 100,0 % | 54,0 % | 43,0 % | — |
+| 2026-06 | 400 | 100 % | 46 % | 34 % | 32 % |
+| 2026-07 | 480 | 100 % | 49 % | 38 % | 37 % |
+| 2026-08 | 520 | 100 % | 54 % | 43 % | — |
 
-Una tabla de cohortes se interpreta en **tres direcciones**:
+Se lee en **tres direcciones**:
 
-- **Horizontal (fila):** muestra la vida de una sola cohorte a medida que pasan los meses y revela si su curva logra estabilizarse.
-- **Vertical (columna):** compara el mismo periodo relativo (`M1` o `D30`) entre cohortes antiguas y nuevas para comprobar si los cambios de producto realmente mejoraron la retención.
-- **Diagonal:** agrupa un mismo mes calendario en distintas cohortes y delata incidencias globales, estacionalidad o caídas de servicio.
+- **Horizontal (fila):** la vida de una cohorte. Muestra si su curva se estabiliza.
+- **Vertical (columna):** el mismo periodo relativo en cohortes distintas. Muestra si los cambios de producto mejoraron la retención.
+- **Diagonal:** el mismo mes de calendario en varias cohortes. Delata incidencias globales, caídas del servicio o estacionalidad.
 
-Al graficar una fila en el tiempo aparecen tres patrones diagnósticos: una **curva que se aplana** en paralelo al eje horizontal (por ejemplo, estable en 32–37 %) confirma encaje producto-mercado en un segmento retenido; una **curva que cae sin freno hacia cero** indica ausencia de hábito duradero; una **curva sonrisa** que baja y luego repunta revela ciclos estacionales o bucles efectivos de reactivación.
+**Formas de la curva.** Una curva que **se aplana** (por ejemplo, estable en torno al 32–37 %) indica que un segmento encontró valor duradero: hay encaje producto-mercado en ese segmento. Una curva que **cae hacia cero** indica que no se forma hábito. Una curva en **sonrisa**, que baja y luego repunta, revela ciclos estacionales o reactivaciones eficaces.
 
-- ✗ **Sesgo de censura a la derecha:** incluir en el promedio de `M3` a cohortes registradas hace apenas cinco semanas infla el aparente abandono.
-- ✗ **Contar eventos totales en lugar de usuarios distintos:** un solo usuario hiperactivo con treinta sesiones en `M1` no compensa a veinte usuarios que nunca regresaron.
-- ✓ **Denominador fijo en el tamaño inicial de la cohorte:** dividir los usuarios distintos activos de cada periodo entre el total registrado en esa cohorte, incluidos quienes jamás tuvieron actividad posterior.
+**Denominador fijo.** La retención de cada periodo se divide siempre entre el **tamaño inicial** de la cohorte, incluidos los usuarios que nunca volvieron.
 
-## Retención por cohorte mensual en PostgreSQL
-
-Para calcular la matriz en PostgreSQL, separa primero el tamaño fijo de cada cohorte (`TO_CHAR(DATE_TRUNC('month', fecha_registro), 'YYYY-MM')`), une las actividades válidas (`a.fecha >= u.fecha_registro`) y calcula el desplazamiento en meses con aritmética exacta de año y mes para cruzar cambios de año sin sorpresas:
+**Cálculo en PostgreSQL.** Se obtiene la cohorte con `DATE_TRUNC('month', fecha_registro)`, se unen las actividades posteriores al registro y se calcula el desplazamiento en meses con aritmética de año y mes, que funciona al cambiar de año:
 
 ```sql
 ((EXTRACT(YEAR FROM a.fecha) - EXTRACT(YEAR FROM u.fecha_registro)) * 12
  + (EXTRACT(MONTH FROM a.fecha) - EXTRACT(MONTH FROM u.fecha_registro)))::int AS mes_offset
 ```
 
-Agrupa por `(cohorte, mes_offset)` contando `COUNT(DISTINCT a.usuario_id)` y divide entre `tamano_cohorte` multiplicando por `100.0`.
+Después se agrupa por `(cohorte, mes_offset)`, se cuenta `COUNT(DISTINCT a.usuario_id)` y se divide entre el tamaño de la cohorte multiplicando por `100.0`.
 
-:::callout[Primero aplana la curva, luego eleva su altura]{type="tip"}
-Si tu curva sigue cayendo hacia cero entre `M3` y `M6`, optimizar anuncios o pantallas de bienvenida solo retrasa el abandono. Resuelve primero el valor recurrente hasta aplanar la cola; después, mejorar la activación elevará toda la curva.
+## Ejemplo trabajado
+
+Irene construye la matriz mensual de los últimos nueve meses definiendo «activo» como «registró al menos un asiento contable en el mes». Lo que encuentra:
+
+1. **Lectura vertical.** La M1 de las cohortes de septiembre y octubre (las de las campañas) es del 31 % y el 29 %, frente al 49 % de las cohortes anteriores. El crecimiento del MAU venía del volumen, no de la calidad.
+2. **Lectura horizontal.** Las cohortes de antes de las campañas se aplanan en torno al 37 % desde M3. Hay un núcleo fiel.
+3. **Lectura diagonal.** Todas las cohortes caen 4 puntos en agosto: es estacionalidad de las pymes, no un problema del producto.
+4. **Segmentación.** Divide las cohortes de campaña por canal: las que llegan por anuncios en redes sociales retienen un 18 % en M2; las que llegan por recomendación de gestorías, un 52 %.
+
+Su recomendación al consejo: redirigir la mitad del presupuesto de redes sociales al programa de gestorías y mejorar el primer cierre de mes, que es donde se pierden los clientes nuevos. También cambia el tablero: la primera línea pasa a ser la retención M3 por cohorte, con el MAU como dato secundario.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Mirar solo el MAU o una retención global | La adquisición oculta que cada cohorte se va antes | Comparar cohortes en el mismo periodo relativo |
+| Promediar M3 con cohortes que aún no llegaron a M3 | Sesgo de censura: infla el abandono aparente | Excluir las celdas de periodos no cerrados |
+| Contar eventos en lugar de usuarios | Un usuario muy activo compensa a veinte que se fueron | `COUNT(DISTINCT usuario_id)` por periodo |
+| Cambiar el denominador cada mes | La retención parece mejor de lo que es | Dividir siempre entre el tamaño inicial |
+| Definir «activo» como iniciar sesión | Mide visitas, no valor | Usar la acción central del producto |
+| Elegir una cadencia ajena al uso | Una app mensual parece fracasar en D7 | Adaptar los periodos a la frecuencia natural |
+
+## Criterio profesional
+
+Una profesional con criterio desconfía de los totales y pregunta por cohortes. Antes de construir la matriz, decide qué significa estar activo y elige una cadencia acorde al uso natural del producto. Lee la tabla en las tres direcciones y separa los efectos de producto de la estacionalidad y de los cambios en la mezcla de canales. Sabe que el primer objetivo es aplanar la curva: si sigue cayendo hacia cero, mejorar la activación o los anuncios solo retrasa el abandono. Una vez aplanada, cada mejora de la activación eleva toda la curva. Y comunica la retención por cohorte de forma visual y sencilla, porque es la cifra que mejor anticipa la salud del negocio.
+
+## Checklist
+
+- [ ] «Activo» se define con la acción central del producto.
+- [ ] La cadencia (diaria, semanal o mensual) coincide con el uso natural.
+- [ ] El denominador es siempre el tamaño inicial de la cohorte.
+- [ ] Las celdas de periodos no cerrados se excluyen de los promedios.
+- [ ] La matriz se lee en horizontal, vertical y diagonal.
+- [ ] Las cohortes se segmentan por canal, plan o segmento antes de concluir.
+- [ ] El tablero muestra la retención por cohorte, no solo el MAU.
+
+:::callout[Idea clave]{type="key"}
+Las cohortes separan el crecimiento por adquisición de la retención real. Primero hay que aplanar la curva para tener un núcleo fiel; después, cada mejora de la activación eleva toda la curva.
 :::

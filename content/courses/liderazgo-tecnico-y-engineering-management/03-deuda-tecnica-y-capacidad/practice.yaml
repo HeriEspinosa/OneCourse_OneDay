@@ -2,201 +2,444 @@ type: SIMULATION
 content:
   es:
     title: Negociación de capacidad y deuda técnica en MetricPulse
-    intro: Eres Engineering Manager en MetricPulse (SaaS B2B, 22 ingenieros en 3 squads, 14 M$ ARR) y trabajas en tándem con tu Staff Engineer. En dos trimestres de entregas aceleradas, el módulo `billing-and-entitlements` acumuló tablas compartidas, pruebas frágiles y sigue en Node.js 20 (EOL desde abril de 2026). El Deployment Rework Rate subió del 8 % al 29 % y el Lead Time pasó de 1,5 a 8 días. Entras a la planificación de Q2 con Marta (CPO) y David (CFO), quienes quieren dedicar el 100 % de los squads a 4 funcionalidades enterprise comprometidas.
+    intro: Diriges como Engineering Manager a 22 ingenieros en tres equipos de MetricPulse, un SaaS B2B con 14 M€ de ingresos recurrentes, en tándem con tu Staff Engineer. Tras dos trimestres de entregas aceleradas, el módulo de facturación y permisos acumula tablas compartidas y pruebas frágiles, y sigue en Node.js 20, sin soporte desde abril de 2026. La tasa de retrabajo ha subido del 8 % al 29 % y el tiempo de entrega ha pasado de 1,5 a 8 días. Entras en la planificación del trimestre con Marta, directora de producto, y David, director financiero, que quieren dedicar el 100 % de la capacidad a cuatro funcionalidades comprometidas con grandes clientes.
     competencies:
-      - { id: negocio, label: Traducción a negocio }
-      - { id: priorizacion, label: Priorización de deuda }
-      - { id: sostenibilidad, label: Capacidad sostenible }
+      - id: negocio
+        label: Traducción a negocio
+      - id: priorizacion
+        label: Priorización de deuda
+      - id: sostenibilidad
+        label: Capacidad sostenible
     start: apertura
     nodes:
       apertura:
-        text: 'Marta (CPO) abre la sesión: «Tenemos 4 compromisos enterprise para Q2; necesitamos el 100 % de ingeniería en roadmap». David (CFO) asiente mirando las metas de renovación. ¿Cómo planteas la conversación?'
+        text: Marta y David quieren el 100 % de la capacidad para funcionalidades. ¿Cómo abres la conversación?
         choices:
-          - text: Presentar 6 meses de tendencia DORA (Deployment Rework Rate del 8 % al 29 %, Lead Time de 1,5 a 8 días) traducidos a meses-squad perdidos en parches, retrasos enterprise y riesgo SOC 2 por Node.js 20 EOL, proponiendo reservar un 20 % explícito de capacidad en Q2.
-            next: alcance_hotspots
-            effects: { negocio: 2, sostenibilidad: 2 }
-            feedback: Excelente apertura. David entiende de inmediato el coste financiero del 29 % de retrabajo y Marta ve que reservar capacidad protege precisamente sus fechas enterprise.
-          - text: Exigir una congelación total de producto durante 3 meses para reescribir `billing-and-entitlements` desde cero con arquitectura limpia.
-            next: resistencia_ejecutiva
-            effects: { negocio: -2, priorizacion: -1 }
-            feedback: Una congelación total sin puente hacia compromisos de ingresos activa alarmas inmediatas en Producto y Finanzas.
-          - text: Aceptar el 100 % de las 4 funcionalidades para no tensar la reunión y pedir en privado al equipo que «refactorice los viernes por la tarde cuando sobre tiempo».
-            next: espiral_retrabajo
-            effects: { sostenibilidad: -2, negocio: -1 }
-            feedback: Prometer el 100 % ignorando un 29 % de retrabajo oculta el problema hoy para convertirlo en un incumplimiento grave a mitad de trimestre.
-      resistencia_ejecutiva:
-        text: 'Marta y David rechazan de plano la congelación de 3 meses: «Si paramos Q2 entero perdemos dos renovaciones enterprise críticas. ¿Por qué no existe una opción gradual?» ¿Cómo respondes?'
+          - text: "Mostrar el coste en lenguaje de negocio: casi uno de cada tres despliegues es un parche, las entregas a grandes clientes se retrasan y Node.js 20 pone en riesgo las auditorías."
+            next: propuesta
+            effects: &a1
+              negocio: 2
+            feedback: Hablas de dinero, plazos y riesgo, no de código.
+          - text: Pedir tres meses sin funcionalidades para reescribir el módulo.
+            next: freeze
+            effects: &a2
+              sostenibilidad: -1
+              negocio: -1
+            feedback: Una parada total asusta al negocio.
+          - text: Aceptar el 100 % y arreglar la deuda «los viernes».
+            next: viernes
+            effects: &a3
+              sostenibilidad: -2
+            feedback: Nunca hay viernes libres.
+      freeze:
+        text: "David responde: «Sin funcionalidades durante tres meses perdemos dos renovaciones». La confianza cae. ¿Qué haces?"
         choices:
-          - text: 'Rectificar con datos concretos: mostrar que el 29 % de Deployment Rework Rate ya consume ~1,5 meses-squad por trimestre y proponer un presupuesto acotado del 20 % para atacar solo el hotspot de `billing` y migrar Node.js a LTS mientras el 80 % entrega las funcionalidades prioritarias.'
-            next: alcance_hotspots
-            effects: { negocio: 2, priorizacion: 1, sostenibilidad: 1 }
-            feedback: Buen giro. Convertir una exigencia binaria en una inversión acotada y medible recupera la credibilidad en la mesa.
-          - text: Insistir en que cualquier opción por debajo de 3 meses de congelación total es «mala ingeniería» y negarte a comprometer entregas en Q2.
-            next: final_ruptura_confianza
-            effects: { negocio: -2, sostenibilidad: -1 }
-      espiral_retrabajo:
-        text: 'Seis semanas después, el «refactor de viernes» jamás ocurrió. Dos despliegues enterprise dispararon rollbacks en cadena, el Deployment Rework Rate trepó al 36 %, dos ingenieros senior expresan desgaste severo en 1:1 y Marta pregunta por qué se retrasó la tercera entrega. ¿Qué haces?'
+          - text: Cambiar a una propuesta proporcional, apoyada en datos.
+            next: propuesta
+            effects: &a4
+              negocio: 1
+              sostenibilidad: 1
+            feedback: Rectificas a tiempo.
+          - text: Insistir y escalar a la dirección general.
+            next: escalada
+            effects: &a5
+              negocio: -1
+            feedback: Escalar sin un caso de negocio desgasta.
+          - text: Rendirte y aceptar el plan de funcionalidades.
+            next: viernes
+            effects: &a6
+              sostenibilidad: -2
+            feedback: La deuda seguirá creciendo.
+      viernes:
+        text: Seis semanas después, la tasa de retrabajo llega al 34 %, una funcionalidad se retrasa y hay un incidente de facturación. ¿Qué haces?
         choices:
-          - text: Asumir con transparencia el sobrecompromiso presentando tendencias DORA y señales de bienestar SPACE, recortar el alcance de Q2 a las 2 entregas críticas y acordar un 20 % de capacidad protegida para estabilizar el hotspot de `billing`.
-            next: alcance_hotspots
-            effects: { negocio: 1, sostenibilidad: 2, priorizacion: 1 }
-            feedback: Transparentar la realidad con datos cuesta una conversación difícil hoy, pero frena la espiral de burnout y retrabajo antes de cerrar el trimestre.
-          - text: Implantar horas extra de fin de semana y publicar un ranking individual semanal de PRs cerrados por ingeniero para «recuperar velocidad».
-            next: final_gaming_y_desgaste
-            effects: { sostenibilidad: -3, negocio: -2 }
-      alcance_hotspots:
-        text: 'Con el 20 % de capacidad desbloqueado para Q2, tu Staff Engineer trae tres candidatos: (1) aislar `billing-and-entitlements` (65 % de los hotfixes), estabilizar sus pruebas de integración y migrar de Node.js 20 EOL a Node.js 24/26 LTS; (2) reescribir el exportador admin antiguo (código feo, 0 incidentes, sin cambios en 18 meses); (3) cambiar el ORM actual de PostgreSQL por uno más moderno en todos los servicios. ¿Qué priorizas?'
+          - text: Usar los datos del incidente para reabrir la conversación con una propuesta concreta.
+            next: propuesta
+            effects: &a7
+              negocio: 1
+            feedback: Conviertes un problema en un argumento.
+          - text: Pedir horas extra al equipo para cumplir.
+            next: final_crisis
+            effects: &a8
+              sostenibilidad: -2
+            feedback: Más horas sobre un sistema frágil agotan al equipo.
+          - text: Minimizar el incidente en el informe.
+            next: final_crisis
+            effects: &a9
+              negocio: -2
+            feedback: Ocultar problemas destruye la confianza.
+      escalada:
+        text: La directora general pide un caso de negocio de una página. ¿Qué envías?
         choices:
-          - text: Concentrar todo el 20 % en la opción (1) —hotspot de `billing`, pruebas deterministas y migración a Node.js LTS— y aparcar explícitamente (2) y (3) porque el código frío apenas cobra interés.
-            next: acuerdo_okr
-            effects: { priorizacion: 2, negocio: 1 }
-            feedback: Priorización quirúrgica. Atacas el punto donde convergen alta frecuencia de cambio, incidentes repetidos y riesgo de auditoría SOC 2.
-          - text: Repartir el 20 % en partes iguales entre (1), (2) y (3) para que cada squad pueda limpiar algo que le molesta diariamente.
-            next: revision_mitad_trimestre
-            effects: { priorizacion: -2, sostenibilidad: -1 }
-            feedback: Diluir la capacidad en código frío y cambios de ORM sin dolor operativo reduce el impacto donde más sangra el sistema.
-      revision_mitad_trimestre:
-        text: 'A mitad de Q2 el Deployment Rework Rate apenas bajó del 29 % al 26 % porque media capacidad se fue en el exportador frío y una migración parcial de ORM sin terminar. Marta duda si mantener el 20 % en Q3. ¿Cómo corriges?'
+          - text: Coste del retraso, ingresos en riesgo y un plan con objetivos medibles.
+            next: propuesta
+            effects: &a10
+              negocio: 2
+            feedback: El lenguaje del negocio abre la puerta.
+          - text: El documento de arquitectura completo.
+            next: viernes
+            effects: &a11
+              negocio: -2
+            feedback: La dirección no puede decidir con detalles técnicos.
+          - text: Un correo diciendo que el equipo no aguanta más.
+            next: final_bloqueo
+            effects: &a12
+              negocio: -1
+            feedback: Sin datos ni propuesta, no hay decisión.
+      propuesta:
+        text: Toca concretar la propuesta. ¿Qué pides?
         choices:
-          - text: Detener de inmediato el cambio de ORM y el exportador admin, reasignar toda la capacidad restante al hotspot de `billing` y Node.js LTS, y compartir seguimiento quincenal de métricas DORA con Producto y Finanzas.
+          - text: Un 20 % de capacidad durante dos trimestres en los tres puntos calientes (cambios frecuentes y mucho retrabajo) y la migración a Node.js 24, con un objetivo compartido con Producto.
+            next: hotspots
+            effects: &a13
+              priorizacion: 2
+              sostenibilidad: 2
+            feedback: Capacidad acotada, centrada y medible.
+          - text: Un 20 % para reescribir la herramienta de informes, que el equipo odia.
+            next: codigo_frio
+            effects: &a14
+              priorizacion: -2
+            feedback: Gustos del equipo, no impacto.
+          - text: Un 50 % de la capacidad.
+            next: negociacion_pct
+            effects: &a15
+              sostenibilidad: -1
+            feedback: Una cifra alta sin justificar genera rechazo.
+      negociacion_pct:
+        text: David considera el 50 % inaceptable. ¿Qué haces?
+        choices:
+          - text: "Volver con datos: un 20 % centrado en los puntos calientes, con hitos."
+            next: hotspots
+            effects: &a16
+              negocio: 1
+              priorizacion: 1
+            feedback: Un plan proporcional y verificable.
+          - text: Aceptar un 10 % sin foco concreto.
+            next: hotspots
+            effects: &a17
+              sostenibilidad: -1
+              priorizacion: -1
+            feedback: Poca capacidad y dispersa apenas mueve nada.
+          - text: Negarte a negociar.
+            next: final_bloqueo
+            effects: &a18
+              negocio: -2
+            feedback: Sin acuerdo, nada cambia.
+      codigo_frio:
+        text: Tu Staff Engineer señala que la herramienta de informes apenas ha cambiado en 18 meses y casi no genera incidentes. ¿Qué haces?
+        choices:
+          - text: Reorientar el esfuerzo a los puntos calientes de facturación.
+            next: hotspots
+            effects: &a19
+              priorizacion: 2
+            feedback: Atacas donde se pagan los intereses.
+          - text: Seguir con la reescritura.
             next: final_parcial
-            effects: { priorizacion: 1, negocio: 1, sostenibilidad: 1 }
-          - text: Defender el cambio de ORM como «higiene arquitectónica indispensable» y evitar mostrar el Deployment Rework Rate hasta cerrar el trimestre.
-            next: final_ruptura_confianza
-            effects: { negocio: -2, priorizacion: -2 }
-      acuerdo_okr:
-        text: 'Último paso antes de firmar el plan de Q2. Marta pide confianza de que ese 20 % no se volverá una «caja negra» y David quiere ver retorno claro. ¿Qué mecanismo de gobierno propones?'
+            effects: &a20
+              priorizacion: -2
+            feedback: Gastas credibilidad sin mover las métricas.
+          - text: Repartir el esfuerzo entre ambos.
+            next: hotspots
+            effects: &a21
+              priorizacion: -1
+            feedback: Diluyes el impacto.
+      hotspots:
+        text: El plan está aprobado. ¿Cómo lo gobiernas?
         choices:
-          - text: Fijar un OKR compartido de Q2 que combine entrega enterprise con salud operativa (Deployment Rework Rate < 12 %, Lead Time < 3 días y cero runtimes EOL), con revisiones quincenales de DORA y pulso SPACE a nivel de equipo.
-            next: final_alianza_sostenible
-            effects: { negocio: 2, priorizacion: 2, sostenibilidad: 2 }
-          - text: Mantener el 20 % gestionado de forma opaca dentro de los sprints de ingeniería y enviar al final de Q2 una diapositiva con el número de archivos refactorizados.
+          - text: Revisión quincenal con Producto de la tasa de retrabajo, el tiempo de entrega y los hitos.
+            next: node_upgrade
+            effects: &a22
+              sostenibilidad: 2
+              negocio: 1
+            feedback: La visibilidad mantiene la confianza.
+          - text: Dejar que el equipo trabaje sin seguimiento.
+            next: node_upgrade
+            effects: &a23
+              sostenibilidad: -1
+            feedback: Sin cifras, el negocio dudará del valor.
+          - text: Informar solo al final del trimestre.
+            next: node_upgrade
+            effects: &a24
+              negocio: -1
+            feedback: Demasiado tarde para corregir.
+      node_upgrade:
+        text: Un gran cliente envía un cuestionario de seguridad y pregunta por la versión de Node.js. ¿Qué respondes?
+        choices:
+          - text: Explicar con transparencia la situación y la fecha prevista de migración a Node.js 24.
+            next: feature_urgente
+            effects: &a25
+              negocio: 2
+            feedback: Un plan con fecha da confianza.
+          - text: Responder que no hay ningún problema.
+            next: final_crisis
+            effects: &a26
+              negocio: -2
+            feedback: Una respuesta falsa en una auditoría puede romper el contrato.
+          - text: Aplazar la migración al último trimestre del año.
+            next: feature_urgente
+            effects: &a27
+              priorizacion: -1
+            feedback: El riesgo sigue abierto meses.
+      feature_urgente:
+        text: "Semana 5: un gran cliente exige en tres semanas una funcionalidad que toca facturación. Marta quiere pausar el trabajo de deuda. ¿Qué haces?"
+        choices:
+          - text: Incluir el saneamiento de facturación en la estimación de la funcionalidad y reorientar el trabajo de deuda hacia esa zona.
+            next: resultados
+            effects: &a28
+              priorizacion: 2
+              sostenibilidad: 1
+            feedback: La deuda y la funcionalidad avanzan juntas.
+          - text: Pausar todo el trabajo de deuda.
             next: final_parcial
-            effects: { negocio: -1, sostenibilidad: 1 }
-          - text: Publicar un panel semanal para David con la cantidad de tickets de deuda cerrados por cada ingeniero individualmente para demostrar alto esfuerzo.
-            next: final_gaming_y_desgaste
-            effects: { sostenibilidad: -2, negocio: -1 }
-      final_alianza_sostenible:
-        text: Fin de la simulación.
+            effects: &a29
+              sostenibilidad: -2
+            feedback: El plan se rompe a la primera presión.
+          - text: Negarte a hacer la funcionalidad.
+            next: final_bloqueo
+            effects: &a30
+              negocio: -2
+            feedback: Ingeniería se convierte en un obstáculo para el negocio.
+      resultados:
+        text: "Final del trimestre: la tasa de retrabajo baja al 14 % (objetivo: 12 %) y el tiempo de entrega a 3,5 días. David propone retirar la capacidad reservada el próximo trimestre. ¿Qué respondes?"
+        choices:
+          - text: Mostrar la tendencia y su valor, y proponer un presupuesto continuo del 15–20 % con nuevos objetivos.
+            next: final_exito
+            effects: &a31
+              sostenibilidad: 2
+              negocio: 1
+            feedback: La salud técnica pasa a ser parte del plan.
+          - text: Aceptar volver al 0 %.
+            next: final_parcial
+            effects: &a32
+              sostenibilidad: -2
+            feedback: La deuda volverá a crecer.
+          - text: Pedir un 40 % porque ha funcionado.
+            next: final_bloqueo
+            effects: &a33
+              negocio: -1
+            feedback: Pierdes la credibilidad ganada.
+      final_exito:
+        text: Fin del trimestre.
         ending:
-          title: Alianza sostenible basada en evidencia
-          text: Tradujiste el retrabajo técnico a coste financiero y riesgo SOC 2, enfocaste el 20 % en los hotspots reales ignorando código frío y cerraste un OKR compartido con seguimiento DORA y SPACE a nivel de equipo. Al terminar Q2, el Deployment Rework Rate cae al 10 % y el presupuesto técnico queda consolidado para Q3.
+          title: Capacidad sostenible y confianza
+          text: Tradujiste la deuda a negocio, atacaste los puntos calientes con capacidad acotada y conseguiste un presupuesto continuo. Las entregas son más previsibles y la dirección confía en ingeniería.
           score: 1
       final_parcial:
-        text: Fin de la simulación.
+        text: Fin del trimestre.
         ending:
-          title: Capacidad reservada, gobierno incompleto
-          text: Lograste desbloquear capacidad frente a la deuda técnica y evitar una crisis grave, pero la dispersión inicial en código frío o la falta de visibilidad compartida sobre resultados DORA debilitó el respaldo ejecutivo para renovar el acuerdo el próximo trimestre.
-          score: 0.65
-      final_ruptura_confianza:
-        text: Fin de la simulación.
+          title: Mejora temporal
+          text: Algo mejoró, pero sin un compromiso continuo o con esfuerzo mal dirigido, la deuda volverá.
+          score: 0.7
+      final_bloqueo:
+        text: Fin del trimestre.
         ending:
-          title: Ruptura de confianza con Producto y Dirección
-          text: Plantear la deuda técnica como una exigencia rígida todo-o-nada u ocultar métricas desfavorables desconectó a ingeniería de la realidad del negocio. Dirección recortó la autonomía del área y congeló futuras inversiones técnicas.
-          score: 0.35
-      final_gaming_y_desgaste:
-        text: Fin de la simulación.
+          title: Conversación bloqueada
+          text: Ingeniería y negocio no llegan a un acuerdo. La deuda sigue creciendo y la relación se deteriora.
+          score: 0.4
+      final_crisis:
+        text: Fin del trimestre.
         ending:
-          title: Espiral de gaming y burnout
-          text: 'Usar horas extra o rankings individuales por PRs y tickets de deuda activó de lleno la Ley de Goodhart: el equipo fragmentó tareas triviales, evitó problemas estructurales y sufrió rotación clave mientras el Deployment Rework Rate empeoraba.'
+          title: Crisis de fiabilidad
+          text: Los incidentes, el agotamiento o una respuesta falsa a un cliente provocan una crisis que cuesta clientes y personas.
           score: 0.15
   en:
-    title: Negotiating technical debt and capacity at MetricPulse
-    intro: You are an Engineering Manager at MetricPulse (B2B SaaS, 22 engineers across 3 squads, $14M ARR) partnering with your Staff Engineer. After two quarters of rushed shipping, `billing-and-entitlements` accumulated shared tables, flaky tests, and still runs on Node.js 20 (EOL since April 2026). Deployment Rework Rate jumped from 8% to 29% and Lead Time grew from 1.5 to 8 days. You enter Q2 planning with Marta (CPO) and David (CFO), who want 100% of squad capacity committed to 4 enterprise features.
+    title: Negotiating capacity and technical debt at MetricPulse
+    intro: As Engineering Manager, you lead 22 engineers in three teams at MetricPulse, a B2B SaaS with €14M of recurring revenue, working in tandem with your Staff Engineer. After two quarters of rushed delivery, the billing and entitlements module has piled up shared tables and fragile tests, and still runs on Node.js 20, unsupported since April 2026. Rework rate has risen from 8% to 29% and lead time from 1.5 to 8 days. You walk into quarterly planning with Marta, the chief product officer, and David, the CFO, who want 100% of capacity on four features committed to large customers.
     competencies:
-      - { id: negocio, label: Business framing }
-      - { id: priorizacion, label: Debt prioritization }
-      - { id: sostenibilidad, label: Sustainable capacity }
+      - id: negocio
+        label: Business translation
+      - id: priorizacion
+        label: Debt prioritization
+      - id: sostenibilidad
+        label: Sustainable capacity
     start: apertura
     nodes:
       apertura:
-        text: 'Marta (CPO) opens the planning session: "We have 4 enterprise commitments for Q2; we need 100% of engineering on the roadmap." David (CFO) nods while reviewing renewal targets. How do you frame the discussion?'
+        text: Marta and David want 100% of capacity for features. How do you open the conversation?
         choices:
-          - text: Present 6 months of DORA trends (Deployment Rework Rate 8% to 29%, Lead Time 1.5 to 8 days) translated into squad-months lost to hotfixes, enterprise slip risk, and SOC 2 exposure from EOL Node.js 20, proposing an explicit 20% capacity allocation in Q2.
-            next: alcance_hotspots
-            effects: { negocio: 2, sostenibilidad: 2 }
-            feedback: Strong opening. David immediately grasps the payroll waste behind 29% rework, and Marta sees that reserving capacity directly protects enterprise dates.
-          - text: Demand a 3-month full feature freeze to rewrite `billing-and-entitlements` from scratch with clean architecture.
-            next: resistencia_ejecutiva
-            effects: { negocio: -2, priorizacion: -1 }
-            feedback: Asking for a full freeze with no path to revenue commitments sets off immediate alarms for Product and Finance.
-          - text: Accept 100% of the 4 enterprise features to keep the meeting smooth and privately tell engineers to "refactor on Friday afternoons when time permits".
-            next: espiral_retrabajo
-            effects: { sostenibilidad: -2, negocio: -1 }
-            feedback: Signing up for 100% scope while ignoring 29% rework hides the problem today and guarantees a painful miss mid-quarter.
-      resistencia_ejecutiva:
-        text: 'Marta and David flatly reject the 3-month freeze: "Halting all of Q2 puts two major enterprise renewals at risk. Why is there no incremental option?" How do you respond?'
+          - text: "Show the cost in business language: almost one in three deployments is a patch, deliveries to large customers are slipping and Node.js 20 puts audits at risk."
+            next: propuesta
+            effects: *a1
+            feedback: You talk about money, deadlines and risk, not code.
+          - text: Ask for three months without features to rewrite the module.
+            next: freeze
+            effects: *a2
+            feedback: A full freeze scares the business.
+          - text: Accept 100% and fix the debt "on Fridays."
+            next: viernes
+            effects: *a3
+            feedback: There are never free Fridays.
+      freeze:
+        text: 'David replies: "With no features for three months, we lose two renewals." Trust drops. What do you do?'
         choices:
-          - text: 'Pivot to hard evidence: show that a 29% Deployment Rework Rate already drains ~1.5 squad-months per quarter, and propose a bounded 20% budget targeting only the `billing` hotspot and Node.js LTS upgrade while 80% ships top enterprise priorities.'
-            next: alcance_hotspots
-            effects: { negocio: 2, priorizacion: 1, sostenibilidad: 1 }
-            feedback: Smart recovery. Turning an all-or-nothing demand into a bounded, measurable investment restores credibility at the table.
-          - text: Insist that anything less than a full 3-month freeze is "bad engineering" and refuse to sign off on any Q2 deliveries.
-            next: final_ruptura_confianza
-            effects: { negocio: -2, sostenibilidad: -1 }
-      espiral_retrabajo:
-        text: 'Six weeks in, "Friday refactoring" never happened. Two enterprise releases triggered cascading rollbacks, Deployment Rework Rate hit 36%, two senior engineers flag severe burnout in 1:1s, and Marta asks why feature #3 slipped. What do you do?'
+          - text: Switch to a proportional proposal backed by data.
+            next: propuesta
+            effects: *a4
+            feedback: You correct course in time.
+          - text: Insist and escalate to the CEO.
+            next: escalada
+            effects: *a5
+            feedback: Escalating without a business case wears people out.
+          - text: Give up and accept the feature plan.
+            next: viernes
+            effects: *a6
+            feedback: The debt will keep growing.
+      viernes:
+        text: Six weeks later, rework rate reaches 34%, a feature slips and there is a billing incident. What do you do?
         choices:
-          - text: Own the overcommitment candidly with DORA trends and SPACE well-being signals, descope Q2 to the 2 highest-impact deliveries, and establish an explicit 20% protected budget to stabilize the `billing` hotspot.
-            next: alcance_hotspots
-            effects: { negocio: 1, sostenibilidad: 2, priorizacion: 1 }
-            feedback: Facing reality with evidence requires a tough conversation today, but halts the burnout and rework spiral before quarter close.
-          - text: Mandate weekend overtime and publish a weekly individual leaderboard of merged PRs per engineer to "recover velocity".
-            next: final_gaming_y_desgaste
-            effects: { sostenibilidad: -3, negocio: -2 }
-      alcance_hotspots:
-        text: 'With 20% Q2 capacity unlocked, your Staff Engineer brings three candidates: (1) isolate `billing-and-entitlements` (65% of all hotfixes), stabilize integration tests, and migrate off EOL Node.js 20 to Node.js 24/26 LTS; (2) rewrite the old admin exporter (messy code, 0 incidents, untouched for 18 months); (3) swap your working PostgreSQL ORM for a newer one across all services. What scope do you lock in?'
+          - text: Use the incident data to reopen the conversation with a concrete proposal.
+            next: propuesta
+            effects: *a7
+            feedback: You turn a problem into an argument.
+          - text: Ask the team for overtime to deliver.
+            next: final_crisis
+            effects: *a8
+            feedback: More hours on a fragile system exhaust the team.
+          - text: Downplay the incident in the report.
+            next: final_crisis
+            effects: *a9
+            feedback: Hiding problems destroys trust.
+      escalada:
+        text: The CEO asks for a one-page business case. What do you send?
         choices:
-          - text: Focus the entire 20% strictly on option (1)—`billing` hotspot isolation, deterministic tests, and Node.js LTS migration—and explicitly defer (2) and (3) because cold code carries near-zero interest.
-            next: acuerdo_okr
-            effects: { priorizacion: 2, negocio: 1 }
-            feedback: Surgical prioritization. You target the exact intersection of high change frequency, recurring hotfixes, and SOC 2 compliance risk.
-          - text: Split the 20% evenly across (1), (2), and (3) so each squad gets to clean up an annoyance of its choice.
-            next: revision_mitad_trimestre
-            effects: { priorizacion: -2, sostenibilidad: -1 }
-            feedback: Spreading capacity across cold code and unnecessary ORM swaps starves the single hotspot bleeding delivery capacity.
-      revision_mitad_trimestre:
-        text: 'Midway through Q2, Deployment Rework Rate barely moved from 29% to 26% because half the budget went into the cold exporter and an unfinished ORM swap. Marta questions renewing the 20% budget in Q3. How do you course-correct?'
+          - text: Cost of delay, revenue at risk and a plan with measurable goals.
+            next: propuesta
+            effects: *a10
+            feedback: Business language opens the door.
+          - text: The full architecture document.
+            next: viernes
+            effects: *a11
+            feedback: Leadership cannot decide from technical details.
+          - text: An email saying the team cannot take any more.
+            next: final_bloqueo
+            effects: *a12
+            feedback: Without data or a proposal, there is no decision.
+      propuesta:
+        text: Time to make the proposal concrete. What do you ask for?
         choices:
-          - text: Halt the ORM swap and cold exporter work immediately, redirect all remaining capacity to the `billing` hotspot and Node.js LTS upgrade, and review DORA trends biweekly with Product and Finance.
+          - text: 20% of capacity for two quarters on the three hotspots (frequent changes and heavy rework) and the migration to Node.js 24, with a goal shared with Product.
+            next: hotspots
+            effects: *a13
+            feedback: Bounded, focused, measurable capacity.
+          - text: 20% to rewrite the reporting tool, which the team hates.
+            next: codigo_frio
+            effects: *a14
+            feedback: Team preferences, not impact.
+          - text: 50% of capacity.
+            next: negociacion_pct
+            effects: *a15
+            feedback: An unjustified high figure triggers pushback.
+      negociacion_pct:
+        text: David finds 50% unacceptable. What do you do?
+        choices:
+          - text: "Come back with data: 20% focused on hotspots, with milestones."
+            next: hotspots
+            effects: *a16
+            feedback: A proportional, verifiable plan.
+          - text: Accept 10% with no specific focus.
+            next: hotspots
+            effects: *a17
+            feedback: Little, scattered capacity barely moves anything.
+          - text: Refuse to negotiate.
+            next: final_bloqueo
+            effects: *a18
+            feedback: Without agreement, nothing changes.
+      codigo_frio:
+        text: Your Staff Engineer points out that the reporting tool has barely changed in 18 months and causes almost no incidents. What do you do?
+        choices:
+          - text: Redirect the effort to the billing hotspots.
+            next: hotspots
+            effects: *a19
+            feedback: You go where the interest is paid.
+          - text: Continue the rewrite.
             next: final_parcial
-            effects: { priorizacion: 1, negocio: 1, sostenibilidad: 1 }
-          - text: Defend the ORM migration as "essential architectural hygiene" and hold back Deployment Rework Rate numbers until quarter end.
-            next: final_ruptura_confianza
-            effects: { negocio: -2, priorizacion: -2 }
-      acuerdo_okr:
-        text: 'Final step before locking the Q2 plan. Marta wants assurance the 20% budget will not turn into a black box, and David wants clear return on investment. What governance mechanism do you propose?'
+            effects: *a20
+            feedback: You spend credibility without moving the metrics.
+          - text: Split the effort between both.
+            next: hotspots
+            effects: *a21
+            feedback: You dilute the impact.
+      hotspots:
+        text: The plan is approved. How do you govern it?
         choices:
-          - text: Set a shared Q2 OKR pairing enterprise delivery with operational health (Deployment Rework Rate < 12%, Lead Time < 3 days, zero EOL runtimes), backed by biweekly team-level DORA and SPACE pulse reviews.
-            next: final_alianza_sostenible
-            effects: { negocio: 2, priorizacion: 2, sostenibilidad: 2 }
-          - text: Keep the 20% opaque inside engineering sprints and send a single end-of-quarter slide reporting how many files were refactored.
+          - text: A fortnightly review with Product of rework rate, lead time and milestones.
+            next: node_upgrade
+            effects: *a22
+            feedback: Visibility keeps trust.
+          - text: Let the team work with no tracking.
+            next: node_upgrade
+            effects: *a23
+            feedback: Without figures, the business will doubt the value.
+          - text: Report only at the end of the quarter.
+            next: node_upgrade
+            effects: *a24
+            feedback: Too late to correct.
+      node_upgrade:
+        text: A large customer sends a security questionnaire and asks about the Node.js version. What do you reply?
+        choices:
+          - text: Explain the situation transparently and the planned date for migrating to Node.js 24.
+            next: feature_urgente
+            effects: *a25
+            feedback: A dated plan builds trust.
+          - text: Reply that there is no issue.
+            next: final_crisis
+            effects: *a26
+            feedback: A false answer in an audit can break the contract.
+          - text: Postpone the migration to the last quarter of the year.
+            next: feature_urgente
+            effects: *a27
+            feedback: The risk stays open for months.
+      feature_urgente:
+        text: "Week 5: a large customer demands a feature that touches billing within three weeks. Marta wants to pause the debt work. What do you do?"
+        choices:
+          - text: Include the billing cleanup in the feature estimate and redirect the debt work toward that area.
+            next: resultados
+            effects: *a28
+            feedback: Debt work and the feature move forward together.
+          - text: Pause all debt work.
             next: final_parcial
-            effects: { negocio: -1, sostenibilidad: 1 }
-          - text: Share a weekly dashboard with David ranking individual engineers by tech-debt tickets closed to prove everyone is working hard.
-            next: final_gaming_y_desgaste
-            effects: { sostenibilidad: -2, negocio: -1 }
-      final_alianza_sostenible:
-        text: End of the simulation.
+            effects: *a29
+            feedback: The plan breaks under the first pressure.
+          - text: Refuse to build the feature.
+            next: final_bloqueo
+            effects: *a30
+            feedback: Engineering becomes an obstacle to the business.
+      resultados:
+        text: "End of the quarter: rework rate is down to 14% (goal: 12%) and lead time to 3.5 days. David proposes removing the reserved capacity next quarter. What do you reply?"
+        choices:
+          - text: Show the trend and its value, and propose a continuous 15–20% budget with new goals.
+            next: final_exito
+            effects: *a31
+            feedback: Technical health becomes part of the plan.
+          - text: Accept going back to 0%.
+            next: final_parcial
+            effects: *a32
+            feedback: The debt will grow again.
+          - text: Ask for 40% because it worked.
+            next: final_bloqueo
+            effects: *a33
+            feedback: You lose the credibility you earned.
+      final_exito:
+        text: End of the quarter.
         ending:
-          title: Evidence-driven sustainable partnership
-          text: You translated technical rework into financial cost and SOC 2 risk, focused 20% capacity strictly on active hotspots while ignoring cold code, and anchored governance in a shared OKR with team-level DORA and SPACE reviews. By quarter end, Deployment Rework Rate drops to 10% and executive support carries straight into Q3.
+          title: Sustainable capacity and trust
+          text: You translated debt into business terms, targeted hotspots with bounded capacity and secured a continuous budget. Delivery is more predictable and leadership trusts engineering.
           score: 1
       final_parcial:
-        text: End of the simulation.
+        text: End of the quarter.
         ending:
-          title: Reserved capacity, incomplete governance
-          text: You secured capacity against technical debt and averted a major crisis, yet early dispersion into cold code or opaque reporting of DORA outcomes weakened Product and executive confidence heading into next quarter.
-          score: 0.65
-      final_ruptura_confianza:
-        text: End of the simulation.
+          title: A temporary improvement
+          text: Something improved, but without a continuous commitment or with misdirected effort, the debt will return.
+          score: 0.7
+      final_bloqueo:
+        text: End of the quarter.
         ending:
-          title: Broken trust with Product and leadership
-          text: Framing technical debt as an all-or-nothing ultimatum or hiding unfavorable metrics alienated engineering from business reality. Leadership curtailed team autonomy and stalled future technical investments.
-          score: 0.35
-      final_gaming_y_desgaste:
-        text: End of the simulation.
+          title: A blocked conversation
+          text: Engineering and the business fail to agree. The debt keeps growing and the relationship deteriorates.
+          score: 0.4
+      final_crisis:
+        text: End of the quarter.
         ending:
-          title: Gaming and burnout spiral
-          text: "Relying on weekend heroics or individual leaderboards for PRs and debt tickets triggered Goodhart's Law in full: engineers sliced trivial tasks, avoided hard structural fixes, and attrition climbed while Deployment Rework Rate got worse."
+          title: Reliability crisis
+          text: Incidents, burnout or a false answer to a customer trigger a crisis that costs customers and people.
           score: 0.15

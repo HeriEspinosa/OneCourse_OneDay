@@ -2,41 +2,76 @@
 title: High-value 1:1 meetings and explicit expectations
 slug: one-on-one-meetings-and-clarity
 objective: Structure 1:1 meetings focused on blockers, career growth, and explicit role expectations instead of status updates.
-minutes: 45
+minutes: 50
 ---
 
-## Why a 1:1 is never a status report
+## The real-world situation
 
-Turning a 1:1 into a verbal walkthrough of the task board wastes a manager's highest-leverage tool. As **Andy Grove** argued in *High Output Management*, a focused 45-to-60-minute conversation improves the quality of decisions across two full weeks of work. Routine tracking of tickets, metrics, and deadlines belongs in asynchronous channels (Kanban boards, written updates, or standups). The 1:1 exists for what no dashboard reveals: organizational blockers, strategic context, team friction, two-way feedback, and career growth.
+Olga leads the customer support team at Telefar, a phone carrier, with seven direct reports. Olga's 1:1s consist of reviewing each person's open tickets, one by one. They get cancelled whenever there is a peak in work, which is almost always. In the latest internal survey, the team says nobody knows what is expected of them, and Rubén, one of the best agents, has just asked to transfer to another department "because nobody talks to me about my future." Olga spends many hours in meetings but gets nothing out of them.
 
-The 1:1 belongs to your direct report. Your job is not to interrogate them about daily progress, but to create the clarity and support they need to surface risks early, exercise sound judgment, and grow in their role.
+## The concept
 
-## Anatomy of an effective 1:1 with a shared agenda
+**A 1:1 is not a status report.** In *High Output Management*, Andy Grove argued that a well-focused individual conversation is one of a manager's highest-leverage tools. Tasks, metrics and dates are tracked in the team's tools; the 1:1 is for what does not fit there. **The 1:1 belongs to the report**: the manager's role is to help them spot risks early, decide better and grow.
 
-To prevent ad-hoc conversations hijacked by the loudest fire of the morning, anchor every session in a **living shared document** where both sides add agenda items at least 24 hours ahead. Balance recurring conversations across four adaptable blocks:
+**A shared agenda.** Both add topics to a common document, ideally a day ahead. An indicative split:
 
-| Block | Suggested share | High-leverage questions | Common mistake |
+| Block | Indicative weight | Useful question | Common mistake |
 |---|---|---|---|
-| **Blockers and context** | 35–40% | What decision or dependency is slowing you down right now, and how can I clear it? | Stepping through every ticket in the current sprint |
-| **Alignment and priorities** | 20–25% | If you could finish only two things this week, which would you pick and why? | Assuming both of you share the same priority order without checking |
-| **Two-way feedback** | 20% | What should I start doing, stop doing, or adjust to support you better? | Saving all constructive feedback for semi-annual reviews |
-| **Career and growth** | 15–20% (plus one dedicated session per month) | Which capability do you want to build over the next 90 days, and which project fits best? | Pushing career talks back every time an operational fire appears |
+| **Blockers and context** | 35–40% | What decision or dependency is holding you back, and how can I help? | Reviewing task by task |
+| **Priorities** | 20–25% | If you could finish only two things this week, which would they be? | Assuming you share the same priorities |
+| **Two-way feedback** | 20% | What should I start, stop or adjust to support you better? | Saving all criticism for the review |
+| **Growth and career** | 15–20% (or one session a month) | Which capability do you want to master in the next 90 days? | Postponing the career conversation at every emergency |
 
-### Cadence, protecting the slot, and written commitments
+**Cadence and protection.** With new people or in ambiguous situations, weekly for 30 to 45 minutes; with autonomous people, weekly for 30 minutes or fortnightly for 45 to 60. If a 1:1 must move, it is **rescheduled**, not cancelled: repeated cancellations signal that the person is not a priority. Every meeting ends with written agreements.
 
-New hires and reports navigating ambiguous initiatives benefit from weekly 30-to-45-minute 1:1s; seasoned, autonomous team members do well with weekly 30-minute or biweekly 45-to-60-minute sessions. **Reschedule rather than cancel** when genuine conflicts hit: moving the slot signals that the person remains a priority, whereas chronic cancellations erode trust. Close every session by logging action items in the shared doc with an **owner and due date**, and review them first next time.
+**The 70/30 rule.** In a good 1:1, the report talks about 70% of the time. If the manager dominates the conversation week after week, it is a briefing, not a 1:1.
 
-## Explicit role expectations prevent silent friction
+**Explicit expectations.** Many performance conflicts come from expectations the manager took for granted. At the start of a quarter, a project or a change in responsibilities, write down and validate three things:
 
-Most performance friction stems from unspoken expectations the manager treated as obvious. At the start of each quarter, major initiative, or scope change, align in writing on three elements: **expected outcomes** (the measurable result or deliverable defining success), **quality bar** (non-negotiable standards), and **decision boundaries** (what the person decides alone versus what needs prior consultation).
+- **Expected results:** which metric or deliverable defines success.
+- **Quality standard:** which criteria are non-negotiable.
+- **Autonomy limits:** what the person decides alone and what they check first.
 
-Compare common antipatterns with operational alternatives:
+A vague expectation ("be more proactive") can be neither met nor evaluated. A verifiable one can: "I expect you to propose the shift plan two weeks before each month, flagging overlapping vacations."
 
-- ✗ **Status interrogation:** "Walk me through where you stand on every sprint ticket."
-- ✓ **Blockers and judgment:** "I read the board update; which risk in the payments rollout do you think we are underestimating?"
-- ✗ **Vague expectation:** "I need you to be more proactive this quarter."
-- ✓ **Verifiable expectation:** "I expect you to draft the migration plan two weeks before the cutover and flag Platform dependencies early."
+## Worked example
 
-:::callout[The 70/30 rule in 1:1 meetings]{type="key"}
-In a healthy 1:1, your direct report talks roughly 70% of the time while you spend the rest listening, asking sharp questions, sharing business context, and clearing obstacles. If you dominate the airtime week after week, you are delivering a briefing rather than running a 1:1.
+Olga redesigns the 1:1s:
+
+1. **Tasks out.** Ticket status is reviewed on the team board, not in the 1:1.
+2. **A shared document** per person, with a four-block template.
+3. **A fixed cadence:** 30 minutes weekly, rescheduled but never cancelled.
+4. **Written expectations.** With each person, Olga agrees on results (for example, resolving 80% of queries on first contact), standards (a polite answer and no promises that cannot be kept) and limits (compensation up to €20 can be offered without asking).
+5. **Career.** Once a month, the 1:1 is devoted to development only. With Rubén, Olga discovers an interest in training new agents; they agree that Rubén will run the training for the next two hires.
+
+Three months later, Rubén withdraws the transfer request and the next survey shows that 90% of the team know what is expected of their work.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Reviewing tasks in the 1:1 | Wastes the report's space | Tasks on the board; the 1:1 for blockers and growth |
+| Cancelling 1:1s | Erodes trust | Reschedule, never cancel as a habit |
+| Talking most of the time | The person does not share what matters | The 70/30 rule |
+| Implicit expectations | Conflicts and unfair reviews | Results, standards and limits in writing |
+| Postponing career talks | The best people leave | One session a month dedicated to development |
+| No written agreements | What was said is forgotten | Notes with next steps |
+
+## Professional judgment
+
+People who lead with judgment protect the 1:1 as the report's space and use it to unblock, align priorities, exchange feedback and talk about growth. They listen more than they talk and leave written agreements. They make expectations explicit before conflicts arise, in verifiable terms. And they treat each person's career as part of their job as a manager, not something to do when time is left over.
+
+## Checklist
+
+- [ ] The 1:1 has a fixed cadence.
+- [ ] There is a shared document with an agenda.
+- [ ] Task status is reviewed outside the 1:1.
+- [ ] The report talks most of the time.
+- [ ] Every meeting ends with written agreements.
+- [ ] Expectations on results, quality and autonomy are written down.
+- [ ] There is regular space to talk about career.
+- [ ] 1:1s are rescheduled, not cancelled.
+
+:::callout[Key idea]{type="key"}
+The 1:1 is the report's space: blockers, priorities, feedback and growth, with written agreements. Explicit expectations on results, quality and autonomy prevent most performance conflicts.
 :::

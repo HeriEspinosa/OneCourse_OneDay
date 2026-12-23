@@ -5,27 +5,45 @@ objective: Construir cargas incrementales idempotentes con watermarks y consulta
 minutes: 50
 ---
 
-## Cuándo usar modelos incrementales en dbt
+## Situación real
 
-Reconstruir desde cero una tabla de hechos de cientos de millones de filas en cada corrida dispara costos y latencia. Con `materialized='incremental'`, dbt crea la tabla completa la primera vez (o con `--full-refresh`) y en corridas posteriores procesa solo las filas nuevas o modificadas mediante el bloque `{% if is_incremental() %}`.
+Álvaro es ingeniero de datos en una plataforma de suscripciones de software. La tabla de eventos de facturación tenía 900 millones de filas y se reconstruía entera cada noche: tres horas de cómputo y una factura del *warehouse* que crecía cada mes. Para ahorrar, alguien la convirtió en incremental filtrando por la fecha máxima ya cargada. Dos semanas después, finanzas detectó que faltaban los pagos corregidos con retraso por la pasarela, y que un reintento del orquestador había duplicado un día entero de eventos.
 
-No conviertas todo en incremental: si una tabla se reconstruye completa en pocos segundos, `table` evita la complejidad de gestionar datos tardíos, borrados y evolución de esquema. Cuando una tabla incremental cambia de columnas en producción, define explícitamente `on_schema_change` (`'fail'` para proteger contratos estrictos, `'append_new_columns'` o `'sync_all_columns'` para propagar columnas) y ejecuta `dbt run --full-refresh` cuando necesites recalcular el histórico completo tras un cambio de lógica.
+A la vez, el equipo de producto preguntaba cuántos ingresos venían de clientes del plan «pro» en el momento de cada compra. La dimensión de clientes se sobrescribía, así que un cliente que había pasado de «básico» a «pro» aparecía como «pro» en todas sus compras antiguas. Faltaba historia y faltaba idempotencia.
 
-## Estrategias incrementales
+## El concepto
 
-Elegir mal la estrategia corrompe métricas en el primer reintento automático del orquestador:
+### Cuándo usar modelos incrementales
+
+Con `materialized='incremental'`, dbt crea la tabla completa la primera vez (o con `--full-refresh`) y en las siguientes ejecuciones procesa solo las filas nuevas o modificadas dentro del bloque `{% if is_incremental() %}`. No conviertas todo en incremental: si una tabla se reconstruye en segundos, `table` evita gestionar datos tardíos, borrados y cambios de esquema.
+
+Cuando una tabla incremental cambia de columnas, define `on_schema_change` (`fail` para proteger contratos estrictos, `append_new_columns` o `sync_all_columns` para propagarlas) y usa `--full-refresh` cuando un cambio de lógica obligue a recalcular el histórico.
+
+### Estrategias incrementales
 
 | Estrategia | Cómo escribe | Riesgo principal | Cuándo usarla |
 |---|---|---|---|
-| `append` | Inserta filas sin revisar existentes | Duplica datos si la corrida se repite | Logs inmutables con filtro estricto sin reintentos |
-| `merge` | Upsert por `unique_key` (SQL `MERGE`) | Escaneo alto sin `incremental_predicates` | Estándar en hechos mutables (PG 15+, Snowflake, BigQuery) |
-| `delete+insert` | Borra filas por `unique_key` y re-inserta | Bloqueos si el lote es muy grande | Alternativa transaccional simple cuando `MERGE` no conviene |
+| `append` | Inserta sin revisar lo existente | Duplica si la ejecución se repite | Registros inmutables sin reintentos |
+| `merge` | *Upsert* por `unique_key` | Escaneo alto sin `incremental_predicates` | Hechos que cambian |
+| `delete+insert` | Borra por `unique_key` y vuelve a insertar | Bloqueos si el lote es grande | Alternativa simple cuando `MERGE` no conviene |
 
-## Marcas de agua (watermarks) y datos tardíos
+Solo `merge` y `delete+insert` con `unique_key` son **idempotentes**: ejecutar dos veces deja la tabla igual.
 
-Filtrar con `WHERE actualizado_en > (SELECT MAX(actualizado_en) FROM {{ this }})` deja fuera los **datos tardíos** (*late-arriving data*): eventos generados ayer que llegan hoy por retrasos de red o correcciones retroactivas de pagos.
+### Marcas de agua y datos tardíos
 
-La defensa estándar combina una **ventana de retroceso (lookback window)** —por ejemplo, restar tres días a la marca de agua— junto con una `unique_key` y estrategia `merge` o `delete+insert`. Así reprocesas la ventana reciente sin duplicar jamás registros ya cargados.
+Filtrar con `actualizado_en > MAX(actualizado_en)` deja fuera los **datos tardíos**: eventos de ayer que llegan hoy por retrasos o correcciones. La defensa estándar combina una **ventana de retroceso** (restar, por ejemplo, tres días a la marca de agua) con una `unique_key` y una estrategia idempotente: se reprocesa la ventana reciente sin duplicar nada.
+
+### Dimensiones lentamente cambiantes (SCD Tipo 2)
+
+Sobrescribir la fila del cliente (**SCD Tipo 1**) reasigna sus compras pasadas al plan nuevo. Una **SCD Tipo 2** conserva la historia: cierra la versión anterior con `valido_hasta` e inserta una nueva fila con otra clave sustituta, `valido_desde` igual a la fecha del cambio y `valido_hasta` a `NULL` en la versión vigente. En dbt, los **snapshots** automatizan este patrón; la estrategia `timestamp` es preferible a `check` cuando el origen tiene una columna fiable de actualización.
+
+### El join temporal sin fan-out
+
+Usar `BETWEEN valido_desde AND valido_hasta` incluye ambos extremos: una venta en el día exacto del cambio coincide con la versión vieja y con la nueva, y además se pierden las versiones vigentes con `valido_hasta` a `NULL`. El patrón correcto usa el intervalo semiabierto `[valido_desde, valido_hasta)`.
+
+## Ejemplo trabajado
+
+Álvaro reescribió el modelo de eventos con `merge`, `unique_key` y una ventana de tres días:
 
 ```sql
 {{ config(
@@ -43,14 +61,9 @@ WHERE actualizado_en >= (
 {% endif %}
 ```
 
-## Dimensiones Lentamente Cambiantes (SCD Tipo 2)
+Comprobó la idempotencia ejecutando el modelo dos veces seguidas y comparando el número de filas y la suma de importes: idénticos. Los pagos corregidos con retraso entraron en la siguiente ejecución. El coste nocturno bajó de tres horas a doce minutos.
 
-Cuando un cliente asciende del plan `basico` a `pro`, sobrescribir su fila (**SCD Tipo 1**) reasigna erróneamente sus compras pasadas al plan nuevo. Una **SCD Tipo 2** conserva la historia: cierra la versión previa con una fecha `valido_hasta` e inserta una nueva fila con nueva clave sustituta (`cliente_sk`), `valido_desde` igual a esa fecha de cambio y `valido_hasta IS NULL` para la versión vigente. En dbt, **`dbt snapshots`** automatiza este patrón (estrategia `timestamp` preferida sobre `check`).
-
-## El join temporal sin fan-out
-
-- **✗ Antipatrón:** usar `v.fecha_venta BETWEEN d.valido_desde AND d.valido_hasta`. Como `BETWEEN` incluye ambos extremos, cualquier evento en el día exacto del cambio coincide con la versión vieja y la nueva (duplicando la venta), y además descarta filas vigentes donde `valido_hasta IS NULL`.
-- **✓ Patrón seguro (intervalo semiabierto `[valido_desde, valido_hasta)`):**
+Después creó un *snapshot* de clientes con estrategia `timestamp` y resolvió la pregunta de producto con un join semiabierto:
 
 ```sql
 SELECT v.venta_id, d.cliente_sk, v.fecha_venta, d.segmento, v.importe
@@ -61,6 +74,34 @@ JOIN dim_clientes_scd2 d
  AND (v.fecha_venta < d.valido_hasta OR d.valido_hasta IS NULL);
 ```
 
-:::callout[Diseña siempre para la idempotencia]{type="tip"}
-Ejecutar un modelo incremental dos veces seguidas debe dejar la tabla en el mismo estado exacto. Sin `unique_key` ni lookback window, el primer reintento o evento tardío silenciosamente desajusta tus reportes.
+Cada venta quedó asociada a una única versión del cliente. Los ingresos del plan «pro» bajaron un 11 % respecto al informe anterior, que atribuía al plan nuevo compras hechas en el antiguo.
+
+## Errores frecuentes y antipatrones
+
+| Error | Consecuencia | Alternativa |
+|---|---|---|
+| `append` con reintentos del orquestador | Días duplicados | `merge` o `delete+insert` con `unique_key` |
+| Marca de agua sin ventana de retroceso | Datos tardíos perdidos | Reprocesar los últimos días de forma idempotente |
+| Todo incremental por defecto | Complejidad sin beneficio | `table` si la reconstrucción es barata |
+| Sobrescribir dimensiones que necesitan historia | Hechos atribuidos a atributos actuales | SCD Tipo 2 con *snapshots* |
+| `BETWEEN` en el join temporal | Duplicados en el día del cambio y vigentes perdidos | Intervalo semiabierto con `NULL` como abierto |
+
+## Criterio profesional
+
+Diseña cada carga incremental para que repetirla sea inofensiva: los orquestadores reintentan y los datos llegan tarde. Si no puedes ejecutar el modelo dos veces seguidas sin cambiar el resultado, no está listo para producción.
+
+Decide qué atributos necesitan historia preguntando qué informes los usan en el tiempo. No todo atributo merece una SCD Tipo 2; los que segmentan ingresos, precios o permisos casi siempre sí.
+
+## Checklist
+
+- [ ] Uso incremental solo donde la reconstrucción completa es cara.
+- [ ] Cada modelo incremental tiene `unique_key` y una estrategia idempotente.
+- [ ] La marca de agua incluye una ventana de retroceso.
+- [ ] `on_schema_change` está decidido a propósito.
+- [ ] Los atributos que necesitan historia usan SCD Tipo 2.
+- [ ] Los joins temporales usan intervalos semiabiertos.
+- [ ] Compruebo la idempotencia ejecutando dos veces.
+
+:::callout[Idea clave]{type="key"}
+Un modelo incremental correcto es idempotente: `unique_key`, estrategia `merge` o `delete+insert` y ventana de retroceso para los datos tardíos. Para analizar en el tiempo, conserva la historia con SCD Tipo 2 y únela con un intervalo semiabierto.
 :::

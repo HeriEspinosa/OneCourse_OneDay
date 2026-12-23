@@ -1,0 +1,231 @@
+type: CODE
+shared:
+  language: javascript
+  entry: summarizeRum
+  visibleTests:
+    - name: The p75 uses the nearest rank and one metric fails the route
+      args:
+        - - { route: /menu, device: mobile, metric: LCP, value: 1800 }
+          - { route: /menu, device: mobile, metric: LCP, value: 2600 }
+          - { route: /menu, device: mobile, metric: LCP, value: 2100 }
+          - { route: /menu, device: mobile, metric: LCP, value: 3900 }
+          - { route: /menu, device: mobile, metric: INP, value: 120 }
+          - { route: /menu, device: mobile, metric: INP, value: 180 }
+          - { route: /menu, device: mobile, metric: INP, value: 90 }
+          - { route: /menu, device: mobile, metric: INP, value: 250 }
+          - { route: /menu, device: mobile, metric: CLS, value: 0.02 }
+          - { route: /menu, device: mobile, metric: CLS, value: 0.05 }
+          - { route: /menu, device: mobile, metric: CLS, value: 0.3 }
+          - { route: /menu, device: mobile, metric: CLS, value: 0.01 }
+        - 3
+      expected:
+        groups:
+          - { route: /menu, device: mobile, metric: LCP, samples: 4, p75: 2600, rating: needs_improvement }
+          - { route: /menu, device: mobile, metric: INP, samples: 4, p75: 180, rating: good }
+          - { route: /menu, device: mobile, metric: CLS, samples: 4, p75: 0.05, rating: good }
+        assessments:
+          - { route: /menu, device: mobile, status: fail }
+        discarded: 0
+    - name: Mobile passes with all three metrics and desktop lacks data
+      args:
+        - - { route: /, device: desktop, metric: LCP, value: 1200 }
+          - { route: /, device: mobile, metric: CLS, value: 0.04 }
+          - { route: /, device: mobile, metric: INP, value: 140 }
+          - { route: /, device: mobile, metric: LCP, value: 2300 }
+        - 1
+      expected:
+        groups:
+          - { route: /, device: mobile, metric: LCP, samples: 1, p75: 2300, rating: good }
+          - { route: /, device: mobile, metric: INP, samples: 1, p75: 140, rating: good }
+          - { route: /, device: mobile, metric: CLS, samples: 1, p75: 0.04, rating: good }
+          - { route: /, device: desktop, metric: LCP, samples: 1, p75: 1200, rating: good }
+        assessments:
+          - { route: /, device: mobile, status: pass }
+          - { route: /, device: desktop, status: insufficient_data }
+        discarded: 0
+    - name: Invalid beacons are discarded and few samples are not rated
+      args:
+        - - { route: /cart, device: mobile, metric: LCP, value: 5200 }
+          - { route: /cart, device: mobile, metric: LCP, value: 4800 }
+          - { route: /cart, device: mobile, metric: FID, value: 80 }
+          - { route: /cart, device: tablet, metric: LCP, value: 900 }
+          - { route: /cart, device: mobile, metric: INP, value: -5 }
+          - { route: "", device: mobile, metric: CLS, value: 0 }
+        - 3
+      expected:
+        groups:
+          - { route: /cart, device: mobile, metric: LCP, samples: 2, p75: null, rating: insufficient_data }
+        assessments:
+          - { route: /cart, device: mobile, status: insufficient_data }
+        discarded: 4
+    - name: Groups are sorted by route, device and metric
+      args:
+        - - { route: /p, device: mobile, metric: INP, value: 600 }
+          - { route: /a, device: desktop, metric: CLS, value: 0.12 }
+          - { route: /p, device: desktop, metric: INP, value: 90 }
+          - { route: /a, device: mobile, metric: LCP, value: 2400 }
+        - 1
+      expected:
+        groups:
+          - { route: /a, device: mobile, metric: LCP, samples: 1, p75: 2400, rating: good }
+          - { route: /a, device: desktop, metric: CLS, samples: 1, p75: 0.12, rating: needs_improvement }
+          - { route: /p, device: mobile, metric: INP, samples: 1, p75: 600, rating: poor }
+          - { route: /p, device: desktop, metric: INP, samples: 1, p75: 90, rating: good }
+        assessments:
+          - { route: /a, device: mobile, status: insufficient_data }
+          - { route: /a, device: desktop, status: fail }
+          - { route: /p, device: mobile, status: fail }
+          - { route: /p, device: desktop, status: insufficient_data }
+        discarded: 0
+    - name: A minimum of zero samples is rejected
+      args: [[], 0]
+      expected: { error: invalid_input }
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values:
+          - - { route: /, device: mobile, metric: LCP, value: 2100 }
+            - { route: /, device: mobile, metric: LCP, value: 2900 }
+            - { route: /, device: mobile, metric: LCP, value: 1700 }
+            - { route: /, device: mobile, metric: INP, value: 150 }
+            - { route: /, device: mobile, metric: INP, value: 210 }
+            - { route: /, device: mobile, metric: CLS, value: 0.03 }
+            - { route: /, device: mobile, metric: CLS, value: 0.08 }
+          - - { route: /checkout, device: mobile, metric: INP, value: 480 }
+            - { route: /checkout, device: mobile, metric: INP, value: 520 }
+            - { route: /checkout, device: mobile, metric: INP, value: 190 }
+            - { route: /checkout, device: mobile, metric: INP, value: 640 }
+            - { route: /checkout, device: desktop, metric: INP, value: 80 }
+            - { route: /checkout, device: desktop, metric: LCP, value: 1500 }
+            - { route: /checkout, device: desktop, metric: CLS, value: 0 }
+          - - { route: /b, device: desktop, metric: CLS, value: 0.26 }
+            - { route: /a, device: mobile, metric: CLS, value: 0.1 }
+            - { route: /a, device: mobile, metric: LCP, value: 2500 }
+            - { route: /a, device: mobile, metric: INP, value: 200 }
+            - { route: /b, device: watch, metric: LCP, value: 1000 }
+            - { route: /b, device: desktop, metric: TTFB, value: 300 }
+          - - { route: /item, device: mobile, metric: LCP, value: 4100 }
+            - { route: /item, device: mobile, metric: LCP, value: 3900 }
+            - { route: /item, device: mobile, metric: LCP, value: 3950 }
+            - { route: /item, device: mobile, metric: LCP, value: 4000 }
+            - { route: /item, device: mobile, metric: LCP, value: -1 }
+            - { route: /item, device: mobile, metric: CLS, value: 0.2 }
+          - []
+      - type: pick
+        values: [1, 2, 3]
+    edgeCases:
+      - args: [[], 2]
+      - args:
+          - - { route: /x, device: mobile, metric: LCP, value: 2500 }
+            - { route: /x, device: mobile, metric: INP, value: 500 }
+            - { route: /x, device: mobile, metric: CLS, value: 0.1 }
+          - 1
+      - args:
+          - - { route: /x, device: mobile, metric: LCP, value: 4000.5 }
+            - { route: /x, device: mobile, metric: INP, value: 200 }
+            - { route: /x, device: mobile, metric: CLS, value: 0.25 }
+          - 1
+      - args:
+          - - null
+            - { route: /y, device: mobile, metric: LCP, value: "2000" }
+            - { route: 7, device: mobile, metric: LCP, value: 2000 }
+          - 1
+      - args: [{ route: /, device: mobile, metric: LCP, value: 1 }, 1]
+    reference: |
+      function summarizeRum(beacons, minSamples) {
+        if (!Array.isArray(beacons) || !Number.isInteger(minSamples) || minSamples < 1) return { error: 'invalid_input' };
+        const METRICS = ['LCP', 'INP', 'CLS'];
+        const DEVICES = ['mobile', 'desktop'];
+        const LIMITS = { LCP: [2500, 4000], INP: [200, 500], CLS: [0.1, 0.25] };
+        const buckets = new Map();
+        let discarded = 0;
+        for (const b of beacons) {
+          const valid = b && typeof b.route === 'string' && b.route !== '' && DEVICES.includes(b.device)
+            && METRICS.includes(b.metric) && typeof b.value === 'number' && Number.isFinite(b.value) && b.value >= 0;
+          if (!valid) { discarded += 1; continue; }
+          const key = [b.route, b.device, b.metric].join('|');
+          if (!buckets.has(key)) buckets.set(key, { route: b.route, device: b.device, metric: b.metric, values: [] });
+          buckets.get(key).values.push(b.value);
+        }
+        const rate = (metric, v) => (v <= LIMITS[metric][0] ? 'good' : v <= LIMITS[metric][1] ? 'needs_improvement' : 'poor');
+        const groups = [...buckets.values()].map(({ route, device, metric, values }) => {
+          const samples = values.length;
+          if (samples < minSamples) return { route, device, metric, samples, p75: null, rating: 'insufficient_data' };
+          const sorted = [...values].sort((a, b) => a - b);
+          const p75 = sorted[Math.ceil(0.75 * samples) - 1];
+          return { route, device, metric, samples, p75, rating: rate(metric, p75) };
+        });
+        groups.sort((a, b) => (a.route < b.route ? -1 : a.route > b.route ? 1 : 0)
+          || DEVICES.indexOf(a.device) - DEVICES.indexOf(b.device)
+          || METRICS.indexOf(a.metric) - METRICS.indexOf(b.metric));
+        const assessments = [];
+        for (const g of groups) {
+          let a = assessments.find((x) => x.route === g.route && x.device === g.device);
+          if (!a) { a = { route: g.route, device: g.device, ratings: [] }; assessments.push(a); }
+          a.ratings.push(g.rating);
+        }
+        return {
+          groups,
+          assessments: assessments.map(({ route, device, ratings }) => ({
+            route,
+            device,
+            status: ratings.some((r) => r === 'needs_improvement' || r === 'poor') ? 'fail'
+              : ratings.length === 3 && ratings.every((r) => r === 'good') ? 'pass' : 'insufficient_data',
+          })),
+          discarded,
+        };
+      }
+content:
+  es:
+    title: Resume el RUM en percentiles y veredictos
+    instructions: |
+      **Contexto:** Rafael recibe cada día 80 000 mediciones de campo de la aplicación de reparto de Plato y el equipo discute con medias que ocultan a los usuarios lentos. Quiere un resumen por ruta y dispositivo que calcule el p75, clasifique cada métrica con los umbrales de Core Web Vitals y diga qué combinaciones suspenden.
+
+      Implementa `summarizeRum(beacons, minSamples)`.
+
+      - `beacons`: array de `{ route, device, metric, value }`.
+      - `minSamples`: número mínimo de mediciones para calcular el p75 de un grupo.
+
+      Reglas:
+
+      1. **Validación:** devuelve `{ error: 'invalid_input' }` si `beacons` no es un array o si `minSamples` no es un entero mayor o igual que 1.
+      2. **Descarte:** ignora y cuenta en `discarded` cada medición que no sea un objeto, cuya `route` no sea un string no vacío, cuyo `device` no sea `mobile` o `desktop`, cuya `metric` no sea `LCP`, `INP` o `CLS`, o cuyo `value` no sea un número finito mayor o igual que 0.
+      3. **Grupos:** agrupa por `route`, `device` y `metric`. Con menos de `minSamples` mediciones: `p75: null` y `rating: 'insufficient_data'`. Si no, ordena los valores de menor a mayor y toma como p75 el de la posición `ceil(0,75 × n)` contando desde 1 (rango más cercano).
+      4. **Clasificación** del p75: LCP ≤ 2500 `good`, ≤ 4000 `needs_improvement`, si no `poor`; INP ≤ 200 y ≤ 500; CLS ≤ 0,1 y ≤ 0,25.
+      5. **Orden** de `groups`: por `route` (comparación de strings), después `mobile` antes que `desktop` y después `LCP`, `INP`, `CLS`. Cada grupo es `{ route, device, metric, samples, p75, rating }`.
+      6. **Veredictos** por `route` y `device`, en el mismo orden: `fail` si alguna métrica es `needs_improvement` o `poor`; `pass` si están las tres métricas y todas son `good`; `insufficient_data` en cualquier otro caso.
+
+      Devuelve `{ groups, assessments, discarded }`, con `assessments` como array de `{ route, device, status }`.
+    starter: |
+      function summarizeRum(beacons, minSamples) {
+        // Valida, descarta mediciones inválidas, agrupa, calcula el p75 por rango más cercano,
+        // clasifica con los umbrales y emite un veredicto por ruta y dispositivo
+        return { groups: [], assessments: [], discarded: 0 };
+      }
+  en:
+    title: Summarize RUM into percentiles and verdicts
+    instructions: |
+      **Context:** Rafael receives 80,000 field measurements a day from the Plato delivery app, and the team argues using averages that hide slow users. The goal is a summary per route and device that computes p75, rates each metric with the Core Web Vitals thresholds and says which combinations fail.
+
+      Implement `summarizeRum(beacons, minSamples)`.
+
+      - `beacons`: an array of `{ route, device, metric, value }`.
+      - `minSamples`: the minimum number of measurements needed to compute a group p75.
+
+      Rules:
+
+      1. **Validation:** return `{ error: 'invalid_input' }` if `beacons` is not an array or `minSamples` is not an integer greater than or equal to 1.
+      2. **Discarding:** ignore, and count in `discarded`, every measurement that is not an object, whose `route` is not a non-empty string, whose `device` is not `mobile` or `desktop`, whose `metric` is not `LCP`, `INP` or `CLS`, or whose `value` is not a finite number greater than or equal to 0.
+      3. **Groups:** group by `route`, `device` and `metric`. With fewer than `minSamples` measurements: `p75: null` and `rating: 'insufficient_data'`. Otherwise sort the values ascending and take as p75 the one at position `ceil(0.75 × n)`, counting from 1 (nearest rank).
+      4. **Rating** of the p75: LCP ≤ 2500 `good`, ≤ 4000 `needs_improvement`, otherwise `poor`; INP ≤ 200 and ≤ 500; CLS ≤ 0.1 and ≤ 0.25.
+      5. **Order** of `groups`: by `route` (string comparison), then `mobile` before `desktop`, then `LCP`, `INP`, `CLS`. Each group is `{ route, device, metric, samples, p75, rating }`.
+      6. **Verdicts** per `route` and `device`, in the same order: `fail` if any metric is `needs_improvement` or `poor`; `pass` if all three metrics are present and all are `good`; `insufficient_data` otherwise.
+
+      Return `{ groups, assessments, discarded }`, with `assessments` as an array of `{ route, device, status }`.
+    starter: |
+      function summarizeRum(beacons, minSamples) {
+        // Validate, discard invalid measurements, group, compute p75 by nearest rank,
+        // rate against the thresholds and emit a verdict per route and device
+        return { groups: [], assessments: [], discarded: 0 };
+      }

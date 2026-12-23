@@ -1,0 +1,140 @@
+type: CODE
+shared:
+  language: javascript
+  entry: simulateQueue
+  visibleTests:
+    - name: Transient failure succeeds on a retry
+      args:
+        - - { id: order-1, failuresBeforeSuccess: 0 }
+          - { id: order-2, failuresBeforeSuccess: 2 }
+        - 5
+      expected:
+        processed:
+          - { id: order-1, attempts: 1 }
+          - { id: order-2, attempts: 3 }
+        deadLetter: []
+        duplicates: []
+        rounds: 3
+    - name: Poison message moves to the DLQ
+      args:
+        - - { id: bad-json, failuresBeforeSuccess: -1 }
+          - { id: order-7, failuresBeforeSuccess: 1 }
+        - 3
+      expected:
+        processed:
+          - { id: order-7, attempts: 2 }
+        deadLetter:
+          - { id: bad-json, attempts: 3 }
+        duplicates: []
+        rounds: 3
+    - name: Idempotent consumer discards a duplicate delivery
+      args:
+        - - { id: order-9, failuresBeforeSuccess: 0 }
+          - { id: order-9, failuresBeforeSuccess: 0 }
+          - { id: order-10, failuresBeforeSuccess: 0 }
+        - 3
+      expected:
+        processed:
+          - { id: order-9, attempts: 1 }
+          - { id: order-10, attempts: 1 }
+        deadLetter: []
+        duplicates: [order-9]
+        rounds: 1
+    - name: Invalid maxReceiveCount is rejected
+      args:
+        - - { id: order-1, failuresBeforeSuccess: 0 }
+        - 0
+      expected:
+        error: invalid_max_receive_count
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 6
+        of:
+          type: object
+          fields:
+            id: { type: pick, values: [order-a, order-b, order-c, order-d] }
+            failuresBeforeSuccess: { type: pick, values: [0, 0, 1, 2, 3, -1] }
+      - type: pick
+        values: [1, 2, 3, 5, 0]
+    edgeCases:
+      - args: [[], 3]
+      - args: [[{ id: order-x, failuresBeforeSuccess: 1 }], 1]
+      - args: [[{ id: order-y, failuresBeforeSuccess: 2 }, { id: order-y, failuresBeforeSuccess: 0 }], 5]
+      - args: [[{ id: order-z, failuresBeforeSuccess: 0 }], 2.5]
+    reference: |
+      function simulateQueue(messages, maxReceiveCount) {
+        if (!Number.isInteger(maxReceiveCount) || maxReceiveCount < 1) {
+          return { error: 'invalid_max_receive_count' };
+        }
+        let queue = messages.map((m) => ({ id: m.id, failures: m.failuresBeforeSuccess, receives: 0 }));
+        const processed = [];
+        const deadLetter = [];
+        const duplicates = [];
+        const done = new Set();
+        let rounds = 0;
+        while (queue.length > 0) {
+          rounds++;
+          const next = [];
+          for (const msg of queue) {
+            msg.receives++;
+            if (done.has(msg.id)) {
+              duplicates.push(msg.id);
+            } else if (msg.failures >= 0 && msg.receives > msg.failures) {
+              processed.push({ id: msg.id, attempts: msg.receives });
+              done.add(msg.id);
+            } else if (msg.receives >= maxReceiveCount) {
+              deadLetter.push({ id: msg.id, attempts: msg.receives });
+            } else {
+              next.push(msg);
+            }
+          }
+          queue = next;
+        }
+        return { processed, deadLetter, duplicates, rounds };
+      }
+content:
+  es:
+    title: Simulador de cola con reintentos, DLQ e idempotencia
+    instructions: |
+      **Contexto:** en la aplicación de reparto, un mensaje con formato inválido llevaba dos días reintentándose y algunos clientes recibían correos duplicados. Antes de cambiar la configuración de SQS, el equipo quiere simular cómo se comporta la cola con un `maxReceiveCount`, una cola de mensajes fallidos y un consumidor idempotente.
+
+      Implementa `simulateQueue(messages, maxReceiveCount)`. Cada mensaje es `{ id, failuresBeforeSuccess }`: el consumidor falla esas veces antes de tener éxito; `-1` indica un mensaje envenenado que siempre falla.
+
+      1. **Validación:** si `maxReceiveCount` no es un entero mayor o igual que `1`, devuelve `{ error: 'invalid_max_receive_count' }`.
+      2. **Rondas:** mientras queden mensajes en la cola, ejecuta una ronda (`rounds` aumenta en 1) que recorre la cola en orden. Para cada mensaje, incrementa su contador de recepciones y aplica, en este orden:
+         - Si ya se procesó con éxito un mensaje con el mismo `id`, añade el `id` a `duplicates` y descártalo.
+         - Si `failuresBeforeSuccess >= 0` y las recepciones superan `failuresBeforeSuccess`, añade `{ id, attempts }` a `processed` y marca el `id` como procesado.
+         - Si no, y las recepciones han llegado a `maxReceiveCount`, añade `{ id, attempts }` a `deadLetter`.
+         - En otro caso, el mensaje vuelve a la cola para la siguiente ronda, manteniendo el orden.
+      3. **Resultado:** `{ processed, deadLetter, duplicates, rounds }`, con las listas en el orden en que ocurrió cada evento.
+    starter: |
+      function simulateQueue(messages, maxReceiveCount) {
+        // 1. Valida maxReceiveCount
+        // 2. Copia los mensajes con un contador de recepciones
+        // 3. Recorre la cola por rondas: duplicado, éxito, DLQ o reintento
+        // 4. Devuelve processed, deadLetter, duplicates y rounds
+      }
+  en:
+    title: Queue simulator with retries, DLQ and idempotency
+    instructions: |
+      **Context:** in the delivery app, a message with an invalid format had been retried for two days, and some customers received duplicate emails. Before changing the SQS configuration, the team wants to simulate how the queue behaves with a `maxReceiveCount`, a dead-letter queue and an idempotent consumer.
+
+      Implement `simulateQueue(messages, maxReceiveCount)`. Each message is `{ id, failuresBeforeSuccess }`: the consumer fails that many times before succeeding; `-1` marks a poison message that always fails.
+
+      1. **Validation:** if `maxReceiveCount` is not an integer greater than or equal to `1`, return `{ error: 'invalid_max_receive_count' }`.
+      2. **Rounds:** while messages remain in the queue, run a round (`rounds` increases by 1) that walks the queue in order. For each message, increment its receive count and apply, in this order:
+         - If a message with the same `id` was already processed successfully, append the `id` to `duplicates` and discard it.
+         - If `failuresBeforeSuccess >= 0` and receives exceed `failuresBeforeSuccess`, append `{ id, attempts }` to `processed` and mark the `id` as processed.
+         - Otherwise, if receives have reached `maxReceiveCount`, append `{ id, attempts }` to `deadLetter`.
+         - In any other case, the message returns to the queue for the next round, keeping its order.
+      3. **Result:** `{ processed, deadLetter, duplicates, rounds }`, with each list in the order the events happened.
+    starter: |
+      function simulateQueue(messages, maxReceiveCount) {
+        // 1. Validate maxReceiveCount
+        // 2. Copy the messages with a receive counter
+        // 3. Walk the queue in rounds: duplicate, success, DLQ or retry
+        // 4. Return processed, deadLetter, duplicates and rounds
+      }

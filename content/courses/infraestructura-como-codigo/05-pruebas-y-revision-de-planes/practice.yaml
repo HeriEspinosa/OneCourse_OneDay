@@ -1,0 +1,138 @@
+type: CODE
+shared:
+  language: javascript
+  entry: reviewPlan
+  visibleTests:
+    - name: Routine change with additions and an update
+      args:
+        - - { address: aws_sqs_queue.events, type: aws_sqs_queue, change: { actions: [create] } }
+          - { address: aws_iam_role.worker, type: aws_iam_role, change: { actions: [create] } }
+          - { address: aws_security_group.api, type: aws_security_group, change: { actions: [update] } }
+          - { address: aws_vpc.main, type: aws_vpc, change: { actions: [no-op] } }
+        - [aws_db_instance, aws_s3_bucket]
+      expected:
+        summary: { add: 2, change: 1, destroy: 0, replace: 0, import: 0, forget: 0 }
+        violations: []
+        approved: true
+    - name: Replacing the invoices bucket is blocked
+      args:
+        - - { address: aws_s3_bucket.invoices, type: aws_s3_bucket, change: { actions: [delete, create] } }
+          - { address: aws_launch_template.api, type: aws_launch_template, change: { actions: [create, delete] } }
+        - [aws_db_instance, aws_s3_bucket]
+      expected:
+        summary: { add: 0, change: 0, destroy: 0, replace: 2, import: 0, forget: 0 }
+        violations:
+          - { address: aws_s3_bucket.invoices, reason: protected_replace }
+        approved: false
+    - name: Refactor with import and removed blocks
+      args:
+        - - { address: module.database.aws_db_instance.replica, type: aws_db_instance, change: { actions: [no-op], importing: { id: orders-prod-ro-01 } } }
+          - { address: aws_db_instance.legacy, type: aws_db_instance, change: { actions: [forget] } }
+          - { address: aws_db_instance.old, type: aws_db_instance, change: { actions: [delete] } }
+        - [aws_db_instance]
+      expected:
+        summary: { add: 0, change: 0, destroy: 1, replace: 0, import: 1, forget: 1 }
+        violations:
+          - { address: aws_db_instance.old, reason: protected_destroy }
+        approved: false
+    - name: Unknown action combinations are rejected
+      args:
+        - - { address: aws_vpc.main, type: aws_vpc, change: { actions: [update, delete] } }
+        - []
+      expected:
+        error: unknown_action
+        address: aws_vpc.main
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 6
+        of:
+          type: object
+          fields:
+            address: { type: pick, values: [aws_db_instance.orders, aws_s3_bucket.invoices, aws_security_group.api, aws_ebs_volume.data, module.app.aws_iam_role.task] }
+            type: { type: pick, values: [aws_db_instance, aws_s3_bucket, aws_security_group, aws_ebs_volume, aws_iam_role] }
+            change:
+              type: object
+              fields:
+                actions: { type: pick, values: [[create], [update], [delete], [delete, create], [create, delete], [no-op], [read], [forget], [update, delete]] }
+                importing: { type: pick, values: [null, null, { id: existing-01 }] }
+      - type: pick
+        values: [[aws_db_instance], [aws_db_instance, aws_s3_bucket, aws_ebs_volume], []]
+    edgeCases:
+      - args: [[], [aws_db_instance]]
+      - args: ['not-a-plan', [aws_db_instance]]
+      - args: [[{ address: aws_ebs_volume.data, type: aws_ebs_volume, change: { actions: [delete] } }, { address: aws_db_instance.orders, type: aws_db_instance, change: { actions: [create, delete] } }], [aws_ebs_volume, aws_db_instance]]
+      - args: [[{ address: aws_iam_role.task, type: aws_iam_role, change: { actions: [read] } }, { address: aws_db_instance.orders, type: aws_db_instance, change: { actions: [delete] } }], []]
+    reference: |
+      function reviewPlan(resourceChanges, protectedTypes) {
+        if (!Array.isArray(resourceChanges)) return { error: 'invalid_plan' };
+        const summary = { add: 0, change: 0, destroy: 0, replace: 0, import: 0, forget: 0 };
+        const violations = [];
+        for (const rc of resourceChanges) {
+          const actions = rc.change.actions.join(',');
+          if (rc.change.importing) summary.import++;
+          if (actions === 'no-op' || actions === 'read') continue;
+          if (actions === 'create') summary.add++;
+          else if (actions === 'update') summary.change++;
+          else if (actions === 'forget') summary.forget++;
+          else if (actions === 'delete') {
+            summary.destroy++;
+            if (protectedTypes.includes(rc.type)) violations.push({ address: rc.address, reason: 'protected_destroy' });
+          } else if (actions === 'delete,create' || actions === 'create,delete') {
+            summary.replace++;
+            if (protectedTypes.includes(rc.type)) violations.push({ address: rc.address, reason: 'protected_replace' });
+          } else {
+            return { error: 'unknown_action', address: rc.address };
+          }
+        }
+        return { summary, violations, approved: violations.length === 0 };
+      }
+content:
+  es:
+    title: Revisor automático de planes
+    instructions: |
+      **Contexto:** en el SaaS de pagos, un cambio en el módulo de colas incluía, entre 140 líneas de plan, el reemplazo de un bucket con 2 TB de facturas, y nadie lo vio en la revisión. El equipo quiere un revisor que lea el `resource_changes` de `tofu show -json`, resuma el plan y bloquee cualquier borrado o reemplazo de los tipos protegidos.
+
+      Implementa `reviewPlan(resourceChanges, protectedTypes)`:
+
+      1. **Validación:** si `resourceChanges` no es un array, devuelve `{ error: 'invalid_plan' }`.
+      2. **Importaciones:** cada entrada cuyo `change.importing` exista y no sea `null` suma 1 a `import`, sea cual sea su acción.
+      3. **Clasificación** según `change.actions`, en el orden de entrada:
+         - `['no-op']` o `['read']`: se ignora.
+         - `['create']`: `add`. `['update']`: `change`. `['forget']`: `forget`.
+         - `['delete']`: `destroy`; si `type` está en `protectedTypes`, añade `{ address, reason: 'protected_destroy' }` a `violations`.
+         - `['delete', 'create']` o `['create', 'delete']`: `replace`; si `type` está protegido, añade `{ address, reason: 'protected_replace' }`.
+         - Cualquier otra combinación: devuelve de inmediato `{ error: 'unknown_action', address }` con la dirección de esa entrada.
+      4. **Resultado:** `{ summary: { add, change, destroy, replace, import, forget }, violations, approved }`, donde `approved` es `true` solo si no hay violaciones.
+    starter: |
+      function reviewPlan(resourceChanges, protectedTypes) {
+        // 1. Comprueba que resourceChanges sea un array
+        // 2. Cuenta importaciones (change.importing no nulo)
+        // 3. Clasifica cada entrada según change.actions y registra las violaciones
+        // 4. Devuelve summary, violations y approved
+      }
+  en:
+    title: Automated plan reviewer
+    instructions: |
+      **Context:** at the payments SaaS, a change to the queues module included, among 140 plan lines, the replacement of a bucket holding 2 TB of invoices, and nobody saw it in review. The team wants a reviewer that reads the `resource_changes` from `tofu show -json`, summarizes the plan and blocks any deletion or replacement of protected types.
+
+      Implement `reviewPlan(resourceChanges, protectedTypes)`:
+
+      1. **Validation:** if `resourceChanges` is not an array, return `{ error: 'invalid_plan' }`.
+      2. **Imports:** every entry whose `change.importing` exists and is not `null` adds 1 to `import`, whatever its action.
+      3. **Classification** by `change.actions`, in input order:
+         - `['no-op']` or `['read']`: ignored.
+         - `['create']`: `add`. `['update']`: `change`. `['forget']`: `forget`.
+         - `['delete']`: `destroy`; if `type` is in `protectedTypes`, append `{ address, reason: 'protected_destroy' }` to `violations`.
+         - `['delete', 'create']` or `['create', 'delete']`: `replace`; if `type` is protected, append `{ address, reason: 'protected_replace' }`.
+         - Any other combination: immediately return `{ error: 'unknown_action', address }` with that entry's address.
+      4. **Result:** `{ summary: { add, change, destroy, replace, import, forget }, violations, approved }`, where `approved` is `true` only when there are no violations.
+    starter: |
+      function reviewPlan(resourceChanges, protectedTypes) {
+        // 1. Check that resourceChanges is an array
+        // 2. Count imports (non-null change.importing)
+        // 3. Classify each entry by change.actions and record violations
+        // 4. Return summary, violations and approved
+      }

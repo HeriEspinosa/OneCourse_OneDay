@@ -2,137 +2,471 @@ type: SIMULATION
 content:
   es:
     title: La suite que nadie cree
-    intro: 'Entras como QA en una tienda online. La suite e2e falla en uno de cada cuatro despliegues y el equipo ya la ignora. Tienes un sprint para recuperar la confianza.'
+    intro: Entras como QA en una tienda en línea. La suite e2e falla en uno de cada cuatro despliegues sin que haya un error real y el equipo pulsa «reintentar» hasta que sale verde. Tienes un sprint para recuperar la confianza.
     competencies:
-      - { id: estabilidad, label: Estabilidad de la suite }
-      - { id: criterio, label: Criterio de pruebas }
+      - id: estabilidad
+        label: Estabilidad de la suite
+      - id: aislamiento
+        label: Aislamiento de datos y servicios
+      - id: criterio
+        label: Criterio de pruebas
     start: inicio
     nodes:
       inicio:
-        text: 'La prueba más inestable es «añadir al carrito»: hace `click` en `.btn-primary:nth-child(2)` y luego `waitForTimeout(2000)` antes de comprobar el contador. ¿Qué cambias?'
+        text: "La prueba más inestable es «añadir al carrito»: pulsa `.btn-primary:nth-child(2)` y espera 2 segundos con `waitForTimeout(2000)` antes de comprobar el contador. ¿Qué cambias?"
         choices:
-          - text: 'Usar `getByRole(''button'', { name: ''Añadir al carrito'' })` y sustituir la espera fija por `await expect(contador).toHaveText(''1'')`, que reintenta sola.'
-            next: datos
-            effects: { estabilidad: 2 }
-            feedback: Localizador robusto y accesible, y una aserción que espera exactamente lo necesario.
-          - text: 'Subir la espera a 5 segundos.'
+          - text: "Usar `getByRole('button', { name: 'Añadir al carrito' })` y sustituir la espera por `await expect(contador).toHaveText('1')`."
+            next: traza
+            effects: &a1
+              estabilidad: 2
+            feedback: Localizador accesible y una aserción que espera exactamente lo necesario.
+          - text: Subir la espera a 5 segundos.
             next: lenta
-            effects: { estabilidad: -1 }
-          - text: 'Activar 3 reintentos y no tocar la prueba.'
-            next: final_oculto
-            effects: { estabilidad: -2 }
+            effects: &a2
+              estabilidad: -1
+            feedback: Las esperas fijas siempre son demasiado cortas o demasiado largas.
+          - text: Activar 3 reintentos y no tocar la prueba.
+            next: reintentos_ciegos
+            effects: &a3
+              estabilidad: -2
+            feedback: Ocultas el síntoma sin entender la causa.
       lenta:
-        text: 'La prueba falla menos, pero la suite tarda el doble y sigue fallando en la CI, que es más lenta que tu portátil.'
+        text: La prueba falla menos, pero la suite tarda el doble y sigue fallando en la CI, más lenta que tu portátil. ¿Qué haces?
         choices:
-          - text: 'Quitar las esperas fijas y usar aserciones con reintento y localizadores por rol.'
+          - text: Quitar las esperas fijas y usar aserciones con reintento y localizadores por rol.
+            next: traza
+            effects: &a4
+              estabilidad: 1
+            feedback: Corriges la causa, aunque tarde.
+          - text: Subir la espera a 10 segundos.
+            next: reintentos_ciegos
+            effects: &a5
+              estabilidad: -2
+            feedback: Más lento y sigue sin ser fiable.
+          - text: Dejarla así y pasar a otras pruebas.
             next: datos
-            effects: { estabilidad: 1 }
-            feedback: Mejor tarde que nunca; las esperas fijas siempre son demasiado cortas o demasiado largas.
-          - text: 'Subir la espera a 10 segundos.'
-            next: final_oculto
-            effects: { estabilidad: -2 }
+            effects: &a6
+              estabilidad: -1
+            feedback: La prueba lenta e inestable sigue en la suite.
+      reintentos_ciegos:
+        text: "Con reintentos, la CI sale verde. Una semana después, un error real en el pago con tarjetas de empresa llega a producción: la prueba que lo detectó pasó al tercer intento y nadie lo miró. ¿Qué haces?"
+        choices:
+          - text: Limitar los reintentos, marcar como *flaky* lo que pasa al reintentar e investigar cada caso con la traza.
+            next: traza
+            effects: &a7
+              estabilidad: 2
+            feedback: Un reintento pasa a ser una alerta, no un aprobado.
+          - text: Subir a 5 reintentos.
+            next: final_caida
+            effects: &a8
+              estabilidad: -3
+            feedback: Los errores reales quedan todavía más ocultos.
+          - text: Culpar al proveedor de CI.
+            next: final_fragil
+            effects: &a9
+              criterio: -2
+            feedback: El problema está en las pruebas, no en la infraestructura.
+      traza:
+        text: Otras 19 pruebas fallan de forma intermitente. ¿Cómo las investigas?
+        choices:
+          - text: Abrir la traza de Playwright de las ejecuciones fallidas y clasificar las causas.
+            next: datos
+            effects: &a10
+              estabilidad: 2
+            feedback: La traza muestra el DOM, la red y cada paso del fallo.
+          - text: Ejecutarlas en tu portátil hasta que fallen.
+            next: datos
+            effects: &a11
+              estabilidad: -1
+            feedback: Tu portátil rápido rara vez reproduce las carreras de la CI.
+          - text: Borrar las pruebas que fallan.
+            next: borrado
+            effects: &a12
+              criterio: -2
+            feedback: Eliminas la protección junto con el ruido.
+      borrado:
+        text: Sin esas pruebas, una versión rompe el inicio de sesión con Google y nadie lo detecta hasta que llegan quejas. ¿Qué haces?
+        choices:
+          - text: Recuperar las pruebas y arreglarlas con la traza.
+            next: datos
+            effects: &a13
+              criterio: 1
+            feedback: Recuperas la protección y atacas la causa.
+          - text: Seguir borrando pruebas que fallen.
+            next: final_caida
+            effects: &a14
+              criterio: -3
+            feedback: La suite se vacía y deja de proteger.
+          - text: Sustituirlas por pruebas manuales antes de cada versión.
+            next: final_fragil
+            effects: &a15
+              criterio: -1
+            feedback: Lento, caro y propenso a olvidos.
       datos:
-        text: 'Otras pruebas fallan cuando se ejecutan en paralelo: todas usan el mismo usuario `test@tienda.com` y el mismo carrito.'
+        text: "Varias pruebas fallan al ejecutarse en paralelo: todas usan el usuario `test@tienda.com` y el mismo carrito. ¿Qué haces?"
         choices:
-          - text: 'Que cada prueba cree su propio usuario por la API con un correo único y limpie lo que crea.'
-            next: alcance
-            effects: { estabilidad: 2 }
-          - text: 'Ejecutar toda la suite en serie con un solo worker.'
-            next: alcance
-            effects: { estabilidad: 0, criterio: -1 }
+          - text: Crear una *fixture* que dé de alta un usuario por la API con un correo único y lo borre al terminar.
+            next: pagos
+            effects: &a16
+              aislamiento: 3
+            feedback: Cada prueba es independiente y la suite puede ir en paralelo.
+          - text: Ejecutar la suite en serie con un solo *worker*.
+            next: pagos
+            effects: &a17
+              aislamiento: 0
+              criterio: -1
             feedback: Evita el choque, pero la suite tarda mucho más y oculta el acoplamiento.
-      alcance:
-        text: 'El jefe de producto pide una prueba e2e por cada combinación de descuentos (60 combinaciones) para el próximo Black Friday.'
+          - text: Vaciar la base de datos entera antes de cada prueba.
+            next: pagos
+            effects: &a18
+              aislamiento: -1
+            feedback: Lento e incompatible con la ejecución en paralelo.
+      pagos:
+        text: Las pruebas de pago llaman al entorno de pruebas real de la pasarela, que a veces tarda 20 segundos. ¿Qué haces?
         choices:
-          - text: 'Cubrir las reglas de descuento con pruebas unitarias de la función de cálculo y dejar dos e2e del flujo de compra con descuento.'
+          - text: Simular la pasarela con `page.route()` en casi todas y dejar una prueba nocturna contra el entorno de pruebas real.
+            next: alcance
+            effects: &a19
+              aislamiento: 2
+            feedback: Rápido y estable, sin perder la comprobación de la integración real.
+          - text: Subir los tiempos de espera a 60 segundos.
+            next: alcance
+            effects: &a20
+              estabilidad: -1
+            feedback: La suite es más lenta y sigue dependiendo de un tercero.
+          - text: Desactivar las pruebas de pago.
+            next: alcance
+            effects: &a21
+              criterio: -2
+            feedback: El flujo que genera ingresos queda sin protección.
+      alcance:
+        text: Producto pide una prueba e2e por cada combinación de descuentos (60) antes del Black Friday. ¿Qué propones?
+        choices:
+          - text: Cubrir las reglas con pruebas unitarias de la función de cálculo y dejar dos e2e del flujo de compra con descuento.
+            next: agentes
+            effects: &a22
+              criterio: 3
+            feedback: Cada comprobación en el nivel más barato que la detecta.
+          - text: Escribir las 60 pruebas e2e.
+            next: agentes
+            effects: &a23
+              criterio: -2
+            feedback: Una suite mucho más lenta para algo que una prueba unitaria cubre mejor.
+          - text: Negarte sin ofrecer alternativa.
+            next: agentes
+            effects: &a24
+              criterio: -1
+            feedback: La preocupación de producto es legítima y queda sin respuesta.
+      agentes:
+        text: Un compañero propone usar el agente de reparación de Playwright para arreglar cada noche las pruebas que fallen y fusionar los cambios automáticamente. ¿Qué decides?
+        choices:
+          - text: Usarlo para proponer correcciones, revisarlas como cualquier código y no aceptar nunca cambios en las aserciones sin entenderlos.
+            next: cuarentena
+            effects: &a25
+              criterio: 2
+            feedback: Aprovechas la herramienta sin delegar el criterio.
+          - text: Aceptar la fusión automática.
+            next: reparador_ciego
+            effects: &a26
+              criterio: -2
+            feedback: Un agente puede «arreglar» una prueba ocultando un error real.
+          - text: Prohibir cualquier herramienta de IA en las pruebas.
+            next: cuarentena
+            effects: &a27
+              criterio: -1
+            feedback: Renuncias a una ayuda útil en lugar de controlarla.
+      reparador_ciego:
+        text: Una mañana descubres que el agente cambió el total esperado de una prueba de 89,90 a 0,00 para que pasara. El error de precios ya está en producción. ¿Qué haces?
+        choices:
+          - text: Revertir el cambio, corregir el error y exigir revisión humana para todo lo que proponga el agente.
+            next: cuarentena
+            effects: &a28
+              criterio: 1
+            feedback: Recuperas el control del criterio.
+          - text: Mantener la fusión automática.
+            next: final_caida
+            effects: &a29
+              criterio: -3
+            feedback: La suite ya no comprueba lo que dice comprobar.
+          - text: Desactivar solo esa prueba.
+            next: final_fragil
+            effects: &a30
+              criterio: -2
+            feedback: El fallo de proceso sigue intacto.
+      cuarentena:
+        text: Quedan 6 pruebas inestables que no puedes arreglar este sprint. ¿Qué haces con ellas?
+        choices:
+          - text: "Ponerlas en cuarentena: se siguen ejecutando sin bloquear, con un responsable y una fecha para arreglarlas o borrarlas."
+            next: cierre
+            effects: &a31
+              estabilidad: 2
+            feedback: No bloquean al equipo y no se olvidan.
+          - text: Dejarlas bloqueando la CI.
+            next: cierre
+            effects: &a32
+              estabilidad: -1
+            feedback: El equipo vuelve a pulsar «reintentar».
+          - text: Marcarlas con `skip` sin fecha.
+            next: cierre
+            effects: &a33
+              estabilidad: -2
+            feedback: Pruebas olvidadas que nadie recuperará.
+      cierre:
+        text: Termina el sprint. ¿Cómo lo cierras?
+        choices:
+          - text: Compartir las métricas (fallos intermitentes del 25 % al 1 %, duración y pruebas en cuarentena) y acordar una política para pruebas inestables.
             next: final_ideal
-            effects: { criterio: 2 }
-          - text: 'Escribir las 60 pruebas e2e.'
-            next: final_lenta
-            effects: { criterio: -1 }
+            effects: &a34
+              criterio: 1
+              estabilidad: 1
+            feedback: El equipo ve la mejora y sabe cómo mantenerla.
+          - text: Decir que «ya está arreglado».
+            next: final_parcial
+            effects: &a35
+              criterio: -1
+            feedback: Sin datos ni política, la deriva volverá.
+          - text: Pasar directamente a otro proyecto.
+            next: final_parcial
+            effects: &a36
+              estabilidad: -1
+            feedback: Nadie se encarga de la cuarentena.
       final_ideal:
         text: Fin del sprint.
         ending:
           title: Una suite en la que se confía
-          text: 'Localizadores accesibles, aserciones con reintento, datos aislados y cada regla probada en el nivel adecuado. La suite vuelve a bloquear despliegues solo cuando hay un error real.'
+          text: Localizadores accesibles, aserciones con reintento, datos aislados, servicios simulados y cada regla en el nivel adecuado. La suite vuelve a bloquear solo cuando hay un error real.
           score: 1
-      final_lenta:
+      final_parcial:
         text: Fin del sprint.
         ending:
-          title: Estable, pero lenta y cara
-          text: 'Las pruebas ya no fallan al azar, pero 60 e2e para reglas de cálculo alargan la CI y se mantienen mal. Las combinaciones se prueban mejor con pruebas unitarias.'
-          score: 0.6
-      final_oculto:
+          title: Estable, pero sin política
+          text: La suite es más fiable, pero faltan métricas o reglas para que siga así.
+          score: 0.7
+      final_fragil:
         text: Fin del sprint.
         ending:
-          title: El problema sigue ahí
-          text: 'Más espera o más reintentos esconden la inestabilidad sin resolverla. La CI se vuelve lenta y un error real que falle a veces pasará desapercibido.'
-          score: 0.2
+          title: Síntomas tapados
+          text: Se ocultaron fallos o se sustituyeron pruebas por procesos manuales. La confianza no vuelve.
+          score: 0.4
+      final_caida:
+        text: Fin del sprint.
+        ending:
+          title: Una suite que no protege
+          text: "Reintentos sin límite, pruebas borradas o aserciones alteradas: los errores reales llegan a producción con la CI en verde."
+          score: 0.15
   en:
     title: The suite nobody believes
-    intro: 'You join an online store as QA. The e2e suite fails on one in four deployments and the team already ignores it. You have one sprint to restore trust.'
+    intro: You join an online store as QA. The e2e suite fails in one of every four deploys with no real bug behind it and the team presses "retry" until it goes green. You have one sprint to win back trust.
     competencies:
-      - { id: estabilidad, label: Suite stability }
-      - { id: criterio, label: Testing judgment }
+      - id: estabilidad
+        label: Suite stability
+      - id: aislamiento
+        label: Data and service isolation
+      - id: criterio
+        label: Testing judgment
     start: inicio
     nodes:
       inicio:
-        text: 'The flakiest test is "add to cart": it clicks `.btn-primary:nth-child(2)` and then `waitForTimeout(2000)` before checking the counter. What do you change?'
+        text: 'The flakiest test is "add to cart": it clicks `.btn-primary:nth-child(2)` and waits 2 seconds with `waitForTimeout(2000)` before checking the counter. What do you change?'
         choices:
-          - text: 'Use `getByRole(''button'', { name: ''Add to cart'' })` and replace the fixed wait with `await expect(counter).toHaveText(''1'')`, which retries on its own.'
-            next: datos
-            effects: { estabilidad: 2 }
-            feedback: A robust, accessible locator and an assertion that waits exactly as long as needed.
-          - text: 'Raise the wait to 5 seconds.'
+          - text: "Use `getByRole('button', { name: 'Add to cart' })` and replace the wait with `await expect(counter).toHaveText('1')`."
+            next: traza
+            effects: *a1
+            feedback: An accessible locator and an assertion that waits exactly as long as needed.
+          - text: Raise the wait to 5 seconds.
             next: lenta
-            effects: { estabilidad: -1 }
-          - text: 'Enable 3 retries and leave the test alone.'
-            next: final_oculto
-            effects: { estabilidad: -2 }
+            effects: *a2
+            feedback: Fixed waits are always too short or too long.
+          - text: Enable 3 retries and leave the test alone.
+            next: reintentos_ciegos
+            effects: *a3
+            feedback: You hide the symptom without understanding the cause.
       lenta:
-        text: 'The test fails less, but the suite takes twice as long and still fails in CI, which is slower than your laptop.'
+        text: The test fails less, but the suite takes twice as long and still fails in CI, which is slower than your laptop. What do you do?
         choices:
-          - text: 'Remove the fixed waits and use retrying assertions and role-based locators.'
+          - text: Remove fixed waits and use retrying assertions and role locators.
+            next: traza
+            effects: *a4
+            feedback: You fix the cause, if late.
+          - text: Raise the wait to 10 seconds.
+            next: reintentos_ciegos
+            effects: *a5
+            feedback: Slower and still not reliable.
+          - text: Leave it and move on to other tests.
             next: datos
-            effects: { estabilidad: 1 }
-            feedback: Better late than never; fixed waits are always too short or too long.
-          - text: 'Raise the wait to 10 seconds.'
-            next: final_oculto
-            effects: { estabilidad: -2 }
+            effects: *a6
+            feedback: The slow, flaky test stays in the suite.
+      reintentos_ciegos:
+        text: "With retries, CI goes green. A week later, a real bug in business card payments reaches production: the test that caught it passed on the third attempt and nobody looked. What do you do?"
+        choices:
+          - text: Limit retries, mark as *flaky* whatever passes on retry and investigate each case with the trace.
+            next: traza
+            effects: *a7
+            feedback: A retry becomes an alert, not a pass.
+          - text: Raise retries to 5.
+            next: final_caida
+            effects: *a8
+            feedback: Real bugs become even more hidden.
+          - text: Blame the CI provider.
+            next: final_fragil
+            effects: *a9
+            feedback: The problem is in the tests, not the infrastructure.
+      traza:
+        text: Another 19 tests fail intermittently. How do you investigate them?
+        choices:
+          - text: Open the Playwright trace of failed runs and classify the causes.
+            next: datos
+            effects: *a10
+            feedback: The trace shows the DOM, the network and every step of the failure.
+          - text: Run them on your laptop until they fail.
+            next: datos
+            effects: *a11
+            feedback: Your fast laptop rarely reproduces CI races.
+          - text: Delete the failing tests.
+            next: borrado
+            effects: *a12
+            feedback: You remove protection along with the noise.
+      borrado:
+        text: Without those tests, a release breaks Google sign-in and nobody notices until complaints arrive. What do you do?
+        choices:
+          - text: Restore the tests and fix them using the trace.
+            next: datos
+            effects: *a13
+            feedback: You regain protection and attack the cause.
+          - text: Keep deleting tests that fail.
+            next: final_caida
+            effects: *a14
+            feedback: The suite empties and stops protecting.
+          - text: Replace them with manual tests before each release.
+            next: final_fragil
+            effects: *a15
+            feedback: Slow, expensive and prone to omissions.
       datos:
-        text: 'Other tests fail when run in parallel: they all use the same `test@store.com` user and the same cart.'
+        text: "Several tests fail when run in parallel: they all use the user `test@shop.com` and the same cart. What do you do?"
         choices:
-          - text: 'Have each test create its own user through the API with a unique email and clean up what it creates.'
-            next: alcance
-            effects: { estabilidad: 2 }
-          - text: 'Run the whole suite serially with a single worker.'
-            next: alcance
-            effects: { estabilidad: 0, criterio: -1 }
+          - text: Create a *fixture* that registers a user through the API with a unique email and deletes it afterwards.
+            next: pagos
+            effects: *a16
+            feedback: Each test is independent and the suite can run in parallel.
+          - text: Run the suite serially with a single *worker*.
+            next: pagos
+            effects: *a17
             feedback: It avoids the clash, but the suite takes much longer and hides the coupling.
-      alcance:
-        text: 'The product manager asks for one e2e test per discount combination (60 combinations) for next Black Friday.'
+          - text: Wipe the whole database before each test.
+            next: pagos
+            effects: *a18
+            feedback: Slow and incompatible with running in parallel.
+      pagos:
+        text: Payment tests call the gateway's real test environment, which sometimes takes 20 seconds. What do you do?
         choices:
-          - text: 'Cover the discount rules with unit tests of the calculation function and keep two e2e tests of the checkout flow with a discount.'
+          - text: Mock the gateway with `page.route()` in almost all of them and keep one nightly test against the real test environment.
+            next: alcance
+            effects: *a19
+            feedback: Fast and stable, without losing the real integration check.
+          - text: Raise timeouts to 60 seconds.
+            next: alcance
+            effects: *a20
+            feedback: The suite is slower and still depends on a third party.
+          - text: Disable the payment tests.
+            next: alcance
+            effects: *a21
+            feedback: The revenue-generating flow is left unprotected.
+      alcance:
+        text: Product asks for one e2e test per discount combination (60) before Black Friday. What do you propose?
+        choices:
+          - text: Cover the rules with unit tests of the calculation function and keep two e2e tests of the discounted purchase flow.
+            next: agentes
+            effects: *a22
+            feedback: Each check at the cheapest level that catches it.
+          - text: Write all 60 e2e tests.
+            next: agentes
+            effects: *a23
+            feedback: A much slower suite for something a unit test covers better.
+          - text: Refuse without offering an alternative.
+            next: agentes
+            effects: *a24
+            feedback: Product's concern is legitimate and goes unanswered.
+      agentes:
+        text: A colleague proposes using the Playwright healer agent to fix failing tests every night and merge the changes automatically. What do you decide?
+        choices:
+          - text: Use it to propose fixes, review them like any code and never accept assertion changes without understanding them.
+            next: cuarentena
+            effects: *a25
+            feedback: You use the tool without delegating judgment.
+          - text: Accept automatic merging.
+            next: reparador_ciego
+            effects: *a26
+            feedback: An agent can "fix" a test by hiding a real bug.
+          - text: Ban any AI tool in testing.
+            next: cuarentena
+            effects: *a27
+            feedback: You give up useful help instead of controlling it.
+      reparador_ciego:
+        text: One morning you find the agent changed a test's expected total from 89.90 to 0.00 to make it pass. The pricing bug is already in production. What do you do?
+        choices:
+          - text: Revert the change, fix the bug and require human review for everything the agent proposes.
+            next: cuarentena
+            effects: *a28
+            feedback: You take back control of judgment.
+          - text: Keep automatic merging.
+            next: final_caida
+            effects: *a29
+            feedback: The suite no longer checks what it claims to check.
+          - text: Disable only that test.
+            next: final_fragil
+            effects: *a30
+            feedback: The process failure remains intact.
+      cuarentena:
+        text: Six flaky tests remain that you cannot fix this sprint. What do you do with them?
+        choices:
+          - text: "Quarantine them: they keep running without blocking, with an owner and a date to fix or delete them."
+            next: cierre
+            effects: *a31
+            feedback: They do not block the team and are not forgotten.
+          - text: Leave them blocking CI.
+            next: cierre
+            effects: *a32
+            feedback: The team goes back to pressing "retry".
+          - text: Mark them with `skip` with no date.
+            next: cierre
+            effects: *a33
+            feedback: Forgotten tests nobody will bring back.
+      cierre:
+        text: The sprint ends. How do you wrap it up?
+        choices:
+          - text: Share the metrics (intermittent failures from 25% to 1%, duration and quarantined tests) and agree on a flaky test policy.
             next: final_ideal
-            effects: { criterio: 2 }
-          - text: 'Write the 60 e2e tests.'
-            next: final_lenta
-            effects: { criterio: -1 }
+            effects: *a34
+            feedback: The team sees the improvement and knows how to keep it.
+          - text: Say "it is fixed now".
+            next: final_parcial
+            effects: *a35
+            feedback: Without data or a policy, the drift will return.
+          - text: Move straight on to another project.
+            next: final_parcial
+            effects: *a36
+            feedback: Nobody looks after the quarantine.
       final_ideal:
         text: End of the sprint.
         ending:
           title: A suite people trust
-          text: 'Accessible locators, retrying assertions, isolated data and each rule tested at the right level. The suite blocks deployments again only when there is a real bug.'
+          text: Accessible locators, retrying assertions, isolated data, mocked services and each rule at the right level. The suite blocks again only when there is a real bug.
           score: 1
-      final_lenta:
+      final_parcial:
         text: End of the sprint.
         ending:
-          title: Stable, but slow and expensive
-          text: 'The tests no longer fail at random, but 60 e2e tests for calculation rules lengthen CI and are hard to maintain. Combinations are better tested with unit tests.'
-          score: 0.6
-      final_oculto:
+          title: Stable, but without a policy
+          text: The suite is more reliable, but metrics or rules to keep it that way are missing.
+          score: 0.7
+      final_fragil:
         text: End of the sprint.
         ending:
-          title: The problem is still there
-          text: 'More waiting or more retries hide the flakiness without fixing it. CI becomes slow and a real bug that fails occasionally will go unnoticed.'
-          score: 0.2
+          title: Symptoms covered up
+          text: Failures were hidden or tests were replaced with manual processes. Trust does not come back.
+          score: 0.4
+      final_caida:
+        text: End of the sprint.
+        ending:
+          title: A suite that does not protect
+          text: "Unlimited retries, deleted tests or altered assertions: real bugs reach production with CI green."
+          score: 0.15

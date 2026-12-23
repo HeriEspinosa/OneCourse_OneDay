@@ -1,0 +1,523 @@
+type: CODE
+shared:
+  language: python
+  entry: reconcile
+  visibleTests:
+    - name: Diciembre completo con tolerancia de 3 días
+      args:
+        - - id: B1
+            date: 2026-12-02
+            amount: 1500
+            ref: F-101
+          - id: B2
+            date: 2026-12-05
+            amount: -320.5
+            ref: ""
+          - id: B3
+            date: 2026-12-09
+            amount: -12.9
+            ref: COMISION
+          - id: B4
+            date: 2026-12-15
+            amount: 2400
+            ref: "f-105 "
+          - id: B5
+            date: 2026-12-20
+            amount: -320.5
+            ref: ""
+        - - id: L1
+            date: 2026-12-01
+            amount: 1500
+            ref: F-101
+          - id: L2
+            date: 2026-12-04
+            amount: -320.5
+            ref: PROV-77
+          - id: L3
+            date: 2026-12-15
+            amount: 2400
+            ref: F-105
+          - id: L4
+            date: 2026-12-28
+            amount: -890
+            ref: PROV-80
+          - id: L5
+            date: 2026-12-19
+            amount: -320.5
+            ref: PROV-78
+        - 3
+      expected:
+        matched:
+          - - B1
+            - L1
+          - - B2
+            - L2
+          - - B4
+            - L3
+          - - B5
+            - L5
+        bank_only:
+          - B3
+        ledger_only:
+          - L4
+        difference: 877.1
+    - name: Sin tolerancia, las fechas deben coincidir
+      args:
+        - - id: B1
+            date: 2026-12-02
+            amount: 1500
+            ref: F-101
+          - id: B2
+            date: 2026-12-05
+            amount: -320.5
+            ref: ""
+          - id: B3
+            date: 2026-12-09
+            amount: -12.9
+            ref: COMISION
+          - id: B4
+            date: 2026-12-15
+            amount: 2400
+            ref: "f-105 "
+          - id: B5
+            date: 2026-12-20
+            amount: -320.5
+            ref: ""
+        - - id: L1
+            date: 2026-12-01
+            amount: 1500
+            ref: F-101
+          - id: L2
+            date: 2026-12-04
+            amount: -320.5
+            ref: PROV-77
+          - id: L3
+            date: 2026-12-15
+            amount: 2400
+            ref: F-105
+          - id: L4
+            date: 2026-12-28
+            amount: -890
+            ref: PROV-80
+          - id: L5
+            date: 2026-12-19
+            amount: -320.5
+            ref: PROV-78
+        - 0
+      expected:
+        matched:
+          - - B1
+            - L1
+          - - B4
+            - L3
+        bank_only:
+          - B2
+          - B3
+          - B5
+        ledger_only:
+          - L2
+          - L4
+          - L5
+        difference: 877.1
+    - name: "Importes repetidos: se empareja el más antiguo"
+      args:
+        - - id: N1
+            date: 2026-11-10
+            amount: 99.99
+            ref: ""
+          - id: N2
+            date: 2026-11-10
+            amount: 99.99
+            ref: ""
+          - id: N3
+            date: 2026-11-30
+            amount: -45
+            ref: ALQ-11
+        - - id: M2
+            date: 2026-11-11
+            amount: 99.99
+            ref: ""
+          - id: M1
+            date: 2026-11-09
+            amount: 99.99
+            ref: ""
+          - id: M3
+            date: 2026-11-30
+            amount: -45
+            ref: alq-11
+          - id: M4
+            date: 2026-11-12
+            amount: 99.99
+            ref: ""
+        - 1
+      expected:
+        matched:
+          - - N1
+            - M1
+          - - N2
+            - M2
+          - - N3
+            - M3
+        bank_only: []
+        ledger_only:
+          - M4
+        difference: -99.99
+    - name: Misma referencia, distinto importe
+      args:
+        - - id: C1
+            date: 2026-10-03
+            amount: 1000
+            ref: F-200
+          - id: C2
+            date: 2026-10-07
+            amount: 0.1
+            ref: ""
+          - id: C3
+            date: 2026-10-07
+            amount: 0.2
+            ref: ""
+        - - id: D1
+            date: 2026-10-03
+            amount: 100
+            ref: F-200
+          - id: D2
+            date: 2026-10-08
+            amount: 0.3
+            ref: ""
+        - 5
+      expected:
+        matched: []
+        bank_only:
+          - C1
+          - C2
+          - C3
+        ledger_only:
+          - D1
+          - D2
+        difference: 900
+    - name: Tolerancia negativa
+      args:
+        - - id: B1
+            date: 2026-12-02
+            amount: 1500
+            ref: F-101
+          - id: B2
+            date: 2026-12-05
+            amount: -320.5
+            ref: ""
+          - id: B3
+            date: 2026-12-09
+            amount: -12.9
+            ref: COMISION
+          - id: B4
+            date: 2026-12-15
+            amount: 2400
+            ref: "f-105 "
+          - id: B5
+            date: 2026-12-20
+            amount: -320.5
+            ref: ""
+        - - id: L1
+            date: 2026-12-01
+            amount: 1500
+            ref: F-101
+          - id: L2
+            date: 2026-12-04
+            amount: -320.5
+            ref: PROV-77
+          - id: L3
+            date: 2026-12-15
+            amount: 2400
+            ref: F-105
+          - id: L4
+            date: 2026-12-28
+            amount: -890
+            ref: PROV-80
+          - id: L5
+            date: 2026-12-19
+            amount: -320.5
+            ref: PROV-78
+        - -1
+      expected: null
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values:
+          - - id: B1
+              date: 2026-12-02
+              amount: 1500
+              ref: F-101
+            - id: B2
+              date: 2026-12-05
+              amount: -320.5
+              ref: ""
+            - id: B3
+              date: 2026-12-09
+              amount: -12.9
+              ref: COMISION
+            - id: B4
+              date: 2026-12-15
+              amount: 2400
+              ref: "f-105 "
+            - id: B5
+              date: 2026-12-20
+              amount: -320.5
+              ref: ""
+          - - id: N1
+              date: 2026-11-10
+              amount: 99.99
+              ref: ""
+            - id: N2
+              date: 2026-11-10
+              amount: 99.99
+              ref: ""
+            - id: N3
+              date: 2026-11-30
+              amount: -45
+              ref: ALQ-11
+          - - id: C1
+              date: 2026-10-03
+              amount: 1000
+              ref: F-200
+            - id: C2
+              date: 2026-10-07
+              amount: 0.1
+              ref: ""
+            - id: C3
+              date: 2026-10-07
+              amount: 0.2
+              ref: ""
+          - []
+      - type: pick
+        values:
+          - - id: L1
+              date: 2026-12-01
+              amount: 1500
+              ref: F-101
+            - id: L2
+              date: 2026-12-04
+              amount: -320.5
+              ref: PROV-77
+            - id: L3
+              date: 2026-12-15
+              amount: 2400
+              ref: F-105
+            - id: L4
+              date: 2026-12-28
+              amount: -890
+              ref: PROV-80
+            - id: L5
+              date: 2026-12-19
+              amount: -320.5
+              ref: PROV-78
+          - - id: M2
+              date: 2026-11-11
+              amount: 99.99
+              ref: ""
+            - id: M1
+              date: 2026-11-09
+              amount: 99.99
+              ref: ""
+            - id: M3
+              date: 2026-11-30
+              amount: -45
+              ref: alq-11
+            - id: M4
+              date: 2026-11-12
+              amount: 99.99
+              ref: ""
+          - - id: D1
+              date: 2026-10-03
+              amount: 100
+              ref: F-200
+            - id: D2
+              date: 2026-10-08
+              amount: 0.3
+              ref: ""
+          - []
+      - type: pick
+        values:
+          - 0
+          - 1
+          - 2
+          - 3
+          - 5
+    edgeCases:
+      - args:
+          - []
+          - []
+          - 0
+      - args:
+          - - id: B1
+              date: 2026-12-02
+              amount: 1500
+              ref: F-101
+            - id: B2
+              date: 2026-12-05
+              amount: -320.5
+              ref: ""
+            - id: B3
+              date: 2026-12-09
+              amount: -12.9
+              ref: COMISION
+            - id: B4
+              date: 2026-12-15
+              amount: 2400
+              ref: "f-105 "
+            - id: B5
+              date: 2026-12-20
+              amount: -320.5
+              ref: ""
+          - []
+          - 3
+      - args:
+          - []
+          - - id: L1
+              date: 2026-12-01
+              amount: 1500
+              ref: F-101
+            - id: L2
+              date: 2026-12-04
+              amount: -320.5
+              ref: PROV-77
+            - id: L3
+              date: 2026-12-15
+              amount: 2400
+              ref: F-105
+            - id: L4
+              date: 2026-12-28
+              amount: -890
+              ref: PROV-80
+            - id: L5
+              date: 2026-12-19
+              amount: -320.5
+              ref: PROV-78
+          - 3
+      - args:
+          - - id: N1
+              date: 2026-11-10
+              amount: 99.99
+              ref: ""
+            - id: N2
+              date: 2026-11-10
+              amount: 99.99
+              ref: ""
+            - id: N3
+              date: 2026-11-30
+              amount: -45
+              ref: ALQ-11
+          - - id: M2
+              date: 2026-11-11
+              amount: 99.99
+              ref: ""
+            - id: M1
+              date: 2026-11-09
+              amount: 99.99
+              ref: ""
+            - id: M3
+              date: 2026-11-30
+              amount: -45
+              ref: alq-11
+            - id: M4
+              date: 2026-11-12
+              amount: 99.99
+              ref: ""
+          - -2
+    reference: |
+      from datetime import date
+
+
+      def reconcile(bank, ledger, tolerance_days):
+          if not isinstance(bank, list) or not isinstance(ledger, list):
+              return None
+          if not isinstance(tolerance_days, int) or tolerance_days < 0:
+              return None
+
+          def cents(entry):
+              return round(entry["amount"] * 100)
+
+          def ref(entry):
+              return str(entry.get("ref") or "").strip().lower()
+
+          def day(entry):
+              return date.fromisoformat(entry["date"])
+
+          order = lambda e: (e["date"], e["id"])
+          bank_left = sorted(bank, key=order)
+          ledger_left = sorted(ledger, key=order)
+          matched = []
+
+          # Pasada 1: misma referencia y mismo importe
+          for b in list(bank_left):
+              if not ref(b):
+                  continue
+              for l in ledger_left:
+                  if ref(l) == ref(b) and cents(l) == cents(b):
+                      matched.append([b["id"], l["id"]])
+                      bank_left.remove(b)
+                      ledger_left.remove(l)
+                      break
+
+          # Pasada 2: mismo importe y fecha dentro de la tolerancia
+          for b in list(bank_left):
+              for l in ledger_left:
+                  if cents(l) == cents(b) and abs((day(l) - day(b)).days) <= tolerance_days:
+                      matched.append([b["id"], l["id"]])
+                      bank_left.remove(b)
+                      ledger_left.remove(l)
+                      break
+
+          total_bank = sum(cents(e) for e in bank)
+          total_ledger = sum(cents(e) for e in ledger)
+          return {
+              "matched": sorted(matched),
+              "bank_only": sorted(e["id"] for e in bank_left),
+              "ledger_only": sorted(e["id"] for e in ledger_left),
+              "difference": round((total_bank - total_ledger) / 100, 2),
+          }
+content:
+  es:
+    title: La conciliación bancaria del cierre
+    instructions: |-
+      **Contexto:** Marta es la responsable de administración de Taller Ruiz. Cada cierre de mes dedica una tarde a comparar a mano el extracto del banco con el libro de bancos de la contabilidad: cobros que el banco ya registró pero la contabilidad aún no, cheques emitidos que nadie ha cobrado, comisiones bancarias sin apuntar... Quiere automatizar el emparejamiento para dedicar su tiempo solo a las partidas pendientes. Vas a programarlo.
+
+      Escribe `reconcile(bank, ledger, tolerance_days)`. `bank` y `ledger` son listas de movimientos con las claves `id`, `date` (texto `AAAA-MM-DD`), `amount` (positivo = entrada, negativo = salida) y `ref` (referencia, puede estar vacía).
+
+      1. **Entradas inválidas:** si `bank` o `ledger` no son listas, o si `tolerance_days` no es un entero mayor o igual que 0, devuelve `None`.
+      2. **Orden de trabajo:** recorre ambas listas ordenadas por `date` y, a igualdad de fecha, por `id`.
+      3. **Primera pasada, por referencia:** cada movimiento del banco con referencia no vacía se empareja con el primer movimiento libre del libro que tenga **la misma referencia** (sin distinguir mayúsculas y sin espacios al principio o al final) y **el mismo importe** al céntimo.
+      4. **Segunda pasada, por importe y fecha:** cada movimiento del banco aún libre se empareja con el primer movimiento libre del libro con **el mismo importe** al céntimo y una diferencia de fechas de **como máximo `tolerance_days` días**.
+      5. Cada movimiento se empareja **una sola vez**.
+      6. **Diferencia:** suma de todos los importes del banco menos suma de todos los del libro, redondeada a 2 decimales. Trabaja en céntimos para evitar errores de coma flotante.
+
+      Devuelve `{'matched': [[id_banco, id_libro], ...], 'bank_only': [...], 'ledger_only': [...], 'difference': ...}`, con `matched` ordenada y las otras dos listas de `id` ordenadas alfabéticamente.
+    starter: |
+      from datetime import date
+
+
+      def reconcile(bank, ledger, tolerance_days):
+          # 1. Validar  2. Ordenar  3. Pasada por referencia  4. Pasada por importe y fecha  5. Diferencia en céntimos
+          pass
+  en:
+    title: The month-end bank reconciliation
+    instructions: |-
+      **Context:** Marta runs administration at Taller Ruiz. At every month end, Marta spends an afternoon comparing the bank statement by hand with the cash book in the accounts: collections the bank has recorded but the books have not yet, checks issued that nobody has cashed, unrecorded bank fees... The goal is to automate the matching so that time goes only to the open items. You are going to program it.
+
+      Write `reconcile(bank, ledger, tolerance_days)`. `bank` and `ledger` are lists of transactions with the keys `id`, `date` (text `YYYY-MM-DD`), `amount` (positive = inflow, negative = outflow) and `ref` (reference, may be empty).
+
+      1. **Invalid inputs:** if `bank` or `ledger` are not lists, or if `tolerance_days` is not an integer greater than or equal to 0, return `None`.
+      2. **Processing order:** go through both lists sorted by `date` and, for equal dates, by `id`.
+      3. **First pass, by reference:** each bank transaction with a non-empty reference is matched with the first free ledger transaction that has **the same reference** (case-insensitive, ignoring leading and trailing spaces) and **the same amount** to the cent.
+      4. **Second pass, by amount and date:** each bank transaction still free is matched with the first free ledger transaction with **the same amount** to the cent and a date difference of **at most `tolerance_days` days**.
+      5. Each transaction is matched **only once**.
+      6. **Difference:** the sum of all bank amounts minus the sum of all ledger amounts, rounded to 2 decimals. Work in cents to avoid floating-point errors.
+
+      Return `{'matched': [[bank_id, ledger_id], ...], 'bank_only': [...], 'ledger_only': [...], 'difference': ...}`, with `matched` sorted and the other two `id` lists sorted alphabetically.
+    starter: |
+      from datetime import date
+
+
+      def reconcile(bank, ledger, tolerance_days):
+          # 1. Validate  2. Sort  3. Reference pass  4. Amount and date pass  5. Difference in cents
+          pass

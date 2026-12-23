@@ -1,0 +1,182 @@
+type: CODE
+shared:
+  language: javascript
+  entry: evaluateSecurityGate
+  visibleTests:
+    - name: A new critical finding blocks, an existing high one only warns
+      args:
+        - - { id: SAST-12, tool: sast, severity: critical, isNew: true, kev: false }
+          - { id: SCA-40, tool: sca, severity: high, isNew: false, kev: false }
+        - { blockSeverities: [critical, high], blockSecrets: true, blockKev: true }
+        - []
+        - '2026-12-23'
+      expected: { decision: block, blocking: [SAST-12], warnings: [SCA-40], excepted: [], expiredExceptions: [] }
+    - name: A valid exception covers a KEV finding, an expired one does not
+      args:
+        - - { id: SCA-7, tool: sca, severity: high, isNew: false, kev: true }
+          - { id: IAC-3, tool: iac, severity: high, isNew: true, kev: false }
+        - { blockSeverities: [critical, high], blockSecrets: true, blockKev: true }
+        - - { findingId: SCA-7, expires: '2027-01-15', approvedBy: ana }
+          - { findingId: IAC-3, expires: '2026-12-01', approvedBy: luis }
+        - '2026-12-23'
+      expected: { decision: block, blocking: [IAC-3], warnings: [], excepted: [SCA-7], expiredExceptions: [IAC-3] }
+    - name: A leaked secret cannot be excepted
+      args:
+        - - { id: SEC-1, tool: secrets, severity: medium, isNew: false, kev: false }
+        - { blockSeverities: [critical], blockSecrets: true, blockKev: true }
+        - - { findingId: SEC-1, expires: '2027-03-01', approvedBy: ana }
+        - '2026-12-23'
+      expected: { decision: block, blocking: [SEC-1], warnings: [], excepted: [], expiredExceptions: [] }
+    - name: Exception without approver is ignored and low findings pass
+      args:
+        - - { id: DAST-2, tool: dast, severity: low, isNew: true, kev: false }
+          - { id: SAST-9, tool: sast, severity: high, isNew: true, kev: false }
+        - { blockSeverities: [critical], blockSecrets: true, blockKev: false }
+        - - { findingId: SAST-9, expires: '2027-02-01', approvedBy: '' }
+        - '2026-12-23'
+      expected: { decision: pass, blocking: [], warnings: [DAST-2, SAST-9], excepted: [], expiredExceptions: [] }
+    - name: An invalid date is rejected
+      args:
+        - []
+        - { blockSeverities: [critical], blockSecrets: true, blockKev: true }
+        - []
+        - 23/12/2026
+      expected: { error: invalid_input }
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 5
+        of:
+          type: object
+          fields:
+            id: { type: pick, values: [SAST-1, SAST-2, SCA-1, SCA-2, SEC-1, IAC-1, DAST-1] }
+            tool: { type: pick, values: [sast, sca, secrets, iac, dast] }
+            severity: { type: pick, values: [critical, high, medium, low] }
+            isNew: { type: bool }
+            kev: { type: bool }
+      - type: object
+        fields:
+          blockSeverities: { type: pick, values: [[critical], [critical, high], [critical, high, medium], []] }
+          blockSecrets: { type: bool }
+          blockKev: { type: bool }
+      - type: array
+        minLength: 0
+        maxLength: 3
+        of:
+          type: object
+          fields:
+            findingId: { type: pick, values: [SAST-1, SCA-1, SCA-2, SEC-1, IAC-1] }
+            expires: { type: pick, values: ['2026-11-30', '2026-12-23', '2027-01-31', '2027-06-30'] }
+            approvedBy: { type: pick, values: [ana, luis, ''] }
+      - type: pick
+        values: ['2026-12-23', '2027-02-01', '2026-12-1']
+    edgeCases:
+      - args:
+          - []
+          - { blockSeverities: [], blockSecrets: false, blockKev: false }
+          - []
+          - '2026-12-23'
+      - args:
+          - - { id: SCA-1, tool: sca, severity: critical, isNew: true, kev: true }
+          - { blockSeverities: [critical], blockSecrets: true, blockKev: true }
+          - - { findingId: SCA-1, expires: '2026-12-23', approvedBy: ana }
+          - '2026-12-23'
+      - args:
+          - - { id: SEC-9, tool: secrets, severity: low, isNew: true, kev: false }
+          - { blockSeverities: [], blockSecrets: false, blockKev: false }
+          - []
+          - '2026-12-23'
+      - args:
+          - not-an-array
+          - { blockSeverities: [critical], blockSecrets: true, blockKev: true }
+          - []
+          - '2026-12-23'
+    reference: |
+      function evaluateSecurityGate(findings, policy, exceptions, today) {
+        if (!Array.isArray(findings) || !Array.isArray(exceptions) || typeof today !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(today)) {
+          return { error: 'invalid_input' };
+        }
+        const rules = policy || {};
+        const severities = Array.isArray(rules.blockSeverities) ? rules.blockSeverities : [];
+        const isValid = (e) => typeof e.approvedBy === 'string' && e.approvedBy.length > 0 && e.expires >= today;
+        const blocking = [];
+        const warnings = [];
+        const excepted = [];
+        for (const f of findings) {
+          const covered = f.tool !== 'secrets' && exceptions.some((e) => e.findingId === f.id && isValid(e));
+          if (covered) {
+            excepted.push(f.id);
+            continue;
+          }
+          const blocks =
+            (f.tool === 'secrets' && rules.blockSecrets === true) ||
+            (f.kev === true && rules.blockKev === true) ||
+            (f.isNew === true && severities.includes(f.severity));
+          (blocks ? blocking : warnings).push(f.id);
+        }
+        const expiredExceptions = exceptions.filter((e) => e.expires < today).map((e) => e.findingId);
+        return { decision: blocking.length > 0 ? 'block' : 'pass', blocking, warnings, excepted, expiredExceptions };
+      }
+content:
+  es:
+    title: Evalúa la puerta de seguridad de una pull request
+    instructions: |
+      **Contexto:** en la fintech de Patricia, el *pipeline* ejecuta SAST, análisis de dependencias, escaneo de secretos, revisión de IaC y DAST, pero todo hallazgo rompe la *build* y los equipos acabaron desactivando las herramientas. Patricia quiere una puerta que bloquee solo lo que importa, con excepciones aprobadas y con caducidad.
+
+      Implementa `evaluateSecurityGate(findings, policy, exceptions, today)`.
+
+      - `findings`: array de `{ id, tool, severity, isNew, kev }`. `tool` es `'sast'`, `'sca'`, `'secrets'`, `'iac'` o `'dast'`; `isNew` indica si lo introduce este cambio; `kev` si la vulnerabilidad está en el catálogo KEV.
+      - `policy`: `{ blockSeverities, blockSecrets, blockKev }`.
+      - `exceptions`: array de `{ findingId, expires, approvedBy }`, con `expires` en formato `AAAA-MM-DD`.
+      - `today`: fecha `AAAA-MM-DD`.
+
+      Reglas:
+
+      1. **Validación:** si `findings` o `exceptions` no son arrays, o `today` no cumple `/^\d{4}-\d{2}-\d{2}$/`, devuelve `{ error: 'invalid_input' }`.
+      2. **Excepción válida:** `approvedBy` es un string no vacío y `expires >= today` (comparación de strings). Un hallazgo con `tool === 'secrets'` **nunca** se puede exceptuar: un secreto filtrado se revoca.
+      3. Recorre `findings` en orden. Si una excepción válida lo cubre, va a `excepted`. Si no, va a `blocking` cuando se cumple alguna condición y a `warnings` en caso contrario:
+         - `tool === 'secrets'` y `policy.blockSecrets === true`;
+         - `kev === true` y `policy.blockKev === true`;
+         - `isNew === true` y `policy.blockSeverities` incluye su `severity`.
+      4. **`expiredExceptions`:** los `findingId` de las excepciones con `expires < today`, en el orden de `exceptions`.
+      5. **`decision`:** `'block'` si `blocking` no está vacío; si no, `'pass'`.
+
+      Devuelve `{ decision, blocking, warnings, excepted, expiredExceptions }`.
+    starter: |
+      function evaluateSecurityGate(findings, policy, exceptions, today) {
+        // Clasifica cada hallazgo en blocking, warnings o excepted
+        // y devuelve { decision, blocking, warnings, excepted, expiredExceptions }
+        return { decision: 'pass', blocking: [], warnings: [], excepted: [], expiredExceptions: [] };
+      }
+  en:
+    title: Evaluate the security gate of a pull request
+    instructions: |
+      **Context:** at Patricia's fintech, the *pipeline* runs SAST, dependency analysis, secret scanning, IaC review and DAST, but every finding broke the build and teams ended up disabling the tools. Patricia wants a gate that blocks only what matters, with approved exceptions that expire.
+
+      Implement `evaluateSecurityGate(findings, policy, exceptions, today)`.
+
+      - `findings`: array of `{ id, tool, severity, isNew, kev }`. `tool` is `'sast'`, `'sca'`, `'secrets'`, `'iac'` or `'dast'`; `isNew` says whether this change introduces it; `kev` whether the vulnerability is in the KEV catalog.
+      - `policy`: `{ blockSeverities, blockSecrets, blockKev }`.
+      - `exceptions`: array of `{ findingId, expires, approvedBy }`, with `expires` formatted `YYYY-MM-DD`.
+      - `today`: a `YYYY-MM-DD` date.
+
+      Rules:
+
+      1. **Validation:** if `findings` or `exceptions` are not arrays, or `today` does not match `/^\d{4}-\d{2}-\d{2}$/`, return `{ error: 'invalid_input' }`.
+      2. **Valid exception:** `approvedBy` is a non-empty string and `expires >= today` (string comparison). A finding with `tool === 'secrets'` can **never** be excepted: a leaked secret is revoked.
+      3. Walk `findings` in order. If a valid exception covers it, it goes to `excepted`. Otherwise it goes to `blocking` when any condition holds, and to `warnings` otherwise:
+         - `tool === 'secrets'` and `policy.blockSecrets === true`;
+         - `kev === true` and `policy.blockKev === true`;
+         - `isNew === true` and `policy.blockSeverities` includes its `severity`.
+      4. **`expiredExceptions`:** the `findingId` of exceptions with `expires < today`, in `exceptions` order.
+      5. **`decision`:** `'block'` if `blocking` is not empty; otherwise `'pass'`.
+
+      Return `{ decision, blocking, warnings, excepted, expiredExceptions }`.
+    starter: |
+      function evaluateSecurityGate(findings, policy, exceptions, today) {
+        // Classify each finding into blocking, warnings or excepted
+        // and return { decision, blocking, warnings, excepted, expiredExceptions }
+        return { decision: 'pass', blocking: [], warnings: [], excepted: [], expiredExceptions: [] };
+      }

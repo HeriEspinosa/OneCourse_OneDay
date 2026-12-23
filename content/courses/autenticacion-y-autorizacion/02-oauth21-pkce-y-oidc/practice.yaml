@@ -1,126 +1,328 @@
 type: QUIZ
 settings:
-  minTimeSec: 35
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Diseño seguro con OAuth 2.1, PKCE, OIDC y BFF
-    intro: Aplica las reglas de OAuth 2.1 y OpenID Connect al integrar una SPA financiera y sus APIs backend.
-    itemsPerAttempt: 5
+    intro: El panel usaba el flujo implícito, redirecciones con comodín y aceptaba tokens de otras aplicaciones. Responde 10 preguntas al azar sobre OAuth 2.1, PKCE, OpenID Connect y el patrón BFF.
+    itemsPerAttempt: 10
     items:
       - id: removed-grants
         kind: multiple
-        prompt: '¿Qué flujos heredados de OAuth 2.0 quedan eliminados en OAuth 2.1 por sus riesgos estructurales?'
+        prompt: ¿Qué flujos heredados de OAuth 2.0 quedan eliminados en OAuth 2.1 por sus riesgos estructurales?
         options:
-          - { text: 'Implicit Grant (`response_type=token`)', correct: true }
-          - { text: 'Resource Owner Password Credentials (`grant_type=password` / ROPC)', correct: true }
-          - { text: 'Authorization Code con PKCE (`S256`)' }
-          - { text: 'Client Credentials para comunicación máquina a máquina' }
-        explanation: 'OAuth 2.1 elimina Implicit (exposición en URL) y ROPC (entrega de contraseñas al cliente, incompatible con MFA/passkeys), manteniendo Authorization Code con PKCE y Client Credentials.'
+          - text: Implicit Grant (`response_type=token`)
+            correct: true
+          - text: Resource Owner Password Credentials (`grant_type=password` / ROPC)
+            correct: true
+          - text: Authorization Code con PKCE (`S256`)
+          - text: Client Credentials para comunicación máquina a máquina
+        explanation: OAuth 2.1 elimina Implicit (exposición en URL) y ROPC (entrega de contraseñas al cliente, incompatible con MFA/passkeys), manteniendo Authorization Code con PKCE y Client Credentials.
       - id: pkce-defense
         kind: single
-        prompt: 'Una aplicación maliciosa en el dispositivo intercepta el `code` de autorización que llega al `redirect_uri`. ¿Qué impide en OAuth 2.1 que lo canjee en `/token`?'
+        prompt: Una aplicación maliciosa en el dispositivo intercepta el `code` de autorización que llega al `redirect_uri`. ¿Qué impide en OAuth 2.1 que lo canjee en `/token`?
         options:
-          - { text: 'No conoce el `code_verifier` original cuyo hash SHA-256 coincide con el `code_challenge` enviado al inicio', correct: true }
-          - { text: 'El parámetro `state` cifra el código de autorización con la clave pública del servidor' }
-          - { text: 'El ID Token incluye la dirección MAC del dispositivo legítimo' }
-          - { text: 'La cabecera `SameSite=Lax` bloquea cualquier petición `POST` a `/token`' }
-        explanation: 'PKCE vincula el inicio del flujo (`code_challenge`) con el canje en `/token` (`code_verifier`), haciendo inútil un código interceptado.'
+          - text: No conoce el `code_verifier` original cuyo hash SHA-256 coincide con el `code_challenge` enviado al inicio
+            correct: true
+          - text: El parámetro `state` cifra el código de autorización con la clave pública del servidor
+          - text: El ID Token incluye la dirección MAC del dispositivo legítimo
+          - text: La cabecera `SameSite=Lax` bloquea cualquier petición `POST` a `/token`
+        explanation: PKCE vincula el inicio del flujo (`code_challenge`) con el canje en `/token` (`code_verifier`), haciendo inútil un código interceptado.
       - id: id-vs-access
         kind: single
-        prompt: 'Tu aplicación autenticó al usuario con OIDC (`scope=openid api:read`) y ahora debe llamar a `GET /api/v1/accounts`. ¿Qué token debe enviar en `Authorization: Bearer` y qué debe validar la API?'
+        prompt: "Tu aplicación autenticó al usuario con OIDC (`scope=openid api:read`) y ahora debe llamar a `GET /api/v1/accounts`. ¿Qué token debe enviar en `Authorization: Bearer` y qué debe validar la API?"
         options:
-          - { text: 'Enviar el Access Token; la API valida firma/introspección, `exp`, `aud` igual al identificador de la API y el `scope` requerido', correct: true }
-          - { text: 'Enviar el ID Token; la API valida que `aud` coincida con el `client_id` del frontend' }
-          - { text: 'Enviar ambos tokens concatenados para demostrar autenticación y autorización a la vez' }
-          - { text: 'Enviar el Refresh Token porque tiene mayor vigencia y evita errores 401' }
-        explanation: 'El ID Token está dirigido al cliente (`aud = client_id`) para autenticar al usuario; las APIs solo aceptan Access Tokens con su propia audiencia y permisos.'
+          - text: Enviar el Access Token; la API valida firma/introspección, `exp`, `aud` igual al identificador de la API y el `scope` requerido
+            correct: true
+          - text: Enviar el ID Token; la API valida que `aud` coincida con el `client_id` del frontend
+          - text: Enviar ambos tokens concatenados para demostrar autenticación y autorización a la vez
+          - text: Enviar el Refresh Token porque tiene mayor vigencia y evita errores 401
+        explanation: El ID Token está dirigido al cliente (`aud = client_id`) para autenticar al usuario; las APIs solo aceptan Access Tokens con su propia audiencia y permisos.
       - id: redirect-wildcard
         kind: truefalse
-        prompt: 'En OAuth 2.1 es válido registrar `https://*.miapp.com/callback` como `redirect_uri` siempre que el protocolo sea HTTPS.'
+        prompt: En OAuth 2.1 es válido registrar `https://*.miapp.com/callback` como `redirect_uri` siempre que el protocolo sea HTTPS.
         answer: false
-        explanation: 'OAuth 2.1 exige coincidencia exacta de cadena en `redirect_uri` (sin comodines) para evitar que un subdominio comprometido o una redirección abierta capture códigos.'
+        explanation: OAuth 2.1 exige coincidencia exacta de cadena en `redirect_uri` (sin comodines) para evitar que un subdominio comprometido o una redirección abierta capture códigos.
       - id: pkce-order
         kind: order
-        prompt: 'Ordena la secuencia correcta del flujo OAuth 2.1 Authorization Code + PKCE (`S256`):'
+        prompt: "Ordena la secuencia correcta del flujo OAuth 2.1 Authorization Code + PKCE (`S256`):"
         steps:
-          - 'El cliente genera `code_verifier` aleatorio y calcula `code_challenge = BASE64URL(SHA256(code_verifier))`.'
-          - 'Redirige al usuario a `/authorize` enviando `code_challenge`, `code_challenge_method=S256`, `state` y `redirect_uri` exacto.'
-          - 'El usuario se autentica y consiente; el servidor redirige de vuelta con un `code` temporal y el mismo `state`.'
-          - 'El cliente valida `state` e intercambia `code` + `code_verifier` mediante `POST /token` para recibir los tokens.'
-        explanation: 'El reto (`code_challenge`) se compromete antes de redirigir y solo se demuestra posesión del secreto (`code_verifier`) al canjear el código en el back-channel.'
+          - El cliente genera `code_verifier` aleatorio y calcula `code_challenge = BASE64URL(SHA256(code_verifier))`.
+          - Redirige al usuario a `/authorize` enviando `code_challenge`, `code_challenge_method=S256`, `state` y `redirect_uri` exacto.
+          - El usuario se autentica y consiente; el servidor redirige de vuelta con un `code` temporal y el mismo `state`.
+          - El cliente valida `state` e intercambia `code` + `code_verifier` mediante `POST /token` para recibir los tokens.
+        explanation: El reto (`code_challenge`) se compromete antes de redirigir y solo se demuestra posesión del secreto (`code_verifier`) al canjear el código en el back-channel.
       - id: pkce-method
         kind: fill
-        prompt: 'En OAuth 2.1, ¿qué valor exacto de `code_challenge_method` calcula el hash SHA-256 en Base64URL del `code_verifier`?'
-        accept: ['S256', 's256']
+        prompt: En OAuth 2.1, ¿qué valor exacto de `code_challenge_method` calcula el hash SHA-256 en Base64URL del `code_verifier`?
+        accept:
+          - S256
+          - s256
         caseSensitive: false
-        explanation: '`S256` aplica SHA-256 + Base64URL sin relleno sobre `code_verifier` y es el método exigido en producción.'
+        explanation: "`S256` aplica SHA-256 + Base64URL sin relleno sobre `code_verifier` y es el método exigido en producción."
       - id: bff-motivation
         kind: single
-        prompt: 'Tu SPA ya usa OAuth 2.1 con PKCE `S256`. ¿Por qué el equipo de seguridad propone introducir un BFF (*Backend for Frontend*) antes de salir a producción en banca?'
+        prompt: Tu SPA ya usa OAuth 2.1 con PKCE `S256`. ¿Por qué el equipo de seguridad propone introducir un BFF (*Backend for Frontend*) antes de salir a producción en banca?
         options:
-          - { text: 'Porque PKCE no impide el robo de tokens tras un XSS; el BFF guarda los tokens en servidor como cliente confidencial y entrega solo una cookie `HttpOnly` al navegador', correct: true }
-          - { text: 'Porque OAuth 2.1 prohíbe completamente el uso de navegadores web en el flujo Authorization Code' }
-          - { text: 'Porque el BFF permite volver a usar Implicit Grant sin cambiar el servidor de identidad' }
-          - { text: 'Porque el navegador no puede calcular hashes SHA-256 mediante Web Crypto' }
-        explanation: 'El BFF elimina los tokens de acceso y refresco del entorno JavaScript del navegador y permite autenticación fuerte de cliente en el canal backend.'
+          - text: Porque PKCE no impide el robo de tokens tras un XSS; el BFF guarda los tokens en servidor como cliente confidencial y entrega solo una cookie `HttpOnly` al navegador
+            correct: true
+          - text: Porque OAuth 2.1 prohíbe completamente el uso de navegadores web en el flujo Authorization Code
+          - text: Porque el BFF permite volver a usar Implicit Grant sin cambiar el servidor de identidad
+          - text: Porque el navegador no puede calcular hashes SHA-256 mediante Web Crypto
+        explanation: El BFF elimina los tokens de acceso y refresco del entorno JavaScript del navegador y permite autenticación fuerte de cliente en el canal backend.
+      - id: oauth21-status
+        kind: single
+        prompt: ¿Cuál es el estado de OAuth 2.1 a finales de 2026?
+        options:
+          - text: Sigue siendo un borrador del IETF, y sus reglas ya figuran en la guía de seguridad RFC 9700
+            correct: true
+          - text: Es un RFC publicado desde 2020
+          - text: Fue abandonado por el IETF
+          - text: Solo aplica a aplicaciones móviles
+        explanation: Las buenas prácticas son exigibles aunque el documento no sea RFC.
+      - id: oauth-vs-oidc
+        kind: single
+        prompt: ¿Qué añade OpenID Connect a OAuth?
+        options:
+          - text: "Autenticación: un ID token que dice quién inició sesión y para qué cliente"
+            correct: true
+          - text: Cifrado de los tokens de acceso
+          - text: Un nuevo tipo de base de datos de usuarios
+          - text: Sustituye a OAuth por completo
+        explanation: OAuth delega acceso; OIDC identifica al usuario.
+      - id: state-param
+        kind: single
+        prompt: ¿Para qué sirve el parámetro `state` en el flujo de autorización?
+        options:
+          - text: Para proteger el flujo frente a CSRF comprobando que la respuesta corresponde a una petición propia
+            correct: true
+          - text: Para indicar el idioma del usuario
+          - text: Para guardar el token de acceso
+          - text: Para elegir el algoritmo de firma
+        explanation: El cliente lo genera, lo guarda y lo compara al volver.
+      - id: nonce-param
+        kind: single
+        prompt: ¿Qué protege el `nonce` en OpenID Connect?
+        options:
+          - text: La reutilización de un ID token emitido para otro inicio de sesión
+            correct: true
+          - text: La caducidad del refresh token
+          - text: El cifrado de la cookie
+          - text: La URL de redirección
+        explanation: El ID token debe incluir el `nonce` que envió el cliente.
+      - id: api-validation
+        kind: single
+        prompt: ¿Qué debe comprobar una API al recibir un token de acceso?
+        options:
+          - text: Firma, emisor, audiencia, caducidad y permisos (`scope`)
+            correct: true
+          - text: Solo que el token tenga formato JWT
+          - text: Solo la fecha de emisión
+          - text: Que el usuario tenga el navegador actualizado
+        explanation: Un token válido emitido para otra API debe rechazarse.
+      - id: bff-benefits
+        kind: multiple
+        prompt: ¿Qué ventajas aporta el patrón BFF en una aplicación web?
+        options:
+          - text: Los tokens nunca llegan al navegador
+            correct: true
+          - text: El servidor actúa como cliente confidencial
+            correct: true
+          - text: Un XSS no puede robar el token de acceso
+            correct: true
+          - text: Elimina la necesidad de HTTPS
+          - text: Permite usar el flujo implícito de forma segura
+        explanation: El navegador solo recibe una cookie `HttpOnly`.
+      - id: id-token-validation
+        kind: order
+        prompt: Ordena la validación de un ID token en el cliente.
+        steps:
+          - Verificar la firma con la clave pública del proveedor
+          - Comprobar que `iss` es el proveedor esperado
+          - Comprobar que `aud` contiene el `client_id` propio
+          - Comprobar que no ha caducado (`exp`)
+          - Comprobar que el `nonce` coincide con el enviado
+        explanation: Firma primero; después, emisor, destinatario, vigencia y vínculo con la petición.
+      - id: code-challenge
+        kind: fill
+        prompt: Con PKCE S256, `code_challenge` = BASE64URL(______(code_verifier)). ¿Qué función va en el hueco?
+        accept:
+          - SHA256
+          - SHA-256
+          - sha256
+        explanation: Solo quien conoce el verificador puede canjear el código.
+      - id: confidential-client
+        kind: fill
+        prompt: ¿Cómo se llama el tipo de cliente OAuth que puede guardar un secreto de forma segura, como un BFF en servidor?
+        accept:
+          - confidencial
+          - cliente confidencial
+          - confidential
+        explanation: Las SPA y las aplicaciones móviles son clientes públicos.
+      - id: implicit-ok
+        kind: truefalse
+        prompt: OAuth 2.1 mantiene el flujo implícito para las aplicaciones de una sola página.
+        answer: false
+        explanation: "Lo elimina: las SPA usan código de autorización con PKCE."
   en:
     title: Secure design with OAuth 2.1, PKCE, OIDC, and BFF
-    intro: Apply OAuth 2.1 and OpenID Connect rules when integrating a financial SPA and its backend APIs.
-    itemsPerAttempt: 5
+    intro: The dashboard used the implicit flow, wildcard redirects and accepted tokens from other apps. Answer 10 random questions on OAuth 2.1, PKCE, OpenID Connect and the BFF pattern.
+    itemsPerAttempt: 10
     items:
       - id: removed-grants
         kind: multiple
-        prompt: 'Which legacy OAuth 2.0 grants are removed in OAuth 2.1 due to structural security flaws?'
+        prompt: Which legacy OAuth 2.0 grants are removed in OAuth 2.1 due to structural security flaws?
         options:
-          - { text: 'Implicit Grant (`response_type=token`)', correct: true }
-          - { text: 'Resource Owner Password Credentials (`grant_type=password` / ROPC)', correct: true }
-          - { text: 'Authorization Code with PKCE (`S256`)' }
-          - { text: 'Client Credentials for machine-to-machine communication' }
-        explanation: 'OAuth 2.1 drops Implicit (URL token leakage) and ROPC (handing raw passwords to clients, breaking MFA/passkeys), while retaining Authorization Code with PKCE and Client Credentials.'
+          - text: Implicit Grant (`response_type=token`)
+            correct: true
+          - text: Resource Owner Password Credentials (`grant_type=password` / ROPC)
+            correct: true
+          - text: Authorization Code with PKCE (`S256`)
+          - text: Client Credentials for machine-to-machine communication
+        explanation: OAuth 2.1 drops Implicit (URL token leakage) and ROPC (handing raw passwords to clients, breaking MFA/passkeys), while retaining Authorization Code with PKCE and Client Credentials.
       - id: pkce-defense
         kind: single
-        prompt: 'A malicious app on the device intercepts the authorization `code` delivered to `redirect_uri`. What stops it from redeeming that code at `/token` in OAuth 2.1?'
+        prompt: A malicious app on the device intercepts the authorization `code` delivered to `redirect_uri`. What stops it from redeeming that code at `/token` in OAuth 2.1?
         options:
-          - { text: 'It does not know the original `code_verifier` whose SHA-256 digest matches the initial `code_challenge`', correct: true }
-          - { text: 'The `state` parameter encrypts the authorization code with the server''s public key' }
-          - { text: 'The ID Token embeds the legitimate device''s MAC address' }
-          - { text: 'The `SameSite=Lax` cookie attribute blocks every `POST` request to `/token`' }
-        explanation: 'PKCE cryptographically binds the initial authorization request (`code_challenge`) to the `/token` redemption (`code_verifier`), rendering intercepted codes useless.'
+          - text: It does not know the original `code_verifier` whose SHA-256 digest matches the initial `code_challenge`
+            correct: true
+          - text: The `state` parameter encrypts the authorization code with the server's public key
+          - text: The ID Token embeds the legitimate device's MAC address
+          - text: The `SameSite=Lax` cookie attribute blocks every `POST` request to `/token`
+        explanation: PKCE cryptographically binds the initial authorization request (`code_challenge`) to the `/token` redemption (`code_verifier`), rendering intercepted codes useless.
       - id: id-vs-access
         kind: single
-        prompt: 'Your app authenticated the user with OIDC (`scope=openid api:read`) and now needs to call `GET /api/v1/accounts`. Which token goes in `Authorization: Bearer`, and what must the API verify?'
+        prompt: "Your app authenticated the user with OIDC (`scope=openid api:read`) and now needs to call `GET /api/v1/accounts`. Which token goes in `Authorization: Bearer`, and what must the API verify?"
         options:
-          - { text: 'Send the Access Token; the API verifies signature/introspection, `exp`, `aud` matching the API identifier, and the required `scope`', correct: true }
-          - { text: 'Send the ID Token; the API verifies that `aud` matches the frontend `client_id`' }
-          - { text: 'Send both tokens concatenated to prove authentication and authorization simultaneously' }
-          - { text: 'Send the Refresh Token because its longer lifetime prevents 401 errors' }
-        explanation: 'The ID Token is scoped to the client (`aud = client_id`) for user authentication; APIs must only accept Access Tokens targeting their own audience and scopes.'
+          - text: Send the Access Token; the API verifies signature/introspection, `exp`, `aud` matching the API identifier, and the required `scope`
+            correct: true
+          - text: Send the ID Token; the API verifies that `aud` matches the frontend `client_id`
+          - text: Send both tokens concatenated to prove authentication and authorization simultaneously
+          - text: Send the Refresh Token because its longer lifetime prevents 401 errors
+        explanation: The ID Token is scoped to the client (`aud = client_id`) for user authentication; APIs must only accept Access Tokens targeting their own audience and scopes.
       - id: redirect-wildcard
         kind: truefalse
-        prompt: 'Under OAuth 2.1, registering `https://*.myapp.com/callback` as a `redirect_uri` is valid as long as HTTPS is enforced.'
+        prompt: Under OAuth 2.1, registering `https://*.myapp.com/callback` as a `redirect_uri` is valid as long as HTTPS is enforced.
         answer: false
-        explanation: 'OAuth 2.1 mandates exact string matching for `redirect_uri` (no wildcards) to prevent compromised subdomains or open redirects from capturing authorization codes.'
+        explanation: OAuth 2.1 mandates exact string matching for `redirect_uri` (no wildcards) to prevent compromised subdomains or open redirects from capturing authorization codes.
       - id: pkce-order
         kind: order
-        prompt: 'Order the steps of the OAuth 2.1 Authorization Code + PKCE (`S256`) flow:'
+        prompt: "Order the steps of the OAuth 2.1 Authorization Code + PKCE (`S256`) flow:"
         steps:
-          - 'The client generates a random `code_verifier` and computes `code_challenge = BASE64URL(SHA256(code_verifier))`.'
-          - 'It redirects the user to `/authorize` with `code_challenge`, `code_challenge_method=S256`, `state`, and an exact `redirect_uri`.'
-          - 'The user authenticates and consents; the server redirects back with a short-lived `code` and the matching `state`.'
-          - 'The client verifies `state` and exchanges `code` + `code_verifier` via `POST /token` to obtain tokens.'
-        explanation: 'The challenge commits the flow before redirection, and proof of possession (`code_verifier`) is verified during the back-channel token exchange.'
+          - The client generates a random `code_verifier` and computes `code_challenge = BASE64URL(SHA256(code_verifier))`.
+          - It redirects the user to `/authorize` with `code_challenge`, `code_challenge_method=S256`, `state`, and an exact `redirect_uri`.
+          - The user authenticates and consents; the server redirects back with a short-lived `code` and the matching `state`.
+          - The client verifies `state` and exchanges `code` + `code_verifier` via `POST /token` to obtain tokens.
+        explanation: The challenge commits the flow before redirection, and proof of possession (`code_verifier`) is verified during the back-channel token exchange.
       - id: pkce-method
         kind: fill
-        prompt: 'In OAuth 2.1, what exact `code_challenge_method` value computes the Base64URL-encoded SHA-256 hash of `code_verifier`?'
-        accept: ['S256', 's256']
+        prompt: In OAuth 2.1, what exact `code_challenge_method` value computes the Base64URL-encoded SHA-256 hash of `code_verifier`?
+        accept:
+          - S256
+          - s256
         caseSensitive: false
-        explanation: '`S256` applies SHA-256 plus unpadded Base64URL encoding to `code_verifier` and is required for production flows.'
+        explanation: "`S256` applies SHA-256 plus unpadded Base64URL encoding to `code_verifier` and is required for production flows."
       - id: bff-motivation
         kind: single
-        prompt: 'Your SPA already uses OAuth 2.1 with PKCE `S256`. Why does the security team propose introducing a BFF (Backend for Frontend) before launching in banking?'
+        prompt: Your SPA already uses OAuth 2.1 with PKCE `S256`. Why does the security team propose introducing a BFF (Backend for Frontend) before launching in banking?
         options:
-          - { text: 'Because PKCE cannot stop token theft after XSS; the BFF stores tokens server-side as a confidential client and issues only an `HttpOnly` cookie to the browser', correct: true }
-          - { text: 'Because OAuth 2.1 completely forbids web browsers from participating in Authorization Code flows' }
-          - { text: 'Because a BFF lets you re-enable Implicit Grant without changing the identity provider' }
-          - { text: 'Because browsers cannot compute SHA-256 hashes with Web Crypto' }
-        explanation: 'A BFF removes access and refresh tokens from browser JavaScript and enables strong confidential client authentication on the backend channel.'
+          - text: Because PKCE cannot stop token theft after XSS; the BFF stores tokens server-side as a confidential client and issues only an `HttpOnly` cookie to the browser
+            correct: true
+          - text: Because OAuth 2.1 completely forbids web browsers from participating in Authorization Code flows
+          - text: Because a BFF lets you re-enable Implicit Grant without changing the identity provider
+          - text: Because browsers cannot compute SHA-256 hashes with Web Crypto
+        explanation: A BFF removes access and refresh tokens from browser JavaScript and enables strong confidential client authentication on the backend channel.
+      - id: oauth21-status
+        kind: single
+        prompt: What is the status of OAuth 2.1 at the end of 2026?
+        options:
+          - text: Still an IETF draft, with its rules already in the RFC 9700 security guidance
+            correct: true
+          - text: A published RFC since 2020
+          - text: Abandoned by the IETF
+          - text: It only applies to mobile apps
+        explanation: The best practices apply even though the document is not an RFC.
+      - id: oauth-vs-oidc
+        kind: single
+        prompt: What does OpenID Connect add to OAuth?
+        options:
+          - text: "Authentication: an ID token saying who signed in and for which client"
+            correct: true
+          - text: Encryption of access tokens
+          - text: A new kind of user database
+          - text: It replaces OAuth entirely
+        explanation: OAuth delegates access; OIDC identifies the user.
+      - id: state-param
+        kind: single
+        prompt: What is the `state` parameter for in the authorization flow?
+        options:
+          - text: To protect the flow against CSRF by checking the response matches one of its own requests
+            correct: true
+          - text: To indicate the user language
+          - text: To store the access token
+          - text: To pick the signature algorithm
+        explanation: The client generates it, stores it and compares it on return.
+      - id: nonce-param
+        kind: single
+        prompt: What does the `nonce` protect in OpenID Connect?
+        options:
+          - text: Replay of an ID token issued for another sign-in
+            correct: true
+          - text: Refresh token expiry
+          - text: Cookie encryption
+          - text: The redirect URL
+        explanation: The ID token must include the `nonce` the client sent.
+      - id: api-validation
+        kind: single
+        prompt: What must an API check when it receives an access token?
+        options:
+          - text: Signature, issuer, audience, expiry and permissions (`scope`)
+            correct: true
+          - text: Only that the token is in JWT format
+          - text: Only the issue date
+          - text: That the user browser is up to date
+        explanation: A valid token issued for another API must be rejected.
+      - id: bff-benefits
+        kind: multiple
+        prompt: What benefits does the BFF pattern bring to a web application?
+        options:
+          - text: Tokens never reach the browser
+            correct: true
+          - text: The server acts as a confidential client
+            correct: true
+          - text: An XSS cannot steal the access token
+            correct: true
+          - text: It removes the need for HTTPS
+          - text: It makes the implicit flow safe
+        explanation: The browser only gets an `HttpOnly` cookie.
+      - id: id-token-validation
+        kind: order
+        prompt: Put the client-side validation of an ID token in order.
+        steps:
+          - Verify the signature with the provider public key
+          - Check that `iss` is the expected provider
+          - Check that `aud` contains its own `client_id`
+          - Check that it has not expired (`exp`)
+          - Check that the `nonce` matches the one sent
+        explanation: Signature first; then issuer, recipient, validity and link to the request.
+      - id: code-challenge
+        kind: fill
+        prompt: With PKCE S256, `code_challenge` = BASE64URL(______(code_verifier)). Which function fills the blank?
+        accept:
+          - SHA256
+          - SHA-256
+          - sha256
+        explanation: Only whoever knows the verifier can redeem the code.
+      - id: confidential-client
+        kind: fill
+        prompt: What is the OAuth client type that can keep a secret safely, such as a server-side BFF, called?
+        accept:
+          - confidential
+          - confidential client
+        explanation: SPAs and mobile apps are public clients.
+      - id: implicit-ok
+        kind: truefalse
+        prompt: OAuth 2.1 keeps the implicit flow for single-page applications.
+        answer: false
+        explanation: "It removes it: SPAs use authorization code with PKCE."

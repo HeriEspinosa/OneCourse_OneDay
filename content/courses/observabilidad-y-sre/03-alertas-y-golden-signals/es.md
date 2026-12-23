@@ -2,57 +2,79 @@
 title: Alertas por burn rate y las Cuatro Señales Doradas
 slug: alertas-y-golden-signals
 objective: Implementar un evaluador de alertas multi-ventana por burn rate sobre las Cuatro Señales Doradas normalizando la cardinalidad.
-minutes: 45
+minutes: 50
 ---
 
-## Las Cuatro Señales Doradas
+## Situación real
 
-Si solo pudieras medir cuatro métricas de un servicio orientado a usuarios, el manual de SRE recomienda las **Cuatro Señales Doradas** (*Four Golden Signals*):
+Noelia entra en la guardia de una plataforma de pedidos y recibe 310 alertas en su primera semana. La mayoría son umbrales de recursos: «CPU por encima del 80 %», «memoria del pod al 75 %», «latencia media mayor de 200 ms durante 1 minuto». Casi todas se resuelven solas antes de que nadie haga nada. A las tres de la madrugada del jueves suena una más, Noelia la silencia por costumbre y por la mañana descubre que era la única importante: el 4 % de los pedidos había fallado durante dos horas.
 
-| Señal | Qué mide | Detalle crítico en producción |
+Además, la factura del sistema de métricas se ha triplicado. Un equipo añadió la etiqueta `path` con la URL completa, incluidos los identificadores de pedido, y cada petición crea una serie temporal nueva. Noelia necesita alertas que despierten solo cuando los usuarios sufren y métricas que no exploten.
+
+## El concepto
+
+**Las Cuatro Señales Doradas.** Para cualquier servicio expuesto a usuarios, el libro de SRE de Google propone vigilar cuatro señales:
+
+| Señal | Pregunta | Ejemplo |
 |---|---|---|
-| **Latencia** | Tiempo que tarda en responder una petición | Separa latencia de respuestas exitosas y fallidas (un 500 rápido distorsiona la cola); usa p95 y p99 |
-| **Tráfico** | Demanda real sobre el sistema | Peticiones/s HTTP, mensajes/s en cola o consultas/s; sin tráfico, los ratios de error generan falsas páginas |
-| **Errores** | Tasa de fallos explícitos e implícitos | Incluye HTTP 5xx y errores lógicos (p. ej. HTTP 200 con cuerpo vacío o *timeout* interno) |
-| **Saturación** | Qué tan lleno está el recurso más restringido | Pool de conexiones a DB, cola de workers, RAM o CPU; anticipa la degradación antes de que suban los errores |
+| **Latencia** | ¿Cuánto tarda, separando éxitos y errores? | p99 de `POST /orders` |
+| **Tráfico** | ¿Cuánta demanda recibe? | Peticiones por segundo |
+| **Errores** | ¿Qué proporción falla? | Respuestas 5xx o con contenido incorrecto |
+| **Saturación** | ¿Cuánto le queda antes de llenarse? | Conexiones del pool, cola, disco |
 
-## Alertar sobre síntomas, no sobre causas
+Son el equivalente para servicios del método RED (tasa, errores, duración); el método USE (uso, saturación, errores) cubre los recursos como discos o colas.
 
-Despertar a una persona a las 3:00 AM porque un pod tiene 85 % de CPU mientras los usuarios no notan impacto genera **fatiga de alertas** (*alert fatigue*): el equipo termina silenciando canales críticos. La regla SRE distingue dos severidades:
+**Síntomas frente a causas.** Una alerta que despierta a alguien debe describir un síntoma que el usuario nota, como el consumo acelerado del presupuesto de error. Las causas, como la CPU alta, sirven para diagnosticar en los paneles, pero no justifican una página: la CPU al 90 % con usuarios contentos no es una emergencia, y un error de configuración con la CPU al 10 % sí puede serlo.
 
-- **Page (aviso urgente):** reservada a **síntomas visibles por el usuario** que queman el presupuesto de error a ritmo peligroso y exigen intervención humana inmediata.
-- **Ticket (revisión en horario laboral):** para **causas preventivas** o degradaciones lentas (saturación sostenida ≥ 85 %, disco creciendo o quema lenta del SLO).
+**Alertas por *burn rate* multi-ventana.** En lugar de umbrales fijos, se alerta cuando el presupuesto se quema demasiado rápido. Con un SLO a 30 días, el patrón recomendado combina:
 
-## Alertas multi-ventana por burn rate
+- **Página rápida:** *burn rate* ≥ 14,4 en la ventana de 1 hora y en la de 5 minutos. Equivale a consumir el 2 % del presupuesto en una hora; a ese ritmo, se agota en 50 horas.
+- **Página media:** *burn rate* ≥ 6 en 6 horas y en 30 minutos (5 % del presupuesto en 6 horas).
+- **Ticket:** *burn rate* ≥ 1 en 3 días y en 6 horas (10 % en 3 días), para revisar en horario laboral.
 
-Disparar una página cuando el error supera un umbral estático durante 5 minutos provoca falsas alarmas ante microcortes; usar una única ventana larga (6 h) detecta tarde y mantiene la alerta encendida horas después de haber mitigado el fallo.
+La ventana larga da precisión: no salta por un pico de segundos. La ventana corta exige que el problema siga activo, de modo que la alerta se apaga poco después de mitigar en lugar de seguir sonando una hora.
 
-El patrón **multi-ventana y multi-burn-rate** exige que **ambas** ventanas —una larga y una corta en proporción típica 12:1— superen el mismo umbral de *burn rate* simultáneamente:
+**Cardinalidad.** Cada combinación distinta de valores de etiquetas crea una serie temporal. Una etiqueta con valores ilimitados, como un identificador de usuario o una URL cruda, multiplica las series hasta hundir el coste y el rendimiento de las consultas. Las rutas se normalizan a su plantilla (`/orders/:id`), los códigos de estado se agrupan en clases y los identificadores viajan en trazas y logs, no en métricas.
 
-| Severidad | Ventana larga | Ventana corta | Burn rate mínimo | Presupuesto consumido |
-|---|---|---|---|---|
-| **Page** (quema rápida) | 1 hora | 5 minutos | ≥ 14,4× | 2 % en 1 h |
-| **Page** (quema sostenida) | 6 horas | 30 minutos | ≥ 6× | 5 % en 6 h |
-| **Ticket** (quema lenta) | 3 días | 6 horas | ≥ 1× | 10 % en 3 d |
+## Ejemplo trabajado
 
-Exigir la ventana corta asegura un **reset rápido**: en cuanto el *rollback* estabiliza los últimos 5 minutos, la alerta se apaga sin esperar a que limpie la ventana de 1 hora o 6 horas.
+Noelia borra las alertas de CPU y memoria como páginas y las mueve a paneles. Para la API de pedidos, con SLO del 99,9 % (presupuesto 0,1 %), define:
 
-## Control de cardinalidad en etiquetas
+- Página si la tasa de error supera el 1,44 % (14,4 × 0,1 %) en 1 hora y en 5 minutos.
+- Página si supera el 0,6 % en 6 horas y en 30 minutos.
+- Ticket si supera el 0,1 % en 3 días y en 6 horas.
+- Ticket si la saturación del pool de conexiones llega al 85 %, porque anticipa errores.
 
-En bases de series temporales (Prometheus, Mimir, VictoriaMetrics), cada combinación única de etiquetas crea una serie distinta en memoria. Incluir valores sin cota —IDs numéricos, UUIDs, correos o *query strings*— en `http.route` provoca una **explosión de cardinalidad** que agota la RAM del colector y dispara el coste de almacenamiento.
+Comprueba el comportamiento con dos escenarios. Ante una caída total, la ventana de una hora alcanza el 1,44 % en menos de un minuto y la página llega casi de inmediato. Ante un 2 % de errores sostenido, la página llega a los 43 minutos, justo cuando se ha consumido el 2 % del presupuesto: el problema es real, pero no exige despertar a nadie en el primer minuto.
 
-```text
-✗ http.route="/v2/orders/48291/items/550e8400-e29b-41d4-a716-446655440000?debug=1"
-✓ http.route="/v2/orders/:id/items/:id"
-```
+Después ataca la cardinalidad. Con la URL cruda había unas 50 000 rutas distintas; multiplicadas por 4 métodos, 5 clases de estado y 30 pods, salían 30 millones de series posibles. Normalizando a 40 plantillas de ruta quedan 24 000. Cada alerta incluye un enlace a su *runbook* y al panel del servicio. El mes siguiente, la guardia recibe cuatro páginas, todas con impacto real.
 
-Normaliza las rutas a plantillas de baja cardinalidad en el middleware o en el Collector, descartando parámetros de consulta y conservando segmentos estáticos como `/v2/orders`.
+## Errores frecuentes y antipatrones
 
-## Antipatrones frecuentes
+| Error | Consecuencia | Alternativa |
+|---|---|---|
+| Páginas por CPU o memoria | Fatiga de alertas y alertas ignoradas | Páginas por síntomas; recursos en paneles |
+| Umbral fijo de tasa de error en una sola ventana | Falsas alarmas por picos o detección tardía | *Burn rate* con ventana larga y corta |
+| Alertas sin *runbook* | La guardia improvisa de madrugada | Cada alerta enlaza su procedimiento |
+| URL cruda o `user_id` como etiqueta | Explosión de series y de coste | Plantillas de ruta y clases de estado |
+| Todo es urgente | Nadie distingue lo grave | Separar páginas de tickets |
 
-- ✗ Enviar página a las 3:00 AM por CPU alta sin caída de SLI → ✓ Reservar *page* para *burn rate* sobre el SLO y enviar saturación a *ticket*.
-- ✗ Etiquetar métricas con `user_id` o `order_id` → ✓ Mantener alta cardinalidad solo en trazas y logs, nunca en métricas.
+## Criterio profesional
 
-:::callout[Cada página debe tener un runbook]{type="tip"}
-Si una alerta urgente no tiene una acción humana inmediata documentada en un *runbook*, degrádala a *ticket* o elimínala: el silencio de un sistema bien calibrado protege la respuesta en incidentes reales.
+Antes de crear una alerta, pregúntate qué tendrá que hacer quien la reciba. Si la respuesta es «nada» o «mirar si se arregla sola», no es una página. Toda página debe ser urgente, accionable y con impacto en usuarios; el resto son tickets o paneles.
+
+Revisa las alertas con regularidad: cuántas saltaron, cuántas requirieron acción, cuántas incidencias llegaron sin alerta. Una guardia sana recibe pocas páginas, y cada una importa.
+
+Diseña las etiquetas de las métricas como un esquema de base de datos: con valores acotados y conocidos. Lo que tiene cardinalidad ilimitada pertenece a las trazas y a los logs, que están hechos para eso.
+
+## Checklist
+
+- [ ] Las cuatro señales doradas están en el panel de cada servicio.
+- [ ] Las páginas se basan en síntomas y *burn rate* multi-ventana.
+- [ ] Hay una separación clara entre páginas y tickets.
+- [ ] Cada alerta enlaza un *runbook* y un panel.
+- [ ] Ninguna etiqueta de métrica tiene valores ilimitados.
+
+:::callout[Idea clave]{type="key"}
+Despierta a alguien solo cuando los usuarios sufren: alerta por *burn rate* con una ventana larga y otra corta, deja las causas para los paneles, acompaña cada alerta de su *runbook* y mantén acotadas las etiquetas de las métricas.
 :::

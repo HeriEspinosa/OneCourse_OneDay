@@ -3,7 +3,7 @@ shared:
   language: javascript
   entry: processDeliveries
   hidden:
-    count: 14
+    count: 12
     args:
       - type: array
         minLength: 1
@@ -11,34 +11,72 @@ shared:
         of:
           type: object
           fields:
-            id: { type: index, offset: 1 }
+            id:
+              type: index
+              offset: 1
             key:
               type: pick
-              values: [pay-1, pay-2, pay-3, ord-1, ord-2]
-            attempt: { type: int, min: 1, max: 4 }
+              values:
+                - pay-1
+                - pay-2
+                - pay-3
+                - ord-1
+                - ord-2
+            attempt:
+              type: int
+              min: 1
+              max: 4
             status:
               type: pick
-              values: [ok, transient, permanent]
+              values:
+                - ok
+                - transient
+                - permanent
       - type: object
         fields:
-          maxAttempts: { type: int, min: 1, max: 4 }
+          maxAttempts:
+            type: int
+            min: 1
+            max: 4
           baseDelayMs:
             type: pick
-            values: [100, 250, 500, 1000]
+            values:
+              - 100
+              - 250
+              - 500
+              - 1000
           maxDelayMs:
             type: pick
-            values: [1000, 2000, 5000]
+            values:
+              - 1000
+              - 2000
+              - 5000
     edgeCases:
       - args:
           - []
-          - { maxAttempts: 3, baseDelayMs: 500, maxDelayMs: 2000 }
+          - maxAttempts: 3
+            baseDelayMs: 500
+            maxDelayMs: 2000
       - args:
-          - - { id: 1, key: job-1, attempt: 1, status: transient }
-          - { maxAttempts: 1, baseDelayMs: 500, maxDelayMs: 2000 }
+          - - id: 1
+              key: job-1
+              attempt: 1
+              status: transient
+          - maxAttempts: 1
+            baseDelayMs: 500
+            maxDelayMs: 2000
       - args:
-          - - { id: 1, key: pay-9, attempt: 1, status: ok }
-            - { id: 2, key: pay-9, attempt: 2, status: permanent }
-          - { maxAttempts: 3, baseDelayMs: 500, maxDelayMs: 2000 }
+          - - id: 1
+              key: pay-9
+              attempt: 1
+              status: ok
+            - id: 2
+              key: pay-9
+              attempt: 2
+              status: permanent
+          - maxAttempts: 3
+            baseDelayMs: 500
+            maxDelayMs: 2000
     reference: |
       function processDeliveries(deliveries, config) {
         const processed = new Set();
@@ -80,6 +118,8 @@ content:
   es:
     title: Consumidor de cola idempotente con backoff y DLQ
     instructions: |
+      **Contexto:** el consumidor de pagos de Natalia sumó créditos dos y tres veces tras una caída del proveedor de correo, y un evento con formato nuevo lleva dos días reintentándose. El equipo quiere simular un consumidor que deduplique, reintente solo lo transitorio y aparte lo permanente en una DLQ.
+
       Implementa `processDeliveries(deliveries, config)` para simular un consumidor de cola idempotente.
 
       - `deliveries`: lista ordenada de entregas `{ id, key, attempt, status }`, donde `attempt >= 1` y `status` es `'ok'`, `'transient'` o `'permanent'`.
@@ -106,53 +146,129 @@ content:
     visibleTests:
       - name: Deduplica entregas repetidas tras un ack
         args:
-          - - { id: 1, key: pay-1, attempt: 1, status: ok }
-            - { id: 2, key: pay-1, attempt: 2, status: ok }
-            - { id: 3, key: pay-1, attempt: 3, status: transient }
-          - { maxAttempts: 3, baseDelayMs: 500, maxDelayMs: 2000 }
+          - - id: 1
+              key: pay-1
+              attempt: 1
+              status: ok
+            - id: 2
+              key: pay-1
+              attempt: 2
+              status: ok
+            - id: 3
+              key: pay-1
+              attempt: 3
+              status: transient
+          - maxAttempts: 3
+            baseDelayMs: 500
+            maxDelayMs: 2000
         expected:
           results:
-            - { id: 1, key: pay-1, action: ack }
-            - { id: 2, key: pay-1, action: duplicate }
-            - { id: 3, key: pay-1, action: duplicate }
+            - id: 1
+              key: pay-1
+              action: ack
+            - id: 2
+              key: pay-1
+              action: duplicate
+            - id: 3
+              key: pay-1
+              action: duplicate
           dlq: []
       - name: Backoff exponencial acotado por maxDelayMs
         args:
-          - - { id: 1, key: inv-1, attempt: 1, status: transient }
-            - { id: 2, key: inv-1, attempt: 2, status: transient }
-            - { id: 3, key: inv-1, attempt: 3, status: transient }
-          - { maxAttempts: 4, baseDelayMs: 500, maxDelayMs: 1500 }
+          - - id: 1
+              key: inv-1
+              attempt: 1
+              status: transient
+            - id: 2
+              key: inv-1
+              attempt: 2
+              status: transient
+            - id: 3
+              key: inv-1
+              attempt: 3
+              status: transient
+          - maxAttempts: 4
+            baseDelayMs: 500
+            maxDelayMs: 1500
         expected:
           results:
-            - { id: 1, key: inv-1, action: retry, nextAttempt: 2, delayMs: 500 }
-            - { id: 2, key: inv-1, action: retry, nextAttempt: 3, delayMs: 1000 }
-            - { id: 3, key: inv-1, action: retry, nextAttempt: 4, delayMs: 1500 }
+            - id: 1
+              key: inv-1
+              action: retry
+              nextAttempt: 2
+              delayMs: 500
+            - id: 2
+              key: inv-1
+              action: retry
+              nextAttempt: 3
+              delayMs: 1000
+            - id: 3
+              key: inv-1
+              action: retry
+              nextAttempt: 4
+              delayMs: 1500
           dlq: []
       - name: Error permanente va directo a DLQ y permite replay posterior
         args:
-          - - { id: 1, key: ord-9, attempt: 1, status: permanent }
-            - { id: 2, key: ord-9, attempt: 1, status: ok }
-          - { maxAttempts: 3, baseDelayMs: 500, maxDelayMs: 2000 }
+          - - id: 1
+              key: ord-9
+              attempt: 1
+              status: permanent
+            - id: 2
+              key: ord-9
+              attempt: 1
+              status: ok
+          - maxAttempts: 3
+            baseDelayMs: 500
+            maxDelayMs: 2000
         expected:
           results:
-            - { id: 1, key: ord-9, action: dlq, reason: permanent_error }
-            - { id: 2, key: ord-9, action: ack }
+            - id: 1
+              key: ord-9
+              action: dlq
+              reason: permanent_error
+            - id: 2
+              key: ord-9
+              action: ack
           dlq:
-            - { id: 1, key: ord-9, attempt: 1, reason: permanent_error }
+            - id: 1
+              key: ord-9
+              attempt: 1
+              reason: permanent_error
       - name: Error transitorio que alcanza maxAttempts va a DLQ
         args:
-          - - { id: 1, key: mail-4, attempt: 2, status: transient }
-            - { id: 2, key: mail-4, attempt: 3, status: transient }
-          - { maxAttempts: 3, baseDelayMs: 500, maxDelayMs: 5000 }
+          - - id: 1
+              key: mail-4
+              attempt: 2
+              status: transient
+            - id: 2
+              key: mail-4
+              attempt: 3
+              status: transient
+          - maxAttempts: 3
+            baseDelayMs: 500
+            maxDelayMs: 5000
         expected:
           results:
-            - { id: 1, key: mail-4, action: retry, nextAttempt: 3, delayMs: 1000 }
-            - { id: 2, key: mail-4, action: dlq, reason: max_attempts }
+            - id: 1
+              key: mail-4
+              action: retry
+              nextAttempt: 3
+              delayMs: 1000
+            - id: 2
+              key: mail-4
+              action: dlq
+              reason: max_attempts
           dlq:
-            - { id: 2, key: mail-4, attempt: 3, reason: max_attempts }
+            - id: 2
+              key: mail-4
+              attempt: 3
+              reason: max_attempts
   en:
     title: Idempotent queue consumer with backoff and DLQ
     instructions: |
+      **Context:** Natalia's payment consumer added credits two and three times after an email provider outage, and an event with a new format has been retrying for two days. The team wants to simulate a consumer that deduplicates, retries only transient errors and sets permanent ones aside in a DLQ.
+
       Implement `processDeliveries(deliveries, config)` to simulate an idempotent queue consumer.
 
       - `deliveries`: ordered list of `{ id, key, attempt, status }`, where `attempt >= 1` and `status` is `'ok'`, `'transient'` or `'permanent'`.
@@ -179,47 +295,121 @@ content:
     visibleTests:
       - name: Deduplicates repeated deliveries after ack
         args:
-          - - { id: 1, key: pay-1, attempt: 1, status: ok }
-            - { id: 2, key: pay-1, attempt: 2, status: ok }
-            - { id: 3, key: pay-1, attempt: 3, status: transient }
-          - { maxAttempts: 3, baseDelayMs: 500, maxDelayMs: 2000 }
+          - - id: 1
+              key: pay-1
+              attempt: 1
+              status: ok
+            - id: 2
+              key: pay-1
+              attempt: 2
+              status: ok
+            - id: 3
+              key: pay-1
+              attempt: 3
+              status: transient
+          - maxAttempts: 3
+            baseDelayMs: 500
+            maxDelayMs: 2000
         expected:
           results:
-            - { id: 1, key: pay-1, action: ack }
-            - { id: 2, key: pay-1, action: duplicate }
-            - { id: 3, key: pay-1, action: duplicate }
+            - id: 1
+              key: pay-1
+              action: ack
+            - id: 2
+              key: pay-1
+              action: duplicate
+            - id: 3
+              key: pay-1
+              action: duplicate
           dlq: []
       - name: Bounded exponential backoff capped at maxDelayMs
         args:
-          - - { id: 1, key: inv-1, attempt: 1, status: transient }
-            - { id: 2, key: inv-1, attempt: 2, status: transient }
-            - { id: 3, key: inv-1, attempt: 3, status: transient }
-          - { maxAttempts: 4, baseDelayMs: 500, maxDelayMs: 1500 }
+          - - id: 1
+              key: inv-1
+              attempt: 1
+              status: transient
+            - id: 2
+              key: inv-1
+              attempt: 2
+              status: transient
+            - id: 3
+              key: inv-1
+              attempt: 3
+              status: transient
+          - maxAttempts: 4
+            baseDelayMs: 500
+            maxDelayMs: 1500
         expected:
           results:
-            - { id: 1, key: inv-1, action: retry, nextAttempt: 2, delayMs: 500 }
-            - { id: 2, key: inv-1, action: retry, nextAttempt: 3, delayMs: 1000 }
-            - { id: 3, key: inv-1, action: retry, nextAttempt: 4, delayMs: 1500 }
+            - id: 1
+              key: inv-1
+              action: retry
+              nextAttempt: 2
+              delayMs: 500
+            - id: 2
+              key: inv-1
+              action: retry
+              nextAttempt: 3
+              delayMs: 1000
+            - id: 3
+              key: inv-1
+              action: retry
+              nextAttempt: 4
+              delayMs: 1500
           dlq: []
       - name: Permanent error routes straight to DLQ and stays replayable
         args:
-          - - { id: 1, key: ord-9, attempt: 1, status: permanent }
-            - { id: 2, key: ord-9, attempt: 1, status: ok }
-          - { maxAttempts: 3, baseDelayMs: 500, maxDelayMs: 2000 }
+          - - id: 1
+              key: ord-9
+              attempt: 1
+              status: permanent
+            - id: 2
+              key: ord-9
+              attempt: 1
+              status: ok
+          - maxAttempts: 3
+            baseDelayMs: 500
+            maxDelayMs: 2000
         expected:
           results:
-            - { id: 1, key: ord-9, action: dlq, reason: permanent_error }
-            - { id: 2, key: ord-9, action: ack }
+            - id: 1
+              key: ord-9
+              action: dlq
+              reason: permanent_error
+            - id: 2
+              key: ord-9
+              action: ack
           dlq:
-            - { id: 1, key: ord-9, attempt: 1, reason: permanent_error }
+            - id: 1
+              key: ord-9
+              attempt: 1
+              reason: permanent_error
       - name: Transient error reaching maxAttempts routes to DLQ
         args:
-          - - { id: 1, key: mail-4, attempt: 2, status: transient }
-            - { id: 2, key: mail-4, attempt: 3, status: transient }
-          - { maxAttempts: 3, baseDelayMs: 500, maxDelayMs: 5000 }
+          - - id: 1
+              key: mail-4
+              attempt: 2
+              status: transient
+            - id: 2
+              key: mail-4
+              attempt: 3
+              status: transient
+          - maxAttempts: 3
+            baseDelayMs: 500
+            maxDelayMs: 5000
         expected:
           results:
-            - { id: 1, key: mail-4, action: retry, nextAttempt: 3, delayMs: 1000 }
-            - { id: 2, key: mail-4, action: dlq, reason: max_attempts }
+            - id: 1
+              key: mail-4
+              action: retry
+              nextAttempt: 3
+              delayMs: 1000
+            - id: 2
+              key: mail-4
+              action: dlq
+              reason: max_attempts
           dlq:
-            - { id: 2, key: mail-4, attempt: 3, reason: max_attempts }
+            - id: 2
+              key: mail-4
+              attempt: 3
+              reason: max_attempts

@@ -2,46 +2,79 @@
 title: Minto Pyramid, SCQA, BLUF, and MECE logic
 slug: minto-pyramid-and-bluf
 objective: Structure executive communications starting with the bottom line (BLUF) backed by SCQA context and MECE arguments.
-minutes: 45
+minutes: 50
 ---
 
-## Flip the order: lead with the answer
+## The real-world situation
 
-Academic papers and everyday stories build clues slowly and reveal the conclusion at the end. In executive settings, that sequence backfires: decision-makers read under time pressure and need to know within ten seconds what you recommend, why it matters, and what decision you need from them.
+Andrea is head of operations at EnvíaNorte, a logistics company. After three weeks analyzing delays, Andrea sends the CEO a 900-word email: it opens with how the logs were reviewed, continues with the carrier meetings and, in the second-to-last paragraph, suggests that "it might be worth considering" automating route assignment. The CEO reads it on a phone between two meetings, never reaches the end and replies: "What do you need from me?" The proposal, which would save €200,000 a year, sits stalled for three weeks. The analysis was good; the order was not.
 
-**Barbara Minto** formalized the **Pyramid Principle** at McKinsey around a simple cognitive reality: people process and remember grouped ideas far better from the top down. Place one governing conclusion at the apex, support it with two to four main arguments underneath, and back each argument with verifiable facts and numbers at the base.
+## The concept
 
-The **BLUF** rule (*Bottom Line Up Front*, originating in U.S. military writing standards) enforces the same discipline in your opening lines: put the recommendation, quantified impact, and required action with a deadline in the first paragraph before walking through supporting analysis.
+**Conclusion first.** Academic writing piles up evidence and reveals the conclusion at the end. With leadership, that order fails: the reader has little time and needs to know within seconds what you recommend, how much it matters and what you are asking for.
 
-## Frame context cleanly with SCQA
+**The pyramid principle.** Barbara Minto formulated it at McKinsey: ideas are easier to grasp when grouped top-down. At the top sits **one governing idea**; below it, two to four arguments; and at the base, the facts that support each argument.
 
-When your reader needs shared background before weighing a recommendation, open with **SCQA** (*Situation, Complication, Question, Answer*). It anchors on an agreed fact, surfaces the tension demanding action, and leads straight to your governing claim:
+**BLUF** (Bottom Line Up Front). Born in US military communication, it applies the pyramid to the first paragraph: recommendation, quantified impact and action with a date. Everything else is support.
 
-| Element | Exact purpose | Software operations example | Common mistake |
+**SCQA.** When the reader needs context before evaluating the recommendation, use Situation, Complication, Question and Answer:
+
+| Element | Role | Example | Common mistake |
 |---|---|---|---|
-| **Situation (S)** | Stable, undisputed baseline fact | We process 42,000 monthly orders under a 24-hour SLA | Rambling through irrelevant or disputed history |
-| **Complication (C)** | Shift, risk, or gap disrupting stability | Legacy billing timeouts caused 14 outage hours in Q4 and triggered SLA penalties | Hiding the problem behind soft phrasing ("improvement opportunities") |
-| **Question (Q)** | Natural question raised in the reader's mind | How do we restore SLA breaches below 0.5% before Q2? | Asking an unfocused, open-ended question |
-| **Answer (A)** | Your governing conclusion (pyramid apex) | Invest $90,000 to decouple the billing queue in 6 weeks | Burying the answer in the final paragraph |
+| Situation | A stable fact everyone accepts | We deliver 42,000 orders a month with a 24-hour commitment | Dwelling on irrelevant background |
+| Complication | A change or risk that breaks stability | Delays rose from 3% to 11% and trigger penalties | Hiding the problem behind euphemisms |
+| Question | The doubt that arises in the reader | How do we get back to 3% before summer? | An open question with no decision |
+| Answer | The pyramid's governing idea | Automate route assignment with €90,000 in 8 weeks | Leaving the answer for the end |
 
-### Direct variant for informed audiences
+If the reader already knows the problem (a weekly committee, an ongoing incident), flip it to **Answer → Situation → Complication**.
 
-When the recipient already knows the background—such as in a weekly operating review or active incident—invert the sequence to **Answer → Situation → Complication** so the recommendation lands immediately.
+**Vertical and horizontal logic.** **Vertical** logic requires each higher idea to summarize the ones below and answer "why?" or "how?". **Horizontal** logic requires ideas at the same level to be of the same kind, follow a clear order and be **MECE**:
 
-## Vertical logic, horizontal logic, and MECE rigor
+- **Mutually exclusive:** none overlaps another, so the same cost or cause is not counted twice.
+- **Collectively exhaustive:** together they cover everything relevant, with no gaps.
 
-A decision-grade pyramid obeys two structural checks. **Vertical logic** requires every parent claim to faithfully summarize the supporting points below it, answering "why?" or "how?". **Horizontal logic** requires peer arguments to follow a coherent order (inductive parallel groupings usually beat multi-step deductive chains for busy executives because they scan faster) and satisfy **MECE**:
+## Worked example
 
-- **Mutually Exclusive:** categories never overlap, preventing double-counting of costs, root causes, or risks.
-- **Collectively Exhaustive:** together, the branches cover the entire relevant space with no unexamined blind spots.
+Andrea rewrites the email:
 
-Contrast these frequent antipatterns with clean executive phrasing:
+> **Subject:** Approval by Friday: €90,000 to cut delays from 11% to 3%
+>
+> I recommend approving €90,000 to automate route assignment. It would cut delays from 11% to 3% in 8 weeks and save about €200,000 a year in penalties. I need your approval by Friday to start on the 1st.
+>
+> Three reasons:
+> 1. **The problem is assignment, not carriers:** 70% of delays happen on routes assigned by hand after 6 p.m.
+> 2. **The solution is proven:** the Valladolid pilot cut delays from 10% to 2.5% in six weeks.
+> 3. **The risk is contained:** it rolls out by zone and we can return to manual assignment within a day.
+>
+> Analysis and budget details are in the attached document.
 
-- ✗ **Chronological email:** "On Tuesday we inspected logs, Wednesday we interviewed Support, and Thursday we compared vendors; we think migrating makes sense."
-- ✓ **BLUF opening:** "I recommend approving $48,000 by Friday to migrate our ticket router and cut median response time from 6 hours to 1.5 hours."
-- ✗ **Non-MECE cost split:** "Cloud infrastructure, AWS, SaaS licenses, and staff" (AWS overlaps with cloud, and external contractors are missing).
-- ✓ **MECE cost split:** "Cloud infrastructure, software licenses, internal payroll, and external professional services."
+Before sending it, Andrea checks that the three reasons are MECE: cause, evidence and risk do not overlap and together answer "why approve it?" The CEO replies within 20 minutes with a question about timing and approves the next day.
 
-:::callout[The 15-second scan test]{type="key"}
-Before hitting send, read only your subject line, opening paragraph, and section headings. If an executive cannot extract your recommendation, its three supporting pillars, and the exact decision required without reading the body paragraphs, rebuild the top of your pyramid.
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| A chronological story ("on Tuesday we reviewed…") | The reader does not know the ask until the end | Open with the recommendation, impact and ask |
+| Several governing ideas in one email | The reader cannot tell which one matters | One idea at the top; the rest in another message |
+| An overlapping breakdown ("cloud, AWS, licenses") | Counts twice and leaves gaps | MECE categories: infrastructure, licenses, staff, external services |
+| A generic subject ("Delay report") | Does not anticipate the decision | A subject with the action, the figure and the date |
+| Tentative language ("it might be worth") | Undermines a solid recommendation | Recommend clearly and explain the risks |
+| More than four arguments | Dilutes the message | Group into two to four pillars |
+
+## Professional judgment
+
+A professional with good judgment writes around the reader's time, not their own effort. Before drafting, they state in one sentence what they want the reader to do and why; if they cannot, they are not ready to write. They choose SCQA when the reader needs context and direct BLUF when the reader already has it. They check the pyramid bottom-up: every fact must support an argument, and every argument must support the recommendation. And they apply the scan test: if someone who reads only the subject, the first paragraph and the headings does not know what is being asked, the top of the pyramid needs rewriting.
+
+## Checklist
+
+- [ ] I can sum up in one sentence what I want the reader to do.
+- [ ] The subject includes the action, the key figure and the date.
+- [ ] The first paragraph contains the recommendation, the impact and the ask.
+- [ ] There are two to four arguments, and they are MECE.
+- [ ] Each argument rests on verifiable facts.
+- [ ] I use SCQA if the reader needs context and direct BLUF if not.
+- [ ] The text passes the 15-second scan test.
+
+:::callout[Key idea]{type="key"}
+Start with the conclusion: recommendation, impact and ask in the first paragraph. Support it with two to four MECE arguments based on facts, and use SCQA only when the reader needs context.
 :::

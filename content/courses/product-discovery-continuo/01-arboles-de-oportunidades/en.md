@@ -2,37 +2,82 @@
 title: Opportunity Solution Trees and continuous discovery
 slug: opportunity-solution-trees
 objective: Build an Opportunity Solution Tree anchored to a measurable outcome and compare multiple solutions per opportunity.
-minutes: 45
+minutes: 50
 ---
 
-## What makes Product Discovery continuous
+## The real-world situation
 
-Running research only ahead of major quarterly projects turns discovery into a one-off phase that goes stale as soon as customer behavior shifts. Teresa Torres defines **continuous discovery** (*Continuous Discovery Habits*, 2021) as an ongoing cadence built on two operational habits: the **product trio** (Product Manager, Product Designer, and Tech Lead or senior engineer) holds **weekly touchpoints with customers** and conducts small research activities tied to a **desired outcome**.
+Marta is a product manager at Facturia, invoicing software for small businesses. Leadership has asked Marta to "raise retention." The quarter's roadmap is already full of requests: export to Excel, dark mode, an alerts dashboard and a bank integration. Each feature was requested by a large customer or someone in sales. Nobody knows which one will move retention, and the last big feature, which took three months, is used by 4 % of accounts. Marta wants to stop deciding based on who shouts loudest.
 
-Because the trio builds the product, interviewing customers directly removes handoff latency and preserves nuance that slide decks strip away. To yield actionable insights, those interviews focus on **specific stories from the recent past** ("walk me through the last time you reconciled a disputed invoice") rather than hypothetical wishes ("would you use an alert dashboard?").
+## The concept
 
-## Anatomy of an Opportunity Solution Tree (OST)
+**Continuous discovery.** Teresa Torres, in *Continuous Discovery Habits* (2021), defines it as a habit, not a phase before a project. It has two conditions:
 
-An **Opportunity Solution Tree (OST)** maps the path from a measurable objective down to daily product experiments without jumping straight into preconceived features. It enforces four strict levels:
+- **The product trio** (product manager, designer and a lead engineer) decides together what to build.
+- **Weekly contact with customers,** through small research activities aimed at a desired outcome.
 
-| OST level | What belongs here | Question it answers | Common failure mode |
+One-off research expires as soon as the market changes; the weekly habit keeps decisions connected to reality.
+
+**The Opportunity Solution Tree (OST).** It is a visual map that connects a measurable outcome to daily work, without jumping straight to features. It has four levels:
+
+| Level | What it contains | Question it answers | Typical mistake |
 |---|---|---|---|
-| **1. Desired outcome** | A measurable **product outcome** (behavioral change inside the product) | What observable user behavior drives business value? | Setting an output ("ship feature X") or an unactionable lagging metric |
-| **2. Opportunities** | Real customer needs, pain points, or desires nested into parent and child branches | Where do users struggle or fall short today? | Disguising solutions as opportunities |
-| **3. Solutions** | At least three distinct ideas generated only for the selected target opportunity | What different ways could we address this opportunity? | Evaluating a single idea in a yes/no vacuum |
-| **4. Assumption tests** | Lightweight experiments placed beneath each candidate solution | What cheap evidence supports or disproves each idea? | Building the first idea to "test it in production" |
+| 1. Desired outcome | A measurable product outcome | What behavior change drives the business? | Setting an output: "launch module X" |
+| 2. Opportunities | Real customer needs, pain points and desires | Where does the user struggle or remain unsatisfied? | Disguising solutions as opportunities |
+| 3. Solutions | At least three ideas for the chosen opportunity | In what different ways could we solve it? | Evaluating a single idea as yes-or-no |
+| 4. Assumption tests | Quick experiments under each solution | What cheap evidence supports or refutes it? | Building the first idea "to test it" |
 
-Picking the right root metric matters. A **business outcome** (such as growing annual recurring revenue by 15%) depends on pricing, sales, and support outside one team's control. A **product outcome** (such as lifting seven-day team activation from 38% to 55%) sits within the trio's leverage and acts as a leading indicator of business performance.
+**Business outcome versus product outcome.** A business outcome, such as growing recurring revenue by 15 %, depends on sales, pricing and support. A product outcome, such as raising from 38 % to 55 % the accounts that send their first invoice within seven days, is directly influenced by the trio and predicts the business outcome. The tree starts from a product outcome.
 
-## Separating true opportunities from disguised solutions
+**Opportunities, not disguised solutions.** "Customers need a button to export to Excel" is a solution. The opportunity is: "Owners cannot pass their invoices to their accountant without retyping the data." Framed that way, it opens different options: read-only access for the accountant, an automatic monthly send, an integration with the accounting software or a structured export.
 
-The most common OST mistake is stuffing solutions into opportunity boxes, which collapses exploration before the team even compares options:
+**Tree structure.** Large opportunities are broken down into smaller, manageable ones. Sibling opportunities should be distinct from each other. Then **one target opportunity** is chosen, using four criteria:
 
-- ✗ **Disguised solution:** "Customers need an Export to Excel button on reports."
-- ✓ **True opportunity:** "Analysts cannot share monthly closing figures with leadership without manually rebuilding spreadsheets." Framed this way, the team can compare genuinely different solutions: read-only shareable links, scheduled executive digests, native BI connectors, or structured exports.
-- ✗ **Single-branch vertical tree:** one outcome, one opportunity, and one predetermined solution—merely backfilling rationale for a pet feature.
-- ✓ **Focused tree with real alternatives:** break broad opportunities into smaller sub-opportunities, choose **one target opportunity** by weighing sizing/frequency, outcome impact, market differentiation, and company strategy, then ideate at least three competing solutions on that branch.
+- **Size:** how many customers suffer from it and how often.
+- **Impact:** how much it would move the outcome.
+- **Market:** whether it differentiates from competitors.
+- **Strategic fit:** whether it fits the company's vision.
 
-:::callout[The "compare and contrast" rule]{type="key"}
-Replace binary "whether-or-not" decisions ("should we build solution A?")—which trigger confirmation bias—with "compare-and-contrast" decisions ("which of these three solutions best addresses our target opportunity?") backed by targeted assumption tests.
+**Compare and contrast.** For the chosen opportunity, at least three solutions are generated. Asking "Should we build solution A?" invites confirmation bias. Asking "Which of these three best solves the opportunity?" forces a comparison and exposes each one's assumptions.
+
+## Worked example
+
+Marta gathers the trio and builds the tree.
+
+1. **Outcome.** Retention is a business outcome. Data shows that accounts sending their first invoice within seven days retain twice as well at six months. The product outcome will be: raise from 38 % to 55 % the accounts that invoice in their first week.
+2. **Opportunities.** In twelve interviews about the first week, three large opportunities emerge: "I don't know what tax details I need to start," "importing my customers is slow" and "I'm afraid of sending an invoice with errors." The third splits into two: "I'm not sure the VAT is calculated correctly" and "I can't see how my customer will see it."
+3. **Target opportunity.** "I'm afraid of sending an invoice with errors" appears in nine of twelve interviews, and drop-off clusters right before the first send. It is the one chosen.
+4. **Solutions.** The trio proposes three: a preview exactly as the customer will see it, an automatic check with warnings before sending, and the option to send a test invoice to oneself first.
+5. **Next step.** Instead of building the favorite, the trio will list the assumptions of all three and test the riskiest ones.
+
+The roadmap requests do not disappear: they are placed on the tree. Exporting to Excel turns out to be a solution to another opportunity, to be assessed when its turn comes.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| An output as the root of the tree | Delivery is measured, not impact | A measurable product outcome |
+| Solutions disguised as opportunities | Exploration closes down | Frame the customer's problem |
+| A single-branch tree | No alternatives to compare | At least three solutions per opportunity |
+| Tackling every opportunity at once | Effort is scattered | Choose one target opportunity |
+| Research delegated to another team | Reports arrive, learning does not | The trio talks to customers weekly |
+| A tree made once and forgotten | It becomes obsolete | Update it with each learning |
+
+## Professional judgment
+
+A good product team starts from an outcome it can influence, not from a feature list. It separates opportunities from solutions and relies on what customers say about their actual experience. It chooses an opportunity with explicit criteria and compares several solutions before committing to any. It treats the tree as a living document that changes every week with what it learns.
+
+## Checklist
+
+- [ ] The root is a measurable product outcome.
+- [ ] The trio talks to customers every week.
+- [ ] Opportunities describe problems, not solutions.
+- [ ] Large opportunities have been broken down.
+- [ ] A target opportunity has been chosen with criteria.
+- [ ] There are at least three solutions for the target opportunity.
+- [ ] Requests are placed on the tree before entering the roadmap.
+- [ ] The tree is updated with each learning.
+
+:::callout[Key idea]{type="key"}
+Connect every decision to a measurable outcome: choose one real opportunity, generate at least three solutions and compare them instead of asking whether to build the first idea.
 :::

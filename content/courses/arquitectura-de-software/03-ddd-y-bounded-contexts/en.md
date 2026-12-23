@@ -5,45 +5,72 @@ objective: Model immutable Value Objects, invariant-enforcing Aggregates and dom
 minutes: 50
 ---
 
-## Strategic design: Bounded Contexts and Ubiquitous Language
+## The real-world situation
 
-The costliest mistake when adopting **Domain-Driven Design (DDD)** is jumping straight into tactical patterns (classes and repositories) before defining **Bounded Contexts**. A Bounded Context is an explicit semantic boundary inside which a domain model and its **Ubiquitous Language** hold one unambiguous meaning.
+Pilar is an architect at an ordering platform for distributors. The data model is a forty-column `orders` table and an `Order` object without behavior: any service modifies its fields directly. The order total is recomputed in five places with slightly different formulas, some orders have lines in euros and dollars added as if they were the same currency and a nightly job modified orders that were already confirmed.
 
-In a SaaS or e-commerce organization, `Product` does not mean the same thing to every team: in *Catalog* it carries copy, images, and categories; in *Inventory* it has SKU, weight, and bin location; in *Billing* it holds tax codes and unit prices. Trying to maintain a single company-wide canonical `Product` or `User` entity couples teams, releases, and database migrations together.
+In addition, "customer" means different things to each team: to sales it is a company with commercial terms, to billing a tax holder and to support a contact person. Meetings get lost in misunderstandings and the code tries to cover all three meanings with one huge object. Pilar wants a model that makes incorrect states impossible.
 
-When a context must consume data from a legacy or third-party system, place an **Anti-Corruption Layer (ACL)** at the border to translate foreign payloads into your Ubiquitous Language so external concepts never leak into your core model.
+## The concept
 
-## Tactical building blocks: Value Objects, Entities and Aggregates
+**Ubiquitous language and Bounded Contexts.** Domain-driven design (DDD) starts from using in the code the same language business experts use. Since a term can mean different things in different areas, the system is split into **Bounded Contexts**: boundaries within which each term has a single meaning. "Customer" in Sales and "account holder" in Billing are different models, connected by explicit translations.
 
-| Building block | Identity | Mutability | Primary responsibility |
-|---|---|---|---|
-| **Value Object** | None; compared by attributes | **Immutable** (`readonly` / `Object.freeze`) | Encapsulate validation and domain math (`Money`, `Email`, `DateRange`) |
-| **Entity** | Continuous identifier (`orderId`) | Mutated through methods | Track the lifecycle of a concept with continuity over time |
-| **Aggregate** | Identity of its **Aggregate Root** | Mutated strictly via the root | Transactional consistency boundary protecting business **invariants** |
+**Relationships between contexts.** A **context map** documents how they relate: customer-supplier, published language (a stable event contract) or an **anticorruption layer**, which translates the model of an external or legacy system so it does not contaminate your own.
 
-Vaughn Vernon's operational rule: keep Aggregates small, reference other Aggregates strictly by **ID** (never via nested object references), and synchronize state across separate Aggregates with eventual consistency via **Domain Events**.
+**Tactical building blocks.**
 
-## Rich vs anemic models and domain events
+| Block | What defines it | Example |
+|---|---|---|
+| **Value Object** | Immutable, no identity, equal by value | `Money { amountCents, currency }` |
+| **Entity** | Identity that persists even when attributes change | Order line, customer |
+| **Aggregate** | A group of objects with a root that protects their invariants | `Order` with its lines |
+| **Domain event** | An immutable past fact | `OrderConfirmed` |
 
-- `✗` **Anemic model:** data bags with public mutable fields edited from outside services (`order.status = 'CONFIRMED'`), letting callers bypass business rules.
-- `✓` **Rich model:** state stays encapsulated and transitions happen through intention-revealing methods (`order.addItem(...)`, `order.confirm()`) that enforce invariants and record immutable past-tense **Domain Events** (`OrderConfirmed`, `ItemAdded`), ready to publish after persistence (typically via the *Transactional Outbox* pattern).
+**Value Objects.** They encapsulate small but important rules. A `Money` stores integer cents (never floating-point decimals) and its currency, and adding two amounts in different currencies is an error, not a result.
 
-```ts
-interface Money {
-  readonly amountCents: number;
-  readonly currency: string;
-}
+**Aggregates and invariants.** An aggregate is the consistency boundary: every change comes in through methods of the root, which check the rules before applying it. If a confirmed order cannot be modified, the `addItem` method rejects it, instead of trusting every service to remember. Aggregates should be small, refer to others by identifier and have only one modified per transaction.
 
-function addMoney(a: Money, b: Money): Money {
-  if (a.currency !== b.currency) throw new Error('CURRENCY_MISMATCH');
-  return Object.freeze({ amountCents: a.amountCents + b.amountCents, currency: a.currency });
-}
-```
+**Domain events.** Each relevant change records a past-tense event (`ItemAdded`, `OrderConfirmed`). They let other contexts react without coupling to the aggregate and provide an audit of what happened.
 
-## When to apply tactical DDD
+## Worked example
 
-Apply strategic DDD (Bounded Contexts and Ubiquitous Language) across almost any medium or large system. Reserve full tactical DDD (strict Value Objects, Aggregates, and domain events) for your **Core Domain**—where complex business rules create competitive advantage—and skip unnecessary ceremony in simple supporting CRUD modules.
+Pilar starts with language. In a workshop with sales, billing and support, three contexts emerge: Sales (orders and terms), Billing (invoices and tax holders) and Support (tickets and contacts). The order lives in Sales; Billing receives the `OrderConfirmed` event and creates its own invoice.
 
-:::callout[An invariant must never become false]{type="warning"}
-If external callers can construct negative money or flip an order's status without verifying its line items, the invariant is broken. Validate at construction, hide mutable state behind private fields, and reject every illegal state transition.
+Inside Sales, the `Money` Value Object gets `createMoney(amountCents, currency)`, which rejects non-integer amounts, and `addMoney(a, b)`, which fails if currencies differ. The `Order` aggregate stores its currency, lines, status and a credit limit, and exposes four methods that check rules in order:
+
+- `addItem`: only in draft; integer positive quantity and price; same currency as the order; no repeated SKU; not exceeding the credit limit. Emits `ItemAdded` with the line total.
+- `removeItem`: only in draft and if the line exists. Emits `ItemRemoved`.
+- `confirm`: only in draft and with at least one line. Emits `OrderConfirmed` with total and currency.
+- `cancel`: rejects cancelling twice. Emits `OrderCancelled` with the reason.
+
+Each rule returns an explicit error code (`ORDER_NOT_DRAFT`, `CURRENCY_MISMATCH`, `CREDIT_LIMIT_EXCEEDED`), which makes clear messages and testing every path easy. The total is computed in a single place, inside the aggregate. The nightly job that modified confirmed orders now receives `ORDER_NOT_DRAFT` and gets logged. Dollar lines inside a euro order are impossible by construction.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Consequence | Alternative |
+|---|---|---|
+| Anemic model with public *setters* | Rules scattered and forgotten | Root methods that protect invariants |
+| One model for the whole business | Ambiguous terms and huge objects | Bounded Contexts with their own models |
+| Amounts as decimal `number` | Rounding errors and mixed currencies | `Money` Value Object in cents with currency |
+| Giant aggregates | Concurrency conflicts and slowness | Small aggregates referring by ID |
+| Integrating legacy systems without translation | Their model contaminates yours | Anticorruption layer |
+
+## Professional judgment
+
+Apply DDD where the business complexity lives. Not every part of the system has it: simple catalogs or admin panels can be CRUD. Save careful modeling for the core that differentiates the company.
+
+Look for invariants before entities. Ask experts what must never happen and design aggregates around those rules; the right boundaries usually emerge on their own.
+
+Make the language of the code match the language of conversations. If the business says "confirm an order" and the code says `setStatus(2)`, the model does not yet reflect the domain.
+
+## Checklist
+
+- [ ] Each important term has a single meaning within its context.
+- [ ] The context map documents how models are translated.
+- [ ] Amounts and other rule-bearing concepts are immutable Value Objects.
+- [ ] Invariants are checked in methods of the aggregate root.
+- [ ] Relevant changes emit past-tense domain events.
+
+:::callout[Key idea]{type="key"}
+Split the system into contexts where each term means one thing, model small rules with immutable Value Objects, protect invariants in the methods of small aggregates and communicate changes through domain events so incorrect states become impossible.
 :::

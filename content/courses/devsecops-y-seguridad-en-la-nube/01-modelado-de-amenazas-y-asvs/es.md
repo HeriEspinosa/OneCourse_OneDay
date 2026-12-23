@@ -2,57 +2,74 @@
 title: Modelado de amenazas con STRIDE y OWASP ASVS 5.0
 slug: modelado-de-amenazas-y-owasp-asvs
 objective: Modelar amenazas con STRIDE sobre cambios de arquitectura y mapear controles verificables al nivel adecuado de OWASP ASVS 5.0.
-minutes: 45
+minutes: 50
 ---
 
-## Modelado incremental sobre fronteras de confianza
+## Situación real
 
-El modelado de amenazas fracasa cuando se reduce a un documento anual que nadie vuelve a abrir. En un equipo DevSecOps se ejecuta de forma **incremental** en cada RFC, ADR o Pull Request que altera una **frontera de confianza**: un nuevo endpoint público, un flujo de autenticación, una integración con terceros, un cambio de permisos IAM o un nuevo almacén de datos.
+Teresa es la responsable de seguridad de aplicaciones en una fintech. El equipo de producto ha construido en seis semanas una función nueva: «pago con enlace». Un comercio genera un enlace, el cliente paga, la pasarela del banco socio confirma el pago con un *webhook* y el sistema genera un recibo en PDF a partir de una URL con la plantilla del comercio. Una semana antes del lanzamiento, el pentest externo encuentra catorce problemas, tres de ellos críticos: el *webhook* acepta peticiones sin firma, el generador de PDF puede leer el servicio de metadatos de la nube y cualquiera puede ver el enlace de otro comercio cambiando un identificador.
 
-El marco de las **cuatro preguntas** estructura una sesión de 30 minutos:
+Corregirlo retrasa el lanzamiento un mes. Teresa sabe que no se trata de un equipo descuidado: nadie se preguntó qué podía salir mal mientras se diseñaba. Quiere que la seguridad entre en la conversación cuando dibujar una flecha cuesta cinco minutos, no cuando cambiarla cuesta un mes.
 
-1. **¿Qué estamos construyendo?** Dibuja un diagrama de flujo de datos (DFD) con procesos, almacenes, actores externos y las fronteras de confianza donde cambia el nivel de privilegio.
-2. **¿Qué puede salir mal?** Recorre cada flujo que cruza una frontera aplicando **STRIDE**.
-3. **¿Qué vamos a hacer al respecto?** Mitigar con un control concreto, evitar el diseño riesgoso, transferir o aceptar el riesgo con responsable y fecha de revisión.
-4. **¿Lo hicimos suficientemente bien?** Comprueba que cada mitigación llegó a una prueba automatizada o a una regla de CI y revisa el modelo tras cada incidente.
+## El concepto
 
-## STRIDE aplicado a sistemas en la nube
+**Modelado de amenazas.** Es un análisis estructurado del diseño que responde cuatro preguntas: ¿en qué estamos trabajando?, ¿qué puede salir mal?, ¿qué vamos a hacer al respecto? y ¿lo hicimos bien? Se apoya en un **diagrama de flujo de datos** con procesos, almacenes, flujos y, sobre todo, **fronteras de confianza**: los puntos donde los datos pasan de una zona controlada a otra que no lo está, como Internet, un socio externo o un servicio con otros permisos.
 
-| Letra | Amenaza | Propiedad rota | Ejemplo real en nube y CI/CD |
-|---|---|---|---|
-| **S** | Suplantación (*Spoofing*) | Autenticación | Webhook con firma no verificada o token OIDC sin validar emisor |
-| **T** | Manipulación (*Tampering*) | Integridad | Imagen de contenedor alterada o payload de cola modificado en tránsito |
-| **R** | Repudio (*Repudiation*) | No repudio | Escalado de permisos IAM sin registro inmutable en CloudTrail |
-| **I** | Divulgación (*Information Disclosure*) | Confidencialidad | SSRF hacia metadatos cloud (`169.254.169.254`) o logs con tokens |
-| **D** | Denegación de servicio (*DoS*) | Disponibilidad | Endpoint costoso sin límite de tasa ni cuota por inquilino |
-| **E** | Elevación de privilegios (*EoP*) | Autorización | Acceso a recursos ajenos (IDOR) o rol IAM con `iam:PassRole` abierto |
+**STRIDE.** Es una lista de categorías para no olvidar tipos de amenaza. Cada una ataca una propiedad de seguridad:
 
-## Traducir amenazas a requisitos con OWASP ASVS 5.0
-
-Identificar amenazas sin criterios de verificación genera tickets ambiguos como «asegurar el API». **OWASP ASVS 5.0** (publicado el 30 de mayo de 2025) ofrece un catálogo verificable de controles de ingeniería. Esta versión reestructuró capítulos, eliminó requisitos obsoletos y añadió secciones dedicadas a **OAuth/OIDC** y **tokens autocontenidos (JWT)**, alineando la verificación con arquitecturas distribuidas.
-
-| Nivel | Alcance y tipo de aplicación | Método de verificación |
+| Amenaza | Propiedad violada | Ejemplo en el pago con enlace |
 |---|---|---|
-| **L1** | Base mínima para cualquier aplicación web o API | Verificable por pruebas de caja negra sin revisar código fuente |
-| **L2** | Estándar recomendado para aplicaciones en producción con datos sensibles o negocio crítico | Requiere revisar arquitectura, código, configuración y pruebas automatizadas |
-| **L3** | Sistemas de alta criticidad (banca core, salud, infraestructura crítica) | Defensa en profundidad, aislamiento estricto y modelado formal continuo |
+| **S**poofing (suplantación) | Autenticidad | Un atacante envía un *webhook* falso de «pago confirmado» |
+| **T**ampering (manipulación) | Integridad | Se altera el importe en el enlace |
+| **R**epudiation (repudio) | No repudio | Un comercio niega haber emitido un enlace y no hay registro |
+| **I**nformation disclosure | Confidencialidad | El PDF lee credenciales del servicio de metadatos |
+| **D**enial of service | Disponibilidad | Generación masiva de PDF pesados |
+| **E**levation of privilege | Autorización | Un comercio ve enlaces de otros cambiando el ID |
 
-```yaml
-# Ejemplo: traza en un RFC de webhook de pagos
-threat: "S/T — Atacante envía webhook falsificado o reenvía un evento antiguo"
-asvs_level: L2
-controls:
-  - "Validar firma HMAC-SHA256 con comparación en tiempo constante"
-  - "Rechazar marcas de tiempo con desvío > 300 s y almacenar idempotency_key"
-verification: "tests/webhook-signature.spec.ts (bloquea merge en CI)"
-```
+**OWASP ASVS 5.0.** El *Application Security Verification Standard* traduce las amenazas en requisitos verificables. La versión 5.0, publicada en mayo de 2025, reorganiza los requisitos y mantiene tres niveles: **L1** es la base mínima para cualquier aplicación, **L2** es el nivel recomendado para la mayoría de aplicaciones que manejan datos sensibles o transacciones y **L3** se reserva para sistemas críticos, como banca, salud o infraestructuras. Cada requisito tiene un identificador versionado, de modo que puede citarse en una historia de usuario o en un informe de auditoría sin ambigüedad.
 
-## Antipatrones frecuentes
+**Cuándo modelar.** No hace falta un taller de un día por cada cambio. Se modela al diseñar una función nueva, al cruzar una frontera de confianza nueva (un socio, una integración, un endpoint público) o al cambiar cómo se autentica o se almacena algo sensible. Para cambios pequeños, basta con revisar el diagrama existente en la revisión de diseño.
 
-- ✗ **Modelar una vez al año antes de la auditoría** → ✓ Revisar STRIDE en cada cambio que cree o modifique una frontera de confianza.
-- ✗ **Exigir ASVS L3 a herramientas internas de bajo riesgo** → ✓ Asignar L1, L2 o L3 por componente según clasificación de datos y exposición.
-- ✗ **Cerrar una amenaza con una nota en la wiki** → ✓ Enlazar cada control a un requisito ASVS 5.0 y a una prueba ejecutable en CI.
+## Ejemplo trabajado
 
-:::callout[Un control no verificado es solo una intención]{type="key"}
-Una amenaza no queda mitigada cuando alguien escribe el requisito en un ticket, sino cuando existe una prueba automatizada o una política de CI que falla si el control desaparece en un commit futuro.
+Para la siguiente función, un programa de devoluciones, Teresa propone una sesión de 90 minutos con la desarrolladora principal, la responsable de producto y un ingeniero de plataforma. Dibujan el diagrama: navegador del comercio, API de devoluciones, cola de procesamiento, *webhook* del banco socio, generador de comprobantes y base de datos. Marcan tres fronteras de confianza: Internet, el banco socio y el generador, que hace peticiones salientes.
+
+Aplican STRIDE elemento por elemento y obtienen once amenazas. Las priorizan por impacto y probabilidad, y convierten las siete principales en requisitos con criterios de aceptación:
+
+- **Suplantación del *webhook*:** firma HMAC con marca de tiempo y rechazo de mensajes con más de 5 minutos para evitar repeticiones.
+- **Acceso a devoluciones ajenas:** comprobación de propiedad en cada consulta, con una prueba automática que intenta leer la devolución de otro comercio.
+- **Lectura de metadatos desde el generador:** lista de dominios permitidos y bloqueo de rangos internos.
+- **Repudio:** registro de auditoría inmutable de quién crea y aprueba cada devolución.
+- **Abuso del endpoint:** límite de peticiones por comercio.
+
+Como la aplicación mueve dinero, el objetivo es ASVS nivel 2 completo, con algunos requisitos de nivel 3 en autenticación. Cada requisito queda enlazado en el *backlog* con su identificador de ASVS y su prueba. El pentest de la función nueva encuentra dos problemas menores, y el lanzamiento sale en fecha.
+
+## Errores frecuentes y antipatrones
+
+| Error | Consecuencia | Alternativa |
+|---|---|---|
+| Dejar la seguridad para el pentest final | Rediseños caros a última hora | Modelar al diseñar, cuando cambiar es barato |
+| Modelar sin fronteras de confianza | Se pasan por alto las entradas no fiables | Marcar dónde cambia el nivel de confianza |
+| Listas de amenazas sin acciones | Un documento que nadie aplica | Cada amenaza priorizada se convierte en requisito y prueba |
+| Exigir L3 a todo | Esfuerzo desproporcionado y abandono | Elegir el nivel según el riesgo del sistema |
+| Taller enorme una vez al año | El modelo queda obsoleto | Revisiones ligeras en cada cambio relevante |
+
+## Criterio profesional
+
+El modelado de amenazas es una conversación de diseño, no un trámite de seguridad. Su valor está en que el equipo que construye el sistema piense como un atacante mientras todavía puede cambiar el diseño. Por eso funciona mejor con desarrolladores, producto y plataforma en la misma sala que con un experto que trabaja solo.
+
+Mide el resultado por los requisitos que genera y las pruebas que los verifican. ASVS aporta el lenguaje común para que «seguro» deje de ser una opinión y se convierta en una lista de controles comprobables al nivel que justifica el riesgo.
+
+Empieza pequeño: un diagrama, STRIDE y una hora. Un modelo imperfecto hecho a tiempo vale más que uno perfecto que llega después del lanzamiento.
+
+## Checklist
+
+- [ ] Las funciones nuevas tienen un diagrama de flujo de datos con fronteras de confianza.
+- [ ] STRIDE se aplica a cada elemento que cruza una frontera.
+- [ ] Las amenazas se priorizan por impacto y probabilidad.
+- [ ] Cada amenaza priorizada tiene un requisito ASVS y una prueba.
+- [ ] El nivel de ASVS objetivo está justificado por el riesgo del sistema.
+
+:::callout[Idea clave]{type="key"}
+Pregunta qué puede salir mal mientras diseñas: dibuja las fronteras de confianza, recorre STRIDE elemento por elemento y convierte las amenazas prioritarias en requisitos de ASVS con pruebas, al nivel que justifica el riesgo.
 :::

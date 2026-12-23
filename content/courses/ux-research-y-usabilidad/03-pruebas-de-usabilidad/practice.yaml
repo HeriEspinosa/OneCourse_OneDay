@@ -1,136 +1,403 @@
 type: QUIZ
 settings:
-  minTimeSec: 35
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Diseño y análisis de pruebas de usabilidad
-    intro: Evalúa tareas, métricas conductuales, severidad y el alcance real de la regla de los 5 usuarios. Los números cambian en cada intento.
-    itemsPerAttempt: 6
+    intro: Tareas que dictan los clics y un «80 %» sacado de 5 personas. Responde 10 preguntas al azar sobre tareas realistas, métricas conductuales, severidad y el alcance real de la regla de los 5 usuarios. Los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: completion-rate
         kind: numeric
-        prompt: 'En una prueba de usabilidad no moderada, **{completadas}** de **{totales}** participantes completaron la tarea sin asistencia. ¿Cuál es la tasa de éxito en porcentaje? (redondea a 1 decimal)'
+        prompt: En una prueba de usabilidad no moderada, **{completadas}** de **{totales}** participantes completaron la tarea sin asistencia. ¿Cuál es la tasa de éxito en porcentaje? (redondea a 1 decimal)
         vars:
-          completadas: { min: 6, max: 14, step: 1 }
-          totales: { min: 15, max: 25, step: 5 }
+          completadas:
+            min: 6
+            max: 14
+            step: 1
+          totales:
+            min: 15
+            max: 25
+            step: 5
         answer: round((completadas / totales) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Tasa de éxito = (tareas completadas ÷ intentos totales) × 100.'
+        unit: "%"
+        explanation: Tasa de éxito = (tareas completadas ÷ intentos totales) × 100.
       - id: nielsen-prob
         kind: numeric
-        prompt: 'Según el modelo binomial de Nielsen y Landauer, si un problema afecta al **{pct}%** de los usuarios (p = {pct}/100) y pruebas con **{n}** usuarios independientes, ¿qué porcentaje de probabilidad tienes de detectarlo al menos una vez? (usa 1 - (1 - p)^n, multiplica por 100 y redondea a 1 decimal)'
+        prompt: Según el modelo binomial de Nielsen y Landauer, si un problema afecta al **{pct}%** de los usuarios (p = {pct}/100) y pruebas con **{n}** usuarios independientes, ¿qué porcentaje de probabilidad tienes de detectarlo al menos una vez? (usa 1 - (1 - p)^n, multiplica por 100 y redondea a 1 decimal)
         vars:
-          pct: { min: 20, max: 40, step: 5 }
-          n: { min: 3, max: 6, step: 1 }
+          pct:
+            min: 20
+            max: 40
+            step: 5
+          n:
+            min: 3
+            max: 6
+            step: 1
         answer: round((1 - pow(1 - pct / 100, n)) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Probabilidad de detección = (1 - (1 - p)^n) × 100. Si p es bajo, 5 usuarios no garantizan encontrar el fallo.'
+        unit: "%"
+        explanation: Probabilidad de detección = (1 - (1 - p)^n) × 100. Si p es bajo, 5 usuarios no garantizan encontrar el fallo.
       - id: task-wording
         kind: single
         prompt: ¿Cuál de las siguientes tareas está bien redactada para una prueba de usabilidad de un SaaS de gestión de proyectos?
         options:
-          - { text: '«Necesitas invitar a Marta (marta@acme.io) para que pueda comentar en el proyecto "Lanzamiento Q3" sin permiso para borrar tareas»', correct: true }
-          - { text: '«Abre el menú Ajustes > Miembros, pulsa "Añadir colaborador" y selecciona el rol Lector»' }
-          - { text: '«¿Qué opinas del nuevo panel de permisos? ¿Te parece intuitivo?»' }
-          - { text: '«Prueba los permisos del sistema y dinos si te gustan los colores de los roles»' }
+          - text: «Necesitas invitar a Marta (marta@acme.io) para que pueda comentar en el proyecto "Lanzamiento Q3" sin permiso para borrar tareas»
+            correct: true
+          - text: «Abre el menú Ajustes > Miembros, pulsa "Añadir colaborador" y selecciona el rol Lector»
+          - text: «¿Qué opinas del nuevo panel de permisos? ¿Te parece intuitivo?»
+          - text: «Prueba los permisos del sistema y dinos si te gustan los colores de los roles»
         explanation: Una buena tarea plantea un objetivo realista y verificable sin copiar las etiquetas exactas de la interfaz ni pedir opiniones generales.
       - id: moderated-vs-unmoderated
         kind: single
         prompt: Tienes un prototipo temprano en Figma de un flujo B2B complejo con varias bifurcaciones y necesitas entender por qué dudan los usuarios en cada pantalla. ¿Qué modalidad eliges?
         options:
-          - { text: 'Prueba de usabilidad moderada con protocolo de pensar en voz alta', correct: true }
-          - { text: 'Prueba no moderada masiva de 50 participantes sin seguimiento' }
-          - { text: 'Encuesta de valoración del 1 al 5 tras enviar capturas estáticas' }
-          - { text: 'Prueba A/B en producción antes de validar el prototipo' }
+          - text: Prueba de usabilidad moderada con protocolo de pensar en voz alta
+            correct: true
+          - text: Prueba no moderada masiva de 50 participantes sin seguimiento
+          - text: Encuesta de valoración del 1 al 5 tras enviar capturas estáticas
+          - text: Prueba A/B en producción antes de validar el prototipo
         explanation: Los prototipos tempranos y flujos complejos se benefician de un moderador que observe dudas en vivo y repregunte sin rescatar al usuario.
       - id: five-users-limits
         kind: multiple
         prompt: ¿Qué afirmaciones reflejan correctamente los matices y límites de la regla de los 5 usuarios de Nielsen?
         options:
-          - { text: 'Aplica a pruebas formativas iterativas sobre un único segmento homogéneo de usuarios', correct: true }
-          - { text: 'No alcanza para benchmarks cuantitativos confiables, que suelen requerir 20 a 40+ usuarios', correct: true }
-          - { text: 'Los problemas con baja probabilidad individual (por ejemplo, p = 0,10) suelen pasar desapercibidos con solo 5 usuarios', correct: true }
-          - { text: 'Garantiza encontrar al menos el 85 % de todos los errores en cualquier producto aunque tenga cuatro roles distintos' }
+          - text: Aplica a pruebas formativas iterativas sobre un único segmento homogéneo de usuarios
+            correct: true
+          - text: No alcanza para benchmarks cuantitativos confiables, que suelen requerir 20 a 40+ usuarios
+            correct: true
+          - text: Los problemas con baja probabilidad individual (por ejemplo, p = 0,10) suelen pasar desapercibidos con solo 5 usuarios
+            correct: true
+          - text: Garantiza encontrar al menos el 85 % de todos los errores en cualquier producto aunque tenga cuatro roles distintos
         explanation: La fórmula 1 - (1 - p)^n asume problemas frecuentes (p ≈ 0,31) en un mismo perfil; múltiples roles, casos raros y métricas cuantitativas exigen muestras mayores.
       - id: severity-rating
         kind: single
         prompt: Durante la prueba de un flujo de compra móvil, el botón de confirmación queda fuera de pantalla en 360 px de ancho y ningún participante logra terminar el pedido ni encuentra alternativa. ¿Qué severidad de Nielsen corresponde?
         options:
-          - { text: 'Severidad 4 (catastrófico: bloquea la tarea y debe corregirse antes de lanzar)', correct: true }
-          - { text: 'Severidad 1 (cosmético: solo afecta a la estética)' }
-          - { text: 'Severidad 2 (menor: prioridad baja)' }
-          - { text: 'Severidad 0 (no es un problema de usabilidad)' }
+          - text: "Severidad 4 (catastrófico: bloquea la tarea y debe corregirse antes de lanzar)"
+            correct: true
+          - text: "Severidad 1 (cosmético: solo afecta a la estética)"
+          - text: "Severidad 2 (menor: prioridad baja)"
+          - text: Severidad 0 (no es un problema de usabilidad)
         explanation: Un fallo que impide completar la tarea principal sin alternativa es catastrófico (nivel 4) y bloquea el lanzamiento.
       - id: think-aloud-time
         kind: truefalse
         prompt: Pedir a los participantes que piensen en voz alta durante una prueba sumativa produce mediciones limpias y exactas del tiempo real en tarea.
         answer: false
         explanation: Verbalizar ralentiza la ejecución natural y distorsiona el tiempo en tarea; para benchmarks de tiempo confiables conviene ejecutar las tareas en silencio.
+      - id: success-criterion
+        kind: single
+        prompt: ¿Cuándo se define el criterio de éxito de una tarea?
+        options:
+          - text: Antes de la sesión, por escrito y verificable
+            correct: true
+          - text: Después de ver los resultados
+          - text: Lo decide cada observador
+          - text: No hace falta definirlo
+        explanation: Si no, cada observador decide distinto.
+      - id: time-median
+        kind: single
+        prompt: ¿Por qué se resume el tiempo en tarea con la mediana de los éxitos?
+        options:
+          - text: Porque un solo bloqueo largo distorsiona la media aritmética
+            correct: true
+          - text: Porque es más rápido de calcular
+          - text: Porque incluye los fracasos
+          - text: Porque lo exige la norma ISO
+        explanation: También sirve la media geométrica.
+      - id: rare-problem
+        kind: single
+        prompt: Con 5 participantes, ¿qué probabilidad hay de ver al menos una vez un problema que afecta al 10 % de los usuarios?
+        options:
+          - text: Alrededor del 41 %
+            correct: true
+          - text: Alrededor del 84 %
+          - text: El 100 %
+          - text: El 10 %
+        explanation: 1 − 0,9^5 ≈ 0,41.
+      - id: profiles-sample
+        kind: single
+        prompt: El producto tiene aprobadores y administradores con tareas distintas. ¿Cuántos participantes necesitas por ronda formativa?
+        options:
+          - text: De 3 a 5 por cada perfil
+            correct: true
+          - text: 5 en total
+          - text: 1 por perfil
+          - text: 40 por perfil
+        explanation: La regla de los 5 vale dentro de un perfil homogéneo.
+      - id: benchmark-sample
+        kind: single
+        prompt: ¿Qué muestra suele necesitar un benchmark cuantitativo con intervalos útiles?
+        options:
+          - text: De 20 a 40 participantes o más
+            correct: true
+          - text: 5 participantes
+          - text: 2 participantes
+          - text: No necesita participantes
+        explanation: Las pruebas no moderadas lo hacen asequible.
+      - id: severity-four
+        kind: single
+        prompt: Un participante no puede completar la tarea porque el botón de confirmar no aparece en móvil. ¿Qué severidad tiene?
+        options:
+          - text: "4, catastrófico: se corrige antes de lanzar"
+            correct: true
+          - text: 1, cosmético
+          - text: 2, menor
+          - text: 0, no es un problema
+        explanation: Impide completar la tarea.
+      - id: iterative-rounds
+        kind: single
+        prompt: ¿Por qué tres rondas de 5 suelen ser mejores que un estudio único de 15?
+        options:
+          - text: Porque cada corrección se revalida y aparecen problemas que antes ocultaban los bloqueos
+            correct: true
+          - text: Porque son más baratas en total
+          - text: Porque dan porcentajes más fiables
+          - text: Porque no hace falta analizar
+        explanation: Probar, corregir, volver a probar.
+      - id: error-types
+        kind: multiple
+        prompt: ¿Qué cuenta como error en una prueba de usabilidad?
+        options:
+          - text: Un clic en un elemento equivocado
+            correct: true
+          - text: Un callejón sin salida
+            correct: true
+          - text: Un dato rechazado por el formulario
+            correct: true
+          - text: Hablar en voz alta
+          - text: Terminar la tarea en menos tiempo
+        explanation: Los errores explican por qué falla el éxito.
+      - id: round-order
+        kind: order
+        prompt: Ordena el ciclo de una prueba formativa iterativa.
+        steps:
+          - Probar con 5 personas de un perfil
+          - Clasificar los hallazgos por severidad
+          - Corregir los problemas de severidad 3 y 4
+          - Volver a probar con 5 personas nuevas
+        explanation: El ciclo se repite hasta que no quedan bloqueos.
+      - id: severity-order
+        kind: order
+        prompt: Ordena los niveles de la escala de severidad de Nielsen de menor a mayor.
+        steps:
+          - No es un problema
+          - Cosmético
+          - Menor
+          - Mayor
+          - Catastrófico
+        explanation: De 0 a 4.
+      - id: iso-fill
+        kind: fill
+        prompt: La norma que define la usabilidad por eficacia, eficiencia y satisfacción es la ISO 9241-________.
+        accept:
+          - "11"
+        explanation: ISO 9241-11.
+      - id: think-aloud-fill
+        kind: fill
+        prompt: El protocolo en el que el participante dice lo que piensa mientras usa la interfaz se llama pensar en voz ________.
+        accept:
+          - alta
+          - Alta
+        explanation: Se evita en estudios que miden tiempos.
   en:
     title: Designing and evaluating usability tests
-    intro: Evaluate tasks, behavioral metrics, severity ratings, and the real scope of the 5-user rule. Values change on every attempt.
-    itemsPerAttempt: 6
+    intro: Tasks that dictate the clicks and an "80%" taken from 5 people. Answer 10 random questions on realistic tasks, behavioral metrics, severity and the real scope of the 5-user rule. Numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
       - id: completion-rate
         kind: numeric
-        prompt: 'In an unmoderated usability test, **{completadas}** out of **{totales}** participants completed the task unassisted. What is the task completion rate in percent? (round to 1 decimal)'
+        prompt: In an unmoderated usability test, **{completadas}** out of **{totales}** participants completed the task unassisted. What is the task completion rate in percent? (round to 1 decimal)
         vars:
-          completadas: { min: 6, max: 14, step: 1 }
-          totales: { min: 15, max: 25, step: 5 }
+          completadas:
+            min: 6
+            max: 14
+            step: 1
+          totales:
+            min: 15
+            max: 25
+            step: 5
         answer: round((completadas / totales) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Completion rate = (completed tasks ÷ total attempts) × 100.'
+        unit: "%"
+        explanation: Completion rate = (completed tasks ÷ total attempts) × 100.
       - id: nielsen-prob
         kind: numeric
-        prompt: 'Using Nielsen and Landauer''s binomial model, if a usability flaw affects **{pct}%** of users (p = {pct}/100) and you test **{n}** independent users, what is the percentage chance of observing it at least once? (use 1 - (1 - p)^n, multiply by 100, and round to 1 decimal)'
+        prompt: Using Nielsen and Landauer's binomial model, if a usability flaw affects **{pct}%** of users (p = {pct}/100) and you test **{n}** independent users, what is the percentage chance of observing it at least once? (use 1 - (1 - p)^n, multiply by 100, and round to 1 decimal)
         vars:
-          pct: { min: 20, max: 40, step: 5 }
-          n: { min: 3, max: 6, step: 1 }
+          pct:
+            min: 20
+            max: 40
+            step: 5
+          n:
+            min: 3
+            max: 6
+            step: 1
         answer: round((1 - pow(1 - pct / 100, n)) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Detection probability = (1 - (1 - p)^n) × 100. When p is low, 5 users are far from guaranteed to catch the flaw.'
+        unit: "%"
+        explanation: Detection probability = (1 - (1 - p)^n) × 100. When p is low, 5 users are far from guaranteed to catch the flaw.
       - id: task-wording
         kind: single
         prompt: Which task prompt is well written for a usability test of a project-management SaaS?
         options:
-          - { text: '"You need to invite Marta (marta@acme.io) so she can comment on the ''Q3 Launch'' project without permission to delete tasks."', correct: true }
-          - { text: '"Open Settings > Members, click ''Add collaborator'', and select the Viewer role."' }
-          - { text: '"What do you think of the new permissions panel? Does it feel intuitive?"' }
-          - { text: '"Try the permission settings and tell us whether you like the role badge colors."' }
+          - text: "\"You need to invite Marta (marta@acme.io) with permission to comment on the 'Q3 Launch' project but not to delete tasks.\""
+            correct: true
+          - text: "\"Open Settings > Members, click 'Add collaborator', and select the Viewer role.\""
+          - text: '"What do you think of the new permissions panel? Does it feel intuitive?"'
+          - text: '"Try the permission settings and tell us whether you like the role badge colors."'
         explanation: A solid usability task sets a realistic, verifiable goal without copying exact UI labels or asking for general opinions.
       - id: moderated-vs-unmoderated
         kind: single
         prompt: You have an early Figma prototype of a complex multi-branch B2B workflow and need to learn why users hesitate on each screen. Which test format fits best?
         options:
-          - { text: 'Moderated usability test with a think-aloud protocol', correct: true }
-          - { text: 'Large unmoderated test with 50 participants and no follow-up' }
-          - { text: 'A 1-to-5 rating survey sent with static screenshots' }
-          - { text: 'A production A/B test before validating the prototype' }
+          - text: Moderated usability test with a think-aloud protocol
+            correct: true
+          - text: Large unmoderated test with 50 participants and no follow-up
+          - text: A 1-to-5 rating survey sent with static screenshots
+          - text: A production A/B test before validating the prototype
         explanation: Early prototypes and complex flows benefit from a live moderator who can observe hesitation and ask neutral follow-up probes.
       - id: five-users-limits
         kind: multiple
         prompt: Which statements accurately describe the limits and nuances of Nielsen's 5-user rule?
         options:
-          - { text: 'It applies to formative iterative testing within a single homogeneous user segment', correct: true }
-          - { text: 'It is too small for reliable quantitative benchmarks, which typically need 20–40+ users', correct: true }
-          - { text: 'Low-frequency issues (for example, p = 0.10) frequently go undetected with only 5 users', correct: true }
-          - { text: 'It guarantees finding at least 85% of all flaws even when a product serves four distinct user roles' }
+          - text: It applies to formative iterative testing within a single homogeneous user segment
+            correct: true
+          - text: It is too small for reliable quantitative benchmarks, which typically need 20–40+ users
+            correct: true
+          - text: Low-frequency issues (for example, p = 0.10) frequently go undetected with only 5 users
+            correct: true
+          - text: It guarantees finding at least 85% of all flaws even when a product serves four distinct user roles
         explanation: The 1 - (1 - p)^n formula assumes high-probability flaws (p ≈ 0.31) in one user group; distinct segments, edge cases, and quantitative metrics demand larger samples.
       - id: severity-rating
         kind: single
         prompt: During mobile checkout testing, the confirmation button falls off-screen at 360 px width and no participant can complete the order or find a workaround. Which Nielsen severity rating applies?
         options:
-          - { text: 'Severity 4 (catastrophic: blocks task completion and must be fixed before release)', correct: true }
-          - { text: 'Severity 1 (cosmetic: visual polish only)' }
-          - { text: 'Severity 2 (minor: low priority)' }
-          - { text: 'Severity 0 (not a usability problem)' }
+          - text: "Severity 4 (catastrophic: blocks task completion and must be fixed before release)"
+            correct: true
+          - text: "Severity 1 (cosmetic: visual polish only)"
+          - text: "Severity 2 (minor: low priority)"
+          - text: Severity 0 (not a usability problem)
         explanation: Any flaw that prevents users from completing the core task with no workaround is catastrophic (level 4) and blocks launch.
       - id: think-aloud-time
         kind: truefalse
         prompt: Asking participants to think aloud during a summative benchmark produces clean, unbiased time-on-task measurements.
         answer: false
         explanation: Verbalizing slows users down and distorts timing; summative time benchmarks should be run silently.
+      - id: success-criterion
+        kind: single
+        prompt: When is a task's success criterion defined?
+        options:
+          - text: Before the session, in writing and verifiable
+            correct: true
+          - text: After seeing the results
+          - text: Each observer decides
+          - text: It does not need defining
+        explanation: Otherwise each observer decides differently.
+      - id: time-median
+        kind: single
+        prompt: Why is time on task summarized with the median of successes?
+        options:
+          - text: Because a single long blocker distorts the arithmetic mean
+            correct: true
+          - text: Because it is faster to compute
+          - text: Because it includes failures
+          - text: Because the ISO standard requires it
+        explanation: The geometric mean also works.
+      - id: rare-problem
+        kind: single
+        prompt: With 5 participants, what is the chance of seeing at least once a problem that affects 10% of users?
+        options:
+          - text: About 41%
+            correct: true
+          - text: About 84%
+          - text: 100%
+          - text: 10%
+        explanation: 1 − 0.9^5 ≈ 0.41.
+      - id: profiles-sample
+        kind: single
+        prompt: The product has approvers and administrators with different tasks. How many participants do you need per formative round?
+        options:
+          - text: 3 to 5 per profile
+            correct: true
+          - text: 5 in total
+          - text: 1 per profile
+          - text: 40 per profile
+        explanation: The 5-user rule applies within a homogeneous profile.
+      - id: benchmark-sample
+        kind: single
+        prompt: What sample does a quantitative benchmark with useful intervals usually need?
+        options:
+          - text: 20 to 40 participants or more
+            correct: true
+          - text: 5 participants
+          - text: 2 participants
+          - text: No participants
+        explanation: Unmoderated tests make it affordable.
+      - id: severity-four
+        kind: single
+        prompt: A participant cannot complete the task because the confirm button does not appear on mobile. What severity is it?
+        options:
+          - text: "4, catastrophic: fix before launch"
+            correct: true
+          - text: 1, cosmetic
+          - text: 2, minor
+          - text: 0, not a problem
+        explanation: It prevents completing the task.
+      - id: iterative-rounds
+        kind: single
+        prompt: Why are three rounds of 5 usually better than one study of 15?
+        options:
+          - text: Because each fix is revalidated and problems previously hidden by blockers appear
+            correct: true
+          - text: Because they are cheaper overall
+          - text: Because they give more reliable percentages
+          - text: Because no analysis is needed
+        explanation: Test, fix, test again.
+      - id: error-types
+        kind: multiple
+        prompt: What counts as an error in a usability test?
+        options:
+          - text: A click on the wrong element
+            correct: true
+          - text: A dead end
+            correct: true
+          - text: Input rejected by the form
+            correct: true
+          - text: Thinking aloud
+          - text: Finishing the task faster
+        explanation: Errors explain why success fails.
+      - id: round-order
+        kind: order
+        prompt: Order the cycle of an iterative formative test.
+        steps:
+          - Test with 5 people from one profile
+          - Rate findings by severity
+          - Fix severity 3 and 4 problems
+          - Test again with 5 new people
+        explanation: The cycle repeats until no blockers remain.
+      - id: severity-order
+        kind: order
+        prompt: Order Nielsen's severity scale levels from lowest to highest.
+        steps:
+          - Not a problem
+          - Cosmetic
+          - Minor
+          - Major
+          - Catastrophic
+        explanation: From 0 to 4.
+      - id: iso-fill
+        kind: fill
+        prompt: The standard that defines usability through effectiveness, efficiency and satisfaction is ISO 9241-________.
+        accept:
+          - "11"
+        explanation: ISO 9241-11.
+      - id: think-aloud-fill
+        kind: fill
+        prompt: The protocol in which participants say what they think while using the interface is called think ________.
+        accept:
+          - aloud
+          - Aloud
+        explanation: It is avoided in studies that measure time.

@@ -2,193 +2,509 @@ type: SIMULATION
 content:
   es:
     title: ¿Microservicios o monolito modular en FlowLedger?
-    intro: Eres arquitecto principal en FlowLedger (SaaS B2B, 10 ingenieros en 2 squads, 1 800 req/min, un repositorio TypeScript/Node.js y PostgreSQL). Los cambios en `billing` rompen `subscriptions` cada semana y el VP propone dividir todo en 8 microservicios el próximo trimestre.
+    intro: Diriges la arquitectura de FlowLedger, una fintech de pagos a proveedores que ha pasado de 8 a 25 desarrolladores en un año. El monolito tarda 40 minutos en pasar el *pipeline* y se despliega dos veces por semana. El director técnico propone dividirlo en doce microservicios. Debes recomendar un camino y dejarlo documentado.
     competencies:
-      - { id: criterio, label: Criterio técnico }
-      - { id: evolucion, label: Evolución segura }
-      - { id: comunicacion, label: Rigor del ADR }
-    start: diagnostico
+      - id: criterio
+        label: Criterio técnico
+      - id: evolucion
+        label: Evolución segura
+      - id: comunicacion
+        label: Rigor del ADR
+    start: inicio
     nodes:
-      diagnostico:
-        text: 'El VP pide tu recomendación antes del viernes: «Dividamos FlowLedger en 8 microservicios para que `billing` deje de romper `subscriptions`». ¿Cuál es tu primer paso?'
+      inicio:
+        text: ¿Cómo respondes a la propuesta?
         choices:
-          - text: Auditar primero la causa real (grafo de importaciones, acoplamiento en tablas SQL, perfiles de CPU y métricas DORA de Lead Time y Change Fail Rate) antes de proponer topología.
-            next: topologia
-            effects: { criterio: 2, evolucion: 1 }
-            feedback: Buen comienzo. Sin diagnosticar si el problema es de fronteras o de escala, cambiar la topología de despliegue solo traslada el acoplamiento a la red.
-          - text: Aceptar la división en 8 microservicios de inmediato para que cada squad tenga repositorios separados desde el lunes.
-            next: microservicios_rapido
-            effects: { criterio: -2, evolucion: -2 }
-            feedback: Dividir 8 servicios con 10 ingenieros sin desacoplar el modelo de datos dispara el riesgo de monolito distribuido.
-          - text: Proponer congelar nuevas funcionalidades 4 meses para reescribir el sistema completo desde cero con arquitectura limpia.
-            next: topologia
-            effects: { criterio: -1, evolucion: -1 }
-            feedback: Negocio rechaza la congelación total; las reescrituras big-bang rara vez terminan a tiempo y te obligan a buscar una evolución incremental con datos.
-      topologia:
-        text: 'La auditoría muestra tablas compartidas (`billing` consulta columnas internas de `subscriptions`) y ciclos de importación en TypeScript. El tráfico pico cabe holgado en 3 instancias Node.js; solo el generador mensual de facturas PDF satura la CPU. ¿Qué arquitectura propones?'
+          - text: "Pedir dos semanas para medir: causas de la lentitud del *pipeline*, causas de los fallos de despliegue, patrones de carga y estructura de equipos."
+            next: datos
+            effects: &a1
+              criterio: 3
+            feedback: Partes del problema y no de la solución propuesta.
+          - text: "Aceptar y empezar a dividir por capas técnicas: autenticación, API, acceso a datos."
+            next: division_tecnica
+            effects: &a2
+              criterio: -2
+              evolucion: -1
+            feedback: Dividir por capas reparte cada funcionalidad entre varios servicios.
+          - text: "Rechazarla sin más: el monolito funciona."
+            next: rechazo
+            effects: &a3
+              criterio: -1
+              comunicacion: -1
+            feedback: Ignoras problemas reales que el equipo está sufriendo.
+      rechazo:
+        text: "Tres meses después nada ha cambiado: el *pipeline* tarda 50 minutos y dos personas veteranas se van. El director técnico insiste. ¿Qué haces?"
         choices:
-          - text: Consolidar un monolito modular con fachadas públicas, esquemas PostgreSQL separados por módulo, reglas automáticas en CI y extraer solo el worker de PDFs como proceso asíncrono independiente.
-            next: adr_contenido
-            effects: { criterio: 2, evolucion: 2 }
-            feedback: Atacas la causa real (fronteras y acoplamiento de datos) y aíslas únicamente la carga con perfil de escalado distinto (PDFs).
-          - text: Dividir igualmente en 8 microservicios para obligar a los equipos a comunicarse solo por HTTP.
-            next: microservicios_rapido
-            effects: { criterio: -2, evolucion: -1 }
-            feedback: Usar la red como mecanismo de disciplina para 10 ingenieros añade latencia, despliegues acoplados y sobrecarga operativa desproporcionada.
-          - text: Mantener el monolito actual sin reglas en CI y pedir por Slack al equipo que evite importaciones cruzadas.
-            next: adr_contenido
-            effects: { criterio: -1, evolucion: -1 }
-            feedback: Sin esquemas separados ni verificaciones en CI, las fronteras se degradan al primer plazo ajustado.
-      microservicios_rapido:
-        text: 'Dos meses después de arrancar los 8 microservicios con 10 ingenieros, cada cambio exige desplegar 4 servicios sincronizados, las pruebas locales tardan horas y el Deployment Rework Rate se duplicó. ¿Cómo corriges el rumbo?'
+          - text: Reabrir el análisis con datos sobre las causas reales.
+            next: datos
+            effects: &a4
+              criterio: 2
+            feedback: Corriges el rumbo con evidencia.
+          - text: Prohibir los despliegues en viernes y seguir igual.
+            next: final_fragil
+            effects: &a5
+              evolucion: -2
+            feedback: Tratas un síntoma y el problema sigue creciendo.
+          - text: Ceder y dividir por capas técnicas para cerrar el debate.
+            next: division_tecnica
+            effects: &a6
+              criterio: -2
+            feedback: Decides por presión, no por análisis.
+      division_tecnica:
+        text: Tras tres meses hay cinco servicios por capa técnica. Cada funcionalidad toca cuatro o cinco de ellos, la latencia se ha triplicado y los cambios necesitan coordinar varios despliegues. ¿Qué haces?
         choices:
-          - text: Redactar un nuevo ADR que reconozca el monolito distribuido, detener la fragmentación, consolidar los servicios acoplados en un monolito modular con fronteras en CI y habilitar OpenTelemetry (`traceparent`) donde queden saltos de red.
-            next: adr_revision
-            effects: { criterio: 2, evolucion: 1, comunicacion: 2 }
-            feedback: Corregir con evidencia y trazabilidad detiene la sangría operativa y recupera velocidad de entrega sin culpar al equipo.
-          - text: Seguir adelante añadiendo un service mesh, un API Gateway nuevo y 4 servicios adicionales para «terminar la migración».
-            next: final_monolito_distribuido
-            effects: { criterio: -3, evolucion: -3 }
-      adr_contenido:
-        text: 'Redactas `ADR-0012` en `docs/adr/` para formalizar el monolito modular y el worker de PDFs. ¿Qué contenido incluyes para que el documento sea defendible dentro de 18 meses?'
+          - text: Parar y analizar con datos dónde están las fronteras de negocio.
+            next: datos
+            effects: &a7
+              criterio: 1
+            feedback: Reconoces el error antes de que crezca más.
+          - text: Seguir y añadir una malla de servicios para gestionar la complejidad.
+            next: monolito_distribuido
+            effects: &a8
+              criterio: -2
+            feedback: Más infraestructura no arregla fronteras equivocadas.
+          - text: Volver a unir los servicios que siempre cambian juntos y medir el resultado.
+            next: datos
+            effects: &a9
+              criterio: 1
+              evolucion: 1
+            feedback: Reduces el daño y vuelves a decidir con datos.
+      datos:
+        text: "Los datos: el *pipeline* tarda 40 minutos porque se ejecuta toda la suite en cada cambio; el 60 % de los fallos de despliegue se deben a migraciones sobre tablas compartidas; solo notificaciones tiene picos de carga diez veces mayores a fin de mes; hay cuatro equipos. ¿Qué propones?"
         choices:
-          - text: Contexto con métricas actuales (10 ingenieros, 1 800 req/min, ciclos detectados), comparación explícita frente a 8 microservicios, consecuencias negativas aceptadas y umbrales concretos que dispararían una futura extracción.
-            next: adr_revision
-            effects: { comunicacion: 2, criterio: 1 }
-            feedback: Un ADR sólido documenta hechos, alternativas descartadas, trade-offs asumidos y condiciones objetivas de reversibilidad.
-          - text: Solo la decisión final y un diagrama de cajas; listar alternativas descartadas y desventajas genera debates innecesarios.
-            next: adr_revision
-            effects: { comunicacion: -2 }
-            feedback: Sin contexto ni trade-offs documentados, en un año nadie sabrá por qué se descartaron los microservicios y el debate empezará de cero.
-      adr_revision:
-        text: 'Nueve meses después, FlowLedger crece a 28 ingenieros (4 squads). El módulo `billing` tiene fronteras limpias y esquema propio, pero su squad espera 3 días en la cola de despliegues compartidos y el disparador de autonomía del ADR se ha cumplido. ¿Cómo evolucionas arquitectura y documentación?'
+          - text: Monolito modular con cinco módulos alineados con los equipos, esquemas propios por módulo, reglas de dependencias en el CI, pruebas solo de lo afectado y extraer notificaciones como primer servicio.
+            next: fronteras
+            effects: &a10
+              criterio: 3
+              evolucion: 2
+            feedback: Cada medida ataca una causa medida, y la extracción responde a una necesidad real.
+          - text: Doce microservicios por capacidad de negocio en seis meses.
+            next: big_bang
+            effects: &a11
+              evolucion: -2
+            feedback: Las fronteras son mejores, pero el cambio es enorme e irreversible.
+          - text: Mantener el monolito y comprar máquinas de CI más potentes.
+            next: solo_pipeline
+            effects: &a12
+              criterio: -1
+            feedback: Aceleras las pruebas, pero no tocas la causa principal de los fallos.
+      solo_pipeline:
+        text: El *pipeline* baja a 25 minutos, pero los despliegues siguen fallando por migraciones compartidas. ¿Qué haces?
         choices:
-          - text: Crear `ADR-0019` que sustituye (*supersedes*) al ADR anterior —manteniendo el histórico inmutable— y extraer `billing` de forma incremental con el patrón Strangler Fig, pruebas de contrato y trazas W3C `traceparent`.
-            next: final_excelente
-            effects: { criterio: 2, evolucion: 2, comunicacion: 2 }
-          - text: Editar el archivo original del ADR en Git para cambiar su texto a favor de microservicios y migrar `billing` en un corte único de fin de semana.
+          - text: "Atacar las fronteras: módulos con esquemas propios y reglas de dependencias."
+            next: fronteras
+            effects: &a13
+              criterio: 2
+            feedback: Vas a la causa que muestran los datos.
+          - text: Agrupar todas las migraciones en una ventana mensual.
+            next: final_fragil
+            effects: &a14
+              evolucion: -2
+            feedback: Menos fallos, pero entregas mucho más lentas.
+          - text: Pasar directamente a doce microservicios.
+            next: big_bang
+            effects: &a15
+              evolucion: -2
+            feedback: Saltas de un extremo a otro sin pasos intermedios.
+      big_bang:
+        text: A los dos meses se han extraído tres servicios. Pagos y facturas ya no comparten transacción y aparecen pagos sin factura. ¿Qué haces?
+        choices:
+          - text: "Pausar: mantener pagos y facturas como módulos del monolito y extraer solo donde haya una necesidad clara."
+            next: fronteras
+            effects: &a16
+              evolucion: 2
+              criterio: 1
+            feedback: Proteges la consistencia donde más importa.
+          - text: Seguir con el calendario y corregir los descuadres a mano.
+            next: monolito_distribuido
+            effects: &a17
+              evolucion: -2
+            feedback: El calendario manda sobre la corrección.
+          - text: Coordinar pagos y facturas con una transacción distribuida en dos fases.
+            next: final_caida
+            effects: &a18
+              criterio: -3
+            feedback: Acoplas los servicios y añades un punto de bloqueo en el flujo crítico.
+      monolito_distribuido:
+        text: Un fallo en un servicio menor tumba en cascada el flujo de pagos por las llamadas síncronas entre servicios y la base de datos compartida. ¿Qué haces?
+        choices:
+          - text: Reagrupar por capacidad de negocio, dar datos propios a cada parte y extraer solo lo que lo necesite.
+            next: adr
+            effects: &a19
+              evolucion: 1
+              criterio: 1
+            feedback: Deshaces parte del monolito distribuido, con coste.
+          - text: Dividir en más servicios todavía.
+            next: final_caida
+            effects: &a20
+              criterio: -3
+            feedback: Más piezas acopladas, más cascadas.
+          - text: Aceptar los incidentes como el precio de los microservicios.
+            next: final_fragil
+            effects: &a21
+              criterio: -2
+            feedback: Los incidentes son consecuencia de un mal diseño, no un precio inevitable.
+      fronteras:
+        text: ¿Cómo defines las fronteras de los módulos?
+        choices:
+          - text: Por capacidad de negocio, alineadas con los equipos y con esquema de datos propio.
+            next: primer_servicio
+            effects: &a22
+              criterio: 3
+            feedback: Las fronteras siguen al negocio y a la organización.
+          - text: Por capas técnicas.
+            next: primer_servicio
+            effects: &a23
+              criterio: -2
+            feedback: Cada cambio de negocio seguirá cruzando todas las capas.
+          - text: Por grupos de tablas de la base de datos actual.
+            next: primer_servicio
+            effects: &a24
+              criterio: -1
+            feedback: El esquema actual refleja la historia del sistema, no necesariamente el negocio.
+      primer_servicio:
+        text: ¿Qué extraes primero como servicio independiente?
+        choices:
+          - text: "Notificaciones: carga distinta, pocas dependencias y comunicación asíncrona."
+            next: adr
+            effects: &a25
+              evolucion: 3
+            feedback: Un primer paso de bajo riesgo que responde a una necesidad medida.
+          - text: Pagos, porque es el núcleo del negocio.
+            next: pagos_extraido
+            effects: &a26
+              evolucion: -2
+            feedback: Empiezas por lo más crítico y transaccional.
+          - text: Usuarios y permisos, de los que depende todo.
+            next: pagos_extraido
+            effects: &a27
+              evolucion: -2
+            feedback: Todo pasará a depender de llamadas de red a ese servicio.
+      pagos_extraido:
+        text: La extracción exige coordinar operaciones que antes eran una transacción y aparecen inconsistencias. ¿Qué haces?
+        choices:
+          - text: Devolverlo al monolito modular y extraer primero notificaciones.
+            next: adr
+            effects: &a28
+              evolucion: 2
+            feedback: Reconoces el riesgo y eliges un primer paso reversible.
+          - text: Implementar con cuidado outbox y sagas, aceptando el retraso.
+            next: adr
+            effects: &a29
+              evolucion: -1
+            feedback: Funciona, pero pagas mucha complejidad sin necesidad demostrada.
+          - text: Escribir en las dos bases de datos desde la aplicación.
+            next: final_caida
+            effects: &a30
+              criterio: -3
+            feedback: La doble escritura garantiza descuadres en pagos.
+      adr:
+        text: ¿Cómo documentas la decisión?
+        choices:
+          - text: Un ADR con contexto y datos, tres alternativas, decisión, consecuencias aceptadas y revisión en seis meses con frecuencia de despliegue, tiempo de entrega y tasa de fallos.
+            next: revision
+            effects: &a31
+              comunicacion: 3
+            feedback: Cualquiera podrá entender el porqué y revisarlo con datos.
+          - text: Una presentación en una reunión, sin documento.
+            next: sin_adr
+            effects: &a32
+              comunicacion: -2
+            feedback: El contexto se perderá con la memoria de los asistentes.
+          - text: Un ADR con solo la decisión tomada.
+            next: sin_adr
+            effects: &a33
+              comunicacion: -2
+            feedback: Sin contexto ni alternativas, nadie sabrá cuándo cambiarla.
+      sin_adr:
+        text: Seis meses después llega un director técnico nuevo que quiere revertirlo todo. Nadie recuerda por qué se decidió así. ¿Qué haces?
+        choices:
+          - text: Reconstruir el ADR con los datos de entonces y los resultados actuales.
+            next: revision
+            effects: &a34
+              comunicacion: 1
+            feedback: Recuperas el razonamiento, aunque con esfuerzo extra.
+          - text: Repetir el debate desde cero.
             next: final_parcial
-            effects: { evolucion: -1, comunicacion: -2 }
-          - text: Rechazar la extracción de `billing` porque el ADR anterior eligió monolito modular, aunque se haya superado el umbral acordado de contención entre equipos.
-            next: final_rigido
-            effects: { criterio: -1, evolucion: -2, comunicacion: 1 }
-      final_excelente:
-        text: Fin de la simulación.
+            effects: &a35
+              comunicacion: -1
+            feedback: Se pierde tiempo y el resultado depende de quién argumente mejor.
+          - text: Revertir sin análisis para evitar conflictos.
+            next: final_fragil
+            effects: &a36
+              criterio: -2
+            feedback: Deshaces mejoras medibles por falta de documentación.
+      revision:
+        text: "En la revisión: el *pipeline* tarda 12 minutos, se despliega a diario y los fallos de despliegue se han reducido a la mitad. ¿Cuál es el siguiente paso?"
+        choices:
+          - text: Decidir la siguiente extracción con un ADR nuevo y datos, manteniendo el monolito modular donde funciona.
+            next: final_ideal
+            effects: &a37
+              evolucion: 2
+              comunicacion: 1
+            feedback: La arquitectura evoluciona por evidencia, paso a paso.
+          - text: Extraer ya el resto de módulos, porque el primero salió bien.
+            next: final_fragil
+            effects: &a38
+              evolucion: -2
+            feedback: Un éxito de bajo riesgo no justifica extraer lo crítico sin necesidad.
+          - text: "Dejar de medir: el problema está resuelto."
+            next: final_parcial
+            effects: &a39
+              comunicacion: -1
+            feedback: Sin métricas no verás la próxima degradación.
+      final_ideal:
+        text: Fin de la decisión.
         ending:
-          title: Arquitectura evolutiva con criterio
-          text: Diagnosticaste antes de dividir, reforzaste fronteras en el monolito modular, documentaste umbrales medibles en el ADR y evolucionaste a microservicio solo cuando la escala organizativa lo justificó, preservando el historial con un ADR sustituto y Strangler Fig.
+          title: Evolución con evidencia
+          text: Mediste antes de decidir, modularizaste antes de distribuir, extrajiste solo lo que lo necesitaba y dejaste un ADR que permite revisar la decisión con datos.
           score: 1
       final_parcial:
-        text: Fin de la simulación.
+        text: Fin de la decisión.
         ending:
-          title: Dirección acertada, evolución arriesgada
-          text: Extraer `billing` en ese momento tenía sentido organizativo, pero reescribir un ADR aceptado destruye la trazabilidad histórica y un corte big-bang sin Strangler Fig multiplica el riesgo de incidente.
-          score: 0.65
-      final_rigido:
-        text: Fin de la simulación.
+          title: Buena decisión, poca memoria
+          text: La arquitectura mejoró, pero sin documentación o sin métricas la próxima decisión volverá a ser un debate de opiniones.
+          score: 0.7
+      final_fragil:
+        text: Fin de la decisión.
         ending:
-          title: Dogmatismo arquitectónico
-          text: Un monolito modular no es una decisión perpetua. Ignorar los umbrales de revisión documentados cuando 4 squads se bloquean en despliegues convierte una buena decisión inicial en un cuello de botella.
+          title: Cambio sin criterio
+          text: Se tomaron decisiones por presión o por inercia, y los problemas de entrega o de consistencia siguen ahí.
           score: 0.4
-      final_monolito_distribuido:
-        text: Fin de la simulación.
+      final_caida:
+        text: Fin de la decisión.
         ending:
-          title: Monolito distribuido prematuro
-          text: Añadir más infraestructura sobre fronteras rotas hunde el Lead Time y dispara el Deployment Rework Rate. La modularidad se resuelve en código y datos antes de introducir la red.
+          title: Monolito distribuido
+          text: La división sin fronteras ni consistencia adecuadas produjo incidentes en pagos y un sistema más lento y frágil que el original.
           score: 0.15
   en:
     title: Microservices or modular monolith at FlowLedger?
-    intro: You are Principal Architect at FlowLedger (B2B SaaS, 10 engineers across 2 squads, 1,800 req/min, one TypeScript/Node.js repository and PostgreSQL). Changes in `billing` break `subscriptions` every week and the VP proposes splitting everything into 8 microservices next quarter.
+    intro: You are the lead architect at FlowLedger, a supplier payments fintech that has grown from 8 to 25 developers in a year. The monolith takes 40 minutes to pass the *pipeline* and ships twice a week. The CTO proposes splitting it into twelve microservices. You must recommend a path and document it.
     competencies:
-      - { id: criterio, label: Technical judgment }
-      - { id: evolucion, label: Safe evolution }
-      - { id: comunicacion, label: ADR rigor }
-    start: diagnostico
+      - id: criterio
+        label: Technical judgment
+      - id: evolucion
+        label: Safe evolution
+      - id: comunicacion
+        label: ADR rigor
+    start: inicio
     nodes:
-      diagnostico:
-        text: 'The VP wants your recommendation by Friday: "Let us split FlowLedger into 8 microservices so `billing` stops breaking `subscriptions`." What is your first move?'
+      inicio:
+        text: How do you respond to the proposal?
         choices:
-          - text: Audit the actual root cause first (import graph, SQL table coupling, CPU profiles, and DORA Lead Time and Change Fail Rate) before picking a topology.
-            next: topologia
-            effects: { criterio: 2, evolucion: 1 }
-            feedback: Strong start. Without diagnosing whether the bottleneck is boundaries or scale, changing deployment topology only pushes coupling onto the network.
-          - text: Approve the 8-microservice split immediately so each squad owns separate repositories by Monday.
-            next: microservicios_rapido
-            effects: { criterio: -2, evolucion: -2 }
-            feedback: Splitting into 8 services with 10 engineers before untangling the data model creates an immediate distributed-monolith risk.
-          - text: Propose a 4-month feature freeze to rewrite the entire system from scratch with clean architecture.
-            next: topologia
-            effects: { criterio: -1, evolucion: -1 }
-            feedback: Leadership rejects the full freeze; big-bang rewrites rarely ship on schedule, forcing you back to data-driven incremental options.
-      topologia:
-        text: 'Your audit uncovers shared tables (`billing` queries internal `subscriptions` columns directly) and circular TypeScript imports. Peak traffic fits comfortably on 3 Node.js instances; only month-end PDF invoice rendering saturates CPU. What architecture do you propose?'
+          - text: "Ask for two weeks to measure: causes of the slow *pipeline*, causes of deployment failures, load patterns and team structure."
+            next: datos
+            effects: *a1
+            feedback: You start from the problem, not the proposed solution.
+          - text: "Accept and start splitting by technical layers: authentication, API, data access."
+            next: division_tecnica
+            effects: *a2
+            feedback: Splitting by layers spreads each feature across several services.
+          - text: "Reject it outright: the monolith works."
+            next: rechazo
+            effects: *a3
+            feedback: You ignore real problems the team is suffering.
+      rechazo:
+        text: "Three months later nothing has changed: the *pipeline* takes 50 minutes and two senior people leave. The CTO insists. What do you do?"
         choices:
-          - text: Consolidate a modular monolith with public facades, separate PostgreSQL schemas per module, automated CI boundary checks, and isolate only the heavy PDF worker as an async service.
-            next: adr_contenido
-            effects: { criterio: 2, evolucion: 2 }
-            feedback: You fix the actual problem (boundaries and shared tables) and isolate only the workload with a distinct scaling profile (PDF rendering).
-          - text: Split into 8 microservices anyway to force teams to talk strictly over HTTP.
-            next: microservicios_rapido
-            effects: { criterio: -2, evolucion: -1 }
-            feedback: Using the network to enforce discipline for 10 engineers adds latency, coupled releases and disproportionate operational drag.
-          - text: Keep the monolith unchanged without CI checks and ask developers in Slack to avoid cross-module imports.
-            next: adr_contenido
-            effects: { criterio: -1, evolucion: -1 }
-            feedback: Without isolated schemas and automated CI checks, boundaries erode at the first tight deadline.
-      microservicios_rapido:
-        text: 'Two months into splitting 8 microservices with 10 engineers, every feature requires coordinating 4 deploys at once, local testing takes hours, and Deployment Rework Rate doubled. How do you course-correct?'
+          - text: Reopen the analysis with data on the real causes.
+            next: datos
+            effects: *a4
+            feedback: You correct course with evidence.
+          - text: Ban Friday deployments and carry on as before.
+            next: final_fragil
+            effects: *a5
+            feedback: You treat a symptom and the problem keeps growing.
+          - text: Give in and split by technical layers to end the debate.
+            next: division_tecnica
+            effects: *a6
+            feedback: You decide under pressure, not through analysis.
+      division_tecnica:
+        text: After three months there are five services by technical layer. Each feature touches four or five of them, latency has tripled and changes require coordinating several deployments. What do you do?
         choices:
-          - text: Publish a new ADR acknowledging the distributed monolith, halt further splitting, consolidate tightly coupled services into a modular monolith with CI boundaries, and add OpenTelemetry (`traceparent`) across remaining network hops.
-            next: adr_revision
-            effects: { criterio: 2, evolucion: 1, comunicacion: 2 }
-            feedback: Evidence-based course correction stops operational bleeding and restores delivery speed without blaming the team.
-          - text: Push forward by adding a service mesh, a new API Gateway, and 4 more services to "finish the migration".
-            next: final_monolito_distribuido
-            effects: { criterio: -3, evolucion: -3 }
-      adr_contenido:
-        text: 'You are drafting `ADR-0012` in `docs/adr/` to record the modular monolith and isolated PDF worker decision. What do you include so the record holds up 18 months later?'
+          - text: Stop and analyze with data where the business boundaries are.
+            next: datos
+            effects: *a7
+            feedback: You recognize the mistake before it grows further.
+          - text: Carry on and add a service mesh to manage the complexity.
+            next: monolito_distribuido
+            effects: *a8
+            feedback: More infrastructure does not fix wrong boundaries.
+          - text: Merge back the services that always change together and measure the result.
+            next: datos
+            effects: *a9
+            feedback: You reduce the damage and go back to deciding with data.
+      datos:
+        text: "The data: the *pipeline* takes 40 minutes because the whole suite runs on every change; 60% of deployment failures come from migrations on shared tables; only notifications has month-end load peaks ten times higher; there are four teams. What do you propose?"
         choices:
-          - text: Context with hard metrics (10 engineers, 1,800 req/min, circular imports), explicit comparison against 8 microservices, accepted downsides, and measurable thresholds that would trigger a future extraction.
-            next: adr_revision
-            effects: { comunicacion: 2, criterio: 1 }
-            feedback: A defensible ADR records facts, evaluated alternatives, accepted trade-offs and objective revisit triggers.
-          - text: Only the final decision and a box diagram; documenting rejected options and downsides invites unnecessary debate.
-            next: adr_revision
-            effects: { comunicacion: -2 }
-            feedback: Without recorded context and trade-offs, nobody remembers why microservices were rejected a year later and the debate restarts from zero.
-      adr_revision:
-        text: 'Nine months later, FlowLedger grows to 28 engineers (4 squads). The `billing` module has clean boundaries and its own schema, yet its squad waits 3 days in the shared release queue, crossing the ADR autonomy trigger. How do you evolve architecture and documentation?'
+          - text: A modular monolith with five team-aligned modules, per-module schemas, dependency rules in CI, testing only what is affected and extracting notifications as the first service.
+            next: fronteras
+            effects: *a10
+            feedback: Each measure targets a measured cause, and the extraction answers a real need.
+          - text: Twelve microservices by business capability in six months.
+            next: big_bang
+            effects: *a11
+            feedback: The boundaries are better, but the change is huge and irreversible.
+          - text: Keep the monolith and buy more powerful CI machines.
+            next: solo_pipeline
+            effects: *a12
+            feedback: You speed up tests, but leave the main cause of failures untouched.
+      solo_pipeline:
+        text: The *pipeline* drops to 25 minutes, but deployments keep failing because of shared migrations. What do you do?
         choices:
-          - text: Author `ADR-0019` that supersedes the previous ADR—leaving history immutable—and extract `billing` incrementally with the Strangler Fig pattern, contract tests and W3C `traceparent` tracing.
-            next: final_excelente
-            effects: { criterio: 2, evolucion: 2, comunicacion: 2 }
-          - text: Edit the original ADR file in Git to state you favor microservices and cut over `billing` in a single weekend migration.
+          - text: "Address the boundaries: modules with their own schemas and dependency rules."
+            next: fronteras
+            effects: *a13
+            feedback: You go after the cause the data shows.
+          - text: Batch all migrations into a monthly window.
+            next: final_fragil
+            effects: *a14
+            feedback: Fewer failures, but much slower delivery.
+          - text: Move straight to twelve microservices.
+            next: big_bang
+            effects: *a15
+            feedback: You jump from one extreme to the other with no intermediate steps.
+      big_bang:
+        text: After two months three services have been extracted. Payments and invoices no longer share a transaction and payments without invoices appear. What do you do?
+        choices:
+          - text: "Pause: keep payments and invoices as monolith modules and extract only where there is a clear need."
+            next: fronteras
+            effects: *a16
+            feedback: You protect consistency where it matters most.
+          - text: Stick to the schedule and fix mismatches by hand.
+            next: monolito_distribuido
+            effects: *a17
+            feedback: The schedule overrides correctness.
+          - text: Coordinate payments and invoices with a two-phase distributed transaction.
+            next: final_caida
+            effects: *a18
+            feedback: You couple the services and add a blocking point in the critical flow.
+      monolito_distribuido:
+        text: A failure in a minor service cascades into the payments flow through synchronous calls and the shared database. What do you do?
+        choices:
+          - text: Regroup by business capability, give each part its own data and extract only what needs it.
+            next: adr
+            effects: *a19
+            feedback: You undo part of the distributed monolith, at a cost.
+          - text: Split into even more services.
+            next: final_caida
+            effects: *a20
+            feedback: More coupled pieces, more cascades.
+          - text: Accept the incidents as the price of microservices.
+            next: final_fragil
+            effects: *a21
+            feedback: The incidents result from poor design, not an unavoidable price.
+      fronteras:
+        text: How do you define the module boundaries?
+        choices:
+          - text: By business capability, aligned with teams and with their own data schema.
+            next: primer_servicio
+            effects: *a22
+            feedback: Boundaries follow the business and the organization.
+          - text: By technical layers.
+            next: primer_servicio
+            effects: *a23
+            feedback: Every business change will keep crossing every layer.
+          - text: By groups of tables in the current database.
+            next: primer_servicio
+            effects: *a24
+            feedback: The current schema reflects the system history, not necessarily the business.
+      primer_servicio:
+        text: What do you extract first as an independent service?
+        choices:
+          - text: "Notifications: different load, few dependencies and asynchronous communication."
+            next: adr
+            effects: *a25
+            feedback: A low-risk first step that answers a measured need.
+          - text: Payments, because it is the core of the business.
+            next: pagos_extraido
+            effects: *a26
+            feedback: You start with the most critical and transactional part.
+          - text: Users and permissions, which everything depends on.
+            next: pagos_extraido
+            effects: *a27
+            feedback: Everything will come to depend on network calls to that service.
+      pagos_extraido:
+        text: The extraction requires coordinating operations that used to be one transaction, and inconsistencies appear. What do you do?
+        choices:
+          - text: Return it to the modular monolith and extract notifications first.
+            next: adr
+            effects: *a28
+            feedback: You recognize the risk and choose a reversible first step.
+          - text: Carefully implement outbox and sagas, accepting the delay.
+            next: adr
+            effects: *a29
+            feedback: It works, but you pay a lot of complexity without a proven need.
+          - text: Write to both databases from the application.
+            next: final_caida
+            effects: *a30
+            feedback: Dual writes guarantee mismatches in payments.
+      adr:
+        text: How do you document the decision?
+        choices:
+          - text: An ADR with context and data, three alternatives, the decision, accepted consequences and a six-month review using deployment frequency, lead time and change failure rate.
+            next: revision
+            effects: *a31
+            feedback: Anyone will be able to understand the why and revisit it with data.
+          - text: A presentation in a meeting, without a document.
+            next: sin_adr
+            effects: *a32
+            feedback: The context will be lost with the attendees memory.
+          - text: An ADR with only the decision taken.
+            next: sin_adr
+            effects: *a33
+            feedback: Without context or alternatives, nobody will know when to change it.
+      sin_adr:
+        text: Six months later a new CTO arrives who wants to revert everything. Nobody remembers why it was decided that way. What do you do?
+        choices:
+          - text: Rebuild the ADR with the data from then and the current results.
+            next: revision
+            effects: *a34
+            feedback: You recover the reasoning, though with extra effort.
+          - text: Repeat the debate from scratch.
             next: final_parcial
-            effects: { evolucion: -1, comunicacion: -2 }
-          - text: Block extracting `billing` because the earlier ADR chose a modular monolith, even though the agreed team-contention threshold was crossed.
-            next: final_rigido
-            effects: { criterio: -1, evolucion: -2, comunicacion: 1 }
-      final_excelente:
-        text: End of the simulation.
+            effects: *a35
+            feedback: Time is lost and the outcome depends on who argues best.
+          - text: Revert without analysis to avoid conflict.
+            next: final_fragil
+            effects: *a36
+            feedback: You undo measurable improvements for lack of documentation.
+      revision:
+        text: "At the review: the *pipeline* takes 12 minutes, the team deploys daily and deployment failures have halved. What is the next step?"
+        choices:
+          - text: Decide the next extraction with a new ADR and data, keeping the modular monolith where it works.
+            next: final_ideal
+            effects: *a37
+            feedback: The architecture evolves through evidence, step by step.
+          - text: Extract the remaining modules right away, since the first went well.
+            next: final_fragil
+            effects: *a38
+            feedback: A low-risk success does not justify extracting critical parts without need.
+          - text: "Stop measuring: the problem is solved."
+            next: final_parcial
+            effects: *a39
+            feedback: Without metrics you will not see the next degradation.
+      final_ideal:
+        text: End of the decision.
         ending:
-          title: Evolutionary architecture with rigor
-          text: You diagnosed before splitting, enforced boundaries in a modular monolith, documented measurable revisit triggers in the ADR, and extracted a service only when organizational scale warranted it—preserving history with a superseding ADR and Strangler Fig.
+          title: Evidence-driven evolution
+          text: You measured before deciding, modularized before distributing, extracted only what needed it and left an ADR that lets the decision be revisited with data.
           score: 1
       final_parcial:
-        text: End of the simulation.
+        text: End of the decision.
         ending:
-          title: Sound direction, risky change management
-          text: Extracting `billing` made organizational sense at that stage, but rewriting an accepted ADR erases decision history and a big-bang weekend cutover without Strangler Fig multiplies outage risk.
-          score: 0.65
-      final_rigido:
-        text: End of the simulation.
+          title: Good decision, little memory
+          text: The architecture improved, but without documentation or metrics the next decision will again be a debate of opinions.
+          score: 0.7
+      final_fragil:
+        text: End of the decision.
         ending:
-          title: Architectural dogmatism
-          text: A modular monolith is not a permanent sentence. Ignoring documented revisit triggers while 4 squads queue behind shared releases turns a sound initial choice into a bottleneck.
+          title: Change without judgment
+          text: Decisions were made under pressure or by inertia, and the delivery or consistency problems remain.
           score: 0.4
-      final_monolito_distribuido:
-        text: End of the simulation.
+      final_caida:
+        text: End of the decision.
         ending:
-          title: Premature distributed monolith
-          text: Layering extra infrastructure over broken boundaries wrecks Lead Time and spikes Deployment Rework Rate. Modularity must be solved in code and data before introducing the network.
+          title: Distributed monolith
+          text: Splitting without proper boundaries or consistency caused payment incidents and a system slower and more fragile than the original.
           score: 0.15

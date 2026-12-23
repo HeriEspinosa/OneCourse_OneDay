@@ -5,48 +5,82 @@ objective: Calculate present value, future value, after-tax cost of debt and WAC
 minutes: 50
 ---
 
-## Why a dollar today is worth more than tomorrow
+## The real-world situation
 
-A dollar in hand today is worth more than a dollar promised three years from now for three compounding reasons: **opportunity cost** (you can invest it immediately), **inflation** (eroding purchasing power), and **risk** (uncertainty of collection). Comparing cash flows across different dates without time-adjusting them is like adding different currencies.
+Ignacio is CFO of Cerámicas Levante, a 300-employee tile manufacturer. The committee must decide whether to invest in a new kiln line. The engineering team presented a plan that adds up the next ten years of savings as if they all arrived today, and compared it with the investment cost. To discount, someone used the interest rate on the bank's loan offer, 6%, because "that is what money costs us." Under those assumptions, any project looks profitable. Ignacio needs a discount rate that reflects the real risk.
 
-Two inverse operations move cash along the timeline at an effective periodic rate `r`:
+## The concept
+
+**Why a euro today is worth more than tomorrow.** For three reasons that add up: **opportunity cost** (money can be invested today), **inflation** (loss of purchasing power) and **risk** (it may never be collected). Adding cash flows from different dates without adjusting them is like adding different currencies.
+
+With a periodic rate *r*:
 
 ```text
-Future Value (compounding):  FV = PV · (1 + r)^n
-Present Value (discounting): PV = FV / (1 + r)^n
-Implied annual rate:         r  = (FV / PV)^(1 / n) − 1
+Future value:   FV = PV × (1 + r)^n
+Present value:  PV = FV ÷ (1 + r)^n
+Implied rate:   r  = (FV ÷ PV)^(1/n) − 1
 ```
 
-At `r = 10%` per year, investing `10,000 USD` today grows to `13,310 USD` in 3 years (`10,000 × 1.10^3`). Conversely, a promise of `13,310 USD` in 3 years discounted at 10% is worth exactly `10,000 USD` today. Higher discount rates or longer horizons compress present value exponentially:
+At 10% a year, €10,000 today becomes €13,310 in three years (10,000 × 1.10³), and €13,310 in three years is worth €10,000 today. The higher the rate or the further away the payment, the lower the present value:
 
-| Future cash flow | Horizon | PV at 6% | PV at 10% | PV at 15% |
+| Future cash flow | Term | PV at 6% | PV at 10% | PV at 15% |
 |---|---|---|---|---|
-| 100,000 USD | 3 years | 83,962 USD | 75,131 USD | 65,752 USD |
-| 100,000 USD | 7 years | 66,506 USD | 51,316 USD | 37,594 USD |
+| €100,000 | 3 years | €83,962 | €75,131 | €65,752 |
+| €100,000 | 7 years | €66,506 | €51,316 | €37,594 |
 
-## Cost of capital and WACC
-
-To value a company or a project with operating risk matching the core business, the relevant hurdle rate is **WACC** (*Weighted Average Cost of Capital*): the blended minimum return required by debtholders and shareholders combined.
+**The cost of capital (WACC).** For a project with risk similar to the business, the discount rate is the **WACC** (Weighted Average Cost of Capital): the minimum return that lenders and shareholders require together.
 
 ```text
-WACC = (E / V) · Ke + (D / V) · Kd · (1 − t)     where V = E + D
+WACC = (E ÷ V) × Ke + (D ÷ V) × Kd × (1 − t)      with V = E + D
 ```
 
-Each term follows strict market discipline:
+- **Weights.** They use **market values** of equity (E) and financial debt (D), not book values.
+- **Cost of equity (Ke).** Often estimated with **CAPM**: Ke = Rf + β × market risk premium. Rf is the long-term government bond yield and β the stock's sensitivity to the market.
+- **After-tax cost of debt.** Because interest is usually deductible (within each country's limits), the net cost is Kd × (1 − t): the **tax shield**.
 
-- **Capital weights (`E / V` and `D / V`):** always use **market values** of equity (`E`) and financial debt (`D`), never historical book values from the balance sheet.
-- **Cost of equity (`Ke`):** typically estimated via **CAPM**: `Ke = Rf + β · ERP`, combining the sovereign risk-free rate (`Rf`), systematic market beta (`β`), and the equity risk premium (`ERP`).
-- **After-tax cost of debt (`Kd · (1 − t)`):** because interest payments are generally tax-deductible (subject to local EBITDA deductibility caps), the government absorbs part of borrowing costs through the **interest tax shield**.
+**The rate depends on the project's risk, not on how it is financed.** Paying for a risky project with a cheap loan does not make it less risky. A project much riskier than the usual business needs a rate above the WACC.
 
-Take a firm funded at market value with **60% equity** (`Ke = 14%`) and **40% debt** (`Kd = 8%`) under a `25%` corporate tax rate. Its after-tax cost of debt is `8% × (1 − 0.25) = 6%`, yielding a WACC of `0.60 × 14% + 0.40 × 6% = 10.8%`.
+**Consistency.** Nominal cash flows with a nominal rate, real cash flows with a real rate, and the same currency for both.
 
-## Common pitfalls when setting discount rates
+## Worked example
 
-- **✗ Using book equity from the balance sheet to weight WACC.** For profitable businesses, book value understates `E`, overweights cheaper debt, and artificially depresses WACC.
-- **✓ Weight capital using current market capitalization or estimated market value**, updating weights whenever leverage shifts.
-- **✗ Discounting nominal local-currency cash flows with a real rate or a USD-denominated WACC.**
-- **✓ Keep currency, inflation, and tax basis strictly aligned** between projected cash flows and the discount rate.
+Ignacio calculates Cerámicas Levante's WACC:
 
-:::callout[Project risk governs the discount rate, not the funding source]{type="warning"}
-Financing a high-risk venture with cheap corporate debt does not lower its economic risk. The discount rate must reflect the risk profile of the cash flows being generated, not the interest rate on the specific loan funding them.
+1. **Cost of equity.** Rf = 3.5%, β = 1.2 and a 5.5% market premium: Ke = 3.5% + 1.2 × 5.5% = **10.1%**.
+2. **Cost of debt.** The bank charges 6% and the tax rate is 25%: 6% × 0.75 = **4.5%**.
+3. **Market weights.** Equity valued at €180M and debt of €120M: V = €300M, 60% equity and 40% debt.
+4. **WACC:** 0.60 × 10.1% + 0.40 × 4.5% = **7.86%**.
+
+Had book equity of €60M been used, the weights would be 33% and 67%, and the WACC would fall to 6.4%. That rate is too low and would make unprofitable projects look profitable.
+
+With 7.86%, Ignacio discounts the kiln savings again year by year. The present value of the savings is almost a third lower than the simple sum the engineering team had presented, and the project, while still creating value, now competes with other alternatives on equal terms.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Adding cash flows from different years without discounting | Ignores the time value of money | Discount each cash flow to today |
+| Using the loan rate as the discount rate | Ignores the cost of equity and risk | Use the risk-adjusted WACC |
+| Weighting with book values | Usually lowers WACC artificially | Market-value weights |
+| Forgetting the tax shield | Overstates the cost of debt | Kd × (1 − t) |
+| Mixing currencies or inflation | Distorted value | Consistent cash flows and rate |
+| The same WACC for every project | Risky projects look better | Adjust the rate to project risk |
+
+## Professional judgment
+
+People with financial judgment never add money from different dates without discounting it. They calculate WACC with market values, explain where each component comes from and check that the currency and inflation of the cash flows match those of the rate. They separate project risk from the source of financing. And they present the rate with its assumptions, because small changes shift the value of distant cash flows a lot.
+
+## Checklist
+
+- [ ] All cash flows are discounted to the same date.
+- [ ] Ke is estimated with explicit assumptions.
+- [ ] The cost of debt is after tax.
+- [ ] Weights are at market value.
+- [ ] The rate reflects the project's risk.
+- [ ] Currency and inflation are consistent.
+- [ ] The rate's assumptions are documented.
+- [ ] How much the result changes with the rate has been checked.
+
+:::callout[Key idea]{type="key"}
+A euro tomorrow is worth less than a euro today. To compare, discount each cash flow with a WACC calculated at market values and adjusted to the project's risk, not with the loan rate.
 :::

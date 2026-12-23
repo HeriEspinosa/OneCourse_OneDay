@@ -1,0 +1,234 @@
+type: CODE
+shared:
+  language: python
+  entry: analyze_ab
+  visibleTests:
+    - name: Ganador claro por encima del MDE
+      args:
+        - users: 20000
+          conversions: 800
+        - users: 20000
+          conversions: 920
+        - 0.1
+      expected:
+        srm_p: 1
+        control_rate: 4
+        treatment_rate: 4.6
+        diff_pp: 0.6
+        lift_pct: 15
+        ci_pp:
+          - 0.2
+          - 1
+        decision: ship
+    - name: "Reparto 50/50 roto: SRM"
+      args:
+        - users: 50850
+          conversions: 2034
+        - users: 49150
+          conversions: 2212
+        - 0.05
+      expected:
+        srm_p: 0
+        control_rate: 4
+        treatment_rate: 4.5
+        diff_pp: 0.5
+        lift_pct: 12.5
+        ci_pp:
+          - 0.25
+          - 0.75
+        decision: invalid_srm
+    - name: Positivo pero por debajo del MDE
+      args:
+        - users: 200000
+          conversions: 8000
+        - users: 200000
+          conversions: 8300
+        - 0.1
+      expected:
+        srm_p: 1
+        control_rate: 4
+        treatment_rate: 4.15
+        diff_pp: 0.15
+        lift_pct: 3.8
+        ci_pp:
+          - 0.03
+          - 0.27
+        decision: below_mde
+    - name: "Más conversiones que usuarios: entrada inválida"
+      args:
+        - users: 20000
+          conversions: 800
+        - users: 100
+          conversions: 120
+        - 0.05
+      expected: null
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values:
+          - users: 20000
+            conversions: 800
+          - users: 200000
+            conversions: 8000
+          - users: 20000
+            conversions: 760
+          - users: 19800
+            conversions: 820
+      - type: pick
+        values:
+          - users: 20000
+            conversions: 920
+          - users: 20000
+            conversions: 700
+          - users: 20000
+            conversions: 812
+          - users: 20150
+            conversions: 905
+          - users: 21500
+            conversions: 950
+      - type: pick
+        values:
+          - 0.02
+          - 0.05
+          - 0.1
+          - 0.2
+    edgeCases:
+      - args:
+          - users: 20000
+            conversions: 800
+          - users: 20000
+            conversions: 700
+          - 0.05
+      - args:
+          - users: 5000
+            conversions: 0
+          - users: 5000
+            conversions: 0
+          - 0.05
+      - args:
+          - users: 5000
+            conversions: 0
+          - users: 5000
+            conversions: 40
+          - 0.1
+      - args:
+          - users: 20000
+            conversions: 800
+          - users: 20000
+            conversions: 920
+          - 0
+      - args:
+          - users: 20000
+            conversions: 800
+          - treatment
+          - 0.05
+      - args:
+          - users: true
+            conversions: 0
+          - users: 20000
+            conversions: 920
+          - 0.05
+    reference: |
+      from math import erfc, sqrt
+
+
+      def analyze_ab(control, treatment, mde_relative):
+          def valid_group(g):
+              if not isinstance(g, dict):
+                  return False
+              users, conv = g.get('users'), g.get('conversions')
+              if type(users) is not int or type(conv) is not int:
+                  return False
+              return users > 0 and 0 <= conv <= users
+
+          if not valid_group(control) or not valid_group(treatment):
+              return None
+          if type(mde_relative) not in (int, float) or not mde_relative > 0:
+              return None
+
+          nc, nt = control['users'], treatment['users']
+          expected = (nc + nt) / 2
+          chi2 = ((nc - expected) ** 2 + (nt - expected) ** 2) / expected
+          srm_p = erfc(sqrt(chi2 / 2))
+
+          pc = control['conversions'] / nc
+          pt = treatment['conversions'] / nt
+          diff = pt - pc
+          lift = diff / pc if pc > 0 else None
+          se = sqrt(pc * (1 - pc) / nc + pt * (1 - pt) / nt)
+          low, high = diff - 1.96 * se, diff + 1.96 * se
+
+          if srm_p < 0.001:
+              decision = 'invalid_srm'
+          elif se == 0:
+              decision = 'inconclusive'
+          elif low > 0:
+              decision = 'ship' if lift is None or lift >= mde_relative else 'below_mde'
+          elif high < 0:
+              decision = 'harmful'
+          else:
+              decision = 'inconclusive'
+
+          return {
+              'srm_p': round(srm_p, 4),
+              'control_rate': round(pc * 100, 2),
+              'treatment_rate': round(pt * 100, 2),
+              'diff_pp': round(diff * 100, 2),
+              'lift_pct': None if lift is None else round(lift * 100, 1),
+              'ci_pp': [round(low * 100, 2), round(high * 100, 2)],
+              'decision': decision,
+          }
+content:
+  es:
+    title: El informe automático de un test A/B
+    instructions: |-
+      **Contexto:** Lucas es analista de producto en Mercaplaza, una tienda online. Cada semana, alguien del equipo copia los datos de los tests A/B en una hoja de cálculo y decide «a ojo» si hay ganador. Ya se lanzó una variante con un reparto de usuarios roto y otra cuyo efecto era menor que el mínimo que justificaba el cambio. Vas a programar el análisis que se ejecutará antes de cada decisión.
+
+      Escribe `analyze_ab(control, treatment, mde_relative)`. `control` y `treatment` son diccionarios con `users` y `conversions`. `mde_relative` es el efecto mínimo detectable relativo (por ejemplo, `0.1` = 10 %). El reparto previsto es 50/50.
+
+      1. **Entrada inválida** → `None` si algún grupo no es un diccionario, si `users` o `conversions` no son enteros (los booleanos no cuentan), si `users` no es mayor que 0, si `conversions` es negativo o mayor que `users`, o si `mde_relative` no es un número mayor que 0.
+      2. **SRM:** con el total de usuarios, el esperado por grupo es la mitad. Calcula `χ² = Σ (observado − esperado)² ÷ esperado` y su p-valor con 1 grado de libertad: `p = erfc(sqrt(χ² / 2))` (`math.erfc`).
+      3. **Tasas:** `pc = conversions / users` en cada grupo; diferencia `diff = pt − pc`; levantamiento relativo `lift = diff / pc` (`None` si `pc` es 0).
+      4. **Intervalo del 95 %:** `se = sqrt(pc(1 − pc)/nc + pt(1 − pt)/nt)`; intervalo `diff ± 1,96 × se`.
+      5. **Decisión** (con los valores sin redondear):
+         - `'invalid_srm'` si el p-valor del SRM es menor que 0,001.
+         - `'inconclusive'` si `se` es 0.
+         - Si el límite inferior es mayor que 0: `'ship'` si `lift` es `None` o `lift ≥ mde_relative`; si no, `'below_mde'`.
+         - `'harmful'` si el límite superior es menor que 0.
+         - En otro caso, `'inconclusive'`.
+
+      Devuelve `{'srm_p', 'control_rate', 'treatment_rate', 'diff_pp', 'lift_pct', 'ci_pp', 'decision'}`: `srm_p` redondeado a 4 decimales; tasas, diferencia e intervalo (`[inferior, superior]`) en puntos porcentuales con 2 decimales; `lift_pct` en % con 1 decimal (o `None`). Usa `round()`.
+    starter: |
+      from math import erfc, sqrt
+
+
+      def analyze_ab(control, treatment, mde_relative):
+          # 1. Validar  2. SRM  3. Tasas y lift  4. Intervalo  5. Decisión
+          pass
+  en:
+    title: The automatic A/B test report
+    instructions: |-
+      **Context:** Lucas is a product analyst at Mercaplaza, an online store. Every week, someone on the team copies A/B test data into a spreadsheet and decides "by eye" whether there is a winner. A variant has already shipped with a broken user split, and another whose effect was smaller than the minimum that justified the change. You are going to code the analysis that will run before every decision.
+
+      Write `analyze_ab(control, treatment, mde_relative)`. `control` and `treatment` are dictionaries with `users` and `conversions`. `mde_relative` is the relative minimum detectable effect (for example, `0.1` = 10%). The planned split is 50/50.
+
+      1. **Invalid input** → `None` if either group is not a dictionary, if `users` or `conversions` are not integers (booleans do not count), if `users` is not greater than 0, if `conversions` is negative or greater than `users`, or if `mde_relative` is not a number greater than 0.
+      2. **SRM:** with the total number of users, the expected count per group is half. Calculate `χ² = Σ (observed − expected)² ÷ expected` and its p-value with 1 degree of freedom: `p = erfc(sqrt(χ² / 2))` (`math.erfc`).
+      3. **Rates:** `pc = conversions / users` in each group; difference `diff = pt − pc`; relative lift `lift = diff / pc` (`None` if `pc` is 0).
+      4. **95% interval:** `se = sqrt(pc(1 − pc)/nc + pt(1 − pt)/nt)`; interval `diff ± 1.96 × se`.
+      5. **Decision** (using unrounded values):
+         - `'invalid_srm'` if the SRM p-value is below 0.001.
+         - `'inconclusive'` if `se` is 0.
+         - If the lower bound is above 0: `'ship'` if `lift` is `None` or `lift ≥ mde_relative`; otherwise `'below_mde'`.
+         - `'harmful'` if the upper bound is below 0.
+         - Otherwise, `'inconclusive'`.
+
+      Return `{'srm_p', 'control_rate', 'treatment_rate', 'diff_pp', 'lift_pct', 'ci_pp', 'decision'}`: `srm_p` rounded to 4 decimals; rates, difference and interval (`[lower, upper]`) in percentage points with 2 decimals; `lift_pct` in % with 1 decimal (or `None`). Use `round()`.
+    starter: |
+      from math import erfc, sqrt
+
+
+      def analyze_ab(control, treatment, mde_relative):
+          # 1. Validate  2. SRM  3. Rates and lift  4. Interval  5. Decision
+          pass

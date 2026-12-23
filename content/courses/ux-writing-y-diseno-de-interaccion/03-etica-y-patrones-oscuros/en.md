@@ -5,36 +5,70 @@ objective: Detect dark patterns and present transparent business alternatives th
 minutes: 50
 ---
 
-## Operational taxonomy of dark patterns
+## The real-world situation
 
-A **dark pattern** (or *deceptive pattern*, per Harry Brignull's taxonomy) is a deliberate interface tactic that steers users into buying, consenting, or staying against their explicit intent through asymmetrical friction, guilt, or concealment. Unlike honest persuasion—such as highlighting genuine benefits or verified customer outcomes—deceptive design impairs informed choice.
+PulseFlow's monthly churn has risen 1.8 points this quarter. Tomás, the VP of growth, proposes three changes for Friday: require a phone call to cancel, preselect a USD 19-a-month add-on at checkout and label the downgrade button "No thanks, I'd rather risk my team's data." Irene sees three dark patterns, but knows that saying only "this is unethical" will end the conversation. Irene has to protect customers and, at the same time, help Tomás meet the goal.
 
-| Dark pattern | Interface red flag (✗) | Transparent alternative (✓) |
+## The concept
+
+**What a dark pattern is.** A dark pattern, or deceptive pattern in Harry Brignull's taxonomy, is an interface decision that pushes people to accept, buy or stay against their interest, through asymmetric friction, guilt or concealment. It is not legitimate persuasion, such as highlighting real benefits or showing verified reviews.
+
+| Pattern | Interface signal | Transparent alternative |
 |---|---|---|
-| **Confirmshaming** | "No thanks, I prefer losing revenue and customers" | "No thanks" or "Stay on the free plan" |
-| **Hidden cancellation (obstruction)** | 2-click online sign-up; cancellation requires calling office hours | Online cancellation in comparable steps + optional plan pause |
-| **Preselection** | Pre-checked box adding a paid add-on or marketing opt-in | Unchecked by default with clear pricing and tangible value |
-| **Visual interference** | High-contrast "Accept all" paired with dim low-contrast "Reject" link | Symmetrical visual hierarchy meeting **WCAG 2.2 AA** contrast (≥ `4.5:1`) |
-| **Fake urgency** | Countdown timer resetting on refresh or fabricated seat scarcity | Real promotion deadlines and verifiable inventory |
+| Confirmshaming | "No thanks, I'd rather lose customers" | "No, thanks" or "Continue on the free plan" |
+| Obstructed cancellation | Sign up in 2 clicks; cancel only by phone during business hours | Cancel online in equivalent steps, plus the option to pause |
+| Preselection | A pre-checked box for paid insurance | An unchecked box with clear price and benefit |
+| Visual interference | Prominent "Accept all" versus pale gray "Reject" | Symmetric hierarchy and sufficient contrast (4.5:1) |
+| Fake urgency | A timer that resets on reload | Real dates and verifiable availability |
 
-## Business cost and regulatory exposure
+**The real business cost.** Dark patterns tend to lift a short-term metric, such as same-day conversion or cancellations prevented on day one, while damaging results within two or three quarters: more chargebacks, higher payment gateway fees, support flooded with angry customers and worse net retention and referrals.
 
-Dark patterns often lift a short-term metric (day-one conversion or blocked cancel clicks) while eroding business health over two to three quarters: they trigger **payment chargebacks** that raise processor fees, flood support with angry escalations, and damage **net revenue retention (NRR)**, referrals, and future reactivations.
+**The regulatory framework.**
 
-They also carry direct compliance liability across major markets:
+- **European Union.** The Digital Services Act (Article 25) bans online platforms from interfaces that deceive or impair free decisions. Under the GDPR and EDPB guidelines, rejecting non-essential cookies must be as easy as accepting them. In addition, since **June 19, 2026**, the **withdrawal button** from Directive (EU) 2023/2673 applies: for distance contracts concluded online with a right of withdrawal, there must be a visible two-step function to withdraw, with acknowledgment on a durable medium.
+- **United States.** The FTC pursues deceptive subscription flows and hidden charges under Section 5 of its act and **ROSCA**. The FTC's federal "click-to-cancel" rule was struck down by a court in 2025, but ROSCA and state automatic renewal laws, which require easy cancellation, remain in force. In California, the CPRA does not treat consent obtained through dark patterns as valid.
 
-- **European Union — DSA (Art. 25) and GDPR:** the Digital Services Act prohibits interfaces designed to deceive or impair autonomous choices; under GDPR and EDPB guidance, rejecting non-essential cookies must be as easy as accepting them.
-- **United States — FTC, ROSCA, and state law:** the FTC actively enforces against deceptive billing and subscription traps under Section 5 and **ROSCA**; meanwhile, California's **CPRA** voids consent obtained via dark patterns, and updated state auto-renewal statutes mandate straightforward cancellation.
+**How to reject a dark pattern with the business.** Four steps:
 
-## Pushing back with measurable alternatives
+1. **Validate the legitimate goal**, such as reducing churn or selling more add-ons, separating it from the tactic.
+2. **Name the pattern and quantify its risk**: chargebacks, support, legal compliance and trust.
+3. **Propose a transparent alternative** that pursues the same goal, such as a temporary pause or a lower plan.
+4. **Agree on balanced metrics** over 60–90 days: retained revenue, reactivations, chargebacks and billing tickets.
 
-Saying only "that's unethical" rarely persuades growth or executive stakeholders. A senior designer frames the pushback in four steps:
+## Worked example
 
-1. **Align on the legitimate business goal** (lowering churn, growing add-on adoption, improving retention) while decoupling it from the manipulative tactic.
-2. **Name the pattern and quantify downside risk** across chargebacks, support overhead, legal exposure (DSA/GDPR/CPRA/ROSCA), and brand trust.
-3. **Pitch a transparent, evidence-backed alternative**—for example, replacing a cancellation maze with a single skippable step offering a **1–3 month pause** or a lighter plan, written in neutral bilingual microcopy.
-4. **Define a balanced 60–90 day scorecard**: net retained revenue, pause reactivations, chargeback rates, and billing tickets—never day-one cancel clicks alone.
+1. **Goal.** Irene starts from Tomás's goal: recover 1.8 points of churn.
+2. **Risks.** Irene explains that phone-only cancellation clashes with US state automatic renewal laws and with European customers' expectations; that the pre-checked box generates chargebacks; and that the guilt-tripping copy damages the brand. Using support data, Irene estimates 0.6% chargebacks on the preselected add-on.
+3. **Alternative.** Irene proposes online cancellation in 3 steps with an offer to **pause for 1 to 3 months** or move to a lower plan; the add-on unchecked with its benefit explained; and the button "Continue on the free plan."
+4. **Experiment.** An A/B test for 8 weeks with 90-day metrics.
+5. **Result.** 22% of people who start cancelling choose the pause and 60% of them resume paying. Churn drops 1.1 points, chargebacks do not rise and the add-on sells less but is cancelled 70% less often.
 
-:::callout[The symmetry litmus test]{type="key"}
-Compare the clicks, visual contrast, and copy clarity required to subscribe or opt in against canceling or opting out. Whenever leaving demands noticeably more effort or lower legibility than joining, you are looking at a dark pattern rather than a legitimate UX trade-off.
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Saying only "it's unethical" | It ends the conversation | Validate the goal and offer alternatives |
+| Measuring only day one | It hides later damage | 60–90-day metrics |
+| Easy sign-up, hard cancellation | Illegal asymmetry in many markets | Equivalent steps |
+| Pre-checked boxes | Chargebacks and invalid consent | Unchecked boxes |
+| Guilt-tripping copy | It damages the brand | Neutral options |
+| Ignoring regulation | Fines and lawsuits | Review with the legal team |
+
+## Professional judgment
+
+People who design interactions with judgment reject dark patterns without abandoning the business goal. They name the pattern, quantify the legal and financial risk, propose a transparent alternative and defend it with an experiment and long-term metrics. They apply the symmetry test to every sign-up and cancellation flow.
+
+## Checklist
+
+- [ ] The effort to get in and to get out is compared.
+- [ ] There are no pre-checked paid boxes.
+- [ ] Rejection options are neutral.
+- [ ] Accept and reject have the same visual hierarchy.
+- [ ] Cancellation is online with equivalent steps.
+- [ ] A pause or lower plan is offered as an alternative.
+- [ ] Metrics are measured over 60–90 days.
+- [ ] The legal team reviews subscription flows.
+
+:::callout[Key idea]{type="key"}
+Compare the clicks, contrast and clarity needed to get in with those needed to get out. If getting out costs much more, it is a dark pattern, and the transparent alternative usually wins on 90-day metrics.
 :::

@@ -5,62 +5,103 @@ objective: Build idempotent incremental loads with watermarks and accurate point
 minutes: 50
 ---
 
-## When to use incremental models in dbt
+## The real-world situation
 
-Rebuilding a hundred-million-row fact table from scratch on every run drives up warehouse cost and latency. With `materialized='incremental'`, dbt builds the full table on the first run (or with `--full-refresh`) and processes only new or changed rows on later runs inside `{% if is_incremental() %}`.
+Álvaro is a data engineer at a software subscription platform. The billing events table had 900 million rows and was fully rebuilt every night: three hours of compute and a *warehouse* bill that grew every month. To save money, someone made it incremental, filtering by the latest date already loaded. Two weeks later, finance found that payments corrected late by the gateway were missing, and that an orchestrator retry had duplicated a whole day of events.
 
-Do not make every model incremental: if a table rebuilds in a few seconds, `table` avoids the operational overhead of late-arriving data, deletes, and schema evolution. When an incremental model's columns change in production, set `on_schema_change` explicitly (`'fail'` to guard strict contracts, `'append_new_columns'` or `'sync_all_columns'` to evolve columns automatically) and run `dbt run --full-refresh` whenever a business-logic change requires recomputing full history.
+At the same time, the product team asked how much revenue came from "pro" plan customers at the time of each purchase. The customer dimension was overwritten, so a customer who had moved from "basic" to "pro" appeared as "pro" on all of their old purchases. History was missing and so was idempotency.
 
-## Incremental strategies
+## The concept
 
-Picking the wrong write strategy corrupts metrics on the first automatic retry from your orchestrator:
+### When to use incremental models
+
+With `materialized='incremental'`, dbt builds the full table the first time (or with `--full-refresh`) and on later runs processes only new or changed rows inside the `{% if is_incremental() %}` block. Do not make everything incremental: if a table rebuilds in seconds, `table` avoids handling late data, deletes and schema changes.
+
+When an incremental table changes columns, set `on_schema_change` (`fail` to protect strict contracts, `append_new_columns` or `sync_all_columns` to propagate them) and use `--full-refresh` when a logic change requires recomputing history.
+
+### Incremental strategies
 
 | Strategy | How it writes | Main risk | When to use it |
 |---|---|---|---|
-| `append` | Inserts rows without checking existing ones | Duplicates rows on retries | Strictly immutable event logs with no re-runs |
-| `merge` | Upserts by `unique_key` (SQL `MERGE`) | Expensive scans without `incremental_predicates` | Default for mutable facts (PG 15+, Snowflake, BigQuery) |
-| `delete+insert` | Deletes matching `unique_key` rows, then inserts | Lock contention on huge batches | Simple transactional alternative when `MERGE` is awkward |
+| `append` | Inserts without checking existing rows | Duplicates if the run repeats | Immutable records with no retries |
+| `merge` | *Upsert* by `unique_key` | Large scans without `incremental_predicates` | Facts that change |
+| `delete+insert` | Deletes by `unique_key` and reinserts | Locks if the batch is large | A simple alternative when `MERGE` does not suit |
 
-## Watermarks and late-arriving data
+Only `merge` and `delete+insert` with a `unique_key` are **idempotent**: running twice leaves the table the same.
 
-Filtering strictly with `WHERE updated_at > (SELECT MAX(updated_at) FROM {{ this }})` drops **late-arriving data**: events generated yesterday that land today due to mobile offline sync, pipeline retries, or retroactive billing fixes.
+### Watermarks and late data
 
-The standard safeguard pairs a **lookback window**—for instance, subtracting three days from the watermark—with a `unique_key` and `merge` or `delete+insert`. Reprocessing the trailing window captures late updates without ever duplicating previously loaded rows.
+Filtering with `actualizado_en > MAX(actualizado_en)` leaves out **late data**: yesterday's events arriving today because of delays or corrections. The standard defense combines a **lookback window** (subtracting, say, three days from the watermark) with a `unique_key` and an idempotent strategy: the recent window is reprocessed without duplicating anything.
+
+### Slowly changing dimensions (SCD Type 2)
+
+Overwriting the customer row (**SCD Type 1**) reassigns past purchases to the new plan. An **SCD Type 2** keeps history: it closes the previous version with `valido_hasta` and inserts a new row with another surrogate key, `valido_desde` set to the change date and `valido_hasta` `NULL` on the current version. In dbt, **snapshots** automate this pattern; the `timestamp` strategy is preferable to `check` when the source has a reliable update column.
+
+### The point-in-time join without fan-out
+
+Using `BETWEEN valido_desde AND valido_hasta` includes both ends: a sale on the exact change day matches both the old and the new version, and current versions with a `NULL` `valido_hasta` are lost. The correct pattern uses the half-open interval `[valido_desde, valido_hasta)`.
+
+## Worked example
+
+Álvaro rewrote the events model with `merge`, `unique_key` and a three-day window:
 
 ```sql
 {{ config(
     materialized='incremental',
-    unique_key='sale_id',
+    unique_key='venta_id',
     incremental_strategy='merge'
 ) }}
 
-SELECT sale_id, customer_id, sale_date, amount, updated_at
-FROM {{ ref('stg_erp__sales') }}
+SELECT venta_id, cliente_id, fecha_venta, importe, actualizado_en
+FROM {{ ref('stg_erp__ventas') }}
 {% if is_incremental() %}
-WHERE updated_at >= (
-  SELECT MAX(updated_at) - INTERVAL '3 days' FROM {{ this }}
+WHERE actualizado_en >= (
+  SELECT MAX(actualizado_en) - INTERVAL '3 days' FROM {{ this }}
 )
 {% endif %}
 ```
 
-## Slowly Changing Dimensions (SCD Type 2)
+Idempotency was checked by running the model twice in a row and comparing row count and total amount: identical. Late-corrected payments arrived on the next run. Nightly cost fell from three hours to twelve minutes.
 
-When a customer upgrades from `starter` to `pro`, overwriting their row (**SCD Type 1**) retroactively attributes past purchases to the new tier. An **SCD Type 2** dimension preserves history: it closes the prior version with a `valid_to` date and inserts a new row with a fresh surrogate key (`customer_sk`), `valid_from` equal to the transition date, and `valid_to IS NULL` for the active version. In dbt, **`dbt snapshots`** automates this pattern (`timestamp` strategy preferred over `check`).
-
-## Point-in-time joins without fan-out
-
-- **✗ Anti-pattern:** using `s.sale_date BETWEEN d.valid_from AND d.valid_to`. Because `BETWEEN` is inclusive on both ends, any sale on the exact transition date matches both the old and new versions (duplicating the fact), and active rows where `valid_to IS NULL` are silently dropped.
-- **✓ Safe pattern (half-open interval `[valid_from, valid_to)`):**
+Next came a customer *snapshot* with the `timestamp` strategy, and the product question was answered with a half-open join:
 
 ```sql
-SELECT s.sale_id, d.customer_sk, s.sale_date, d.segment, s.amount
-FROM fact_sales s
-JOIN dim_customers_scd2 d
-  ON d.customer_id = s.customer_id
- AND s.sale_date >= d.valid_from
- AND (s.sale_date < d.valid_to OR d.valid_to IS NULL);
+SELECT v.venta_id, d.cliente_sk, v.fecha_venta, d.segmento, v.importe
+FROM hechos_ventas v
+JOIN dim_clientes_scd2 d
+  ON d.cliente_id = v.cliente_id
+ AND v.fecha_venta >= d.valido_desde
+ AND (v.fecha_venta < d.valido_hasta OR d.valido_hasta IS NULL);
 ```
 
-:::callout[Always design for idempotency]{type="tip"}
-Running an incremental model twice in a row must leave the target table in the exact same state. Without a `unique_key` and lookback window, the first retry or late event silently skews your numbers.
+Each sale was matched to exactly one customer version. "Pro" plan revenue fell 11% compared with the previous report, which had credited the new plan with purchases made on the old one.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Consequence | Alternative |
+|---|---|---|
+| `append` with orchestrator retries | Duplicated days | `merge` or `delete+insert` with `unique_key` |
+| A watermark with no lookback window | Lost late data | Reprocess the last few days idempotently |
+| Incremental everything by default | Complexity without benefit | `table` if rebuilding is cheap |
+| Overwriting dimensions that need history | Facts attributed to current attributes | SCD Type 2 with *snapshots* |
+| `BETWEEN` in the point-in-time join | Duplicates on the change day and lost current rows | A half-open interval with `NULL` as open |
+
+## Professional judgment
+
+Design every incremental load so that repeating it is harmless: orchestrators retry and data arrives late. If you cannot run the model twice in a row without changing the result, it is not ready for production.
+
+Decide which attributes need history by asking which reports use them over time. Not every attribute deserves SCD Type 2; those that segment revenue, prices or permissions almost always do.
+
+## Checklist
+
+- [ ] I use incremental only where a full rebuild is expensive.
+- [ ] Each incremental model has a `unique_key` and an idempotent strategy.
+- [ ] The watermark includes a lookback window.
+- [ ] `on_schema_change` is a deliberate choice.
+- [ ] Attributes that need history use SCD Type 2.
+- [ ] Point-in-time joins use half-open intervals.
+- [ ] I check idempotency by running twice.
+
+:::callout[Key idea]{type="key"}
+A correct incremental model is idempotent: a `unique_key`, a `merge` or `delete+insert` strategy and a lookback window for late data. To analyze over time, keep history with SCD Type 2 and join it with a half-open interval.
 :::

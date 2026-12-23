@@ -5,48 +5,82 @@ objective: Calcular valor presente, valor futuro, coste de deuda después de imp
 minutes: 50
 ---
 
-## Por qué un dólar hoy vale más que mañana
+## Situación real
 
-Un dólar recibido hoy siempre vale más que uno prometido dentro de tres años por tres razones acumulativas: **coste de oportunidad** (puedes invertirlo hoy y generar rendimiento), **inflación** (pérdida de poder adquisitivo) y **riesgo** (incertidumbre de cobro). Comparar flujos en fechas distintas sin ajustarlos por el tiempo equivale a sumar monedas diferentes.
+Ignacio es director financiero de Cerámicas Levante, un fabricante de baldosas con 300 empleados. El comité debe decidir si invierte en una nueva línea de hornos. El equipo técnico presentó un plan que suma los ahorros de los próximos diez años como si todos llegaran hoy, y lo comparó con el coste de la inversión. Para descontar, alguien usó el tipo de interés del préstamo que ofrece el banco, un 6 %, porque «es lo que nos cuesta el dinero». Con esos supuestos, cualquier proyecto parece rentable. Ignacio necesita una tasa de descuento que refleje el riesgo real.
 
-Dos operaciones inversas permiten mover dinero sobre la línea temporal a una tasa efectiva periódica `r`:
+## El concepto
+
+**Por qué un euro hoy vale más que mañana.** Por tres razones que se suman: el **coste de oportunidad** (hoy se puede invertir), la **inflación** (pérdida de poder adquisitivo) y el **riesgo** (puede que no se cobre). Sumar flujos de fechas distintas sin ajustarlos es como sumar monedas diferentes.
+
+Con una tasa periódica *r*:
 
 ```text
-Valor Futuro (capitalización):  VF = VP · (1 + r)^n
-Valor Presente (descuento):     VP = VF / (1 + r)^n
-Tasa implícita anual:           r  = (VF / VP)^(1 / n) − 1
+Valor futuro:    VF = VP × (1 + r)^n
+Valor presente:  VP = VF ÷ (1 + r)^n
+Tasa implícita:  r  = (VF ÷ VP)^(1/n) − 1
 ```
 
-Con `r = 10 %` anual, invertir `10 000 USD` hoy produce `13 310 USD` en 3 años (`10 000 × 1,10^3`). A la inversa, prometer `13 310 USD` dentro de 3 años al 10 % vale exactamente `10 000 USD` hoy. Cuanto mayor es la tasa de descuento o más lejano el cobro, más se comprime el valor presente:
+Al 10 % anual, 10 000 € hoy se convierten en 13 310 € en tres años (10 000 × 1,10³), y 13 310 € dentro de tres años valen 10 000 € hoy. Cuanto mayor es la tasa o más lejano el cobro, menor es el valor presente:
 
 | Flujo futuro | Plazo | VP al 6 % | VP al 10 % | VP al 15 % |
 |---|---|---|---|---|
-| 100 000 USD | 3 años | 83 962 USD | 75 131 USD | 65 752 USD |
-| 100 000 USD | 7 años | 66 506 USD | 51 316 USD | 37 594 USD |
+| 100 000 € | 3 años | 83 962 € | 75 131 € | 65 752 € |
+| 100 000 € | 7 años | 66 506 € | 51 316 € | 37 594 € |
 
-## Coste de capital y WACC
-
-Para valorar una empresa o un proyecto con riesgo operativo similar al negocio principal, la tasa de descuento relevante es el **WACC** (*Weighted Average Cost of Capital*): el rendimiento mínimo ponderado que exigen conjuntamente acreedores y accionistas.
+**El coste de capital (WACC).** Para un proyecto con un riesgo parecido al del negocio, la tasa de descuento es el **WACC** (*Weighted Average Cost of Capital*): la rentabilidad mínima que exigen, en conjunto, acreedores y accionistas.
 
 ```text
-WACC = (E / V) · Ke + (D / V) · Kd · (1 − t)     donde V = E + D
+WACC = (E ÷ V) × Ke + (D ÷ V) × Kd × (1 − t)      con V = E + D
 ```
 
-Cada componente tiene una regla precisa:
+- **Pesos.** Se calculan con **valores de mercado** del patrimonio (E) y de la deuda financiera (D), no con valores contables.
+- **Coste del patrimonio (Ke).** Se estima a menudo con el **CAPM**: Ke = Rf + β × prima de riesgo del mercado. Rf es la rentabilidad de la deuda pública a largo plazo y β, la sensibilidad de la acción al mercado.
+- **Coste de la deuda después de impuestos.** Como los intereses suelen ser deducibles (con los límites que fije cada país), el coste neto es Kd × (1 − t): el **escudo fiscal**.
 
-- **Pesos (`E / V` y `D / V`):** se calculan siempre con **valores de mercado** de patrimonio (`E`) y deuda financiera (`D`), nunca con valores contables en libros.
-- **Coste del patrimonio (`Ke`):** suele estimarse con **CAPM**: `Ke = Rf + β · ERP`, combinando la tasa libre de riesgo soberana (`Rf`), la sensibilidad al mercado (`β`) y la prima de riesgo accionaria (`ERP`).
-- **Coste de deuda después de impuestos (`Kd · (1 − t)`):** porque los intereses suelen ser fiscalmente deducibles (hasta los límites legales sobre EBITDA vigentes en cada jurisdicción), el fisco absorbe parte del coste financiero mediante el **escudo fiscal**.
+**La tasa depende del riesgo del proyecto, no de cómo se financia.** Pagar un proyecto arriesgado con un préstamo barato no lo hace menos arriesgado. Un proyecto mucho más arriesgado que el negocio habitual necesita una tasa mayor que el WACC.
 
-Supón una empresa financiada a valor de mercado con **60 % patrimonio** (`Ke = 14 %`) y **40 % deuda** (`Kd = 8 %`) bajo una tasa corporativa `t = 25 %`. Su coste de deuda neto es `8 % × (1 − 0,25) = 6 %`, y su WACC es `0,60 × 14 % + 0,40 × 6 % = 10,8 %`.
+**Coherencia.** Flujos nominales con tasa nominal, flujos reales con tasa real, y la misma moneda en ambos.
 
-## Antipatrones al fijar la tasa de descuento
+## Ejemplo trabajado
 
-- **✗ Usar el patrimonio contable del balance para ponderar el WACC.** En empresas rentables, el valor en libros subestima `E`, infla artificialmente el peso de la deuda y produce un WACC demasiado bajo.
-- **✓ Ponderar siempre por capitalización o valuación de mercado actual**, y revisar pesos si la operación cambia el apalancamiento.
-- **✗ Descontar flujos nominales en moneda local con un WACC calculado en dólares o sin inflación.**
-- **✓ Garantizar consistencia exacta de moneda e inflación** entre los flujos proyectados y la tasa de descuento.
+Ignacio calcula el WACC de Cerámicas Levante:
 
-:::callout[El riesgo del proyecto manda sobre la fuente de fondos]{type="warning"}
-Financiar un proyecto arriesgado con deuda barata no reduce su riesgo económico. La tasa de descuento refleja el riesgo de los flujos donde se invierte el capital, no el coste puntual del préstamo usado para pagarlo.
+1. **Coste del patrimonio.** Rf = 3,5 %, β = 1,2 y prima de mercado del 5,5 %: Ke = 3,5 % + 1,2 × 5,5 % = **10,1 %**.
+2. **Coste de la deuda.** El banco cobra un 6 % y el tipo impositivo es del 25 %: 6 % × 0,75 = **4,5 %**.
+3. **Pesos de mercado.** Patrimonio valorado en 180 M€ y deuda de 120 M€: V = 300 M€, 60 % patrimonio y 40 % deuda.
+4. **WACC:** 0,60 × 10,1 % + 0,40 × 4,5 % = **7,86 %**.
+
+Si hubiera usado el patrimonio contable, 60 M€, los pesos serían un 33 % y un 67 %, y el WACC bajaría al 6,4 %. Esa tasa demasiado baja haría parecer rentables proyectos que no lo son.
+
+Con el 7,86 %, Ignacio vuelve a descontar los ahorros de los hornos año a año. El valor presente de los ahorros es casi un tercio menor que la suma simple que había presentado el equipo técnico, y el proyecto, aunque sigue creando valor, pasa a competir con otras alternativas en igualdad de condiciones.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Sumar flujos de años distintos sin descontar | Ignora el valor del dinero en el tiempo | Descontar cada flujo a hoy |
+| Usar el tipo del préstamo como tasa de descuento | Ignora el coste del patrimonio y el riesgo | Usar el WACC ajustado al riesgo |
+| Ponderar con valores contables | Suele bajar el WACC artificialmente | Pesos a valor de mercado |
+| Olvidar el escudo fiscal | Sobreestima el coste de la deuda | Kd × (1 − t) |
+| Mezclar monedas o inflación | Valor distorsionado | Coherencia entre flujos y tasa |
+| Mismo WACC para todo proyecto | Proyectos arriesgados parecen mejores | Ajustar la tasa al riesgo del proyecto |
+
+## Criterio profesional
+
+Quien trabaja con criterio financiero nunca suma dinero de fechas distintas sin descontarlo. Calcula el WACC con valores de mercado, explica de dónde sale cada componente y comprueba que la moneda y la inflación de los flujos coinciden con las de la tasa. Distingue entre el riesgo del proyecto y la fuente de financiación. Y presenta la tasa con sus supuestos, porque pequeñas variaciones cambian mucho el valor de flujos lejanos.
+
+## Checklist
+
+- [ ] Todos los flujos se descuentan a la misma fecha.
+- [ ] Ke está estimado con supuestos explícitos.
+- [ ] El coste de la deuda es después de impuestos.
+- [ ] Los pesos son a valor de mercado.
+- [ ] La tasa refleja el riesgo del proyecto.
+- [ ] La moneda y la inflación son coherentes.
+- [ ] Los supuestos de la tasa están documentados.
+- [ ] Se ha comprobado cuánto cambia el resultado con la tasa.
+
+:::callout[Idea clave]{type="key"}
+Un euro de mañana vale menos que uno de hoy. Para comparar, descuenta cada flujo con el WACC calculado a valores de mercado y ajustado al riesgo del proyecto, no con el tipo del préstamo.
 :::

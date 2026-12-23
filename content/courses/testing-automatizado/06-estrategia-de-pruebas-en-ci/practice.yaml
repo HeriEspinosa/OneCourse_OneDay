@@ -1,0 +1,477 @@
+type: SIMULATION
+content:
+  es:
+    title: Un pipeline de 50 minutos que nadie respeta
+    intro: Te incorporas a Finora, una *fintech* con 45 desarrolladores. Cada *pull request* tarda 50 minutos en la CI y falla en una de cada cinco ejecuciones sin un error real. El equipo relanza hasta que sale verde. La dirección quiere que los cambios lleguen antes a producción sin perder seguridad.
+    competencies:
+      - id: velocidad
+        label: Velocidad de la señal
+      - id: confianza
+        label: Fiabilidad de la señal
+      - id: equipo
+        label: Adopción por el equipo
+    start: inicio
+    nodes:
+      inicio:
+        text: ¿Por dónde empiezas?
+        choices:
+          - text: Medir la duración por etapa, la tasa de fallos intermitentes por prueba y el tiempo hasta la primera señal.
+            next: medicion
+            effects: &a1
+              confianza: 2
+              velocidad: 1
+            feedback: Sabes dónde se va el tiempo antes de cambiar nada.
+          - text: Contratar máquinas de CI más potentes.
+            next: maquinas
+            effects: &a2
+              velocidad: 0
+              equipo: -1
+            feedback: Gastas antes de saber qué falla.
+          - text: Hacer que ninguna prueba e2e bloquee la fusión.
+            next: sin_bloqueo
+            effects: &a3
+              confianza: -2
+            feedback: Ganas velocidad quitando la protección.
+      maquinas:
+        text: El coste se triplica, el pipeline baja de 50 a 38 minutos y la tasa de fallos intermitentes no cambia. ¿Qué haces?
+        choices:
+          - text: Medir ahora dónde se va el tiempo y qué pruebas fallan.
+            next: medicion
+            effects: &a4
+              confianza: 1
+            feedback: Corriges el rumbo con datos.
+          - text: Contratar todavía más máquinas.
+            next: final_fragil
+            effects: &a5
+              equipo: -2
+            feedback: Más coste y los mismos fallos.
+          - text: Quitar el bloqueo de las e2e.
+            next: sin_bloqueo
+            effects: &a6
+              confianza: -2
+            feedback: Aceleras quitando la red de seguridad.
+      sin_bloqueo:
+        text: Dos semanas después, un error en el alta de clientes llega a producción. Una prueba e2e lo había detectado, pero no bloqueaba y nadie la miró. ¿Qué haces?
+        choices:
+          - text: Volver a bloquear los flujos críticos y medir antes de decidir nada más.
+            next: medicion
+            effects: &a7
+              confianza: 1
+            feedback: Recuperas la protección donde más importa.
+          - text: "Mantenerlo así: fue mala suerte."
+            next: final_caida
+            effects: &a8
+              confianza: -3
+            feedback: Volverá a pasar.
+          - text: Añadir una revisión manual de QA antes de cada fusión.
+            next: final_fragil
+            effects: &a9
+              velocidad: -2
+            feedback: Lento y sin la fiabilidad de una prueba automática.
+      medicion:
+        text: "Los datos: el 70 % del tiempo son 380 pruebas e2e; 22 de ellas causan el 90 % de los fallos intermitentes; el *lint* y los tipos se ejecutan al final. ¿Qué haces con esas 22 pruebas?"
+        choices:
+          - text: Ponerlas en cuarentena sin bloquear, con un responsable y dos semanas para arreglarlas o borrarlas.
+            next: etapas
+            effects: &a10
+              confianza: 3
+            feedback: El ruido sale del camino bloqueante sin perderse.
+          - text: Borrar las 22.
+            next: borrar_inestables
+            effects: &a11
+              confianza: -1
+            feedback: Algunas protegían flujos críticos.
+          - text: Configurar 5 reintentos en silencio para toda la suite.
+            next: reintentos
+            effects: &a12
+              confianza: -2
+            feedback: Escondes las carreras reales.
+      borrar_inestables:
+        text: Tres de las pruebas borradas cubrían el pago y el alta. Un error en el alta llega a producción. ¿Qué haces?
+        choices:
+          - text: Recuperarlas en cuarentena y arreglarlas con responsable y fecha.
+            next: etapas
+            effects: &a13
+              confianza: 1
+            feedback: Recuperas la cobertura de lo crítico.
+          - text: Sustituirlas por comprobaciones manuales.
+            next: etapas
+            effects: &a14
+              velocidad: -1
+            feedback: Lentas y fáciles de olvidar.
+          - text: No hacer nada.
+            next: final_fragil
+            effects: &a15
+              confianza: -2
+            feedback: El hueco sigue abierto.
+      reintentos:
+        text: La CI sale verde más a menudo, pero tarda 12 minutos más y una carrera real en el pago pasa al tercer intento. ¿Qué haces?
+        choices:
+          - text: Limitar a 2 reintentos, informar como *flaky* lo que pasa al reintentar y poner en cuarentena las peores.
+            next: etapas
+            effects: &a16
+              confianza: 1
+            feedback: El reintento vuelve a ser una señal.
+          - text: Mantener los 5 reintentos.
+            next: final_fragil
+            effects: &a17
+              confianza: -2
+            feedback: Más lento y con errores ocultos.
+          - text: Subir a 10 reintentos.
+            next: final_caida
+            effects: &a18
+              confianza: -3
+            feedback: La suite deja de detectar errores intermitentes reales.
+      etapas:
+        text: ¿Cómo ordenas el pipeline?
+        choices:
+          - text: Estática, unitarias, integración y e2e críticas, deteniéndose en el primer fallo.
+            next: fragmentos
+            effects: &a19
+              velocidad: 3
+            feedback: Un error de tipos se detecta en un minuto, no en cincuenta.
+          - text: Todo en paralelo a la vez.
+            next: fragmentos
+            effects: &a20
+              velocidad: 1
+              equipo: -1
+            feedback: Rápido, pero se pagan las e2e aunque falle el *lint*.
+          - text: Las e2e primero, porque son las más importantes.
+            next: fragmentos
+            effects: &a21
+              velocidad: -2
+            feedback: Lo más lento y caro bloquea la señal más barata.
+      fragmentos:
+        text: Las e2e siguen tardando 25 minutos en una sola máquina. ¿Qué haces?
+        choices:
+          - text: Fragmentarlas en 4 máquinas con *workers* en paralelo y caché de dependencias y navegadores.
+            next: seleccion
+            effects: &a22
+              velocidad: 2
+            feedback: El tiempo baja sin quitar pruebas.
+          - text: Quitar la mitad al azar.
+            next: seleccion
+            effects: &a23
+              confianza: -2
+            feedback: Pierdes cobertura sin criterio.
+          - text: Aceptar los 25 minutos.
+            next: seleccion
+            effects: &a24
+              velocidad: -1
+            feedback: La señal sigue llegando tarde.
+      seleccion:
+        text: Los desarrolladores quieren una primera señal en menos de un minuto. ¿Qué propones?
+        choices:
+          - text: Ejecutar primero las pruebas relacionadas con los archivos cambiados y exigir la suite completa antes de fusionar.
+            next: alcance_e2e
+            effects: &a25
+              velocidad: 2
+              equipo: 1
+            feedback: Respuesta inmediata sin renunciar a la protección completa.
+          - text: Ejecutar solo las pruebas relacionadas y nunca la suite completa.
+            next: alcance_e2e
+            effects: &a26
+              confianza: -2
+            feedback: Los efectos indirectos se escapan.
+          - text: Decir que no es posible.
+            next: alcance_e2e
+            effects: &a27
+              equipo: -1
+            feedback: Una petición razonable queda sin respuesta.
+      alcance_e2e:
+        text: Quedan 380 pruebas e2e. ¿Cuáles se ejecutan en cada *pull request*?
+        choices:
+          - text: Los 40 flujos críticos; el resto cada noche, con alertas a sus responsables.
+            next: cola
+            effects: &a28
+              velocidad: 2
+              confianza: 1
+            feedback: Protección donde importa y señal rápida.
+          - text: Todas, siempre.
+            next: cola
+            effects: &a29
+              velocidad: -2
+            feedback: El pipeline vuelve a ser lento.
+          - text: Ninguna; todas por la noche.
+            next: cola
+            effects: &a30
+              confianza: -2
+            feedback: Los errores críticos se descubren al día siguiente.
+      cola:
+        text: Dos *pull requests* en verde por separado rompen la rama principal al combinarse. Pasa dos veces por semana. ¿Qué haces?
+        choices:
+          - text: Usar una cola de fusión que ejecute la suite sobre el resultado combinado antes de fusionar.
+            next: metricas
+            effects: &a31
+              confianza: 2
+              equipo: 1
+            feedback: La rama principal se mantiene en verde sin trabajo manual.
+          - text: Pedir a cada desarrollador que actualice su rama a mano antes de fusionar.
+            next: metricas
+            effects: &a32
+              equipo: -1
+            feedback: Funciona a medias y consume tiempo de todos.
+          - text: Aceptar que la rama principal se rompa a veces.
+            next: metricas
+            effects: &a33
+              confianza: -2
+            feedback: Todos los demás heredan el fallo.
+      metricas:
+        text: El pipeline está en 13 minutos y los fallos intermitentes en el 1,5 %. ¿Qué dejas en marcha?
+        choices:
+          - text: Un panel con la duración p95, la tasa de pruebas inestables y el tiempo hasta la señal, y una revisión semanal de la cuarentena.
+            next: final_ideal
+            effects: &a34
+              confianza: 1
+              equipo: 2
+            feedback: La mejora se mantiene porque se vigila.
+          - text: Un informe puntual a la dirección.
+            next: final_parcial
+            effects: &a35
+              equipo: -1
+            feedback: Sin seguimiento, la suite volverá a degradarse.
+          - text: Un objetivo de «100 % de ejecuciones en verde» con incentivos.
+            next: final_parcial
+            effects: &a36
+              equipo: -2
+            feedback: Incentiva borrar o desactivar pruebas para cumplirlo.
+      final_ideal:
+        text: Fin del trimestre.
+        ending:
+          title: Señal rápida y fiable
+          text: Mediste, separaste el ruido sin perder protección, ordenaste y paralelizaste el pipeline y dejaste métricas que el equipo vigila.
+          score: 1
+      final_parcial:
+        text: Fin del trimestre.
+        ending:
+          title: Más rápido, sin continuidad
+          text: El pipeline mejoró, pero falta un seguimiento sano para que no vuelva a degradarse.
+          score: 0.7
+      final_fragil:
+        text: Fin del trimestre.
+        ending:
+          title: Dinero o protección perdidos
+          text: Se gastó en máquinas, se ocultaron fallos o se quitó cobertura sin resolver la causa.
+          score: 0.4
+      final_caida:
+        text: Fin del trimestre.
+        ending:
+          title: CI decorativa
+          text: La CI sale verde pero ya no detecta errores reales, que llegan a producción.
+          score: 0.15
+  en:
+    title: A 50-minute pipeline nobody respects
+    intro: You join Finora, a *fintech* with 45 developers. Every *pull request* takes 50 minutes in CI and fails in one of every five runs with no real bug. The team reruns until it goes green. Leadership wants changes to reach production sooner without losing safety.
+    competencies:
+      - id: velocidad
+        label: Signal speed
+      - id: confianza
+        label: Signal reliability
+      - id: equipo
+        label: Team adoption
+    start: inicio
+    nodes:
+      inicio:
+        text: Where do you start?
+        choices:
+          - text: Measure duration per stage, intermittent failure rate per test and time to first signal.
+            next: medicion
+            effects: *a1
+            feedback: You know where the time goes before changing anything.
+          - text: Buy more powerful CI machines.
+            next: maquinas
+            effects: *a2
+            feedback: You spend before knowing what fails.
+          - text: Make no e2e test block merging.
+            next: sin_bloqueo
+            effects: *a3
+            feedback: You gain speed by removing protection.
+      maquinas:
+        text: Cost triples, the pipeline drops from 50 to 38 minutes and the intermittent failure rate does not change. What do you do?
+        choices:
+          - text: Now measure where the time goes and which tests fail.
+            next: medicion
+            effects: *a4
+            feedback: You correct course with data.
+          - text: Buy even more machines.
+            next: final_fragil
+            effects: *a5
+            feedback: More cost and the same failures.
+          - text: Remove the e2e block.
+            next: sin_bloqueo
+            effects: *a6
+            feedback: You speed up by removing the safety net.
+      sin_bloqueo:
+        text: Two weeks later, a bug in customer signup reaches production. An e2e test had caught it, but it did not block and nobody looked. What do you do?
+        choices:
+          - text: Make critical flows blocking again and measure before deciding anything else.
+            next: medicion
+            effects: *a7
+            feedback: You restore protection where it matters most.
+          - text: "Keep it that way: it was bad luck."
+            next: final_caida
+            effects: *a8
+            feedback: It will happen again.
+          - text: Add a manual QA review before every merge.
+            next: final_fragil
+            effects: *a9
+            feedback: Slow and without the reliability of an automated test.
+      medicion:
+        text: "The data: 70% of the time is 380 e2e tests; 22 of them cause 90% of intermittent failures; *lint* and types run last. What do you do with those 22 tests?"
+        choices:
+          - text: Quarantine them without blocking, with an owner and two weeks to fix or delete them.
+            next: etapas
+            effects: *a10
+            feedback: The noise leaves the blocking path without being lost.
+          - text: Delete all 22.
+            next: borrar_inestables
+            effects: *a11
+            feedback: Some of them protected critical flows.
+          - text: Configure 5 silent retries for the whole suite.
+            next: reintentos
+            effects: *a12
+            feedback: You hide real races.
+      borrar_inestables:
+        text: Three of the deleted tests covered payment and signup. A signup bug reaches production. What do you do?
+        choices:
+          - text: Restore them into quarantine and fix them with an owner and a date.
+            next: etapas
+            effects: *a13
+            feedback: You regain coverage of what is critical.
+          - text: Replace them with manual checks.
+            next: etapas
+            effects: *a14
+            feedback: Slow and easy to forget.
+          - text: Do nothing.
+            next: final_fragil
+            effects: *a15
+            feedback: The gap remains open.
+      reintentos:
+        text: CI goes green more often, but takes 12 minutes longer and a real race in payment passes on the third attempt. What do you do?
+        choices:
+          - text: Limit to 2 retries, report as *flaky* whatever passes on retry and quarantine the worst.
+            next: etapas
+            effects: *a16
+            feedback: Retrying becomes a signal again.
+          - text: Keep 5 retries.
+            next: final_fragil
+            effects: *a17
+            feedback: Slower and with hidden bugs.
+          - text: Raise to 10 retries.
+            next: final_caida
+            effects: *a18
+            feedback: The suite stops catching real intermittent bugs.
+      etapas:
+        text: How do you order the pipeline?
+        choices:
+          - text: Static, unit, integration and critical e2e, stopping at the first failure.
+            next: fragmentos
+            effects: *a19
+            feedback: A type error is caught in one minute, not fifty.
+          - text: Everything in parallel at once.
+            next: fragmentos
+            effects: *a20
+            feedback: Fast, but you pay for e2e even when *lint* fails.
+          - text: E2e first, because they matter most.
+            next: fragmentos
+            effects: *a21
+            feedback: The slowest, most expensive part blocks the cheapest signal.
+      fragmentos:
+        text: E2e tests still take 25 minutes on a single machine. What do you do?
+        choices:
+          - text: Shard them across 4 machines with parallel *workers* and cached dependencies and browsers.
+            next: seleccion
+            effects: *a22
+            feedback: Time drops without removing tests.
+          - text: Remove half at random.
+            next: seleccion
+            effects: *a23
+            feedback: You lose coverage without judgment.
+          - text: Accept the 25 minutes.
+            next: seleccion
+            effects: *a24
+            feedback: The signal still arrives late.
+      seleccion:
+        text: Developers want a first signal in under a minute. What do you propose?
+        choices:
+          - text: Run tests related to the changed files first and require the full suite before merging.
+            next: alcance_e2e
+            effects: *a25
+            feedback: Immediate feedback without giving up full protection.
+          - text: Run only related tests and never the full suite.
+            next: alcance_e2e
+            effects: *a26
+            feedback: Indirect effects slip through.
+          - text: Say it is not possible.
+            next: alcance_e2e
+            effects: *a27
+            feedback: A reasonable request goes unanswered.
+      alcance_e2e:
+        text: 380 e2e tests remain. Which run on every *pull request*?
+        choices:
+          - text: The 40 critical flows; the rest nightly, with alerts to their owners.
+            next: cola
+            effects: *a28
+            feedback: Protection where it matters and a fast signal.
+          - text: All of them, always.
+            next: cola
+            effects: *a29
+            feedback: The pipeline becomes slow again.
+          - text: None; all nightly.
+            next: cola
+            effects: *a30
+            feedback: Critical bugs are discovered the next day.
+      cola:
+        text: Two *pull requests* that are green separately break the main branch when combined. It happens twice a week. What do you do?
+        choices:
+          - text: Use a merge queue that runs the suite on the combined result before merging.
+            next: metricas
+            effects: *a31
+            feedback: The main branch stays green without manual work.
+          - text: Ask each developer to update their branch by hand before merging.
+            next: metricas
+            effects: *a32
+            feedback: It half works and eats everyone's time.
+          - text: Accept that the main branch sometimes breaks.
+            next: metricas
+            effects: *a33
+            feedback: Everyone else inherits the failure.
+      metricas:
+        text: The pipeline is at 13 minutes and intermittent failures at 1.5%. What do you leave in place?
+        choices:
+          - text: A dashboard with p95 duration, flaky test rate and time to signal, plus a weekly quarantine review.
+            next: final_ideal
+            effects: *a34
+            feedback: The improvement lasts because it is watched.
+          - text: A one-off report to leadership.
+            next: final_parcial
+            effects: *a35
+            feedback: Without follow-up, the suite will degrade again.
+          - text: A "100% green runs" target with incentives.
+            next: final_parcial
+            effects: *a36
+            feedback: It encourages deleting or disabling tests to hit it.
+      final_ideal:
+        text: End of the quarter.
+        ending:
+          title: Fast, reliable signal
+          text: You measured, separated the noise without losing protection, ordered and parallelized the pipeline and left metrics the team watches.
+          score: 1
+      final_parcial:
+        text: End of the quarter.
+        ending:
+          title: Faster, without continuity
+          text: The pipeline improved, but healthy follow-up to stop it degrading again is missing.
+          score: 0.7
+      final_fragil:
+        text: End of the quarter.
+        ending:
+          title: Money or protection lost
+          text: Money went on machines, failures were hidden or coverage was removed without solving the cause.
+          score: 0.4
+      final_caida:
+        text: End of the quarter.
+        ending:
+          title: Decorative CI
+          text: CI goes green but no longer catches real bugs, which reach production.
+          score: 0.15

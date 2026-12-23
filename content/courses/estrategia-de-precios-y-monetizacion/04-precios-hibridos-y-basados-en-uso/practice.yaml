@@ -1,0 +1,256 @@
+type: CODE
+shared:
+  language: javascript
+  entry: computeInvoice
+  visibleTests:
+    - name: "Uso dentro de lo incluido: solo la cuota base"
+      args:
+        - base: 299
+          included: 1000
+          tiers:
+            - upTo: 1000
+              price: 0.9
+            - upTo: 4000
+              price: 0.7
+            - upTo: null
+              price: 0.5
+          cap: null
+          credits: 0
+        - 800
+      expected:
+        overageUnits: 0
+        breakdown: []
+        overage: 0
+        capped: false
+        creditsApplied: 0
+        total: 299
+    - name: Excedente repartido en tres tramos
+      args:
+        - base: 299
+          included: 1000
+          tiers:
+            - upTo: 1000
+              price: 0.9
+            - upTo: 4000
+              price: 0.7
+            - upTo: null
+              price: 0.5
+          cap: null
+          credits: 0
+        - 6500
+      expected:
+        overageUnits: 5500
+        breakdown:
+          - units: 1000
+            amount: 900
+          - units: 3000
+            amount: 2100
+          - units: 1500
+            amount: 750
+        overage: 3750
+        capped: false
+        creditsApplied: 0
+        total: 4049
+    - name: Tope de gasto y créditos prepagados
+      args:
+        - base: 299
+          included: 1000
+          tiers:
+            - upTo: 1000
+              price: 0.9
+            - upTo: 4000
+              price: 0.7
+            - upTo: null
+              price: 0.5
+          cap: 1500
+          credits: 200
+        - 6500
+      expected:
+        overageUnits: 5500
+        breakdown:
+          - units: 1000
+            amount: 900
+          - units: 3000
+            amount: 2100
+          - units: 1500
+            amount: 750
+        overage: 3750
+        capped: true
+        creditsApplied: 200
+        total: 1599
+    - name: "Tramos que no crecen: entrada inválida"
+      args:
+        - base: 299
+          included: 1000
+          tiers:
+            - upTo: 4000
+              price: 0.7
+            - upTo: 1000
+              price: 0.9
+            - upTo: null
+              price: 0.5
+          cap: null
+          credits: 0
+        - 2000
+      expected:
+        error: invalid_input
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values:
+          - base: 299
+            included: 1000
+            tiers:
+              - upTo: 1000
+                price: 0.9
+              - upTo: 4000
+                price: 0.7
+              - upTo: null
+                price: 0.5
+            cap: null
+            credits: 0
+          - base: 299
+            included: 1000
+            tiers:
+              - upTo: 1000
+                price: 0.9
+              - upTo: 4000
+                price: 0.7
+              - upTo: null
+                price: 0.5
+            cap: 1500
+            credits: 200
+          - base: 49
+            included: 0
+            tiers:
+              - upTo: null
+                price: 0.12
+            cap: 30
+            credits: 0
+      - type: pick
+        values:
+          - 0
+          - 999
+          - 1000
+          - 1001
+          - 2000
+          - 4999
+          - 5000
+          - 12000
+    edgeCases:
+      - args:
+          - base: 299
+            included: 1000
+            tiers:
+              - upTo: 1000
+                price: 0.9
+              - upTo: 4000
+                price: 0.7
+              - upTo: null
+                price: 0.5
+            cap: null
+            credits: 0
+          - -5
+      - args:
+          - base: 49
+            included: 0
+            tiers:
+              - upTo: null
+                price: 0.12
+            cap: 30
+            credits: 0
+          - 300
+      - args:
+          - base: 299
+            included: 1000
+            tiers:
+              - upTo: 1000
+                price: 0.9
+              - upTo: 4000
+                price: 0.7
+              - upTo: null
+                price: 0.5
+            cap: 1500
+            credits: 5000
+          - 3000
+      - args:
+          - null
+          - 10
+    reference: |-
+      function computeInvoice(plan, usage) {
+        const isMoney = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+        const round2 = (v) => Math.round(v * 100) / 100;
+        if (!plan || typeof plan !== 'object' || !Number.isInteger(usage) || usage < 0) return { error: 'invalid_input' };
+        const { base, included, tiers, cap, credits } = plan;
+        if (!isMoney(base) || !Number.isInteger(included) || included < 0 || !isMoney(credits)) return { error: 'invalid_input' };
+        if (!(cap === null || isMoney(cap))) return { error: 'invalid_input' };
+        if (!Array.isArray(tiers) || tiers.length === 0) return { error: 'invalid_input' };
+        let previous = 0;
+        for (let i = 0; i < tiers.length; i += 1) {
+          const t = tiers[i];
+          const last = i === tiers.length - 1;
+          if (!t || !isMoney(t.price)) return { error: 'invalid_input' };
+          if (last ? t.upTo !== null : !(Number.isInteger(t.upTo) && t.upTo > previous)) return { error: 'invalid_input' };
+          if (!last) previous = t.upTo;
+        }
+        const overageUnits = Math.max(0, usage - included);
+        const breakdown = [];
+        let lower = 0;
+        for (const t of tiers) {
+          const upper = t.upTo === null ? Infinity : t.upTo;
+          const units = Math.min(overageUnits, upper) - lower;
+          if (units > 0) breakdown.push({ units, amount: round2(units * t.price) });
+          if (overageUnits <= upper) break;
+          lower = upper;
+        }
+        const overage = round2(breakdown.reduce((s, b) => s + b.amount, 0));
+        const capped = cap !== null && overage > cap;
+        const charged = capped ? cap : overage;
+        const creditsApplied = round2(Math.min(credits, charged));
+        const total = round2(base + charged - creditsApplied);
+        return { overageUnits, breakdown, overage, capped, creditsApplied, total };
+      }
+content:
+  es:
+    title: La factura híbrida de un agente de IA
+    instructions: |-
+      **Contexto:** Íñigo es cofundador de Atiendo, un agente de IA que resuelve consultas de clientes. Atiendo cobra una cuota base con resoluciones incluidas y, por encima, tramos graduados de precio por resolución. Algunos clientes tienen un tope de gasto mensual y créditos prepagados. Las facturas se calculan hoy a mano en una hoja de cálculo y ya ha habido errores. Vas a programar el cálculo.
+
+      Escribe `computeInvoice(plan, usage)`. `plan` tiene `base` (cuota fija), `included` (resoluciones incluidas), `tiers` (tramos de excedente), `cap` (tope del excedente o `null`) y `credits` (créditos prepagados en euros). `usage` son las resoluciones del mes.
+
+      1. **Entrada inválida** → `{ error: 'invalid_input' }` si: `plan` no es un objeto; `usage` no es un entero mayor o igual que 0; `base` o `credits` no son números finitos mayores o iguales que 0; `included` no es un entero mayor o igual que 0; `cap` no es `null` ni un número finito mayor o igual que 0; `tiers` está vacío; algún `price` no es un número finito mayor o igual que 0; los `upTo` de todos los tramos salvo el último no son enteros estrictamente crecientes y mayores que 0; o el último `upTo` no es `null`.
+      2. **Excedente:** `overageUnits = max(0, usage − included)`.
+      3. **Tramos graduados:** `upTo` es acumulado sobre el excedente. Cada tramo cobra solo las unidades que caen en él (por ejemplo, con `upTo` 1000 y 4000, las unidades 1–1000 van al primero y las 1001–4000 al segundo). El último tramo no tiene límite.
+      4. **`breakdown`:** lista de `{ units, amount }` solo para los tramos con unidades, con `amount` redondeado a 2 decimales.
+      5. **`overage`:** suma de los `amount`, redondeada a 2 decimales.
+      6. **Tope:** `capped` es `true` si `cap` no es `null` y `overage > cap`; en ese caso se cobra `cap` en lugar de `overage`.
+      7. **Créditos:** `creditsApplied = min(credits, excedente cobrado)`, redondeado a 2 decimales. Los créditos solo se aplican al excedente, nunca a la cuota base.
+      8. **`total`** = `base` + excedente cobrado − `creditsApplied`, redondeado a 2 decimales.
+
+      Devuelve `{ overageUnits, breakdown, overage, capped, creditsApplied, total }`.
+    starter: |
+      function computeInvoice(plan, usage) {
+        // 1. Validar  2. Excedente  3. Tramos graduados  4. Tope  5. Créditos  6. Total
+      }
+  en:
+    title: The hybrid bill for an AI agent
+    instructions: |-
+      **Context:** Íñigo is co-founder of Atiendo, an AI agent that resolves customer queries. Atiendo charges a base fee with included resolutions and, above that, graduated per-resolution price tiers. Some customers have a monthly spend cap and prepaid credits. Bills are currently calculated by hand in a spreadsheet, and there have already been errors. You are going to program the calculation.
+
+      Write `computeInvoice(plan, usage)`. `plan` has `base` (fixed fee), `included` (included resolutions), `tiers` (overage tiers), `cap` (overage cap or `null`) and `credits` (prepaid credits in euros). `usage` is the month's resolutions.
+
+      1. **Invalid input** → `{ error: 'invalid_input' }` if: `plan` is not an object; `usage` is not an integer greater than or equal to 0; `base` or `credits` are not finite numbers greater than or equal to 0; `included` is not an integer greater than or equal to 0; `cap` is neither `null` nor a finite number greater than or equal to 0; `tiers` is empty; any `price` is not a finite number greater than or equal to 0; the `upTo` of every tier except the last is not a strictly increasing integer greater than 0; or the last `upTo` is not `null`.
+      2. **Overage:** `overageUnits = max(0, usage − included)`.
+      3. **Graduated tiers:** `upTo` is cumulative over the overage. Each tier charges only the units that fall into it (for example, with `upTo` 1000 and 4000, units 1–1000 go to the first and 1001–4000 to the second). The last tier has no limit.
+      4. **`breakdown`:** a list of `{ units, amount }` only for tiers with units, with `amount` rounded to 2 decimals.
+      5. **`overage`:** the sum of the `amount`s, rounded to 2 decimals.
+      6. **Cap:** `capped` is `true` if `cap` is not `null` and `overage > cap`; in that case `cap` is charged instead of `overage`.
+      7. **Credits:** `creditsApplied = min(credits, overage charged)`, rounded to 2 decimals. Credits only apply to the overage, never to the base fee.
+      8. **`total`** = `base` + overage charged − `creditsApplied`, rounded to 2 decimals.
+
+      Return `{ overageUnits, breakdown, overage, capped, creditsApplied, total }`.
+    starter: |
+      function computeInvoice(plan, usage) {
+        // 1. Validate  2. Overage  3. Graduated tiers  4. Cap  5. Credits  6. Total
+      }

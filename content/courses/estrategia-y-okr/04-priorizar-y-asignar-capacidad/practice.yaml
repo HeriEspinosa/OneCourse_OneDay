@@ -1,0 +1,397 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    intro: 640 semanas-persona pedidas y 287 disponibles. Responde 10 preguntas al azar sobre capacidad real, reservas para operación y deuda, coste del retraso, CD3, RICE y renuncias; los números cambian en cada intento.
+    items:
+      - id: capacity
+        kind: numeric
+        prompt: Un equipo de **{p}** personas tiene un trimestre de 13 semanas. Las ausencias restan un **{a}** % y, de lo que queda, se reserva un **{r}** % para operación y deuda técnica. ¿Cuántas semanas-persona quedan para nuevas apuestas? (1 decimal)
+        vars:
+          p:
+            min: 10
+            max: 60
+            step: 1
+          a:
+            min: 5
+            max: 12
+            step: 1
+          r:
+            min: 25
+            max: 50
+            step: 5
+        answer: round(p * 13 * (1 - a / 100) * (1 - r / 100), 1)
+        tolerance: 0.1
+        unit: semanas-persona
+        explanation: Capacidad bruta × (1 − ausencias) × (1 − reserva).
+      - id: cd3
+        kind: numeric
+        prompt: Una iniciativa tiene un coste del retraso de **{c}** € por semana y dura **{d}** semanas. ¿Cuál es su CD3? (2 decimales)
+        vars:
+          c:
+            min: 5000
+            max: 50000
+            step: 1000
+          d:
+            min: 1
+            max: 20
+            step: 1
+        answer: round(c / d / 1000, 2)
+        tolerance: 0.01
+        unit: miles de € por semana de trabajo
+        explanation: CD3 = coste del retraso ÷ duración. Aquí, en miles de euros.
+      - id: rice
+        kind: numeric
+        prompt: Una mejora alcanza a **{r}** usuarios por trimestre, con impacto **{i}**, confianza del **{c}** % y un esfuerzo de **{e}** meses-persona. ¿Cuál es su puntuación RICE? (1 decimal)
+        vars:
+          r:
+            min: 500
+            max: 5000
+            step: 100
+          i:
+            min: 0.5
+            max: 3
+            step: 0.5
+          c:
+            min: 50
+            max: 100
+            step: 10
+          e:
+            min: 1
+            max: 10
+            step: 1
+        answer: round(r * i * (c / 100) / e, 1)
+        tolerance: 0.1
+        unit: ""
+        explanation: RICE = alcance × impacto × confianza ÷ esfuerzo.
+      - id: first
+        kind: single
+        prompt: Con CD3 de 6 (integración bancaria), 5 (nóminas) y 2,5 (aplicación móvil), ¿qué va primero?
+        options:
+          - text: La integración bancaria
+            correct: true
+          - text: La aplicación móvil, por su mayor coste del retraso
+          - text: Nóminas
+          - text: Las tres a la vez
+        explanation: Primero lo que más valor libera por semana de trabajo.
+      - id: no-reserve
+        kind: single
+        prompt: ¿Qué pasa si no se reserva capacidad para operación?
+        options:
+          - text: Las incidencias consumen la capacidad de los proyectos sin que nadie lo decida
+            correct: true
+          - text: Los proyectos van más rápido
+          - text: Desaparecen las incidencias
+          - text: Nada
+        explanation: La operación no desaparece por no planificarla.
+      - id: wip
+        kind: single
+        prompt: ¿Por qué conviene limitar el trabajo en curso?
+        options:
+          - text: Porque empezar muchos proyectos a la vez alarga todos
+            correct: true
+          - text: Porque reduce la plantilla necesaria
+          - text: Porque elimina la deuda técnica
+          - text: Porque lo exige la normativa
+        explanation: Terminar pocos libera valor antes.
+      - id: cost-of-delay
+        kind: single
+        prompt: ¿Qué pregunta responde el coste del retraso?
+        options:
+          - text: ¿Cuánto perdemos cada semana que esto no está?
+            correct: true
+          - text: ¿Cuánto cuesta construirlo?
+          - text: ¿Quién lo ha pedido?
+          - text: ¿Qué tecnología usaremos?
+        explanation: Ingresos que no llegan, riesgos, clientes que se van.
+      - id: loudest
+        kind: single
+        prompt: Un director presiona mucho para que su proyecto vaya primero. ¿Qué haces?
+        options:
+          - text: Compararlo con el resto usando el mismo criterio y supuestos visibles
+            correct: true
+          - text: Ponerlo primero para evitar el conflicto
+          - text: Rechazarlo sin analizarlo
+          - text: Hacerlo en paralelo con todo lo demás
+        explanation: El mismo criterio para todos.
+      - id: score-truth
+        kind: single
+        prompt: ¿Cómo usar una puntuación RICE o WSJF?
+        options:
+          - text: Para ordenar la conversación y hacer visibles los supuestos
+            correct: true
+          - text: Como verdad absoluta que sustituye al criterio
+          - text: Solo para proyectos técnicos
+          - text: Para decidir los bonos
+        explanation: Los métodos no sustituyen al criterio.
+      - id: deductions
+        kind: multiple
+        prompt: ¿Qué se descuenta de la capacidad bruta para obtener la real?
+        options:
+          - text: Ausencias
+            correct: true
+          - text: Operación e incidencias
+            correct: true
+          - text: Deuda técnica
+            correct: true
+          - text: Las peticiones de los directores
+          - text: El presupuesto de marketing
+        explanation: Lo que queda es para nuevas apuestas.
+      - id: trade-off-list
+        kind: multiple
+        prompt: ¿Qué debe incluir una lista de renuncias?
+        options:
+          - text: Qué no se hará
+            correct: true
+          - text: Por qué
+            correct: true
+          - text: Cuándo se revisará
+            correct: true
+          - text: Quién tuvo la culpa
+          - text: Una promesa de hacerlo todo más adelante
+        explanation: Así nadie trabaja en algo descartado.
+      - id: prioritize
+        kind: order
+        prompt: Ordena una priorización trimestral.
+        steps:
+          - Calcular la capacidad bruta
+          - Descontar ausencias, operación y deuda técnica
+          - Estimar coste del retraso y duración de cada iniciativa
+          - Ordenar por CD3 y revisar supuestos
+          - Publicar el plan y la lista de renuncias
+        explanation: De la capacidad real a las renuncias.
+      - id: cd3-steps
+        kind: order
+        prompt: Ordena el cálculo del CD3 para comparar iniciativas.
+        steps:
+          - Estimar el valor perdido por semana de retraso
+          - Estimar la duración
+          - Dividir el coste del retraso entre la duración
+          - Ordenar de mayor a menor
+        explanation: Mayor CD3, antes.
+      - id: cd3-name
+        kind: fill
+        prompt: El coste del retraso dividido por la duración se abrevia ______.
+        accept:
+          - CD3
+        explanation: "*Cost of delay divided by duration*."
+      - id: wsjf
+        kind: fill
+        prompt: El método *Weighted Shortest Job First* se abrevia ______.
+        accept:
+          - WSJF
+        explanation: Prioriza trabajos con alto coste del retraso y corta duración.
+      - id: biggest-first
+        kind: truefalse
+        prompt: La iniciativa con el mayor coste del retraso siempre debe ir primero.
+        answer: false
+        explanation: Si dura mucho, puede bloquear otras que liberan más valor por semana.
+      - id: reserve-range
+        kind: single
+        prompt: ¿Qué reserva para operación es habitual en muchos equipos?
+        options:
+          - text: Entre el 20 % y el 30 %
+            correct: true
+          - text: El 0 %
+          - text: El 80 %
+          - text: Exactamente el 50 % siempre
+        explanation: Depende del equipo; lo importante es hacerla explícita.
+    itemsPerAttempt: 10
+  en:
+    intro: 640 person-weeks requested and 287 available. Answer 10 random questions on real capacity, reserves for operations and debt, cost of delay, CD3, RICE and trade-offs; the numbers change on every attempt.
+    items:
+      - id: capacity
+        kind: numeric
+        prompt: A team of **{p}** people has a 13-week quarter. Absences take away **{a}**% and, of what remains, **{r}**% is reserved for operations and technical debt. How many person-weeks are left for new bets? (1 decimal)
+        vars:
+          p:
+            min: 10
+            max: 60
+            step: 1
+          a:
+            min: 5
+            max: 12
+            step: 1
+          r:
+            min: 25
+            max: 50
+            step: 5
+        answer: round(p * 13 * (1 - a / 100) * (1 - r / 100), 1)
+        tolerance: 0.1
+        unit: person-weeks
+        explanation: Gross capacity × (1 − absences) × (1 − reserve).
+      - id: cd3
+        kind: numeric
+        prompt: An initiative has a cost of delay of **{c}** € per week and lasts **{d}** weeks. What is its CD3? (2 decimals)
+        vars:
+          c:
+            min: 5000
+            max: 50000
+            step: 1000
+          d:
+            min: 1
+            max: 20
+            step: 1
+        answer: round(c / d / 1000, 2)
+        tolerance: 0.01
+        unit: thousand € per week of work
+        explanation: CD3 = cost of delay ÷ duration. Here, in thousands of euros.
+      - id: rice
+        kind: numeric
+        prompt: An improvement reaches **{r}** users per quarter, with impact **{i}**, **{c}**% confidence and an effort of **{e}** person-months. What is its RICE score? (1 decimal)
+        vars:
+          r:
+            min: 500
+            max: 5000
+            step: 100
+          i:
+            min: 0.5
+            max: 3
+            step: 0.5
+          c:
+            min: 50
+            max: 100
+            step: 10
+          e:
+            min: 1
+            max: 10
+            step: 1
+        answer: round(r * i * (c / 100) / e, 1)
+        tolerance: 0.1
+        unit: ""
+        explanation: RICE = reach × impact × confidence ÷ effort.
+      - id: first
+        kind: single
+        prompt: With CD3 of 6 (bank integration), 5 (payroll) and 2.5 (mobile app), which goes first?
+        options:
+          - text: The bank integration
+            correct: true
+          - text: The mobile app, because of its higher cost of delay
+          - text: Payroll
+          - text: All three at once
+        explanation: First, what releases the most value per week of work.
+      - id: no-reserve
+        kind: single
+        prompt: What happens if no capacity is reserved for operations?
+        options:
+          - text: Incidents consume project capacity without anyone deciding it
+            correct: true
+          - text: Projects go faster
+          - text: Incidents disappear
+          - text: Nothing
+        explanation: Operations does not disappear by not planning for it.
+      - id: wip
+        kind: single
+        prompt: Why limit work in progress?
+        options:
+          - text: Because starting many projects at once makes all of them longer
+            correct: true
+          - text: Because it reduces the headcount needed
+          - text: Because it removes technical debt
+          - text: Because regulation requires it
+        explanation: Finishing a few releases value sooner.
+      - id: cost-of-delay
+        kind: single
+        prompt: Which question does cost of delay answer?
+        options:
+          - text: How much do we lose every week this is not done?
+            correct: true
+          - text: How much does it cost to build?
+          - text: Who asked for it?
+          - text: Which technology will we use?
+        explanation: Revenue that does not arrive, risks, customers who leave.
+      - id: loudest
+        kind: single
+        prompt: A director pushes hard for their project to go first. What do you do?
+        options:
+          - text: Compare it with the rest using the same criteria and visible assumptions
+            correct: true
+          - text: Put it first to avoid conflict
+          - text: Reject it without analysis
+          - text: Run it in parallel with everything else
+        explanation: The same criteria for everyone.
+      - id: score-truth
+        kind: single
+        prompt: How should a RICE or WSJF score be used?
+        options:
+          - text: To structure the conversation and make assumptions visible
+            correct: true
+          - text: As absolute truth that replaces judgment
+          - text: Only for technical projects
+          - text: To decide bonuses
+        explanation: Methods do not replace judgment.
+      - id: deductions
+        kind: multiple
+        prompt: What is subtracted from gross capacity to get real capacity?
+        options:
+          - text: Absences
+            correct: true
+          - text: Operations and incidents
+            correct: true
+          - text: Technical debt
+            correct: true
+          - text: Directors' requests
+          - text: The marketing budget
+        explanation: What remains is for new bets.
+      - id: trade-off-list
+        kind: multiple
+        prompt: What should a list of trade-offs include?
+        options:
+          - text: What will not be done
+            correct: true
+          - text: Why
+            correct: true
+          - text: When it will be reviewed
+            correct: true
+          - text: Who was to blame
+          - text: A promise to do everything later
+        explanation: So nobody works on something ruled out.
+      - id: prioritize
+        kind: order
+        prompt: Put a quarterly prioritization in order.
+        steps:
+          - Calculate gross capacity
+          - Subtract absences, operations and technical debt
+          - Estimate each initiative's cost of delay and duration
+          - Rank by CD3 and review assumptions
+          - Publish the plan and the list of trade-offs
+        explanation: From real capacity to trade-offs.
+      - id: cd3-steps
+        kind: order
+        prompt: Put the CD3 calculation for comparing initiatives in order.
+        steps:
+          - Estimate the value lost per week of delay
+          - Estimate the duration
+          - Divide cost of delay by duration
+          - Rank from highest to lowest
+        explanation: Highest CD3 first.
+      - id: cd3-name
+        kind: fill
+        prompt: Cost of delay divided by duration is abbreviated ______.
+        accept:
+          - CD3
+        explanation: Proposed by Don Reinertsen.
+      - id: wsjf
+        kind: fill
+        prompt: Weighted Shortest Job First is abbreviated ______.
+        accept:
+          - WSJF
+        explanation: It favors work with high cost of delay and short duration.
+      - id: biggest-first
+        kind: truefalse
+        prompt: The initiative with the highest cost of delay should always go first.
+        answer: false
+        explanation: If it takes long, it can block others that release more value per week.
+      - id: reserve-range
+        kind: single
+        prompt: What reserve for operations is common in many teams?
+        options:
+          - text: Between 20% and 30%
+            correct: true
+          - text: 0%
+          - text: 80%
+          - text: Exactly 50% always
+        explanation: It depends on the team; what matters is making it explicit.
+    itemsPerAttempt: 10

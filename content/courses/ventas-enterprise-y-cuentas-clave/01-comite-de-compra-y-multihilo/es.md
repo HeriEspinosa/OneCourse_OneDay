@@ -2,37 +2,80 @@
 title: Comité de compra y multithreading en cuentas enterprise
 slug: comite-de-compra-y-multihilo
 objective: Mapear el comité de compra enterprise, validar un campeón real y ejecutar multithreading para eliminar el riesgo de contacto único.
-minutes: 45
+minutes: 50
 ---
 
-## Por qué fracasan las ventas enterprise de un solo hilo
+## Situación real
 
-En ventas transaccionales decide una persona con tarjeta corporativa. En una cuenta enterprise —contratos anuales de decenas o cientos de miles de dólares—, la decisión recae en un **comité de compra** de entre 6 y 10 perfiles de negocio, finanzas, tecnología, seguridad, compras y legal. Cada área evalúa un riesgo distinto y varias poseen poder de veto aunque no controlen el presupuesto.
+Andrés, ejecutivo de cuentas en AtlasGrid, lleva cuatro meses trabajando una oportunidad de 240.000 USD anuales con Grupo Meridian. Su único contacto es Javier, jefe de proyectos de operaciones: responde rápido, asiste a todas las demos y dice que «al director financiero le va a encantar». Andrés tiene la oportunidad en el forecast con un 80 % de probabilidad. Un lunes, Javier no contesta. Una semana después, Andrés se entera por LinkedIn de que Javier ha cambiado de empresa. Nadie más en Meridian conoce la propuesta, y el director financiero nunca la vio.
 
-Depender de un único contacto (*single-threading*) es la causa más frecuente de tratos estancados o perdidos sin explicación: si esa persona cambia de puesto, pierde prioridad interna o no sabe defender el caso frente al director financiero, toda la oportunidad se detiene en silencio.
+## El concepto
 
-## Mapa de poder: roles clave del comité
+**Por qué falla el hilo único.** En una venta transaccional decide una persona. En una cuenta enterprise, con contratos anuales de decenas o cientos de miles de dólares, decide un **comité de compra**: según Gartner, en una compra B2B compleja suelen participar entre 6 y 10 personas de negocio, finanzas, tecnología, seguridad, compras y legal. Varias pueden vetar aunque no controlen el presupuesto.
 
-En marcos enterprise como **MEDDPICC**, cada rol del comité cumple una función específica y exige evidencia adaptada a sus incentivos:
+Depender de un único contacto (*single-threading*) es una de las causas más frecuentes de oportunidades estancadas o perdidas: si esa persona cambia de puesto, pierde prioridad o no sabe defender el caso ante finanzas, la oportunidad se detiene en silencio.
 
-| Rol en el comité | Poder real | Qué le importa | Riesgo si lo ignoras |
+**El mapa de poder.** Marcos de calificación como **MEDDPICC** obligan a identificar a cada rol y lo que le importa:
+
+| Rol | Poder real | Qué le importa | Riesgo si se ignora |
 |---|---|---|---|
-| **Comprador económico (EB)** | Aprueba, crea o reasigna presupuesto; da el sí definitivo | Retorno financiero, plazo de recuperación y riesgo sobre prioridades ejecutivas | El proyecto muere en comité de inversión por falta de patrocinio |
-| **Campeón real** | Influencia interna, acceso a dirección y venta activa cuando tú no estás | Resolver un problema ligado a sus objetivos y ganar visibilidad positiva | Crees tener tracción cuando nadie defiende tu propuesta por dentro |
-| **Simpatizante (Coach)** | Ninguno o muy limitado; aporta contexto pero no gasta capital político | Evitar conflictos y explorar soluciones interesantes | Te da optimismo falso y te aísla de quienes realmente deciden |
-| **Evaluadores técnicos y usuarios** | Validan encaje operativo, integraciones y carga de migración | Flujos sin fricción, adopción real y menor trabajo manual | Veto técnico por deuda operativa o resistencia al cambio |
-| **Seguridad (InfoSec) y TI** | Poder de veto técnico y regulatorio | Protección de datos, SOC 2/ISO 27001, SSO/SAML, DPA y subprocesadores | Bloqueo tardío de 4 a 8 semanas por hallazgos de cumplimiento |
-| **Compras y Legal** | Controlan condiciones comerciales, riesgo contractual y emisión de PO | Precio, tope de responsabilidad, SLA, plazos de pago y cláusulas de salida | Redlines eternos y presión de descuento unilateral al cierre |
+| Comprador económico | Aprueba o reasigna el presupuesto; da el sí final | Retorno, plazo de recuperación, riesgo | El proyecto muere en el comité de inversión |
+| Campeón | Influencia interna y vende cuando no estás | Resolver un problema ligado a sus objetivos | Crees tener apoyo y nadie defiende la propuesta |
+| Simpatizante (*coach*) | Aporta contexto, no gasta capital político | Evitar conflictos | Optimismo falso y aislamiento |
+| Evaluadores técnicos y usuarios | Validan el encaje operativo | Adopción, integraciones, menos trabajo manual | Veto técnico o resistencia al cambio |
+| Seguridad y TI | Veto técnico y regulatorio | SOC 2, ISO 27001, SSO, DPA | Bloqueo tardío de 4 a 8 semanas |
+| Compras y legal | Condiciones, riesgo contractual y orden de compra | Precio, responsabilidad, SLA, pagos | Negociaciones eternas y presión de descuento |
 
-## Campeón real frente a simpatizante y ejecución multihilo
+**Campeón real frente a simpatizante.** Un contacto amable que responde rápido no es necesariamente un campeón. Un campeón real supera tres pruebas: tiene **interés personal y profesional** en el resultado, **credibilidad interna** y **vende activamente** en reuniones donde no estás. La forma de comprobarlo es pedir compromisos:
 
-Un error habitual consiste en llamar «campeón» a cualquier contacto amable que responde rápido tus correos. Un campeón real supera tres pruebas verificables: tiene **interés personal y profesional** en el resultado, posee **credibilidad interna** y **vende activamente por ti** en reuniones cerradas.
+- Coescribir el caso de negocio con métricas internas.
+- Explicar el circuito de aprobación y quién firma.
+- Facilitar una reunión con el comprador económico.
 
-- ✗ **Confiar en «envíame la propuesta y yo la paso al CFO»**: un simpatizante reenvía un PDF sin contexto financiero; la dirección ve solo un coste y descarta el proyecto.
-- ✗ **Dejar Seguridad, Legal y Compras para el final**: tratar a estos equipos como trámite administrativo garantiza deslizamientos de trimestre.
-- ✓ **Probar al campeón con compromisos reales**: pídele co-escribir el caso de negocio con métricas internas, explicar el circuito de aprobación y facilitar una llamada breve con el comprador económico.
-- ✓ **Practicar multithreading con propósito**: construye 3 o 4 hilos activos en paralelo (negocio, dirección financiera, ingeniería/seguridad y compras), adaptando el mensaje al indicador de cada rol y conectando pares (tu ingeniero de soluciones con su arquitecto; tu directivo con su VP).
+Si la persona evita estos compromisos, probablemente es un simpatizante.
 
-:::callout[Nunca saltes por encima de tu campeón]{type="warning"}
-Hacer multithreading no significa escribir a escondidas al CFO para presionar a tu contacto principal. Pide siempre acceso conjunto presentando la sesión ejecutiva como una forma de proteger el proyecto del campeón: «Preparemos un resumen financiero de una página y validemos en 15 minutos con tu CFO las métricas que espera ver el comité».
+**Multihilo con propósito.** Se construyen 3 o 4 relaciones activas en paralelo (negocio, finanzas, tecnología y seguridad, compras), con un mensaje adaptado a cada rol, y se conectan pares: el ingeniero de soluciones con su arquitecto, la dirección de AtlasGrid con la de Meridian.
+
+**Sin saltarse al campeón.** Multihilo no es escribir a escondidas al director financiero. Se pide acceso conjunto, presentando la reunión como una forma de proteger el proyecto del campeón: «Preparemos un resumen financiero de una página y validemos en 15 minutos con tu director financiero las métricas que espera el comité».
+
+## Ejemplo trabajado
+
+Andrés recupera la oportunidad y cambia su forma de trabajar.
+
+1. **Mapa.** Con la ayuda de un antiguo compañero de Javier, identifica a Lucía (vicepresidenta de operaciones y dueña del problema), a Carlos (director financiero y comprador económico), a la responsable de seguridad y al equipo de compras.
+2. **Prueba de campeón.** Pide a Lucía que coescriba el caso de negocio. Lucía aporta un dato interno: la auditoría regulatoria del año pasado costó 380.000 USD en horas extra y multas. Acepta presentar el caso a Carlos.
+3. **Acceso al comprador económico.** Lucía y Andrés presentan a Carlos un resumen de una página: retorno en 9 meses y reducción del riesgo de la próxima auditoría.
+4. **Hilos paralelos.** El ingeniero de soluciones se reúne con seguridad; la responsable de éxito de clientes con los usuarios clave; Andrés, con compras, para conocer el proceso de alta de proveedores.
+5. **Forecast honesto.** Mientras no se valida el acceso a Carlos, la oportunidad baja de *Commit* a *Pipeline*.
+
+La oportunidad se firma tres semanas más tarde de lo previsto inicialmente, pero con cuatro hilos activos y sin sorpresas.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Un solo contacto | Si se va, la oportunidad muere | 3–4 hilos activos |
+| Confundir simpatía con apoyo | Optimismo falso | Probar al campeón con compromisos |
+| «Envíame la propuesta y la paso al director financiero» | El PDF llega sin contexto | Presentar juntos al comprador económico |
+| Seguridad, legal y compras al final | Retrasos de semanas | Involucrarlos desde la evaluación |
+| Saltarse al campeón | Rompe la confianza | Pedir acceso conjunto |
+| Mismo mensaje para todos | No conecta con cada rol | Adaptar al indicador de cada rol |
+
+## Criterio profesional
+
+Quien vende a cuentas enterprise con criterio mapea el comité de compra desde el principio, distingue al campeón real del simpatizante mediante compromisos concretos y construye varios hilos con mensajes adaptados a cada rol. Consigue el acceso al comprador económico a través del campeón, no a sus espaldas, y refleja en el forecast el riesgo real de cada oportunidad.
+
+## Checklist
+
+- [ ] El comité de compra está mapeado con nombres y roles.
+- [ ] Se conoce al comprador económico y el circuito de aprobación.
+- [ ] El campeón ha superado pruebas de compromiso.
+- [ ] Hay al menos 3 hilos activos.
+- [ ] Seguridad, legal y compras participan desde la evaluación.
+- [ ] Cada rol recibe un mensaje adaptado.
+- [ ] El acceso al comprador económico es conjunto con el campeón.
+- [ ] El forecast refleja el riesgo de un solo hilo.
+
+:::callout[Idea clave]{type="key"}
+Una oportunidad enterprise con un solo contacto es una oportunidad en riesgo. Mapea el comité, prueba al campeón con compromisos reales y construye varios hilos, sin saltarte nunca a quien te abrió la puerta.
 :::

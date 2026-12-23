@@ -1,0 +1,337 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Navegación instantánea con bfcache y Speculation Rules
+    intro: Cada vuelta a la portada del periódico tardaba 1,8 s en móvil porque la página se cargaba de nuevo. Responde 10 preguntas al azar sobre la caché atrás/adelante, Speculation Rules, prerenderizado y medición por tipo de navegación.
+    itemsPerAttempt: 10
+    items:
+      - id: bfcache-what
+        kind: single
+        prompt: ¿Qué guarda la caché atrás/adelante (bfcache)?
+        options:
+          - text: "Una instantánea en memoria de la página: DOM, estado de JavaScript y posición de desplazamiento"
+            correct: true
+          - text: Solo el HTML en la caché HTTP
+          - text: Las imágenes de la página en disco
+          - text: Las *cookies* de la sesión
+        explanation: Por eso la restauración es instantánea y no ejecuta los *scripts* de arranque.
+      - id: unload-blocker
+        kind: single
+        prompt: La portada nunca entra en la bfcache y tiene un manejador `unload` de analítica. ¿Qué haces?
+        options:
+          - text: Sustituirlo por `pagehide` o `visibilitychange`
+            correct: true
+          - text: "Añadir `Cache-Control: no-store`"
+          - text: Moverlo a `DOMContentLoaded`
+          - text: "Nada: `unload` no afecta a la bfcache"
+        explanation: "`unload` es la causa más común de que una página no sea apta."
+      - id: persisted
+        kind: single
+        prompt: ¿Cómo detectas que una página se ha restaurado desde la bfcache?
+        options:
+          - text: Con el evento `pageshow` y `event.persisted === true`
+            correct: true
+          - text: Con el evento `load`
+          - text: Con `DOMContentLoaded`
+          - text: Comprobando `document.referrer`
+        explanation: Es el momento de refrescar datos que puedan haber caducado.
+      - id: no-store-chrome
+        kind: single
+        prompt: "¿Qué hace Chrome desde 2025 con documentos `Cache-Control: no-store`?"
+        options:
+          - text: Permite la bfcache en la mayoría de los casos, expulsa la página si cambian las *cookies* y la limita a 3 minutos
+            correct: true
+          - text: Los bloquea siempre de la bfcache
+          - text: Los guarda 10 minutos sin condiciones
+          - text: Ignora la cabecera por completo
+        explanation: Otros navegadores pueden seguir bloqueándolos; conviene no abusar de `no-store`.
+      - id: diagnose
+        kind: single
+        prompt: ¿Dónde compruebas si una página es apta para la bfcache y por qué no?
+        options:
+          - text: En DevTools, en Application › Back/forward cache, y en campo con `notRestoredReasons`
+            correct: true
+          - text: Solo en Lighthouse
+          - text: En la consola de Search Console
+          - text: No hay forma de saberlo
+        explanation: DevTools da el motivo concreto; el API lo mide con usuarios reales.
+      - id: prefetch-vs-prerender
+        kind: single
+        prompt: ¿Qué diferencia hay entre `prefetch` y `prerender` en Speculation Rules?
+        options:
+          - text: "`prefetch` descarga el documento; `prerender` carga y renderiza la página entera en segundo plano"
+            correct: true
+          - text: Son sinónimos
+          - text: "`prerender` solo descarga imágenes"
+          - text: "`prefetch` ejecuta JavaScript y `prerender` no"
+        explanation: El prerenderizado es más rápido al navegar, pero más caro si no se usa.
+      - id: eagerness
+        kind: single
+        prompt: '¿Cuándo especula una regla con `eagerness: "moderate"`?'
+        options:
+          - text: Al mantener el puntero sobre el enlace
+            correct: true
+          - text: En cuanto se procesan las reglas
+          - text: Solo al completar el clic
+          - text: Al cerrar la pestaña
+        explanation: "`conservative` espera a que se empiece a pulsar; `eager` e `immediate` no esperan."
+      - id: support
+        kind: single
+        prompt: Un 30 % de tus usuarios usa Safari. ¿Qué pasa con el bloque `<script type="speculationrules">`?
+        options:
+          - text: "Los navegadores sin soporte lo ignoran: es mejora progresiva"
+            correct: true
+          - text: Rompe la página en Safari
+          - text: Safari lo convierte en `prefetch` normal
+          - text: Hay que eliminarlo para no tener errores
+        explanation: Speculation Rules solo funciona en Chromium; se detecta con `HTMLScriptElement.supports`.
+      - id: prerender-analytics
+        kind: single
+        prompt: ¿Cómo evitas contar visitas de páginas prerenderizadas que nadie llega a ver?
+        options:
+          - text: Comprobando `document.prerendering` y esperando al evento `prerenderingchange`
+            correct: true
+          - text: Desactivando la analítica en todo el sitio
+          - text: Contando solo en `unload`
+          - text: "No hace falta: el prerenderizado no ejecuta JavaScript"
+        explanation: El prerenderizado sí ejecuta JavaScript.
+      - id: websocket
+        kind: single
+        prompt: La portada mantiene un WebSocket de última hora. ¿Cómo lo haces compatible con la bfcache?
+        options:
+          - text: Cerrarlo en `pagehide` y reabrirlo en `pageshow`
+            correct: true
+          - text: Mantenerlo abierto siempre
+          - text: Sustituirlo por `unload`
+          - text: Añadir `no-store` al documento
+        explanation: Las conexiones abiertas impiden congelar la página.
+      - id: never-speculate
+        kind: multiple
+        prompt: ¿Qué URLs deben quedar fuera de las reglas de especulación?
+        options:
+          - text: "`/cuenta/cerrar-sesion`"
+            correct: true
+          - text: "`/carrito/anadir?id=7`"
+            correct: true
+          - text: "`/noticias/elecciones`"
+          - text: "`/seccion/deportes`"
+        explanation: Nunca se especula con URLs que cambian estado.
+      - id: navigation-types
+        kind: multiple
+        prompt: ¿Qué tipos de navegación conviene separar en el RUM?
+        options:
+          - text: Navegaciones normales
+            correct: true
+          - text: Restauraciones desde la bfcache
+            correct: true
+          - text: Páginas prerenderizadas
+            correct: true
+          - text: Navegaciones con el ratón izquierdo
+          - text: Navegaciones en horario laboral
+        explanation: Mezclarlas en un promedio oculta experiencias muy distintas.
+      - id: bfcache-fix
+        kind: order
+        prompt: Ordena cómo hacer apta la portada para la bfcache.
+        steps:
+          - Comprobar el motivo en DevTools
+          - Sustituir `unload` por `pagehide`
+          - Cerrar las conexiones abiertas en `pagehide`
+          - Refrescar los datos en `pageshow` si `persisted` es `true`
+          - Medir las restauraciones en el RUM
+        explanation: Primero el diagnóstico, después las causas y al final la medición.
+      - id: speculation-rollout
+        kind: order
+        prompt: Ordena cómo introducir Speculation Rules con seguridad.
+        steps:
+          - Identificar las navegaciones más predecibles
+          - Escribir la regla con un patrón acotado y `moderate`
+          - Excluir las URLs que cambian estado
+          - Adaptar la analítica y la publicidad al prerenderizado
+          - Medir el beneficio y el coste
+        explanation: Especular sin medir el coste puede salir caro.
+      - id: persisted-prop
+        kind: fill
+        prompt: En `pageshow`, la propiedad `event.______` vale `true` si la página viene de la bfcache.
+        accept:
+          - persisted
+        explanation: Se usa para refrescar datos al volver.
+      - id: script-type
+        kind: fill
+        prompt: 'Completa la etiqueta: `<script type="______">` declara reglas de especulación.'
+        accept:
+          - speculationrules
+        explanation: Su contenido es JSON.
+      - id: immediate-all
+        kind: truefalse
+        prompt: 'Usar `eagerness: "immediate"` en todos los enlaces es la configuración recomendada para cualquier sitio.'
+        answer: false
+        explanation: Gasta red y servidor en páginas que nadie abre; se acota con patrones y `moderate` o `conservative`.
+  en:
+    title: Instant navigation with bfcache and Speculation Rules
+    intro: Every return to the newspaper home page took 1.8 s on mobile because the page loaded again. Answer 10 random questions on the back/forward cache, Speculation Rules, prerendering and measuring by navigation type.
+    itemsPerAttempt: 10
+    items:
+      - id: bfcache-what
+        kind: single
+        prompt: What does the back/forward cache (bfcache) store?
+        options:
+          - text: "An in-memory snapshot of the page: DOM, JavaScript state and scroll position"
+            correct: true
+          - text: Only the HTML in the HTTP cache
+          - text: The page images on disk
+          - text: The session cookies
+        explanation: That is why restoring is instant and startup *scripts* do not run.
+      - id: unload-blocker
+        kind: single
+        prompt: The home page never enters the bfcache and has an analytics `unload` handler. What do you do?
+        options:
+          - text: Replace it with `pagehide` or `visibilitychange`
+            correct: true
+          - text: "Add `Cache-Control: no-store`"
+          - text: Move it to `DOMContentLoaded`
+          - text: "Nothing: `unload` does not affect the bfcache"
+        explanation: "`unload` is the most common reason a page is not eligible."
+      - id: persisted
+        kind: single
+        prompt: How do you detect that a page was restored from the bfcache?
+        options:
+          - text: With the `pageshow` event and `event.persisted === true`
+            correct: true
+          - text: With the `load` event
+          - text: With `DOMContentLoaded`
+          - text: By checking `document.referrer`
+        explanation: It is the moment to refresh data that may have gone stale.
+      - id: no-store-chrome
+        kind: single
+        prompt: "What has Chrome done since 2025 with `Cache-Control: no-store` documents?"
+        options:
+          - text: Allows the bfcache in most cases, evicts the page if cookies change and limits it to 3 minutes
+            correct: true
+          - text: Always blocks them from the bfcache
+          - text: Stores them for 10 minutes unconditionally
+          - text: Ignores the header entirely
+        explanation: Other browsers may still block them; avoid overusing `no-store`.
+      - id: diagnose
+        kind: single
+        prompt: Where do you check whether a page is bfcache-eligible and why not?
+        options:
+          - text: In DevTools under Application › Back/forward cache, and in the field with `notRestoredReasons`
+            correct: true
+          - text: Only in Lighthouse
+          - text: In the Search Console console
+          - text: There is no way to know
+        explanation: DevTools gives the specific reason; the API measures it with real users.
+      - id: prefetch-vs-prerender
+        kind: single
+        prompt: What is the difference between `prefetch` and `prerender` in Speculation Rules?
+        options:
+          - text: "`prefetch` downloads the document; `prerender` loads and renders the whole page in the background"
+            correct: true
+          - text: They are synonyms
+          - text: "`prerender` only downloads images"
+          - text: "`prefetch` runs JavaScript and `prerender` does not"
+        explanation: Prerendering is faster to navigate but more expensive if unused.
+      - id: eagerness
+        kind: single
+        prompt: 'When does a rule with `eagerness: "moderate"` speculate?'
+        options:
+          - text: When the pointer hovers over the link
+            correct: true
+          - text: As soon as the rules are processed
+          - text: Only when the click completes
+          - text: When the tab closes
+        explanation: "`conservative` waits for the press to start; `eager` and `immediate` do not wait."
+      - id: support
+        kind: single
+        prompt: 30% of your users are on Safari. What happens to the `<script type="speculationrules">` block?
+        options:
+          - text: "Unsupported browsers ignore it: it is progressive enhancement"
+            correct: true
+          - text: It breaks the page in Safari
+          - text: Safari turns it into a normal `prefetch`
+          - text: You must remove it to avoid errors
+        explanation: Speculation Rules only works in Chromium; detect it with `HTMLScriptElement.supports`.
+      - id: prerender-analytics
+        kind: single
+        prompt: How do you avoid counting visits to prerendered pages nobody actually sees?
+        options:
+          - text: By checking `document.prerendering` and waiting for the `prerenderingchange` event
+            correct: true
+          - text: By disabling analytics across the site
+          - text: By counting only on `unload`
+          - text: "No need: prerendering does not run JavaScript"
+        explanation: Prerendering does run JavaScript.
+      - id: websocket
+        kind: single
+        prompt: The home page keeps a breaking-news WebSocket. How do you make it bfcache-compatible?
+        options:
+          - text: Close it on `pagehide` and reopen it on `pageshow`
+            correct: true
+          - text: Keep it open at all times
+          - text: Replace it with `unload`
+          - text: Add `no-store` to the document
+        explanation: Open connections prevent freezing the page.
+      - id: never-speculate
+        kind: multiple
+        prompt: Which URLs must stay out of speculation rules?
+        options:
+          - text: "`/account/sign-out`"
+            correct: true
+          - text: "`/cart/add?id=7`"
+            correct: true
+          - text: "`/news/elections`"
+          - text: "`/section/sport`"
+        explanation: Never speculate on URLs that change state.
+      - id: navigation-types
+        kind: multiple
+        prompt: Which navigation types should be separated in RUM?
+        options:
+          - text: Normal navigations
+            correct: true
+          - text: Restores from the bfcache
+            correct: true
+          - text: Prerendered pages
+            correct: true
+          - text: Navigations with the left mouse button
+          - text: Navigations during office hours
+        explanation: Mixing them in one average hides very different experiences.
+      - id: bfcache-fix
+        kind: order
+        prompt: Put the steps to make the home page bfcache-eligible in order.
+        steps:
+          - Check the reason in DevTools
+          - Replace `unload` with `pagehide`
+          - Close open connections on `pagehide`
+          - Refresh data on `pageshow` when `persisted` is `true`
+          - Measure restores in RUM
+        explanation: Diagnosis first, then causes and finally measurement.
+      - id: speculation-rollout
+        kind: order
+        prompt: Put the steps to introduce Speculation Rules safely in order.
+        steps:
+          - Identify the most predictable navigations
+          - Write the rule with a narrow pattern and `moderate`
+          - Exclude state-changing URLs
+          - Adapt analytics and ads to prerendering
+          - Measure benefit and cost
+        explanation: Speculating without measuring the cost can be expensive.
+      - id: persisted-prop
+        kind: fill
+        prompt: In `pageshow`, the `event.______` property is `true` if the page comes from the bfcache.
+        accept:
+          - persisted
+        explanation: It is used to refresh data on return.
+      - id: script-type
+        kind: fill
+        prompt: 'Complete the tag: `<script type="______">` declares speculation rules.'
+        accept:
+          - speculationrules
+        explanation: Its content is JSON.
+      - id: immediate-all
+        kind: truefalse
+        prompt: 'Using `eagerness: "immediate"` on every link is the recommended setup for any site.'
+        answer: false
+        explanation: It spends network and server on pages nobody opens; narrow it with patterns and `moderate` or `conservative`.

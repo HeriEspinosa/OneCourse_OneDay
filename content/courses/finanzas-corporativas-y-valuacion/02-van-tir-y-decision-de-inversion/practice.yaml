@@ -1,148 +1,415 @@
 type: QUIZ
 settings:
-  minTimeSec: 35
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Cálculo de VAN, payback y conflictos con la TIR
-    intro: Los importes y tasas cambian en cada intento. Redondea según se indica y usa signo negativo si el VAN destruye valor.
-    itemsPerAttempt: 6
+    intro: Una TIR del 31 % frente a un VAN que dobla al otro proyecto, y un estudio ya pagado dentro del modelo. Responde 10 preguntas al azar sobre VAN, TIR, payback, flujos incrementales y proyectos excluyentes; los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: npv-three-years
         kind: numeric
-        prompt: 'Un proyecto exige una inversión inicial de **{inv} USD** hoy (t = 0) y genera flujos netos de **{f1} USD** en el año 1, **{f2} USD** en el año 2 y **{f3} USD** en el año 3. Con un WACC del **{r} %**, ¿cuál es el VAN (NPV) en USD? (redondea al entero más cercano; incluye signo negativo si destruye valor)'
+        prompt: Un proyecto exige una inversión inicial de **{inv} USD** hoy (t = 0) y genera flujos netos de **{f1} USD** en el año 1, **{f2} USD** en el año 2 y **{f3} USD** en el año 3. Con un WACC del **{r} %**, ¿cuál es el VAN (NPV) en USD? (redondea al entero más cercano; incluye signo negativo si destruye valor)
         vars:
-          inv: { min: 40000, max: 60000, step: 5000 }
-          f1: { min: 18000, max: 26000, step: 2000 }
-          f2: { min: 20000, max: 30000, step: 2000 }
-          f3: { min: 22000, max: 34000, step: 2000 }
-          r: { min: 8, max: 14, step: 2 }
+          inv:
+            min: 40000
+            max: 60000
+            step: 5000
+          f1:
+            min: 18000
+            max: 26000
+            step: 2000
+          f2:
+            min: 20000
+            max: 30000
+            step: 2000
+          f3:
+            min: 22000
+            max: 34000
+            step: 2000
+          r:
+            min: 8
+            max: 14
+            step: 2
         answer: round(-inv + f1 / pow(1 + r / 100, 1) + f2 / pow(1 + r / 100, 2) + f3 / pow(1 + r / 100, 3), 0)
         tolerance: 2
         unit: USD
-        explanation: 'Descuenta cada flujo a t = 0 y resta la inversión inicial: VAN = −I0 + F1/(1+r)^1 + F2/(1+r)^2 + F3/(1+r)^3.'
+        explanation: "Descuenta cada flujo a t = 0 y resta la inversión inicial: VAN = −I0 + F1/(1+r)^1 + F2/(1+r)^2 + F3/(1+r)^3."
       - id: npv-level-annuity
         kind: numeric
-        prompt: 'Una mejora de planta requiere **{inv} USD** hoy y ahorra exactamente **{cf} USD** al final de cada año durante **4 años**. Si tu tasa de descuento es del **{r} %**, ¿cuál es el VAN en USD? (redondea al entero más cercano; usa signo negativo si corresponde)'
+        prompt: Una mejora de planta requiere **{inv} USD** hoy y ahorra exactamente **{cf} USD** al final de cada año durante **4 años**. Si tu tasa de descuento es del **{r} %**, ¿cuál es el VAN en USD? (redondea al entero más cercano; usa signo negativo si corresponde)
         vars:
-          inv: { min: 30000, max: 50000, step: 5000 }
-          cf: { min: 12000, max: 20000, step: 2000 }
-          r: { min: 8, max: 14, step: 2 }
+          inv:
+            min: 30000
+            max: 50000
+            step: 5000
+          cf:
+            min: 12000
+            max: 20000
+            step: 2000
+          r:
+            min: 8
+            max: 14
+            step: 2
         answer: round(-inv + cf * (1 - pow(1 + r / 100, -4)) / (r / 100), 0)
         tolerance: 2
         unit: USD
-        explanation: 'Para flujos constantes de 4 años: VAN = −I0 + FC × [1 − (1 + r)^−4] ÷ r, idéntico a descontar y sumar los 4 cobros uno a uno.'
+        explanation: "Para flujos constantes de 4 años: VAN = −I0 + FC × [1 − (1 + r)^−4] ÷ r, idéntico a descontar y sumar los 4 cobros uno a uno."
       - id: simple-payback
         kind: numeric
-        prompt: 'Una maquinaria cuesta **{inv} USD** en t = 0 y produce un flujo de caja neto constante de **{cf} USD** cada año. ¿Cuál es su periodo de recuperación (payback simple), en años? (redondea a 2 decimales)'
+        prompt: Una maquinaria cuesta **{inv} USD** en t = 0 y produce un flujo de caja neto constante de **{cf} USD** cada año. ¿Cuál es su periodo de recuperación (payback simple), en años? (redondea a 2 decimales)
         vars:
-          inv: { min: 40000, max: 120000, step: 10000 }
-          cf: { min: 15000, max: 35000, step: 5000 }
+          inv:
+            min: 40000
+            max: 120000
+            step: 10000
+          cf:
+            min: 15000
+            max: 35000
+            step: 5000
         answer: round(inv / cf, 2)
         tolerance: 0.02
         unit: años
-        explanation: 'Con flujos constantes, el payback simple es Inversión inicial ÷ Flujo anual. Mide velocidad de recuperación de caja, pero ignora el valor temporal.'
+        explanation: Con flujos constantes, el payback simple es Inversión inicial ÷ Flujo anual. Mide velocidad de recuperación de caja, pero ignora el valor temporal.
       - id: profitability-index
         kind: numeric
-        prompt: 'Bajo restricción de presupuesto de capital, un proyecto requiere **{inv} USD** hoy y el valor presente (VP) de todos sus flujos futuros es **{vp} USD**. ¿Cuál es su índice de rentabilidad (PI = VP ÷ I0)? (redondea a 2 decimales)'
+        prompt: Bajo restricción de presupuesto de capital, un proyecto requiere **{inv} USD** hoy y el valor presente (VP) de todos sus flujos futuros es **{vp} USD**. ¿Cuál es su índice de rentabilidad (PI = VP ÷ I0)? (redondea a 2 decimales)
         vars:
-          inv: { min: 50000, max: 100000, step: 10000 }
-          vp: { min: 60000, max: 140000, step: 10000 }
+          inv:
+            min: 50000
+            max: 100000
+            step: 10000
+          vp:
+            min: 60000
+            max: 140000
+            step: 10000
         answer: round(vp / inv, 2)
         tolerance: 0.02
         unit: x
-        explanation: 'PI = VP de entradas futuras ÷ inversión inicial. Un PI superior a 1 indica VAN positivo y mide cuántos dólares de valor presente genera cada dólar invertido.'
+        explanation: PI = VP de entradas futuras ÷ inversión inicial. Un PI superior a 1 indica VAN positivo y mide cuántos dólares de valor presente genera cada dólar invertido.
       - id: mutually-exclusive-conflict
         kind: single
-        prompt: 'Debes elegir entre dos proyectos mutuamente excluyentes con WACC del 10 % y sin restricción de capital. El Proyecto A requiere 100 000 USD, tiene TIR del 34 % y VAN de 28 000 USD. El Proyecto B requiere 450 000 USD, tiene TIR del 21 % y VAN de 84 000 USD. ¿Cuál crea más valor?'
+        prompt: Debes elegir entre dos proyectos mutuamente excluyentes con WACC del 10 % y sin restricción de capital. El Proyecto A requiere 100 000 USD, tiene TIR del 34 % y VAN de 28 000 USD. El Proyecto B requiere 450 000 USD, tiene TIR del 21 % y VAN de 84 000 USD. ¿Cuál crea más valor?
         options:
-          - { text: 'Proyecto B, porque el VAN mide la riqueza neta absoluta creada sobre el WACC y la TIR ignora la diferencia de escala', correct: true }
-          - { text: 'Proyecto A, porque su TIR del 34 % supera ampliamente la del Proyecto B' }
-          - { text: 'Son indiferentes, porque ambos superan el WACC del 10 %' }
-          - { text: 'Proyecto A, porque recupera la inversión inicial en menos meses' }
-        explanation: 'Ante proyectos mutuamente excluyentes sin restricción dura de presupuesto, el VAN absoluto manda: B añade 56 000 USD más de riqueza real que A.'
+          - text: Proyecto B, porque el VAN mide la riqueza neta absoluta creada sobre el WACC y la TIR ignora la diferencia de escala
+            correct: true
+          - text: Proyecto A, porque su TIR del 34 % supera ampliamente la del Proyecto B
+          - text: Son indiferentes, porque ambos superan el WACC del 10 %
+          - text: Proyecto A, porque recupera la inversión inicial en menos meses
+        explanation: "Ante proyectos mutuamente excluyentes sin restricción dura de presupuesto, el VAN absoluto manda: B añade 56 000 USD más de riqueza real que A."
       - id: irr-flaws
         kind: multiple
-        prompt: '¿Qué limitaciones hacen riesgoso decidir inversiones apoyándose únicamente en la TIR (IRR)?'
+        prompt: ¿Qué limitaciones hacen riesgoso decidir inversiones apoyándose únicamente en la TIR (IRR)?
         options:
-          - { text: 'Asume implícitamente que los flujos intermedios se reinvierten a la propia TIR en lugar de al coste de capital', correct: true }
-          - { text: 'Puede producir múltiples TIR (o ninguna) cuando los flujos cambian de signo más de una vez', correct: true }
-          - { text: 'Ignora la escala absoluta de la inversión al comparar proyectos mutuamente excluyentes', correct: true }
-          - { text: 'No tiene en cuenta en absoluto el valor del dinero en el tiempo' }
-        explanation: 'La TIR sí descuenta flujos en el tiempo, pero sufre fallos de escala, supuesto de reinversión y signos no convencionales; por eso el VAN prevalece.'
+          - text: Asume implícitamente que los flujos intermedios se reinvierten a la propia TIR en lugar de al coste de capital
+            correct: true
+          - text: Puede producir múltiples TIR (o ninguna) cuando los flujos cambian de signo más de una vez
+            correct: true
+          - text: Ignora la escala absoluta de la inversión al comparar proyectos mutuamente excluyentes
+            correct: true
+          - text: No tiene en cuenta en absoluto el valor del dinero en el tiempo
+        explanation: La TIR sí descuenta flujos en el tiempo, pero sufre fallos de escala, supuesto de reinversión y signos no convencionales; por eso el VAN prevalece.
       - id: excel-npv-trap
         kind: truefalse
-        prompt: 'En Excel, la fórmula =NPV(WACC, C1:C5) (o =VNA(WACC; C1:C5)) devuelve el VAN exacto si la celda C1 contiene la inversión inicial negativa ocurrida hoy (t = 0).'
+        prompt: En Excel, la fórmula =NPV(WACC, C1:C5) (o =VNA(WACC; C1:C5)) devuelve el VAN exacto si la celda C1 contiene la inversión inicial negativa ocurrida hoy (t = 0).
         answer: false
-        explanation: 'Falso: NPV()/VNA() descuenta el primer argumento un periodo entero. Debes aplicar NPV() desde t = 1 y sumar la inversión inicial de t = 0 fuera de la función.'
+        explanation: "Falso: NPV()/VNA() descuenta el primer argumento un periodo entero. Debes aplicar NPV() desde t = 1 y sumar la inversión inicial de t = 0 fuera de la función."
+      - id: sunk-cost
+        kind: single
+        prompt: El estudio de mercado de 50 000 € ya está pagado. ¿Entra en el VAN?
+        options:
+          - text: "No: es un coste hundido que no cambia con la decisión"
+            correct: true
+          - text: Sí, como inversión inicial
+          - text: Sí, repartido entre los años
+          - text: Solo si el VAN sale positivo
+        explanation: Solo cuentan los flujos incrementales.
+      - id: cannibalization
+        kind: single
+        prompt: La nueva línea sustituirá parte de las ventas actuales. ¿Qué haces?
+        options:
+          - text: Restar el margen perdido de esas ventas
+            correct: true
+          - text: Ignorarlo
+          - text: Sumarlo como ingreso adicional
+          - text: Subir la tasa de descuento
+        explanation: La canibalización es un flujo incremental negativo.
+      - id: working-capital
+        kind: single
+        prompt: ¿Cómo se trata el capital circulante en un proyecto?
+        options:
+          - text: Inversión al inicio y recuperación al final
+            correct: true
+          - text: No se incluye
+          - text: Solo como gasto anual
+          - text: Solo al final
+        explanation: Olvidarlo infla el VAN.
+      - id: npv-rule
+        kind: single
+        prompt: ¿Qué regla se aplica a un proyecto independiente?
+        options:
+          - text: Aceptar si el VAN es mayor que 0
+            correct: true
+          - text: Aceptar si la TIR es mayor que 0
+          - text: Aceptar si el payback es menor de un año
+          - text: Aceptar si la inversión es pequeña
+        explanation: Un VAN positivo crea valor por encima del coste de capital.
+      - id: discounted-payback
+        kind: single
+        prompt: ¿Qué limitación mantiene el payback descontado?
+        options:
+          - text: Ignora los flujos posteriores al punto de recuperación
+            correct: true
+          - text: No descuenta los flujos
+          - text: No se puede calcular
+          - text: Solo sirve para proyectos pequeños
+        explanation: Corrige el valor del dinero, pero no ve lo que viene después.
+      - id: multiple-irr
+        kind: single
+        prompt: Un proyecto tiene costes de desmantelamiento fuertes al final. ¿Qué puede pasar con la TIR?
+        options:
+          - text: Que haya varias TIR o ninguna
+            correct: true
+          - text: Que sea siempre más alta
+          - text: Que coincida con el WACC
+          - text: Nada
+        explanation: Con cambios de signo, la TIR deja de ser fiable.
+      - id: npv-order
+        kind: order
+        prompt: Ordena el cálculo del VAN.
+        steps:
+          - Identificar los flujos incrementales después de impuestos
+          - Excluir costes hundidos e incluir canibalización y circulante
+          - Elegir la tasa según el riesgo
+          - Descontar cada flujo y sumar
+          - Restar la inversión inicial
+        explanation: Primero los flujos correctos, después el cálculo.
+      - id: cashflow-order
+        kind: order
+        prompt: Ordena la elección entre dos proyectos excluyentes.
+        steps:
+          - Construir los flujos de ambos con los mismos criterios
+          - Calcular el VAN de cada uno
+          - Elegir el de mayor VAN
+          - Revisar TIR y payback como información complementaria
+          - Analizar la sensibilidad de la decisión
+        explanation: El VAN decide entre excluyentes.
+      - id: sunk-fill
+        kind: fill
+        prompt: Un coste ya pagado que no cambia con la decisión se llama coste ______.
+        accept:
+          - hundido
+        explanation: Nunca entra en el VAN.
+      - id: xnpv-fill
+        kind: fill
+        prompt: Para descontar flujos con fechas irregulares en Excel se usa VNA.NO.PER, en inglés ______.
+        accept:
+          - XNPV
+          - xnpv
+        explanation: VNA descuenta periodos regulares desde el año 1.
   en:
     title: NPV, payback and IRR conflict calculations
-    intro: Amounts and rates change on every attempt. Round as instructed and include a minus sign if NPV destroys value.
-    itemsPerAttempt: 6
+    intro: A 31% IRR against an NPV twice the other project's, and a study already paid for inside the model. Answer 10 random questions on NPV, IRR, payback, incremental cash flows and exclusive projects; the numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
       - id: npv-three-years
         kind: numeric
-        prompt: 'A project requires an initial investment of **{inv} USD** today (t = 0) and delivers net cash flows of **{f1} USD** in year 1, **{f2} USD** in year 2, and **{f3} USD** in year 3. With a WACC of **{r}%**, what is its NPV in USD? (round to the nearest integer; include a minus sign if it destroys value)'
+        prompt: A project requires an initial investment of **{inv} USD** today (t = 0) and delivers net cash flows of **{f1} USD** in year 1, **{f2} USD** in year 2, and **{f3} USD** in year 3. With a WACC of **{r}%**, what is its NPV in USD? (round to the nearest integer; include a minus sign if it destroys value)
         vars:
-          inv: { min: 40000, max: 60000, step: 5000 }
-          f1: { min: 18000, max: 26000, step: 2000 }
-          f2: { min: 20000, max: 30000, step: 2000 }
-          f3: { min: 22000, max: 34000, step: 2000 }
-          r: { min: 8, max: 14, step: 2 }
+          inv:
+            min: 40000
+            max: 60000
+            step: 5000
+          f1:
+            min: 18000
+            max: 26000
+            step: 2000
+          f2:
+            min: 20000
+            max: 30000
+            step: 2000
+          f3:
+            min: 22000
+            max: 34000
+            step: 2000
+          r:
+            min: 8
+            max: 14
+            step: 2
         answer: round(-inv + f1 / pow(1 + r / 100, 1) + f2 / pow(1 + r / 100, 2) + f3 / pow(1 + r / 100, 3), 0)
         tolerance: 2
         unit: USD
-        explanation: 'Discount each cash flow back to t = 0 and subtract the initial outlay: NPV = −I0 + F1/(1+r)^1 + F2/(1+r)^2 + F3/(1+r)^3.'
+        explanation: "Discount each cash flow back to t = 0 and subtract the initial outlay: NPV = −I0 + F1/(1+r)^1 + F2/(1+r)^2 + F3/(1+r)^3."
       - id: npv-level-annuity
         kind: numeric
-        prompt: 'A plant upgrade requires **{inv} USD** today and saves exactly **{cf} USD** at the end of each year for **4 years**. With a discount rate of **{r}%**, what is its NPV in USD? (round to the nearest integer; include a minus sign if negative)'
+        prompt: A plant upgrade requires **{inv} USD** today and saves exactly **{cf} USD** at the end of each year for **4 years**. With a discount rate of **{r}%**, what is its NPV in USD? (round to the nearest integer; include a minus sign if negative)
         vars:
-          inv: { min: 30000, max: 50000, step: 5000 }
-          cf: { min: 12000, max: 20000, step: 2000 }
-          r: { min: 8, max: 14, step: 2 }
+          inv:
+            min: 30000
+            max: 50000
+            step: 5000
+          cf:
+            min: 12000
+            max: 20000
+            step: 2000
+          r:
+            min: 8
+            max: 14
+            step: 2
         answer: round(-inv + cf * (1 - pow(1 + r / 100, -4)) / (r / 100), 0)
         tolerance: 2
         unit: USD
-        explanation: 'For 4 level annual cash flows: NPV = −I0 + CF × [1 − (1 + r)^−4] ÷ r, identical to discounting each year individually.'
+        explanation: "For 4 level annual cash flows: NPV = −I0 + CF × [1 − (1 + r)^−4] ÷ r, identical to discounting each year individually."
       - id: simple-payback
         kind: numeric
-        prompt: 'A machine costs **{inv} USD** at t = 0 and produces a constant net cash flow of **{cf} USD** per year. What is its simple payback period, in years? (round to 2 decimals)'
+        prompt: A machine costs **{inv} USD** at t = 0 and produces a constant net cash flow of **{cf} USD** per year. What is its simple payback period, in years? (round to 2 decimals)
         vars:
-          inv: { min: 40000, max: 120000, step: 10000 }
-          cf: { min: 15000, max: 35000, step: 5000 }
+          inv:
+            min: 40000
+            max: 120000
+            step: 10000
+          cf:
+            min: 15000
+            max: 35000
+            step: 5000
         answer: round(inv / cf, 2)
         tolerance: 0.02
         unit: years
-        explanation: 'With level cash flows, simple payback equals Initial Outlay ÷ Annual Cash Flow. It tracks liquidity recovery but ignores time value.'
+        explanation: With level cash flows, simple payback equals Initial Outlay ÷ Annual Cash Flow. It tracks liquidity recovery but ignores time value.
       - id: profitability-index
         kind: numeric
-        prompt: 'Under capital rationing, a project requires **{inv} USD** today and the present value (PV) of its future cash inflows is **{vp} USD**. What is its profitability index (PI = PV ÷ I0)? (round to 2 decimals)'
+        prompt: Under capital rationing, a project requires **{inv} USD** today and the present value (PV) of its future cash inflows is **{vp} USD**. What is its profitability index (PI = PV ÷ I0)? (round to 2 decimals)
         vars:
-          inv: { min: 50000, max: 100000, step: 10000 }
-          vp: { min: 60000, max: 140000, step: 10000 }
+          inv:
+            min: 50000
+            max: 100000
+            step: 10000
+          vp:
+            min: 60000
+            max: 140000
+            step: 10000
         answer: round(vp / inv, 2)
         tolerance: 0.02
         unit: x
-        explanation: 'PI = PV of future inflows ÷ initial outlay. A PI above 1 signals positive NPV and shows present value earned per dollar invested.'
+        explanation: PI = PV of future inflows ÷ initial outlay. A PI above 1 signals positive NPV and shows present value earned per dollar invested.
       - id: mutually-exclusive-conflict
         kind: single
-        prompt: 'You must pick one of two mutually exclusive projects at a 10% WACC with no capital constraint. Project A requires 100,000 USD, has a 34% IRR and 28,000 USD NPV. Project B requires 450,000 USD, has a 21% IRR and 84,000 USD NPV. Which creates more value?'
+        prompt: You must pick one of two mutually exclusive projects at a 10% WACC with no capital constraint. Project A requires 100,000 USD, has a 34% IRR and 28,000 USD NPV. Project B requires 450,000 USD, has a 21% IRR and 84,000 USD NPV. Which creates more value?
         options:
-          - { text: 'Project B, because NPV directly measures absolute wealth added above WACC while IRR ignores project scale', correct: true }
-          - { text: 'Project A, because its 34% IRR beats Project B by a wide margin' }
-          - { text: 'They are equivalent, since both exceed the 10% WACC hurdle' }
-          - { text: 'Project A, because it recovers the initial outlay faster' }
-        explanation: 'For mutually exclusive projects without a hard capital cap, absolute NPV governs: Project B creates 56,000 USD more shareholder wealth than A.'
+          - text: Project B, because NPV directly measures absolute wealth added above WACC while IRR ignores project scale
+            correct: true
+          - text: Project A, because its 34% IRR beats Project B by a wide margin
+          - text: They are equivalent, since both exceed the 10% WACC hurdle
+          - text: Project A, because it recovers the initial outlay faster
+        explanation: "For mutually exclusive projects without a hard capital cap, absolute NPV governs: Project B creates 56,000 USD more shareholder wealth than A."
       - id: irr-flaws
         kind: multiple
-        prompt: 'Which limitations make it risky to rely solely on IRR for capital allocation decisions?'
+        prompt: Which limitations make it risky to rely solely on IRR for capital allocation decisions?
         options:
-          - { text: 'It implicitly assumes intermediate cash flows are reinvested at the IRR itself rather than at WACC', correct: true }
-          - { text: 'It can yield multiple IRRs (or none) whenever cash flows change sign more than once', correct: true }
-          - { text: 'It ignores absolute project scale when comparing mutually exclusive alternatives', correct: true }
-          - { text: 'It completely ignores the time value of money' }
-        explanation: 'IRR does account for time value, but scale distortion, reinvestment assumptions, and non-conventional sign changes make NPV the superior rule.'
+          - text: It implicitly assumes intermediate cash flows are reinvested at the IRR itself rather than at WACC
+            correct: true
+          - text: It can yield multiple IRRs (or none) whenever cash flows change sign more than once
+            correct: true
+          - text: It ignores absolute project scale when comparing mutually exclusive alternatives
+            correct: true
+          - text: It completely ignores the time value of money
+        explanation: IRR does account for time value, but scale distortion, reinvestment assumptions, and non-conventional sign changes make NPV the superior rule.
       - id: excel-npv-trap
         kind: truefalse
-        prompt: 'In Excel, =NPV(WACC, C1:C5) produces the exact project NPV when cell C1 holds the negative initial investment occurring today (t = 0).'
+        prompt: In Excel, =NPV(WACC, C1:C5) produces the exact project NPV when cell C1 holds the negative initial investment occurring today (t = 0).
         answer: false
-        explanation: 'False: Excel NPV() discounts the first argument by one full period. Pass cash flows starting at t = 1 into NPV() and add the t = 0 outlay outside.'
+        explanation: "False: Excel NPV() discounts the first argument by one full period. Pass cash flows starting at t = 1 into NPV() and add the t = 0 outlay outside."
+      - id: sunk-cost
+        kind: single
+        prompt: The €50,000 market study has already been paid. Does it go into NPV?
+        options:
+          - text: "No: it is a sunk cost that does not change with the decision"
+            correct: true
+          - text: Yes, as initial investment
+          - text: Yes, spread across the years
+          - text: Only if NPV is positive
+        explanation: Only incremental cash flows count.
+      - id: cannibalization
+        kind: single
+        prompt: The new line will replace part of current sales. What do you do?
+        options:
+          - text: Subtract the margin lost on those sales
+            correct: true
+          - text: Ignore it
+          - text: Add it as extra revenue
+          - text: Raise the discount rate
+        explanation: Cannibalization is a negative incremental cash flow.
+      - id: working-capital
+        kind: single
+        prompt: How is working capital treated in a project?
+        options:
+          - text: Investment at the start and recovery at the end
+            correct: true
+          - text: It is not included
+          - text: Only as an annual expense
+          - text: Only at the end
+        explanation: Forgetting it inflates NPV.
+      - id: npv-rule
+        kind: single
+        prompt: Which rule applies to an independent project?
+        options:
+          - text: Accept if NPV is above 0
+            correct: true
+          - text: Accept if IRR is above 0
+          - text: Accept if payback is under one year
+          - text: Accept if the investment is small
+        explanation: A positive NPV creates value above the cost of capital.
+      - id: discounted-payback
+        kind: single
+        prompt: Which limitation does discounted payback keep?
+        options:
+          - text: It ignores cash flows after the payback point
+            correct: true
+          - text: It does not discount cash flows
+          - text: It cannot be calculated
+          - text: It only works for small projects
+        explanation: It corrects for the time value of money but misses what comes later.
+      - id: multiple-irr
+        kind: single
+        prompt: A project has large decommissioning costs at the end. What can happen to IRR?
+        options:
+          - text: There may be several IRRs or none
+            correct: true
+          - text: It is always higher
+          - text: It equals WACC
+          - text: Nothing
+        explanation: With sign changes, IRR is no longer reliable.
+      - id: npv-order
+        kind: order
+        prompt: Put the NPV calculation in order.
+        steps:
+          - Identify incremental after-tax cash flows
+          - Exclude sunk costs and include cannibalization and working capital
+          - Choose the rate according to risk
+          - Discount each cash flow and add them up
+          - Subtract the initial investment
+        explanation: Correct cash flows first, then the calculation.
+      - id: cashflow-order
+        kind: order
+        prompt: Put the choice between two exclusive projects in order.
+        steps:
+          - Build both projects' cash flows with the same criteria
+          - Calculate each NPV
+          - Choose the higher NPV
+          - Review IRR and payback as supporting information
+          - Analyze the decision's sensitivity
+        explanation: NPV decides between exclusive projects.
+      - id: sunk-fill
+        kind: fill
+        prompt: A cost already paid that does not change with the decision is called a ______ cost.
+        accept:
+          - sunk
+        explanation: It never goes into NPV.
+      - id: xnpv-fill
+        kind: fill
+        prompt: To discount cash flows with irregular dates in Excel, use the ______ function.
+        accept:
+          - XNPV
+          - xnpv
+        explanation: NPV discounts regular periods starting from year 1.

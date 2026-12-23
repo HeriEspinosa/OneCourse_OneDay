@@ -1,152 +1,437 @@
 type: QUIZ
 settings:
-  minTimeSec: 40
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Diagnóstico SaaS con stickiness, churn, GRR y NRR
-    intro: Calcula stickiness, churn de logos, GRR y NRR con datos que cambian en cada intento e interpreta las señales de salud de un SaaS.
-    itemsPerAttempt: 6
+    intro: Churn del 1,2 %, NRR del 112 % y un MRR de la base que baja. Responde 10 preguntas al azar sobre stickiness, churn de logos e ingresos, GRR y NRR; los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: stickiness-calc
         kind: numeric
-        prompt: 'Una herramienta B2B registró un promedio de **{dau}** usuarios activos diarios (DAU) y **{mau}** usuarios activos mensuales (MAU) en el mes. ¿Cuál es su stickiness (DAU/MAU)? (1 decimal)'
+        prompt: Una herramienta B2B registró un promedio de **{dau}** usuarios activos diarios (DAU) y **{mau}** usuarios activos mensuales (MAU) en el mes. ¿Cuál es su stickiness (DAU/MAU)? (1 decimal)
         vars:
-          dau: { min: 400, max: 3000, step: 200 }
-          mau: { min: 4000, max: 20000, step: 1000 }
+          dau:
+            min: 400
+            max: 3000
+            step: 200
+          mau:
+            min: 4000
+            max: 20000
+            step: 1000
         answer: round((dau / mau) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Stickiness = (DAU ÷ MAU) × 100. Muestra qué fracción de los usuarios mensuales regresa en un día promedio.'
+        unit: "%"
+        explanation: Stickiness = (DAU ÷ MAU) × 100. Muestra qué fracción de los usuarios mensuales regresa en un día promedio.
       - id: logo-churn-calc
         kind: numeric
-        prompt: 'Un producto SaaS comenzó el mes con **{start_logos}** clientes activos. Durante el mes cancelaron **{churned_logos}** de esos clientes y se incorporaron **{new_logos}** clientes nuevos. ¿Cuál es el churn de logos mensual? (2 decimales)'
+        prompt: Un producto SaaS comenzó el mes con **{start_logos}** clientes activos. Durante el mes cancelaron **{churned_logos}** de esos clientes y se incorporaron **{new_logos}** clientes nuevos. ¿Cuál es el churn de logos mensual? (2 decimales)
         vars:
-          start_logos: { min: 200, max: 2000, step: 100 }
-          churned_logos: { min: 6, max: 60, step: 2 }
-          new_logos: { min: 10, max: 120, step: 10 }
+          start_logos:
+            min: 200
+            max: 2000
+            step: 100
+          churned_logos:
+            min: 6
+            max: 60
+            step: 2
+          new_logos:
+            min: 10
+            max: 120
+            step: 10
         answer: round((churned_logos / start_logos) * 100, 2)
         tolerance: 0.02
-        unit: '%'
-        explanation: 'Churn de logos = (clientes cancelados ÷ clientes al inicio del periodo) × 100. Los clientes nuevos adquiridos en el mes no entran en el cálculo.'
+        unit: "%"
+        explanation: Churn de logos = (clientes cancelados ÷ clientes al inicio del periodo) × 100. Los clientes nuevos adquiridos en el mes no entran en el cálculo.
       - id: grr-calc
         kind: numeric
-        prompt: 'Una empresa SaaS inicia el periodo con **{start_mrr} USD** de MRR en su base instalada. En esa cohorte obtiene **{expansion} USD** de expansión, pierde **{contraction} USD** por contracción (*downgrades*) y **{churn} USD** por cancelaciones. ¿Cuál es su GRR (Gross Revenue Retention)? (1 decimal)'
+        prompt: Una empresa SaaS inicia el periodo con **{start_mrr} USD** de MRR en su base instalada. En esa cohorte obtiene **{expansion} USD** de expansión, pierde **{contraction} USD** por contracción (*downgrades*) y **{churn} USD** por cancelaciones. ¿Cuál es su GRR (Gross Revenue Retention)? (1 decimal)
         vars:
-          start_mrr: { min: 100000, max: 500000, step: 20000 }
-          expansion: { min: 8000, max: 40000, step: 4000 }
-          contraction: { min: 2000, max: 12000, step: 1000 }
-          churn: { min: 3000, max: 20000, step: 1000 }
+          start_mrr:
+            min: 100000
+            max: 500000
+            step: 20000
+          expansion:
+            min: 8000
+            max: 40000
+            step: 4000
+          contraction:
+            min: 2000
+            max: 12000
+            step: 1000
+          churn:
+            min: 3000
+            max: 20000
+            step: 1000
         answer: round(((start_mrr - contraction - churn) / start_mrr) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'GRR = ((MRR inicial − contracción − cancelaciones) ÷ MRR inicial) × 100. Excluye siempre la expansión y tiene un techo máximo del 100 %.'
+        unit: "%"
+        explanation: GRR = ((MRR inicial − contracción − cancelaciones) ÷ MRR inicial) × 100. Excluye siempre la expansión y tiene un techo máximo del 100 %.
       - id: nrr-calc
         kind: numeric
-        prompt: 'Una cohorte inicial comienza con **{start_mrr} USD** de MRR. Durante el periodo genera **{expansion} USD** de expansión, **{contraction} USD** de contracción y **{churn} USD** de cancelaciones; además, ventas suma **{new_mrr} USD** de clientes nuevos. ¿Cuál es el NRR (Net Revenue Retention)? (1 decimal)'
+        prompt: Una cohorte inicial comienza con **{start_mrr} USD** de MRR. Durante el periodo genera **{expansion} USD** de expansión, **{contraction} USD** de contracción y **{churn} USD** de cancelaciones; además, ventas suma **{new_mrr} USD** de clientes nuevos. ¿Cuál es el NRR (Net Revenue Retention)? (1 decimal)
         vars:
-          start_mrr: { min: 100000, max: 500000, step: 20000 }
-          expansion: { min: 15000, max: 80000, step: 5000 }
-          contraction: { min: 2000, max: 15000, step: 1000 }
-          churn: { min: 4000, max: 25000, step: 1000 }
-          new_mrr: { min: 10000, max: 60000, step: 5000 }
+          start_mrr:
+            min: 100000
+            max: 500000
+            step: 20000
+          expansion:
+            min: 15000
+            max: 80000
+            step: 5000
+          contraction:
+            min: 2000
+            max: 15000
+            step: 1000
+          churn:
+            min: 4000
+            max: 25000
+            step: 1000
+          new_mrr:
+            min: 10000
+            max: 60000
+            step: 5000
         answer: round(((start_mrr + expansion - contraction - churn) / start_mrr) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'NRR = ((MRR inicial + expansión − contracción − cancelaciones) ÷ MRR inicial) × 100. El MRR de clientes nuevos nunca se incluye en NRR.'
+        unit: "%"
+        explanation: NRR = ((MRR inicial + expansión − contracción − cancelaciones) ÷ MRR inicial) × 100. El MRR de clientes nuevos nunca se incluye en NRR.
       - id: logo-vs-revenue-churn
         kind: single
         prompt: En un trimestre, un SaaS B2B presenta un churn de logos mensual bajo (1,2 %), pero un churn bruto de MRR elevado (6,4 %). ¿Qué está ocurriendo realmente en la cartera?
         options:
-          - { text: 'Las cuentas que cancelan o reducen plan son clientes grandes de alto ingreso medio, poniendo en riesgo el núcleo de ingresos', correct: true }
-          - { text: 'Solo están abandonando cuentas pequeñas del plan gratuito o inicial sin impacto financiero relevante' }
-          - { text: 'El negocio alcanzó net negative churn gracias a la expansión de licencias' }
-          - { text: 'La diferencia se debe únicamente a que las ventas nuevas del mes fueron muy altas' }
+          - text: Las cuentas que cancelan o reducen plan son clientes grandes de alto ingreso medio, poniendo en riesgo el núcleo de ingresos
+            correct: true
+          - text: Solo están abandonando cuentas pequeñas del plan gratuito o inicial sin impacto financiero relevante
+          - text: El negocio alcanzó net negative churn gracias a la expansión de licencias
+          - text: La diferencia se debe únicamente a que las ventas nuevas del mes fueron muy altas
         explanation: Cuando el churn de ingresos supera ampliamente al churn de logos, significa que se están perdiendo o contrayendo cuentas con contratos mucho mayores que el promedio.
       - id: nrr-vs-grr-facts
         kind: multiple
         prompt: ¿Cuáles de las siguientes afirmaciones sobre GRR y NRR son verdaderas?
         options:
-          - { text: 'El GRR nunca puede superar el 100 % porque excluye la expansión de ingresos', correct: true }
-          - { text: 'Un NRR superior al 100 % indica que la expansión supera las pérdidas por contracción y cancelaciones en la cohorte inicial', correct: true }
-          - { text: 'Un NRR elevado puede ocultar un GRR deteriorado si unas pocas cuentas grandes se expanden rápido mientras muchas otras cancelan', correct: true }
-          - { text: 'El MRR de clientes nuevos adquiridos durante el periodo debe sumarse al numerador del NRR' }
+          - text: El GRR nunca puede superar el 100 % porque excluye la expansión de ingresos
+            correct: true
+          - text: Un NRR superior al 100 % indica que la expansión supera las pérdidas por contracción y cancelaciones en la cohorte inicial
+            correct: true
+          - text: Un NRR elevado puede ocultar un GRR deteriorado si unas pocas cuentas grandes se expanden rápido mientras muchas otras cancelan
+            correct: true
+          - text: El MRR de clientes nuevos adquiridos durante el periodo debe sumarse al numerador del NRR
         explanation: Tanto GRR como NRR excluyen siempre el MRR de clientes nuevos; GRR mide la retención pura (techo 100 %) y debe analizarse junto a NRR para detectar vulnerabilidades ocultas.
       - id: dau-mau-cadence
         kind: truefalse
         prompt: Un ratio DAU/MAU del 6 % demuestra automáticamente que cualquier producto SaaS carece de encaje producto-mercado, sin importar si su uso natural es diario o mensual.
         answer: false
         explanation: El stickiness siempre debe interpretarse según la frecuencia natural del problema resuelto; herramientas de cierre contable o nómina mensual tienen un DAU/MAU estructuralmente bajo aunque retengan excelente año tras año.
+      - id: annual-churn
+        kind: numeric
+        prompt: Un SaaS pierde un **{c}** % de sus clientes cada mes de forma constante. ¿Qué porcentaje de la base inicial habrá perdido en 12 meses? (1 decimal)
+        vars:
+          c:
+            min: 1
+            max: 8
+            step: 0.5
+        answer: round((1 - (1 - c / 100) ^ 12) * 100, 1)
+        tolerance: 0.1
+        unit: "%"
+        explanation: "El churn se compone: 1 − (1 − churn)^12, no churn × 12."
+      - id: active-def
+        kind: single
+        prompt: ¿Qué definición de «usuario activo» da un DAU/MAU útil en un SaaS de soporte?
+        options:
+          - text: Agente que respondió o resolvió al menos un ticket ese día
+            correct: true
+          - text: Usuario que abrió una notificación
+          - text: Sesión iniciada automáticamente
+          - text: Usuario con cuenta creada
+        explanation: La actividad debe reflejar una acción de valor.
+      - id: small-leak
+        kind: single
+        prompt: El churn de logos es alto y el churn de ingresos es bajo. ¿Qué indica?
+        options:
+          - text: Se van sobre todo cuentas pequeñas
+            correct: true
+          - text: Se van cuentas grandes
+          - text: La expansión es negativa
+          - text: El cálculo está mal
+        explanation: Suele apuntar a fricción en el autoservicio o en el *onboarding*.
+      - id: nrr-concentration
+        kind: single
+        prompt: El NRR es del 115 %, pero el 80 % de la expansión viene de tres cuentas. ¿Qué haces?
+        options:
+          - text: Presentarlo junto al GRR y a la concentración de la expansión
+            correct: true
+          - text: Celebrarlo sin más
+          - text: Eliminar esas tres cuentas del cálculo
+          - text: Sustituirlo por el churn de logos
+        explanation: Unas pocas cuentas que crecen pueden ocultar la fuga del resto.
+      - id: wau-mau
+        kind: single
+        prompt: Una herramienta de nóminas se usa dos veces al mes. ¿Qué métrica de hábito es más adecuada?
+        options:
+          - text: Usuarios activos en cada ciclo de nómina o WAU/MAU
+            correct: true
+          - text: DAU/MAU comparado con una app de mensajería
+          - text: Páginas vistas por sesión
+          - text: Descargas de la app
+        explanation: La métrica de hábito debe seguir la frecuencia natural del producto.
+      - id: cohort-exclusions
+        kind: multiple
+        prompt: ¿Qué queda fuera al calcular GRR y NRR?
+        options:
+          - text: El MRR de clientes nuevos del periodo
+            correct: true
+          - text: Los clientes que empezaron a pagar después del inicio
+            correct: true
+          - text: Las cancelaciones de la cohorte inicial
+          - text: Las contracciones de la cohorte inicial
+          - text: El MRR inicial de la cohorte
+        explanation: Ambas siguen solo a la cohorte que pagaba al inicio.
+      - id: nrr-steps
+        kind: order
+        prompt: Ordena el cálculo del NRR de un periodo.
+        steps:
+          - Fijar la cohorte de clientes que pagaba al inicio
+          - Sumar su MRR inicial
+          - Añadir la expansión de esa cohorte
+          - Restar contracciones y cancelaciones
+          - Dividir entre el MRR inicial y multiplicar por 100
+        explanation: El MRR de clientes nuevos nunca entra.
+      - id: contradiction
+        kind: order
+        prompt: Ordena cómo investigar dos métricas de retención que parecen contradecirse.
+        steps:
+          - Escribir la definición exacta de cada métrica
+          - Comprobar qué cohorte y qué denominador usa cada una
+          - Detectar grupos de clientes excluidos o incluidos de forma distinta
+          - Recalcular ambas con la misma base
+          - Explicar la diferencia a los interesados
+        explanation: Casi siempre hay una diferencia de definición.
+      - id: grr-ceiling
+        kind: fill
+        prompt: El GRR nunca puede superar el ______ %.
+        accept:
+          - "100"
+        explanation: No incluye la expansión, solo pérdidas sobre el MRR inicial.
+      - id: stickiness-name
+        kind: fill
+        prompt: La razón DAU/MAU se conoce como ______ en inglés.
+        accept:
+          - stickiness
+        explanation: Mide con qué intensidad vuelven los usuarios mensuales.
   en:
     title: SaaS diagnostics with stickiness, churn, GRR, and NRR
-    intro: Calculate stickiness, logo churn, GRR, and NRR with fresh numbers on each attempt and diagnose SaaS retention health.
-    itemsPerAttempt: 6
+    intro: Churn of 1.2%, NRR of 112% and an installed-base MRR that is falling. Answer 10 random questions on stickiness, logo and revenue churn, GRR and NRR; the numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
       - id: stickiness-calc
         kind: numeric
-        prompt: 'A B2B tool recorded an average of **{dau}** daily active users (DAU) and **{mau}** monthly active users (MAU) for the month. What is its stickiness (DAU/MAU)? (1 decimal)'
+        prompt: A B2B tool recorded an average of **{dau}** daily active users (DAU) and **{mau}** monthly active users (MAU) for the month. What is its stickiness (DAU/MAU)? (1 decimal)
         vars:
-          dau: { min: 400, max: 3000, step: 200 }
-          mau: { min: 4000, max: 20000, step: 1000 }
+          dau:
+            min: 400
+            max: 3000
+            step: 200
+          mau:
+            min: 4000
+            max: 20000
+            step: 1000
         answer: round((dau / mau) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Stickiness = (DAU ÷ MAU) × 100. It shows what fraction of monthly active users engage on an average day.'
+        unit: "%"
+        explanation: Stickiness = (DAU ÷ MAU) × 100. It shows what fraction of monthly active users engage on an average day.
       - id: logo-churn-calc
         kind: numeric
-        prompt: 'A SaaS product started the month with **{start_logos}** active customers. During the month, **{churned_logos}** of those customers cancelled and **{new_logos}** new customers signed up. What is the monthly logo churn rate? (2 decimals)'
+        prompt: A SaaS product started the month with **{start_logos}** active customers. During the month, **{churned_logos}** of those customers cancelled and **{new_logos}** new customers signed up. What is the monthly logo churn rate? (2 decimals)
         vars:
-          start_logos: { min: 200, max: 2000, step: 100 }
-          churned_logos: { min: 6, max: 60, step: 2 }
-          new_logos: { min: 10, max: 120, step: 10 }
+          start_logos:
+            min: 200
+            max: 2000
+            step: 100
+          churned_logos:
+            min: 6
+            max: 60
+            step: 2
+          new_logos:
+            min: 10
+            max: 120
+            step: 10
         answer: round((churned_logos / start_logos) * 100, 2)
         tolerance: 0.02
-        unit: '%'
-        explanation: 'Logo churn = (churned customers ÷ starting customers) × 100. New customers acquired during the period stay out of the calculation.'
+        unit: "%"
+        explanation: Logo churn = (churned customers ÷ starting customers) × 100. New customers acquired during the period stay out of the calculation.
       - id: grr-calc
         kind: numeric
-        prompt: 'A SaaS company begins the period with **{start_mrr} USD** of MRR in its existing cohort. That cohort generates **{expansion} USD** in expansion, loses **{contraction} USD** to downgrades, and loses **{churn} USD** to cancellations. What is its GRR (Gross Revenue Retention)? (1 decimal)'
+        prompt: A SaaS company begins the period with **{start_mrr} USD** of MRR in its existing cohort. That cohort generates **{expansion} USD** in expansion, loses **{contraction} USD** to downgrades, and loses **{churn} USD** to cancellations. What is its GRR (Gross Revenue Retention)? (1 decimal)
         vars:
-          start_mrr: { min: 100000, max: 500000, step: 20000 }
-          expansion: { min: 8000, max: 40000, step: 4000 }
-          contraction: { min: 2000, max: 12000, step: 1000 }
-          churn: { min: 3000, max: 20000, step: 1000 }
+          start_mrr:
+            min: 100000
+            max: 500000
+            step: 20000
+          expansion:
+            min: 8000
+            max: 40000
+            step: 4000
+          contraction:
+            min: 2000
+            max: 12000
+            step: 1000
+          churn:
+            min: 3000
+            max: 20000
+            step: 1000
         answer: round(((start_mrr - contraction - churn) / start_mrr) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'GRR = ((starting MRR − contraction − churn) ÷ starting MRR) × 100. It always excludes expansion and is capped at 100%.'
+        unit: "%"
+        explanation: GRR = ((starting MRR − contraction − churn) ÷ starting MRR) × 100. It always excludes expansion and is capped at 100%.
       - id: nrr-calc
         kind: numeric
-        prompt: 'A starting cohort begins with **{start_mrr} USD** of MRR. During the period it adds **{expansion} USD** in expansion, loses **{contraction} USD** in contraction, and loses **{churn} USD** in cancellations; sales also adds **{new_mrr} USD** from brand-new logos. What is NRR (Net Revenue Retention)? (1 decimal)'
+        prompt: A starting cohort begins with **{start_mrr} USD** of MRR. During the period it adds **{expansion} USD** in expansion, loses **{contraction} USD** in contraction, and loses **{churn} USD** in cancellations; sales also adds **{new_mrr} USD** from brand-new logos. What is NRR (Net Revenue Retention)? (1 decimal)
         vars:
-          start_mrr: { min: 100000, max: 500000, step: 20000 }
-          expansion: { min: 15000, max: 80000, step: 5000 }
-          contraction: { min: 2000, max: 15000, step: 1000 }
-          churn: { min: 4000, max: 25000, step: 1000 }
-          new_mrr: { min: 10000, max: 60000, step: 5000 }
+          start_mrr:
+            min: 100000
+            max: 500000
+            step: 20000
+          expansion:
+            min: 15000
+            max: 80000
+            step: 5000
+          contraction:
+            min: 2000
+            max: 15000
+            step: 1000
+          churn:
+            min: 4000
+            max: 25000
+            step: 1000
+          new_mrr:
+            min: 10000
+            max: 60000
+            step: 5000
         answer: round(((start_mrr + expansion - contraction - churn) / start_mrr) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'NRR = ((starting MRR + expansion − contraction − churn) ÷ starting MRR) × 100. New-logo MRR is never included in NRR.'
+        unit: "%"
+        explanation: NRR = ((starting MRR + expansion − contraction − churn) ÷ starting MRR) × 100. New-logo MRR is never included in NRR.
       - id: logo-vs-revenue-churn
         kind: single
         prompt: Over a quarter, a B2B SaaS company reports low monthly logo churn (1.2%) but high gross MRR churn (6.4%). What is actually happening in the customer base?
         options:
-          - { text: 'Higher-ACV accounts are cancelling or downgrading, putting core recurring revenue at risk', correct: true }
-          - { text: 'Only small entry-tier accounts are churning with minimal revenue impact' }
-          - { text: 'The business has achieved net negative churn through seat expansion' }
-          - { text: 'The gap occurs simply because new customer sales were unusually high that month' }
+          - text: Higher-ACV accounts are cancelling or downgrading, putting core recurring revenue at risk
+            correct: true
+          - text: Only small entry-tier accounts are churning with minimal revenue impact
+          - text: The business has achieved net negative churn through seat expansion
+          - text: The gap occurs simply because new customer sales were unusually high that month
         explanation: When gross revenue churn far exceeds logo churn, the accounts leaving or contracting carry contracts well above the average account value.
       - id: nrr-vs-grr-facts
         kind: multiple
         prompt: Which of the following statements about GRR and NRR are true?
         options:
-          - { text: 'GRR can never exceed 100% because expansion revenue is excluded', correct: true }
-          - { text: 'An NRR above 100% means expansion exceeds contraction and churn within the starting cohort', correct: true }
-          - { text: 'High NRR can mask deteriorating GRR when a few large accounts expand rapidly while smaller accounts churn', correct: true }
-          - { text: 'MRR from new logos acquired during the period should be added to the NRR numerator' }
+          - text: GRR can never exceed 100% because expansion revenue is excluded
+            correct: true
+          - text: An NRR above 100% means expansion exceeds contraction and churn within the starting cohort
+            correct: true
+          - text: High NRR can mask deteriorating GRR when a few large accounts expand rapidly while smaller accounts churn
+            correct: true
+          - text: MRR from new logos acquired during the period should be added to the NRR numerator
         explanation: Both GRR and NRR exclude new-logo MRR; GRR isolates pure revenue durability (capped at 100%) and must be read alongside NRR to spot underlying churn risk.
       - id: dau-mau-cadence
         kind: truefalse
         prompt: A 6% DAU/MAU ratio automatically proves that any SaaS product lacks product-market fit, regardless of whether its natural usage cadence is daily or monthly.
         answer: false
         explanation: Stickiness must be judged against the product's natural usage frequency; monthly payroll or tax-closing tools have structurally low DAU/MAU even with strong multi-year retention.
+      - id: annual-churn
+        kind: numeric
+        prompt: A SaaS loses **{c}**% of its customers every month at a steady rate. What percentage of the starting base will it have lost after 12 months? (1 decimal)
+        vars:
+          c:
+            min: 1
+            max: 8
+            step: 0.5
+        answer: round((1 - (1 - c / 100) ^ 12) * 100, 1)
+        tolerance: 0.1
+        unit: "%"
+        explanation: "Churn compounds: 1 − (1 − churn)^12, not churn × 12."
+      - id: active-def
+        kind: single
+        prompt: Which "active user" definition gives a useful DAU/MAU in a support SaaS?
+        options:
+          - text: An agent who answered or resolved at least one ticket that day
+            correct: true
+          - text: A user who opened a notification
+          - text: An automatically started session
+          - text: A user with a created account
+        explanation: Activity must reflect a value action.
+      - id: small-leak
+        kind: single
+        prompt: Logo churn is high and revenue churn is low. What does it indicate?
+        options:
+          - text: Mostly small accounts are leaving
+            correct: true
+          - text: Large accounts are leaving
+          - text: Expansion is negative
+          - text: The calculation is wrong
+        explanation: It usually points to friction in self-service or onboarding.
+      - id: nrr-concentration
+        kind: single
+        prompt: NRR is 115%, but 80% of expansion comes from three accounts. What do you do?
+        options:
+          - text: Present it alongside GRR and the concentration of expansion
+            correct: true
+          - text: Simply celebrate it
+          - text: Remove those three accounts from the calculation
+          - text: Replace it with logo churn
+        explanation: A few growing accounts can hide the leak in the rest.
+      - id: wau-mau
+        kind: single
+        prompt: A payroll tool is used twice a month. Which habit metric fits better?
+        options:
+          - text: Users active in each payroll cycle, or WAU/MAU
+            correct: true
+          - text: DAU/MAU compared with a messaging app
+          - text: Page views per session
+          - text: App downloads
+        explanation: The habit metric must follow the product's natural frequency.
+      - id: cohort-exclusions
+        kind: multiple
+        prompt: What is left out when calculating GRR and NRR?
+        options:
+          - text: MRR from the period's new customers
+            correct: true
+          - text: Customers who started paying after the start
+            correct: true
+          - text: Cancellations in the starting cohort
+          - text: Contractions in the starting cohort
+          - text: The cohort's starting MRR
+        explanation: Both track only the cohort paying at the start.
+      - id: nrr-steps
+        kind: order
+        prompt: Put the steps to calculate NRR for a period in order.
+        steps:
+          - Fix the cohort of customers paying at the start
+          - Add up its starting MRR
+          - Add that cohort's expansion
+          - Subtract contractions and cancellations
+          - Divide by starting MRR and multiply by 100
+        explanation: MRR from new customers never enters.
+      - id: contradiction
+        kind: order
+        prompt: Put the steps to investigate two retention metrics that seem to contradict each other in order.
+        steps:
+          - Write down the exact definition of each metric
+          - Check which cohort and denominator each one uses
+          - Spot customer groups included or excluded differently
+          - Recalculate both on the same base
+          - Explain the difference to stakeholders
+        explanation: There is almost always a definition difference.
+      - id: grr-ceiling
+        kind: fill
+        prompt: GRR can never exceed ______%.
+        accept:
+          - "100"
+        explanation: It excludes expansion and only counts losses against starting MRR.
+      - id: stickiness-name
+        kind: fill
+        prompt: The DAU/MAU ratio is known as ______.
+        accept:
+          - stickiness
+        explanation: It measures how intensely monthly users come back.

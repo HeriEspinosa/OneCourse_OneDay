@@ -5,43 +5,96 @@ objective: Prioritize initiatives by calculating RICE and WSJF scores from Cost 
 minutes: 50
 ---
 
-## RICE: balancing reach, impact, confidence, and effort
+## The real-world situation
 
-When dozens of candidate initiatives compete for limited engineering capacity, prioritizing by gut feel or whoever spoke loudest erodes focus. **RICE** (popularized by Intercom) compares competing bets toward a shared goal through four explicit factors:
+Agendo's team has capacity for three initiatives this quarter and there are twelve candidates. Every prioritization meeting ends the same way: whoever speaks loudest or has the highest title wins. Sales wants the automatic waiting list, leadership wants to redesign the calendar, and support asks to migrate the messaging service, which goes down every week. On top of that, an invoicing regulation has a fixed date. Paula, the product manager, wants a method that makes each proposal's assumptions explicit and allows a reasoned comparison.
 
-`RICE = (Reach × Impact × Confidence) / Effort`
+## The concept
 
-- **Reach:** real number of users or events affected in a fixed time window (for example, per quarter), grounded in product telemetry.
-- **Impact:** expected effect per affected user on the target metric, using a bounded scale: `3` (massive), `2` (high), `1` (medium), `0.5` (low), and `0.25` (minimal).
-- **Confidence:** strength of supporting evidence as a decimal (`1.0` high with solid data, `0.8` medium, `0.5` low). Anything below `0.5` belongs in discovery, not build.
-- **Effort:** total product, design, and engineering work in a consistent unit (commonly person-months).
+**RICE.** Popularized by Intercom, it ranks options within the same goal:
 
-Worked example: Initiative A reaches 2,000 users/quarter with impact `2`, confidence `80%` (`0.8`), and effort `4` person-months → `(2000 × 2 × 0.8) / 4 = 800`. Initiative B reaches 600 users with impact `3`, confidence `50%` (`0.5`), and effort `1` → `900`. B ranks higher due to small effort, yet its `0.5` confidence flags a need to validate before coding.
+```text
+RICE = (Reach × Impact × Confidence) ÷ Effort
+```
 
-## Cost of Delay (CoD) and WSJF
+- **Reach:** users or events affected in a fixed period, such as a quarter, from real data.
+- **Impact:** effect per user on the target metric. Usual scale: 3 massive, 2 high, 1 medium, 0.5 low, 0.25 minimal.
+- **Confidence:** strength of the evidence: 1 high, 0.8 medium, 0.5 low. Below 0.5, the initiative needs discovery before development.
+- **Effort:** total product, design and engineering work in a common unit, such as person-months.
 
-RICE does not directly model **time urgency**. Don Reinertsen formalized **Cost of Delay (CoD)** as the economic value lost per unit of time (such as USD/week) by waiting to deliver an initiative—whether from missed revenue, churn, or compliance penalties. To maximize cumulative economic value delivered over time, sequence independent work by **CD3** (*Cost of Delay Divided by Duration*):
+**Cost of Delay.** RICE does not capture urgency. Don Reinertsen proposes **Cost of Delay** (CoD): how much value is lost for each week a delivery is delayed, in revenue, fines or lost customers. To sequence work, **CD3** is used:
 
-`CD3 = Cost of Delay (USD/week) / Duration (weeks)`
+```text
+CD3 = Cost of Delay per week ÷ Duration in weeks
+```
 
-When monetary estimates are hard to quantify, teams frequently use the relative form known as **WSJF** (*Weighted Shortest Job First*):
+The work with the highest CD3 goes first: this minimizes the total cost of delay.
 
-`WSJF = (Business Value + Time Criticality + Risk Reduction or Enablement) / Job Size`
+**WSJF.** When the cost cannot be estimated in money, SAFe proposes a relative version, *Weighted Shortest Job First*:
 
-| Framework | Best suited for | Captures urgency | Primary failure mode |
+```text
+WSJF = (Business value + Time criticality + Risk reduction or enablement) ÷ Job size
+```
+
+| Framework | Best use | Captures urgency | Main risk |
 |---|---|---|---|
-| **RICE** | Comparing product improvements backed by user telemetry | Not directly | Inflating `Impact` or `Confidence` without evidence |
-| **CD3 / WSJF** | Sequencing queues with deadlines, revenue decay, or enablers | Yes (CoD and time criticality) | Underestimating duration or mixing inconsistent scales |
+| RICE | Comparing improvements with usage data | Not directly | Inflating impact or confidence |
+| CD3 / WSJF | Sequencing work with deadlines or enablers | Yes | Underestimating duration or mixing scales |
 
-## When NOT to blindly trust a scoring formula
+**When not to trust the formula.** A score serves to **make assumptions explicit**, not to decide automatically.
 
-A prioritization score exists to **expose assumptions for structured debate**, never to run on autopilot. Four failure modes punish blind adherence to rankings:
+- **False precision:** raising impact from 1 to 2 doubles the score with no new evidence.
+- **The quick-win trap:** dividing by tiny efforts inflates cosmetic improvements.
+- **Enabling work:** security, reliability or platform work has little visible reach but unlocks everything else.
+- **Small differences:** if two scores are within 15 %, the difference falls inside the estimation error. It is better to reduce uncertainty with an experiment than to argue over decimals.
 
-- ✗ **False precision and gaming:** nudging `Impact` from `1` to `2` doubles the score with zero new evidence.
-- ✗ **Endless quick-win bias:** dividing by tiny effort values (`0.25`) pushes trivial tweaks ahead of core strategic bets.
-- ✗ **Platform enablers and security debt:** foundational architecture or security fixes score low on immediate user reach yet unlock everything else on the roadmap.
-- ✓ **Senior practice:** filter by product strategy first, ring-fence capacity for platform health and discovery, and apply RICE or WSJF only across comparable bets.
+That is why work is filtered by strategy first, explicit capacity is reserved for technical health and discovery, and only then are formulas used to compare comparable options.
 
-:::callout[When two scores sit within 15%, stop tuning decimals]{type="warning"}
-A narrow gap between two scores falls well inside estimation noise. Rather than arguing whether impact is `1.5` or `2`, run a lightweight experiment to raise confidence or shrink duration uncertainty.
+## Worked example
+
+Paula prepares the meeting with data.
+
+1. **Strategic filter.** The calendar redesign supports no strategic outcome. It is out.
+2. **RICE for the improvements under the no-show goal.**
+   - *Reminders with rescheduling:* (1,200 clinics × 2 × 0.8) ÷ 3 = **640**.
+   - *Automatic waiting list:* (800 × 3 × 0.5) ÷ 2 = **600**.
+   - *Changing calendar colors:* (2,000 × 0.25 × 1) ÷ 0.25 = **2,000**. It is a quick win that does not move no-shows; it does not go in.
+3. **Reading.** Reminders and the waiting list are within 15 %. Also, the waiting list has 0.5 confidence: before building it, a concierge test with ten clinics.
+4. **CD3 to sequence with deadlines.**
+   - *Invoicing regulation:* €20,000 per week, 4 weeks, CD3 = 5,000.
+   - *Reminders:* €12,000 per week, 6 weeks, CD3 = 2,000.
+   - *Occupancy report for clinics:* €3,000 per week, 2 weeks, CD3 = 1,500.
+5. **Why order matters.** In CD3 order, the accumulated cost of delay is €80,000 + €120,000 + €36,000 = **€236,000**. Starting with reminders raises it to €72,000 + €200,000 + €36,000 = **€308,000**.
+6. **Reserved capacity.** The messaging service migration does not compete in the ranking: 20 % of capacity is reserved for reliability and starts with it, in parallel, because the reminders depend on that service.
+
+The meeting stops being a contest of opinions: the assumptions behind each number are what gets discussed.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Prioritizing by the loudest voice | Focus is lost | Explicit assumptions in a common framework |
+| Following the ranking blindly | False precision | Use the score to debate assumptions |
+| Inflating impact or confidence | The score gets gamed | Require evidence for each value |
+| Prioritizing cosmetic quick wins | They do not move the outcome | Filter by strategy first |
+| Ignoring enabling work | Debt and failures pile up | Reserve explicit capacity |
+| Ignoring urgency | Value is lost over time | Use CD3 or WSJF to sequence |
+
+## Professional judgment
+
+A product manager with judgment filters by strategy first and reserves capacity for technical health. RICE is used to compare improvements within a goal, and CD3 or WSJF to sequence urgent work. Every score is treated as a list of debatable assumptions, small differences are distrusted and, when confidence is low, the team invests in reducing uncertainty before building.
+
+## Checklist
+
+- [ ] Initiatives pass a strategic filter first.
+- [ ] Reach comes from real data.
+- [ ] Impact and confidence have evidence.
+- [ ] Effort uses a common unit.
+- [ ] Urgency is measured with CD3 or WSJF.
+- [ ] Capacity is reserved for enabling work.
+- [ ] Small differences are not decided by decimals.
+- [ ] Low-confidence initiatives go through discovery first.
+
+:::callout[Key idea]{type="key"}
+A prioritization formula makes assumptions visible; it does not decide for you. Filter by strategy, use RICE to compare and CD3 to sequence, and reserve capacity for enabling work.
 :::

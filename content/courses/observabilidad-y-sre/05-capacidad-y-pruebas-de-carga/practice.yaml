@@ -1,0 +1,118 @@
+type: CODE
+shared:
+  language: javascript
+  entry: planCapacity
+  visibleTests:
+    - name: Black Friday across three zones
+      args:
+        - { peakRps: 1200, growthPct: 50, latencyMs: 120, concurrencyPerInstance: 40, targetUtilization: 0.7, zones: 3, minInstances: 2, maxInstances: 20 }
+      expected: { projectedRps: 1800, inFlight: 216, baseInstances: 8, instances: 12, headroomPct: 55, status: ok }
+    - name: Single zone keeps one spare instance
+      args:
+        - { peakRps: 300, growthPct: 0, latencyMs: 200, concurrencyPerInstance: 25, targetUtilization: 0.6, zones: 1, minInstances: 2, maxInstances: 10 }
+      expected: { projectedRps: 300, inFlight: 60, baseInstances: 4, instances: 5, headroomPct: 52, status: ok }
+    - name: Two zones exceed the instance limit
+      args:
+        - { peakRps: 5000, growthPct: 20, latencyMs: 250, concurrencyPerInstance: 50, targetUtilization: 0.65, zones: 2, minInstances: 3, maxInstances: 30 }
+      expected: { projectedRps: 6000, inFlight: 1500, baseInstances: 47, instances: 94, headroomPct: 68.1, status: over_limit }
+    - name: No traffic falls back to the minimum
+      args:
+        - { peakRps: 0, growthPct: 10, latencyMs: 80, concurrencyPerInstance: 30, targetUtilization: 0.7, zones: 3, minInstances: 3, maxInstances: 12 }
+      expected: { projectedRps: 0, inFlight: 0, baseInstances: 0, instances: 3, headroomPct: 100, status: ok }
+    - name: Utilization above 1 is rejected
+      args:
+        - { peakRps: 900, growthPct: 10, latencyMs: 100, concurrencyPerInstance: 20, targetUtilization: 1.2, zones: 3, minInstances: 2, maxInstances: 20 }
+      expected: { error: invalid_plan }
+  hidden:
+    count: 12
+    args:
+      - type: object
+        fields:
+          peakRps: { type: pick, values: [0, 150, 480, 1200, 3300, 7500] }
+          growthPct: { type: pick, values: [0, 15, 30, 50, 100] }
+          latencyMs: { type: pick, values: [45, 90, 120, 250, 600] }
+          concurrencyPerInstance: { type: pick, values: [10, 25, 40, 64] }
+          targetUtilization: { type: pick, values: [0.5, 0.6, 0.65, 0.7, 0.8, 1, 1.2] }
+          zones: { type: pick, values: [0, 1, 2, 3] }
+          minInstances: { type: pick, values: [1, 2, 3, 6] }
+          maxInstances: { type: pick, values: [2, 10, 24, 60, 200] }
+    edgeCases:
+      - args:
+          - { peakRps: 10, growthPct: 0, latencyMs: 100, concurrencyPerInstance: 4, targetUtilization: 0.5, zones: 3, minInstances: 9, maxInstances: 12 }
+      - args:
+          - { peakRps: 700, growthPct: 12.5, latencyMs: 140, concurrencyPerInstance: 16, targetUtilization: 0.75, zones: 1, minInstances: 1, maxInstances: 8 }
+      - args:
+          - { peakRps: 400, growthPct: 0, latencyMs: 100, concurrencyPerInstance: 10, targetUtilization: 0.8, zones: 2, minInstances: 4, maxInstances: 3 }
+      - args:
+          - { peakRps: -5, growthPct: 0, latencyMs: 100, concurrencyPerInstance: 10, targetUtilization: 0.8, zones: 2, minInstances: 1, maxInstances: 3 }
+    reference: |
+      function planCapacity(plan) {
+        const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
+        const isInt = (n, min) => Number.isInteger(n) && n >= min;
+        const isNum = (n) => typeof n === 'number' && Number.isFinite(n);
+        const p = plan || {};
+        const valid =
+          isNum(p.peakRps) && p.peakRps >= 0 &&
+          isNum(p.growthPct) && p.growthPct >= 0 &&
+          isNum(p.latencyMs) && p.latencyMs > 0 &&
+          isInt(p.concurrencyPerInstance, 1) &&
+          isNum(p.targetUtilization) && p.targetUtilization > 0 && p.targetUtilization <= 1 &&
+          isInt(p.zones, 1) && isInt(p.minInstances, 1) && isInt(p.maxInstances, p.minInstances);
+        if (!valid) return { error: 'invalid_plan' };
+        const projectedRps = round(p.peakRps * (1 + p.growthPct / 100), 2);
+        const inFlight = round((projectedRps * p.latencyMs) / 1000, 2);
+        const perInstance = p.concurrencyPerInstance * p.targetUtilization;
+        const baseInstances = Math.ceil(round(inFlight / perInstance, 6));
+        let instances = p.zones > 1 ? Math.ceil(baseInstances / (p.zones - 1)) * p.zones : baseInstances + 1;
+        instances = Math.max(instances, p.minInstances);
+        const headroomPct = round((1 - inFlight / (instances * p.concurrencyPerInstance)) * 100, 1);
+        const status = instances > p.maxInstances ? 'over_limit' : 'ok';
+        return { projectedRps, inFlight, baseInstances, instances, headroomPct, status };
+      }
+content:
+  es:
+    title: Calcula las instancias para el pico de campaña
+    instructions: |
+      **Contexto:** el último Black Friday, el autoescalado tardó seis minutos en reaccionar y el checkout llegó a 4 segundos de latencia. Este año, Paula quiere preescalar con un número defendible: calculado con la ley de Little, una utilización objetivo con margen y capacidad para sobrevivir a la caída de una zona.
+
+      Implementa `planCapacity(plan)`. `plan` contiene `peakRps`, `growthPct`, `latencyMs`, `concurrencyPerInstance`, `targetUtilization`, `zones`, `minInstances` y `maxInstances`. Usa `round(x, d) = Math.round(x * 10 ** d) / 10 ** d`.
+
+      1. **Validación:** devuelve `{ error: 'invalid_plan' }` si `peakRps` o `growthPct` no son números finitos `>= 0`, si `latencyMs` no es un número finito `> 0`, si `targetUtilization` no está en `(0, 1]`, si `concurrencyPerInstance`, `zones` o `minInstances` no son enteros `>= 1`, o si `maxInstances` no es un entero `>= minInstances`.
+      2. **Tráfico proyectado:** `projectedRps = round(peakRps * (1 + growthPct / 100), 2)`.
+      3. **Ley de Little:** `inFlight = round(projectedRps * latencyMs / 1000, 2)`.
+      4. **Instancias base:** cada instancia admite `concurrencyPerInstance * targetUtilization` peticiones en vuelo; `baseInstances = Math.ceil(round(inFlight / esaCapacidad, 6))`.
+      5. **Margen por zona:** si `zones > 1`, las zonas restantes tras perder una deben cubrir la base: `Math.ceil(baseInstances / (zones - 1)) * zones`. Si `zones === 1`, añade una instancia de reserva: `baseInstances + 1`.
+      6. **Mínimo:** `instances` nunca baja de `minInstances`.
+      7. **Margen restante:** `headroomPct = round((1 - inFlight / (instances * concurrencyPerInstance)) * 100, 1)`.
+      8. **Estado:** `'over_limit'` si `instances > maxInstances`; si no, `'ok'`.
+
+      Devuelve `{ projectedRps, inFlight, baseInstances, instances, headroomPct, status }`.
+    starter: |
+      function planCapacity(plan) {
+        // Valida el plan, aplica la ley de Little y el margen por zona,
+        // y devuelve { projectedRps, inFlight, baseInstances, instances, headroomPct, status }
+        return { error: 'invalid_plan' };
+      }
+  en:
+    title: Compute the instances for the campaign peak
+    instructions: |
+      **Context:** last Black Friday, autoscaling took six minutes to react and checkout latency reached 4 seconds. This year, Paula wants to pre-scale with a defensible number: computed with Little's law, a target utilization with headroom and enough capacity to survive the loss of a zone.
+
+      Implement `planCapacity(plan)`. `plan` contains `peakRps`, `growthPct`, `latencyMs`, `concurrencyPerInstance`, `targetUtilization`, `zones`, `minInstances` and `maxInstances`. Use `round(x, d) = Math.round(x * 10 ** d) / 10 ** d`.
+
+      1. **Validation:** return `{ error: 'invalid_plan' }` if `peakRps` or `growthPct` are not finite numbers `>= 0`, if `latencyMs` is not a finite number `> 0`, if `targetUtilization` is not in `(0, 1]`, if `concurrencyPerInstance`, `zones` or `minInstances` are not integers `>= 1`, or if `maxInstances` is not an integer `>= minInstances`.
+      2. **Projected traffic:** `projectedRps = round(peakRps * (1 + growthPct / 100), 2)`.
+      3. **Little's law:** `inFlight = round(projectedRps * latencyMs / 1000, 2)`.
+      4. **Base instances:** each instance takes `concurrencyPerInstance * targetUtilization` requests in flight; `baseInstances = Math.ceil(round(inFlight / thatCapacity, 6))`.
+      5. **Zone headroom:** if `zones > 1`, the zones left after losing one must cover the base: `Math.ceil(baseInstances / (zones - 1)) * zones`. If `zones === 1`, add one spare instance: `baseInstances + 1`.
+      6. **Minimum:** `instances` never drops below `minInstances`.
+      7. **Remaining headroom:** `headroomPct = round((1 - inFlight / (instances * concurrencyPerInstance)) * 100, 1)`.
+      8. **Status:** `'over_limit'` if `instances > maxInstances`; otherwise `'ok'`.
+
+      Return `{ projectedRps, inFlight, baseInstances, instances, headroomPct, status }`.
+    starter: |
+      function planCapacity(plan) {
+        // Validate the plan, apply Little's law and zone headroom,
+        // and return { projectedRps, inFlight, baseInstances, instances, headroomPct, status }
+        return { error: 'invalid_plan' };
+      }

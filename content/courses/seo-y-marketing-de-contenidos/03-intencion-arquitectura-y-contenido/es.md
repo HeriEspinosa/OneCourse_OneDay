@@ -2,44 +2,77 @@
 title: Intención de búsqueda, arquitectura y E-E-A-T
 slug: intencion-arquitectura-y-contenido
 objective: Clasificar consultas por intención de búsqueda, diseñar clústeres temáticos con enlazado interno descriptivo y aplicar señales reales de E-E-A-T.
-minutes: 45
+minutes: 50
 ---
 
-## Intención de búsqueda: el formato decide antes que la palabra clave
+## Situación real
 
-La mayoría de páginas que no posicionan fallan por **desajuste de intención**, no por falta de palabras clave. Antes de redactar, inspecciona la SERP real de la consulta objetivo: si los primeros resultados son tablas comparativas, calculadoras o fichas de producto, un artículo enciclopédico de 2 500 palabras no competirá por ese espacio.
+El blog de AcmeCloud publica cuatro artículos al mes, escritos a partir de una lista de palabras clave. Lucas, responsable de SEO, detecta tres problemas. Hay cinco artículos sobre «regla de copia de seguridad 3-2-1» que se turnan en la segunda página de resultados. La página «precios de copias de seguridad para empresas» no aparece porque la consulta la captura un artículo teórico del blog. Y el 40 % de los artículos no recibe ningún enlace interno. Además, el último artículo, generado con IA a partir de los diez primeros resultados, no ha conseguido ni una visita.
 
-| Intención | Ejemplo de consulta | Formato dominante en SERP | Error frecuente |
+## El concepto
+
+**La intención decide el formato.** Muchas páginas no posicionan por **desajuste de intención**, no por falta de palabras clave. Antes de escribir, hay que mirar los resultados reales de la consulta: si son tablas comparativas o páginas de producto, un artículo enciclopédico no competirá.
+
+| Intención | Ejemplo | Formato dominante | Error frecuente |
 |---|---|---|---|
-| **Informacional** | «cómo funciona hreflang» | Guías prácticas, documentación, ejemplos paso a paso | Ocultar la respuesta bajo tres párrafos de introducción comercial |
-| **Comparativa (investigación comercial)** | «mejor CRM B2B precios 2026» | Tablas comparativas, criterios de selección, reseñas con pruebas | Publicar un glosario teórico sin precios ni alternativas reales |
-| **Transaccional** | «contratar software nómina pyme» | Landing de producto, página de precios, ficha de categoría | Redirigir a un post del blog en lugar de una página de conversión |
-| **Navegacional** | «acceso Search Console» | Página oficial, panel de login o documentación de marca | Competir por consultas de marca ajena sin diferenciación real |
+| Informacional | «qué es la regla 3-2-1» | Guías y explicaciones con ejemplos | Esconder la respuesta tras una introducción comercial |
+| Comparativa | «mejor copia de seguridad para pymes» | Tablas comparativas y criterios | Un glosario sin precios ni alternativas |
+| Transaccional | «contratar copia de seguridad en la nube» | Páginas de producto y de precios | Enviar a un artículo del blog |
+| Navegacional | «acceso AcmeCloud» | Página oficial o de acceso | Competir por marcas ajenas sin diferenciación |
 
-## Clústeres temáticos, profundidad de clic y enlazado interno
+**Clústeres temáticos.** Una **página pilar** cubre un tema amplio y enlaza con **páginas satélite**, cada una dedicada a una intención concreta sin solaparse. Esta estructura evita la **canibalización**: varias URLs del mismo dominio compiten por la misma intención, se reparten las señales y se alternan en posiciones inestables.
 
-Organizar el sitio en **clústeres temáticos (hub-and-spoke)** conecta una **página pilar** —que cubre un tema amplio y distribuye enlaces— con páginas satélite que resuelven una intención específica sin solaparse. Esta arquitectura evita la **canibalización de palabras clave**, que ocurre cuando dos o más URLs del mismo dominio compiten por idéntica intención, dividen señales internas y alternan posiciones de forma inestable.
+**Dos reglas de arquitectura.**
 
-Complementa los clústeres con dos reglas estructurales:
-- **Profundidad de clic ≤ 3:** toda página estratégica (comercial o pilar) debe alcanzarse en tres clics o menos desde la portada; las **páginas huérfanas** (sin ningún enlace interno y descubiertas solo por `sitemap.xml`) pierden rastreo y relevancia contextual.
-- **Texto ancla descriptivo:** el enlace interno comunica el tema del destino. Sustituye «leer más» o «haz clic aquí» por anclas naturales y precisas como «guía de configuración de `hreflang`», evitando repetir mecánicamente el mismo texto exacto desde cientos de enlaces en el pie de página.
+- **Profundidad de clic de tres o menos:** las páginas estratégicas se alcanzan en tres clics desde la portada. Las **páginas huérfanas**, sin enlaces internos y descubiertas solo por el sitemap, pierden rastreo y relevancia.
+- **Texto ancla descriptivo:** el enlace interno dice de qué trata el destino. «Guía de la regla 3-2-1» en lugar de «leer más», sin repetir el mismo texto exacto desde cientos de enlaces.
 
-## Señales verificables de E-E-A-T y ganancia de información
+**E-E-A-T.** Las siglas de *Experience, Expertise, Authoritativeness, Trustworthiness* no son una puntuación oculta del algoritmo. Son el marco de las directrices para los evaluadores de calidad de Google, con la **confianza** en el centro. Los sistemas las aproximan con señales comprobables, sobre todo en temas que afectan a la salud, el dinero o la seguridad de las personas. Se demuestran con pruebas visibles:
 
-**E-E-A-T** (*Experience, Expertise, Authoritativeness, Trustworthiness*) no es una puntuación numérica oculta en el algoritmo, sino el marco de las directrices de evaluadores de calidad de Google —con la **confianza (Trust)** en el centro— que los sistemas principales aproximan mediante señales comprobables, especialmente críticas en temas **YMYL** (finanzas, salud, legal).
+- **Experiencia:** capturas propias, pruebas reproducibles y casos reales con método.
+- **Especialización:** autores identificables, con biografía y página de autor.
+- **Autoridad y confianza:** fuentes primarias, políticas claras, fechas de actualización reales y menciones independientes.
 
-Demuestra cada dimensión con pruebas visibles en la página:
-- **Experiencia de primera mano:** capturas propias, benchmarks reproducibles, casos reales con métricas y metodología explícita.
-- **Especialización y autoría:** autores identificables con biografía verificable, página de autor dedicada y vínculos `Person` + `sameAs`.
-- **Autoridad y confianza:** fuentes primarias citadas, políticas claras, fechas reales de actualización (`dateModified` solo ante revisiones sustantivas) y menciones editoriales independientes.
+**Ganancia de información.** La extensión no es un factor de posicionamiento. Parafrasear los primeros resultados, con o sin IA, no aporta nada nuevo. Lo que sostiene el tráfico es responder a la intención exacta con datos originales, tablas de decisión y casos que la competencia no cubre.
 
-## Antipatrones de arquitectura y contenido
+## Ejemplo trabajado
 
-- **✗** Publicar cuatro artículos casi idénticos sobre «auditoría SEO técnico» que compiten entre sí.
-- **✓** Consolidar el mejor contenido en una sola URL canónica, redirigir con `301` las duplicadas y actualizar los enlaces internos.
-- **✗** Alargar textos artificialmente o parafrasear los diez primeros resultados con IA sin aportar datos nuevos.
-- **✓** Priorizar la **ganancia de información**: tablas de decisión, pruebas propias y casos límite ausentes en la competencia.
+Lucas reorganiza el contenido en un trimestre.
 
-:::callout[La ganancia de información supera al número de palabras]{type="key"}
-La extensión de un texto no es un factor de posicionamiento. Lo que sostiene el tráfico orgánico en 2026 es responder a la intención exacta con datos originales, experiencia verificable y arquitectura interna sin canibalización ni páginas huérfanas.
+1. **Canibalización.** De los cinco artículos sobre la regla 3-2-1 conserva el mejor, le incorpora lo útil de los otros cuatro y redirige estos con `301`. También actualiza los enlaces internos para que apunten a la URL superviviente.
+2. **Intención transaccional.** La consulta sobre precios para empresas muestra páginas de precios y comparativas. Lucas mejora la página de precios con una tabla por tamaño de empresa y quita el enlace del artículo teórico que competía con ella.
+3. **Clúster.** Crea una página pilar, «Copias de seguridad para empresas», que enlaza con ocho satélites: regla 3-2-1, ransomware, retención, cumplimiento normativo y otras. Cada satélite enlaza de vuelta al pilar y a la página de precios con anclas descriptivas.
+4. **Huérfanas.** Un rastreo propio detecta 37 artículos huérfanos. Los útiles se integran en el clúster; los obsoletos se eliminan o se redirigen.
+5. **Ganancia de información.** El nuevo artículo estrella publica una prueba propia: el tiempo de restauración de 1 TB en cuatro servicios, con el método explicado y firmado por la ingeniera que la hizo.
+
+Seis meses después, la página de precios entra en el top 5 para su consulta y el pilar concentra los enlaces externos que antes se dispersaban.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Escribir sin mirar los resultados reales | Formato equivocado | Analizar la intención antes de escribir |
+| Varios artículos para la misma intención | Canibalización | Consolidar y redirigir con `301` |
+| Páginas huérfanas | Poco rastreo y relevancia | Integrarlas en un clúster |
+| Anclas genéricas como «leer más» | No informan del destino | Anclas descriptivas y naturales |
+| Alargar textos o parafrasear con IA | No aporta información nueva | Datos propios y casos originales |
+| Tratar E-E-A-T como una puntuación | Se buscan trucos | Pruebas visibles de experiencia y confianza |
+
+## Criterio profesional
+
+Quien hace SEO de contenidos con criterio empieza por la intención y el formato que muestran los resultados reales. Organiza el sitio en clústeres sin solapamientos, mantiene las páginas estratégicas a pocos clics y enlaza con anclas descriptivas. Demuestra experiencia y confianza con pruebas visibles y prioriza la ganancia de información frente al volumen.
+
+## Checklist
+
+- [ ] Cada página responde a una intención concreta.
+- [ ] El formato coincide con el que muestran los resultados.
+- [ ] No hay varias URLs para la misma intención.
+- [ ] Hay página pilar y satélites enlazados.
+- [ ] Las páginas estratégicas están a tres clics o menos.
+- [ ] No hay páginas huérfanas.
+- [ ] Las anclas son descriptivas.
+- [ ] El contenido aporta datos o experiencia propios.
+
+:::callout[Idea clave]{type="key"}
+Primero la intención y el formato, después las palabras. Organiza clústeres sin canibalización, enlaza con anclas descriptivas y gana con información original y experiencia verificable, no con volumen.
 :::

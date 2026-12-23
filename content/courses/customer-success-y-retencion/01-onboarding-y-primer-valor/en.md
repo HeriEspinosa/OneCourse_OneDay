@@ -2,44 +2,73 @@
 title: Sales-to-CS handoff, TTFV onboarding, and segmentation
 slug: onboarding-and-first-value
 objective: Design a sales-to-CS handoff, a Time-to-First-Value onboarding plan, and a coverage tier model matched to account value.
-minutes: 45
+minutes: 50
 ---
 
-## Sales-to-CS handoff: eliminating post-signature amnesia
+## The real-world situation
 
-Account retention starts before a customer logs in for the first time. When an account executive closes a deal and hands it off through an informal email, the buyer experiences "post-signature amnesia": a brand-new Customer Success Manager (CSM) asks them to re-explain their goals, tech stack, and deadlines from scratch. That friction erodes executive trust on day one and adds weeks of avoidable drag.
+Ainhoa leads Customer Success at Fichaje360, a time-tracking and shift-scheduling SaaS. Sales has just closed a 30-store supermarket chain at €90,000 a year. The handoff arrives as a three-line email. At the first meeting, the customer has to explain its goals, systems and the date it was promised all over again. Six weeks of training on every screen in the product follow. By month three, only two stores use automatic scheduling, and the customer's operations director asks what they are paying for. Meanwhile, each of Ainhoa's CSMs handles 90 accounts of every size with the same service model.
 
-A **structured handoff** requires completing a standardized CRM handoff brief before booking the customer kickoff—backed by a 20-minute internal sync across sales, implementation, and CS—covering four verifiable blocks:
+## The concept
 
-1. **Purchased business outcome and baseline:** the quantified pain, target KPI, and compelling event that triggered the purchase.
-2. **Stakeholder map:** economic buyer, operational champion, technical owner, and any skeptical internal groups.
-3. **Commercial commitments and exceptions:** promised timelines, scoped integrations, service-level agreements (SLAs), and exit clauses.
-4. **Technical risks and dependencies:** data hygiene gaps, InfoSec approvals, or legacy migrations that could block launch.
+**A structured handoff.** Retention starts before the first login. When sales hands over an account informally, "post-signature amnesia" sets in: the CSM asks again what the customer already explained. A good handoff requires a file in the CRM before the kickoff and a short internal meeting between sales, implementation and CS:
 
-On strategic deals, introducing the CSM during late-stage evaluation lets the kickoff validate goals and milestones instead of repeating discovery.
+1. **Business outcome and baseline:** the quantified problem, the target metric and the event that triggered the purchase.
+2. **People map:** economic buyer, operational champion, technical owner and skeptical areas.
+3. **Commercial commitments:** promised deadlines, integrations, service levels and exit clauses.
+4. **Technical risks:** data quality, permissions or pending migrations.
 
-## Designing onboarding around Time-to-First-Value (TTFV)
+For strategic accounts, the CSM should join the final stretch of the sale.
 
-The most common onboarding mistake is confusing **technical Go-Live** with **Time-to-First-Value (TTFV)**. Enabling SSO, importing seats, and running four generic feature-tour trainings gets the software configured, yet proves zero business impact. **TTFV** measures the elapsed days from signature (or agreed start date) until the customer completes a live workflow with real data and captures the first measurable outcome they paid for.
+**Time-to-First-Value (TTFV).** Technical go-live is not the same as first value. Setting up single sign-on and loading users leaves the platform installed, but proves nothing. **TTFV** measures the days from signature (or the agreed start) until the customer runs a real workflow with its own data and gets the first result it paid for. Onboarding is designed **backward** from that milestone, with owners and dates on both sides, and secondary modules are left for later. Track the median and 75th percentile of TTFV by segment.
 
-To compress TTFV, work backward from that single verifiable milestone and defer secondary modules to post-onboarding phases:
+**Coverage segmentation.** Giving everyone the same attention destroys margin on small accounts and steals time from large ones. Coverage is tied to annual contract value (ACV) and expansion potential:
 
-- ✗ **Exhaustive feature tours:** training users across thirty screens over six weeks before shipping a single live workflow.
-- ✗ **Vendor-only project plans:** tracking only internal tasks while leaving customer data exports and approvals undated and unowned.
-- ✓ **Minimum path to first value:** agree on one priority workflow during kickoff, assign named owners and dates on both sides, and track median and p75 TTFV by segment.
-
-## Service coverage segmentation matched to account value
-
-Delivering identical high-touch service across every customer destroys gross margin on small contracts while starving strategic accounts of senior attention. Coverage segmentation aligns cost-to-serve with annual contract value (**ACV**) and expansion headroom:
-
-| Coverage tier | Typical profile (ACV) | Benchmark load | Onboarding and engagement motion |
+| Model | Profile (indicative ACV) | Indicative load | Mechanics |
 |---|---|---|---|
-| **High-touch** | Enterprise / strategic (>$50,000) | 10–25 accounts or $1.5M–$3M ARR per CSM | Executive kickoff, joint TTFV plan, dedicated calls, and quarterly QBRs |
-| **Low-touch** | Mid-market ($10,000–$50,000) | 50–120 accounts per CSM or pooled CS team | Cohort webinars, milestone-triggered playbooks, and semiannual reviews |
-| **Tech-touch (Digital CS)** | SMB / PLG (<$10,000) | Hundreds to thousands per digital CS lead | In-app walkthroughs, interactive checklists, behavioral triggers, and self-serve academy |
+| High-touch | Strategic, over €50,000 | 10–25 accounts per CSM | Executive kickoff, joint TTFV plan, quarterly reviews |
+| Low-touch | Mid-market, €10,000–50,000 | 50–120 accounts per CSM or pooled team | Group sessions by cohort, milestone playbooks, half-yearly reviews |
+| Tech-touch (digital) | Small business and self-serve, under €10,000 | Hundreds or thousands per specialist | In-product guides, checklists, usage alerts, academy |
 
-In modern Customer Success operations, digital CS does not replace high-touch—it scales it. Automating milestone nudges, baseline training, and inactivity alerts frees enterprise CSMs to focus human hours on executive alignment and complex change management.
+The digital layer does not replace personal attention: it amplifies it by automating reminders, basic training and alerts, freeing CSM hours for sponsorship and complex adoption.
 
-:::callout[Month-twelve churn is created in the first sixty days]{type="key"}
-Accounts that fail to capture verifiable first value during the opening window rarely recover during renewal week. Tracking TTFV alongside early activation rates protects retention long before contract renewal arrives.
+## Worked example
+
+Ainhoa redesigns the process for new accounts:
+
+1. **A mandatory file.** No account moves to CS without a complete CRM file. For the supermarket chain: goal "cut overtime by 30% in six months," a champion in HR, the operations director as buyer, a payroll integration promised within 45 days.
+2. **First value defined.** At kickoff they agree on a single milestone: "three pilot stores publish one week of automatically generated shifts and compare overtime with the previous week." Date: day 21.
+3. **A backward plan.** Working back from day 21: training for the three store managers (day 14), loading labor agreements and staff templates (day 10), connecting the HR system (day 7). Every task has an owner at Fichaje360 and another at the customer.
+4. **Result.** On day 19, the pilot stores publish their shifts and overtime drops 18%. The remaining stores join in waves.
+5. **Coverage.** Ainhoa splits the portfolio: 20 high-touch accounts per CSM, mid-sized accounts in a pooled team and small businesses in a digital program with in-product guides.
+
+Within six months, median TTFV falls from 74 to 26 days.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| An informal email handoff | The customer repeats everything and loses trust | A mandatory file and an internal meeting |
+| Confusing go-live with first value | The tool is installed but nobody gets results | Measure TTFV against a business milestone |
+| Training on every feature before the first real case | Delays value by weeks | A minimum path to first value |
+| A plan with no customer-side owners | Data or approval blockers have no owner | Tasks with owner and date on both sides |
+| The same attention for every account | Destroys margin or neglects large accounts | Segment by ACV and potential |
+| Treating digital as second-class coverage | Small customers are left alone | A digital program designed with milestones and alerts |
+
+## Professional judgment
+
+Someone who leads Customer Success with good judgment knows that month-twelve churn is decided in the first sixty days. They require a complete handoff so the customer never repeats anything, define a concrete, measurable first value with the customer and build onboarding backward from it. They measure TTFV and early activation by segment, not just go-live dates. They design coverage around each account's value and potential, and use the digital layer to scale the repetitive work and save human time for what truly needs it.
+
+## Checklist
+
+- [ ] No account moves to CS without a complete CRM file.
+- [ ] The file includes the goal, key people, commitments and risks.
+- [ ] First value is defined with the customer as a measurable result.
+- [ ] The onboarding plan is built backward from that milestone.
+- [ ] Every task has an owner and a date on both sides.
+- [ ] We track median and p75 TTFV by segment.
+- [ ] Coverage is segmented by ACV and expansion potential.
+
+:::callout[Key idea]{type="key"}
+Retention is decided in the first sixty days. Hand over the account without losing information, define a measurable first value with the customer, build onboarding backward from it and match coverage to each account's value.
 :::

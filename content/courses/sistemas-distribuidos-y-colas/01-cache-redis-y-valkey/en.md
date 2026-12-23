@@ -2,60 +2,76 @@
 title: Distributed caching with Redis 8 and Valkey
 slug: distributed-caching-redis-8-and-valkey
 objective: Choose caching patterns, jittered TTLs, eviction policies and Redis 8 vs Valkey licensing based on workload constraints.
-minutes: 45
+minutes: 50
 ---
 
-## Read and write patterns
+## The real-world situation
 
-A distributed cache cuts latency and shields your primary database, at the cost of holding a secondary copy that can drift out of sync. Your pattern choice depends on the read/write ratio and how much staleness the domain tolerates.
+Sergio is a backend engineer at an e-commerce site whose catalog receives 12,000 reads per second. To relieve PostgreSQL, the team added a cache with a one-hour TTL per product. It works almost always, but every hour on the hour the database CPU jumps to 100% for twenty seconds: the 40,000 keys preloaded together expire together. In addition, a *bot* queries millions of nonexistent product identifiers, which are never in the cache and always reach the database.
 
-| Pattern | Flow | Main advantage | Primary risk |
-|---|---|---|---|
-| **Cache-aside** (lazy loading) | App reads cache; on a miss, queries DB and populates cache | Stores only requested data; survives cache outages | Slow first read (*cold start*) and stale values until expiry or invalidation |
-| **Write-through** | Every write updates cache and DB synchronously | Cache stays warm and consistent after writes | Higher write latency and memory spent on keys rarely read |
-| **Write-behind** | Writes to cache and flushes to DB asynchronously | Highest write throughput under heavy ingestion | Data loss if the cache node crashes before flushing |
+On top of that, the cache also holds job queues and rate limit counters, and when memory filled up it started evicting queue keys: billing jobs were lost. Leadership also asks whether to stay on Redis or move to Valkey. Sergio needs to sort all of this out.
 
-For most read-heavy APIs, **cache-aside** paired with explicit invalidation on critical writes (deleting the key after the database `COMMIT`, never before) delivers the best trade-off.
+## The concept
 
-## Jittered TTLs and cache stampedes
+**Caching patterns.**
 
-When 50,000 cached keys expire at the exact same second (`TTL = 3600`), every request misses simultaneously and hammers the database. That synchronized surge is a **cache stampede** (*thundering herd*). The same failure happens when a single hot key receiving hundreds of requests per second expires at once.
-
-```js
-// ✓ Jittered TTL (±15%) to spread expirations over time
-function ttlWithJitter(baseSeconds, spread = 0.15) {
-  const factor = 1 + (Math.random() * 2 - 1) * spread;
-  return Math.max(1, Math.round(baseSeconds * factor));
-}
-```
-
-Complementary defenses against cache failure modes:
-
-- **Hot-key stampedes:** coalesce concurrent rebuilds with *singleflight* (one recomputation per process), a short distributed lease (`SET lock:k 1 NX PX 3000`), or probabilistic early recomputation before the TTL expires.
-- **Cache penetration:** repeated lookups for nonexistent IDs bypass the cache and hit the database every time. Mitigate with short-lived empty markers (*negative caching*, 15–60 s) or a Bloom filter.
-
-Common antipatterns:
-
-- ✗ **Uniform fixed TTL** on bulk-loaded keys → ✓ Always add ±10–20% random jitter.
-- ✗ **Deleting the cache key before `COMMIT`** → ✓ Invalidate after the transaction commits so concurrent readers cannot repopulate the cache with stale data.
-
-## Eviction policies (`maxmemory-policy`)
-
-When memory reaches its cap, `maxmemory-policy` decides what the engine drops:
-
-| Policy | Behavior | When to choose it |
+| Pattern | How it works | Main risk |
 |---|---|---|
-| `allkeys-lfu` | Evicts the least frequently used keys | Heavily skewed workloads where a few hot keys dominate traffic |
-| `allkeys-lru` | Evicts the least recently used keys | Pure general-purpose cache with temporal locality |
-| `volatile-lru` / `volatile-ttl` | Evicts only keys that carry a TTL | Shared instance holding both ephemeral cache entries and persistent keys |
-| `noeviction` | Rejects writes with an error when full | Queues, rate limiters or session stores where silent eviction breaks correctness |
+| **Cache-aside** | The app reads from the cache and, on a miss, from the database, then stores the result | Stale data if invalidation fails |
+| **Read-through** | The cache itself loads the data on a miss | Depends on the cache knowing how to read the source |
+| **Write-through** | Every write goes to cache and database together | Higher write latency |
+| **Write-behind** | Writes go to the cache and are flushed later in batches | Lost writes if the cache fails before flushing |
 
-## Licensing in 2026: Redis 8 vs Valkey
+Cache-aside is the most common. To update a value, write to the database first and then **delete** the cache key; the next read regenerates it.
 
-In March 2024 Redis left BSD-3-Clause for source-available terms (RSALv2 and SSPLv1), sparking **Valkey**—a Linux Foundation fork backed by major cloud providers. Valkey keeps the permissive **BSD-3-Clause** license and RESP2/RESP3 protocol compatibility alongside its own multithreaded I/O optimizations.
+**Three classic failures.**
 
-With **Redis 8**, Redis introduced a **tri-license model (AGPLv3, RSALv2, SSPLv1)** and bundled modules such as JSON, Search and TimeSeries into the core distribution. While **AGPLv3** is OSI-approved open source again, it imposes **network copyleft** obligations if you modify the server and expose it over a network.
+- **Stampede:** many requests miss the same hot key at once and all recompute it. Mitigate with a single recomputation per key (*single flight* or a short lock) or by refreshing before expiry.
+- **Avalanche:** many keys expire at the same time. Mitigate by adding **jitter**, a random variation of the TTL, for example ±10%.
+- **Penetration:** requests for keys that do not exist are never cached. Mitigate by storing a "not found" marker with a short TTL (*negative caching*) or with a Bloom filter.
 
-:::callout[Practical selection rule]{type="key"}
-Choose **Valkey** when legal policy or managed cloud parity requires permissive BSD-3-Clause terms with zero copyleft risk. Choose **Redis 8** when you depend on bundled Redis-specific features or commercial Redis support and legal review clears AGPLv3, RSALv2 or a commercial license.
+**Eviction policies.** When memory fills up, `maxmemory-policy` decides what to delete. For a pure cache, `allkeys-lru` or `allkeys-lfu` fits. For data that must not be lost, such as queues or rate limit counters, the right policy is `noeviction`: the write fails instead of silently deleting data. That is why caches and queues should not share an instance.
+
+**Redis 8 and Valkey.** In 2024, Redis switched to a non-open license and the Linux Foundation created **Valkey** from Redis 7.2.4, under the BSD license. Redis 8 shipped in 2025 with an AGPLv3 license option, alongside the earlier RSALv2 and SSPLv1. Valkey 9.0, from September 2025, adds per-field expiration in *hashes*, atomic *slot* migration and multiple databases in cluster mode. Both are compatible with the protocol and most clients. The choice depends on the license your organization accepts, the managed services available and the specific features you need.
+
+## Worked example
+
+Sergio starts with the numbers. At a 92% hit ratio, PostgreSQL receives 960 reads per second; at each hourly peak, nearly all 12,000.
+
+First, Sergio adds ±10% jitter to the TTL: keys expire spread between 3,240 and 3,960 seconds, across a 12-minute window instead of all at once. For the 200 most viewed products, a recomputation lock ensures only one request regenerates the key while the others wait a few milliseconds or receive the previous value.
+
+Second comes stopping penetration: nonexistent identifiers are stored as "not found" for 60 seconds, and a per-client rate limit slows the *bot*. The hit ratio rises to 97%, and the database receives 360 reads per second, without spikes.
+
+Third, responsibilities are separated: one instance with `allkeys-lfu` for the catalog cache and another with `noeviction`, persistence and memory alarms for queues and counters. Queues can no longer lose jobs for lack of memory.
+
+Finally, on Redis or Valkey: the company does not accept AGPL in services it distributes and its cloud provider offers managed Valkey at a lower price, so Sergio proposes Valkey 9.0, after checking in a test environment that clients and commands work unchanged.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Consequence | Alternative |
+|---|---|---|
+| Identical TTL for keys loaded together | Periodic avalanche on the database | Jitter on the TTL |
+| Recomputing a hot key from every request | Stampede | A single recomputation per key |
+| Not caching "not found" results | Penetration down to the database | Negative caching with a short TTL |
+| Queues and cache in one instance with eviction | Silent loss of jobs | Separate instances and `noeviction` for queues |
+| Updating the cache before the database | Permanently stale data | Write to the database and delete the key |
+
+## Professional judgment
+
+A cache is a copy, and every copy can be stale. Decide for each piece of data how long it can be stale without causing problems and use that as the TTL; for data that cannot lag, invalidate explicitly.
+
+Design for peaks, not averages. The average hit ratio can look excellent while the database suffers at each mass expiry or under a hot key. Measure hits, latency and origin load over short windows.
+
+Choose the product on concrete criteria: an acceptable license for your case, managed service, features you use and client compatibility. And never mix data you can lose with data you cannot in the same instance.
+
+## Checklist
+
+- [ ] Each data type has a justified TTL with jitter.
+- [ ] Hot keys have a single recomputation.
+- [ ] "Not found" results are cached with a short TTL.
+- [ ] Cache and queues live in separate instances with the right eviction policy.
+- [ ] The choice between Redis and Valkey is justified by license, service and features.
+
+:::callout[Key idea]{type="key"}
+A useful cache is designed for its failures: jitter against avalanches, a single recomputation against stampedes, negative caching against penetration, `noeviction` and a separate instance for what cannot be lost, and a product choice justified by license and needs.
 :::

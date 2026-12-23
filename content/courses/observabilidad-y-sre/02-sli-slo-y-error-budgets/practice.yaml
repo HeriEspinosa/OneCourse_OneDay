@@ -1,138 +1,401 @@
 type: QUIZ
 settings:
-  minTimeSec: 40
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Cálculo de SLI, presupuesto de error y burn rate
-    intro: Los valores numéricos cambian en cada intento. Redondea según lo indicado en cada pregunta.
-    itemsPerAttempt: 5
+    intro: Producto quiere publicar cada semana y operaciones pide congelar cambios tras cada incidente. Responde 10 preguntas al azar sobre SLI, SLO, presupuestos de error y políticas; los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: sli-availability
         kind: numeric
-        prompt: 'Durante 30 días tu API procesó **{valid}** peticiones válidas y devolvió **{errors}** errores 5xx. ¿Cuál es el SLI de disponibilidad en %? (redondea a 2 decimales)'
+        prompt: Durante 30 días tu API procesó **{valid}** peticiones válidas y devolvió **{errors}** errores 5xx. ¿Cuál es el SLI de disponibilidad en %? (redondea a 2 decimales)
         vars:
-          valid: { min: 100000, max: 500000, step: 50000 }
-          errors: { min: 50, max: 600, step: 50 }
+          valid:
+            min: 100000
+            max: 500000
+            step: 50000
+          errors:
+            min: 50
+            max: 600
+            step: 50
         answer: round((valid - errors) / valid * 100, 2)
         tolerance: 0.01
-        unit: '%'
-        explanation: 'SLI de disponibilidad = (peticiones válidas − errores 5xx) ÷ peticiones válidas × 100.'
+        unit: "%"
+        explanation: SLI de disponibilidad = (peticiones válidas − errores 5xx) ÷ peticiones válidas × 100.
       - id: budget-minutes
         kind: numeric
-        prompt: 'Un servicio fija un SLO de disponibilidad del **{slo} %** sobre una ventana de 30 días (43 200 minutos). ¿Cuántos minutos de indisponibilidad total permite su presupuesto de error? (redondea a 1 decimal)'
+        prompt: Un servicio fija un SLO de disponibilidad del **{slo} %** sobre una ventana de 30 días (43 200 minutos). ¿Cuántos minutos de indisponibilidad total permite su presupuesto de error? (redondea a 1 decimal)
         vars:
-          slo: { min: 99.0, max: 99.9, step: 0.1 }
+          slo:
+            min: 99
+            max: 99.9
+            step: 0.1
         answer: round(43200 * (100 - slo) / 100, 1)
         tolerance: 0.1
         unit: min
-        explanation: 'Minutos permitidos = 43 200 × (100 − SLO) ÷ 100. Por ejemplo, 99,9 % equivale a 43,2 minutos en 30 días.'
+        explanation: Minutos permitidos = 43 200 × (100 − SLO) ÷ 100. Por ejemplo, 99,9 % equivale a 43,2 minutos en 30 días.
       - id: burn-rate
         kind: numeric
-        prompt: 'Tu SLO admite un presupuesto de error del **{budget_pct} %** (por ejemplo, 0,1 % para un SLO de 99,9 %). En la última hora la tasa de errores 5xx subió al **{error_pct} %**. ¿Cuál es la tasa de quemado (burn rate)? (redondea a 1 decimal)'
+        prompt: Tu SLO admite un presupuesto de error del **{budget_pct} %** (por ejemplo, 0,1 % para un SLO de 99,9 %). En la última hora la tasa de errores 5xx subió al **{error_pct} %**. ¿Cuál es la tasa de quemado (burn rate)? (redondea a 1 decimal)
         vars:
-          budget_pct: { min: 0.1, max: 1.0, step: 0.1 }
-          error_pct: { min: 0.5, max: 5.0, step: 0.5 }
+          budget_pct:
+            min: 0.1
+            max: 1
+            step: 0.1
+          error_pct:
+            min: 0.5
+            max: 5
+            step: 0.5
         answer: round(error_pct / budget_pct, 1)
         tolerance: 0.1
         unit: x
-        explanation: 'Burn rate = tasa de error observada ÷ presupuesto de error permitido.'
+        explanation: Burn rate = tasa de error observada ÷ presupuesto de error permitido.
       - id: hours-to-exhaust
         kind: numeric
-        prompt: 'Con una ventana SLO de 30 días (720 horas), un fallo sostenido mantiene un burn rate de **{burn}×**. ¿En cuántas horas agotará el 100 % del presupuesto de error mensual? (redondea a 1 decimal)'
+        prompt: Con una ventana SLO de 30 días (720 horas), un fallo sostenido mantiene un burn rate de **{burn}×**. ¿En cuántas horas agotará el 100 % del presupuesto de error mensual? (redondea a 1 decimal)
         vars:
-          burn: { min: 2, max: 20, step: 2 }
+          burn:
+            min: 2
+            max: 20
+            step: 2
         answer: round(720 / burn, 1)
         tolerance: 0.1
         unit: h
-        explanation: 'Horas hasta agotamiento = 720 ÷ burn rate. A 1× se agota exactamente en 720 horas (30 días).'
+        explanation: Horas hasta agotamiento = 720 ÷ burn rate. A 1× se agota exactamente en 720 horas (30 días).
       - id: slo-vs-sla
         kind: single
         prompt: Tu contrato comercial (SLA) garantiza un 99,9 % de disponibilidad mensual con penalización económica. ¿Qué SLO interno conviene establecer?
         options:
-          - { text: 'Un objetivo más estricto, como 99,95 %, para reaccionar antes de incumplir el SLA.', correct: true }
-          - { text: 'Exactamente 99,9 %, para que alertas internas y contrato coincidan al minuto.' }
-          - { text: 'Un objetivo más laxo, como 99,5 %, para evitar fatiga de alertas.' }
-          - { text: '100 %, porque cualquier fallo visible al cliente es inaceptable.' }
-        explanation: 'El SLO interno siempre es más estricto que el SLA externo para disponer de margen operativo antes de pagar créditos o dañar la confianza.'
+          - text: Un objetivo más estricto, como 99,95 %, para reaccionar antes de incumplir el SLA.
+            correct: true
+          - text: Exactamente 99,9 %, para que alertas internas y contrato coincidan al minuto.
+          - text: Un objetivo más laxo, como 99,5 %, para evitar fatiga de alertas.
+          - text: 100 %, porque cualquier fallo visible al cliente es inaceptable.
+        explanation: El SLO interno siempre es más estricto que el SLA externo para disponer de margen operativo antes de pagar créditos o dañar la confianza.
       - id: error-budget-policy
         kind: multiple
-        prompt: 'El servicio de pagos agotó su presupuesto de error de 30 días tras dos incidentes. Según una política SRE saludable, ¿qué acciones corresponden? (Selecciona todas las válidas)'
+        prompt: El servicio de pagos agotó su presupuesto de error de 30 días tras dos incidentes. Según una política SRE saludable, ¿qué acciones corresponden? (Selecciona todas las válidas)
         options:
-          - { text: 'Pausar el despliegue de nuevas funcionalidades no críticas hasta recuperar margen.', correct: true }
-          - { text: 'Priorizar trabajo de fiabilidad, pruebas automatizadas y despliegues canario.', correct: true }
-          - { text: 'Permitir únicamente parches P0 de seguridad o correcciones directas de fiabilidad.', correct: true }
-          - { text: 'Relajar el SLO a mitad de mes para desbloquear el roadmap comercial.' }
-          - { text: 'Descontar el incidente de la evaluación individual de quien escribió el último commit.' }
-        explanation: 'Una política de error budget redirige capacidad temporalmente hacia fiabilidad sin manipular métricas ni culpar personas.'
+          - text: Pausar el despliegue de nuevas funcionalidades no críticas hasta recuperar margen.
+            correct: true
+          - text: Priorizar trabajo de fiabilidad, pruebas automatizadas y despliegues canario.
+            correct: true
+          - text: Permitir únicamente parches P0 de seguridad o correcciones directas de fiabilidad.
+            correct: true
+          - text: Relajar el SLO a mitad de mes para desbloquear el roadmap comercial.
+          - text: Descontar el incidente de la evaluación individual de quien escribió el último commit.
+        explanation: Una política de error budget redirige capacidad temporalmente hacia fiabilidad sin manipular métricas ni culpar personas.
       - id: cpu-sli-tf
         kind: truefalse
-        prompt: 'Definir «uso promedio de CPU por debajo del 70 %» como único SLI del servicio garantiza medir adecuadamente la experiencia del usuario final.'
+        prompt: Definir «uso promedio de CPU por debajo del 70 %» como único SLI del servicio garantiza medir adecuadamente la experiencia del usuario final.
         answer: false
-        explanation: 'La CPU es una métrica interna de saturación: un servicio puede estar caído o bloqueado en la base de datos devolviendo 500 con un 5 % de CPU.'
+        explanation: "La CPU es una métrica interna de saturación: un servicio puede estar caído o bloqueado en la base de datos devolviendo 500 con un 5 % de CPU."
+      - id: budget-requests
+        kind: numeric
+        prompt: Un servicio recibe **{m}** millones de peticiones válidas en 30 días con un SLO del **{slo} %**. ¿Cuántas peticiones fallidas permite el presupuesto?
+        vars:
+          m:
+            min: 10
+            max: 100
+            step: 10
+          slo:
+            min: 99
+            max: 99.9
+            step: 0.1
+        answer: m * 1000000 * (100 - slo) / 100
+        tolerance: 1
+        unit: peticiones
+        explanation: Presupuesto = peticiones válidas × (100 − SLO) ÷ 100.
+      - id: budget-consumed
+        kind: numeric
+        prompt: Con un SLO del 99,9 % en 30 días (43,2 minutos de presupuesto), un incidente dura **{min}** minutos con el **{err} %** de errores. ¿Qué porcentaje del presupuesto consume? (redondea a 1 decimal)
+        vars:
+          min:
+            min: 10
+            max: 90
+            step: 5
+          err:
+            min: 5
+            max: 50
+            step: 5
+        answer: round(min * err / 43.2, 1)
+        tolerance: 0.1
+        unit: "%"
+        explanation: Minutos equivalentes = minutos × tasa de error; se dividen entre 43,2 y se expresan en porcentaje.
+      - id: days-to-exhaust
+        kind: numeric
+        prompt: Con una ventana de 30 días, un *burn rate* sostenido de **{burn}** agota el presupuesto en cuántos días. (redondea a 1 decimal)
+        vars:
+          burn:
+            min: 2
+            max: 15
+            step: 1
+        answer: round(30 / burn, 1)
+        tolerance: 0.1
+        unit: días
+        explanation: Días = 30 ÷ burn rate.
+      - id: exclude-4xx
+        kind: single
+        prompt: ¿Por qué se suelen excluir los errores 4xx de los eventos válidos de un SLI de disponibilidad?
+        options:
+          - text: Porque suelen deberse al cliente y no a un fallo del servicio
+            correct: true
+          - text: Porque son más baratos de procesar
+          - text: Porque no se pueden medir en el balanceador
+          - text: Porque nunca afectan al usuario
+        explanation: Si los cuentas, los errores de los clientes consumen tu presupuesto.
+      - id: latency-sli
+        kind: single
+        prompt: ¿Qué SLI de latencia refleja mejor la experiencia del usuario?
+        options:
+          - text: Proporción de peticiones válidas que responden en menos de 300 ms
+            correct: true
+          - text: Latencia media del servicio en el día
+          - text: Tiempo de CPU por petición
+          - text: Latencia máxima registrada en el mes
+        explanation: Un SLI es una proporción de eventos buenos; la media oculta la cola.
+      - id: slo-too-loose
+        kind: single
+        prompt: Tu SLO se cumple siempre con muchísimo margen y nadie lo mira. ¿Qué indica probablemente?
+        options:
+          - text: Que es demasiado laxo o mide algo que no importa al usuario
+            correct: true
+          - text: Que el sistema es perfecto y no hace falta revisarlo
+          - text: Que hay que subir a un SLO del 100 %
+          - text: Que conviene eliminar el presupuesto de error
+        explanation: Un SLO útil orienta decisiones; si nunca se acerca al límite, no informa.
+      - id: slo-design
+        kind: order
+        prompt: Ordena el proceso para definir un SLO.
+        steps:
+          - Elegir el recorrido de usuario crítico
+          - Definir el SLI como eventos buenos sobre válidos
+          - Decidir dónde se mide, lo más cerca del usuario
+          - Fijar el objetivo y la ventana
+          - Acordar la política de presupuesto de error
+        explanation: Del usuario al indicador, del indicador al objetivo y del objetivo a la política.
+      - id: budget-policy
+        kind: order
+        prompt: Ordena las fases de una política de presupuesto de error según aumenta el consumo.
+        steps:
+          - Lanzar con normalidad mientras queda presupuesto
+          - Exigir despliegues canarios cuando se quema demasiado rápido
+          - Priorizar trabajo de fiabilidad en el siguiente sprint
+          - Congelar cambios no urgentes al agotarse
+          - Reanudar los lanzamientos cuando la ventana se recupera
+        explanation: La política escala la respuesta según el consumo, sin debates improvisados.
+      - id: sli-denominator
+        kind: fill
+        prompt: "Completa la fórmula: SLI = eventos buenos / eventos ____"
+        accept:
+          - válidos
+          - validos
+        explanation: Se excluyen los eventos que no deben contar, como los errores del cliente.
+      - id: window-minutes
+        kind: fill
+        prompt: ¿Cuántos minutos tiene una ventana de 30 días? (solo el número)
+        accept:
+          - "43200"
+          - 43 200
+          - "43.200"
+          - 43,200
+        explanation: 30 × 24 × 60 = 43 200 minutos.
   en:
     title: Computing SLIs, error budgets and burn rates
-    intro: Numeric values change on each attempt. Round as instructed in every question.
-    itemsPerAttempt: 5
+    intro: Product wants to ship every week and operations asks for a freeze after every incident. Answer 10 random questions on SLIs, SLOs, error budgets and policies; the numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
       - id: sli-availability
         kind: numeric
-        prompt: 'Over 30 days your API handled **{valid}** valid requests and returned **{errors}** 5xx errors. What is the availability SLI in %? (round to 2 decimals)'
+        prompt: Over 30 days your API handled **{valid}** valid requests and returned **{errors}** 5xx errors. What is the availability SLI in %? (round to 2 decimals)
         vars:
-          valid: { min: 100000, max: 500000, step: 50000 }
-          errors: { min: 50, max: 600, step: 50 }
+          valid:
+            min: 100000
+            max: 500000
+            step: 50000
+          errors:
+            min: 50
+            max: 600
+            step: 50
         answer: round((valid - errors) / valid * 100, 2)
         tolerance: 0.01
-        unit: '%'
-        explanation: 'Availability SLI = (valid requests − 5xx errors) ÷ valid requests × 100.'
+        unit: "%"
+        explanation: Availability SLI = (valid requests − 5xx errors) ÷ valid requests × 100.
       - id: budget-minutes
         kind: numeric
-        prompt: 'A service sets an availability SLO of **{slo}%** over a 30-day window (43,200 minutes). How many minutes of total downtime does its error budget allow? (round to 1 decimal)'
+        prompt: A service sets an availability SLO of **{slo}%** over a 30-day window (43,200 minutes). How many minutes of total downtime does its error budget allow? (round to 1 decimal)
         vars:
-          slo: { min: 99.0, max: 99.9, step: 0.1 }
+          slo:
+            min: 99
+            max: 99.9
+            step: 0.1
         answer: round(43200 * (100 - slo) / 100, 1)
         tolerance: 0.1
         unit: min
-        explanation: 'Allowed minutes = 43,200 × (100 − SLO) ÷ 100. For instance, 99.9% equals 43.2 minutes per 30 days.'
+        explanation: Allowed minutes = 43,200 × (100 − SLO) ÷ 100. For instance, 99.9% equals 43.2 minutes per 30 days.
       - id: burn-rate
         kind: numeric
-        prompt: 'Your SLO allows an error budget of **{budget_pct}%** (for example, 0.1% for a 99.9% SLO). Over the last hour the 5xx error rate jumped to **{error_pct}%**. What is the current burn rate? (round to 1 decimal)'
+        prompt: Your SLO allows an error budget of **{budget_pct}%** (for example, 0.1% for a 99.9% SLO). Over the last hour the 5xx error rate jumped to **{error_pct}%**. What is the current burn rate? (round to 1 decimal)
         vars:
-          budget_pct: { min: 0.1, max: 1.0, step: 0.1 }
-          error_pct: { min: 0.5, max: 5.0, step: 0.5 }
+          budget_pct:
+            min: 0.1
+            max: 1
+            step: 0.1
+          error_pct:
+            min: 0.5
+            max: 5
+            step: 0.5
         answer: round(error_pct / budget_pct, 1)
         tolerance: 0.1
         unit: x
-        explanation: 'Burn rate = observed error rate ÷ allowed error budget.'
+        explanation: Burn rate = observed error rate ÷ allowed error budget.
       - id: hours-to-exhaust
         kind: numeric
-        prompt: 'On a 30-day SLO window (720 hours), an ongoing outage sustains a burn rate of **{burn}×**. In how many hours will it exhaust 100% of the monthly error budget? (round to 1 decimal)'
+        prompt: On a 30-day SLO window (720 hours), an ongoing outage sustains a burn rate of **{burn}×**. In how many hours will it exhaust 100% of the monthly error budget? (round to 1 decimal)
         vars:
-          burn: { min: 2, max: 20, step: 2 }
+          burn:
+            min: 2
+            max: 20
+            step: 2
         answer: round(720 / burn, 1)
         tolerance: 0.1
         unit: h
-        explanation: 'Hours to exhaustion = 720 ÷ burn rate. At 1× the budget runs out in exactly 720 hours (30 days).'
+        explanation: Hours to exhaustion = 720 ÷ burn rate. At 1× the budget runs out in exactly 720 hours (30 days).
       - id: slo-vs-sla
         kind: single
         prompt: Your customer contract (SLA) guarantees 99.9% monthly availability with fee credits. Which internal SLO should you set?
         options:
-          - { text: 'A stricter target, such as 99.95%, so you can respond before breaching the SLA.', correct: true }
-          - { text: 'Exactly 99.9%, so internal alerts and legal obligations match to the minute.' }
-          - { text: 'A looser target, such as 99.5%, to avoid alert fatigue.' }
-          - { text: '100%, because any user-visible failure is unacceptable.' }
-        explanation: 'An internal SLO is always stricter than the external SLA so engineering keeps operational headroom before owing credits or losing trust.'
+          - text: A stricter target, such as 99.95%, so you can respond before breaching the SLA.
+            correct: true
+          - text: Exactly 99.9%, so internal alerts and legal obligations match to the minute.
+          - text: A looser target, such as 99.5%, to avoid alert fatigue.
+          - text: 100%, because any user-visible failure is unacceptable.
+        explanation: An internal SLO is always stricter than the external SLA so engineering keeps operational headroom before owing credits or losing trust.
       - id: error-budget-policy
         kind: multiple
-        prompt: 'The payments service exhausted its 30-day error budget after two outages. Under a healthy SRE policy, which actions apply? (Select all that apply)'
+        prompt: The payments service exhausted its 30-day error budget after two outages. Under a healthy SRE policy, which actions apply? (Select all that apply)
         options:
-          - { text: 'Freeze non-critical feature launches until reliability headroom recovers.', correct: true }
-          - { text: 'Shift sprint capacity toward reliability, automated tests and canary rollouts.', correct: true }
-          - { text: 'Allow only P0 security fixes or direct reliability improvements.', correct: true }
-          - { text: 'Lower the SLO mid-month to unblock the product roadmap.' }
-          - { text: 'Penalize the individual engineer who authored the last commit.' }
-        explanation: 'An Error Budget Policy temporarily redirects capacity into reliability without moving the goalposts or blaming individuals.'
+          - text: Freeze non-critical feature launches until reliability headroom recovers.
+            correct: true
+          - text: Shift sprint capacity toward reliability, automated tests and canary rollouts.
+            correct: true
+          - text: Allow only P0 security fixes or direct reliability improvements.
+            correct: true
+          - text: Lower the SLO mid-month to unblock the product roadmap.
+          - text: Penalize the individual engineer who authored the last commit.
+        explanation: An Error Budget Policy temporarily redirects capacity into reliability without moving the goalposts or blaming individuals.
       - id: cpu-sli-tf
         kind: truefalse
-        prompt: 'Setting "average CPU usage below 70%" as a service''s sole SLI reliably captures end-user experience.'
+        prompt: Setting "average CPU usage below 70%" as a service's sole SLI reliably captures end-user experience.
         answer: false
-        explanation: 'CPU is an internal saturation metric: a service can be deadlocked on the database returning 500s while sitting at 5% CPU.'
+        explanation: "CPU is an internal saturation metric: a service can be deadlocked on the database returning 500s while sitting at 5% CPU."
+      - id: budget-requests
+        kind: numeric
+        prompt: A service receives **{m}** million valid requests in 30 days with an SLO of **{slo}%**. How many failed requests does the budget allow?
+        vars:
+          m:
+            min: 10
+            max: 100
+            step: 10
+          slo:
+            min: 99
+            max: 99.9
+            step: 0.1
+        answer: m * 1000000 * (100 - slo) / 100
+        tolerance: 1
+        unit: requests
+        explanation: Budget = valid requests × (100 − SLO) ÷ 100.
+      - id: budget-consumed
+        kind: numeric
+        prompt: With a 99.9% SLO over 30 days (43.2 minutes of budget), an incident lasts **{min}** minutes at **{err}%** errors. What percentage of the budget does it consume? (round to 1 decimal)
+        vars:
+          min:
+            min: 10
+            max: 90
+            step: 5
+          err:
+            min: 5
+            max: 50
+            step: 5
+        answer: round(min * err / 43.2, 1)
+        tolerance: 0.1
+        unit: "%"
+        explanation: Equivalent minutes = minutes × error rate; divide by 43.2 and express as a percentage.
+      - id: days-to-exhaust
+        kind: numeric
+        prompt: With a 30-day window, a sustained burn rate of **{burn}** exhausts the budget in how many days? (round to 1 decimal)
+        vars:
+          burn:
+            min: 2
+            max: 15
+            step: 1
+        answer: round(30 / burn, 1)
+        tolerance: 0.1
+        unit: days
+        explanation: Days = 30 ÷ burn rate.
+      - id: exclude-4xx
+        kind: single
+        prompt: Why are 4xx errors usually excluded from the valid events of an availability SLI?
+        options:
+          - text: Because they are usually caused by the client, not by a service failure
+            correct: true
+          - text: Because they are cheaper to process
+          - text: Because they cannot be measured at the load balancer
+          - text: Because they never affect the user
+        explanation: If you count them, client mistakes consume your budget.
+      - id: latency-sli
+        kind: single
+        prompt: Which latency SLI best reflects the user experience?
+        options:
+          - text: Share of valid requests that respond in under 300 ms
+            correct: true
+          - text: Average service latency over the day
+          - text: CPU time per request
+          - text: Maximum latency recorded in the month
+        explanation: An SLI is a ratio of good events; the average hides the tail.
+      - id: slo-too-loose
+        kind: single
+        prompt: Your SLO is always met with a huge margin and nobody looks at it. What does it probably mean?
+        options:
+          - text: It is too loose or measures something users do not care about
+            correct: true
+          - text: The system is perfect and needs no review
+          - text: You should move to a 100% SLO
+          - text: You should remove the error budget
+        explanation: A useful SLO guides decisions; if it never approaches the limit, it tells you nothing.
+      - id: slo-design
+        kind: order
+        prompt: Put the process for defining an SLO in order.
+        steps:
+          - Choose the critical user journey
+          - Define the SLI as good events over valid events
+          - Decide where it is measured, as close to the user as possible
+          - Set the target and the window
+          - Agree on the error budget policy
+        explanation: From the user to the indicator, from the indicator to the target, from the target to the policy.
+      - id: budget-policy
+        kind: order
+        prompt: Put the phases of an error budget policy in order as consumption increases.
+        steps:
+          - Ship normally while budget remains
+          - Require canary deployments when it burns too fast
+          - Prioritize reliability work in the next sprint
+          - Freeze non-urgent changes when it runs out
+          - Resume releases when the window recovers
+        explanation: The policy scales the response with consumption, without improvised debates.
+      - id: sli-denominator
+        kind: fill
+        prompt: "Complete the formula: SLI = good events / ____ events"
+        accept:
+          - valid
+        explanation: Events that should not count, such as client errors, are excluded.
+      - id: window-minutes
+        kind: fill
+        prompt: How many minutes are there in a 30-day window? (number only)
+        accept:
+          - "43200"
+          - 43,200
+          - 43 200
+        explanation: 30 × 24 × 60 = 43,200 minutes.

@@ -5,51 +5,78 @@ objective: Priorizar vulnerabilidades combinando CVSS, EPSS v4 y CISA KEV para d
 minutes: 50
 ---
 
-## Por qué priorizar solo por CVSS colapsa al equipo
+## Situación real
 
-**CVSS** mide la severidad técnica teórica de una vulnerabilidad si llegara a explotarse, no la probabilidad de que alguien la ataque. Más de la mitad de los CVE publicados reciben puntuación alta o crítica, pero solo una pequeña fracción se explota en producción. Parchear a ciegas todo lo que supere CVSS 9.0 satura a ingeniería mientras un fallo CVSS 7.8 bajo ataque activo queda esperando en el backlog.
+Ignacio coordina la gestión de vulnerabilidades de una fintech. El escáner reporta 1 240 hallazgos abiertos, 312 de ellos con CVSS alto o crítico. El equipo los corrige por orden de puntuación, a un ritmo de unos 40 por semana: a ese paso, tardaría dos meses solo en los críticos, y entretanto aparecen nuevos. Mientras tanto, una vulnerabilidad con CVSS 7,5 en la librería de procesamiento de imágenes del servicio público de subida de documentos espera turno en el puesto 180 de la lista.
 
-## El modelo de triaje de tres señales
+Esa vulnerabilidad lleva tres semanas en el catálogo de vulnerabilidades explotadas de CISA. Un jueves, GuardDuty alerta de llamadas a la API de AWS desde una IP desconocida con las credenciales del rol del servicio de subidas. Ignacio tiene que contener el incidente y, después, cambiar la forma de priorizar.
 
-Una priorización madura combina evidencia de ataque, probabilidad estadística y contexto real de exposición:
+## El concepto
 
-- **CISA KEV (*Known Exploited Vulnerabilities*):** señal binaria de explotación confirmada en el mundo real. Si el componente es alcanzable en producción, sube de inmediato a emergencia.
-- **EPSS v4** (publicado por FIRST en marzo de 2025): modelo probabilístico que estima entre `0` y `1` la probabilidad de explotación real en los próximos **30 días**, cubriendo más de 12 000 vulnerabilidades mensuales con telemetría ampliada de amenazas y exploits públicos.
-- **Alcanzabilidad y exposición (VEX + criticidad del activo):** comprueba si la función vulnerable realmente se invoca en ejecución, si el servicio está expuesto a internet y qué privilegios IAM o datos sensibles maneja.
+**Tres señales distintas.** Cada fuente responde una pregunta diferente:
 
-| Señal combinada | Prioridad | Acción operativa |
+| Señal | Pregunta que responde | Escala |
 |---|---|---|
-| En **CISA KEV** + servicio expuesto y alcanzable | **P0 (horas)** | Contener, parchear de inmediato y buscar indicadores de compromiso |
-| **EPSS v4 ≥ 0,20** + expuesto y alcanzable | **P1 (24–72 h)** | Aplicar parche verificado o mitigación virtual temporal (WAF/política) |
-| **CVSS ≥ 9,0** pero **EPSS < 0,05**, fuera de KEV e interno | **P2 (siguiente sprint)** | Planificar actualización ordinaria sin fatiga de guardias |
-| No alcanzable verificado en **VEX** | **Baja / documentar** | Registrar estado `not_affected` y actualizar en mantenimiento rutinario |
+| **CVSS** | ¿Qué gravedad tiene si se explota? | 0 a 10 |
+| **EPSS v4** | ¿Qué probabilidad hay de que se explote en los próximos 30 días? | 0 a 1, actualizada a diario |
+| **CISA KEV** | ¿Hay evidencia de que ya se está explotando? | Sí o no |
 
-## Respuesta ante incidentes en la nube: el orden importa
+CVSS mide el impacto técnico, no el riesgo real: la mayoría de vulnerabilidades críticas nunca se llegan a explotar. EPSS, mantenido por FIRST, estima la probabilidad de explotación con datos de actividad real; su cuarta versión se publicó el 17 de marzo de 2025. El catálogo KEV de CISA lista vulnerabilidades con explotación confirmada, y es la señal más fuerte de todas.
 
-Cuando confirmas explotación activa, improvisar destruye pruebas o amplía el radio de impacto. Ejecuta cuatro fases en secuencia estricta:
+**Contexto del activo.** La misma vulnerabilidad no pesa igual en todas partes. Importa si el activo está expuesto a Internet, si el código vulnerable es alcanzable desde una entrada, qué datos maneja y qué permisos tiene su identidad.
 
-1. **Preservar y contener:** captura CloudTrail, logs del servicio y flujo de red antes de destruir pods o instancias; aísla el tráfico saliente (*egress*) y revoca sesiones IAM activas mediante denegación por `aws:TokenIssueTime`.
-2. **Cerrar el vector y buscar persistencia:** despliega una imagen parcheada construida desde fuente limpia y verificada con firma/SLSA; audita si el atacante creó usuarios IAM, roles de respaldo o reglas modificadas en CI.
-3. **Rotar credenciales:** rota llaves, secretos y certificados **después** de cerrar el vector de entrada y revocar sesiones; hacerlo antes permite al atacante capturar las credenciales nuevas en segundos.
-4. **Comunicar con hechos:** entrega informes breves con marca de tiempo a dirección y Legal/DPO (para evaluar plazos regulatorios como 72 h bajo GDPR), notifica el alcance confirmado a clientes afectados y cierra con un postmortem sin culpas.
+**Niveles de prioridad.** Una política razonable combina las señales:
 
-```json
-{
-  "Effect": "Deny",
-  "Action": "*",
-  "Resource": "*",
-  "Condition": {
-    "DateLessThan": { "aws:TokenIssueTime": "2026-12-19T10:15:00Z" }
-  }
-}
-```
+1. En KEV y en un activo expuesto: corregir o mitigar en 24–72 horas.
+2. EPSS alto (por ejemplo, por encima de 0,1) en activos expuestos o críticos: en una semana.
+3. CVSS alto sin evidencia de explotación: en el plazo habitual, por ejemplo 30 días.
+4. El resto: en el ciclo normal de actualización de dependencias.
 
-## Antipatrones frecuentes
+**Respuesta a incidentes.** La revisión 3 de la guía NIST SP 800-61, de abril de 2025, integra la respuesta en las funciones del marco CSF 2.0: gobernar, identificar, proteger, detectar, responder y recuperar. En la práctica, ante un incidente en la nube:
 
-- ✗ **Borrar pods comprometidos para «limpiar» antes de capturar logs** → ✓ Aislar la red, volcar evidencia forense y luego reemplazar con artefactos limpios.
-- ✗ **Rotar secretos mientras el servicio vulnerable sigue expuesto** → ✓ Cerrar primero la brecha y revocar sesiones activas antes de rotar.
-- ✗ **Ocultar un acceso confirmado o enviar comunicados optimistas sin terminar el análisis forense** → ✓ Informar solo hechos verificados con hora exacta del siguiente corte.
+- **Contener preservando evidencias:** aislar con un grupo de seguridad sin reglas, revocar sesiones, hacer *snapshots* de discos antes de terminar nada.
+- **Rotar credenciales:** todas las que pudo ver el atacante, no solo la que se sabe usada.
+- **Investigar el alcance:** CloudTrail, logs de acceso, qué datos se leyeron.
+- **Comunicar con plazos:** el RGPD exige notificar una brecha de datos personales a la autoridad en un máximo de 72 horas; la Ley de Ciberresiliencia exige a los fabricantes una alerta temprana en 24 horas sobre vulnerabilidades explotadas en sus productos.
 
-:::callout[Contén antes de rotar, preserva antes de destruir]{type="warning"}
-Terminar una instancia comprometida sin capturar telemetría borra la única prueba del alcance real de la brecha. Y rotar secretos con la puerta abierta solo entrega credenciales frescas al atacante.
+## Ejemplo trabajado
+
+Primero, el incidente. Ignacio declara un P1 y asume la coordinación. El servicio de subidas se aísla con un grupo de seguridad sin reglas, se revocan las sesiones activas del rol con una política de denegación condicionada a la fecha de emisión y se toman *snapshots* de los volúmenes para el análisis forense. CloudTrail muestra que el atacante listó buckets y descargó 2 300 documentos de identidad de un bucket al que el rol tenía acceso por un permiso heredado. El equipo rota también las credenciales de base de datos que estaban en variables de entorno del contenedor. Legal notifica a la autoridad de protección de datos dentro de las 72 horas, y comunicación prepara el aviso a los clientes afectados.
+
+Después, la priorización. Ignacio cruza los 1 240 hallazgos con KEV, EPSS y el inventario de activos:
+
+- 4 hallazgos están en KEV, 3 de ellos en servicios expuestos a Internet.
+- 11 tienen EPSS por encima de 0,1 en activos expuestos o críticos.
+- De los 312 con CVSS alto, 260 están en código no alcanzable o en servicios internos sin datos sensibles.
+
+En lugar de 312 urgencias, el equipo tiene 15 tareas para esta semana, con plazos de 72 horas para las de KEV. El resto entra en el ciclo de 30 días o en las actualizaciones automáticas de dependencias. El tablero se recalcula cada día, porque EPSS y KEV cambian. En el postmortem se añade una acción: revisar los permisos heredados de los roles de servicios públicos, porque el impacto lo decidió la identidad más que la vulnerabilidad.
+
+## Errores frecuentes y antipatrones
+
+| Error | Consecuencia | Alternativa |
+|---|---|---|
+| Priorizar solo por CVSS | Vulnerabilidades explotadas esperan turno | Combinar KEV, EPSS y contexto |
+| Ignorar la exposición del activo | Mismo esfuerzo en servicios internos y públicos | Inventario con exposición y criticidad |
+| Terminar instancias comprometidas al instante | Se pierden evidencias | Aislar y hacer *snapshots* primero |
+| Rotar solo la credencial conocida | El atacante conserva otros accesos | Rotar todo lo que pudo ver |
+| Notificar tarde | Sanciones y pérdida de confianza | Conocer los plazos legales antes del incidente |
+
+## Criterio profesional
+
+La lista de vulnerabilidades nunca llegará a cero, y no hace falta. El objetivo es reducir el riesgo real lo antes posible: primero lo que ya se explota, después lo probable en lo expuesto y, por último, lo grave pero improbable. Explica a la dirección el cambio de métrica: no «cuántos hallazgos cerramos», sino «cuánto tardamos en corregir lo que se está explotando».
+
+En un incidente, contén sin destruir. Las evidencias que borras en el primer minuto son las que necesitarás para saber qué se llevó el atacante y a quién debes avisar.
+
+Recuerda que la identidad decide el radio de impacto. Una vulnerabilidad en un servicio con permisos mínimos es un problema; la misma vulnerabilidad en un servicio con acceso a todos los buckets es una brecha.
+
+## Checklist
+
+- [ ] Los hallazgos se cruzan a diario con KEV y EPSS.
+- [ ] El inventario indica exposición, criticidad y datos de cada activo.
+- [ ] Hay plazos de corrección por nivel de prioridad.
+- [ ] El procedimiento de contención preserva evidencias antes de destruir.
+- [ ] Los plazos legales de notificación están documentados y asignados.
+
+:::callout[Idea clave]{type="key"}
+Prioriza por riesgo real: primero lo que está en KEV, después lo probable según EPSS en activos expuestos y, al final, lo grave pero improbable; y ante un incidente, contén preservando evidencias, rota todo lo expuesto y notifica dentro de los plazos legales.
 :::

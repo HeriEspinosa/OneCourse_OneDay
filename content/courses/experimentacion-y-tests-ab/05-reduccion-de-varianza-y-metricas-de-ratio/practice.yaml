@@ -1,0 +1,355 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    intro: Siete semanas de tráfico para un test de ingresos y tres compras de flotas que mueven la media. Responde 10 preguntas al azar sobre CUPED, recorte de extremos, estratificación y métricas de ratio; los números cambian en cada intento.
+    items:
+      - id: cuped-n
+        kind: numeric
+        prompt: Un test necesita **{n}** usuarios por variante. Con CUPED, la covariable previa tiene una correlación de **{r}** con la métrica. ¿Cuántos usuarios por variante harán falta? (redondea a entero)
+        vars:
+          n:
+            min: 50000
+            max: 300000
+            step: 10000
+          r:
+            min: 0.3
+            max: 0.8
+            step: 0.1
+        answer: round(n * (1 - r ^ 2), 0)
+        tolerance: 1
+        unit: usuarios
+        explanation: La varianza, y con ella la muestra, se reduce en un factor (1 − ρ²).
+      - id: cuped-var
+        kind: numeric
+        prompt: Si la correlación entre la covariable previa y la métrica es **{r}**, ¿en qué porcentaje reduce CUPED la varianza? (1 decimal)
+        vars:
+          r:
+            min: 0.2
+            max: 0.9
+            step: 0.1
+        answer: round(100 * r ^ 2, 1)
+        tolerance: 0.1
+        unit: "%"
+        explanation: Reducción = ρ² × 100.
+      - id: cuped-covariate
+        kind: single
+        prompt: ¿Qué covariable es válida para CUPED?
+        options:
+          - text: El gasto del usuario en los 30 días anteriores al test
+            correct: true
+          - text: El número de clics durante el test
+          - text: Las compras en la primera semana del test
+          - text: La variante asignada
+        explanation: La covariable no puede estar afectada por el tratamiento.
+      - id: new-users
+        kind: single
+        prompt: ¿Qué haces con los usuarios sin historial en CUPED?
+        options:
+          - text: Asignarles un valor por defecto en la covariable
+            correct: true
+          - text: Eliminarlos del test
+          - text: Asignarlos todos al control
+          - text: Usar sus datos del test como covariable
+        explanation: Así no se pierde parte de la población.
+      - id: winsor
+        kind: single
+        prompt: ¿En qué consiste recortar (*winsorizar*) una métrica de ingresos?
+        options:
+          - text: Sustituir los valores por encima de un percentil alto por ese percentil
+            correct: true
+          - text: Eliminar a los usuarios que más gastan
+          - text: Dividir los ingresos entre los pedidos
+          - text: Calcular la mediana
+        explanation: Limita el peso de los extremos sin eliminar usuarios.
+      - id: winsor-timing
+        kind: single
+        prompt: ¿Cuándo se fija el umbral de recorte?
+        options:
+          - text: Antes del test, en el prerregistro
+            correct: true
+          - text: Después de ver qué umbral da mejor resultado
+          - text: A mitad del test
+          - text: Solo si el resultado sale negativo
+        explanation: Fijarlo después permite elegir el que conviene.
+      - id: ratio-variance
+        kind: single
+        prompt: Aleatorizas por usuario y analizas importe por pedido. ¿Cómo calculas la varianza?
+        options:
+          - text: Con el método delta o un bootstrap por usuario
+            correct: true
+          - text: Tratando cada pedido como independiente
+          - text: No hace falta varianza
+          - text: Con la varianza del control
+        explanation: Los pedidos de un mismo usuario están correlacionados.
+      - id: ratio-trap
+        kind: single
+        prompt: El importe medio por pedido sube un 5 %, pero el ingreso por usuario baja. ¿Qué ha podido pasar?
+        options:
+          - text: "Se hacen menos pedidos pequeños: baja el denominador"
+            correct: true
+          - text: El test es perfecto
+          - text: Ha subido el gasto de todos
+          - text: Hay más usuarios
+        explanation: Un ratio puede subir por la caída del denominador.
+      - id: stratify
+        kind: single
+        prompt: ¿Cuándo reduce la varianza la estratificación?
+        options:
+          - text: Cuando los estratos explican diferencias en la métrica
+            correct: true
+          - text: Siempre, en cualquier caso
+          - text: Nunca
+          - text: Solo en tests de menos de una semana
+        explanation: Por ejemplo, país o cliente nuevo frente a habitual.
+      - id: revenue-variance
+        kind: single
+        prompt: ¿Por qué las métricas de ingreso suelen tener mucha varianza?
+        options:
+          - text: La mayoría gasta 0 y unos pocos gastan mucho
+            correct: true
+          - text: Porque se miden en euros
+          - text: Porque cambian cada día
+          - text: Porque no se pueden medir
+        explanation: Distribuciones con cola larga.
+      - id: mitigations
+        kind: multiple
+        prompt: ¿Qué técnicas reducen la varianza de un test?
+        options:
+          - text: CUPED con datos previos
+            correct: true
+          - text: Recorte de extremos prerregistrado
+            correct: true
+          - text: Estratificación
+            correct: true
+          - text: Eliminar a los usuarios con más gasto
+          - text: Parar en cuanto salga significativo
+        explanation: Reducen el ruido sin cambiar el efecto.
+      - id: cuped-rules
+        kind: multiple
+        prompt: ¿Qué reglas debe cumplir una covariable de CUPED?
+        options:
+          - text: Medirse antes del test
+            correct: true
+          - text: Estar correlacionada con la métrica
+            correct: true
+          - text: Tener un valor por defecto para quien no tiene historial
+            correct: true
+          - text: Medirse durante el test
+          - text: Depender de la variante asignada
+        explanation: Si el tratamiento la afecta, sesga el resultado.
+      - id: cuped-order
+        kind: order
+        prompt: Ordena la aplicación de CUPED.
+        steps:
+          - Elegir una covariable previa al test
+          - Medir su correlación con la métrica
+          - Calcular θ = cov(X, Y) ÷ var(X)
+          - "Ajustar la métrica: Y − θ(X − media de X)"
+          - Comparar los grupos con la métrica ajustada
+        explanation: La covariable se elige antes de empezar.
+      - id: ratio-order
+        kind: order
+        prompt: Ordena el análisis de una métrica de ratio con aleatorización por usuario.
+        steps:
+          - Agregar numerador y denominador por usuario
+          - Calcular medias, varianzas y covarianza por usuario
+          - Aplicar el método delta
+          - Calcular el intervalo del ratio
+          - Revisarlo junto a la métrica por usuario
+        explanation: La unidad de análisis es el usuario.
+      - id: cuped-fill
+        kind: fill
+        prompt: La técnica que reduce la varianza usando datos previos al experimento se abrevia ______.
+        accept:
+          - CUPED
+        explanation: "*Controlled-experiment Using Pre-Experiment Data*."
+      - id: delta-fill
+        kind: fill
+        prompt: El método para calcular la varianza de un ratio a partir de datos por usuario es el método ______.
+        accept:
+          - delta
+        explanation: "Alternativa: bootstrap por usuario."
+      - id: remove-outliers-tf
+        kind: truefalse
+        prompt: Eliminar del análisis a los usuarios con gastos extremos es la mejor forma de reducir la varianza.
+        answer: false
+        explanation: Cambia la población; es mejor recortar con un umbral prerregistrado.
+    itemsPerAttempt: 10
+  en:
+    intro: Seven weeks of traffic for a revenue test and three fleet purchases that move the mean. Answer 10 random questions on CUPED, outlier capping, stratification and ratio metrics; the numbers change on every attempt.
+    items:
+      - id: cuped-n
+        kind: numeric
+        prompt: A test needs **{n}** users per variant. With CUPED, the pre-period covariate has a **{r}** correlation with the metric. How many users per variant will be needed? (round to an integer)
+        vars:
+          n:
+            min: 50000
+            max: 300000
+            step: 10000
+          r:
+            min: 0.3
+            max: 0.8
+            step: 0.1
+        answer: round(n * (1 - r ^ 2), 0)
+        tolerance: 1
+        unit: users
+        explanation: Variance, and with it the sample, shrinks by a factor of (1 − ρ²).
+      - id: cuped-var
+        kind: numeric
+        prompt: If the correlation between the pre-period covariate and the metric is **{r}**, by what percentage does CUPED reduce variance? (1 decimal)
+        vars:
+          r:
+            min: 0.2
+            max: 0.9
+            step: 0.1
+        answer: round(100 * r ^ 2, 1)
+        tolerance: 0.1
+        unit: "%"
+        explanation: Reduction = ρ² × 100.
+      - id: cuped-covariate
+        kind: single
+        prompt: Which covariate is valid for CUPED?
+        options:
+          - text: The user's spend in the 30 days before the test
+            correct: true
+          - text: The number of clicks during the test
+          - text: Purchases in the first week of the test
+          - text: The assigned variant
+        explanation: The covariate must not be affected by the treatment.
+      - id: new-users
+        kind: single
+        prompt: What do you do with users who have no history in CUPED?
+        options:
+          - text: Give them a default covariate value
+            correct: true
+          - text: Remove them from the test
+          - text: Assign them all to control
+          - text: Use their test data as the covariate
+        explanation: That way part of the population is not lost.
+      - id: winsor
+        kind: single
+        prompt: What does capping (winsorizing) a revenue metric mean?
+        options:
+          - text: Replacing values above a high percentile with that percentile
+            correct: true
+          - text: Removing the highest spenders
+          - text: Dividing revenue by orders
+          - text: Calculating the median
+        explanation: It limits the weight of extremes without removing users.
+      - id: winsor-timing
+        kind: single
+        prompt: When is the capping threshold set?
+        options:
+          - text: Before the test, in the pre-registration
+            correct: true
+          - text: After seeing which threshold gives the best result
+          - text: Midway through the test
+          - text: Only if the result is negative
+        explanation: Setting it afterwards lets you pick the convenient one.
+      - id: ratio-variance
+        kind: single
+        prompt: You randomize by user and analyze value per order. How do you calculate the variance?
+        options:
+          - text: With the delta method or a bootstrap by user
+            correct: true
+          - text: Treating each order as independent
+          - text: Variance is not needed
+          - text: With the control's variance
+        explanation: Orders from the same user are correlated.
+      - id: ratio-trap
+        kind: single
+        prompt: Average order value rises 5%, but revenue per user falls. What may have happened?
+        options:
+          - text: "Fewer small orders are placed: the denominator falls"
+            correct: true
+          - text: The test is perfect
+          - text: Everyone spends more
+          - text: There are more users
+        explanation: A ratio can rise because its denominator falls.
+      - id: stratify
+        kind: single
+        prompt: When does stratification reduce variance?
+        options:
+          - text: When the strata explain differences in the metric
+            correct: true
+          - text: Always, in every case
+          - text: Never
+          - text: Only in tests shorter than a week
+        explanation: For example, country or new versus returning customer.
+      - id: revenue-variance
+        kind: single
+        prompt: Why do revenue metrics usually have high variance?
+        options:
+          - text: Most spend 0 and a few spend a lot
+            correct: true
+          - text: Because they are measured in euros
+          - text: Because they change daily
+          - text: Because they cannot be measured
+        explanation: Long-tailed distributions.
+      - id: mitigations
+        kind: multiple
+        prompt: Which techniques reduce a test's variance?
+        options:
+          - text: CUPED with pre-period data
+            correct: true
+          - text: Pre-registered outlier capping
+            correct: true
+          - text: Stratification
+            correct: true
+          - text: Removing the highest spenders
+          - text: Stopping as soon as it is significant
+        explanation: They reduce noise without changing the effect.
+      - id: cuped-rules
+        kind: multiple
+        prompt: Which rules must a CUPED covariate follow?
+        options:
+          - text: Be measured before the test
+            correct: true
+          - text: Be correlated with the metric
+            correct: true
+          - text: Have a default value for users without history
+            correct: true
+          - text: Be measured during the test
+          - text: Depend on the assigned variant
+        explanation: If the treatment affects it, it biases the result.
+      - id: cuped-order
+        kind: order
+        prompt: Put the application of CUPED in order.
+        steps:
+          - Choose a pre-test covariate
+          - Measure its correlation with the metric
+          - Calculate θ = cov(X, Y) ÷ var(X)
+          - "Adjust the metric: Y − θ(X − mean of X)"
+          - Compare groups using the adjusted metric
+        explanation: The covariate is chosen before starting.
+      - id: ratio-order
+        kind: order
+        prompt: Put the analysis of a ratio metric with per-user randomization in order.
+        steps:
+          - Aggregate numerator and denominator per user
+          - Calculate per-user means, variances and covariance
+          - Apply the delta method
+          - Calculate the ratio's interval
+          - Review it alongside the per-user metric
+        explanation: The analysis unit is the user.
+      - id: cuped-fill
+        kind: fill
+        prompt: The technique that reduces variance using pre-experiment data is abbreviated ______.
+        accept:
+          - CUPED
+        explanation: Controlled-experiment Using Pre-Experiment Data.
+      - id: delta-fill
+        kind: fill
+        prompt: The method for calculating a ratio's variance from per-user data is the ______ method.
+        accept:
+          - delta
+        explanation: "Alternative: bootstrap by user."
+      - id: remove-outliers-tf
+        kind: truefalse
+        prompt: Removing users with extreme spend from the analysis is the best way to reduce variance.
+        answer: false
+        explanation: It changes the population; capping with a pre-registered threshold is better.
+    itemsPerAttempt: 10

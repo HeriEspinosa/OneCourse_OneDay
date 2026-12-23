@@ -1,0 +1,237 @@
+type: CODE
+shared:
+  language: javascript
+  entry: evaluateMutationReport
+  visibleTests:
+    - name: Scores exclude invalid mutants and files are sorted worst first
+      args:
+        - - { file: premium.ts, mutator: ArithmeticOperator, status: killed }
+          - { file: premium.ts, mutator: EqualityOperator, status: killed }
+          - { file: premium.ts, mutator: ConditionalExpression, status: killed }
+          - { file: premium.ts, mutator: EqualityOperator, status: survived }
+          - { file: discount.ts, mutator: ArithmeticOperator, status: killed }
+          - { file: discount.ts, mutator: BlockStatement, status: no_coverage }
+          - { file: discount.ts, mutator: UpdateOperator, status: timeout }
+          - { file: discount.ts, mutator: StringLiteral, status: compile_error }
+        - { high: 80, low: 60, break: 50 }
+      expected:
+        totals: { killed: 4, survived: 1, timeout: 1, noCoverage: 1, invalid: 1, ignored: 0 }
+        mutationScore: 71.43
+        coveredScore: 83.33
+        status: medium
+        passed: true
+        files:
+          - { file: discount.ts, mutationScore: 66.67, undetected: 1 }
+          - { file: premium.ts, mutationScore: 75, undetected: 1 }
+    - name: A score below break fails the gate
+      args:
+        - - { file: a.ts, mutator: ArithmeticOperator, status: survived }
+          - { file: a.ts, mutator: ArithmeticOperator, status: survived }
+          - { file: a.ts, mutator: ArithmeticOperator, status: killed }
+          - { file: b.ts, mutator: ArithmeticOperator, status: no_coverage }
+          - { file: b.ts, mutator: ArithmeticOperator, status: killed }
+        - { high: 80, low: 60, break: 50 }
+      expected:
+        totals: { killed: 2, survived: 2, timeout: 0, noCoverage: 1, invalid: 0, ignored: 0 }
+        mutationScore: 40
+        coveredScore: 50
+        status: low
+        passed: false
+        files:
+          - { file: a.ts, mutationScore: 33.33, undetected: 2 }
+          - { file: b.ts, mutationScore: 50, undetected: 1 }
+    - name: Without valid mutants there is no score and the gate does not pass
+      args:
+        - - { file: a.ts, mutator: ArithmeticOperator, status: compile_error }
+          - { file: a.ts, mutator: ArithmeticOperator, status: ignored }
+        - { high: 80, low: 60, break: null }
+      expected:
+        totals: { killed: 0, survived: 0, timeout: 0, noCoverage: 0, invalid: 1, ignored: 1 }
+        mutationScore: null
+        coveredScore: null
+        status: no_data
+        passed: false
+        files: []
+    - name: A null break never fails the gate
+      args:
+        - - { file: a.ts, mutator: ArithmeticOperator, status: killed }
+          - { file: a.ts, mutator: ArithmeticOperator, status: survived }
+          - { file: a.ts, mutator: ArithmeticOperator, status: survived }
+        - { high: 80, low: 60, break: null }
+      expected:
+        totals: { killed: 1, survived: 2, timeout: 0, noCoverage: 0, invalid: 0, ignored: 0 }
+        mutationScore: 33.33
+        coveredScore: 33.33
+        status: low
+        passed: true
+        files:
+          - { file: a.ts, mutationScore: 33.33, undetected: 2 }
+    - name: Low above high is rejected
+      args:
+        - - { file: a.ts, mutator: ArithmeticOperator, status: killed }
+        - { high: 60, low: 80, break: 50 }
+      expected: { error: invalid_input }
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values:
+          - - { file: quote.ts, mutator: ArithmeticOperator, status: killed }
+            - { file: quote.ts, mutator: ArithmeticOperator, status: killed }
+            - { file: quote.ts, mutator: ArithmeticOperator, status: killed }
+            - { file: quote.ts, mutator: ArithmeticOperator, status: killed }
+            - { file: quote.ts, mutator: ArithmeticOperator, status: survived }
+            - { file: risk.ts, mutator: ArithmeticOperator, status: killed }
+            - { file: risk.ts, mutator: ArithmeticOperator, status: timeout }
+            - { file: risk.ts, mutator: ArithmeticOperator, status: killed }
+            - { file: risk.ts, mutator: ArithmeticOperator, status: runtime_error }
+          - - { file: tax.ts, mutator: ArithmeticOperator, status: no_coverage }
+            - { file: tax.ts, mutator: ArithmeticOperator, status: no_coverage }
+            - { file: tax.ts, mutator: ArithmeticOperator, status: killed }
+            - { file: fees.ts, mutator: ArithmeticOperator, status: survived }
+            - { file: fees.ts, mutator: ArithmeticOperator, status: killed }
+            - { file: fees.ts, mutator: ArithmeticOperator, status: ignored }
+          - - { file: b.ts, mutator: ArithmeticOperator, status: killed }
+            - { file: a.ts, mutator: ArithmeticOperator, status: killed }
+            - { file: c.ts, mutator: ArithmeticOperator, status: survived }
+            - { file: c.ts, mutator: ArithmeticOperator, status: killed }
+          - - { file: only.ts, mutator: ArithmeticOperator, status: timeout }
+            - { file: only.ts, mutator: ArithmeticOperator, status: timeout }
+            - { file: only.ts, mutator: ArithmeticOperator, status: killed }
+            - { file: only.ts, mutator: ArithmeticOperator, status: killed }
+            - { file: only.ts, mutator: ArithmeticOperator, status: survived }
+          - []
+      - type: pick
+        values:
+          - { high: 80, low: 60, break: 50 }
+          - { high: 90, low: 70, break: null }
+          - { high: 75, low: 75, break: 75 }
+          - { high: 100, low: 0, break: 0 }
+    edgeCases:
+      - args: [[], { high: 80, low: 60, break: 50 }]
+      - args:
+          - - { file: a.ts, mutator: ArithmeticOperator, status: killed }
+            - { file: a.ts, mutator: ArithmeticOperator, status: killed }
+            - { file: a.ts, mutator: ArithmeticOperator, status: killed }
+            - { file: a.ts, mutator: ArithmeticOperator, status: survived }
+          - { high: 75, low: 50, break: 75 }
+      - args:
+          - - { file: x.ts, mutator: ArithmeticOperator, status: no_coverage }
+            - { file: x.ts, mutator: ArithmeticOperator, status: no_coverage }
+          - { high: 80, low: 60, break: 0 }
+      - args:
+          - - { file: z.ts, mutator: ArithmeticOperator, status: killed }
+            - { file: y.ts, mutator: ArithmeticOperator, status: killed }
+          - { high: 80, low: 60, break: 50 }
+      - args:
+          - - { file: "", mutator: x, status: killed }
+          - { high: 80, low: 60, break: 50 }
+      - args:
+          - - { file: a.ts, mutator: ArithmeticOperator, status: killed }
+          - { high: 80, low: 60, break: 120 }
+    reference: |
+      function evaluateMutationReport(mutants, thresholds) {
+        const STATUSES = ['killed', 'survived', 'timeout', 'no_coverage', 'compile_error', 'runtime_error', 'ignored'];
+        const isPct = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 100;
+        if (!Array.isArray(mutants) || !thresholds || !isPct(thresholds.high) || !isPct(thresholds.low)
+          || thresholds.low > thresholds.high || !(thresholds.break === null || isPct(thresholds.break))) {
+          return { error: 'invalid_input' };
+        }
+        for (const m of mutants) {
+          if (!m || typeof m.file !== 'string' || m.file === '' || !STATUSES.includes(m.status)) return { error: 'invalid_input' };
+        }
+        const count = (list, status) => list.filter((m) => m.status === status).length;
+        const round2 = (x) => Math.round(x * 100) / 100;
+        const score = (list) => {
+          const detected = count(list, 'killed') + count(list, 'timeout');
+          const valid = detected + count(list, 'survived') + count(list, 'no_coverage');
+          const covered = valid - count(list, 'no_coverage');
+          return {
+            detected,
+            valid,
+            mutationScore: valid === 0 ? null : round2((detected / valid) * 100),
+            coveredScore: covered === 0 ? null : round2((detected / covered) * 100),
+          };
+        };
+        const total = score(mutants);
+        const { high, low } = thresholds;
+        const s = total.mutationScore;
+        const status = s === null ? 'no_data' : s >= high ? 'high' : s >= low ? 'medium' : 'low';
+        const passed = s === null ? false : thresholds.break === null ? true : s >= thresholds.break;
+        const files = [...new Set(mutants.map((m) => m.file))]
+          .map((file) => {
+            const list = mutants.filter((m) => m.file === file);
+            const fs = score(list);
+            return { file, mutationScore: fs.mutationScore, undetected: fs.valid - fs.detected };
+          })
+          .filter((f) => f.mutationScore !== null)
+          .sort((a, b) => a.mutationScore - b.mutationScore || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
+        return {
+          totals: {
+            killed: count(mutants, 'killed'),
+            survived: count(mutants, 'survived'),
+            timeout: count(mutants, 'timeout'),
+            noCoverage: count(mutants, 'no_coverage'),
+            invalid: count(mutants, 'compile_error') + count(mutants, 'runtime_error'),
+            ignored: count(mutants, 'ignored'),
+          },
+          mutationScore: s,
+          coveredScore: total.coveredScore,
+          status,
+          passed,
+          files,
+        };
+      }
+content:
+  es:
+    title: Evalúa un informe de pruebas de mutación
+    instructions: |
+      **Contexto:** Gabriel descubrió que el módulo de primas de Seguros Atalaya tenía un 95 % de cobertura y, aun así, un error en un `>=` que debía ser `>` llegó a producción. Ahora el equipo ejecuta pruebas de mutación y quiere que la CI lea el informe, calcule las puntuaciones como Stryker y falle si la puntuación baja del umbral acordado.
+
+      Implementa `evaluateMutationReport(mutants, thresholds)`.
+
+      - `mutants`: array de `{ file, mutator, status }`. Estados posibles: `killed`, `survived`, `timeout`, `no_coverage`, `compile_error`, `runtime_error` e `ignored`.
+      - `thresholds`: `{ high, low, break }`, porcentajes entre 0 y 100; `break` puede ser `null`.
+
+      Reglas:
+
+      1. **Validación:** devuelve `{ error: 'invalid_input' }` si `mutants` no es un array, si algún mutante no tiene `file` string no vacío o tiene un estado desconocido, si `high` o `low` no son números entre 0 y 100, si `low > high`, o si `break` no es `null` ni un número entre 0 y 100.
+      2. **Clasificación:** detectados = `killed` + `timeout`; no detectados = `survived` + `no_coverage`; válidos = detectados + no detectados; cubiertos = válidos − `no_coverage`. Los estados `compile_error` y `runtime_error` son inválidos y, junto con `ignored`, no cuentan en las puntuaciones.
+      3. **Puntuaciones** (redondeadas a 2 decimales con `Math.round(x * 100) / 100`): `mutationScore` = detectados / válidos × 100 y `coveredScore` = detectados / cubiertos × 100. Si el divisor es 0, la puntuación es `null`.
+      4. **Estado:** `no_data` si `mutationScore` es `null`; `high` si es mayor o igual que `high`; `medium` si es mayor o igual que `low`; `low` en otro caso.
+      5. **Puerta:** `passed` es `false` si no hay puntuación; `true` si `break` es `null`; si no, `mutationScore >= break`.
+      6. **Archivos:** para cada archivo con al menos un mutante válido, `{ file, mutationScore, undetected }`, ordenados por `mutationScore` ascendente y, a igualdad, por nombre de archivo.
+
+      Devuelve `{ totals, mutationScore, coveredScore, status, passed, files }`, con `totals` = `{ killed, survived, timeout, noCoverage, invalid, ignored }`, donde `invalid` suma `compile_error` y `runtime_error`.
+    starter: |
+      function evaluateMutationReport(mutants, thresholds) {
+        // Valida, clasifica los mutantes, calcula las puntuaciones, el estado,
+        // la puerta de calidad y el detalle por archivo
+        return { totals: {}, mutationScore: null, coveredScore: null, status: 'no_data', passed: false, files: [] };
+      }
+  en:
+    title: Evaluate a mutation testing report
+    instructions: |
+      **Context:** Gabriel found that the Seguros Atalaya premiums module had 95% coverage and, even so, a `>=` that should have been `>` reached production. The team now runs mutation tests and wants CI to read the report, compute the scores the way Stryker does and fail if the score drops below the agreed threshold.
+
+      Implement `evaluateMutationReport(mutants, thresholds)`.
+
+      - `mutants`: an array of `{ file, mutator, status }`. Possible statuses: `killed`, `survived`, `timeout`, `no_coverage`, `compile_error`, `runtime_error` and `ignored`.
+      - `thresholds`: `{ high, low, break }`, percentages between 0 and 100; `break` may be `null`.
+
+      Rules:
+
+      1. **Validation:** return `{ error: 'invalid_input' }` if `mutants` is not an array, if any mutant lacks a non-empty string `file` or has an unknown status, if `high` or `low` are not numbers between 0 and 100, if `low > high`, or if `break` is neither `null` nor a number between 0 and 100.
+      2. **Classification:** detected = `killed` + `timeout`; undetected = `survived` + `no_coverage`; valid = detected + undetected; covered = valid − `no_coverage`. The `compile_error` and `runtime_error` statuses are invalid and, together with `ignored`, do not count in the scores.
+      3. **Scores** (rounded to 2 decimals with `Math.round(x * 100) / 100`): `mutationScore` = detected / valid × 100 and `coveredScore` = detected / covered × 100. If the divisor is 0, the score is `null`.
+      4. **Status:** `no_data` if `mutationScore` is `null`; `high` if it is greater than or equal to `high`; `medium` if it is greater than or equal to `low`; `low` otherwise.
+      5. **Gate:** `passed` is `false` when there is no score; `true` when `break` is `null`; otherwise `mutationScore >= break`.
+      6. **Files:** for each file with at least one valid mutant, `{ file, mutationScore, undetected }`, sorted by ascending `mutationScore` and, on ties, by file name.
+
+      Return `{ totals, mutationScore, coveredScore, status, passed, files }`, with `totals` = `{ killed, survived, timeout, noCoverage, invalid, ignored }`, where `invalid` adds up `compile_error` and `runtime_error`.
+    starter: |
+      function evaluateMutationReport(mutants, thresholds) {
+        // Validate, classify the mutants, compute the scores, the status,
+        // the quality gate and the per-file detail
+        return { totals: {}, mutationScore: null, coveredScore: null, status: 'no_data', passed: false, files: [] };
+      }

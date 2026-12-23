@@ -1,128 +1,361 @@
 type: QUIZ
 settings:
-  minTimeSec: 35
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Instrumentación y trazas con OpenTelemetry
-    intro: Aplica el estándar W3C Trace Context, las señales de OpenTelemetry y el diseño del Collector a escenarios reales de producción.
-    itemsPerAttempt: 5
+    intro: El checkout «a veces tarda una eternidad», la media dice 180 ms y los logs no se pueden correlacionar. Responde 10 preguntas al azar sobre señales, propagación de contexto, el Collector y el muestreo.
+    itemsPerAttempt: 10
     items:
       - id: traceparent-fields
         kind: single
-        prompt: 'Recibes la cabecera `traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01`. ¿Qué representan los últimos dos segmentos (`00f067aa0ba902b7` y `01`)?'
+        prompt: "Recibes la cabecera `traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01`. ¿Qué representan los últimos dos segmentos (`00f067aa0ba902b7` y `01`)?"
         options:
-          - { text: 'El parent-id del span llamador y el flag que indica que la traza está muestreada (sampled).', correct: true }
-          - { text: 'El trace-id de respaldo y la versión del protocolo OTLP.' }
-          - { text: 'El identificador del host origen y el código de estado HTTP.' }
-          - { text: 'El span-id raíz inmutable y el nivel de prioridad del log.' }
-        explanation: 'En `version-trace_id-parent_id-trace_flags`, los 16 caracteres hex corresponden al `parent-id` del span que realizó la llamada y `01` activa el bit de muestreo.'
+          - text: El parent-id del span llamador y el flag que indica que la traza está muestreada (sampled).
+            correct: true
+          - text: El trace-id de respaldo y la versión del protocolo OTLP.
+          - text: El identificador del host origen y el código de estado HTTP.
+          - text: El span-id raíz inmutable y el nivel de prioridad del log.
+        explanation: En `version-trace_id-parent_id-trace_flags`, los 16 caracteres hex corresponden al `parent-id` del span que realizó la llamada y `01` activa el bit de muestreo.
       - id: metric-latency
         kind: single
         prompt: Necesitas medir la latencia p95 y p99 de un endpoint HTTP agregado entre 20 réplicas. ¿Qué instrumento de métricas de OpenTelemetry debes usar?
         options:
-          - { text: 'Histogram', correct: true }
-          - { text: 'Counter' }
-          - { text: 'Gauge' }
-          - { text: 'UpDownCounter' }
-        explanation: 'Solo un Histogram registra la distribución de duraciones en buckets agregables entre réplicas para calcular percentiles p95 y p99 con precisión.'
+          - text: Histogram
+            correct: true
+          - text: Counter
+          - text: Gauge
+          - text: UpDownCounter
+        explanation: Solo un Histogram registra la distribución de duraciones en buckets agregables entre réplicas para calcular percentiles p95 y p99 con precisión.
       - id: collector-pipeline
         kind: order
         prompt: Ordena el recorrido correcto de un lote de trazas dentro del OpenTelemetry Collector.
         steps:
-          - 'Receiver OTLP (recibe spans por gRPC :4317 o HTTP :4318)'
-          - 'Processor memory_limiter y redacción de PII'
-          - 'Processor batch (agrupa spans antes de enviar)'
-          - 'Exporter OTLP hacia el backend de trazas'
-        explanation: 'El pipeline del Collector siempre fluye de Receivers a Processors (protegiendo memoria y sanitizando antes de agrupar) y finalmente a Exporters.'
+          - Receiver OTLP (recibe spans por gRPC :4317 o HTTP :4318)
+          - Processor memory_limiter y redacción de PII
+          - Processor batch (agrupa spans antes de enviar)
+          - Exporter OTLP hacia el backend de trazas
+        explanation: El pipeline del Collector siempre fluye de Receivers a Processors (protegiendo memoria y sanitizando antes de agrupar) y finalmente a Exporters.
       - id: signal-correlation
         kind: multiple
-        prompt: '¿Qué prácticas permiten saltar desde un pico de errores 5xx en métricas hasta los logs exactos de la transacción fallida? (Selecciona todas las válidas)'
+        prompt: ¿Qué prácticas permiten saltar desde un pico de errores 5xx en métricas hasta los logs exactos de la transacción fallida? (Selecciona todas las válidas)
         options:
-          - { text: 'Emitir logs en JSON incluyendo `trace_id` y `span_id` del contexto activo.', correct: true }
-          - { text: 'Propagar `traceparent` en cada llamada HTTP o mensaje de cola.', correct: true }
-          - { text: 'Adjuntar exemplars con `trace_id` en los histogramas de métricas.', correct: true }
-          - { text: 'Usar logs en texto libre sin formato para reducir bytes.' }
-          - { text: 'Aplicar solo head-based sampling al 1 % para descartar trazas rápido.' }
-        explanation: 'Correlacionar las tres señales requiere propagar `traceparent`, inyectar `trace_id`/`span_id` en logs estructurados y enlazar métricas con trazas mediante exemplars.'
+          - text: Emitir logs en JSON incluyendo `trace_id` y `span_id` del contexto activo.
+            correct: true
+          - text: Propagar `traceparent` en cada llamada HTTP o mensaje de cola.
+            correct: true
+          - text: Adjuntar exemplars con `trace_id` en los histogramas de métricas.
+            correct: true
+          - text: Usar logs en texto libre sin formato para reducir bytes.
+          - text: Aplicar solo head-based sampling al 1 % para descartar trazas rápido.
+        explanation: Correlacionar las tres señales requiere propagar `traceparent`, inyectar `trace_id`/`span_id` en logs estructurados y enlazar métricas con trazas mediante exemplars.
       - id: tail-sampling-tf
         kind: truefalse
-        prompt: 'El tail-based sampling permite conservar el 100 % de trazas con error y muestrear tráfico sano, pero requiere que todos los spans de un mismo `trace-id` lleguen a la misma instancia del Collector.'
+        prompt: El tail-based sampling permite conservar el 100 % de trazas con error y muestrear tráfico sano, pero requiere que todos los spans de un mismo `trace-id` lleguen a la misma instancia del Collector.
         answer: true
-        explanation: 'Para evaluar la traza completa antes de decidir si se conserva o descarta, una misma instancia del Collector debe recibir todos los spans del `trace-id`.'
+        explanation: Para evaluar la traza completa antes de decidir si se conserva o descarta, una misma instancia del Collector debe recibir todos los spans del `trace-id`.
       - id: header-name
         kind: fill
-        prompt: 'Escribe el nombre exacto de la cabecera HTTP de W3C Trace Context que transporta `version`, `trace-id`, `parent-id` y `trace-flags`.'
-        accept: ['traceparent']
+        prompt: Escribe el nombre exacto de la cabecera HTTP de W3C Trace Context que transporta `version`, `trace-id`, `parent-id` y `trace-flags`.
+        accept:
+          - traceparent
         caseSensitive: false
-        explanation: 'La especificación W3C Trace Context define `traceparent` para los campos obligatorios y `tracestate` para metadatos específicos de proveedor.'
+        explanation: La especificación W3C Trace Context define `traceparent` para los campos obligatorios y `tracestate` para metadatos específicos de proveedor.
       - id: head-sampling-risk
         kind: single
         prompt: Un servicio de pagos procesa 10 000 req/s y solo configura head-based sampling al 1 %. Surge un bug que afecta al 0,05 % de las tarjetas. ¿Cuál es el problema principal?
         options:
-          - { text: 'Se descarta el 99 % de las transacciones fallidas antes de saber que produjeron error.', correct: true }
-          - { text: 'El Collector se queda sin RAM por retener todas las trazas en memoria.' }
-          - { text: 'Se corrompe la cabecera `tracestate` al cruzar dos servicios.' }
-          - { text: 'Los Counters de Prometheus dejan de ser monotónicos.' }
-        explanation: 'Head-based sampling decide en el primer hop, antes de que ocurra el fallo, por lo que pierde la gran mayoría de errores poco frecuentes.'
+          - text: Se descarta el 99 % de las transacciones fallidas antes de saber que produjeron error.
+            correct: true
+          - text: El Collector se queda sin RAM por retener todas las trazas en memoria.
+          - text: Se corrompe la cabecera `tracestate` al cruzar dos servicios.
+          - text: Los Counters de Prometheus dejan de ser monotónicos.
+        explanation: Head-based sampling decide en el primer hop, antes de que ocurra el fallo, por lo que pierde la gran mayoría de errores poco frecuentes.
+      - id: exemplars
+        kind: single
+        prompt: ¿Para qué sirven los *exemplars* en un histograma de latencia?
+        options:
+          - text: Enlazan un punto de la métrica con una traza real que lo produjo
+            correct: true
+          - text: Reducen el número de buckets del histograma
+          - text: Sustituyen a los logs estructurados
+          - text: Calculan la media de latencia con más precisión
+        explanation: Permiten saltar desde un pico del p99 a una traza concreta.
+      - id: lb-exporter
+        kind: single
+        prompt: Usas *tail sampling* en un *gateway* con varias réplicas del Collector. ¿Por qué hace falta un *load balancing exporter* por `trace-id`?
+        options:
+          - text: Para que todos los spans de una traza lleguen a la misma réplica y la decisión sea completa
+            correct: true
+          - text: Para repartir los logs por servicio
+          - text: Para cifrar el tráfico OTLP
+          - text: Para reducir el número de métricas
+        explanation: Una réplica que solo ve parte de la traza no puede decidir si contiene un error.
+      - id: profiles-maturity
+        kind: single
+        prompt: La señal de perfiles de OpenTelemetry está en alfa pública. ¿Qué decisión es razonable?
+        options:
+          - text: Evaluarla en entornos no críticos antes de depender de ella
+            correct: true
+          - text: Sustituir las trazas por perfiles en producción
+          - text: Descartarla porque nunca será estable
+          - text: Activarla en todos los servicios críticos de inmediato
+        explanation: En alfa puede cambiar y no se recomienda para cargas críticas.
+      - id: semconv
+        kind: single
+        prompt: ¿Qué ganas adoptando las convenciones semánticas de OpenTelemetry (`http.route`, `service.version`)?
+        options:
+          - text: Consultas, paneles y alertas reutilizables entre equipos y herramientas
+            correct: true
+          - text: Menos coste de almacenamiento garantizado
+          - text: Cifrado automático de los atributos
+          - text: Muestreo automático de errores
+        explanation: Los mismos nombres significan lo mismo en todos los servicios.
+      - id: queue-context
+        kind: single
+        prompt: Un servicio publica un mensaje en una cola y otro lo consume. ¿Cómo se mantiene la traza unida?
+        options:
+          - text: Propagando el contexto de traza en los atributos o cabeceras del mensaje
+            correct: true
+          - text: Usando el mismo nombre de servicio en ambos
+          - text: Generando un `trace-id` nuevo en el consumidor
+          - text: Guardando el `trace-id` en una base de datos compartida
+        explanation: El contexto viaja con el mensaje igual que en una cabecera HTTP.
+      - id: tracestate
+        kind: single
+        prompt: ¿Qué transporta la cabecera `tracestate`?
+        options:
+          - text: Datos específicos de cada proveedor de trazas, sin romper la interoperabilidad
+            correct: true
+          - text: El identificador global de la traza
+          - text: Los logs de la petición
+          - text: La decisión de muestreo de cada span
+        explanation: El identificador y el flag de muestreo viajan en `traceparent`.
+      - id: collector-processors
+        kind: multiple
+        prompt: ¿Qué conviene hacer en los *processors* del Collector?
+        options:
+          - text: Limitar memoria con `memory_limiter`
+            correct: true
+          - text: Redactar tokens y datos personales
+            correct: true
+          - text: Agrupar en lotes con `batch`
+            correct: true
+          - text: Generar los `trace-id` de las peticiones
+          - text: Instrumentar el código de cada servicio
+        explanation: El Collector centraliza política; la instrumentación vive en los servicios.
+      - id: debug-flow
+        kind: order
+        prompt: Ordena el recorrido de diagnóstico de un pico de latencia.
+        steps:
+          - Ver el pico en el p99 del histograma
+          - Abrir un *exemplar* del pico
+          - Identificar el *span* lento en la traza
+          - Filtrar los logs por el `trace_id` de esa traza
+          - Confirmar la causa y mitigar
+        explanation: Métricas para detectar, trazas para localizar, logs para el detalle.
+      - id: otlp-grpc-port
+        kind: fill
+        prompt: ¿En qué puerto escucha por defecto el receptor OTLP por gRPC del Collector? (solo el número)
+        accept:
+          - "4317"
+        explanation: OTLP usa 4317 para gRPC y 4318 para HTTP.
+      - id: sampled-spans
+        kind: numeric
+        prompt: Un servicio recibe **{rps}** peticiones por segundo con **{spans}** spans cada una y aplica *head sampling* del **{pct} %**. ¿Cuántos spans por segundo se guardan?
+        vars:
+          rps:
+            min: 500
+            max: 5000
+            step: 500
+          spans:
+            min: 4
+            max: 20
+            step: 2
+          pct:
+            min: 1
+            max: 10
+            step: 1
+        answer: rps * spans * pct / 100
+        tolerance: 0.5
+        unit: spans/s
+        explanation: Spans guardados = peticiones × spans por petición × porcentaje.
   en:
     title: OpenTelemetry instrumentation and tracing
-    intro: Apply W3C Trace Context, OpenTelemetry signals and Collector pipeline design to real production scenarios.
-    itemsPerAttempt: 5
+    intro: Checkout "sometimes takes forever", the average says 180 ms and the logs cannot be correlated. Answer 10 random questions on signals, context propagation, the Collector and sampling.
+    itemsPerAttempt: 10
     items:
       - id: traceparent-fields
         kind: single
-        prompt: 'You receive `traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01`. What do the last two segments (`00f067aa0ba902b7` and `01`) represent?'
+        prompt: "You receive `traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01`. What do the last two segments (`00f067aa0ba902b7` and `01`) represent?"
         options:
-          - { text: 'The caller span parent-id and the trace flag marking the trace as sampled.', correct: true }
-          - { text: 'A backup trace-id and the OTLP wire version.' }
-          - { text: 'The origin host identifier and the HTTP status code.' }
-          - { text: 'An immutable root span-id and the log severity level.' }
-        explanation: 'In `version-trace_id-parent_id-trace_flags`, the 16 hex characters identify the caller span (`parent-id`) and `01` sets the sampled bit.'
+          - text: The caller span parent-id and the trace flag marking the trace as sampled.
+            correct: true
+          - text: A backup trace-id and the OTLP wire version.
+          - text: The origin host identifier and the HTTP status code.
+          - text: An immutable root span-id and the log severity level.
+        explanation: In `version-trace_id-parent_id-trace_flags`, the 16 hex characters identify the caller span (`parent-id`) and `01` sets the sampled bit.
       - id: metric-latency
         kind: single
         prompt: You need p95 and p99 HTTP latency aggregated across 20 replicas. Which OpenTelemetry metric instrument should you use?
         options:
-          - { text: 'Histogram', correct: true }
-          - { text: 'Counter' }
-          - { text: 'Gauge' }
-          - { text: 'UpDownCounter' }
-        explanation: 'Only a Histogram captures duration distributions in mergeable buckets across replicas so you can compute accurate p95 and p99 percentiles.'
+          - text: Histogram
+            correct: true
+          - text: Counter
+          - text: Gauge
+          - text: UpDownCounter
+        explanation: Only a Histogram captures duration distributions in mergeable buckets across replicas so you can compute accurate p95 and p99 percentiles.
       - id: collector-pipeline
         kind: order
         prompt: Put the path of a trace batch through an OpenTelemetry Collector in the right order.
         steps:
-          - 'OTLP Receiver (ingests spans over gRPC :4317 or HTTP :4318)'
-          - 'memory_limiter and PII redaction Processors'
-          - 'batch Processor (groups spans before export)'
-          - 'OTLP Exporter to the tracing backend'
-        explanation: 'A Collector pipeline always flows from Receivers through Processors (protecting memory and redacting PII before batching) to Exporters.'
+          - OTLP Receiver (ingests spans over gRPC :4317 or HTTP :4318)
+          - memory_limiter and PII redaction Processors
+          - batch Processor (groups spans before export)
+          - OTLP Exporter to the tracing backend
+        explanation: A Collector pipeline always flows from Receivers through Processors (protecting memory and redacting PII before batching) to Exporters.
       - id: signal-correlation
         kind: multiple
-        prompt: 'Which practices let you jump from a 5xx spike in metrics directly to the exact logs of the failing transaction? (Select all that apply)'
+        prompt: Which practices let you jump from a 5xx spike in metrics directly to the exact logs of the failing transaction? (Select all that apply)
         options:
-          - { text: 'Emit structured JSON logs containing the active `trace_id` and `span_id`.', correct: true }
-          - { text: 'Propagate `traceparent` across every HTTP hop and queue message.', correct: true }
-          - { text: 'Attach exemplars carrying `trace_id` to metric histograms.', correct: true }
-          - { text: 'Write unstructured plain-text logs to save bytes.' }
-          - { text: 'Rely solely on 1% head-based sampling to drop traces early.' }
-        explanation: 'Correlating all three signals depends on propagating `traceparent`, injecting `trace_id`/`span_id` into JSON logs and linking metrics to traces via exemplars.'
+          - text: Emit structured JSON logs containing the active `trace_id` and `span_id`.
+            correct: true
+          - text: Propagate `traceparent` across every HTTP hop and queue message.
+            correct: true
+          - text: Attach exemplars carrying `trace_id` to metric histograms.
+            correct: true
+          - text: Write unstructured plain-text logs to save bytes.
+          - text: Rely solely on 1% head-based sampling to drop traces early.
+        explanation: Correlating all three signals depends on propagating `traceparent`, injecting `trace_id`/`span_id` into JSON logs and linking metrics to traces via exemplars.
       - id: tail-sampling-tf
         kind: truefalse
-        prompt: 'Tail-based sampling lets you retain 100% of error traces while sampling healthy traffic, but requires all spans sharing a `trace-id` to be routed to the same Collector instance.'
+        prompt: Tail-based sampling lets you retain 100% of error traces while sampling healthy traffic, but requires all spans sharing a `trace-id` to be routed to the same Collector instance.
         answer: true
-        explanation: 'To inspect the entire trace before keeping or dropping it, one Collector instance must assemble every span belonging to that `trace-id`.'
+        explanation: To inspect the entire trace before keeping or dropping it, one Collector instance must assemble every span belonging to that `trace-id`.
       - id: header-name
         kind: fill
-        prompt: 'Enter the exact W3C Trace Context HTTP header name that carries `version`, `trace-id`, `parent-id` and `trace-flags`.'
-        accept: ['traceparent']
+        prompt: Enter the exact W3C Trace Context HTTP header name that carries `version`, `trace-id`, `parent-id` and `trace-flags`.
+        accept:
+          - traceparent
         caseSensitive: false
-        explanation: 'The W3C Trace Context standard defines `traceparent` for the required propagation fields and `tracestate` for vendor-specific metadata.'
+        explanation: The W3C Trace Context standard defines `traceparent` for the required propagation fields and `tracestate` for vendor-specific metadata.
       - id: head-sampling-risk
         kind: single
         prompt: A payment service handles 10,000 req/s using only 1% head-based sampling. A bug impacts 0.05% of card transactions. What is the main flaw?
         options:
-          - { text: '99% of failing transactions are dropped before anyone knows they produced an error.', correct: true }
-          - { text: 'The Collector runs out of RAM buffering full traces in memory.' }
-          - { text: 'The `tracestate` header is corrupted across service hops.' }
-          - { text: 'Prometheus Counters stop being monotonic.' }
-        explanation: 'Head-based sampling makes its keep/drop decision at the entry hop before the error happens, discarding almost all rare failures.'
+          - text: 99% of failing transactions are dropped before anyone knows they produced an error.
+            correct: true
+          - text: The Collector runs out of RAM buffering full traces in memory.
+          - text: The `tracestate` header is corrupted across service hops.
+          - text: Prometheus Counters stop being monotonic.
+        explanation: Head-based sampling makes its keep/drop decision at the entry hop before the error happens, discarding almost all rare failures.
+      - id: exemplars
+        kind: single
+        prompt: What are *exemplars* in a latency histogram for?
+        options:
+          - text: They link a metric point to a real trace that produced it
+            correct: true
+          - text: They reduce the number of histogram buckets
+          - text: They replace structured logs
+          - text: They compute average latency more precisely
+        explanation: They let you jump from a p99 spike to a specific trace.
+      - id: lb-exporter
+        kind: single
+        prompt: You use *tail sampling* on a *gateway* with several Collector replicas. Why do you need a *load balancing exporter* keyed by `trace-id`?
+        options:
+          - text: So all spans of a trace reach the same replica and the decision is complete
+            correct: true
+          - text: To split logs by service
+          - text: To encrypt OTLP traffic
+          - text: To reduce the number of metrics
+        explanation: A replica that sees only part of the trace cannot tell whether it contains an error.
+      - id: profiles-maturity
+        kind: single
+        prompt: The OpenTelemetry profiles signal is in public alpha. What decision is reasonable?
+        options:
+          - text: Evaluate it in non-critical environments before depending on it
+            correct: true
+          - text: Replace traces with profiles in production
+          - text: Discard it because it will never be stable
+          - text: Enable it on every critical service right away
+        explanation: In alpha it may change and is not recommended for critical workloads.
+      - id: semconv
+        kind: single
+        prompt: What do you gain by adopting the OpenTelemetry semantic conventions (`http.route`, `service.version`)?
+        options:
+          - text: Queries, dashboards and alerts that are reusable across teams and tools
+            correct: true
+          - text: Guaranteed lower storage cost
+          - text: Automatic encryption of attributes
+          - text: Automatic sampling of errors
+        explanation: The same names mean the same thing in every service.
+      - id: queue-context
+        kind: single
+        prompt: One service publishes a message to a queue and another consumes it. How is the trace kept together?
+        options:
+          - text: By propagating the trace context in the message attributes or headers
+            correct: true
+          - text: By using the same service name in both
+          - text: By generating a new `trace-id` in the consumer
+          - text: By storing the `trace-id` in a shared database
+        explanation: The context travels with the message just like in an HTTP header.
+      - id: tracestate
+        kind: single
+        prompt: What does the `tracestate` header carry?
+        options:
+          - text: Vendor-specific tracing data, without breaking interoperability
+            correct: true
+          - text: The global trace identifier
+          - text: The request logs
+          - text: The sampling decision of each span
+        explanation: The identifier and the sampling flag travel in `traceparent`.
+      - id: collector-processors
+        kind: multiple
+        prompt: What belongs in the Collector *processors*?
+        options:
+          - text: Limiting memory with `memory_limiter`
+            correct: true
+          - text: Redacting tokens and personal data
+            correct: true
+          - text: Batching with `batch`
+            correct: true
+          - text: Generating request `trace-id` values
+          - text: Instrumenting the code of each service
+        explanation: The Collector centralizes policy; instrumentation lives in the services.
+      - id: debug-flow
+        kind: order
+        prompt: Put the diagnosis path for a latency spike in order.
+        steps:
+          - See the spike on the histogram p99
+          - Open an *exemplar* from the spike
+          - Identify the slow *span* in the trace
+          - Filter the logs by that trace `trace_id`
+          - Confirm the cause and mitigate
+        explanation: Metrics to detect, traces to locate, logs for the detail.
+      - id: otlp-grpc-port
+        kind: fill
+        prompt: Which port does the Collector OTLP gRPC receiver listen on by default? (number only)
+        accept:
+          - "4317"
+        explanation: OTLP uses 4317 for gRPC and 4318 for HTTP.
+      - id: sampled-spans
+        kind: numeric
+        prompt: A service receives **{rps}** requests per second with **{spans}** spans each and applies *head sampling* at **{pct}%**. How many spans per second are kept?
+        vars:
+          rps:
+            min: 500
+            max: 5000
+            step: 500
+          spans:
+            min: 4
+            max: 20
+            step: 2
+          pct:
+            min: 1
+            max: 10
+            step: 1
+        answer: rps * spans * pct / 100
+        tolerance: 0.5
+        unit: spans/s
+        explanation: Kept spans = requests × spans per request × percentage.

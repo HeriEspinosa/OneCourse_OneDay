@@ -1,11 +1,12 @@
 type: QUIZ
 settings:
-  minTimeSec: 35
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Card sorting y tree testing en arquitectura de información
-    intro: Selecciona la técnica, calcula métricas de tree testing y diagnostica fallos de taxonomía antes de diseñar pantallas.
-    itemsPerAttempt: 6
+    intro: Un menú que copia el organigrama y 300 consultas al mes de «¿dónde está…?». Responde 10 preguntas al azar sobre card sorting, tree testing y sus métricas antes de diseñar pantallas. Los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: ia-workflow
         kind: order
@@ -20,38 +21,49 @@ content:
         kind: single
         prompt: Vas a reorganizar desde cero el centro de ayuda de un SaaS porque los usuarios no entienden los nombres actuales del menú principal. ¿Qué modalidad de card sorting eliges primero?
         options:
-          - { text: 'Card sorting abierto, para descubrir cómo agrupan los temas y qué etiquetas usan de forma natural', correct: true }
-          - { text: 'Card sorting cerrado con las mismas categorías actuales para confirmar que fallan' }
-          - { text: 'Ninguno: copiar el organigrama de departamentos internos en el menú superior' }
-          - { text: 'Prueba A/B de colores de botones en la cabecera' }
+          - text: Card sorting abierto, para descubrir cómo agrupan los temas y qué etiquetas usan de forma natural
+            correct: true
+          - text: Card sorting cerrado con las mismas categorías actuales para confirmar que fallan
+          - text: "Ninguno: copiar el organigrama de departamentos internos en el menú superior"
+          - text: Prueba A/B de colores de botones en la cabecera
         explanation: El card sorting abierto evita anclar al usuario en etiquetas defectuosas y revela tanto las agrupaciones mentales como el lenguaje real.
       - id: directness-calc
         kind: numeric
-        prompt: 'En un tree testing con **{totales}** participantes, **{directos}** llegaron al nodo correcto sin retroceder en ningún nivel (éxito directo). ¿Cuál es la tasa de éxito directo en porcentaje? (redondea a 1 decimal)'
+        prompt: En un tree testing con **{totales}** participantes, **{directos}** llegaron al nodo correcto sin retroceder en ningún nivel (éxito directo). ¿Cuál es la tasa de éxito directo en porcentaje? (redondea a 1 decimal)
         vars:
-          directos: { min: 14, max: 28, step: 2 }
-          totales: { min: 40, max: 50, step: 10 }
+          directos:
+            min: 14
+            max: 28
+            step: 2
+          totales:
+            min: 40
+            max: 50
+            step: 10
         answer: round((directos / totales) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Éxito directo = (participantes que aciertan sin retroceder ÷ total de participantes) × 100.'
+        unit: "%"
+        explanation: Éxito directo = (participantes que aciertan sin retroceder ÷ total de participantes) × 100.
       - id: indirect-success
         kind: single
         prompt: Una tarea de tree testing obtiene un 82 % de éxito total, pero solo un 34 % de dirección directa. ¿Qué indica este patrón?
         options:
-          - { text: 'Los usuarios acaban encontrando el destino solo tras retroceder y probar por ensayo y error; las etiquetas o ramas son ambiguas', correct: true }
-          - { text: 'La arquitectura de información está perfectamente validada porque supera el 80 % de éxito' }
-          - { text: 'El tamaño de muestra fue insuficiente y hay que repetir el test con 5 personas' }
-          - { text: 'Falta añadir iconos y colores para que el árbol sea evaluable' }
-        explanation: 'Una dirección directa baja junto a un éxito alto señala fricción oculta: la gente duda, entra en ramas erróneas y retrocede hasta acertar.'
+          - text: Los usuarios acaban encontrando el destino solo tras retroceder y probar por ensayo y error; las etiquetas o ramas son ambiguas
+            correct: true
+          - text: La arquitectura de información está perfectamente validada porque supera el 80 % de éxito
+          - text: El tamaño de muestra fue insuficiente y hay que repetir el test con 5 personas
+          - text: Falta añadir iconos y colores para que el árbol sea evaluable
+        explanation: "Una dirección directa baja junto a un éxito alto señala fricción oculta: la gente duda, entra en ramas erróneas y retrocede hasta acertar."
       - id: card-sorting-pitfalls
         kind: multiple
         prompt: ¿Qué errores distorsionan los resultados de un estudio de card sorting?
         options:
-          - { text: 'Empezar varias tarjetas con el mismo verbo repetido (como «Gestionar…»), induciendo agrupación por palabras idénticas', correct: true }
-          - { text: 'Incluir más de 100 tarjetas en una sola sesión, generando fatiga y decisiones apresuradas', correct: true }
-          - { text: 'Trasladar nombres de departamentos internos como categorías fijas sin comprobar el vocabulario del usuario', correct: true }
-          - { text: 'Reclutar entre 20 y 30 participantes representativos del público objetivo' }
+          - text: Empezar varias tarjetas con el mismo verbo repetido (como «Gestionar…»), induciendo agrupación por palabras idénticas
+            correct: true
+          - text: Incluir más de 100 tarjetas en una sola sesión, generando fatiga y decisiones apresuradas
+            correct: true
+          - text: Trasladar nombres de departamentos internos como categorías fijas sin comprobar el vocabulario del usuario
+            correct: true
+          - text: Reclutar entre 20 y 30 participantes representativos del público objetivo
         explanation: Los prefijos repetidos, el exceso de tarjetas y la jerga interna contaminan el modelo mental; en cambio, 20–30 participantes estabilizan la matriz de similitud.
       - id: tree-strip-ui
         kind: truefalse
@@ -62,15 +74,122 @@ content:
         kind: single
         prompt: ¿Por qué se analiza con atención la precisión del primer clic en un tree testing?
         options:
-          - { text: 'Porque acertar la categoría de primer nivel predice con fuerza el éxito final y delata solapamientos entre ramas principales', correct: true }
-          - { text: 'Porque solo importa el primer clic y los niveles profundos nunca afectan la encontrabilidad' }
-          - { text: 'Porque mide el rendimiento de carga del navegador en producción' }
-          - { text: 'Porque reemplaza por completo la necesidad de medir la tasa de éxito' }
+          - text: Porque acertar la categoría de primer nivel predice con fuerza el éxito final y delata solapamientos entre ramas principales
+            correct: true
+          - text: Porque solo importa el primer clic y los niveles profundos nunca afectan la encontrabilidad
+          - text: Porque mide el rendimiento de carga del navegador en producción
+          - text: Porque reemplaza por completo la necesidad de medir la tasa de éxito
         explanation: Un primer clic correcto eleva drásticamente la probabilidad de éxito de la tarea, y los primeros clics erróneos muestran qué etiquetas superiores compiten entre sí.
+      - id: org-chart-menu
+        kind: single
+        prompt: ¿Por qué falla un menú organizado por departamentos internos?
+        options:
+          - text: Porque los usuarios no conocen la estructura interna de la empresa
+            correct: true
+          - text: Porque tiene pocas opciones
+          - text: Porque es difícil de programar
+          - text: Porque no tiene iconos
+        explanation: Hay que organizar según el modelo mental del usuario.
+      - id: card-count
+        kind: single
+        prompt: ¿Cuántas tarjetas conviene en un card sorting?
+        options:
+          - text: Entre 30 y 50 representativas
+            correct: true
+          - text: Más de 120
+          - text: Entre 3 y 5
+          - text: Todas las pantallas del producto
+        explanation: Con demasiadas aparece la fatiga.
+      - id: prefix-bias
+        kind: single
+        prompt: Diez tarjetas empiezan por «Gestionar». ¿Qué riesgo hay?
+        options:
+          - text: Que se agrupen por coincidencia de palabras y no por significado
+            correct: true
+          - text: Que el estudio sea más rápido
+          - text: Que no se puedan analizar
+          - text: Ninguno
+        explanation: Redacta las tarjetas de forma variada.
+      - id: sort-participants
+        kind: single
+        prompt: ¿Cuántos participantes suelen bastar para un card sorting estable por perfil?
+        options:
+          - text: Entre 15 y 30
+            correct: true
+          - text: "5"
+          - text: "2"
+          - text: Más de 500
+        explanation: "Tullis y Wood: se estabiliza en torno a 20–30."
+      - id: tree-participants
+        kind: single
+        prompt: ¿Qué muestra conviene en un tree testing por perfil?
+        options:
+          - text: Entre 30 y 50 o más
+            correct: true
+          - text: Entre 3 y 5
+          - text: Solo 1
+          - text: No hace falta muestra
+        explanation: Es una prueba conductual cuantitativa.
+      - id: hybrid-when
+        kind: single
+        prompt: ¿Cuándo es útil un card sorting híbrido?
+        options:
+          - text: Para hacer evolucionar una navegación existente con funciones nuevas
+            correct: true
+          - text: Para diseñar desde cero sin ninguna hipótesis
+          - text: Para medir el tiempo en tarea
+          - text: Para probar colores
+        explanation: Parte de categorías propuestas y permite crear otras.
+      - id: compare-trees
+        kind: single
+        prompt: ¿Por qué comparar dos árboles en un tree testing?
+        options:
+          - text: Para decidir con datos qué estructura funciona mejor en las mismas tareas
+            correct: true
+          - text: Para alargar el estudio
+          - text: Para que el equipo vote
+          - text: Porque un árbol no se puede medir
+        explanation: Árbol A frente a árbol B.
+      - id: competing-categories
+        kind: multiple
+        prompt: El primer clic de una tarea se reparte entre «Finanzas» y «Herramientas». ¿Qué indica?
+        options:
+          - text: Que esas categorías compiten entre sí
+            correct: true
+          - text: Que alguna etiqueta es ambigua
+            correct: true
+          - text: Que conviene revisar el contenido de ambas
+            correct: true
+          - text: Que la tarea está bien resuelta
+          - text: Que el árbol no necesita cambios
+        explanation: Los desvíos del primer clic señalan solapamientos.
+      - id: ia-study-order
+        kind: order
+        prompt: Ordena un proceso de arquitectura de información basado en evidencia.
+        steps:
+          - Card sorting abierto con usuarios reales
+          - Proponer árboles a partir de los patrones
+          - Tree testing comparando los árboles
+          - Ajustar etiquetas y diseñar la interfaz
+        explanation: Proponer, demostrar y después diseñar.
+      - id: tree-fill
+        kind: fill
+        prompt: La prueba que presenta solo la jerarquía en texto plano y pide encontrar dónde se haría una tarea se llama tree ________.
+        accept:
+          - testing
+          - Testing
+        explanation: También llamado card sorting inverso.
+      - id: directness-fill
+        kind: fill
+        prompt: El porcentaje de participantes que llega a la respuesta sin retroceder por el árbol se llama ________ (en inglés).
+        accept:
+          - directness
+          - Directness
+        explanation: Un éxito alto con directness bajo indica ensayo y error.
   en:
     title: Card sorting and tree testing in information architecture
-    intro: Select the right IA method, calculate tree testing metrics, and diagnose taxonomy flaws before designing screens.
-    itemsPerAttempt: 6
+    intro: A menu that mirrors the org chart and 300 "where is…?" tickets a month. Answer 10 random questions on card sorting, tree testing and their metrics before designing screens. Numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
       - id: ia-workflow
         kind: order
@@ -85,38 +204,49 @@ content:
         kind: single
         prompt: You are reorganizing a SaaS help center from scratch because users cannot understand the current top-level menu labels. Which card sorting format should you run first?
         options:
-          - { text: 'Open card sorting, to uncover how users group topics and which labels they naturally use', correct: true }
-          - { text: 'Closed card sorting with the exact same broken categories' }
-          - { text: 'None: mirror internal company departments in the top navigation bar' }
-          - { text: 'An A/B test of header button colors' }
+          - text: Open card sorting, to uncover how users group topics and which labels they naturally use
+            correct: true
+          - text: Closed card sorting with the exact same broken categories
+          - text: "None: mirror internal company departments in the top navigation bar"
+          - text: An A/B test of header button colors
         explanation: Open card sorting avoids anchoring participants to broken labels and reveals both their mental groupings and vocabulary.
       - id: directness-calc
         kind: numeric
-        prompt: 'In a tree test with **{totales}** participants, **{directos}** reached the correct destination without backtracking at any level (direct success). What is the direct success rate in percent? (round to 1 decimal)'
+        prompt: In a tree test with **{totales}** participants, **{directos}** reached the correct destination without backtracking at any level (direct success). What is the direct success rate in percent? (round to 1 decimal)
         vars:
-          directos: { min: 14, max: 28, step: 2 }
-          totales: { min: 40, max: 50, step: 10 }
+          directos:
+            min: 14
+            max: 28
+            step: 2
+          totales:
+            min: 40
+            max: 50
+            step: 10
         answer: round((directos / totales) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Direct success = (participants reaching the right node without backtracking ÷ total participants) × 100.'
+        unit: "%"
+        explanation: Direct success = (participants reaching the right node without backtracking ÷ total participants) × 100.
       - id: indirect-success
         kind: single
         prompt: A tree testing task scores 82% overall success but only 34% directness. What does this pattern reveal?
         options:
-          - { text: 'Users eventually find the destination only through backtracking and trial and error; labels or branches are ambiguous', correct: true }
-          - { text: 'The information architecture is fully validated because overall success exceeds 80%' }
-          - { text: 'The sample size was too small and you should rerun the test with 5 users' }
-          - { text: 'You need to add icons and brand colors to make the tree valid' }
-        explanation: 'Low directness paired with high overall success exposes hidden friction: participants enter wrong branches and backtrack before guessing right.'
+          - text: Users eventually find the destination only through backtracking and trial and error; labels or branches are ambiguous
+            correct: true
+          - text: The information architecture is fully validated because overall success exceeds 80%
+          - text: The sample size was too small and you should rerun the test with 5 users
+          - text: You need to add icons and brand colors to make the tree valid
+        explanation: "Low directness paired with high overall success exposes hidden friction: participants enter wrong branches and backtrack before guessing right."
       - id: card-sorting-pitfalls
         kind: multiple
         prompt: Which mistakes distort the results of a card sorting study?
         options:
-          - { text: 'Starting multiple cards with the exact same verb (such as "Manage..."), triggering word-matching instead of conceptual grouping', correct: true }
-          - { text: 'Including over 100 cards in a single session, causing fatigue and rushed sorting', correct: true }
-          - { text: 'Using internal department names as fixed closed categories without checking user vocabulary', correct: true }
-          - { text: 'Recruiting 20 to 30 representative participants from the target audience' }
+          - text: Starting multiple cards with the exact same verb (such as "Manage..."), triggering word-matching instead of conceptual grouping
+            correct: true
+          - text: Including over 100 cards in a single session, causing fatigue and rushed sorting
+            correct: true
+          - text: Using internal department names as fixed closed categories without checking user vocabulary
+            correct: true
+          - text: Recruiting 20 to 30 representative participants from the target audience
         explanation: Repeated prefixes, oversized decks, and internal jargon skew mental models; recruiting 20–30 representative participants stabilizes the similarity matrix.
       - id: tree-strip-ui
         kind: truefalse
@@ -127,8 +257,115 @@ content:
         kind: single
         prompt: Why is first-click accuracy tracked closely in tree testing?
         options:
-          - { text: 'Because choosing the right top-level branch strongly predicts task success and exposes overlapping top-level labels', correct: true }
-          - { text: 'Because only the first click matters and deeper hierarchy levels never impact findability' }
-          - { text: 'Because it measures browser page-load performance in production' }
-          - { text: 'Because it replaces the need to track overall task success' }
+          - text: Because choosing the right top-level branch strongly predicts task success and exposes overlapping top-level labels
+            correct: true
+          - text: Because only the first click matters and deeper hierarchy levels never impact findability
+          - text: Because it measures browser page-load performance in production
+          - text: Because it replaces the need to track overall task success
         explanation: Nailing the first click dramatically raises overall task success, while misdirected first clicks show exactly which top-level categories compete.
+      - id: org-chart-menu
+        kind: single
+        prompt: Why does a menu organized by internal departments fail?
+        options:
+          - text: Because users do not know the company's internal structure
+            correct: true
+          - text: Because it has few options
+          - text: Because it is hard to code
+          - text: Because it has no icons
+        explanation: Organize around the user's mental model.
+      - id: card-count
+        kind: single
+        prompt: How many cards suit a card sort?
+        options:
+          - text: 30 to 50 representative ones
+            correct: true
+          - text: More than 120
+          - text: 3 to 5
+          - text: Every screen in the product
+        explanation: Too many cause fatigue.
+      - id: prefix-bias
+        kind: single
+        prompt: Ten cards start with "Manage." What is the risk?
+        options:
+          - text: People group by matching words, not meaning
+            correct: true
+          - text: The study runs faster
+          - text: They cannot be analyzed
+          - text: None
+        explanation: Word cards in varied ways.
+      - id: sort-participants
+        kind: single
+        prompt: How many participants usually suffice for a stable card sort per profile?
+        options:
+          - text: 15 to 30
+            correct: true
+          - text: "5"
+          - text: "2"
+          - text: More than 500
+        explanation: "Tullis and Wood: it stabilizes around 20–30."
+      - id: tree-participants
+        kind: single
+        prompt: What sample suits a tree test per profile?
+        options:
+          - text: 30 to 50 or more
+            correct: true
+          - text: 3 to 5
+          - text: Just 1
+          - text: No sample needed
+        explanation: It is a quantitative behavioral test.
+      - id: hybrid-when
+        kind: single
+        prompt: When is a hybrid card sort useful?
+        options:
+          - text: To evolve existing navigation with new features
+            correct: true
+          - text: To design from scratch with no hypothesis
+          - text: To measure time on task
+          - text: To test colors
+        explanation: It starts from proposed categories and allows new ones.
+      - id: compare-trees
+        kind: single
+        prompt: Why compare two trees in a tree test?
+        options:
+          - text: To decide with data which structure works better on the same tasks
+            correct: true
+          - text: To make the study longer
+          - text: So the team can vote
+          - text: Because a single tree cannot be measured
+        explanation: Tree A versus tree B.
+      - id: competing-categories
+        kind: multiple
+        prompt: A task's first click splits between "Finance" and "Tools." What does it indicate?
+        options:
+          - text: Those categories compete with each other
+            correct: true
+          - text: Some label is ambiguous
+            correct: true
+          - text: The content of both should be reviewed
+            correct: true
+          - text: The task is well solved
+          - text: The tree needs no changes
+        explanation: First-click detours signal overlap.
+      - id: ia-study-order
+        kind: order
+        prompt: Order an evidence-based information architecture process.
+        steps:
+          - Open card sort with real users
+          - Propose trees from the patterns
+          - Tree test comparing the trees
+          - Adjust labels and design the interface
+        explanation: Propose, prove, then design.
+      - id: tree-fill
+        kind: fill
+        prompt: The test that shows only the plain-text hierarchy and asks where a task would be done is called tree ________.
+        accept:
+          - testing
+          - Testing
+        explanation: Also called reverse card sorting.
+      - id: directness-fill
+        kind: fill
+        prompt: The percentage of participants who reach the answer without backtracking through the tree is called ________.
+        accept:
+          - directness
+          - Directness
+        explanation: High success with low directness signals trial and error.

@@ -1,158 +1,454 @@
 type: QUIZ
 settings:
-  minTimeSec: 40
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Salud de cuenta, señales de riesgo, Churn, GRR y NRR
-    intro: Diagnostica cuentas en riesgo a partir de señales tempranas y calcula Churn de logos, Gross Revenue Churn, GRR y NRR con cifras parametrizadas en cada intento.
-    itemsPerAttempt: 6
+    intro: El 82 % de las cuentas en verde y nueve cancelaciones «verdes» en un trimestre. Responde 10 preguntas al azar sobre indicadores adelantados, puntajes de salud con vetos, churn, GRR y NRR; los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: logo-churn-calc
         kind: numeric
-        prompt: 'Una cartera B2B inicia el trimestre con **{start_accounts}** cuentas activas. Durante el trimestre cancelan **{churned_accounts}** de esas cuentas y ventas cierra **{new_accounts}** cuentas nuevas. ¿Cuál es el Logo Churn trimestral? (1 decimal)'
+        prompt: Una cartera B2B inicia el trimestre con **{start_accounts}** cuentas activas. Durante el trimestre cancelan **{churned_accounts}** de esas cuentas y ventas cierra **{new_accounts}** cuentas nuevas. ¿Cuál es el Logo Churn trimestral? (1 decimal)
         vars:
-          start_accounts: { min: 150, max: 1200, step: 50 }
-          churned_accounts: { min: 6, max: 48, step: 3 }
-          new_accounts: { min: 15, max: 90, step: 5 }
+          start_accounts:
+            min: 150
+            max: 1200
+            step: 50
+          churned_accounts:
+            min: 6
+            max: 48
+            step: 3
+          new_accounts:
+            min: 15
+            max: 90
+            step: 5
         answer: round((churned_accounts / start_accounts) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Logo Churn = (cuentas canceladas ÷ cuentas activas al inicio) × 100. Las cuentas nuevas adquiridas durante el trimestre quedan fuera.'
+        unit: "%"
+        explanation: Logo Churn = (cuentas canceladas ÷ cuentas activas al inicio) × 100. Las cuentas nuevas adquiridas durante el trimestre quedan fuera.
       - id: gross-rev-churn-calc
         kind: numeric
-        prompt: 'Una cohorte anual comienza con **{start_arr} USD** de ARR. Durante el año registra **{contraction} USD** en contracción por recorte de licencias, **{churn} USD** en cancelaciones y **{expansion} USD** en expansión. ¿Cuál es el Gross Revenue Churn anual? (1 decimal)'
+        prompt: Una cohorte anual comienza con **{start_arr} USD** de ARR. Durante el año registra **{contraction} USD** en contracción por recorte de licencias, **{churn} USD** en cancelaciones y **{expansion} USD** en expansión. ¿Cuál es el Gross Revenue Churn anual? (1 decimal)
         vars:
-          start_arr: { min: 400000, max: 2000000, step: 100000 }
-          contraction: { min: 10000, max: 60000, step: 5000 }
-          churn: { min: 20000, max: 120000, step: 10000 }
-          expansion: { min: 30000, max: 200000, step: 10000 }
+          start_arr:
+            min: 400000
+            max: 2000000
+            step: 100000
+          contraction:
+            min: 10000
+            max: 60000
+            step: 5000
+          churn:
+            min: 20000
+            max: 120000
+            step: 10000
+          expansion:
+            min: 30000
+            max: 200000
+            step: 10000
         answer: round(((contraction + churn) / start_arr) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Gross Revenue Churn = ((contracción + cancelaciones) ÷ ARR inicial) × 100. Excluye siempre la expansión y equivale a 100 % − GRR.'
+        unit: "%"
+        explanation: Gross Revenue Churn = ((contracción + cancelaciones) ÷ ARR inicial) × 100. Excluye siempre la expansión y equivale a 100 % − GRR.
       - id: grr-calc
         kind: numeric
-        prompt: 'Una cohorte SaaS comienza el año con **{start_arr} USD** de ARR. En esos doce meses genera **{expansion} USD** de expansión, pierde **{contraction} USD** por contracción y **{churn} USD** por cancelaciones; además, ventas aporta **{new_arr} USD** en clientes nuevos. ¿Cuál es el GRR (Gross Revenue Retention)? (1 decimal)'
+        prompt: Una cohorte SaaS comienza el año con **{start_arr} USD** de ARR. En esos doce meses genera **{expansion} USD** de expansión, pierde **{contraction} USD** por contracción y **{churn} USD** por cancelaciones; además, ventas aporta **{new_arr} USD** en clientes nuevos. ¿Cuál es el GRR (Gross Revenue Retention)? (1 decimal)
         vars:
-          start_arr: { min: 500000, max: 2500000, step: 100000 }
-          expansion: { min: 50000, max: 300000, step: 25000 }
-          contraction: { min: 10000, max: 75000, step: 5000 }
-          churn: { min: 20000, max: 150000, step: 10000 }
-          new_arr: { min: 80000, max: 400000, step: 20000 }
+          start_arr:
+            min: 500000
+            max: 2500000
+            step: 100000
+          expansion:
+            min: 50000
+            max: 300000
+            step: 25000
+          contraction:
+            min: 10000
+            max: 75000
+            step: 5000
+          churn:
+            min: 20000
+            max: 150000
+            step: 10000
+          new_arr:
+            min: 80000
+            max: 400000
+            step: 20000
         answer: round(((start_arr - contraction - churn) / start_arr) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'GRR = ((ARR inicial − contracción − cancelaciones) ÷ ARR inicial) × 100. Excluye tanto la expansión como el ARR de clientes nuevos y tiene un techo estricto del 100 %.'
+        unit: "%"
+        explanation: GRR = ((ARR inicial − contracción − cancelaciones) ÷ ARR inicial) × 100. Excluye tanto la expansión como el ARR de clientes nuevos y tiene un techo estricto del 100 %.
       - id: nrr-calc
         kind: numeric
-        prompt: 'Una cartera enterprise inicia el año con **{start_arr} USD** de ARR. Sobre esa misma cohorte logra **{expansion} USD** de expansión, sufre **{contraction} USD** de contracción y **{churn} USD** de cancelaciones, mientras ventas cierra **{new_arr} USD** en cuentas nuevas. ¿Cuál es el NRR (Net Revenue Retention)? (1 decimal)'
+        prompt: Una cartera enterprise inicia el año con **{start_arr} USD** de ARR. Sobre esa misma cohorte logra **{expansion} USD** de expansión, sufre **{contraction} USD** de contracción y **{churn} USD** de cancelaciones, mientras ventas cierra **{new_arr} USD** en cuentas nuevas. ¿Cuál es el NRR (Net Revenue Retention)? (1 decimal)
         vars:
-          start_arr: { min: 600000, max: 3000000, step: 200000 }
-          expansion: { min: 90000, max: 450000, step: 30000 }
-          contraction: { min: 15000, max: 90000, step: 15000 }
-          churn: { min: 30000, max: 180000, step: 15000 }
-          new_arr: { min: 100000, max: 500000, step: 50000 }
+          start_arr:
+            min: 600000
+            max: 3000000
+            step: 200000
+          expansion:
+            min: 90000
+            max: 450000
+            step: 30000
+          contraction:
+            min: 15000
+            max: 90000
+            step: 15000
+          churn:
+            min: 30000
+            max: 180000
+            step: 15000
+          new_arr:
+            min: 100000
+            max: 500000
+            step: 50000
         answer: round(((start_arr + expansion - contraction - churn) / start_arr) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'NRR = ((ARR inicial + expansión − contracción − cancelaciones) ÷ ARR inicial) × 100. El ARR de cuentas nuevas nunca se incluye en el cálculo.'
+        unit: "%"
+        explanation: NRR = ((ARR inicial + expansión − contracción − cancelaciones) ÷ ARR inicial) × 100. El ARR de cuentas nuevas nunca se incluye en el cálculo.
       - id: watermelon-account
         kind: single
         prompt: Una cuenta de 90 000 USD muestra 82 % de inicios de sesión diarios y un NPS de 9/10 entre analistas, por lo que su puntaje ponderado marca Verde (84/100). Sin embargo, su VP campeona acaba de renunciar y hay dos tickets P1 abiertos desde hace 18 días. ¿Cómo debe clasificarse y gestionarse?
         options:
-          - { text: 'Es una cuenta «sandía» (falso verde): una regla de veto debe bajarla de inmediato a Ámbar/Rojo y activar un playbook de reconstrucción de patrocinio y escalamiento de soporte', correct: true }
-          - { text: 'Debe permanecer en Verde porque el 82 % de uso diario garantiza la renovación sin intervención ejecutiva' }
-          - { text: 'Conviene esperar a la próxima encuesta NPS trimestral antes de mover el semáforo de salud' }
-          - { text: 'Basta con enviar una oferta de upsell a los analistas satisfechos para compensar la salida de la VP' }
+          - text: "Es una cuenta «sandía» (falso verde): una regla de veto debe bajarla de inmediato a Ámbar/Rojo y activar un playbook de reconstrucción de patrocinio y escalamiento de soporte"
+            correct: true
+          - text: Debe permanecer en Verde porque el 82 % de uso diario garantiza la renovación sin intervención ejecutiva
+          - text: Conviene esperar a la próxima encuesta NPS trimestral antes de mover el semáforo de salud
+          - text: Basta con enviar una oferta de upsell a los analistas satisfechos para compensar la salida de la VP
         explanation: La salida del campeón y los tickets P1 abiertos son riesgos críticos que las medias ponderadas ocultan; las reglas de veto impiden falsos verdes y activan rescate inmediato.
       - id: leading-signals-multi
         kind: multiple
         prompt: ¿Cuáles de las siguientes señales son indicadores adelantados (leading indicators) de riesgo de abandono en SaaS B2B?
         options:
-          - { text: 'Caída sostenida en la utilización de licencias activas y en los flujos que generan valor real', correct: true }
-          - { text: 'Salida o cambio de puesto del campeón interno junto con ausencias del patrocinador ejecutivo', correct: true }
-          - { text: 'Aumento de tickets críticos (P1/P2) sin resolver e incumplimientos repetidos de SLA', correct: true }
-          - { text: 'Recepción del aviso formal de no renovación quince días antes del vencimiento del contrato' }
+          - text: Caída sostenida en la utilización de licencias activas y en los flujos que generan valor real
+            correct: true
+          - text: Salida o cambio de puesto del campeón interno junto con ausencias del patrocinador ejecutivo
+            correct: true
+          - text: Aumento de tickets críticos (P1/P2) sin resolver e incumplimientos repetidos de SLA
+            correct: true
+          - text: Recepción del aviso formal de no renovación quince días antes del vencimiento del contrato
         explanation: La caída de uso, la pérdida de patrocinio y la fricción crítica de soporte anticipan el riesgo meses antes; el aviso formal de cancelación es un indicador rezagado.
       - id: high-nrr-low-grr
         kind: truefalse
         prompt: Si una empresa SaaS alcanza un NRR del 118 %, puede ignorar sin riesgo una caída de su GRR del 92 % al 78 % porque los ingresos netos de la cartera siguen creciendo.
         answer: false
         explanation: Un GRR en caída demuestra deterioro en la retención base; depender de pocas cuentas que se expanden deja a la empresa expuesta a un desplome abrupto en cuanto se frena la expansión.
+      - id: veto
+        kind: single
+        prompt: El patrocinador de una cuenta con uso altísimo se ha ido y no tiene sustituto. ¿Qué hace un buen modelo de salud?
+        options:
+          - text: Pasar la cuenta a rojo por una regla de veto
+            correct: true
+          - text: Mantenerla en verde por su uso
+          - text: Bajarla un 5 %
+          - text: Ignorar el dato hasta la renovación
+        explanation: Ninguna media compensa la pérdida de quien decide.
+      - id: logins
+        kind: single
+        prompt: ¿Por qué el número de inicios de sesión suele predecir mal la cancelación?
+        options:
+          - text: Porque los usuarios entran por obligación aunque no obtengan valor
+            correct: true
+          - text: Porque no se puede medir
+          - text: Porque siempre es cero
+          - text: Porque solo lo ven los CSM
+        explanation: Mejor medir el uso de los flujos que entregan valor.
+      - id: calibrate
+        kind: single
+        prompt: ¿Cada cuánto conviene calibrar el modelo de salud?
+        options:
+          - text: Al menos cada semestre, con renovaciones y cancelaciones reales
+            correct: true
+          - text: Nunca, una vez definido
+          - text: Cada día
+          - text: Solo cuando cambia el CEO
+        explanation: Se comprueba qué señales predijeron de verdad.
+      - id: alert-action
+        kind: single
+        prompt: Una cuenta pasa a ámbar. ¿Qué debe ocurrir?
+        options:
+          - text: Se dispara una acción con responsable y plazo
+            correct: true
+          - text: Nada hasta que pase a rojo
+          - text: Se envía una encuesta NPS
+          - text: Se ofrece un descuento
+        explanation: Un puntaje sin acciones no cambia nada.
+      - id: lagging
+        kind: single
+        prompt: ¿Cuál es un indicador rezagado?
+        options:
+          - text: Un aviso de cancelación a 30 días del vencimiento
+            correct: true
+          - text: La salida del campeón
+          - text: La caída de licencias activas
+          - text: Incidencias críticas abiertas
+        explanation: Describe un daño que ya ocurrió.
+      - id: buyer-renews
+        kind: single
+        prompt: ¿Quién decide normalmente la renovación en B2B?
+        options:
+          - text: El comprador económico
+            correct: true
+          - text: El usuario más activo
+          - text: El CSM
+          - text: El equipo de soporte
+        explanation: Por eso el patrocinio pesa tanto en el modelo.
+      - id: health-build
+        kind: order
+        prompt: Ordena la construcción de un modelo de salud.
+        steps:
+          - Comparar cuentas canceladas y renovadas
+          - Identificar las señales que mejor predicen
+          - Asignar pesos a las dimensiones
+          - Definir reglas de veto
+          - Asociar una acción a cada alerta
+          - Calibrar cada semestre
+        explanation: Primero los datos; después los pesos, los vetos y las acciones.
+      - id: retention-calc
+        kind: order
+        prompt: Ordena el cálculo del GRR de un año.
+        steps:
+          - Fijar la cohorte de clientes activos al inicio
+          - Sumar su ARR inicial
+          - Restar contracciones y cancelaciones
+          - Dividir entre el ARR inicial y multiplicar por 100
+        explanation: Los clientes nuevos nunca entran.
+      - id: watermelon
+        kind: fill
+        prompt: Una cuenta verde por fuera y roja por dentro se llama cuenta ______.
+        accept:
+          - sandía
+          - sandia
+        explanation: Aparecen cuando el modelo promedia sin vetos.
+      - id: leading
+        kind: fill
+        prompt: Las señales que avisan con 60–120 días de margen son indicadores ______.
+        accept:
+          - adelantados
+        explanation: Frente a los rezagados, que llegan tarde.
   en:
     title: Account health, churn signals, Logo Churn, GRR, and NRR
-    intro: Diagnose at-risk accounts from leading signals and calculate Logo Churn, Gross Revenue Churn, GRR, and NRR with fresh numbers on each attempt.
-    itemsPerAttempt: 6
+    intro: 82% of accounts green and nine "green" cancellations in a quarter. Answer 10 random questions on leading indicators, health scores with vetoes, churn, GRR and NRR; the numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
       - id: logo-churn-calc
         kind: numeric
-        prompt: 'A B2B portfolio starts the quarter with **{start_accounts}** active accounts. During the quarter, **{churned_accounts}** of those accounts cancel while sales closes **{new_accounts}** new logos. What is the quarterly Logo Churn rate? (1 decimal)'
+        prompt: A B2B portfolio starts the quarter with **{start_accounts}** active accounts. During the quarter, **{churned_accounts}** of those accounts cancel while sales closes **{new_accounts}** new logos. What is the quarterly Logo Churn rate? (1 decimal)
         vars:
-          start_accounts: { min: 150, max: 1200, step: 50 }
-          churned_accounts: { min: 6, max: 48, step: 3 }
-          new_accounts: { min: 15, max: 90, step: 5 }
+          start_accounts:
+            min: 150
+            max: 1200
+            step: 50
+          churned_accounts:
+            min: 6
+            max: 48
+            step: 3
+          new_accounts:
+            min: 15
+            max: 90
+            step: 5
         answer: round((churned_accounts / start_accounts) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Logo Churn = (churned accounts ÷ starting active accounts) × 100. New accounts signed during the quarter stay out of the calculation.'
+        unit: "%"
+        explanation: Logo Churn = (churned accounts ÷ starting active accounts) × 100. New accounts signed during the quarter stay out of the calculation.
       - id: gross-rev-churn-calc
         kind: numeric
-        prompt: 'An annual cohort starts with **{start_arr} USD** in ARR. Over the year it sees **{contraction} USD** in seat contraction, **{churn} USD** in cancellations, and **{expansion} USD** in expansion. What is annual Gross Revenue Churn? (1 decimal)'
+        prompt: An annual cohort starts with **{start_arr} USD** in ARR. Over the year it sees **{contraction} USD** in seat contraction, **{churn} USD** in cancellations, and **{expansion} USD** in expansion. What is annual Gross Revenue Churn? (1 decimal)
         vars:
-          start_arr: { min: 400000, max: 2000000, step: 100000 }
-          contraction: { min: 10000, max: 60000, step: 5000 }
-          churn: { min: 20000, max: 120000, step: 10000 }
-          expansion: { min: 30000, max: 200000, step: 10000 }
+          start_arr:
+            min: 400000
+            max: 2000000
+            step: 100000
+          contraction:
+            min: 10000
+            max: 60000
+            step: 5000
+          churn:
+            min: 20000
+            max: 120000
+            step: 10000
+          expansion:
+            min: 30000
+            max: 200000
+            step: 10000
         answer: round(((contraction + churn) / start_arr) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Gross Revenue Churn = ((contraction + churn) ÷ starting ARR) × 100. It always excludes expansion and equals 100% − GRR.'
+        unit: "%"
+        explanation: Gross Revenue Churn = ((contraction + churn) ÷ starting ARR) × 100. It always excludes expansion and equals 100% − GRR.
       - id: grr-calc
         kind: numeric
-        prompt: 'A SaaS cohort starts the year with **{start_arr} USD** in ARR. Over 12 months that cohort produces **{expansion} USD** in upsells, loses **{contraction} USD** to downgrades, and loses **{churn} USD** to cancellations; sales also adds **{new_arr} USD** from new logos. What is GRR (Gross Revenue Retention)? (1 decimal)'
+        prompt: A SaaS cohort starts the year with **{start_arr} USD** in ARR. Over 12 months that cohort produces **{expansion} USD** in upsells, loses **{contraction} USD** to downgrades, and loses **{churn} USD** to cancellations; sales also adds **{new_arr} USD** from new logos. What is GRR (Gross Revenue Retention)? (1 decimal)
         vars:
-          start_arr: { min: 500000, max: 2500000, step: 100000 }
-          expansion: { min: 50000, max: 300000, step: 25000 }
-          contraction: { min: 10000, max: 75000, step: 5000 }
-          churn: { min: 20000, max: 150000, step: 10000 }
-          new_arr: { min: 80000, max: 400000, step: 20000 }
+          start_arr:
+            min: 500000
+            max: 2500000
+            step: 100000
+          expansion:
+            min: 50000
+            max: 300000
+            step: 25000
+          contraction:
+            min: 10000
+            max: 75000
+            step: 5000
+          churn:
+            min: 20000
+            max: 150000
+            step: 10000
+          new_arr:
+            min: 80000
+            max: 400000
+            step: 20000
         answer: round(((start_arr - contraction - churn) / start_arr) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'GRR = ((starting ARR − contraction − churn) ÷ starting ARR) × 100. It excludes both expansion and new-logo ARR, and is strictly capped at 100%.'
+        unit: "%"
+        explanation: GRR = ((starting ARR − contraction − churn) ÷ starting ARR) × 100. It excludes both expansion and new-logo ARR, and is strictly capped at 100%.
       - id: nrr-calc
         kind: numeric
-        prompt: 'An enterprise CS book starts the year with **{start_arr} USD** in ARR. Within that same cohort, accounts expand by **{expansion} USD**, contract by **{contraction} USD**, and churn **{churn} USD**, while new-business sales closes **{new_arr} USD**. What is NRR (Net Revenue Retention)? (1 decimal)'
+        prompt: An enterprise CS book starts the year with **{start_arr} USD** in ARR. Within that same cohort, accounts expand by **{expansion} USD**, contract by **{contraction} USD**, and churn **{churn} USD**, while new-business sales closes **{new_arr} USD**. What is NRR (Net Revenue Retention)? (1 decimal)
         vars:
-          start_arr: { min: 600000, max: 3000000, step: 200000 }
-          expansion: { min: 90000, max: 450000, step: 30000 }
-          contraction: { min: 15000, max: 90000, step: 15000 }
-          churn: { min: 30000, max: 180000, step: 15000 }
-          new_arr: { min: 100000, max: 500000, step: 50000 }
+          start_arr:
+            min: 600000
+            max: 3000000
+            step: 200000
+          expansion:
+            min: 90000
+            max: 450000
+            step: 30000
+          contraction:
+            min: 15000
+            max: 90000
+            step: 15000
+          churn:
+            min: 30000
+            max: 180000
+            step: 15000
+          new_arr:
+            min: 100000
+            max: 500000
+            step: 50000
         answer: round(((start_arr + expansion - contraction - churn) / start_arr) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'NRR = ((starting ARR + expansion − contraction − churn) ÷ starting ARR) × 100. New-logo ARR is never included in NRR.'
+        unit: "%"
+        explanation: NRR = ((starting ARR + expansion − contraction − churn) ÷ starting ARR) × 100. New-logo ARR is never included in NRR.
       - id: watermelon-account
         kind: single
         prompt: A $90,000 account shows 82% daily logins and a 9/10 NPS among analysts, so its weighted score reads Green (84/100). However, its VP champion just resigned and two P1 tickets have been open for 18 days. How should it be classified and handled?
         options:
-          - { text: 'It is a "watermelon account" (false green): an override rule must downgrade it immediately to Amber/Red and trigger a sponsor-rebuilding and support-escalation playbook', correct: true }
-          - { text: 'Keep it Green because 82% daily usage guarantees renewal without executive outreach' }
-          - { text: 'Wait for next quarter''s NPS survey before changing its health status' }
-          - { text: 'Send an upsell quote to the satisfied analysts to offset the VP''s departure' }
+          - text: 'It is a "watermelon account" (false green): an override rule must downgrade it immediately to Amber/Red and trigger a sponsor-rebuilding and support-escalation playbook'
+            correct: true
+          - text: Keep it Green because 82% daily usage guarantees renewal without executive outreach
+          - text: Wait for next quarter's NPS survey before changing its health status
+          - text: Send an upsell quote to the satisfied analysts to offset the VP's departure
         explanation: Champion loss and unresolved P1 tickets are high-severity risks masked by weighted averages; override rules catch false greens early and trigger save plays.
       - id: leading-signals-multi
         kind: multiple
         prompt: Which of the following are genuine leading indicators of churn risk in B2B SaaS?
         options:
-          - { text: 'Sustained drop in active seat utilization and core value-producing workflows', correct: true }
-          - { text: 'Departure or role change of the internal champion alongside executive sponsor absences', correct: true }
-          - { text: 'Spike in unresolved critical tickets (P1/P2) and repeated SLA breaches', correct: true }
-          - { text: 'Receiving formal non-renewal notice fifteen days before the contract expires' }
+          - text: Sustained drop in active seat utilization and core value-producing workflows
+            correct: true
+          - text: Departure or role change of the internal champion alongside executive sponsor absences
+            correct: true
+          - text: Spike in unresolved critical tickets (P1/P2) and repeated SLA breaches
+            correct: true
+          - text: Receiving formal non-renewal notice fifteen days before the contract expires
         explanation: Adoption drops, sponsor turnover, and unresolved critical support friction warn of risk months ahead; a formal cancellation email is a lagging indicator.
       - id: high-nrr-low-grr
         kind: truefalse
         prompt: If a SaaS company reports 118% NRR, it can safely ignore a GRR drop from 92% to 78% because net portfolio revenue is still growing.
         answer: false
         explanation: Falling GRR exposes weakening core retention; leaning on a few expanding accounts creates severe fragility the moment expansion budgets tighten.
+      - id: veto
+        kind: single
+        prompt: The sponsor of a very high-usage account has left with no replacement. What does a good health model do?
+        options:
+          - text: Turns the account red through a veto rule
+            correct: true
+          - text: Keeps it green because of usage
+          - text: Lowers it by 5%
+          - text: Ignores it until renewal
+        explanation: No average offsets losing the decision-maker.
+      - id: logins
+        kind: single
+        prompt: Why do login counts usually predict churn poorly?
+        options:
+          - text: Users log in because they have to, even without getting value
+            correct: true
+          - text: Because they cannot be measured
+          - text: Because they are always zero
+          - text: Because only CSMs see them
+        explanation: Better to measure use of the workflows that deliver value.
+      - id: calibrate
+        kind: single
+        prompt: How often should the health model be recalibrated?
+        options:
+          - text: At least every six months, against real renewals and cancellations
+            correct: true
+          - text: Never, once defined
+          - text: Every day
+          - text: Only when the CEO changes
+        explanation: You check which signals actually predicted.
+      - id: alert-action
+        kind: single
+        prompt: An account turns amber. What should happen?
+        options:
+          - text: An action with an owner and a deadline is triggered
+            correct: true
+          - text: Nothing until it turns red
+          - text: An NPS survey is sent
+          - text: A discount is offered
+        explanation: A score without actions changes nothing.
+      - id: lagging
+        kind: single
+        prompt: Which one is a lagging indicator?
+        options:
+          - text: A cancellation notice 30 days before expiry
+            correct: true
+          - text: The champion leaving
+          - text: A drop in active licenses
+          - text: Open critical incidents
+        explanation: It describes damage already done.
+      - id: buyer-renews
+        kind: single
+        prompt: Who usually decides the renewal in B2B?
+        options:
+          - text: The economic buyer
+            correct: true
+          - text: The most active user
+          - text: The CSM
+          - text: The support team
+        explanation: That is why sponsorship weighs so much in the model.
+      - id: health-build
+        kind: order
+        prompt: Put the steps to build a health model in order.
+        steps:
+          - Compare cancelled and renewed accounts
+          - Identify the signals that predict best
+          - Assign weights to the dimensions
+          - Define veto rules
+          - Tie an action to each alert
+          - Recalibrate every six months
+        explanation: Data first; then weights, vetoes and actions.
+      - id: retention-calc
+        kind: order
+        prompt: Put the steps to calculate a year's GRR in order.
+        steps:
+          - Fix the cohort of customers active at the start
+          - Add up its starting ARR
+          - Subtract contractions and cancellations
+          - Divide by starting ARR and multiply by 100
+        explanation: New customers never enter.
+      - id: watermelon
+        kind: fill
+        prompt: An account that is green outside and red inside is called a ______ account.
+        accept:
+          - watermelon
+        explanation: They appear when the model averages without vetoes.
+      - id: leading
+        kind: fill
+        prompt: Signals that give 60–120 days of warning are ______ indicators.
+        accept:
+          - leading
+        explanation: As opposed to lagging ones, which arrive late.

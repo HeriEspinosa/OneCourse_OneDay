@@ -1,192 +1,476 @@
 type: SIMULATION
 content:
   es:
-    title: Triage del checkout de MercadoNube antes del lanzamiento
-    intro: 'Faltan 6 días para lanzar el nuevo checkout de MercadoNube en temporada alta. Acabas de probar el prototipo con 6 compradores reales y te reúnes 30 minutos con Mateo (Product Manager) y Sofía (Tech Lead) para decidir qué iterar antes de salir a producción.'
+    title: Triaje del checkout de MercadoNube antes del lanzamiento
+    intro: "Faltan 6 días para lanzar el nuevo proceso de compra de MercadoNube en temporada alta. Acabas de probar el prototipo con 6 compradores reales y tienes 30 minutos con Mateo, el product manager, y Sofía, la ingeniera de referencia, para decidir qué iterar antes de salir a producción. Resumen: 5 de 6 dudaron más de 40 segundos o abandonaron al ver el envío en el paso 3; 4 de 6 recibieron un error genérico de tarjeta que borraba los datos; 2 de 6 pulsaron dos veces «Pagar» con conexión lenta; y hay 25 comentarios menores."
     competencies:
-      - { id: evidencia, label: Rigor en evidencia y validación }
-      - { id: priorizacion, label: Priorización impacto-esfuerzo }
-      - { id: negociacion, label: Negociación con producto e ingeniería }
+      - id: evidencia
+        label: Rigor en evidencia y validación
+      - id: priorizacion
+        label: Priorización por impacto y esfuerzo
+      - id: negociacion
+        label: Negociación con producto e ingeniería
     start: inicio
     nodes:
       inicio:
-        text: 'Resumen de las 6 sesiones: 5 de 6 compradores dudaron más de 40 segundos o abandonaron al ver el coste de envío recién en el paso 3; 4 de 6 fallaron al introducir la fecha de caducidad por un mensaje genérico («Datos inválidos»); 1 participante opinó que el botón verde «parecía anticuado» y pidió pagar por transferencia bancaria. ¿Cómo abres la sesión de triage?'
+        text: ¿Cómo abres la reunión?
         choices:
-          - text: 'Presentas una tabla por observación conductual, frecuencia y severidad con dos clips de 30 s, separando bloqueantes validados de comentarios aislados.'
+          - text: Con tres vídeos de 30 segundos de los bloqueos y una tabla de 9 hallazgos con observación, causa y gravedad.
             next: triage_apertura
-            effects: { evidencia: 2, negociacion: 1 }
-            feedback: Arrancas con evidencia conductual breve y accionable en lugar de opiniones sueltas.
-          - text: 'Envías un documento de 18 páginas con todas las citas literales sin filtrar y pides posponer el lanzamiento dos semanas para rediseñar todo el checkout.'
+            effects: &a1
+              evidencia: 2
+              negociacion: 1
+            feedback: La evidencia breve centra la conversación.
+          - text: Leyendo el informe completo de 30 páginas.
+            next: informe_largo
+            effects: &a2
+              negociacion: -1
+            feedback: La información se pierde en el volumen.
+          - text: «Los usuarios lo odiaron; hay que retrasar dos semanas».
             next: triage_defensivo
-            effects: { evidencia: -2, negociacion: -1 }
-            feedback: Sin priorización ni opciones concretas, bloqueas la conversación con producto e ingeniería.
-      triage_defensivo:
-        text: 'Mateo advierte que retrasar dos semanas hace perder la campaña pico y Sofía dice que no distingue qué es crítico entre 25 comentarios. ¿Cómo reconduces el triage?'
+            effects: &a3
+              negociacion: -2
+            feedback: Una conclusión sin datos ni opciones pone a todos a la defensiva.
+      informe_largo:
+        text: "A los diez minutos, Mateo y Sofía han perdido el hilo y preguntan: «¿Qué es crítico de verdad?». ¿Qué haces?"
         choices:
-          - text: 'Reconoces el objetivo comercial, filtras la mesa a los dos fallos con mayor tasa de bloqueo (envío oculto y error de tarjeta) y pides a Sofía estimar su esfuerzo real.'
-            next: matriz_esfuerzo
-            effects: { priorizacion: 1, negociacion: 1 }
-            feedback: Recuperaste el enfoque en evidencia, impacto y esfuerzo compartido.
-          - text: 'Insistes en que los 25 comentarios son «P0 de experiencia» y rechazas aprobar la entrega hasta resolverlos todos.'
+          - text: Pasar a los vídeos y a los tres bloqueos principales.
+            next: triage_apertura
+            effects: &a4
+              evidencia: 1
+            feedback: Rectificas a tiempo.
+          - text: Seguir leyendo hasta el final.
             next: final_bloqueado
-            effects: { negociacion: -2, priorizacion: -2 }
-      triage_apertura:
-        text: 'Tras ver los clips, Mateo y Sofía coinciden en los dos bloqueantes. Sofía aclara: «Calcular el envío exacto por código postal en el carrito exige tocar un servicio logístico heredado (8 días). Mostrar una tarifa estimada por región en el carrito toma 1 día de frontend y corregir el error específico de caducidad toma medio día». ¿Qué propones?'
+            effects: &a5
+              negociacion: -2
+            feedback: La reunión termina sin decisiones.
+          - text: Decir que todo es crítico.
+            next: todo_critico
+            effects: &a6
+              priorizacion: -2
+            feedback: Si todo es prioridad, nada lo es.
+      triage_defensivo:
+        text: Mateo advierte que retrasar dos semanas hace perder la campaña de temporada alta. Sofía no distingue qué es crítico entre tantos comentarios. ¿Qué haces?
         choices:
-          - text: 'Aplicar antes de lanzar el estimador por región en carrito más la validación específica de tarjeta, y mover el cálculo postal exacto a una épica del próximo sprint con métrica de abandono.'
-            next: matriz_esfuerzo
-            effects: { priorizacion: 2, negociacion: 2 }
-            feedback: Combinaste mitigación inmediata de alto impacto con evolución planificada en el backlog.
-          - text: 'Exigir que ingeniería asuma los 8 días del servicio logístico aunque haya que recortar pruebas de casos borde de pago y permisos.'
-            next: corte_alcance
-            effects: { priorizacion: -1, negociacion: -1 }
-            feedback: Forzar una solución de alto esfuerzo antes de la fecha compromete la estabilidad del lanzamiento.
-      matriz_esfuerzo:
-        text: 'Quedan tres puntos pendientes: el comentario aislado sobre el color del botón, la petición de transferencia bancaria (requiere 2 semanas de conciliación manual) y un hallazgo técnico que aporta Sofía (si el pago falla por timeout, el foco no vuelve al error y el botón «Pagar» queda habilitado permitiendo doble cobro). ¿Cómo clasificas esto?'
-        choices:
-          - text: 'Subes la prevención de doble envío y el retorno de foco como bloqueantes pre-lanzamiento (alto impacto, bajo esfuerzo), y aparcas el cambio de color y la transferencia bancaria por falta de evidencia y alto coste.'
-            next: cierre_backlog
-            effects: { priorizacion: 2, evidencia: 2 }
-            feedback: Priorizaste riesgo real de cobro y accesibilidad sobre preferencias aisladas sin evidencia conductual.
-          - text: 'Apruebas cambiar el color del botón para «satisfacer al cliente» y dejas la prevención de doble cobro para un parche posterior al lanzamiento.'
-            next: corte_alcance
-            effects: { priorizacion: -2, evidencia: -1 }
-            feedback: Cambiaste un detalle cosmético sin evidencia mientras dejaste vivo un riesgo crítico de doble cobro.
-      corte_alcance:
-        text: 'A dos días del lanzamiento el equipo va al límite. Mateo propone salir a producción sin redactar criterios de aceptación de error/carga ni revalidar los ajustes con usuarios. ¿Cómo respondes?'
-        choices:
-          - text: 'Recortas el alcance cosmético no crítico, documentas los casos borde de error y carga lenta en las historias activas y agendas 4 pruebas rápidas de 15 minutos en staging mañana.'
-            next: cierre_backlog
-            effects: { evidencia: 1, negociacion: 1 }
-            feedback: Protegiste la calidad del lanzamiento negociando alcance real en vez de sacrificar validación.
-          - text: 'Aceptas lanzar sin criterios de casos borde ni revalidación para no tocar el calendario.'
+          - text: "Reencuadrar con evidencia: los tres bloqueos con sus vídeos y opciones de distinto coste."
+            next: triage_apertura
+            effects: &a7
+              evidencia: 1
+              negociacion: 1
+            feedback: Pasas de la opinión a la evidencia.
+          - text: Insistir en el retraso completo.
+            next: final_bloqueado
+            effects: &a8
+              negociacion: -2
+            feedback: Diseño pierde credibilidad y la decisión se toma sin ti.
+          - text: Ceder y lanzar tal cual.
             next: final_riesgo
-            effects: { evidencia: -2, priorizacion: -1 }
-      cierre_backlog:
-        text: 'Acordaron resolver antes del lanzamiento los tres bloqueantes (estimador de envío en carrito, validación específica de tarjeta y prevención de doble envío con foco accesible) y dejar el cálculo postal exacto para el siguiente sprint. ¿Cómo cierras la traducción a backlog?'
+            effects: &a9
+              evidencia: -2
+            feedback: Los bloqueos llegan a producción.
+      todo_critico:
+        text: "Con 25 elementos marcados como máxima prioridad, Sofía responde: «En seis días es imposible». ¿Qué haces?"
         choices:
-          - text: 'Creas historias con clip de evidencia, criterios de aceptación incluyendo timeout y textos largos, agendas revalidación con 4 usuarios en staging y defines métricas post-lanzamiento (tasa de finalización y errores por campo).'
-            next: final_excelente
-            effects: { evidencia: 2, priorizacion: 1, negociacion: 1 }
-          - text: 'Abres tickets breves («Arreglar envío», «Mejorar tarjeta») sin criterios de aceptación ni revalidación previa para ahorrar tiempo.'
+          - text: Aplicar con Sofía la matriz de impacto y esfuerzo usando sus estimaciones.
+            next: triage_apertura
+            effects: &a10
+              priorizacion: 2
+            feedback: Priorizar juntos genera compromiso.
+          - text: Mantener que todo es crítico.
+            next: final_bloqueado
+            effects: &a11
+              negociacion: -2
+            feedback: Bloqueas la conversación.
+          - text: Dejar que ingeniería elija lo más fácil.
+            next: seleccion_facil
+            effects: &a12
+              priorizacion: -1
+            feedback: Lo fácil no siempre es lo importante.
+      seleccion_facil:
+        text: Ingeniería elige ocho arreglos rápidos de textos y espaciado. Los tres bloqueos quedan fuera. ¿Qué haces?
+        choices:
+          - text: "Volver a priorizar: primero los bloqueos, luego lo que quepa."
+            next: matriz
+            effects: &a13
+              priorizacion: 1
+            feedback: Recuperas el foco en el impacto.
+          - text: Aceptarlo para no generar conflicto.
+            next: final_riesgo
+            effects: &a14
+              priorizacion: -2
+            feedback: Los bloqueos llegan a producción.
+          - text: Pedir horas extra para hacerlo todo.
+            next: corte_alcance
+            effects: &a15
+              negociacion: -1
+            feedback: El equipo llega agotado al lanzamiento.
+      triage_apertura:
+        text: "Tras ver los vídeos, Mateo y Sofía están de acuerdo con los bloqueos. Sofía aclara: «Calcular el envío exacto por código postal en el carrito exige integrar el servicio logístico: dos semanas». ¿Qué propones?"
+        choices:
+          - text: Mostrar un envío estimado en el carrito (un día de trabajo) y crear una épica para el cálculo exacto.
+            next: matriz
+            effects: &a16
+              priorizacion: 2
+              negociacion: 1
+            feedback: Mitigas el riesgo ahora y planificas lo caro.
+          - text: Exigir el cálculo exacto antes de lanzar.
+            next: final_bloqueado
+            effects: &a17
+              negociacion: -2
+            feedback: El lanzamiento se retrasa y se pierde la campaña.
+          - text: Dejarlo como está y añadir una pregunta frecuente.
+            next: final_riesgo
+            effects: &a18
+              evidencia: -1
+            feedback: Cinco de seis seguirán dudando.
+      matriz:
+        text: "Quedan por decidir: el error genérico de tarjeta (4 de 6, un día), la doble pulsación en «Pagar» (2 de 6, riesgo de doble cobro, medio día), tres ajustes de textos (medio día), el color del botón (un comentario) y el pago por transferencia (una persona, dos semanas). ¿Qué decides?"
+        choices:
+          - text: Corregir antes de lanzar el error de tarjeta y la doble pulsación, agrupar los textos y aparcar el color y la transferencia en el registro de decisiones.
+            next: historias
+            effects: &a19
+              priorizacion: 2
+            feedback: Impacto alto primero; señales débiles aparcadas.
+          - text: Hacer la transferencia porque a ventas le gusta.
+            next: final_riesgo
+            effects: &a20
+              priorizacion: -2
+            feedback: Una señal débil desplaza a los bloqueos.
+          - text: Cambiar también el color porque a dirección no le gusta.
+            next: corte_alcance
+            effects: &a21
+              priorizacion: -1
+            feedback: Gastas capacidad en un gusto.
+      historias:
+        text: ¿Cómo llevas los arreglos al backlog?
+        choices:
+          - text: Historias con vídeo, hipótesis, criterios de aceptación con casos borde (tarjeta caducada, fallo de verificación, red lenta) y métrica de control.
+            next: corte_alcance
+            effects: &a22
+              evidencia: 2
+              negociacion: 1
+            feedback: Historias verificables y sin ambigüedad.
+          - text: "Tickets de una línea: «Arreglar error de tarjeta»."
+            next: ambiguedad
+            effects: &a23
+              evidencia: -1
+            feedback: Cada persona interpretará algo distinto.
+          - text: Solo el enlace al diseño.
+            next: ambiguedad
+            effects: &a24
+              evidencia: -2
+            feedback: Faltan los casos borde y el criterio de éxito.
+      ambiguedad:
+        text: Ingeniería implementa el nuevo mensaje de tarjeta, pero con un fallo de verificación bancaria el formulario sigue borrándose. ¿Qué haces?
+        choices:
+          - text: Añadir ahora los criterios de aceptación con los casos borde y corregirlo.
+            next: corte_alcance
+            effects: &a25
+              evidencia: 1
+            feedback: Cierras la ambigüedad, aunque tarde.
+          - text: Dejarlo así.
+            next: final_riesgo
+            effects: &a26
+              evidencia: -2
+            feedback: El bloqueo sigue para muchos compradores.
+          - text: Culpar a ingeniería.
+            next: final_bloqueado
+            effects: &a27
+              negociacion: -2
+            feedback: La ambigüedad venía del ticket.
+      corte_alcance:
+        text: A dos días del lanzamiento, el equipo va al límite. Mateo propone lanzar sin volver a validar los arreglos. ¿Qué respondes?
+        choices:
+          - text: Una revalidación de 15 minutos con cuatro compradores en preproducción, solo sobre los tres bloqueos.
+            next: revalidacion
+            effects: &a28
+              evidencia: 2
+            feedback: Barato y suficiente para detectar un bloqueo nuevo.
+          - text: Aceptar y lanzar sin revalidar.
+            next: lanzamiento_sin
+            effects: &a29
+              evidencia: -1
+            feedback: Confías en que el arreglo funciona.
+          - text: Retrasar una semana para volver a probarlo todo.
             next: final_parcial
-            effects: { evidencia: -1, negociacion: 1 }
+            effects: &a30
+              negociacion: -1
+            feedback: "Rigor desproporcionado: se pierde parte de la campaña."
+      lanzamiento_sin:
+        text: El primer día, el botón «Atrás» de Android vuelve a enviar el pago y 40 clientes reciben un doble cobro. ¿Qué haces?
+        choices:
+          - text: Desactivar el nuevo proceso con su interruptor, corregir con ingeniería, revalidar y reactivar.
+            next: final_parcial
+            effects: &a31
+              evidencia: 1
+            feedback: Limitas el daño, aunque llegó a producción.
+          - text: Publicar un arreglo en caliente sin probarlo.
+            next: final_riesgo
+            effects: &a32
+              evidencia: -2
+            feedback: Puedes crear un fallo nuevo.
+          - text: Atribuirlo a que los usuarios pulsan mal.
+            next: final_riesgo
+            effects: &a33
+              negociacion: -2
+            feedback: El fallo es del diseño, no de las personas.
+      revalidacion:
+        text: En la revalidación, el envío estimado y el mensaje de tarjeta funcionan. Pero un participante vuelve a enviar el pago con el botón «Atrás» de Android. ¿Qué haces?
+        choices:
+          - text: "Corregirlo con ingeniería (bloqueo del botón y clave de idempotencia en el servidor), comprobarlo y lanzar con un plan de métricas: finalización de compra, errores por campo y cero cobros duplicados."
+            next: final_excelente
+            effects: &a34
+              evidencia: 2
+              priorizacion: 1
+              negociacion: 1
+            feedback: La revalidación evita un fallo grave en producción.
+          - text: Lanzar igualmente y anotarlo.
+            next: final_parcial
+            effects: &a35
+              evidencia: -1
+            feedback: Conoces el riesgo y lo dejas pasar.
+          - text: Retrasar dos semanas para rediseñar el pago.
+            next: final_parcial
+            effects: &a36
+              negociacion: -1
+            feedback: El arreglo era de medio día.
       final_excelente:
-        text: Cierre de la sesión de triage.
+        text: Fin del lanzamiento.
         ending:
           title: Lanzamiento validado y backlog accionable
-          text: 'Resolviste los bloqueantes reales a tiempo con mitigación inteligente, blindaste casos borde y doble cobro, revalidaste en staging y dejaste épicas medibles para el siguiente sprint.'
+          text: El nuevo proceso sale en fecha con los bloqueos resueltos y revalidados. La finalización de compra sube y no hay cobros duplicados. El backlog tiene historias claras para el cálculo exacto del envío.
           score: 1
       final_parcial:
-        text: Cierre de la sesión de triage.
+        text: Fin del lanzamiento.
         ending:
-          title: Buena priorización, handoff incompleto
-          text: 'Negociaste bien qué arreglar antes de lanzar, pero pasar tickets vagos sin criterios de aceptación ni revalidación devuelve la ambigüedad a ingeniería y eleva el riesgo de regresiones.'
-          score: 0.65
+          title: Buena priorización, cierre incompleto
+          text: Se priorizó bien, pero un riesgo conocido llegó a producción o se perdió parte de la campaña por un exceso de cautela.
+          score: 0.7
       final_riesgo:
-        text: Cierre de la sesión de triage.
+        text: Fin del lanzamiento.
         ending:
           title: Lanzamiento a tiempo con deuda crítica
-          text: 'Cumpliste la fecha, pero saliste a producción con casos borde sin especificar y sin revalidar cambios críticos en el checkout, disparando incidencias de soporte y pérdida de conversión.'
+          text: El proceso sale en fecha, pero con bloqueos que cuestan ventas y confianza. Soporte recibe quejas y el equipo pasa semanas apagando fuegos.
           score: 0.4
       final_bloqueado:
-        text: Cierre de la sesión de triage.
+        text: Fin del lanzamiento.
         ending:
-          title: Triage estancado sin iteración
-          text: 'Al tratar opiniones aisladas y fallos críticos como si todo fuera P0, producto e ingeniería descartaron el informe y el checkout salió sin corregir siquiera los bloqueantes sencillos.'
+          title: Triaje estancado sin iteración
+          text: La reunión termina sin decisiones o en conflicto. Se pierde la campaña o se lanza sin cambios, y diseño pierde credibilidad ante producto e ingeniería.
           score: 0.15
   en:
     title: CloudMart pre-launch checkout triage
-    intro: 'CloudMart launches its redesigned checkout in 6 days for peak season. You just ran moderated tests with 6 real shoppers and have a 30-minute triage meeting with Mateo (Product Manager) and Sofia (Tech Lead) to decide what to iterate before launch.'
+    intro: 'CloudMart launches its redesigned checkout in 6 days, in peak season. You have just tested the prototype with 6 real shoppers and have 30 minutes with Mateo, the product manager, and Sofía, the lead engineer, to decide what to iterate before launch. Summary: 5 of 6 hesitated over 40 seconds or abandoned on seeing delivery cost at step 3; 4 of 6 got a generic card error that wiped their data; 2 of 6 tapped "Pay" twice on a slow connection; and there are 25 minor comments.'
     competencies:
-      - { id: evidencia, label: Evidence and validation rigor }
-      - { id: priorizacion, label: Impact-effort prioritization }
-      - { id: negociacion, label: Product and engineering negotiation }
+      - id: evidencia
+        label: Evidence and validation rigor
+      - id: priorizacion
+        label: Impact-effort prioritization
+      - id: negociacion
+        label: Product and engineering negotiation
     start: inicio
     nodes:
       inicio:
-        text: 'Summary from 6 sessions: 5 of 6 buyers hesitated over 40 seconds or dropped off when shipping costs first appeared on step 3; 4 of 6 failed card expiry entry after seeing a generic "Invalid data" message; 1 participant felt the green button looked "dated" and suggested adding bank-transfer payments. How do you open the triage?'
+        text: How do you open the meeting?
         choices:
-          - text: 'Present a concise table of behavioral observations, frequency, and severity with two 30-second clips, separating validated blockers from isolated preferences.'
+          - text: With three 30-second clips of the blockers and a table of 9 findings with observation, cause and severity.
             next: triage_apertura
-            effects: { evidencia: 2, negociacion: 1 }
-            feedback: You open with crisp behavioral evidence instead of raw opinions.
-          - text: 'Send an 18-page document with every unfiltered quote and ask to slip the launch by two weeks to redesign the entire checkout.'
+            effects: *a1
+            feedback: Brief evidence focuses the conversation.
+          - text: By reading the full 30-page report.
+            next: informe_largo
+            effects: *a2
+            feedback: Information gets lost in the volume.
+          - text: '"Users hated it; we need to delay two weeks."'
             next: triage_defensivo
-            effects: { evidencia: -2, negociacion: -1 }
-            feedback: Without prioritization or scoped options, you stall alignment with product and engineering.
-      triage_defensivo:
-        text: 'Mateo warns that a two-week delay misses peak demand, and Sofia says she cannot tell what is urgent across 25 comments. How do you recover the meeting?'
+            effects: *a3
+            feedback: A conclusion without data or options puts everyone on the defensive.
+      informe_largo:
+        text: 'Ten minutes in, Mateo and Sofía have lost the thread and ask: "What is truly critical?" What do you do?'
         choices:
-          - text: 'Acknowledge the launch goal, narrow the table to the two highest-blocking defects (hidden shipping and card validation), and ask Sofia for real effort estimates.'
-            next: matriz_esfuerzo
-            effects: { priorizacion: 1, negociacion: 1 }
-            feedback: You refocused the room on evidence, impact, and joint effort estimation.
-          - text: 'Insist that all 25 comments are "P0 experience blockers" and refuse design sign-off until every single one is built.'
+          - text: Switch to the clips and the three main blockers.
+            next: triage_apertura
+            effects: *a4
+            feedback: You correct course in time.
+          - text: Keep reading to the end.
             next: final_bloqueado
-            effects: { negociacion: -2, priorizacion: -2 }
-      triage_apertura:
-        text: 'After watching the clips, Mateo and Sofia agree on both blockers. Sofia explains: "Live ZIP-code shipping calculation in the cart requires changing a legacy logistics service (8 days). Showing a regional shipping estimate in the cart takes 1 frontend day, and specific card-expiry inline errors take half a day." What do you propose?'
+            effects: *a5
+            feedback: The meeting ends without decisions.
+          - text: Say that everything is critical.
+            next: todo_critico
+            effects: *a6
+            feedback: If everything is a priority, nothing is.
+      triage_defensivo:
+        text: Mateo warns that a two-week delay means missing the peak-season campaign. Sofía cannot tell what is critical among so many comments. What do you do?
         choices:
-          - text: 'Ship the regional cart estimator plus specific card validation before launch, and move live ZIP-code calculation to a next-sprint epic tied to drop-off metrics.'
-            next: matriz_esfuerzo
-            effects: { priorizacion: 2, negociacion: 2 }
-            feedback: You paired high-impact pre-launch mitigation with a measurable follow-up epic.
-          - text: 'Push engineering to absorb the 8-day legacy logistics change even if it cuts payment edge-case QA and permission checks.'
-            next: corte_alcance
-            effects: { priorizacion: -1, negociacion: -1 }
-            feedback: Forcing a high-effort architectural change before launch endangers release reliability.
-      matriz_esfuerzo:
-        text: 'Three items remain: the isolated green-button comment, the bank-transfer request (2 weeks of manual reconciliation), and a technical flaw Sofia spotted (on payment timeout, keyboard focus does not move to the error summary and the "Pay" button stays active, risking duplicate charges). How do you classify them?'
-        choices:
-          - text: 'Promote duplicate-submit prevention and error focus management to pre-launch blockers (high impact, low effort), and park the button color and bank transfer due to weak evidence and high cost.'
-            next: cierre_backlog
-            effects: { priorizacion: 2, evidencia: 2 }
-            feedback: You prioritized real billing and accessibility risks over unvalidated requests.
-          - text: 'Approve changing the button palette to "keep customers happy" and defer duplicate-charge prevention to a post-launch patch.'
-            next: corte_alcance
-            effects: { priorizacion: -2, evidencia: -1 }
-            feedback: You spent capacity on cosmetic taste while leaving a severe double-charge defect live.
-      corte_alcance:
-        text: 'Two days before launch the team is stretched thin. Mateo suggests shipping without writing error/slow-load acceptance criteria or re-testing the checkout fixes with users. How do you respond?'
-        choices:
-          - text: 'Cut non-critical cosmetic scope to buy back time, add error and slow-load edge cases to the active tickets, and schedule four quick 15-minute staging re-tests tomorrow.'
-            next: cierre_backlog
-            effects: { evidencia: 1, negociacion: 1 }
-            feedback: You protected launch quality by trading low-value scope instead of skipping verification.
-          - text: 'Agree to ship without edge-case acceptance criteria or re-testing to keep the calendar untouched.'
+          - text: "Reframe with evidence: the three blockers with their clips and options at different costs."
+            next: triage_apertura
+            effects: *a7
+            feedback: You move from opinion to evidence.
+          - text: Insist on the full delay.
+            next: final_bloqueado
+            effects: *a8
+            feedback: Design loses credibility and the decision is made without you.
+          - text: Give in and launch as is.
             next: final_riesgo
-            effects: { evidencia: -2, priorizacion: -1 }
-      cierre_backlog:
-        text: 'The team aligned on fixing all three pre-launch blockers (cart shipping estimator, specific card validation, and duplicate-submit prevention with accessible focus) plus next sprint''s live ZIP-code epic. How do you hand this into the backlog?'
+            effects: *a9
+            feedback: The blockers reach production.
+      todo_critico:
+        text: 'With 25 items marked top priority, Sofía replies: "Impossible in six days." What do you do?'
         choices:
-          - text: 'Write stories linking evidence clips, acceptance criteria covering timeouts and long copy, schedule a 4-user staging re-test, and define post-launch metrics (completion rate and field error rate).'
-            next: final_excelente
-            effects: { evidencia: 2, priorizacion: 1, negociacion: 1 }
-          - text: 'Create short tickets ("Fix shipping", "Improve card error") with no acceptance criteria or re-test to save time.'
+          - text: Apply the impact and effort matrix with Sofía, using engineering's estimates.
+            next: triage_apertura
+            effects: *a10
+            feedback: Prioritizing together builds commitment.
+          - text: Maintain that everything is critical.
+            next: final_bloqueado
+            effects: *a11
+            feedback: You block the conversation.
+          - text: Let engineering pick the easiest items.
+            next: seleccion_facil
+            effects: *a12
+            feedback: Easy is not always important.
+      seleccion_facil:
+        text: Engineering picks eight quick copy and spacing fixes. The three blockers are left out. What do you do?
+        choices:
+          - text: "Reprioritize: blockers first, then whatever fits."
+            next: matriz
+            effects: *a13
+            feedback: You regain focus on impact.
+          - text: Accept it to avoid conflict.
+            next: final_riesgo
+            effects: *a14
+            feedback: The blockers reach production.
+          - text: Ask for overtime to do everything.
+            next: corte_alcance
+            effects: *a15
+            feedback: The team reaches launch exhausted.
+      triage_apertura:
+        text: 'After the clips, Mateo and Sofía agree on the blockers. Sofía explains: "Calculating exact delivery by postcode in the cart requires integrating the logistics service: two weeks." What do you propose?'
+        choices:
+          - text: Show an estimated delivery cost in the cart (one day of work) and create an epic for the exact calculation.
+            next: matriz
+            effects: *a16
+            feedback: You mitigate the risk now and plan the expensive part.
+          - text: Demand the exact calculation before launch.
+            next: final_bloqueado
+            effects: *a17
+            feedback: Launch slips and the campaign is lost.
+          - text: Leave it as is and add an FAQ entry.
+            next: final_riesgo
+            effects: *a18
+            feedback: Five of six will keep hesitating.
+      matriz:
+        text: 'Still to decide: the generic card error (4 of 6, one day), the double tap on "Pay" (2 of 6, double-charge risk, half a day), three copy tweaks (half a day), the button color (one comment) and bank transfer payment (one person, two weeks). What do you decide?'
+        choices:
+          - text: Fix the card error and double tap before launch, batch the copy tweaks and park color and bank transfer in the decision log.
+            next: historias
+            effects: *a19
+            feedback: High impact first; weak signals parked.
+          - text: Build bank transfer because sales likes it.
+            next: final_riesgo
+            effects: *a20
+            feedback: A weak signal displaces the blockers.
+          - text: Also change the color because leadership dislikes it.
+            next: corte_alcance
+            effects: *a21
+            feedback: You spend capacity on taste.
+      historias:
+        text: How do you bring the fixes into the backlog?
+        choices:
+          - text: Stories with a clip, hypothesis, acceptance criteria with edge cases (expired card, verification failure, slow network) and a control metric.
+            next: corte_alcance
+            effects: *a22
+            feedback: Verifiable, unambiguous stories.
+          - text: 'One-line tickets: "Fix card error."'
+            next: ambiguedad
+            effects: *a23
+            feedback: Everyone will interpret something different.
+          - text: Just the link to the design.
+            next: ambiguedad
+            effects: *a24
+            feedback: Edge cases and the success criterion are missing.
+      ambiguedad:
+        text: Engineering implements the new card message, but on a bank verification failure the form still gets wiped. What do you do?
+        choices:
+          - text: Add the acceptance criteria with edge cases now and fix it.
+            next: corte_alcance
+            effects: *a25
+            feedback: You close the ambiguity, if late.
+          - text: Leave it.
+            next: final_riesgo
+            effects: *a26
+            feedback: The blocker remains for many shoppers.
+          - text: Blame engineering.
+            next: final_bloqueado
+            effects: *a27
+            feedback: The ambiguity came from the ticket.
+      corte_alcance:
+        text: Two days before launch, the team is at its limit. Mateo proposes launching without revalidating the fixes. How do you respond?
+        choices:
+          - text: A 15-minute revalidation with four shoppers on staging, only for the three blockers.
+            next: revalidacion
+            effects: *a28
+            feedback: Cheap and enough to catch a new blocker.
+          - text: Agree and launch without revalidating.
+            next: lanzamiento_sin
+            effects: *a29
+            feedback: You trust that the fix works.
+          - text: Delay a week to retest everything.
             next: final_parcial
-            effects: { evidencia: -1, negociacion: 1 }
+            effects: *a30
+            feedback: "Disproportionate rigor: part of the campaign is lost."
+      lanzamiento_sin:
+        text: On day one, the Android back button resubmits the payment and 40 customers are charged twice. What do you do?
+        choices:
+          - text: Disable the new checkout with its switch, fix it with engineering, revalidate and re-enable.
+            next: final_parcial
+            effects: *a31
+            feedback: You limit the damage, though it reached production.
+          - text: Ship a hotfix without testing it.
+            next: final_riesgo
+            effects: *a32
+            feedback: You may create a new failure.
+          - text: Attribute it to users tapping wrongly.
+            next: final_riesgo
+            effects: *a33
+            feedback: The failure lies in the design, not the people.
+      revalidacion:
+        text: In the revalidation, the estimated delivery and card message work. But one participant resubmits payment with the Android back button. What do you do?
+        choices:
+          - text: "Fix it with engineering (button lock and a server-side idempotency key), check it and launch with a metrics plan: checkout completion, errors per field and zero duplicate charges."
+            next: final_excelente
+            effects: *a34
+            feedback: Revalidation prevents a serious production failure.
+          - text: Launch anyway and note it.
+            next: final_parcial
+            effects: *a35
+            feedback: You know the risk and let it through.
+          - text: Delay two weeks to redesign payment.
+            next: final_parcial
+            effects: *a36
+            feedback: The fix was half a day.
       final_excelente:
-        text: End of the triage session.
+        text: End of the launch.
         ending:
-          title: Validated launch and actionable backlog
-          text: 'You fixed real blockers on time via smart mitigation, protected error and duplicate-charge edge cases, re-tested on staging, and left measurable epics for next sprint.'
+          title: A validated launch and an actionable backlog
+          text: The new checkout launches on time with blockers fixed and revalidated. Checkout completion rises and there are no duplicate charges. The backlog has clear stories for exact delivery calculation.
           score: 1
       final_parcial:
-        text: End of the triage session.
+        text: End of the launch.
         ending:
-          title: Solid prioritization, incomplete handoff
-          text: 'You negotiated the right pre-launch scope, but vague tickets without acceptance criteria or re-testing hand ambiguity back to engineering and raise regression risk.'
-          score: 0.65
+          title: Good prioritization, incomplete close
+          text: Prioritization was sound, but a known risk reached production or part of the campaign was lost to excessive caution.
+          score: 0.7
       final_riesgo:
-        text: End of the triage session.
+        text: End of the launch.
         ending:
-          title: On-time launch with critical UX debt
-          text: 'You hit the launch date, but shipped unspecified edge cases and unverified checkout changes, triggering support spikes and avoidable conversion loss.'
+          title: On-time launch with critical debt
+          text: The checkout ships on time, but with blockers that cost sales and trust. Support receives complaints and the team spends weeks firefighting.
           score: 0.4
       final_bloqueado:
-        text: End of the triage session.
+        text: End of the launch.
         ending:
-          title: Stalled triage with no iteration
-          text: 'By treating isolated opinions and severe defects as equally P0, product and engineering dismissed the report and shipped without fixing even the low-effort blockers.'
+          title: A stalled triage with no iteration
+          text: The meeting ends without decisions or in conflict. The campaign is lost or the launch goes ahead unchanged, and design loses credibility with product and engineering.
           score: 0.15

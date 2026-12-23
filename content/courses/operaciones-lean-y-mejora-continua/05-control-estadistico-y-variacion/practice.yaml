@@ -1,0 +1,317 @@
+type: CODE
+shared:
+  language: javascript
+  entry: analyzeControlChart
+  visibleTests:
+    - name: "Proceso estable: solo causas comunes"
+      args:
+        - - 12
+          - 15
+          - 11
+          - 14
+          - 13
+          - 16
+          - 12
+          - 14
+          - 13
+          - 15
+          - 11
+          - 14
+      expected:
+        mean: 13.33
+        mrBar: 2.73
+        ucl: 20.59
+        lcl: 6.08
+        outOfLimits: []
+        runs: []
+        stable: true
+    - name: Un día fuera del límite superior
+      args:
+        - - 12
+          - 15
+          - 11
+          - 14
+          - 13
+          - 31
+          - 12
+          - 14
+          - 13
+          - 15
+          - 11
+          - 14
+      expected:
+        mean: 14.58
+        mrBar: 5.45
+        ucl: 29.09
+        lcl: 0.07
+        outOfLimits:
+          - 5
+        runs: []
+        stable: false
+    - name: "Cambio de nivel: dos rachas de 8 puntos"
+      args:
+        - - 10
+          - 11
+          - 9
+          - 10
+          - 12
+          - 11
+          - 10
+          - 9
+          - 14
+          - 15
+          - 13
+          - 14
+          - 16
+          - 15
+          - 14
+          - 13
+      expected:
+        mean: 12.25
+        mrBar: 1.53
+        ucl: 16.33
+        lcl: 8.17
+        outOfLimits: []
+        runs:
+          - side: below
+            start: 0
+            end: 7
+          - side: above
+            start: 8
+            end: 15
+        stable: false
+    - name: Dato no numérico en la serie
+      args:
+        - - 12
+          - x
+          - 14
+      expected:
+        error: invalid_input
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values:
+          - - 12
+            - 15
+            - 11
+            - 14
+            - 13
+            - 16
+            - 12
+            - 14
+            - 13
+            - 15
+            - 11
+            - 14
+          - - 12
+            - 15
+            - 11
+            - 14
+            - 13
+            - 31
+            - 12
+            - 14
+            - 13
+            - 15
+            - 11
+            - 14
+          - - 10
+            - 11
+            - 9
+            - 10
+            - 12
+            - 11
+            - 10
+            - 9
+            - 14
+            - 15
+            - 13
+            - 14
+            - 16
+            - 15
+            - 14
+            - 13
+          - - 40
+            - 42
+            - 39
+            - 41
+            - 43
+            - 40
+            - 18
+            - 41
+            - 42
+            - 40
+          - - 12
+            - 13
+            - 12
+            - 14
+            - 13
+            - 12
+            - 12
+            - 13
+            - 12
+            - 20
+            - 21
+            - 20
+            - 22
+            - 21
+            - 20
+            - 21
+            - 22
+            - 21
+          - - 5
+            - 5
+            - 5
+            - 5
+          - - 1
+            - 2
+            - 3
+          - - 3
+            - 1
+            - 3
+            - 1
+            - 3
+            - 1
+            - 3
+            - 1
+            - 3
+          - - 12
+            - 15
+            - 11
+            - 14
+            - 13
+            - 16
+            - 12
+            - 14
+            - 13
+            - 15
+            - 11
+            - 14
+            - 10
+            - 11
+            - 9
+            - 10
+            - 12
+            - 11
+            - 10
+            - 9
+            - 14
+            - 15
+            - 13
+            - 14
+            - 16
+            - 15
+            - 14
+            - 13
+    edgeCases:
+      - args:
+          - - 7
+            - 7
+            - 7
+            - 7
+            - 7
+      - args:
+          - - 1
+            - 2
+      - args:
+          - []
+      - args:
+          - null
+      - args:
+          - - 4
+            - .nan
+            - 5
+      - args:
+          - - 10
+            - 12
+            - 11
+            - 12
+            - 11
+            - 12
+            - 11
+            - 12
+            - 11
+            - 2
+    reference: |-
+      function analyzeControlChart(values) {
+        if (!Array.isArray(values) || values.length < 3) return { error: 'invalid_input' };
+        if (!values.every((v) => typeof v === 'number' && Number.isFinite(v))) return { error: 'invalid_input' };
+        const n = values.length;
+        const mean = values.reduce((sum, v) => sum + v, 0) / n;
+        let rangeSum = 0;
+        for (let i = 1; i < n; i += 1) rangeSum += Math.abs(values[i] - values[i - 1]);
+        const mrBar = rangeSum / (n - 1);
+        const ucl = mean + 2.66 * mrBar;
+        const lcl = mean - 2.66 * mrBar;
+        const outOfLimits = [];
+        values.forEach((v, i) => {
+          if (v > ucl || v < lcl) outOfLimits.push(i);
+        });
+        const runs = [];
+        let side = null;
+        let start = 0;
+        const closeRun = (end) => {
+          if (side !== null && end - start + 1 >= 8) runs.push({ side, start, end });
+        };
+        values.forEach((v, i) => {
+          const current = v > mean ? 'above' : v < mean ? 'below' : null;
+          if (current !== side) {
+            closeRun(i - 1);
+            side = current;
+            start = i;
+          }
+        });
+        closeRun(n - 1);
+        const round = (x) => Math.round(x * 100) / 100;
+        return {
+          mean: round(mean),
+          mrBar: round(mrBar),
+          ucl: round(ucl),
+          lcl: round(lcl),
+          outOfLimits,
+          runs,
+          stable: outOfLimits.length === 0 && runs.length === 0,
+        };
+      }
+content:
+  es:
+    title: La gráfica de control XmR
+    instructions: |-
+      **Contexto:** Carmen dirige el almacén de Logística Alcora. Cada mañana revisa los pedidos con error del día anterior y, si el número sube, convoca una reunión y cambia algo del proceso. Sospecha que está reaccionando al ruido normal y quiere distinguir la variación por causas comunes de las señales reales. Vas a programar la gráfica de control de valores individuales y rangos móviles (XmR) que lo decide con datos.
+
+      Escribe `analyzeControlChart(values)`. `values` es la serie diaria en orden cronológico.
+
+      1. **Entrada inválida** → `{ error: 'invalid_input' }` si `values` no es una lista, tiene menos de 3 elementos o algún elemento no es un número finito.
+      2. **Media** de la serie.
+      3. **Rango móvil medio (`mrBar`):** la media de `|values[i] − values[i − 1]|` para i de 1 a n − 1.
+      4. **Límites naturales del proceso:** `ucl = media + 2,66 × mrBar` y `lcl = media − 2,66 × mrBar` (`lcl` puede ser negativo; no lo recortes).
+      5. **`outOfLimits`:** los índices de los puntos estrictamente por encima de `ucl` o por debajo de `lcl`.
+      6. **`runs`:** cada racha de 8 o más puntos seguidos estrictamente del mismo lado de la media, como `{ side: 'above' | 'below', start, end }` (índices inclusivos). Un punto igual a la media corta la racha.
+      7. **`stable`:** `true` solo si no hay puntos fuera de límites ni rachas.
+
+      Devuelve `{ mean, mrBar, ucl, lcl, outOfLimits, runs, stable }`. Redondea `mean`, `mrBar`, `ucl` y `lcl` a 2 decimales al final; las comparaciones usan los valores sin redondear.
+    starter: |
+      function analyzeControlChart(values) {
+        // 1. Validar  2. Media  3. Rango móvil medio  4. Límites  5. Fuera de límites  6. Rachas  7. Estable
+      }
+  en:
+    title: The XmR control chart
+    instructions: |-
+      **Context:** Carmen runs the warehouse at Logística Alcora. Every morning Carmen reviews the previous day's orders with errors and, if the number goes up, calls a meeting and changes something in the process. Carmen suspects this is a reaction to normal noise and wants to tell common-cause variation apart from real signals. You are going to code the individuals and moving range (XmR) control chart that decides it with data.
+
+      Write `analyzeControlChart(values)`. `values` is the daily series in chronological order.
+
+      1. **Invalid input** → `{ error: 'invalid_input' }` if `values` is not a list, has fewer than 3 elements or any element is not a finite number.
+      2. **Mean** of the series.
+      3. **Average moving range (`mrBar`):** the mean of `|values[i] − values[i − 1]|` for i from 1 to n − 1.
+      4. **Natural process limits:** `ucl = mean + 2.66 × mrBar` and `lcl = mean − 2.66 × mrBar` (`lcl` may be negative; do not clip it).
+      5. **`outOfLimits`:** the indices of points strictly above `ucl` or below `lcl`.
+      6. **`runs`:** each run of 8 or more consecutive points strictly on the same side of the mean, as `{ side: 'above' | 'below', start, end }` (inclusive indices). A point equal to the mean breaks the run.
+      7. **`stable`:** `true` only if there are no out-of-limit points and no runs.
+
+      Return `{ mean, mrBar, ucl, lcl, outOfLimits, runs, stable }`. Round `mean`, `mrBar`, `ucl` and `lcl` to 2 decimals at the end; comparisons use the unrounded values.
+    starter: |
+      function analyzeControlChart(values) {
+        // 1. Validate  2. Mean  3. Average moving range  4. Limits  5. Out of limits  6. Runs  7. Stable
+      }

@@ -5,57 +5,73 @@ objective: Implement a TypeScript use case that depends only on injected ports a
 minutes: 50
 ---
 
-## The core idea: inverting dependencies
+## The real-world situation
 
-Alistair Cockburn's **Hexagonal Architecture (Ports & Adapters)** and Robert C. Martin's **Clean Architecture** solve the same problem: protecting business rules from churn in web frameworks, databases, message queues, and HTTP transport.
+Iván works on the checkout of an online store written in Node.js. The function that creates an order is 400 lines long: it receives the HTTP request, queries PostgreSQL with embedded SQL, calls the payment gateway SDK directly, reads the date with `new Date()` and sends an email. Testing it requires a real database, gateway credentials in test mode and patience: the suite takes 18 minutes and fails now and then because of the network.
 
-Their governing rule is the **Dependency Rule**: source-code imports always point inward toward the domain and use cases. At runtime a use case invokes a PostgreSQL repository, yet at compile time the use case **only imports the port interface**, while the PostgreSQL adapter implements that contract from the outside.
+Now the company wants to switch payment gateways and add orders from a mobile app and a batch process. With business logic mixed with HTTP, SQL and the SDK, every change is a risk. Iván needs to separate what the business decides from how the system talks to the outside world.
 
-The practical distinction is scope: **Hexagonal** focuses on the system's outer boundary (ports and adapters) without dictating how you organize the interior, whereas **Clean Architecture** adds concentric rings inside the core to separate enterprise domain entities from application use cases. In production, both meet at the **Composition Root**, the single startup boundary that instantiates concrete adapters and injects them.
+## The concept
 
-## Driving ports, driven ports and adapters
+**The shared idea.** Clean Architecture and hexagonal architecture (ports and adapters) express the same thing: the **core** holding the business rules depends on nothing external. Databases, web frameworks, queues and third-party services are **details** that plug into the core from the outside.
 
-| Side of the hexagon | Role | Who initiates the call | Concrete examples |
-|---|---|---|---|
-| **Driving (Primary)** | Exposes a use case to the outside world | An external actor (user, webhook, test, CLI) | HTTP controller, queue consumer, CLI command |
-| **Driven (Secondary)** | Connects the use case to external systems | The use case itself | Prisma/SQL repository, payment gateway, clock, mailer |
+**Ports and adapters.**
 
-**Port ownership** is non-negotiable: secondary interfaces (`OrderRepository`, `PaymentGateway`, `Clock`) live inside the application or domain layer and use business vocabulary. They never leak SQL rows, ORM models, or HTTP error formats such as RFC 9457 `application/problem+json`, which belong strictly in the HTTP driving adapter.
+| Piece | What it is | Example |
+|---|---|---|
+| **Use case** | The business operation that orchestrates rules | `placeOrder` |
+| **Port** | An interface the core defines and needs | `PaymentPort`, `InventoryPort`, `Clock` |
+| **Secondary adapter** | An outward implementation of a port | Gateway client, PostgreSQL repository |
+| **Primary adapter** | What invokes the use case | HTTP controller, queue consumer, CLI |
+| **Composition root** | The only place where adapters and use cases are wired | `main.ts` or the dependency container |
 
-## Anatomy of a pure TypeScript use case
+**The dependency rule.** Source code dependencies always point inwards: the adapter knows the port, the port belongs to the core and the core does not know the adapter. That is why the port is defined in the business language (`charge(customerId, amount)`), not the provider's.
 
-A use case accepts a command already validated at the boundary (for instance, parsed with Zod 4 inside the HTTP controller) together with ports injected from the **Composition Root**. Relying solely on typed contracts and returning explicit discriminated unions keeps the core deterministic and compatible with native TypeScript type-stripping in Node.js 26.
+**Effects and time as dependencies.** Everything that is not deterministic comes in through a port: the date (`Clock`), random identifiers, email. That way, the use case can be tested with in-memory adapters, in milliseconds and without a network.
 
-```ts
-interface ClockPort {
-  nowIso(): string;
-}
+**Order of operations.** Separating the use case makes its business sequence explicit: validate, check stock, charge and, only if the charge succeeds, reserve and save. That sequence stops hiding between library calls.
 
-interface OrderRepositoryPort {
-  save(order: { id: string; totalCents: number; createdAt: string }): void;
-}
+**Do not overdo it.** A simple CRUD application does not need five layers. These patterns pay off when business logic is rich, when there are several inputs or outputs or when switching providers is expected.
 
-type Result =
-  | { ok: true; id: string }
-  | { ok: false; code: 'INVALID_AMOUNT' };
+## Worked example
 
-function createOrder(
-  cmd: { id: string; totalCents: number },
-  ports: { orders: OrderRepositoryPort; clock: ClockPort },
-): Result {
-  if (cmd.totalCents <= 0) return { ok: false, code: 'INVALID_AMOUNT' };
-  ports.orders.save({ ...cmd, createdAt: ports.clock.nowIso() });
-  return { ok: true, id: cmd.id };
-}
-```
+Iván extracts the use case `placeOrder(command, ports)`. There are four ports: `inventory` (`getStock`, `reserve`), `payment` (`charge`), `orders` (`save`) and `clock` (`nowIso`). The use case:
 
-## Common antipatterns and when to skip Hexagonal
+1. Validates that quantity and unit price are positive integers; otherwise it returns `INVALID_ORDER` without calling anything.
+2. Checks stock; if it is not enough, it returns `OUT_OF_STOCK` without charging.
+3. Computes the total and charges; if the charge fails, it returns `PAYMENT_DECLINED` without reserving or saving.
+4. Only then does it reserve stock, create the order with the `clock` date and save it.
 
-- `✗` Importing `PrismaClient`, `fetch`, `Date.now()`, or HTTP `Request` objects inside a use case.
-- `✓` Injecting ports (`OrderRepository`, `PaymentGateway`, `Clock`) and wiring concrete adapters exclusively in the application Composition Root.
-- `✗` Adding five layers and mirror interfaces around a trivial back-office CRUD table with zero business logic.
-- `✓` Applying Ports & Adapters where invariants, external integrations, or high change velocity live; let simple read-only reporting views query the database directly.
+The HTTP controller shrinks to translating the request into a command and the use case response into an HTTP status. The batch order queue consumer calls the same use case. The composition root wires the PostgreSQL and gateway adapters in production; in tests, in-memory adapters with a fixed clock.
 
-:::callout[Fast unit tests without containers]{type="tip"}
-When a use case depends exclusively on typed ports, you can verify every business branch in milliseconds with deterministic in-memory adapters—reserving slower real-database integration tests strictly for verifying the driven adapters themselves.
+Results: the use case tests cover the four paths in 40 milliseconds; the full suite drops from 18 to 4 minutes because only a few integration tests touch the real database. Switching gateways means writing a new adapter implementing `PaymentPort` and changing one line in the composition root. The core does not change.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Consequence | Alternative |
+|---|---|---|
+| Business logic inside the controller | Impossible to reuse it from other inputs | Transport-independent use cases |
+| Ports using the provider vocabulary | The core gets tied to an SDK | Ports in the business language |
+| `new Date()` or randomness inside the use case | Non-deterministic tests | Clock and generators as ports |
+| Instantiating adapters inside the core | Dependencies pointing outwards | Injection from the composition root |
+| Layers and ports for a trivial CRUD | Complexity without benefit | Apply the pattern where there is logic to protect |
+
+## Professional judgment
+
+Ask which parts of the system should survive a change of framework, database or provider. Those parts are the core, and they deserve to be isolated and tested without infrastructure.
+
+Design ports from the use case's needs, not from what the library offers. A small, expressive port is easy to implement with any technology and easy to fake in tests.
+
+Keep the architecture proportional to the problem. Separation costs files and indirection; pay it where business logic and the likelihood of change justify it.
+
+## Checklist
+
+- [ ] Use cases import no frameworks, SDKs or database clients.
+- [ ] Ports are defined in the core using the business language.
+- [ ] Dates, identifiers and external effects come in through ports.
+- [ ] Only the composition root wires adapters to use cases.
+- [ ] Use cases are tested with in-memory adapters.
+
+:::callout[Key idea]{type="key"}
+Put business rules in use cases that know only ports defined in their own language, let interchangeable adapters talk to databases, providers and transports, wire them in a single composition root and test the core without infrastructure.
 :::

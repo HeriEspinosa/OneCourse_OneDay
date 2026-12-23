@@ -2,40 +2,87 @@
 title: Crítica de diseño estructurada y especificación de casos borde
 slug: critica-de-diseno-y-casos-borde
 objective: Conducir críticas de diseño basadas en objetivos y documentar especificaciones con casos borde de texto, errores, permisos y latencia.
-minutes: 45
+minutes: 50
 ---
 
-## Crítica de diseño frente a revisión de gustos
+## Situación real
 
-Una crítica de diseño no es una votación de preferencias ni una lluvia de ideas improvisada: es una inspección estructurada para comprobar si una propuesta cumple un objetivo de usuario y de negocio dentro de restricciones reales. Cuando faltan reglas claras, gana la opinión de quien habla más fuerte y el diseño se fragmenta en soluciones contradictorias.
+El equipo de Cestia revisa el nuevo selector de franjas de entrega. En la reunión de crítica, el director de marketing dice que el verde «no transmite frescura», otra diseñadora propone pasar a un calendario mensual y un ingeniero rediseña la pantalla en la pizarra. Inés, la diseñadora, sale con veinte comentarios contradictorios y ninguna decisión. Dos semanas después, ya en desarrollo, llegan las preguntas que nadie hizo: ¿qué pasa si no quedan franjas?, ¿y si la dirección tiene 80 caracteres?, ¿y si el pago falla después de reservar? Inés quiere críticas útiles y especificaciones completas.
 
-Una sesión eficaz de 30 minutos separa tres roles explícitos:
+## El concepto
 
-- **Presentador:** enmarca en dos minutos el problema, el usuario objetivo, la métrica o restricción principal, la fase de fidelidad y las preguntas concretas donde necesita ayuda.
-- **Críticos:** hacen primero preguntas aclaratorias y luego señalan riesgos ligados a objetivos, heurísticas, accesibilidad o evidencia —no gustos personales ni rediseños en vivo.
-- **Facilitador:** protege el tiempo, aparca ideas fuera de alcance y reconduce cualquier comentario prescriptivo hacia el problema subyacente.
+**Crítica, no votación de gustos.** Una crítica de diseño es una inspección estructurada para comprobar si una propuesta cumple un objetivo de usuario y de negocio dentro de restricciones reales. Sin reglas, gana quien habla más alto y el diseño se fragmenta.
 
-## Cómo formular crítica accionable
+**Tres papeles explícitos.** Una sesión eficaz de 30 minutos separa:
 
-Evaluar el problema antes de recetar una solución evita conversaciones defensivas y preserva la responsabilidad del diseñador:
+- **Presentador:** en dos minutos enmarca el problema, el usuario, la métrica o restricción principal, la fase de fidelidad y las preguntas concretas en las que necesita ayuda.
+- **Críticos:** primero hacen preguntas aclaratorias y después señalan riesgos ligados a objetivos, heurísticas, accesibilidad o evidencia. No opinan sobre gustos ni rediseñan en directo.
+- **Facilitador:** protege el tiempo, aparca las ideas fuera de alcance y reconduce los comentarios que imponen una solución hacia el problema de fondo.
 
-- ✗ **Opinión prescriptiva:** «Ese botón verde no me gusta; yo lo cambiaría por un menú desplegable arriba a la derecha.»
-- ✓ **Crítica basada en objetivo y evidencia:** «El objetivo es que el usuario confirme el reembolso sin errores, pero la acción destructiva comparte peso visual con el botón primario; ¿cómo evitamos clics accidentales en pantallas de 360 px?»
+**Comentar el problema, no recetar la solución.**
 
-Ajusta también el nivel de crítica a la etapa: en un *wireframe* se cuestionan flujo, jerarquía y comprensión; antes del *handoff* se auditan contraste WCAG 2.2 AA, orden de foco de teclado (2.4.11), roles semánticos de tokens (W3C DTCG) y cobertura de casos borde.
+- Opinión prescriptiva: «No me gusta ese botón verde; yo pondría un menú arriba a la derecha».
+- Crítica basada en el objetivo: «El objetivo es que el cliente confirme la franja sin errores, pero "cancelar pedido" tiene el mismo peso visual que "confirmar". ¿Cómo evitamos toques accidentales en una pantalla de 360 px?».
 
-## Casos borde obligatorios antes del *handoff*
+La segunda forma evita la actitud defensiva y deja la solución en manos de quien diseña.
 
-Diseñar solo el camino feliz traslada decisiones de UX a ingeniería en medio del sprint, generando retrabajo y comportamientos incoherentes. Toda especificación lista para desarrollo debe documentar cinco dimensiones:
+**Crítica según la fase.** En un wireframe se discuten flujo, jerarquía y comprensión. Antes de pasar a desarrollo se revisan el contraste (WCAG 2.2 AA), el orden del foco con teclado, que el foco no quede tapado por elementos fijos y la cobertura de casos borde.
 
-| Dimensión | Qué falla en producción | Qué especificar explícitamente |
+**Casos borde obligatorios.** Diseñar solo el camino feliz traslada decisiones de experiencia de usuario a ingeniería en mitad del sprint. Toda especificación lista para desarrollo cubre cinco dimensiones:
+
+| Dimensión | Qué falla en producción | Qué especificar |
 |---|---|---|
-| **Textos largos e i18n** | Nombres de 60+ caracteres o traducciones al alemán/español (~30 % más extensas) rompen botones y tablas | Regla de truncamiento (`ellipsis` + *tooltip* accesible), salto de línea permitido y límites de caracteres |
-| **Estados de datos** | Pantallas en blanco al primer uso, búsquedas sin resultados o listas de 10 000 filas | Estado vacío accionable (primer uso vs sin coincidencias), vista de un solo ítem y paginación o virtualización |
-| **Errores y recuperación** | Mensajes genéricos («Error 500») que borran el formulario completo | Validación en línea con causa y corrección, fallo de red o conflicto concurrente (409) preservando lo escrito |
-| **Permisos y roles** | Botones rotos para lectores, sesiones expiradas que pierden el avance o límites de plan | Cuándo ocultar frente a deshabilitar con motivo visible, reautenticación con retorno al flujo y avisos de cuota |
-| **Carga lenta y latencia** | Saltos bruscos de diseño (CLS > 0,1) y dobles cobros por clics repetidos | *Skeletons* con altura reservada, botón bloqueado con estado de envío (idempotencia visual) y degradación parcial |
+| Textos largos e idiomas | Nombres largos y traducciones rompen botones y tablas | Truncado con texto completo accesible, saltos de línea, límites |
+| Estados de datos | Pantallas vacías, búsquedas sin resultados, listas enormes | Estado vacío útil, un solo elemento, paginación |
+| Errores y recuperación | Mensajes genéricos que borran lo escrito | Causa y corrección, conservar los datos, conflictos |
+| Permisos y roles | Botones rotos, sesiones caducadas que pierden el avance | Ocultar o deshabilitar con motivo, volver al flujo tras identificarse |
+| Carga lenta | Saltos de diseño y dobles envíos | Esqueletos con altura reservada, botón bloqueado al enviar |
 
-:::callout[Checklist de cierre antes de marcar «Listo para desarrollo»]{type="warning"}
-Anexa las reglas de casos borde, tabla de microcopy y criterios de aceptación en el mismo lienzo que ingeniería inspecciona (por ejemplo, Figma Dev Mode), nunca dispersos en hilos de chat. Antes de pasar a desarrollo, revisa en 10 minutos con un ingeniero y producto las cinco dimensiones de la tabla más la navegación por teclado.
+**Dónde vive la especificación.** Junto al diseño, en el mismo lugar que inspecciona ingeniería, con los casos borde, los textos y los criterios de aceptación. Nunca dispersa en hilos de chat. Antes de pasar a desarrollo, conviene una revisión de diez minutos con ingeniería y producto.
+
+## Ejemplo trabajado
+
+Inés rediseña la siguiente crítica y la especificación.
+
+1. **Encuadre.** «Objetivo: que el 90 % de los clientes elija franja en menos de 30 segundos. Fase: prototipo navegable. Necesito ayuda con dos cosas: la claridad de las franjas agotadas y el riesgo de toques accidentales».
+2. **Facilitación.** Cuando marketing dice que el verde «no transmite frescura», la facilitadora pregunta qué objetivo pone en riesgo. No hay ninguno: se aparca para la revisión de marca. La propuesta del calendario mensual se anota fuera de alcance: el 95 % de los pedidos se programa para los tres días siguientes.
+3. **Crítica útil.** Un ingeniero señala que las franjas agotadas solo se distinguen por el color, lo que falla para personas daltónicas. Se añade el texto «Completa».
+4. **Casos borde.**
+   - *Texto:* las direcciones de hasta 80 caracteres se muestran en dos líneas.
+   - *Datos:* si no quedan franjas en tres días, aparece la primera franja disponible y la opción de avisar al cliente.
+   - *Errores:* si el pago falla, la franja se mantiene reservada 10 minutos.
+   - *Permisos:* si la sesión caduca, el cliente vuelve al mismo paso tras identificarse.
+   - *Carga:* esqueleto con altura reservada y botón bloqueado mientras se confirma.
+5. **Revisión final.** Diez minutos con ingeniería y producto confirman que no quedan preguntas abiertas.
+
+En desarrollo no aparece ninguna duda nueva de diseño, y la sesión de crítica dura 30 minutos en lugar de una hora.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Crítica sin encuadre | Comentarios dispersos | Problema, objetivo y preguntas concretas |
+| Opiniones de gusto | No se ligan a objetivos | Preguntar qué objetivo arriesgan |
+| Rediseñar en directo | Quita la responsabilidad a quien diseña | Señalar el problema, no la solución |
+| Criticar el acabado en un wireframe | Se pierde la conversación importante | Ajustar la crítica a la fase |
+| Solo el camino feliz | Ingeniería decide sobre la marcha | Cubrir las cinco dimensiones |
+| Especificación dispersa en chats | Se pierde información | Junto al diseño, con criterios de aceptación |
+
+## Criterio profesional
+
+Quien diseña con criterio enmarca cada crítica con un objetivo y preguntas concretas, separa papeles y convierte las opiniones en riesgos ligados a objetivos. Ajusta la profundidad de la crítica a la fase del diseño. Antes de pasar a desarrollo, cubre textos largos, estados de datos, errores, permisos y carga lenta, y deja todo documentado donde ingeniería trabaja.
+
+## Checklist
+
+- [ ] La crítica empieza con problema, objetivo y preguntas.
+- [ ] Hay presentador, críticos y facilitador.
+- [ ] Los comentarios se ligan a objetivos o evidencia.
+- [ ] Las ideas fuera de alcance se aparcan.
+- [ ] La crítica se ajusta a la fase de fidelidad.
+- [ ] Están especificados los cinco tipos de casos borde.
+- [ ] La especificación está junto al diseño.
+- [ ] Ingeniería y producto la revisan antes de desarrollar.
+
+:::callout[Idea clave]{type="key"}
+Una buena crítica discute riesgos para el objetivo, no gustos. Y un diseño está listo para desarrollo solo cuando cubre textos largos, estados vacíos, errores, permisos y carga lenta.
 :::

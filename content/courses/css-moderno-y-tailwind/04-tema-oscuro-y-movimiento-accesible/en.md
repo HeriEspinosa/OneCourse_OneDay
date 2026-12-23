@@ -2,77 +2,75 @@
 title: Semantic dark theme, WCAG 2.2 accessibility and zero CLS
 slug: dark-theme-and-accessible-motion
 objective: Implement light and dark themes with semantic tokens, WCAG 2.2 AA contrast, :focus-visible, reduced motion and zero CLS.
-minutes: 45
+minutes: 50
 ---
 
-## Primitive tokens versus semantic tokens
+## The real-world situation
 
-The most frequent dark-mode mistake is scattering component-by-component overrides across the stylesheet (`.dark .card`, `.dark .modal`, `.dark .btn`). That pattern duplicates CSS and introduces visual regressions whenever a new component ships.
+Alba is a developer on a personal banking app. The team added a dark mode by inverting colors with a filter and duplicating rules with a `.dark` prefix. The result has unreadable gray-on-gray text, links that vanish and, on load, a half-second white flash before the dark theme applies. Keyboard users cannot see where focus is, because a reset removed every outline.
 
-A maintainable architecture splits tokens into two layers: **primitives** (raw palette ramps) and **semantics** (surface, text, border and accent roles). Components read only semantic tokens; switching themes simply remaps that layer in one central block.
+In addition, the home page has a card animation that spins and slides, and some users with vestibular disorders have complained of dizziness. And header images reserve no space: on load they push all content down, and users tap the wrong button. Alba wants solid, accessible and stable themes.
 
-| Layer | Token example | Light value (`:root`) | Dark value (`[data-theme="dark"]`) |
-|---|---|---|---|
-| Base surface | `--surface` | `#ffffff` | `#0f172a` |
-| Primary text | `--text` | `#0f172a` | `#f8fafc` |
-| Secondary text | `--text-muted` | `#475569` | `#cbd5e1` |
-| Interactive accent | `--accent` | `#1d4ed8` | `#93c5fd` |
+## The concept
 
-## Theme switching with `data-theme` and `color-scheme`
+**Semantic tokens.** Instead of using colors by name (`--blue-700`), components use tokens by function: `--surface`, `--text`, `--accent`, `--border`. Each theme reassigns those tokens, and components do not change. A dark theme is not inverting colors: it is choosing another palette with its own contrast, usually with backgrounds that are not fully black and lighter accents.
 
-Using a `data-theme="dark"` attribute on `<html>` (or on an isolated preview container) lets you combine system preferences (`prefers-color-scheme`) with an explicit user toggle. Always declare `color-scheme: light dark` on `:root` (and `color-scheme: dark` inside the dark theme) so scrollbars, form controls and browser autofill match the active mode without white flashes. When you only need binary light/dark pairs, the native `light-dark(lightValue, darkValue)` function handles both in a single declaration.
+**`color-scheme` and `light-dark()`.** The `color-scheme: light dark` property tells the browser the page supports both schemes, so native controls, scrollbars and form fields adapt. The `light-dark(light, dark)` function picks a value based on the active scheme.
 
-```css
-:root {
-  color-scheme: light dark;
-  --surface: #ffffff;
-  --text: #0f172a;
-  --accent: #1d4ed8;
-}
+**System preference and manual choice.** The default theme follows `prefers-color-scheme`, and a toggle lets users force it with an attribute such as `data-theme="dark"` on `<html>`. To avoid the initial flash, the attribute is applied by a small inline *script* before the page paints, or by the server using the saved preference.
 
-[data-theme="dark"] {
-  color-scheme: dark;
-  --surface: #0f172a;
-  --text: #f8fafc;
-  --accent: #93c5fd;
-}
-```
+**Contrast under WCAG 2.2 AA.**
 
-## WCAG 2.2 AA contrast, target sizes and `:focus-visible`
+| Element | Minimum contrast |
+|---|---|
+| Normal text | 4.5:1 |
+| Large text (24 px, or 18.66 px bold) | 3:1 |
+| UI components and focus indicators | 3:1 against adjacent colors |
 
-A low-contrast dark theme fails on glare-heavy screens and violates accessibility baselines. **WCAG 2.2 AA** sets concrete thresholds:
+Each theme must meet them on its own; an accent that works on white may fail on a dark background.
 
-| WCAG 2.2 AA criterion | Mandatory threshold | Practical CSS implementation |
+**Visible focus.** `:focus-visible` shows an indicator when navigating by keyboard without bothering mouse users. Never remove the outline without replacing it. WCAG 2.2 adds that the focused element must not be entirely hidden by other elements, such as sticky headers, and that touch targets be at least 24 × 24 pixels.
+
+**Reduced motion.** `@media (prefers-reduced-motion: reduce)` lets you remove or soften sliding, spinning and parallax animations for those who asked for it in their system.
+
+**Zero CLS.** Cumulative layout shift (CLS) measures how much content moves while loading. Images and videos reserve their space with `width` and `height` attributes or with `aspect-ratio`.
+
+## Worked example
+
+Alba declares on `:root` `color-scheme: light dark` and the tokens `--surface: #ffffff`, `--text: #0f172a` and `--accent: #1d4ed8`. In `[data-theme="dark"]` the rules set `color-scheme: dark` and reassign `--surface: #0f172a`, `--text: #f8fafc` and `--accent: #93c5fd`. Alba checks the pairs: dark text on white and light text on the dark background comfortably exceed 4.5:1, and so does the light accent on the dark background. The panel uses only tokens: `background-color: var(--surface)` and `color: var(--text)`.
+
+A three-line *script* in the `<head>` reads the saved or system preference and sets `data-theme` before painting: the flash disappears.
+
+The `.action` buttons get `min-block-size: 2.75rem` for a comfortable touch area and a clear focus: `outline: 2px solid var(--accent)` with `outline-offset: 2px` on `:focus-visible`. Cards keep `transition: transform 0.2s ease`, but inside `@media (prefers-reduced-motion: reduce)` it becomes `transition: none`.
+
+Header images get `width="640"` and `height="360"` in the HTML and `aspect-ratio: 16 / 9` in CSS. The measured CLS of the home page drops from 0.21 to 0.01, below the 0.1 threshold considered good.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Consequence | Alternative |
 |---|---|---|
-| Normal text (1.4.3) | Contrast **≥ 4.5:1** | Avoid pale gray on white or muted dark ink on `#0f172a` |
-| Large text & UI (1.4.11) | Contrast **≥ 3:1** | Input borders, functional icons and focus rings |
-| Target size (2.5.8) | Minimum **24×24 CSS px** | Aim for `min-block-size: 2.75rem` (44 px) on touch buttons |
-| Focus not obscured (2.4.11) | Never covered by UI | Pair sticky headers with `scroll-margin-top` and crisp focus rings |
+| Inverting colors with filters | Unpredictable contrast and altered images | A dark palette with semantic tokens |
+| Duplicating `.dark` rules in every component | Double maintenance | Reassign tokens per theme |
+| Applying the theme after load | A flash of the wrong theme | Inline *script* or server-side theme |
+| `outline: none` with no replacement | Lost keyboard users | `:focus-visible` with 3:1 contrast |
+| Images without dimensions | Layout shifts and wrong taps | `width`, `height` and `aspect-ratio` |
 
-- `✗` `button:focus { outline: none; }` — strips navigation feedback from keyboard users.
-- `✓` `button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }` — renders a high-contrast ring for keyboard navigation without distracting mouse clicks.
+## Professional judgment
 
-## Respectful motion and visual stability (`CLS ≤ 0.1`)
+Design themes from each color's function, not its hue. With semantic tokens, adding a third theme, for example high contrast, means reassigning values, not touching components.
 
-Aggressive parallax, bounce effects and sliding panels can trigger vestibular discomfort. Honor `@media (prefers-reduced-motion: reduce)` by disabling movement transitions, pausing decorative animations and keeping only instant state changes or subtle opacity fades. When motion is enabled, animate compositor-friendly properties (`transform`, `opacity`) instead of layout-triggering ones (`top`, `left`, `width`, `height`) so every frame stays smooth without forcing main-thread reflows.
+Verify accessibility in each theme separately and with tools: contrast, focus and touch area break easily when a palette changes. Include these checks in automated tests and visual review.
 
-To meet **Core Web Vitals (`CLS ≤ 0.1` at p75)**, reserve exact image, card and embed geometry before network assets finish downloading using explicit HTML `width` and `height` attributes alongside CSS `aspect-ratio`:
+Respect user preferences as a requirement, not an extra: color scheme, reduced motion and zoom. They are settings someone chose for a reason, often a health one.
 
-```css
-.hero {
-  inline-size: 100%;
-  height: auto;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-}
+## Checklist
 
-@media (prefers-reduced-motion: reduce) {
-  .card {
-    transition: none;
-  }
-}
-```
+- [ ] Components use only semantic tokens.
+- [ ] Each theme meets WCAG 2.2 AA contrast.
+- [ ] The theme is applied before painting, with no flash.
+- [ ] Focus is visible with `:focus-visible` and touch targets are large enough.
+- [ ] Animations respect `prefers-reduced-motion` and images reserve their space.
 
-:::callout[Never remove keyboard focus without a visible replacement]{type="warning"}
-Removing the browser's `outline` for aesthetics breaks WCAG 2.4.7 and 2.4.11. Customize focus appearance with `:focus-visible`, an `outline` of at least `2px` and `outline-offset` that maintains ≥ 3:1 contrast in both light and dark modes.
+:::callout[Key idea]{type="key"}
+Build themes with semantic tokens that each theme reassigns, check contrast in each one, apply the theme before painting, make focus visible, respect reduced motion and reserve image space to keep CLS at zero.
 :::

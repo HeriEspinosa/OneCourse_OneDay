@@ -2,62 +2,86 @@
 title: Bridge Figma-código, Style Dictionary y Tailwind v4
 slug: handoff-figma-a-codigo
 objective: Sincronizar variables de Figma, contratos DTCG JSON, Style Dictionary y bloques @theme de Tailwind v4 sin deriva visual.
-minutes: 45
+minutes: 50
 ---
 
-## Por qué aparece la deriva entre diseño y producción
+## Situación real
 
-La deriva visual ocurre cuando Figma y el repositorio evolucionan por caminos manuales: diseñadores ajustan un tono en un archivo, desarrolladores copian hexadecimales desde el inspector y semanas después nadie sabe cuál es la versión vigente. El antídoto no es pedir más disciplina manual, sino convertir un **archivo DTCG 2025.10 versionado en Git** en la única frontera contractual entre diseño y código.
+Lara, diseñadora del sistema de diseño de Acme, ajusta el verde de la marca en Figma. Tres semanas después, en producción conviven tres verdes: el de Figma, el que copió un desarrollador desde el inspector y el que otro equipo pegó en su archivo de Tailwind. El modo oscuro de la aplicación web no cambia el color de los botones, y el equipo de iOS mantiene su propia lista de colores a mano. Nadie sabe cuál es el valor correcto. Lara y Rubén, el ingeniero del sistema, quieren que diseño y código no puedan separarse.
 
-## Mapa de equivalencias del pipeline completo
+## El concepto
 
-Cada herramienta cumple un papel preciso dentro de la cadena de entrega automatizada:
+**Por qué aparece la deriva.** La deriva visual aparece cuando Figma y el repositorio evolucionan por caminos manuales: un tono se ajusta en un archivo, alguien copia un hexadecimal desde el inspector y nadie sabe cuál es el vigente. La solución no es pedir más disciplina, sino convertir un **archivo W3C DTCG versionado en Git** en la única frontera entre diseño y código.
 
-| Etapa | Artefacto | Responsabilidad exacta |
+**El pipeline completo.**
+
+| Etapa | Artefacto | Responsabilidad |
 |---|---|---|
-| **Figma Variables** | Colecciones (`Primitives`, `Semantics`) y **Modes** (`Light`, `Dark`, marca) | Autoría visual con los mismos nombres y niveles que el contrato |
-| **Contrato en Git** | JSON **W3C DTCG 2025.10** (`$value`, `$type`, `$description`) | Fuente única revisada mediante Pull Request y validada en CI |
-| **Compilador** | **Style Dictionary** (v4+) o **Terrazzo** | Resuelve alias y emite artefactos para CSS, Tailwind, Swift y Kotlin |
-| **Consumo web** | Variables CSS (`:root`, `[data-theme]`) + `@theme` de **Tailwind CSS v4** | Exposición nativa de utilidades y cambio de tema en ejecución |
+| Variables de Figma | Colecciones (`Primitives`, `Semantics`) y modos (`Light`, `Dark`, marca) | Autoría visual con los mismos nombres y niveles que el contrato |
+| Contrato en Git | JSON W3C DTCG 2025.10 | Fuente única revisada por *pull request* y validada en CI |
+| Compilador | Style Dictionary (v4 o superior) o Terrazzo | Resuelve alias y genera CSS, Tailwind, Swift y Kotlin |
+| Consumo web | Variables CSS y bloque `@theme` de Tailwind CSS v4 | Utilidades nativas y cambio de tema en ejecución |
 
-Además de los tokens, **Figma Code Connect** enlaza los componentes de Figma con la API real de producción en Dev Mode: quien inspecciona un botón ve `<Button variant="primary" size="md">` en lugar de decenas de líneas CSS autogeneradas.
+Además, **Figma Code Connect** enlaza los componentes de Figma con la API real: quien inspecciona un botón en Dev Mode ve `<Button variant="primary" size="md">`, no líneas de CSS autogeneradas.
 
-## Paridad de nombres, scoping y compilación multiplataforma
+**Paridad de nombres y alcance.** En Figma se separan las colecciones de primitivos y semánticos, y los primitivos se ocultan de la publicación o se limita su alcance, para que el diseño de producto solo use tokens semánticos. Las rutas se corresponden una a una: `color/action/primary` en Figma, `color.action.primary` en el JSON y `--color-action-primary` en CSS. Style Dictionary v4, con soporte nativo de DTCG, o Terrazzo emiten desde una sola compilación las variables web, los tipos de TypeScript, SwiftUI y Jetpack Compose.
 
-La paridad empieza en la estructura de Figma: separa las colecciones `Primitives` y `Semantics`, y oculta los primitivos de la publicación o del alcance (*variable scoping*) para que los diseñadores de producto solo enlacen tokens semánticos en sus pantallas.
-
-Mantén una correspondencia uno a uno en las rutas: `color/action/primary` en Figma pasa a `color.action.primary` en el JSON DTCG y se compila a `--color-action-primary` en CSS. Con **Style Dictionary v4+** (soporte nativo para DTCG) o **Terrazzo**, una sola compilación emite variables web, tipos TypeScript, SwiftUI y Jetpack Compose manteniendo el mismo contrato.
-
-## Conectar Style Dictionary con `@theme` en Tailwind CSS v4
-
-Tailwind CSS v4 adopta configuración CSS-first mediante `@import "tailwindcss";` y bloques `@theme`, generando utilidades y variables CSS nativas con soporte de `oklch()` y `color-mix()`. Para alternar temas dinámicamente (`[data-theme="dark"]`), conviene separar las variables semánticas que cambian en ejecución del bloque `@theme inline`:
+**Tailwind CSS v4 y los temas.** Tailwind v4 se configura desde CSS con `@import "tailwindcss";` y bloques `@theme`. Para cambiar de tema en ejecución, las variables semánticas que cambian se declaran fuera y el puente se hace con `@theme inline`:
 
 ```css
-/* tokens.css — generado automáticamente desde DTCG con Style Dictionary */
-:root {
-  --semantic-surface-page: oklch(0.99 0.003 255);
-  --semantic-action-primary: oklch(0.52 0.21 258);
-}
-[data-theme="dark"] {
-  --semantic-surface-page: oklch(0.16 0.02 255);
-  --semantic-action-primary: oklch(0.74 0.14 252);
-}
+:root { --semantic-action-primary: oklch(0.52 0.21 258); }
+[data-theme="dark"] { --semantic-action-primary: oklch(0.74 0.14 252); }
 
-/* theme.css — puente hacia utilidades Tailwind CSS v4 */
 @import "tailwindcss";
-@theme inline {
-  --color-surface: var(--semantic-surface-page);
-  --color-action: var(--semantic-action-primary);
-}
+@theme inline { --color-action: var(--semantic-action-primary); }
 ```
 
-## Controles en CI que cierran la deriva
+Con un `@theme` normal, la referencia se resuelve en `:root` y no reacciona a `[data-theme="dark"]` en un subárbol. Con `@theme inline`, Tailwind inserta `var(--semantic-action-primary)` directamente en cada utilidad, como `bg-action`, y el cambio de tema funciona.
 
-El pipeline evita regresiones cuando el cambio en Figma abre un Pull Request automático con el JSON DTCG y la integración continua ejecuta tres compuertas antes de fusionar: validación de esquema y ciclos de alias, comprobación automática de contraste WCAG 2.2 AA en pares fondo-texto y compilación limpia de artefactos verificada con pruebas de regresión visual.
+**Compuertas en la integración continua.** Un cambio en Figma abre un *pull request* automático con el JSON, y la integración continua ejecuta tres comprobaciones antes de fusionar:
 
-- `✗` Editar a mano el CSS compilado en `dist/` para "salir rápido" o mantener nombres distintos entre Figma y código.
-- `✓` Regenerar siempre los artefactos desde el JSON DTCG en Git y bloquear fusiones con referencias rotas o contrastes por debajo de 4,5:1.
+1. **Validación** del esquema y de los alias (referencias rotas y ciclos).
+2. **Contraste** WCAG 2.2 AA en los pares de fondo y texto.
+3. **Compilación limpia** y pruebas de regresión visual.
 
-:::callout[Por qué importa @theme inline en Tailwind v4]{type="tip"}
-Si declaras `--color-action: var(--semantic-action-primary)` en un bloque `@theme` normal, la referencia queda resuelta en `:root` y no reacciona al selector `[data-theme="dark"]` en un subárbol. Con `@theme inline`, Tailwind inserta `var(--semantic-action-primary)` directamente en cada utilidad `bg-action` o `text-action`, permitiendo cambio de tema instantáneo en tiempo de ejecución.
+## Ejemplo trabajado
+
+Lara y Rubén montan el pipeline.
+
+1. **Figma.** Reorganizan las variables en dos colecciones con modos claro y oscuro. Los primitivos se ocultan de la publicación: el diseño de producto solo ve tokens semánticos.
+2. **Contrato.** Un complemento exporta las variables a JSON DTCG y abre un *pull request* en el repositorio. Desde ese momento, el JSON es la fuente de verdad.
+3. **Compilación.** Style Dictionary genera las variables CSS por tema, un archivo para Tailwind con `@theme inline` y los colores de iOS y Android. El equipo de iOS elimina su lista manual.
+4. **Integración continua.** El primer *pull request* falla: el nuevo verde da un contraste de 3,9:1 sobre blanco en el texto de los enlaces. Lara ajusta el tono hasta 4,6:1 antes de fusionar.
+5. **Code Connect.** Los componentes de Figma muestran el código real del botón en Dev Mode.
+
+Un mes después, la búsqueda de hexadecimales sueltos en el código devuelve cero resultados nuevos y el modo oscuro funciona en todas las pantallas.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Copiar valores desde el inspector | Deriva entre diseño y código | Contrato DTCG en Git |
+| Nombres distintos en Figma y código | Nadie sabe qué corresponde a qué | Rutas uno a uno |
+| Primitivos visibles para producto | Se saltan los semánticos | Limitar alcance y publicación |
+| Editar a mano el CSS generado | Se pierde en la siguiente compilación | Regenerar desde el JSON |
+| `@theme` normal para temas dinámicos | El tema no cambia en subárboles | `@theme inline` |
+| Fusionar sin comprobar contraste | Errores de accesibilidad en producción | Compuertas en CI |
+
+## Criterio profesional
+
+Quien conecta diseño y código con criterio no confía en la disciplina manual: hace del JSON DTCG en Git la única fuente y automatiza todo lo demás. Mantiene los mismos nombres en Figma, JSON y código, limita los primitivos al sistema y compila para todas las plataformas desde un solo paso. Usa `@theme inline` para los temas dinámicos y bloquea en la integración continua las referencias rotas, los contrastes insuficientes y las regresiones visuales.
+
+## Checklist
+
+- [ ] El JSON DTCG en Git es la única fuente de verdad.
+- [ ] Figma separa primitivos y semánticos.
+- [ ] Los primitivos no se publican para producto.
+- [ ] Los nombres se corresponden uno a uno.
+- [ ] Un compilador genera todas las plataformas.
+- [ ] Los temas dinámicos usan `@theme inline`.
+- [ ] La CI valida alias, contraste y regresión visual.
+- [ ] Nadie edita a mano los artefactos generados.
+
+:::callout[Idea clave]{type="key"}
+Diseño y código no se sincronizan con disciplina, sino con un contrato: JSON DTCG en Git, nombres idénticos en Figma y código, compilación automática para cada plataforma y compuertas en CI que bloquean la deriva.
 :::

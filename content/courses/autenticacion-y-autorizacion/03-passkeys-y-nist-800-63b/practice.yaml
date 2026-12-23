@@ -2,193 +2,547 @@ type: SIMULATION
 content:
   es:
     title: Modernización de identidad en FinLedger (NIST SP 800-63B-4)
-    intro: Eres arquitecto de seguridad en FinLedger, una plataforma financiera que sufrió robos de cuentas por credential stuffing y un proxy AiTM de phishing. Debes modernizar la autenticación sin bloquear la operación.
+    intro: Diriges identidad y acceso en FinLedger, una plataforma de contabilidad con 40 000 usuarios. Un phishing con proxy en tiempo real acaba de comprometer doce cuentas de administradores financieros pese a usar contraseña y código SMS. La política actual exige 8 caracteres con complejidad, cambio cada 90 días y preguntas de seguridad, y el 30 % de los tickets de soporte son restablecimientos. La dirección quiere un plan.
     competencies:
-      - { id: seguridad, label: Resistencia a ataques }
-      - { id: cumplimiento, label: Alineación NIST 800-63B-4 }
-      - { id: adopcion, label: Usabilidad y adopción }
-    start: politica_password
+      - id: seguridad
+        label: Resistencia a ataques
+      - id: cumplimiento
+        label: Alineación NIST 800-63B-4
+      - id: adopcion
+        label: Usabilidad y adopción
+    start: inicio
     nodes:
-      politica_password:
-        text: 'Hoy la política exige 8 caracteres, mayúscula, símbolo, cambio obligatorio cada 90 días y bloquea el pegado. ¿Cómo la actualizas para usuarios que aún migran a MFA?'
+      inicio:
+        text: ¿Cuál es tu primer movimiento?
         choices:
-          - text: 'Aplicar NIST SP 800-63B-4: mínimo 15 caracteres sin MFA (8 con MFA), aceptar 64+ caracteres y pegado, bloquear contraseñas filtradas y eliminar composición y rotación forzada.'
-            next: factor_mfa
-            effects: { seguridad: 2, cumplimiento: 2, adopcion: 2 }
-            feedback: Alineación exacta con NIST SP 800-63B-4 (julio 2025). Reduces fatiga de contraseñas y cortas de raíz el credential stuffing.
-          - text: Endurecer a 12 caracteres con 2 símbolos y rotar cada 60 días para aparentar mayor rigor en auditoría.
-            next: factor_mfa
-            effects: { seguridad: -2, cumplimiento: -2, adopcion: -2 }
-            feedback: Contradice directamente NIST SP 800-63B-4 y empuja a patrones predecibles como `FinLedger2026!!`.
-          - text: Eliminar rotación y composición, pero mantener 8 caracteres sin MFA y omitir la verificación contra listas filtradas para ahorrar latencia.
-            next: factor_mfa
-            effects: { seguridad: -1, cumplimiento: -1, adopcion: 1 }
-            feedback: Sin mínimo de 15 caracteres en factor único ni bloqueo de brechas, las cuentas siguen expuestas a relleno de credenciales.
-      factor_mfa:
-        text: 'Un proxy AiTM acaba de interceptar contraseñas y códigos OTP de dos operadores de tesorería. ¿Qué factor principal despliegas?'
+          - text: Revocar las sesiones de las cuentas afectadas, revisar sus cambios recientes y exigir de inmediato llaves resistentes al phishing a los administradores; después, rediseñar la política.
+            next: politica
+            effects: &a1
+              seguridad: 3
+            feedback: Contienes donde está el daño y proteges primero a los perfiles de mayor riesgo.
+          - text: Obligar a los 40 000 usuarios a cambiar la contraseña hoy mismo.
+            next: reset_masivo
+            effects: &a2
+              adopcion: -2
+            feedback: Una contraseña nueva no detiene un phishing que roba también el código SMS.
+          - text: "Endurecer la política: 12 caracteres con complejidad, cambio cada 60 días y SMS en cada acceso."
+            next: mas_complejidad
+            effects: &a3
+              cumplimiento: -2
+              adopcion: -1
+            feedback: Más fricción, contraria a la guía actual, y el phishing en tiempo real sigue funcionando.
+      reset_masivo:
+        text: El soporte se colapsa con 9 000 tickets y los usuarios eligen contraseñas como `Invierno2026!`. Una semana después, el mismo phishing vuelve a funcionar. ¿Qué haces?
         choices:
-          - text: Desplegar Passkeys (WebAuthn/FIDO2) resistentes a phishing para todos y llaves hardware FIDO2 (AAL3) obligatorias para tesorería y administración.
-            next: ceremonia_webauthn
-            effects: { seguridad: 3, cumplimiento: 2, adopcion: 2 }
-            feedback: Las credenciales ligadas criptográficamente al origen anulan los proxies AiTM y cumplen AAL2/AAL3 resistente a phishing.
-          - text: Migrar de SMS a aplicaciones TOTP de 6 dígitos para todos y posponer Passkeys al año próximo.
-            next: recuperacion_legacy
-            effects: { seguridad: 1, cumplimiento: 0, adopcion: 0 }
-            feedback: TOTP mejora frente a SIM swapping, pero un proxy AiTM sigue capturando y reenviando códigos de 6 dígitos en tiempo real.
-          - text: Mantener SMS OTP añadiendo alertas por correo cuando cambie el país de la IP.
-            next: recuperacion_legacy
-            effects: { seguridad: -2, cumplimiento: -2, adopcion: 0 }
-            feedback: El atacante ya completó la transferencia antes de que el usuario lea la alerta; SMS sigue expuesto a phishing y secuestro de línea.
-      ceremonia_webauthn:
-        text: 'En la revisión de `/webauthn/login/verify`, un desarrollador pregunta qué debe validar el servidor al recibir la aserción de la Passkey.'
+          - text: Parar y centrarte en autenticadores resistentes al phishing para los perfiles críticos y en una política alineada con NIST.
+            next: politica
+            effects: &a4
+              seguridad: 2
+            feedback: "Corriges el enfoque: el problema era el tipo de factor, no la contraseña."
+          - text: Añadir una rotación obligatoria cada 60 días.
+            next: mas_complejidad
+            effects: &a5
+              cumplimiento: -2
+            feedback: La rotación periódica genera patrones previsibles y la guía la desaconseja.
+          - text: Añadir preguntas de seguridad como factor adicional.
+            next: preguntas
+            effects: &a6
+              cumplimiento: -2
+              seguridad: -1
+            feedback: Las respuestas suelen ser públicas o adivinables, y NIST no las permite.
+      mas_complejidad:
+        text: Con la política endurecida, los tickets de restablecimiento suben un 50 % y un nuevo phishing con proxy compromete otras cinco cuentas. ¿Qué haces?
         choices:
-          - text: Validar un `challenge` aleatorio de un solo uso generado en servidor, coincidencia exacta de `origin` y `rpIdHash`, firma con la clave pública almacenada y bandera `UV` verificada.
-            next: recuperacion_passkey
-            effects: { seguridad: 2, cumplimiento: 2, adopcion: 1 }
-            feedback: Validación criptográfica completa en servidor; ningún dominio falsificado ni aserción repetida supera la ceremonia.
-          - text: Verificar el `challenge` en JavaScript del navegador y aceptar cualquier subdominio `*.finledger.com` para evitar soporte técnico.
-            next: final_vulnerable
-            effects: { seguridad: -3, cumplimiento: -3, adopcion: 0 }
-            feedback: Validar en cliente o relajar `origin` destruye las garantías de WebAuthn y abre la puerta a ataques de repetición y suplantación.
-      recuperacion_passkey:
-        text: 'Soporte pregunta cómo recuperará acceso un cliente que pierda su teléfono sin abrir un atajo para atacantes.'
+          - text: Replantear la política según NIST SP 800-63B-4 y priorizar factores resistentes al phishing.
+            next: politica
+            effects: &a7
+              cumplimiento: 2
+            feedback: Vuelves a la referencia correcta tras comprobar que más complejidad no protege.
+          - text: Añadir preguntas de seguridad como tercer factor.
+            next: preguntas
+            effects: &a8
+              cumplimiento: -2
+            feedback: Otro secreto que el usuario puede entregar en la página falsa.
+          - text: Sustituir el SMS por notificaciones *push* de aprobación sin comparación de números.
+            next: push_fatiga
+            effects: &a9
+              seguridad: -1
+            feedback: Las aprobaciones *push* simples se aceptan por cansancio.
+      preguntas:
+        text: Un atacante responde las preguntas de seguridad de una directora con datos de sus redes sociales. ¿Qué haces?
         choices:
-          - text: Incentivar el registro de 2+ Passkeys (sincronizada + llave de respaldo) y emitir códigos de recuperación de un solo uso de alta entropía hasheados, retirando preguntas de seguridad y SMS.
-            next: final_modernizado
-            effects: { seguridad: 2, cumplimiento: 2, adopcion: 2 }
-            feedback: Cierras el ataque de degradación (*downgrade*) manteniendo una recuperación autónoma y auditable.
-          - text: Conservar SMS OTP y tres preguntas secretas («nombre de tu primera mascota») como recuperación rápida para reducir tickets.
-            next: final_downgrade
-            effects: { seguridad: -2, cumplimiento: -2, adopcion: 1 }
-            feedback: Los atacantes ignoran la Passkey y toman la cuenta por el flujo de recuperación débil; además NIST SP 800-63B-4 prohíbe preguntas de conocimiento.
-      recuperacion_legacy:
-        text: 'Al trimestre siguiente un cliente bancario audita FinLedger y exige resistencia a phishing (AAL2/AAL3) por contrato. ¿Cuál es tu siguiente movimiento?'
+          - text: Retirar las preguntas de seguridad y rediseñar la política según NIST.
+            next: politica
+            effects: &a10
+              cumplimiento: 2
+            feedback: Eliminas un método que la guía ya no admite.
+          - text: Cambiar el SMS por aprobaciones *push* simples y mantener las preguntas.
+            next: push_fatiga
+            effects: &a11
+              seguridad: -1
+              cumplimiento: -1
+            feedback: Mantienes un factor débil y añades otro vulnerable a la fatiga.
+          - text: Hacer las preguntas obligatorias en cada inicio de sesión.
+            next: final_fragil
+            effects: &a12
+              cumplimiento: -3
+              adopcion: -2
+            feedback: Conviertes en factor principal un método débil y prohibido.
+      push_fatiga:
+        text: De madrugada, un atacante envía veinte solicitudes *push* al director financiero, que acaba aceptando una. ¿Qué haces?
         choices:
-          - text: Habilitar Passkeys WebAuthn en paralelo con inscripción guiada, exigirlas en operaciones críticas de tesorería y retirar preguntas secretas.
-            next: final_transicion
-            effects: { seguridad: 1, cumplimiento: 1, adopcion: 1 }
-            feedback: Corriges el rumbo con una transición ordenada hacia factores resistentes a phishing, aunque arrastraste exposición temporal.
-          - text: Bloquear el pegado en el formulario de login y añadir un CAPTCHA más difícil para frenar bots.
-            next: final_vulnerable
-            effects: { seguridad: -2, cumplimiento: -3, adopcion: -2 }
-            feedback: Bloquear el pegado sabotea los gestores de contraseñas, incumple NIST SP 800-63B-4 y no detiene el phishing AiTM.
-      final_modernizado:
+          - text: Pasar a *passkeys* resistentes al phishing para los perfiles críticos y activar la comparación de números para el resto.
+            next: politica
+            effects: &a13
+              seguridad: 2
+            feedback: Eliminas la fatiga en los perfiles críticos y la mitigas en el resto.
+          - text: Limitar a tres solicitudes *push* por hora y empezar el despliegue de *passkeys*.
+            next: despliegue
+            effects: &a14
+              seguridad: -1
+            feedback: Reduces el ataque, pero tres intentos siguen bastando para muchos usuarios cansados.
+          - text: Atribuirlo a un error humano y pedir más atención a los empleados.
+            next: final_caida
+            effects: &a15
+              seguridad: -3
+            feedback: El fallo está en un factor que permite ser aprobado por cansancio.
+      politica:
+        text: Toca reescribir la política de contraseñas. ¿Qué propones?
+        choices:
+          - text: Mínimo de 15 caracteres si es el único factor, sin reglas de composición ni caducidad periódica, comprobación contra listas de filtradas, permitir pegar y retirar las preguntas de seguridad.
+            next: despliegue
+            effects: &a16
+              cumplimiento: 3
+              adopcion: 2
+            feedback: Alineas la política con NIST SP 800-63B-4 y reduces fricción a la vez.
+          - text: Quitar solo la caducidad de 90 días y mantener la complejidad y las preguntas.
+            next: despliegue
+            effects: &a17
+              cumplimiento: -1
+            feedback: Un paso en la dirección correcta, pero la política sigue incumpliendo la guía.
+          - text: Eliminar las contraseñas para todos los usuarios la semana que viene.
+            next: corte_total
+            effects: &a18
+              adopcion: -2
+            feedback: Un cambio brusco sin alternativas deja fuera a quien no tiene un dispositivo compatible.
+      corte_total:
+        text: El 18 % de los usuarios no tiene un dispositivo compatible y no puede entrar. El soporte está desbordado. ¿Qué haces?
+        choices:
+          - text: Volver a un despliegue gradual con alternativas temporales y acompañamiento.
+            next: despliegue
+            effects: &a19
+              adopcion: 1
+            feedback: Corriges a tiempo, aunque el cierre brusco dañó la confianza.
+          - text: "Mantener la decisión: quien no tenga dispositivo, que se compre uno."
+            next: final_fragil
+            effects: &a20
+              adopcion: -3
+            feedback: Los usuarios bloqueados buscan atajos o abandonan la plataforma.
+          - text: Ofrecer a todos un enlace por SMS como alternativa permanente.
+            next: recuperacion_debil
+            effects: &a21
+              seguridad: -2
+            feedback: El SMS se convierte en la puerta trasera de todo el sistema.
+      despliegue:
+        text: ¿Cómo despliegas las *passkeys* para el conjunto de usuarios?
+        choices:
+          - text: Ofrecer crear una *passkey* en un paso tras cada inicio de sesión correcto, mantener alternativas y dejar de ofrecer SMS a cuentas nuevas.
+            next: criticos
+            effects: &a22
+              adopcion: 3
+              seguridad: 1
+            feedback: Haces que la opción segura sea también la más cómoda.
+          - text: Habilitarlas en un menú de ajustes, sin promoción.
+            next: adopcion_baja
+            effects: &a23
+              adopcion: -2
+            feedback: Pocas personas encontrarán una opción escondida.
+          - text: Permitirlas solo en un navegador concreto.
+            next: adopcion_baja
+            effects: &a24
+              adopcion: -2
+            feedback: Excluyes a buena parte de los usuarios sin motivo técnico.
+      adopcion_baja:
+        text: Tres meses después, solo el 6 % de los usuarios tiene una *passkey*. ¿Qué haces?
+        choices:
+          - text: Pasar a la invitación tras el inicio de sesión, con una explicación breve de sus ventajas.
+            next: criticos
+            effects: &a25
+              adopcion: 2
+            feedback: La adopción crece cuando la oferta aparece en el momento adecuado.
+          - text: Aceptarlo y centrarte en otros proyectos.
+            next: criticos
+            effects: &a26
+              adopcion: -2
+            feedback: La mayoría sigue con factores vulnerables al phishing.
+          - text: Obligar a todos a crear una *passkey* la semana siguiente.
+            next: final_fragil
+            effects: &a27
+              adopcion: -3
+            feedback: Bloqueos masivos y una reacción contraria al cambio.
+      criticos:
+        text: ¿Qué exiges a administradores y usuarios con permisos de pago?
+        choices:
+          - text: "*Passkeys* obligatorias, llaves físicas ligadas al dispositivo para quien aprueba transferencias y al menos dos credenciales registradas por persona."
+            next: recuperacion
+            effects: &a28
+              seguridad: 3
+              cumplimiento: 1
+            feedback: Máxima resistencia donde el impacto es mayor, con una credencial de reserva.
+          - text: "Lo mismo que al resto: *passkeys* opcionales."
+            next: recuperacion
+            effects: &a29
+              seguridad: -2
+            feedback: Los perfiles más atacados siguen pudiendo entregar sus códigos.
+          - text: Llave física obligatoria, una por persona.
+            next: bloqueo_admin
+            effects: &a30
+              adopcion: -1
+            feedback: Sin credencial de reserva, perder la llave bloquea a la persona.
+      bloqueo_admin:
+        text: El director financiero pierde su única llave en un viaje justo antes del cierre de nóminas. ¿Qué haces?
+        choices:
+          - text: Verificación de identidad asistida con periodo de espera, registro de dos llaves y regla de dos credenciales para todos los perfiles críticos.
+            next: recuperacion
+            effects: &a31
+              seguridad: 1
+              adopcion: 1
+            feedback: Resuelves el caso con un proceso robusto y corriges la causa.
+          - text: Desactivar el MFA de esa cuenta temporalmente.
+            next: recuperacion_debil
+            effects: &a32
+              seguridad: -2
+            feedback: Abres una excepción en la cuenta más valiosa.
+          - text: Que use la cuenta de su adjunta durante el cierre.
+            next: final_caida
+            effects: &a33
+              seguridad: -3
+              cumplimiento: -2
+            feedback: Compartir cuentas destruye la trazabilidad y la separación de funciones.
+      recuperacion:
+        text: ¿Cómo diseñas la recuperación de cuenta?
+        choices:
+          - text: Segunda *passkey* o códigos de recuperación de un solo uso; si se pierden, verificación asistida con periodo de espera y aviso a los contactos anteriores.
+            next: medicion
+            effects: &a34
+              seguridad: 2
+              cumplimiento: 2
+            feedback: La recuperación es tan robusta como el acceso.
+          - text: Un enlace por SMS como alternativa para quien pierda sus credenciales.
+            next: recuperacion_debil
+            effects: &a35
+              seguridad: -2
+            feedback: El SMS anula la resistencia al phishing conseguida.
+          - text: El soporte restablece por teléfono tras confirmar nombre y fecha de nacimiento.
+            next: recuperacion_debil
+            effects: &a36
+              seguridad: -2
+              cumplimiento: -1
+            feedback: Esos datos son fáciles de conseguir para un atacante.
+      recuperacion_debil:
+        text: Un atacante llama al soporte haciéndose pasar por un administrador, consigue un restablecimiento y entra en la cuenta. ¿Qué haces?
+        choices:
+          - text: Rehacer la recuperación para que sea tan robusta como el acceso, con periodo de espera y avisos.
+            next: medicion
+            effects: &a37
+              seguridad: 1
+            feedback: Cierras la puerta trasera, aunque después de pagar el precio.
+          - text: Formar al equipo de soporte, sin cambiar el proceso.
+            next: final_parcial
+            effects: &a38
+              seguridad: -1
+            feedback: La formación ayuda, pero el proceso sigue siendo débil.
+          - text: Considerarlo un caso aislado.
+            next: final_caida
+            effects: &a39
+              seguridad: -3
+            feedback: El atacante ya conoce el camino y lo repetirá.
+      medicion:
+        text: Seis meses después, la dirección pide resultados. ¿Cómo los presentas?
+        choices:
+          - text: "Con métricas: adopción de *passkeys*, tickets de restablecimiento, resultados de los intentos de phishing y una tabla de cumplimiento frente a 800-63B-4."
+            next: final_ideal
+            effects: &a40
+              cumplimiento: 2
+              adopcion: 1
+            feedback: Demuestras con datos que la política es más segura y más cómoda.
+          - text: "Con un mensaje: «cumplimos NIST»."
+            next: final_parcial
+            effects: &a41
+              cumplimiento: -1
+            feedback: Sin datos, es difícil sostener la inversión y detectar retrocesos.
+          - text: Declarar eliminadas las contraseñas y retirar la monitorización de accesos.
+            next: final_fragil
+            effects: &a42
+              seguridad: -2
+            feedback: Sin vigilancia, no verás el siguiente ataque.
+      final_ideal:
         text: Fin de la modernización.
         ending:
-          title: Autenticación moderna y resistente a phishing
-          text: Política alineada con NIST SP 800-63B-4, Passkeys validadas con rigor en servidor, llaves hardware AAL3 para tesorería y recuperación sin degradación.
+          title: Identidad moderna y medida
+          text: Contuviste el incidente, alineaste la política con NIST SP 800-63B-4, hiciste de las *passkeys* la opción cómoda, blindaste los perfiles críticos y la recuperación, y lo demostraste con datos.
           score: 1
-      final_transicion:
+      final_parcial:
         text: Fin de la modernización.
         ending:
-          title: Transición encaminada con exposición previa
-          text: Lograste activar Passkeys y encauzar el cumplimiento, pero depender inicialmente de OTP dejó expuesta a tesorería frente a proxies AiTM.
+          title: Avance con huecos
+          text: La autenticación mejoró, pero la recuperación o la medición siguen siendo débiles y pueden anular parte del avance.
           score: 0.7
-      final_downgrade:
+      final_fragil:
         text: Fin de la modernización.
         ending:
-          title: Passkeys neutralizadas por recuperación débil
-          text: La ceremonia WebAuthn era sólida, pero conservar SMS y preguntas de seguridad permitió ataques de degradación y violó NIST SP 800-63B-4.
-          score: 0.45
-      final_vulnerable:
+          title: Política frágil
+          text: Las decisiones dejaron factores débiles, bloqueos masivos o una adopción mínima. El riesgo de phishing sigue alto.
+          score: 0.4
+      final_caida:
         text: Fin de la modernización.
         ending:
-          title: Brecha abierta por controles rotos u obsoletos
-          text: Relajar la verificación WebAuthn en servidor o insistir en controles prohibidos por NIST dejó a FinLedger vulnerable a suplantación y robo de cuentas.
+          title: Cuentas críticas comprometidas
+          text: El enfoque permitió nuevos accesos indebidos a cuentas con permisos de pago. El impacto financiero y regulatorio es grave.
           score: 0.15
   en:
     title: Identity modernization at FinLedger (NIST SP 800-63B-4)
-    intro: You are the security architect at FinLedger, a financial platform hit by credential stuffing and an AiTM phishing proxy. Modernize authentication without stalling operations.
+    intro: You run identity and access at FinLedger, an accounting platform with 40,000 users. A real-time proxy phishing attack has just compromised twelve finance administrator accounts despite password plus SMS code. The current policy requires 8 characters with complexity, a change every 90 days and security questions, and 30% of support tickets are resets. Leadership wants a plan.
     competencies:
-      - { id: seguridad, label: Attack resistance }
-      - { id: cumplimiento, label: NIST 800-63B-4 alignment }
-      - { id: adopcion, label: Usability and adoption }
-    start: politica_password
+      - id: seguridad
+        label: Attack resistance
+      - id: cumplimiento
+        label: NIST 800-63B-4 alignment
+      - id: adopcion
+        label: Usability and adoption
+    start: inicio
     nodes:
-      politica_password:
-        text: 'Today the policy enforces 8 characters, an uppercase letter, a symbol, 90-day forced rotation, and blocks pasting. How do you update it for users still migrating to MFA?'
+      inicio:
+        text: What is your first move?
         choices:
-          - text: 'Adopt NIST SP 800-63B-4: 15-character minimum without MFA (8 with MFA), allow 64+ characters and pasting, block breached passwords, and drop composition and forced rotation.'
-            next: factor_mfa
-            effects: { seguridad: 2, cumplimiento: 2, adopcion: 2 }
-            feedback: Full alignment with NIST SP 800-63B-4 (July 2025). You cut password fatigue and stop credential stuffing at the door.
-          - text: Tighten rules to 12 characters with 2 symbols and 60-day rotation to look strict during audits.
-            next: factor_mfa
-            effects: { seguridad: -2, cumplimiento: -2, adopcion: -2 }
-            feedback: Directly contradicts NIST SP 800-63B-4 and drives predictable patterns like `FinLedger2026!!`.
-          - text: Drop rotation and composition, but keep an 8-character minimum without MFA and skip breached-password checks to save latency.
-            next: factor_mfa
-            effects: { seguridad: -1, cumplimiento: -1, adopcion: 1 }
-            feedback: Without a 15-character single-factor minimum or breach screening, accounts remain exposed to credential stuffing.
-      factor_mfa:
-        text: 'An AiTM reverse proxy just captured passwords and OTP codes from two treasury operators. Which primary factor do you roll out?'
+          - text: Revoke the affected accounts sessions, review their recent changes and immediately require phishing-resistant keys for administrators; then redesign the policy.
+            next: politica
+            effects: *a1
+            feedback: You contain where the damage is and protect the highest-risk profiles first.
+          - text: Force all 40,000 users to change their password today.
+            next: reset_masivo
+            effects: *a2
+            feedback: A new password does not stop phishing that also steals the SMS code.
+          - text: "Tighten the policy: 12 characters with complexity, a change every 60 days and SMS on every sign-in."
+            next: mas_complejidad
+            effects: *a3
+            feedback: More friction, contrary to current guidance, and real-time phishing still works.
+      reset_masivo:
+        text: Support collapses under 9,000 tickets and users pick passwords like `Winter2026!`. A week later, the same phishing works again. What do you do?
         choices:
-          - text: Roll out phishing-resistant WebAuthn/FIDO2 Passkeys for all users and require hardware FIDO2 keys (AAL3) for treasury and admin accounts.
-            next: ceremonia_webauthn
-            effects: { seguridad: 3, cumplimiento: 2, adopcion: 2 }
-            feedback: Origin-bound cryptographic credentials defeat AiTM proxies outright and satisfy phishing-resistant AAL2/AAL3 requirements.
-          - text: Move everyone from SMS to 6-digit TOTP authenticator apps and defer Passkeys until next year.
-            next: recuperacion_legacy
-            effects: { seguridad: 1, cumplimiento: 0, adopcion: 0 }
-            feedback: TOTP reduces SIM swapping risk, but an AiTM proxy still relays 6-digit codes in real time.
-          - text: Keep SMS OTP and add email alerts whenever the login IP country changes.
-            next: recuperacion_legacy
-            effects: { seguridad: -2, cumplimiento: -2, adopcion: 0 }
-            feedback: The attacker completes the wire transfer before the email is read; SMS stays vulnerable to phishing and telecom hijacking.
-      ceremonia_webauthn:
-        text: 'During the review of `/webauthn/login/verify`, a developer asks what the server must verify on an incoming Passkey assertion.'
+          - text: Stop and focus on phishing-resistant authenticators for critical profiles and an NIST-aligned policy.
+            next: politica
+            effects: *a4
+            feedback: "You correct the approach: the problem was the type of factor, not the password."
+          - text: Add a mandatory 60-day rotation.
+            next: mas_complejidad
+            effects: *a5
+            feedback: Periodic rotation produces predictable patterns and the guidance advises against it.
+          - text: Add security questions as an extra factor.
+            next: preguntas
+            effects: *a6
+            feedback: Answers are often public or guessable, and NIST does not allow them.
+      mas_complejidad:
+        text: With the tightened policy, reset tickets rise 50% and a new proxy phishing compromises five more accounts. What do you do?
         choices:
-          - text: Verify a single-use server-generated random `challenge`, exact `origin` and `rpIdHash`, cryptographic signature against the stored public key, and the `UV` flag.
-            next: recuperacion_passkey
-            effects: { seguridad: 2, cumplimiento: 2, adopcion: 1 }
-            feedback: Complete server-side cryptographic validation; neither forged domains nor replayed assertions can pass the ceremony.
-          - text: Validate the `challenge` in browser JavaScript and accept any `*.finledger.com` subdomain to avoid support tickets.
-            next: final_vulnerable
-            effects: { seguridad: -3, cumplimiento: -3, adopcion: 0 }
-            feedback: Client-side validation and loose origin checks void WebAuthn guarantees and invite replay and impersonation attacks.
-      recuperacion_passkey:
-        text: 'Support asks how a customer who loses their phone will regain access without creating a shortcut for attackers.'
+          - text: Rethink the policy per NIST SP 800-63B-4 and prioritize phishing-resistant factors.
+            next: politica
+            effects: *a7
+            feedback: You return to the right reference after seeing that more complexity does not protect.
+          - text: Add security questions as a third factor.
+            next: preguntas
+            effects: *a8
+            feedback: Another secret the user can hand over on the fake page.
+          - text: Replace SMS with *push* approval notifications without number matching.
+            next: push_fatiga
+            effects: *a9
+            feedback: Simple *push* approvals get accepted out of fatigue.
+      preguntas:
+        text: An attacker answers a director security questions using data from social media. What do you do?
         choices:
-          - text: Encourage registering 2+ Passkeys (synced plus backup key) and issue high-entropy single-use hashed recovery codes while retiring security questions and SMS fallback.
-            next: final_modernizado
-            effects: { seguridad: 2, cumplimiento: 2, adopcion: 2 }
-            feedback: You close downgrade attacks while keeping recovery self-service and auditable.
-          - text: Keep SMS OTP and three security questions ("first pet''s name") as instant fallback to keep support volume low.
-            next: final_downgrade
-            effects: { seguridad: -2, cumplimiento: -2, adopcion: 1 }
-            feedback: Attackers ignore the Passkey and hijack accounts via the weak fallback, and NIST SP 800-63B-4 prohibits knowledge-based questions.
-      recuperacion_legacy:
-        text: 'Next quarter a major bank client audits FinLedger and contractually requires phishing-resistant authentication (AAL2/AAL3). What is your next move?'
+          - text: Retire security questions and redesign the policy per NIST.
+            next: politica
+            effects: *a10
+            feedback: You remove a method the guidance no longer accepts.
+          - text: Switch SMS for simple *push* approvals and keep the questions.
+            next: push_fatiga
+            effects: *a11
+            feedback: You keep a weak factor and add another vulnerable to fatigue.
+          - text: Make the questions mandatory on every sign-in.
+            next: final_fragil
+            effects: *a12
+            feedback: You turn a weak, disallowed method into the main factor.
+      push_fatiga:
+        text: In the middle of the night, an attacker sends twenty *push* requests to the CFO, who ends up accepting one. What do you do?
         choices:
-          - text: Enable WebAuthn Passkeys in parallel with guided enrollment, require them for high-risk treasury actions, and retire security questions.
-            next: final_transicion
-            effects: { seguridad: 1, cumplimiento: 1, adopcion: 1 }
-            feedback: You steer the platform onto phishing-resistant factors cleanly, though the earlier delay left an exposure window.
-          - text: Block pasting in the login form and add a harder CAPTCHA to slow down bots.
-            next: final_vulnerable
-            effects: { seguridad: -2, cumplimiento: -3, adopcion: -2 }
-            feedback: Blocking paste breaks password managers, violates NIST SP 800-63B-4, and does nothing against AiTM phishing.
-      final_modernizado:
+          - text: Move critical profiles to phishing-resistant *passkeys* and enable number matching for everyone else.
+            next: politica
+            effects: *a13
+            feedback: You remove fatigue for critical profiles and mitigate it for the rest.
+          - text: Limit *push* requests to three per hour and start rolling out *passkeys*.
+            next: despliegue
+            effects: *a14
+            feedback: You reduce the attack, but three attempts still suffice for many tired users.
+          - text: Blame it on human error and ask employees to pay more attention.
+            next: final_caida
+            effects: *a15
+            feedback: The flaw lies in a factor that can be approved out of fatigue.
+      politica:
+        text: Time to rewrite the password policy. What do you propose?
+        choices:
+          - text: A 15-character minimum when it is the only factor, no composition rules or periodic expiry, checks against breached lists, allow paste and retire security questions.
+            next: despliegue
+            effects: *a16
+            feedback: You align the policy with NIST SP 800-63B-4 and cut friction at the same time.
+          - text: Remove only the 90-day expiry and keep complexity and questions.
+            next: despliegue
+            effects: *a17
+            feedback: A step in the right direction, but the policy still breaks the guidance.
+          - text: Remove passwords for every user next week.
+            next: corte_total
+            effects: *a18
+            feedback: An abrupt change without alternatives locks out anyone without a compatible device.
+      corte_total:
+        text: 18% of users have no compatible device and cannot sign in. Support is overwhelmed. What do you do?
+        choices:
+          - text: Return to a gradual rollout with temporary alternatives and support.
+            next: despliegue
+            effects: *a19
+            feedback: You correct in time, although the abrupt cutover hurt trust.
+          - text: "Keep the decision: anyone without a device should buy one."
+            next: final_fragil
+            effects: *a20
+            feedback: Locked-out users look for shortcuts or leave the platform.
+          - text: Offer everyone an SMS link as a permanent fallback.
+            next: recuperacion_debil
+            effects: *a21
+            feedback: SMS becomes the back door to the whole system.
+      despliegue:
+        text: How do you roll out *passkeys* to the user base?
+        choices:
+          - text: Offer to create a *passkey* in one step after each successful sign-in, keep alternatives and stop offering SMS to new accounts.
+            next: criticos
+            effects: *a22
+            feedback: You make the secure option also the most convenient.
+          - text: Enable them in a settings menu, without promotion.
+            next: adopcion_baja
+            effects: *a23
+            feedback: Few people will find a hidden option.
+          - text: Allow them only in one specific browser.
+            next: adopcion_baja
+            effects: *a24
+            feedback: You exclude much of the user base for no technical reason.
+      adopcion_baja:
+        text: Three months later, only 6% of users have a *passkey*. What do you do?
+        choices:
+          - text: Move to the post-sign-in prompt, with a short explanation of the benefits.
+            next: criticos
+            effects: *a25
+            feedback: Adoption grows when the offer appears at the right moment.
+          - text: Accept it and focus on other projects.
+            next: criticos
+            effects: *a26
+            feedback: Most users stay on phishing-vulnerable factors.
+          - text: Force everyone to create a *passkey* next week.
+            next: final_fragil
+            effects: *a27
+            feedback: Mass lockouts and a backlash against the change.
+      criticos:
+        text: What do you require from administrators and users with payment permissions?
+        choices:
+          - text: Mandatory *passkeys*, device-bound hardware keys for transfer approvers and at least two registered credentials per person.
+            next: recuperacion
+            effects: *a28
+            feedback: Maximum resistance where impact is highest, with a backup credential.
+          - text: "The same as everyone else: optional *passkeys*."
+            next: recuperacion
+            effects: *a29
+            feedback: The most targeted profiles can still hand over their codes.
+          - text: A mandatory hardware key, one per person.
+            next: bloqueo_admin
+            effects: *a30
+            feedback: Without a backup credential, losing the key locks the person out.
+      bloqueo_admin:
+        text: The CFO loses their only key on a trip right before payroll close. What do you do?
+        choices:
+          - text: Assisted identity verification with a waiting period, registration of two keys and a two-credential rule for all critical profiles.
+            next: recuperacion
+            effects: *a31
+            feedback: You resolve the case through a robust process and fix the cause.
+          - text: Temporarily disable MFA on that account.
+            next: recuperacion_debil
+            effects: *a32
+            feedback: You open an exception on the most valuable account.
+          - text: Have the CFO use the deputy account during close.
+            next: final_caida
+            effects: *a33
+            feedback: Sharing accounts destroys traceability and separation of duties.
+      recuperacion:
+        text: How do you design account recovery?
+        choices:
+          - text: A second *passkey* or single-use recovery codes; if lost, assisted verification with a waiting period and notice to previous contacts.
+            next: medicion
+            effects: *a34
+            feedback: Recovery is as strong as sign-in.
+          - text: An SMS link as a fallback for anyone who loses their credentials.
+            next: recuperacion_debil
+            effects: *a35
+            feedback: SMS undoes the phishing resistance you achieved.
+          - text: Support resets by phone after confirming name and date of birth.
+            next: recuperacion_debil
+            effects: *a36
+            feedback: That data is easy for an attacker to obtain.
+      recuperacion_debil:
+        text: An attacker calls support pretending to be an administrator, gets a reset and gets into the account. What do you do?
+        choices:
+          - text: Rebuild recovery to be as strong as sign-in, with a waiting period and notices.
+            next: medicion
+            effects: *a37
+            feedback: You close the back door, although after paying the price.
+          - text: Train the support team, without changing the process.
+            next: final_parcial
+            effects: *a38
+            feedback: Training helps, but the process remains weak.
+          - text: Treat it as an isolated case.
+            next: final_caida
+            effects: *a39
+            feedback: The attacker knows the path now and will repeat it.
+      medicion:
+        text: Six months later, leadership asks for results. How do you present them?
+        choices:
+          - text: "With metrics: *passkey* adoption, reset tickets, outcomes of phishing attempts and a compliance table against 800-63B-4."
+            next: final_ideal
+            effects: *a40
+            feedback: You show with data that the policy is safer and more convenient.
+          - text: 'With one message: "we comply with NIST".'
+            next: final_parcial
+            effects: *a41
+            feedback: Without data, it is hard to sustain investment and spot regressions.
+          - text: Declare passwords eliminated and remove sign-in monitoring.
+            next: final_fragil
+            effects: *a42
+            feedback: Without monitoring, you will not see the next attack.
+      final_ideal:
         text: End of the modernization.
         ending:
-          title: Modern, phishing-resistant authentication
-          text: Policy aligned with NIST SP 800-63B-4, strict server-side WebAuthn validation, hardware AAL3 keys for treasury, and downgrade-proof recovery.
+          title: Modern, measured identity
+          text: You contained the incident, aligned the policy with NIST SP 800-63B-4, made *passkeys* the convenient option, hardened critical profiles and recovery, and proved it with data.
           score: 1
-      final_transicion:
+      final_parcial:
         text: End of the modernization.
         ending:
-          title: Transition on track after an exposure window
-          text: You activated Passkeys and met compliance, though relying on OTP first left treasury vulnerable to AiTM proxies in the meantime.
+          title: Progress with gaps
+          text: Authentication improved, but recovery or measurement are still weak and may undo part of the progress.
           score: 0.7
-      final_downgrade:
+      final_fragil:
         text: End of the modernization.
         ending:
-          title: Passkeys undermined by weak recovery
-          text: The WebAuthn ceremony was solid, yet keeping SMS and security questions enabled downgrade attacks and broke NIST SP 800-63B-4.
-          score: 0.45
-      final_vulnerable:
+          title: Fragile policy
+          text: The decisions left weak factors, mass lockouts or minimal adoption. Phishing risk remains high.
+          score: 0.4
+      final_caida:
         text: End of the modernization.
         ending:
-          title: Open breach from broken or legacy controls
-          text: Weakening server-side WebAuthn verification or clinging to controls prohibited by NIST left FinLedger open to account takeover.
+          title: Critical accounts compromised
+          text: The approach allowed new unauthorized access to accounts with payment permissions. The financial and regulatory impact is severe.
           score: 0.15

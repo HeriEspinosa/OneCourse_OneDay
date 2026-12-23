@@ -1,0 +1,505 @@
+type: SIMULATION
+content:
+  es:
+    title: El lunes en que el panel de finanzas apareció vacío
+    intro: "Diriges la plataforma de datos de Nexa Pagos: 500 modelos de dbt. La CI tarda 60 minutos y el equipo fusiona sin ella los cambios «pequeños». El lunes a las 8:00, el panel de ingresos de finanzas está vacío: un *pull request* del viernes renombró una columna de `fct_pagos`. A las 10:00 hay reunión de dirección."
+    competencies:
+      - id: proteccion
+        label: Protección de los consumidores
+      - id: eficiencia
+        label: Eficiencia de CI y ejecución
+      - id: gobierno
+        label: Gobierno y equipo
+    start: inicio
+    nodes:
+      inicio:
+        text: ¿Qué haces primero?
+        choices:
+          - text: Revertir el *pull request*, reconstruir los modelos afectados y avisar a finanzas de lo ocurrido.
+            next: post_incidente
+            effects: &a1
+              proteccion: 2
+            feedback: Restauras el servicio antes de la reunión y das la cara.
+          - text: Cambiar a mano el nombre de la columna en el panel.
+            next: parche
+            effects: &a2
+              proteccion: -1
+            feedback: Arreglas un consumidor sin saber cuántos más hay.
+          - text: Investigar la causa raíz antes de tocar nada.
+            next: espera
+            effects: &a3
+              proteccion: -2
+            feedback: El panel sigue vacío mientras investigas.
+      parche:
+        text: "El panel vuelve, pero el martes aparecen tres consumidores más rotos: una exportación al regulador, un modelo de fraude y un informe de tesorería. ¿Qué haces?"
+        choices:
+          - text: Revertir el cambio y hacer inventario de los consumidores de `fct_pagos`.
+            next: post_incidente
+            effects: &a4
+              proteccion: 1
+            feedback: Atacas el origen en lugar de los síntomas.
+          - text: Parchear cada consumidor por separado.
+            next: post_incidente
+            effects: &a5
+              gobierno: -1
+            feedback: Funciona, pero tarde y sin saber si quedan más.
+          - text: Esperar a que se quejen los demás.
+            next: final_caida
+            effects: &a6
+              proteccion: -3
+            feedback: La exportación al regulador sale con datos erróneos.
+      espera:
+        text: A las 10:00, la dirección ve el panel vacío y la directora financiera escala el problema. ¿Qué haces?
+        choices:
+          - text: Revertir ya, restaurar el panel y explicar los siguientes pasos.
+            next: post_incidente
+            effects: &a7
+              proteccion: 0
+            feedback: Tarde, pero recuperas el servicio.
+          - text: Seguir investigando hasta tener la causa completa.
+            next: final_caida
+            effects: &a8
+              proteccion: -3
+            feedback: Finanzas pasa el día sin datos.
+          - text: Señalar en público al analista que hizo el cambio.
+            next: final_fragil
+            effects: &a9
+              gobierno: -3
+            feedback: El fallo era del proceso; el equipo aprende a esconder errores.
+      post_incidente:
+        text: La revisión sin culpables concluye que el cambio se fusionó sin CI porque la CI tarda 60 minutos y cuesta más que producción. ¿Cómo haces viable la CI?
+        choices:
+          - text: Ejecutar solo lo modificado y sus dependientes con `state:modified+` y `--defer` sobre los artefactos de producción.
+            next: ci_barata
+            effects: &a10
+              eficiencia: 3
+            feedback: La CI deja de ser cara y puede ser obligatoria.
+          - text: Asignar un *warehouse* más grande a la CI.
+            next: ci_cara
+            effects: &a11
+              eficiencia: -1
+            feedback: Más rápido, pero aún más caro.
+          - text: Hacer la CI opcional para los cambios pequeños.
+            next: ci_opcional
+            effects: &a12
+              proteccion: -2
+            feedback: Es exactamente lo que causó el incidente.
+      ci_cara:
+        text: La CI baja a 35 minutos, pero el coste se duplica y finanzas pregunta por qué. ¿Qué haces?
+        choices:
+          - text: Pasar a la ejecución por estado.
+            next: ci_barata
+            effects: &a13
+              eficiencia: 1
+            feedback: Reduces tiempo y coste a la vez.
+          - text: Mantenerlo y justificar el gasto.
+            next: contratos
+            effects: &a14
+              eficiencia: -2
+            feedback: Pagas de más por probar lo que no cambió.
+          - text: Ejecutar la CI solo por la noche.
+            next: ci_opcional
+            effects: &a15
+              proteccion: -2
+            feedback: Los cambios se fusionan sin comprobar.
+      ci_opcional:
+        text: Dos semanas después, otro cambio sin CI rompe un modelo que usa el equipo de fraude. ¿Qué haces?
+        choices:
+          - text: Hacer la CI obligatoria y barata con ejecución por estado.
+            next: ci_barata
+            effects: &a16
+              eficiencia: 1
+              proteccion: 1
+            feedback: Corriges la causa del problema.
+          - text: Añadir una lista de comprobación manual al *pull request*.
+            next: contratos
+            effects: &a17
+              gobierno: -1
+            feedback: Depende de la memoria de cada persona.
+          - text: Mantener la CI opcional.
+            next: final_fragil
+            effects: &a18
+              proteccion: -2
+            feedback: Los incidentes seguirán llegando.
+      ci_barata:
+        text: La CI tarda ahora 6 minutos de media y es obligatoria. ¿Cómo proteges a los consumidores críticos?
+        choices:
+          - text: "Activar contratos y `access: public` en los 15 modelos que alimentan finanzas, fraude y regulador."
+            next: contratos
+            effects: &a19
+              proteccion: 2
+            feedback: Los cambios incompatibles fallan en la CI.
+          - text: Activar contratos en los 500 modelos.
+            next: contratos
+            effects: &a20
+              eficiencia: -1
+              gobierno: -1
+            feedback: Mucha fricción en modelos que nadie consume.
+          - text: Confiar solo en las pruebas de datos.
+            next: contratos
+            effects: &a21
+              proteccion: -1
+            feedback: Las pruebas no detectan un cambio de nombre o de tipo.
+      contratos:
+        text: Producto necesita renombrar `importe` a `importe_neto` en `fct_pagos`, que tiene seis consumidores. ¿Cómo lo haces?
+        choices:
+          - text: Publicar una versión 2 con la columna nueva, mantener la versión 1 con fecha de retirada a 60 días y avisar a los consumidores.
+            next: publicacion
+            effects: &a22
+              proteccion: 3
+            feedback: Cada consumidor migra a su ritmo sin cortes.
+          - text: Renombrar y avisar por correo ese mismo día.
+            next: publicacion
+            effects: &a23
+              proteccion: -2
+            feedback: Los consumidores se rompen antes de leer el correo.
+          - text: No renombrar nunca y añadir columnas duplicadas con alias.
+            next: publicacion
+            effects: &a24
+              gobierno: -1
+            feedback: El modelo acumula confusión para siempre.
+      publicacion:
+        text: Producción construye directamente sobre las tablas que leen los paneles. Un fallo a las 5:00 dejó datos a medias a la vista de todos. ¿Qué cambias?
+        choices:
+          - text: "Escribir, auditar y publicar: construir en un esquema intermedio, ejecutar las pruebas y solo entonces intercambiar las vistas públicas."
+            next: frescura
+            effects: &a25
+              proteccion: 2
+            feedback: Los consumidores nunca ven una versión rota.
+          - text: Ejecutar a las 3:00 para que nadie lo vea.
+            next: frescura
+            effects: &a26
+              proteccion: -1
+            feedback: El problema sigue ahí, solo más escondido.
+          - text: Desactivar las pruebas en producción para que no fallen.
+            next: silenciar
+            effects: &a27
+              proteccion: -3
+            feedback: Los datos erróneos se publican sin aviso.
+      silenciar:
+        text: Una semana después, una carga duplicada dobla los pagos en el panel y nadie lo ve hasta el cierre del mes. ¿Qué haces?
+        choices:
+          - text: Reactivar las pruebas con `dbt build` y publicar solo lo que las pasa.
+            next: frescura
+            effects: &a28
+              proteccion: 1
+            feedback: Vuelves a detectar antes de publicar.
+          - text: Pedir a un analista que revise las cifras cada mañana.
+            next: frescura
+            effects: &a29
+              eficiencia: -1
+            feedback: Manual, lento y propenso a olvidos.
+          - text: Dejarlo como está.
+            next: final_caida
+            effects: &a30
+              proteccion: -3
+            feedback: El cierre contable usa cifras falsas.
+      frescura:
+        text: La carga del sistema de tarjetas falló en silencio durante tres días y el panel mostró datos antiguos como si fueran actuales. ¿Qué haces?
+        choices:
+          - text: Configurar `dbt source freshness` con umbrales de aviso y error, alertas a un responsable y la fecha de los datos visible en los paneles.
+            next: estado
+            effects: &a31
+              proteccion: 2
+            feedback: El retraso se convierte en una alerta, no en una sorpresa.
+          - text: Pedir a los analistas que miren las fechas a mano.
+            next: estado
+            effects: &a32
+              eficiencia: -1
+            feedback: Depende de que alguien se acuerde.
+          - text: "No hacer nada: fue un caso aislado."
+            next: estado
+            effects: &a33
+              proteccion: -2
+            feedback: Volverá a pasar sin aviso.
+      estado:
+        text: La ejecución nocturna tarda 2 horas reconstruyendo los 500 modelos aunque cambien pocos. ¿Qué propones?
+        choices:
+          - text: Adoptar la orquestación con estado de dbt State, que omite lo que no cambió según los metadatos del *warehouse* y el SQL, con una reconstrucción completa semanal de control.
+            next: cierre
+            effects: &a34
+              eficiencia: 2
+            feedback: Menos coste sin perder exactitud.
+          - text: Ejecutar solo los modelos cuyo código cambió en Git.
+            next: cierre
+            effects: &a35
+              proteccion: -1
+            feedback: Los datos de origen cambian aunque el código no.
+          - text: Mantener la reconstrucción completa.
+            next: cierre
+            effects: &a36
+              eficiencia: -1
+            feedback: Seguro, pero caro y lento.
+      cierre:
+        text: Acaba el trimestre. ¿Qué dejas en marcha?
+        choices:
+          - text: Un registro de consumidores de los modelos públicos, métricas de duración y coste de la CI y revisiones sin culpables tras cada incidente.
+            next: final_ideal
+            effects: &a37
+              gobierno: 2
+            feedback: El proceso sigue funcionando sin depender de ti.
+          - text: "Nada más: ya funciona."
+            next: final_parcial
+            effects: &a38
+              gobierno: -1
+            feedback: Sin seguimiento, las prácticas se erosionan.
+          - text: Que solo el equipo de plataforma pueda fusionar.
+            next: final_parcial
+            effects: &a39
+              gobierno: -2
+            feedback: Creas un cuello de botella en lugar de un proceso.
+      final_ideal:
+        text: Fin del trimestre.
+        ending:
+          title: Errores que no llegan al panel
+          text: Restauraste el servicio, hiciste la CI barata y obligatoria, protegiste a los consumidores con contratos, versiones y publicación auditada, y dejaste un proceso que el equipo mantiene.
+          score: 1
+      final_parcial:
+        text: Fin del trimestre.
+        ending:
+          title: Protegido, pero frágil
+          text: Las salvaguardas técnicas funcionan, pero el proceso depende de pocas personas o no tiene seguimiento.
+          score: 0.7
+      final_fragil:
+        text: Fin del trimestre.
+        ending:
+          title: Incidentes recurrentes
+          text: La CI sigue siendo opcional o el equipo aprendió a esconder errores. El próximo incidente es cuestión de tiempo.
+          score: 0.4
+      final_caida:
+        text: Fin del trimestre.
+        ending:
+          title: Datos falsos en producción
+          text: Consumidores críticos, como el regulador o el cierre contable, recibieron datos erróneos sin que nadie lo detectara.
+          score: 0.15
+  en:
+    title: The Monday the finance dashboard went blank
+    intro: 'You run the data platform at Nexa Pagos: 500 dbt models. CI takes 60 minutes and the team merges "small" changes without it. On Monday at 8:00, the finance revenue dashboard is blank: a Friday *pull request* renamed a column in `fct_pagos`. There is a leadership meeting at 10:00.'
+    competencies:
+      - id: proteccion
+        label: Consumer protection
+      - id: eficiencia
+        label: CI and run efficiency
+      - id: gobierno
+        label: Governance and team
+    start: inicio
+    nodes:
+      inicio:
+        text: What do you do first?
+        choices:
+          - text: Revert the *pull request*, rebuild the affected models and tell finance what happened.
+            next: post_incidente
+            effects: *a1
+            feedback: You restore service before the meeting and own the communication.
+          - text: Change the column name in the dashboard by hand.
+            next: parche
+            effects: *a2
+            feedback: You fix one consumer without knowing how many more there are.
+          - text: Investigate the root cause before touching anything.
+            next: espera
+            effects: *a3
+            feedback: The dashboard stays blank while you investigate.
+      parche:
+        text: "The dashboard is back, but on Tuesday three more broken consumers appear: a regulator export, a fraud model and a treasury report. What do you do?"
+        choices:
+          - text: Revert the change and inventory the consumers of `fct_pagos`.
+            next: post_incidente
+            effects: *a4
+            feedback: You attack the source instead of the symptoms.
+          - text: Patch each consumer separately.
+            next: post_incidente
+            effects: *a5
+            feedback: It works, but late and without knowing whether more remain.
+          - text: Wait for the others to complain.
+            next: final_caida
+            effects: *a6
+            feedback: The regulator export goes out with wrong data.
+      espera:
+        text: At 10:00, leadership sees the blank dashboard and the CFO escalates. What do you do?
+        choices:
+          - text: Revert now, restore the dashboard and explain the next steps.
+            next: post_incidente
+            effects: *a7
+            feedback: Late, but you restore service.
+          - text: Keep investigating until you have the full cause.
+            next: final_caida
+            effects: *a8
+            feedback: Finance spends the day without data.
+          - text: Publicly point at the analyst who made the change.
+            next: final_fragil
+            effects: *a9
+            feedback: The failure was in the process; the team learns to hide mistakes.
+      post_incidente:
+        text: The blameless review concludes the change merged without CI because CI takes 60 minutes and costs more than production. How do you make CI viable?
+        choices:
+          - text: Run only modified models and their dependents with `state:modified+` and `--defer` against production artifacts.
+            next: ci_barata
+            effects: *a10
+            feedback: CI stops being expensive and can be mandatory.
+          - text: Give CI a bigger *warehouse*.
+            next: ci_cara
+            effects: *a11
+            feedback: Faster, but even more expensive.
+          - text: Make CI optional for small changes.
+            next: ci_opcional
+            effects: *a12
+            feedback: It is exactly what caused the incident.
+      ci_cara:
+        text: CI drops to 35 minutes, but cost doubles and finance asks why. What do you do?
+        choices:
+          - text: Switch to state-based runs.
+            next: ci_barata
+            effects: *a13
+            feedback: You cut time and cost at once.
+          - text: Keep it and justify the spend.
+            next: contratos
+            effects: *a14
+            feedback: You overpay to test what did not change.
+          - text: Run CI only at night.
+            next: ci_opcional
+            effects: *a15
+            feedback: Changes merge unchecked.
+      ci_opcional:
+        text: Two weeks later, another change without CI breaks a model the fraud team uses. What do you do?
+        choices:
+          - text: Make CI mandatory and cheap with state-based runs.
+            next: ci_barata
+            effects: *a16
+            feedback: You fix the cause of the problem.
+          - text: Add a manual checklist to the *pull request*.
+            next: contratos
+            effects: *a17
+            feedback: It depends on everyone's memory.
+          - text: Keep CI optional.
+            next: final_fragil
+            effects: *a18
+            feedback: Incidents will keep coming.
+      ci_barata:
+        text: CI now takes 6 minutes on average and is mandatory. How do you protect critical consumers?
+        choices:
+          - text: "Enforce contracts and `access: public` on the 15 models feeding finance, fraud and the regulator."
+            next: contratos
+            effects: *a19
+            feedback: Breaking changes fail in CI.
+          - text: Enforce contracts on all 500 models.
+            next: contratos
+            effects: *a20
+            feedback: Lots of friction on models nobody consumes.
+          - text: Rely only on data tests.
+            next: contratos
+            effects: *a21
+            feedback: Tests do not catch a renamed or retyped column.
+      contratos:
+        text: Product needs to rename `importe` to `importe_neto` in `fct_pagos`, which has six consumers. How do you do it?
+        choices:
+          - text: Publish a version 2 with the new column, keep version 1 with a 60-day retirement date and notify the consumers.
+            next: publicacion
+            effects: *a22
+            feedback: Each consumer migrates at its own pace without outages.
+          - text: Rename and notify by email the same day.
+            next: publicacion
+            effects: *a23
+            feedback: Consumers break before reading the email.
+          - text: Never rename and add duplicate alias columns.
+            next: publicacion
+            effects: *a24
+            feedback: The model accumulates confusion forever.
+      publicacion:
+        text: Production builds directly on the tables dashboards read. A failure at 5:00 left half-built data in plain view. What do you change?
+        choices:
+          - text: "Write, audit and publish: build in an intermediate schema, run the tests and only then swap the public views."
+            next: frescura
+            effects: *a25
+            feedback: Consumers never see a broken version.
+          - text: Run at 3:00 so nobody sees it.
+            next: frescura
+            effects: *a26
+            feedback: The problem is still there, just better hidden.
+          - text: Disable tests in production so they do not fail.
+            next: silenciar
+            effects: *a27
+            feedback: Wrong data gets published without warning.
+      silenciar:
+        text: A week later, a duplicated load doubles payments on the dashboard and nobody notices until month-end close. What do you do?
+        choices:
+          - text: Re-enable tests with `dbt build` and publish only what passes them.
+            next: frescura
+            effects: *a28
+            feedback: You detect before publishing again.
+          - text: Ask an analyst to review the figures every morning.
+            next: frescura
+            effects: *a29
+            feedback: Manual, slow and prone to slips.
+          - text: Leave it as it is.
+            next: final_caida
+            effects: *a30
+            feedback: The accounting close uses false figures.
+      frescura:
+        text: The card system load failed silently for three days and the dashboard showed old data as if it were current. What do you do?
+        choices:
+          - text: Set up `dbt source freshness` with warn and error thresholds, alerts to an owner and the data date visible on dashboards.
+            next: estado
+            effects: *a31
+            feedback: The delay becomes an alert, not a surprise.
+          - text: Ask analysts to check dates by hand.
+            next: estado
+            effects: *a32
+            feedback: It depends on someone remembering.
+          - text: "Do nothing: it was a one-off."
+            next: estado
+            effects: *a33
+            feedback: It will happen again without warning.
+      estado:
+        text: The nightly run takes 2 hours rebuilding all 500 models even when few change. What do you propose?
+        choices:
+          - text: Adopt dbt State orchestration, which skips what did not change based on *warehouse* metadata and SQL, with a weekly full rebuild as a control.
+            next: cierre
+            effects: *a34
+            feedback: Lower cost without losing accuracy.
+          - text: Run only models whose code changed in Git.
+            next: cierre
+            effects: *a35
+            feedback: Source data changes even when code does not.
+          - text: Keep the full rebuild.
+            next: cierre
+            effects: *a36
+            feedback: Safe, but expensive and slow.
+      cierre:
+        text: The quarter ends. What do you leave in place?
+        choices:
+          - text: A consumer registry for public models, CI duration and cost metrics and blameless reviews after every incident.
+            next: final_ideal
+            effects: *a37
+            feedback: The process keeps working without depending on you.
+          - text: "Nothing more: it already works."
+            next: final_parcial
+            effects: *a38
+            feedback: Without follow-up, practices erode.
+          - text: Only the platform team may merge.
+            next: final_parcial
+            effects: *a39
+            feedback: You create a bottleneck instead of a process.
+      final_ideal:
+        text: End of the quarter.
+        ending:
+          title: Errors that never reach the dashboard
+          text: You restored service, made CI cheap and mandatory, protected consumers with contracts, versions and audited publishing, and left a process the team maintains.
+          score: 1
+      final_parcial:
+        text: End of the quarter.
+        ending:
+          title: Protected, but fragile
+          text: The technical safeguards work, but the process depends on a few people or has no follow-up.
+          score: 0.7
+      final_fragil:
+        text: End of the quarter.
+        ending:
+          title: Recurring incidents
+          text: CI is still optional or the team learned to hide mistakes. The next incident is a matter of time.
+          score: 0.4
+      final_caida:
+        text: End of the quarter.
+        ending:
+          title: False data in production
+          text: Critical consumers, such as the regulator or the accounting close, received wrong data without anyone noticing.
+          score: 0.15

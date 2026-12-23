@@ -1,0 +1,315 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Identidad entre servicios en la práctica
+    intro: Veinticinco servicios compartían una clave de API y el token del usuario valía para todos. Responde 10 preguntas al azar sobre identidad de cargas de trabajo, mTLS, client credentials, token exchange y tokens ligados.
+    itemsPerAttempt: 10
+    items:
+      - id: shared-key
+        kind: single
+        prompt: Todos los microservicios usan la misma clave de API. ¿Cuál es el riesgo principal?
+        options:
+          - text: Comprometer un servicio da acceso a todos los que aceptan la clave
+            correct: true
+          - text: Las llamadas son más lentas
+          - text: La clave caduca demasiado rápido
+          - text: No se puede usar HTTPS
+        explanation: Una identidad propia por servicio limita el radio de impacto.
+      - id: client-credentials
+        kind: single
+        prompt: ¿Qué flujo de OAuth usa un servicio que llama a una API por su cuenta, sin usuario?
+        options:
+          - text: Client credentials
+            correct: true
+          - text: Código de autorización con PKCE
+          - text: Flujo implícito
+          - text: Contraseña del propietario
+        explanation: Recibe un token con la audiencia y los permisos de esa API.
+      - id: token-exchange
+        kind: single
+        prompt: ¿Qué resuelve el intercambio de tokens (RFC 8693)?
+        options:
+          - text: Obtener, a partir del token del usuario, otro más limitado para un servicio concreto
+            correct: true
+          - text: Cambiar la contraseña del usuario
+          - text: Convertir un JWT en una cookie
+          - text: Renovar el certificado mTLS
+        explanation: Reduce audiencia, permisos y vida del token que circula internamente.
+      - id: act-claim
+        kind: single
+        prompt: En un token intercambiado, ¿qué indica el *claim* `act`?
+        options:
+          - text: Qué servicio actúa en nombre del usuario
+            correct: true
+          - text: La fecha de activación de la cuenta
+          - text: El rol del usuario
+          - text: El algoritmo de firma
+        explanation: Distingue al usuario del servicio que actúa por él.
+      - id: mtls-value
+        kind: single
+        prompt: ¿Qué aporta mTLS frente a TLS normal entre servicios?
+        options:
+          - text: El servidor autentica qué servicio le llama mediante su certificado
+            correct: true
+          - text: Mayor velocidad de cifrado
+          - text: Elimina la necesidad de autorización
+          - text: Permite usar HTTP sin cifrar
+        explanation: Ambos extremos presentan certificado.
+      - id: dpop
+        kind: single
+        prompt: ¿Cómo impide DPoP que un token copiado de un log se reutilice?
+        options:
+          - text: El cliente firma en cada petición una prueba con su clave privada, que el atacante no tiene
+            correct: true
+          - text: Cifra el token con la contraseña del usuario
+          - text: Hace que el token caduque en un segundo
+          - text: Oculta el token en la URL
+        explanation: El token queda ligado a la clave del emisor.
+      - id: spiffe
+        kind: single
+        prompt: ¿Qué es SPIFFE?
+        options:
+          - text: Un estándar de la CNCF para dar a cada carga de trabajo una identidad verificable
+            correct: true
+          - text: Un formato de log
+          - text: Un proveedor de OAuth comercial
+          - text: Un tipo de base de datos
+        explanation: SPIRE es su implementación de referencia.
+      - id: validate-aud
+        kind: single
+        prompt: El servicio de pagos recibe un token válido emitido para el servicio de documentos. ¿Qué debe hacer?
+        options:
+          - text: Rechazarlo porque la audiencia no es pagos
+            correct: true
+          - text: Aceptarlo porque la firma es válida
+          - text: Aceptarlo si viene de la red interna
+          - text: Reenviarlo al servicio de documentos
+        explanation: Cada servicio acepta solo tokens emitidos para él.
+      - id: workload-identity
+        kind: multiple
+        prompt: ¿Qué mecanismos dan a un servicio una identidad propia sin secretos copiados a mano?
+        options:
+          - text: Tokens proyectados de *service account* en Kubernetes
+            correct: true
+          - text: Identidad de cargas de trabajo del proveedor cloud
+            correct: true
+          - text: Certificados SPIFFE emitidos por SPIRE
+            correct: true
+          - text: Una clave de API en una variable de entorno compartida
+          - text: Un usuario y contraseña en el código
+        explanation: La plataforma emite y rota las credenciales.
+      - id: token-minimal
+        kind: multiple
+        prompt: ¿Qué propiedades reducen el valor de un token robado?
+        options:
+          - text: Una sola audiencia
+            correct: true
+          - text: Permisos mínimos
+            correct: true
+          - text: Vida de pocos minutos
+            correct: true
+          - text: Validez de un año
+          - text: Permisos de administrador por comodidad
+        explanation: Cuanto menos vale un token, menos daño hace su robo.
+      - id: gateway-exchange
+        kind: order
+        prompt: Ordena lo que hace la pasarela para llamar a un servicio interno en nombre del usuario.
+        steps:
+          - Validar el token del usuario
+          - Solicitar un intercambio de tokens
+          - Recibir un token con la audiencia del servicio destino y permisos reducidos
+          - Llamar al servicio con ese token
+          - El servicio destino valida audiencia, permisos y caducidad
+        explanation: El token original no viaja más allá de la pasarela.
+      - id: migration
+        kind: order
+        prompt: Ordena una migración desde una clave compartida a identidades por servicio.
+        steps:
+          - Inventariar qué servicios llaman a cuáles
+          - Dar a cada servicio una identidad emitida por la plataforma
+          - Activar mTLS entre servicios
+          - Definir la lista de llamadas permitidas
+          - Retirar la clave compartida
+        explanation: Primero conocer el grafo de llamadas; al final, eliminar el secreto común.
+      - id: rfc-dpop
+        kind: fill
+        prompt: ¿Qué mecanismo, definido en la RFC 9449, liga un token a una clave mediante una prueba firmada en cada petición? (siglas)
+        accept:
+          - DPoP
+          - dpop
+        explanation: Demonstrating Proof of Possession.
+      - id: bearer
+        kind: fill
+        prompt: ¿Cómo se llama el tipo de token que puede usar cualquiera que lo tenga, sin demostrar nada más? (en inglés)
+        accept:
+          - bearer
+          - bearer token
+        explanation: Por eso conviene ligarlos o hacerlos muy cortos.
+      - id: internal-trust
+        kind: truefalse
+        prompt: Una llamada que llega desde la red interna puede aceptarse sin autenticar al servicio que la hace.
+        answer: false
+        explanation: Estar en la red interna no prueba la identidad del llamante.
+      - id: log-tokens
+        kind: truefalse
+        prompt: Registrar tokens completos en los logs permite que quien lea los logs los reutilice.
+        answer: true
+        explanation: Registra solo identificadores del token.
+  en:
+    title: Service-to-service identity in practice
+    intro: Twenty-five services shared one API key and the user token worked for all of them. Answer 10 random questions on workload identity, mTLS, client credentials, token exchange and sender-constrained tokens.
+    itemsPerAttempt: 10
+    items:
+      - id: shared-key
+        kind: single
+        prompt: Every microservice uses the same API key. What is the main risk?
+        options:
+          - text: Compromising one service grants access to every service that accepts the key
+            correct: true
+          - text: Calls are slower
+          - text: The key expires too quickly
+          - text: HTTPS cannot be used
+        explanation: A dedicated identity per service limits the blast radius.
+      - id: client-credentials
+        kind: single
+        prompt: Which OAuth flow does a service use when calling an API on its own behalf, with no user?
+        options:
+          - text: Client credentials
+            correct: true
+          - text: Authorization code with PKCE
+          - text: Implicit flow
+          - text: Resource owner password
+        explanation: It receives a token with that API audience and permissions.
+      - id: token-exchange
+        kind: single
+        prompt: What does token exchange (RFC 8693) solve?
+        options:
+          - text: Obtaining, from the user token, a narrower one for a specific service
+            correct: true
+          - text: Changing the user password
+          - text: Turning a JWT into a cookie
+          - text: Renewing the mTLS certificate
+        explanation: It reduces the audience, permissions and life of the token circulating internally.
+      - id: act-claim
+        kind: single
+        prompt: In an exchanged token, what does the `act` claim indicate?
+        options:
+          - text: Which service acts on behalf of the user
+            correct: true
+          - text: The account activation date
+          - text: The user role
+          - text: The signature algorithm
+        explanation: It separates the user from the service acting for them.
+      - id: mtls-value
+        kind: single
+        prompt: What does mTLS add over regular TLS between services?
+        options:
+          - text: The server authenticates which service is calling through its certificate
+            correct: true
+          - text: Faster encryption
+          - text: It removes the need for authorization
+          - text: It allows unencrypted HTTP
+        explanation: Both ends present a certificate.
+      - id: dpop
+        kind: single
+        prompt: How does DPoP stop a token copied from a log from being reused?
+        options:
+          - text: The client signs a proof on every request with its private key, which the attacker lacks
+            correct: true
+          - text: It encrypts the token with the user password
+          - text: It makes the token expire in one second
+          - text: It hides the token in the URL
+        explanation: The token is bound to the sender key.
+      - id: spiffe
+        kind: single
+        prompt: What is SPIFFE?
+        options:
+          - text: A CNCF standard giving each workload a verifiable identity
+            correct: true
+          - text: A log format
+          - text: A commercial OAuth provider
+          - text: A kind of database
+        explanation: SPIRE is its reference implementation.
+      - id: validate-aud
+        kind: single
+        prompt: The payments service receives a valid token issued for the documents service. What should it do?
+        options:
+          - text: Reject it because the audience is not payments
+            correct: true
+          - text: Accept it because the signature is valid
+          - text: Accept it if it comes from the internal network
+          - text: Forward it to the documents service
+        explanation: Each service accepts only tokens issued for it.
+      - id: workload-identity
+        kind: multiple
+        prompt: Which mechanisms give a service its own identity without hand-copied secrets?
+        options:
+          - text: Kubernetes projected *service account* tokens
+            correct: true
+          - text: Cloud provider workload identity
+            correct: true
+          - text: SPIFFE certificates issued by SPIRE
+            correct: true
+          - text: An API key in a shared environment variable
+          - text: A username and password in the code
+        explanation: The platform issues and rotates the credentials.
+      - id: token-minimal
+        kind: multiple
+        prompt: Which properties reduce the value of a stolen token?
+        options:
+          - text: A single audience
+            correct: true
+          - text: Minimal permissions
+            correct: true
+          - text: A life of a few minutes
+            correct: true
+          - text: One-year validity
+          - text: Administrator permissions for convenience
+        explanation: The less a token is worth, the less damage its theft does.
+      - id: gateway-exchange
+        kind: order
+        prompt: Put what the gateway does to call an internal service on behalf of the user in order.
+        steps:
+          - Validate the user token
+          - Request a token exchange
+          - Receive a token with the target service audience and reduced permissions
+          - Call the service with that token
+          - The target service validates audience, permissions and expiry
+        explanation: The original token does not travel past the gateway.
+      - id: migration
+        kind: order
+        prompt: Put a migration from a shared key to per-service identities in order.
+        steps:
+          - Inventory which services call which
+          - Give each service a platform-issued identity
+          - Enable mTLS between services
+          - Define the list of allowed calls
+          - Retire the shared key
+        explanation: First learn the call graph; finally, remove the common secret.
+      - id: rfc-dpop
+        kind: fill
+        prompt: Which mechanism, defined in RFC 9449, binds a token to a key through a signed proof on every request? (acronym)
+        accept:
+          - DPoP
+          - dpop
+        explanation: Demonstrating Proof of Possession.
+      - id: bearer
+        kind: fill
+        prompt: What is the token type that anyone holding it can use, without proving anything else, called?
+        accept:
+          - bearer
+          - bearer token
+        explanation: That is why they should be bound or very short.
+      - id: internal-trust
+        kind: truefalse
+        prompt: A call arriving from the internal network can be accepted without authenticating the calling service.
+        answer: false
+        explanation: Being on the internal network does not prove the caller identity.
+      - id: log-tokens
+        kind: truefalse
+        prompt: Logging full tokens lets whoever reads the logs reuse them.
+        answer: true
+        explanation: Log only token identifiers.

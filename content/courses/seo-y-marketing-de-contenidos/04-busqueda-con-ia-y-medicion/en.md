@@ -2,43 +2,81 @@
 title: AI search, AI Overviews, and Search Console
 slug: ai-search-ai-overviews-search-console
 objective: Structure verifiable content for AI Overviews retrieval and diagnose organic traffic shifts using Google Search Console reports.
-minutes: 45
+minutes: 50
 ---
 
-## How AI Overviews work: RAG and query fan-out
+## The real-world situation
 
-Google's generative search experiences (**AI Overviews** and conversational AI modes) do not answer solely from static language-model memory. They run a **RAG (Retrieval-Augmented Generation)** pipeline powered by **query fan-out**: the system splits a complex prompt into multiple parallel sub-queries across related subtopics, retrieves grounded passages from the web index and Knowledge Graph, and synthesizes an answer citing supporting sources.
+AcmeCloud's leadership sees on the dashboard that organic clicks have fallen 22 % in three months and asks Lucas, the SEO lead, for an explanation. An agency proposes "optimizing for AI" with a special file and an "AI schema" for €8,000 a month. The content team wants to rewrite the fifty highest-traffic articles. Lucas suspects two different problems are mixed together and that neither is fixed with tricks. Lucas needs to understand how generative answers work and diagnose with data.
 
-One technical fact stands firm in 2026: **there is no special "AI schema," secret meta tag, or proprietary shortcut** that guarantees citation in AI Overviews. Standard technical SEO remains the prerequisite —clean crawlability, indexability, server-rendered HTML, standard Schema.org JSON-LD, and verifiable authority. Existing preview controls still apply: `noindex` keeps pages out of the index, and `nosnippet` (or restrictive `max-snippet`) limits whether passages can be surfaced in citations.
+## The concept
 
-## Citable structure for passage-level retrieval
+**How generative answers work.** Google's **AI Overviews** and **AI Mode** do not answer only from a model's memory. They use **retrieval-augmented generation** (RAG) and **query fan-out**: the system splits a complex question into several sub-queries, retrieves relevant passages from the index and synthesizes an answer with links to the sources.
 
-Because RAG pulls targeted passages to satisfy each fan-out sub-query, clean document structure directly improves factual extractability:
+**There are no shortcuts.** There is no "AI schema," magic meta tag or secret file that forces inclusion. The requirements are those of solid technical SEO:
 
-| Page element | Effect in classic search | Effect in AI Overviews (RAG) |
+- **Clean crawling and indexing.**
+- **Server-rendered HTML.**
+- **Standard Schema.org.**
+- **Verifiable authority.**
+
+Classic controls still apply: `noindex` prevents indexing, and `nosnippet` or `max-snippet` limit how snippets are shown.
+
+**Citable structure.** Because the system retrieves specific passages for each sub-query, structural clarity matters:
+
+| Element | Classic results | Generative answers |
 |---|---|---|
-| Clear `<h2>`/`<h3>` headings + direct 1–2 sentence answer | Improves readability and snippet clarity | Matches each fan-out sub-query to a self-contained passage |
-| HTML tables with explicit figures, units, and criteria | Speeds comparison scanning for readers | Supplies low-ambiguity structured facts for synthesis |
-| Verifiable original data, methodology, and primary sources | Differentiates via information gain | Increases likelihood of citation as an authoritative source |
-| Server-rendered HTML (SSR/SSG) + standard Schema.org | Accelerates indexing and entity resolution | Prevents critical facts from hiding behind client-side JS |
+| Headings with a direct one- or two-sentence answer | Better readability and snippets | Self-contained blocks for each sub-query |
+| Tables with figures, units and criteria | Quick comparison | Structured facts with little ambiguity |
+| Original data, method and primary sources | Information gain | Higher chance of being cited |
+| Server HTML and Schema.org | Fast indexing | Key text not hidden behind JavaScript |
 
-## Professional diagnostics in Google Search Console
+**Measure in Search Console.** The Performance report shows four metrics: **impressions**, **clicks**, **CTR** (clicks ÷ impressions) and **average position**. Appearances in AI Overviews and AI Mode are included in those totals. In addition, Google introduced the **generative AI performance report** on June 3, 2026, and it has been available to all properties since August 31, 2026. It shows clicks, impressions and CTR in Search's AI features, broken down by pages, countries, dates and devices. It groups AI Overviews and AI Mode together and is a separate view of data that still counts in the overall report.
 
-Google Search Console reports four core Performance metrics: **impressions**, **clicks**, **CTR** (`clicks / impressions`), and **average position**. In 2026, impressions and clicks from AI Overviews roll up inside the standard Web Performance report without a separate default filter. Consequently, basic informational queries frequently show **flat or rising impressions paired with declining CTR** when the synthesized overview satisfies the user directly on the SERP.
+**Diagnose without guessing.** Cross performance with indexing and URL inspection:
 
-Never guess why organic traffic dropped; cross-reference Performance, Page Indexing, and URL Inspection:
+- **Impressions fall and indexing exclusions grow:** a technical regression (`noindex`, `robots.txt`, canonical or `5xx` errors).
+- **Stable impressions and position, but CTR drops:** a change on the results page, such as a generative answer, ads or more competitive titles.
+- **Impressions and position fall across a whole topic:** an algorithm update, an intent shift or competitors with more original information.
 
-- **Impressions plunge and Indexing exclusions spike:** technical regression (accidental `noindex`, `robots.txt` block, canonical shift, or `5xx` errors). Run a live test in *URL Inspection*.
-- **Impressions and position stay steady while CTR drops:** SERP layout change (AI Overview, heavier ads, or sharper competitor titles). Audit titles, snippets, and query intent.
-- **Impressions and position decline across a whole topic:** core update, shifting search intent, or competitors delivering higher information gain.
+**Measure what matters to the business.** Segment brand versus non-brand and informational versus commercial intent, and cross-check with real conversions.
 
-## Measurement decisions in practice
+## Worked example
 
-- **✗** Judging SEO health solely by top-of-funnel dictionary clicks as AI Overviews absorb basic definitions.
-- **✓** Segment Search Console by branded versus non-branded and commercial intent, pairing visibility with downstream conversions.
-- **✗** Spending engineering cycles on undocumented "AI schema hacks" ignored by Google.
-- **✓** Invest in clean indexability, structured tables, original evidence, and weekly Search Console anomaly triage.
+Lucas separates the two problems.
 
-:::callout[Rising impressions with lower CTR do not automatically signal a technical outage]{type="info"}
-When an AI Overview cites your page on informational queries, impressions continue accumulating even as fewer users click through. Check average position, indexing status, and commercial conversions before rewriting healthy pages.
+1. **Segmentation.** 80 % of the click drop comes from non-brand informational queries, such as "what is the 3-2-1 rule." For those queries, impressions hold steady and CTR falls from 4.1 % to 1.9 %.
+2. **Generative AI report.** The informational guides accumulate many impressions in AI features, with a low CTR. Lucas concludes that the generative answer satisfies part of the search and cites AcmeCloud. It is not a technical failure.
+3. **Second problem.** The documentation section loses impressions and positions, and indexing shows 1,200 pages excluded since the same date. URL inspection reveals a `noindex` inherited from a template change. It is a technical regression and is fixed the same day.
+4. **Business.** Commercial and brand queries, which generate 85 % of free trials, are stable. Organic conversions fall only 3 %.
+5. **Decisions.** The agency's proposal is rejected. The fifty articles are not rewritten: direct answers, tables and original data are added to the ten guides with the most AI impressions. The report to leadership now measures organic conversions, not just clicks.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Buying "AI tricks" | They do not exist | Solid technical SEO and citable content |
+| Rewriting healthy pages over a CTR drop | Fixing what is not broken | Diagnose before acting |
+| Looking only at total clicks | Different problems get mixed | Segment by brand and intent |
+| Ignoring indexing | Regressions go unnoticed | Cross performance, indexing and inspection |
+| Measuring success by definition queries | AI absorbs them | Measure conversions and commercial queries |
+| Key text hidden behind JavaScript | It may not be retrieved | Server-rendered HTML |
+
+## Professional judgment
+
+SEO practitioners with judgment know generative answers retrieve passages from the index and that there are no shortcuts to appear in them. They structure content with direct answers, tables and original data. They diagnose by crossing performance, indexing and URL inspection, use the generative AI report to understand CTR behavior and measure success with conversions, not just clicks.
+
+## Checklist
+
+- [ ] No money is spent on "AI schemas" or magic files.
+- [ ] Key pages are server-rendered.
+- [ ] There are direct answers under headings.
+- [ ] There are tables with figures and original data.
+- [ ] Performance is segmented by brand and intent.
+- [ ] The generative AI performance report is reviewed.
+- [ ] Drops are cross-checked with indexing and URL inspection.
+- [ ] Success is measured with conversions.
+
+:::callout[Key idea]{type="key"}
+There are no tricks for AI search: solid technical SEO, citable content and original data. Diagnose by segmenting and crossing performance with indexing, and measure success with conversions.
 :::

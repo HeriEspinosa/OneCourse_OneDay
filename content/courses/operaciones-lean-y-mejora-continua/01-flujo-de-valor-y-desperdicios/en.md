@@ -1,51 +1,88 @@
 ---
-title: Value stream mapping, the 8 wastes, and takt time
+title: Value stream mapping, the 8 wastes and takt time
 slug: value-stream-and-wastes
 objective: Map a value stream (VSM), classify TIMWOODS wastes, and calculate flow efficiency and takt time for a real operation.
-minutes: 45
+minutes: 50
 ---
 
-## See the whole flow before speeding up isolated tasks
+## The real-world situation
 
-Most operational improvement programs underperform because they accelerate local tasks while orders sit idle in queues for 90% of their elapsed time. **Value Stream Mapping (VSM)**—rooted in Toyota's Material and Information Flow Diagrams and popularized by Mike Rother and John Shook in *Learning to See*—traces every step turning a customer request into a delivered outcome, capturing both physical or digital execution and the information signals triggering each stage.
+Rosa is head of operations at the Distribuciones Mediterráneo warehouse, which supplies medical products to pharmacies. Orders take five days on average to ship and customers complain. Leadership has approved buying a machine that cuts packing time from 10 to 7 minutes per order. Before signing, Rosa decides to follow a real order from the moment it arrives until it leaves the warehouse. The order spends almost all its time waiting: for someone to approve the customer's credit, to be grouped with other orders, for the shipping area to free up. Packing was not the problem.
 
-A reliable VSM is never drawn from memory in a conference room. You build it by walking the actual workplace (*gemba*), recording live process times, counting queued work between stations, and logging observed rework rates. Every activity falls into one of three buckets: **value-added (VA)**—work the customer values and done right the first time—**necessary non-value-added (NNVA)**—mandatory regulatory or audit checks—and **pure waste (NVA)**.
+## The concept
 
-## The 8 Lean wastes (TIMWOODS)
+**See the whole flow before optimizing tasks.** Most improvement efforts speed up isolated tasks while work spends most of its time stuck in queues. **Value Stream Mapping** (VSM), popularized by Mike Rother and John Shook in *Learning to See*, draws every step from the customer's request to delivery, with times, waits and information flows.
 
-Toyota originally categorized seven wastes (*muda*), and modern Lean practice adds an eighth: unused human talent. Classifying waste precisely prevents teams from mistaking symptoms for causes:
+A VSM is built by **walking the real process** (*gemba*), not from memory in a meeting room: work times are timed, orders piled up between stages are counted and rework is recorded. Each activity is classified as:
 
-| Letter | Waste | Typical signal in logistics, manufacturing, or healthcare |
+- **Value-adding:** transforms the product or service in a way the customer would pay for.
+- **Necessary non-value-adding:** adds no direct value but cannot be removed today (for example, a legal check).
+- **Waste:** can be removed.
+
+**The 8 wastes (TIMWOODS).** Toyota described seven wastes (*muda*) and modern Lean practice added an eighth, unused talent:
+
+| Letter | Waste | Example |
 |---|---|---|
-| **T** | Transport | Moving materials, lab samples, or files across facilities or tools without adding value |
-| **I** | Inventory | Excess stock, unreviewed batches, or bloated ticket queues hiding latent defects |
-| **M** | Motion | Unnecessary staff walking across a floor or manual copy-pasting across six ERP screens |
-| **W** | Waiting | Orders stalled for approvals, diagnostic results, parts, or batch release windows |
-| **O** | Overproduction | Producing earlier or in larger batches than demand; triggers the other seven wastes |
-| **O** | Overprocessing | Redundant signatures, duplicate data entry, or precision exceeding customer need |
-| **D** | Defects | Picking mistakes, rejected invoices, medication errors, or shipping rework |
-| **S** | Skills unused | Designing workflows top-down while ignoring frontline operators' daily observations |
+| **T** | Transportation | Moving material or documents without transforming them |
+| **I** | Inventory | Idle stock, piled-up orders that hide errors |
+| **M** | Motion | Unnecessary movement of people or jumping between six screens |
+| **W** | Waiting | Orders stuck on approvals or resources |
+| **O** | Overproduction | Producing earlier or more than demand requires |
+| **O** | Overprocessing | Double data entry, redundant signatures |
+| **D** | Defects | Errors, returns, rework |
+| **S** | Skills (unused talent) | Ignoring the ideas of the people doing the work |
 
-Taiichi Ohno identified **overproduction** as the worst waste because it inflates inventory, consumes extra transport and floor space, and conceals quality defects until an entire batch fails downstream.
+Taiichi Ohno considered **overproduction** the worst waste, because it creates the others: inventory, transport, space and hidden defects.
 
-## Flow efficiency and takt time
-
-**Flow efficiency** measures the fraction of total delivery elapsed time (*lead time*) spent doing actual value-added work:
+**Flow efficiency and takt time.**
 
 ```text
-Flow Efficiency (%) = (Value-Added Time / Total Lead Time) × 100
-Takt Time = Net Available Operating Time / Customer Demand in the Same Period
+Flow efficiency (%) = value-adding time ÷ total lead time × 100
+Takt time = net available time ÷ customer demand in the period
 ```
 
-Across unoptimized logistics, clinical, and back-office operations, flow efficiency typically sits between 5% and 15%. Meanwhile, **takt time** defines the drumbeat of customer demand—how often one unit must be completed to keep pace. It is never an internal speed target; instead, you compare each station's **cycle time** against takt time. When cycle time exceeds takt time, backlogs grow; when cycle time runs far below takt time without pull discipline, teams overproduce.
+In unimproved administrative and logistics processes, flow efficiency is usually between 5% and 15%. **Takt time** sets the pace at which demand requires one unit to be completed. It is not a speed target: it is compared with each step's **cycle time**. If a step takes longer than takt, it cannot keep up; if it takes much less, it may be oversized.
 
-Contrast common operational antipatterns with Lean flow discipline:
+## Worked example
 
-- ✗ **Optimizing a fast local task:** spending capital to cut packing time by 30% (10 to 7 minutes) while orders wait 3 days for document sign-off.
-- ✓ **Eliminating queues first:** removing redundant handoffs and approval waits that consume 85% of total lead time.
-- ✗ **Confusing takt time with machine speed:** telling supervisors to "lower takt time" by adding headcount.
-- ✓ **Balancing cycle time to takt:** leveling station workload so cycle time stays just below actual customer demand pace.
+Rosa draws the VSM for a pharmacy order:
 
-:::callout[Where VSM leverage actually lives]{type="key"}
-In a workflow operating at 10% flow efficiency, cutting active touch time in half shrinks total lead time by only 5%. Cutting inter-stage wait time in half shrinks total lead time by 45%—typically without buying new equipment.
+1. **Total lead time:** 5 working days of 8 hours = 40 hours.
+2. **Value-adding time:** picking, packing and labeling add up to 3 hours across the operation.
+3. **Flow efficiency:** 3 ÷ 40 = **7.5%**.
+4. **Where the time goes:** 16 hours waiting for credit approval, 12 hours waiting for orders to be grouped for the route and 6 hours waiting for space in shipping.
+5. **Takt time:** the warehouse has 450 net minutes a day and 300 orders a day: 450 ÷ 300 = **1.5 minutes per order**.
+
+If the machine is bought, total time barely drops: 3 minutes less per order in a 40-hour process. By contrast, automating credit approval for regular customers and creating two route departures a day would remove about 22 hours of waiting.
+
+Rosa presents the VSM to leadership, the machine purchase is postponed and, within two months, total lead time drops from 5 days to 2.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Speeding up a fast step | Waits still dominate | Attack the queues first |
+| Drawing the VSM from memory | Reflects how people think it works | Walk the real process |
+| Confusing takt time with speed | Staff is added pointlessly | Compare cycle time with takt |
+| Ignoring the people doing the work | Unused talent | Include the team in the map |
+| Producing in large batches | Creates inventory and hides errors | Batches sized to demand |
+| Measuring only work times | Waiting stays invisible | Measure total lead time |
+
+## Professional judgment
+
+People who improve operations with judgment look at the whole flow before touching a task. They build the map by observing real work, with data and with the people who do it. They separate value-adding work from waste and look first at waits, which usually account for most of the time. They use takt time to balance capacity with demand, not to pressure the team. And they always ask whether an investment targets the flow's real problem.
+
+## Checklist
+
+- [ ] The VSM was built by walking the real process.
+- [ ] Work and waiting times are measured.
+- [ ] Each activity is classified.
+- [ ] Wastes are identified with TIMWOODS.
+- [ ] Flow efficiency has been calculated.
+- [ ] Takt time has been calculated.
+- [ ] Cycle times are compared with takt.
+- [ ] Improvements target waits first.
+
+:::callout[Key idea]{type="key"}
+The biggest leverage lies in waits, not in speeding up tasks. With 10% flow efficiency, halving work time cuts lead time by 5%; halving waits cuts it by 45%.
 :::

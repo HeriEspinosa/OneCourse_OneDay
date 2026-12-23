@@ -2,50 +2,87 @@
 title: Mapeo de flujo de valor, 8 desperdicios y takt time
 slug: flujo-de-valor-y-desperdicios
 objective: Mapear un flujo de valor (VSM), clasificar desperdicios TIMWOODS y calcular eficiencia de flujo y takt time en una operación real.
-minutes: 45
+minutes: 50
 ---
 
-## Ver el flujo completo antes de optimizar tareas
+## Situación real
 
-La mayoría de los esfuerzos de mejora fracasan porque aceleran tareas aisladas mientras las órdenes pasan el 90 % del tiempo detenidas en colas. El **Value Stream Mapping (VSM)**, derivado de los diagramas de flujo de material e información de Toyota y difundido por Mike Rother y John Shook en *Learning to See*, traza cada paso que transforma una solicitud del cliente en un resultado entregado: tanto el flujo físico o digital como el flujo de información que dispara cada etapa.
+Rosa es jefa de operaciones del almacén de Distribuciones Mediterráneo, que sirve material sanitario a farmacias. Los pedidos tardan cinco días de media en salir y los clientes se quejan. La dirección ha aprobado comprar una máquina que reduce el tiempo de empaquetado de 10 a 7 minutos por pedido. Antes de firmar, Rosa decide seguir un pedido real desde que entra hasta que sale del almacén. Descubre que el pedido pasa casi todo el tiempo esperando: a que alguien valide el crédito del cliente, a que se agrupe con otros pedidos, a que se libere la zona de expedición. El empaquetado no era el problema.
 
-Un VSM riguroso nunca se dibuja de memoria en una sala de juntas. Se construye caminando el proceso real (*gemba*), cronometrando tiempos activos, midiendo inventarios acumulados entre etapas y registrando tasas reales de retrabajo. En cada actividad se distinguen tres categorías: **valor agregado (VA)** —transformación por la que el cliente paga y bien hecha a la primera—, **no valor necesario (NNVA)** —controles regulatorios o fiscales exigidos— y **desperdicio puro (NVA)**.
+## El concepto
 
-## Los 8 desperdicios Lean (TIMWOODS)
+**Ver el flujo completo antes de optimizar tareas.** La mayoría de los esfuerzos de mejora aceleran tareas aisladas mientras el trabajo pasa la mayor parte del tiempo parado en colas. El **mapa de flujo de valor** (*Value Stream Mapping*, VSM), difundido por Mike Rother y John Shook en *Learning to See*, dibuja cada paso desde la petición del cliente hasta la entrega, con los tiempos, las esperas y los flujos de información.
 
-Toyota clasificó originalmente siete desperdicios (*muda*) y la práctica Lean moderna incorporó el octavo: el talento desaprovechado. Reconocerlos por categoría evita confundir síntomas con causas:
+Un VSM se construye **caminando el proceso real** (*gemba*), no de memoria en una sala: se cronometran los tiempos de trabajo, se cuentan los pedidos acumulados entre etapas y se registran los retrabajos. Cada actividad se clasifica como:
 
-| Letra | Desperdicio | Señal típica en logística, planta o salud |
+- **Valor añadido:** transforma el producto o servicio de una forma que el cliente pagaría.
+- **Necesaria sin valor añadido:** no aporta valor directo, pero hoy no se puede eliminar (por ejemplo, un control legal).
+- **Desperdicio:** se puede eliminar.
+
+**Los 8 desperdicios (TIMWOODS).** Toyota describió siete desperdicios (*muda*) y la práctica Lean moderna añadió un octavo, el talento desaprovechado:
+
+| Letra | Desperdicio | Ejemplo |
 |---|---|---|
-| **T** | Transporte | Mover insumos, muestras clínicas o archivos entre bodegas o sistemas sin transformarlos |
-| **I** | Inventario | Stock ocioso, lotes sin revisar o cientos de tickets acumulados que ocultan defectos |
-| **M** | Movimiento | Desplazamientos innecesarios de personal o saltos manuales entre seis pantallas ERP |
-| **W** | Espera | Órdenes detenidas por aprobaciones, resultados de laboratorio o liberación de lotes |
-| **O** | Sobreproducción | Producir antes o en lotes mayores a la demanda real; genera los otros siete desperdicios |
-| **O** | Sobreprocesamiento | Doble captura de datos, firmas redundantes o precisión superior a la requerida |
-| **D** | Defectos | Errores de surtido, facturas rechazadas, retrabajos o devoluciones por daño |
-| **S** | Talento desaprovechado | Ignorar las observaciones del equipo operativo al rediseñar turnos o procedimientos |
+| **T** | Transporte | Mover material o documentos sin transformarlos |
+| **I** | Inventario | Stock parado, pedidos acumulados que esconden errores |
+| **M** | Movimiento | Desplazamientos innecesarios de personas o saltos entre seis pantallas |
+| **W** | Espera | Pedidos parados por aprobaciones o recursos |
+| **O** | Sobreproducción | Producir antes o más de lo que pide la demanda |
+| **O** | Sobreprocesamiento | Doble registro de datos, firmas redundantes |
+| **D** | Defectos | Errores, devoluciones, retrabajo |
+| **S** | Talento desaprovechado | Ignorar las ideas de quienes hacen el trabajo |
 
-Taiichi Ohno señaló la **sobreproducción** como el peor desperdicio porque crea inventario artificial, consume capacidad de transporte, exige espacio adicional y esconde defectos hasta que el lote completo falla.
+Taiichi Ohno consideraba la **sobreproducción** el peor desperdicio, porque genera los demás: inventario, transporte, espacio y defectos ocultos.
 
-## Eficiencia de flujo y takt time
-
-La **eficiencia de flujo** mide qué proporción del tiempo total de entrega (*lead time*) corresponde a trabajo real de valor agregado:
+**Eficiencia de flujo y takt time.**
 
 ```text
-Eficiencia de flujo (%) = (Tiempo de valor agregado / Lead time total) × 100
-Takt time = Tiempo operativo neto disponible / Demanda del cliente en el periodo
+Eficiencia de flujo (%) = tiempo de valor añadido ÷ tiempo total de entrega × 100
+Takt time = tiempo disponible neto ÷ demanda del cliente en el periodo
 ```
 
-En operaciones administrativas, logísticas o clínicas sin optimizar, la eficiencia de flujo suele situarse entre el 5 % y el 15 %. Por otro lado, el **takt time** marca el ritmo al que la demanda exige completar una unidad. No es una métrica interna de velocidad: se compara contra el **tiempo de ciclo** (*cycle time*) de cada estación. Si el tiempo de ciclo supera el takt time, la operación acumula atrasos; si es muy inferior sin disciplina pull, el equipo produce en exceso.
+En procesos administrativos y logísticos sin mejorar, la eficiencia de flujo suele estar entre el 5 % y el 15 %. El **takt time** marca el ritmo al que la demanda exige completar una unidad. No es una meta de velocidad: se compara con el **tiempo de ciclo** de cada paso. Si un paso tarda más que el takt, no da abasto; si tarda mucho menos, puede estar sobredimensionado.
 
-Compara estos antipatrones frecuentes con el criterio Lean:
+## Ejemplo trabajado
 
-- ✗ **Optimizar un paso rápido:** invertir capital en recortar un 30 % el tiempo de empaque (de 10 a 7 minutos) cuando el pedido espera 3 días por validación documental.
-- ✓ **Atacar las colas primero:** eliminar traspasos y aprobaciones redundantes que concentran el 85 % del lead time total.
-- ✗ **Confundir takt time con velocidad de máquina:** exigir a los operarios «bajar el takt time» añadiendo personal.
-- ✓ **Alinear ciclo al takt:** ajustar el tiempo de ciclo mediante balanceo de carga para igualar el ritmo real de la demanda.
+Rosa dibuja el VSM del pedido de una farmacia:
 
-:::callout[Dónde vive el mayor apalancamiento del VSM]{type="key"}
-En un proceso con 10 % de eficiencia de flujo, reducir a la mitad el tiempo activo de trabajo solo recorta el lead time en un 5 %. En cambio, reducir a la mitad el tiempo de espera entre estaciones recorta el lead time total en un 45 %, casi siempre sin inversión en maquinaria nueva.
+1. **Tiempo total de entrega:** 5 días laborables de 8 horas = 40 horas.
+2. **Tiempo de valor añadido:** preparar, empaquetar y etiquetar suman 3 horas en el conjunto de la operación.
+3. **Eficiencia de flujo:** 3 ÷ 40 = **7,5 %**.
+4. **Dónde está el tiempo:** 16 horas esperando la validación de crédito, 12 horas esperando que se agrupen pedidos para la ruta y 6 horas esperando espacio en expedición.
+5. **Takt time:** el almacén tiene 450 minutos netos al día y 300 pedidos diarios: 450 ÷ 300 = **1,5 minutos por pedido**.
+
+Si se compra la máquina, el tiempo total apenas baja: 3 minutos menos por pedido en un proceso de 40 horas. En cambio, automatizar la validación de crédito para clientes habituales y crear dos salidas de ruta al día eliminaría unas 22 horas de espera.
+
+Rosa presenta el VSM a la dirección, se aplaza la compra de la máquina y, en dos meses, el tiempo total baja de 5 a 2 días.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Acelerar un paso rápido | Las esperas siguen dominando | Atacar primero las colas |
+| Dibujar el VSM de memoria | Refleja cómo se cree que funciona | Caminar el proceso real |
+| Confundir takt time con velocidad | Se añade personal sin sentido | Comparar el tiempo de ciclo con el takt |
+| Ignorar a quien hace el trabajo | Talento desaprovechado | Incluir al equipo en el mapa |
+| Producir en lotes grandes | Genera inventario y esconde errores | Lotes ajustados a la demanda |
+| Medir solo tiempos de trabajo | No se ve la espera | Medir el tiempo total de entrega |
+
+## Criterio profesional
+
+Quien mejora operaciones con criterio mira el flujo completo antes de tocar una tarea. Construye el mapa observando el trabajo real, con datos y con las personas que lo hacen. Distingue el valor añadido del desperdicio y busca primero las esperas, que suelen concentrar la mayor parte del tiempo. Usa el takt time para equilibrar la capacidad con la demanda, no para presionar al equipo. Y se pregunta siempre si una inversión ataca el verdadero problema del flujo.
+
+## Checklist
+
+- [ ] El VSM se ha construido caminando el proceso real.
+- [ ] Están medidos los tiempos de trabajo y de espera.
+- [ ] Cada actividad está clasificada.
+- [ ] Los desperdicios están identificados con TIMWOODS.
+- [ ] Se ha calculado la eficiencia de flujo.
+- [ ] Se ha calculado el takt time.
+- [ ] Los tiempos de ciclo se comparan con el takt.
+- [ ] Las mejoras atacan primero las esperas.
+
+:::callout[Idea clave]{type="key"}
+El mayor apalancamiento está en las esperas, no en acelerar tareas. Con una eficiencia de flujo del 10 %, reducir a la mitad el tiempo de trabajo recorta el plazo total un 5 %; reducir a la mitad las esperas lo recorta un 45 %.
 :::

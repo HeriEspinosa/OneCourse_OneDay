@@ -5,41 +5,73 @@ objective: Diagnose team delivery health using the 5 DORA metrics and the SPACE 
 minutes: 50
 ---
 
-## Why naive engineering metrics backfire
+## The real-world situation
 
-Measuring engineering by lines of code, story points, or commit counts warps behavior: it rewards bloated diffs, artificial task splitting, and neglecting long-term architecture. To diagnose a delivery system with empirical rigor, modern engineering leaders pair the **5 DORA metrics** (delivery system health) with the **SPACE framework** (multidimensional developer productivity and sustainability).
+Daniel is an Engineering Manager at Logitrack, a shipment tracking software. Leadership asks Daniel to "measure the team's productivity" and suggests a dashboard with pull requests per person. A month later, pull requests have doubled, but they are smaller than useful, nobody wants to take on the complex database migration, and two senior people have stopped reviewing others' code because "it does not count." Customer deliveries are as slow as ever and the team is upset. Daniel needs to measure something else.
 
-## The 5 current DORA metrics
+## The concept
 
-DORA research (Google Cloud) established that speed and stability reinforce each other: elite teams improve both by shrinking batch sizes and automating testing and deployment. Beyond the classic four metrics, the fifth metric—**Deployment Rework Rate**—exposes the hidden capacity lost to unplanned firefighting in production.
+**Why naive metrics fail.** Lines of code, story points or commit counts reward inflating changes and fragmenting work, and penalize architecture, mentoring and technical debt. A rigorous diagnosis combines two frameworks: **DORA**, for the delivery system, and **SPACE**, for productivity in a broad sense.
 
-| DORA metric | Axis | What it measures | What degradation signals |
+**The 5 DORA metrics.** DORA research (Google Cloud) showed that speed and stability are not opposed: the best-performing teams improve both with small batches and automation. A fifth metric, rework rate, was added to the four classic ones.
+
+| Metric | Axis | What it measures | What it signals if it worsens |
 |---|---|---|---|
-| **Deployment Frequency** | Throughput | How often a team successfully ships changes to production | Oversized batches, release fear, or manual approval gates |
-| **Lead Time for Changes** | Throughput | Elapsed time from commit to running in production | Review bottlenecks, slow CI pipelines, or cross-team coupling |
-| **Failed Deployment Recovery Time** | Stability | Time to restore service after a **failed deployment** (distinct from unrelated outages) | Manual rollbacks, missing feature flags, or poor observability |
-| **Change Fail Rate** | Stability | Percentage of deployments causing production failure or degradation | Flaky tests, tight module coupling, or missing canary rollouts |
-| **Deployment Rework Rate** | Stability | Share of **unplanned** deployments shipped to fix bugs or incidents | Active technical debt quietly consuming planned roadmap capacity |
+| **Deployment frequency** | Throughput | How often changes are deployed to production | Large batches, fear of deploying, manual approvals |
+| **Change lead time** | Throughput | From commit to production | Stuck reviews, slow continuous integration, dependencies |
+| **Failed deployment recovery time** | Stability | How long it takes to restore service after a failed deployment | Manual rollbacks, no feature flags, poor observability |
+| **Change fail rate** | Stability | % of deployments that cause a production failure | Fragile tests, coupling, no gradual rollouts |
+| **Rework rate** | Stability | % of unplanned deployments to fix incidents | Technical debt consuming capacity |
 
-**Change Fail Rate** and **Deployment Rework Rate** complement each other: when a single bad release triggers four emergency hotfix deployments to stabilize production, Change Fail Rate flags the faulty release while Deployment Rework Rate reveals how much total deployment capacity vanished into reactive rework.
+Change fail rate and rework rate complement each other: if one faulty deployment forces four urgent fixes, the first counts one failure, while the second shows how much effort went into firefighting.
 
-## The SPACE framework: five dimensions of productivity
+**The SPACE framework.** Proposed by Nicole Forsgren and co-authors, it reminds us that productivity has five dimensions and recommends combining at least three, mixing tool data with short surveys:
 
-Even healthy DORA numbers can mask heroics and silent burnout. The **SPACE framework** (Forsgren et al.) closes that blind spot by combining metrics across **at least three dimensions**, blending automated system telemetry with lightweight team perception surveys:
+- **Satisfaction and well-being:** with tools, cognitive load, signs of burnout.
+- **Performance:** impact on users and the business, not code volume.
+- **Activity:** number of actions; only meaningful alongside other dimensions.
+- **Communication and collaboration:** review time, documentation quality, coordination between teams.
+- **Efficiency and flow:** focus time, continuous integration stability, few hand-offs.
 
-- **Satisfaction and well-being:** developer satisfaction with tools, cognitive load, and early burnout indicators.
-- **Performance:** customer and business outcomes (reliability, adoption, retention), never raw code output.
-- **Activity:** counts of observable actions (PRs, deploys, reviews); meaningful only alongside other dimensions.
-- **Communication and collaboration:** code review turnaround, onboarding clarity, and cross-squad flow.
-- **Efficiency and flow:** uninterrupted focus time, CI reliability, and low handoff friction.
+**Goodhart's law.** When a measure becomes a target, it ceases to be a good measure. Using these metrics to **rank people** or calculate bonuses causes exactly what Daniel saw: chopped-up changes, avoided hard tasks, less mentoring and hidden incidents. Metrics diagnose the **system** at team level, never judge individuals.
 
-## Goodhart's Law and responsible measurement
+## Worked example
 
-**Goodhart's Law** states that *"when a measure becomes a target, it ceases to be a good measure."* Turning DORA or activity metrics into **individual leaderboards** or bonus criteria breaks collaboration: engineers split trivial changes into dozens of PRs, avoid messy refactoring or mentoring, and under-report incidents to keep Change Fail Rate artificially low.
+Daniel removes the per-person dashboard and proposes another approach to the team:
 
-- `✗` Publishing a weekly engineer leaderboard by merged PRs and tying quarterly bonuses to individual Lead Time.
-- `✓` Reviewing the 5 DORA metrics alongside a quarterly SPACE pulse (focus time, CI friction, well-being) at squad level to fund systemic improvements.
+1. **DORA at team level.** Deployment frequency: twice a week. Lead time: 6 days. Recovery: 4 hours. Change fail rate: 18%. Rework rate: 22%.
+2. **A quarterly five-question SPACE survey.** 70% of the team say they lose more than an hour a day waiting for continuous integration, and satisfaction with tools is 2.1 out of 5.
+3. **Joint diagnosis.** Integration tests take 45 minutes and fail intermittently. That lengthens lead time, pushes people to batch changes and raises the fail rate.
+4. **Investment.** The team spends a quarter parallelizing and stabilizing the tests.
 
-:::callout[Diagnose systems, never rank individuals]{type="warning"}
-DORA and SPACE measure the health of a **sociotechnical system** at the team or value-stream level. The moment an Engineering Manager turns them into an individual scorecard, both team trust and data integrity collapse.
+Result: lead time falls to 2 days, change fail rate to 9% and satisfaction with tools rises to 3.8. Daniel presents these team figures to leadership instead of pull request counts.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Counting lines, commits or pull requests | Rewards inflating and splitting | DORA at team level |
+| Ranking people by metrics | Goodhart's law: they get gamed | Use them only to diagnose the system |
+| Tying bonuses to DORA | Incidents get hidden | Separate metrics from pay |
+| Looking only at speed | Stability is sacrificed | Balance throughput and stability |
+| Forgetting the team | Speed at the cost of burnout | Add SPACE with surveys |
+| Measuring without acting | Tiring and improves nothing | Each metric leads to a decision |
+
+## Professional judgment
+
+People who measure engineering with judgment measure systems, not people. They combine throughput and stability metrics with the team's experience and explain each figure in context. They review the data with the team itself to find bottlenecks and decide investments. They refuse to turn metrics into rankings or bonuses, even when asked, and explain why. And they present team results to leadership that connect to the business.
+
+## Checklist
+
+- [ ] The 5 DORA metrics are measured at team level.
+- [ ] At least three SPACE dimensions are covered.
+- [ ] Tool data and surveys are combined.
+- [ ] No metric is used to rank people.
+- [ ] Metrics are not tied to bonuses.
+- [ ] They are reviewed with the team.
+- [ ] Each metric leads to an improvement decision.
+- [ ] Throughput and stability are balanced.
+
+:::callout[Key idea]{type="key"}
+DORA and SPACE diagnose the delivery system and the team's experience. As soon as they are used to judge people, the data stops being reliable and trust is lost.
 :::

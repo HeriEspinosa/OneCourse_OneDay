@@ -5,67 +5,104 @@ objective: Implement data quality tests and contracts in dbt and SQL to catch du
 minutes: 50
 ---
 
-## How data tests work in dbt
+## The real-world situation
 
-In dbt, a **data test** is a `SELECT` query written to find rows that **violate** an assertion. If the query returns **zero rows**, the test passes; if it returns one or more rows, the test fails and surfaces the exact offending records.
+Sofía is an *analytics* engineer at a ticketing platform. One Friday, the revenue dashboard showed 30% more sales than the day before. Marketing had already celebrated the campaign when finance spotted the problem: a re-export from the order system had duplicated 18,000 rows in `stg_pedidos`. The join with customers multiplied the amounts and the *mart* was published with inflated figures.
 
-This turns every assumption about your warehouse data into an automated check that runs in Pull Requests (CI) and on every production build.
+That same week, another team changed the type of `importe` from numeric to text in a model feeding three dashboards. Nobody noticed until the charts came up empty. Neither error was hard to detect; nobody had simply written the checks.
 
-## The four core generic tests
+## The concept
 
-dbt ships with four built-in generic tests you declare in YAML on any column:
+### How data tests work in dbt
+
+In dbt, a **data test** is a `SELECT` query that looks for rows that **violate** a rule. If it returns zero rows, it passes; if it returns any, it fails and shows exactly the problem records. Every assumption about the data becomes an automatic check on *pull requests* and on every production run.
+
+### The four essential generic tests
 
 | Test | What it checks | Failure it prevents |
 |---|---|---|
-| `not_null` | No `NULL` values in the column | Missing keys or incomplete metrics |
-| `unique` | No repeated values in the key | Broken grain and silent fan-out traps in joins |
-| `relationships` | Every value exists in a parent table | Orphan foreign keys (cloud warehouses rarely enforce `FK`s) |
-| `accepted_values` | Values stay inside a closed list | Undocumented backend statuses breaking filters and KPIs |
+| `not_null` | No `NULL` in the column | Lost keys or incomplete metrics |
+| `unique` | No repeated values in the key | Grain duplication and fan-out in joins |
+| `relationships` | Every value exists in the parent table | Orphan foreign keys (*warehouses* rarely enforce `FK`) |
+| `accepted_values` | Values within a closed catalog | New statuses that break filters and KPIs |
 
-For composite primary keys, test the full combination (such as `dbt_utils.unique_combination_of_columns`) or hash it into a deterministic surrogate key tested with `unique` and `not_null`.
+For composite keys, use `dbt_utils.unique_combination_of_columns` or a deterministic surrogate key with `unique` and `not_null`.
 
-## Singular tests and severity levels
+### Singular tests and severity
 
-When a business rule spans multiple columns or tables—for example, *no paid order may have an amount less than or equal to zero*—write it as a **singular test**: a standalone `.sql` file in `tests/` that selects only failing rows.
+When a rule spans columns or tables (*no paid order may have an amount less than or equal to zero*), write it as a **singular test**: a `.sql` file in `tests/` that returns only the offending rows.
 
-Keep **`severity: error`** on critical invariants (grain uniqueness, non-null keys, referential integrity) so bad data cannot propagate downstream. Reserve **`severity: warn`** or thresholds (`warn_if`, `error_if`) for non-blocking statistical anomalies.
+Use **`severity: error`** for critical invariants (grain uniqueness, non-null keys, referential integrity) to stop propagation. Keep **`severity: warn`** or the `warn_if` and `error_if` thresholds for alerts that must not block.
 
-## Model contracts and versions
+### Model contracts and versions
 
-Data tests validate **row values** after a model builds; **model contracts** (`contract: { enforced: true }`) enforce the **schema interface** (exact column names, data types, and constraints such as `not_null`) at build time. If a refactor drops a column or silently casts `numeric` to `text`, the build fails immediately before breaking downstream dashboards or consumer models. For shared models (`access: public`), pair contracts with explicit `versions` to migrate consumers safely.
+Tests validate **content** after the model is built. **Contracts** (`contract: { enforced: true }`) validate the **interface**: column names, types and constraints at build time. If a change drops a column or turns `numeric` into `text`, the build fails before it breaks consumers. For public models (`access: public`), combine contracts with **versions** to migrate consumers without outages.
 
 ```yaml
 models:
-  - name: fct_orders
+  - name: fct_pedidos
     config:
       contract:
         enforced: true
     columns:
-      - name: order_id
+      - name: pedido_id
         data_type: int
         constraints: [{ type: not_null }]
         data_tests: [unique, not_null]
-      - name: customer_id
+      - name: cliente_id
         data_type: int
         data_tests:
           - not_null
           - relationships:
               arguments:
-                to: ref('dim_customers')
-                field: customer_id
-      - name: status
+                to: ref('dim_clientes')
+                field: cliente_id
+      - name: estado
         data_type: text
         data_tests:
           - accepted_values:
               arguments:
-                values: ['paid', 'pending', 'cancelled']
+                values: ['pagado', 'pendiente', 'cancelado']
 ```
 
-## Execution order across the DAG
+### `dbt build` versus `run` then `test`
 
-- **✗ Anti-pattern:** running `dbt run` across the whole project and calling `dbt test` afterward. If `stg_orders` receives duplicate rows, marts and dashboards are already overwritten with inflated numbers before the alert fires.
-- **✓ Safe pattern:** run **`dbt build`**, which executes and tests each node in topological order; when an error-severity test fails in staging, dbt automatically skips downstream models.
+Running a full `dbt run` and then `dbt test` publishes first and checks later. **`dbt build`** runs and tests each node in order: if a `severity: error` test fails in staging, child models are skipped and corrupt data never reaches the *marts*.
 
-:::callout[Testing the grain is non-negotiable]{type="warning"}
-Every model participating in a `JOIN` must declare at least `unique` and `not_null` on its grain key. Without those two tests, a silent duplicate in staging can multiply revenue metrics across the entire company.
+## Worked example
+
+Sofía added `unique` and `not_null` to `pedido_id` in `stg_pedidos` and `relationships` against `dim_clientes`. When the re-export was reproduced in development, the uniqueness test failed on the 18,000 duplicated rows and `dbt build` skipped `fct_pedidos`: the dashboard would have kept the previous day's data instead of showing false figures.
+
+For statuses, `accepted_values` caught the new `reembolsado` (refunded) status the following month, which the *mart* would otherwise have silently excluded from net revenue. For the model feeding the dashboards, Sofía enforced the contract and declared it `access: public`. When the other team changed a type again, their *pull request* failed in CI with a clear message and the conversation happened before deploying, not after.
+
+Sofía also wrote a singular test: no `pagado` (paid) order with `importe <= 0`. The first run found 42 test orders that had leaked in from the ticketing system's pre-production environment.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Consequence | Alternative |
+|---|---|---|
+| Full `dbt run` with `dbt test` at the end | Corrupt data published before it is detected | `dbt build` |
+| Grain keys without `unique` and `not_null` | Duplicates that multiply amounts | Both tests on every join key |
+| `severity: error` on statistical alerts | CI blocked by noise | `warn` or thresholds for non-critical checks |
+| Shared models without a contract | Type changes that break dashboards | Contracts and versions on public models |
+| Tests nobody reviews when they warn | Warnings ignored out of habit | An owner and an action for every warning |
+
+## Professional judgment
+
+Test the assumptions that, if they fail, change a business decision: grain, keys, status catalogs and amounts. You do not need to test every column; you do need to test the ones holding up the figures someone will present.
+
+Distinguish between breaking and warning. A duplicate in the grain key must stop publication; a 5% drop in daily volume deserves a warning with an owner, not a block.
+
+## Checklist
+
+- [ ] Every grain key has `unique` and `not_null`.
+- [ ] Foreign keys have `relationships`.
+- [ ] Status fields have `accepted_values`.
+- [ ] Cross-column rules are singular tests.
+- [ ] Public models have contracts and versions.
+- [ ] I use `dbt build` in CI and production.
+- [ ] Every test has a deliberately chosen severity.
+
+:::callout[Key idea]{type="key"}
+Tests check content and contracts check shape. With `dbt build`, a critical failure in staging stops publication before corrupt data reaches a dashboard, and a contract makes the breaking change fail in the *pull request*, not in production.
 :::

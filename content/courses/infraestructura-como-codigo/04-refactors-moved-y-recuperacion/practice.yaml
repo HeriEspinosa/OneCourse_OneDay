@@ -2,205 +2,458 @@ type: SIMULATION
 content:
   es:
     title: Refactoriza la base de datos de producción sin cortes
-    intro: 'Gestionas el estado de producción de un SaaS de pagos en AWS. Debes modularizar `aws_db_instance.orders`, absorber una réplica creada en consola y mover la base de datos a un estado `data/` aislado sin tiempo de inactividad.'
+    intro: Gestionas el estado de producción de un SaaS de pagos en AWS. Debes modularizar `aws_db_instance.orders` (600 GB de pedidos), absorber una réplica creada en consola y mover las bases de datos a un estado `data/` aislado, sin tiempo de inactividad. El código se aplica en `dev`, `staging` y `prod`.
     competencies:
-      - { id: integridad, label: Integridad de datos }
-      - { id: declarativo, label: Gestión declarativa del estado }
-      - { id: gobernanza, label: Gobernanza y auditoría }
+      - id: integridad
+        label: Integridad de datos
+      - id: declarativo
+        label: Gestión declarativa del estado
+      - id: gobernanza
+        label: Gobernanza y auditoría
     start: inicio
     nodes:
       inicio:
-        text: 'Mueves `aws_db_instance.orders[0]` dentro de `module.database.aws_db_instance.this["orders"]` para reemplazar `count` por `for_each`. Al abrir el PR, el plan muestra `1 to add, 0 to change, 1 to destroy`. ¿Qué haces?'
+        text: La PR que mueve `aws_db_instance.orders[0]` a `module.database.aws_db_instance.this["orders"]` muestra en producción `1 to add, 0 to change, 1 to destroy`. ¿Qué haces?
         choices:
-          - text: 'Añadir un bloque declarativo `moved {}` entre ambas direcciones, confirmar `lifecycle { prevent_destroy = true }` y relanzar el plan para verificar `has moved` con `0 to destroy`.'
-            next: replica_manual
-            effects: { integridad: 2, declarativo: 2, gobernanza: 2 }
-            feedback: 'Correcto: `moved {}` actualiza la dirección en el estado vía PR sin tocar la instancia real y es repetible en `dev`, `staging` y `prod`.'
-          - text: 'Ejecutar `tofu state mv` directamente desde tu portátil contra producción para ahorrar tiempo y luego volver a correr CI.'
+          - text: Añadir un bloque `moved` con la dirección antigua y la nueva, y repetir el plan en los tres entornos.
+            next: moved_ok
+            effects: &a1
+              integridad: 2
+              declarativo: 2
+            feedback: El cambio de dirección queda declarado, revisable y repetible en cada entorno.
+          - text: Ejecutar `tofu state mv` desde tu portátil sobre el estado de producción.
             next: atajo_cli
-            effects: { declarativo: -1, gobernanza: -2 }
-            feedback: 'Modificaste el estado de producción fuera de Git y sin revisión; el cambio queda desincronizado respecto a `staging` y rompe la trazabilidad.'
-          - text: 'Aprobar y ejecutar `apply` confiando en que el snapshot nocturno permitirá restaurar los datos después.'
-            next: final_destruccion
-            effects: { integridad: -3 }
+            effects: &a2
+              declarativo: -1
+              gobernanza: -2
+            feedback: Funciona en un entorno, pero sin revisión ni registro, y los demás siguen igual.
+          - text: "Aprobar: es solo un refactor de código."
+            next: bloqueo_prevent
+            effects: &a3
+              integridad: -2
+              gobernanza: -1
+            feedback: El plan decía que iba a destruir la base de datos de pedidos.
+      bloqueo_prevent:
+        text: "El `apply` falla: la base de datos tiene `prevent_destroy = true` y el motor se niega a borrarla. ¿Qué haces?"
+        choices:
+          - text: Entender el aviso, añadir el bloque `moved` y repetir el plan en todos los entornos.
+            next: moved_ok
+            effects: &a4
+              integridad: 2
+              declarativo: 1
+            feedback: La red de seguridad funcionó; ahora corriges la causa.
+          - text: Quitar `prevent_destroy` para que el refactor pueda continuar.
+            next: final_desastre
+            effects: &a5
+              integridad: -3
+            feedback: Sin la protección, el siguiente `apply` borra la base de datos de pedidos.
+          - text: Pedir ayuda a otra persona del equipo antes de tocar nada.
+            next: moved_ok
+            effects: &a6
+              integridad: 1
+              gobernanza: 1
+            feedback: Entre los dos identificáis que falta el bloque `moved`.
       atajo_cli:
-        text: 'Tras ejecutar `state mv` en local, auditoría señala una escritura de estado sin PR y `staging` falla al aplicar la misma rama porque allí la dirección no cambió. ¿Cómo corriges el rumbo?'
+        text: Producción ya tiene la dirección nueva, pero el plan de `dev` en la CI vuelve a mostrar `1 to destroy`, y nadie más sabe qué cambiaste. ¿Qué haces?
         choices:
-          - text: 'Añadir el bloque `moved {}` al repositorio para que los entornos restantes migren solos y acordar continuar toda la refactorización de forma declarativa vía PR.'
-            next: replica_manual
-            effects: { declarativo: 1, gobernanza: 1 }
-            feedback: 'Buena recuperación: en producción el bloque `moved` será un no-op limpio y en `staging` aplicará la migración sin comandos manuales.'
-          - text: 'Ejecutar `state rm` en `app/` y `import` manual en `data/` desde el portátil sin eliminar primero la definición HCL en `app/`.'
-            next: final_doble_dueno
-            effects: { integridad: -2, declarativo: -2, gobernanza: -2 }
-      replica_manual:
-        text: 'Antes de separar estados, descubres una réplica de lectura (`orders-prod-ro-01`) creada manualmente en la consola de AWS durante un pico de tráfico la semana pasada. Recibe el 40 % de las consultas y no existe en el estado.'
+          - text: Añadir el bloque `moved` al código para que todos los entornos se concilien igual, y documentarlo en la PR.
+            next: moved_ok
+            effects: &a7
+              declarativo: 2
+              gobernanza: 1
+            feedback: En producción el bloque no hace nada, porque ya está movido; en los demás entornos, sí.
+          - text: Repetir `state mv` a mano en `dev` y `staging`.
+            next: moved_ok
+            effects: &a8
+              declarativo: -2
+              gobernanza: -1
+            feedback: Funciona hoy, pero el siguiente entorno o la siguiente persona repetirán el problema.
+          - text: Restaurar el estado de producción desde el versionado del bucket y hacer el cambio con `moved`.
+            next: moved_ok
+            effects: &a9
+              declarativo: 1
+              gobernanza: 1
+            feedback: Vuelves a un punto conocido y repites el cambio de forma declarativa.
+      moved_ok:
+        text: Los tres planes muestran `has moved to` y `0 to destroy`. Ahora toca la réplica de lectura `orders-prod-ro-01`, creada en la consola hace meses. ¿Cómo la incorporas?
         choices:
-          - text: 'Declarar un bloque `import { to = ... id = "orders-prod-ro-01" }` junto a su HCL (o `-generate-config-out`), revisar en `plan` que marque `1 to import, 0 to destroy` y fusionar vía PR.'
+          - text: Escribir su HCL en el módulo y un bloque `import` con su identificador, y planificar hasta ver `0 to destroy`.
+            next: import_ajuste
+            effects: &a10
+              declarativo: 2
+              gobernanza: 1
+            feedback: La adopción queda revisada en la PR y verificada en el plan.
+          - text: Ejecutar `tofu import` desde tu portátil.
+            next: import_ajuste
+            effects: &a11
+              gobernanza: -1
+            feedback: Es posible, pero sin revisión ni repetibilidad en otros entornos.
+          - text: "Dejarla fuera del código: ya funciona."
             next: separar_estado
-            effects: { integridad: 2, declarativo: 2, gobernanza: 1 }
-            feedback: 'Exacto: `import {}` incorpora el recurso vivo con vista previa del plan antes de modificar el estado.'
-          - text: 'Borrar `orders-prod-ro-01` desde la consola de AWS para eliminar el drift de inmediato y dejar la cuenta igual que Git.'
-            next: final_caida_lecturas
-            effects: { integridad: -3 }
-          - text: 'Dejarla fuera de IaC para siempre para no complicar el refactor.'
+            effects: &a12
+              declarativo: -2
+              gobernanza: -1
+            feedback: Sigue siendo un recurso sin dueño en el código y fuera de cualquier revisión.
+      import_ajuste:
+        text: "El plan del `import` muestra `# forces replacement`: el código declara `db.r6g.large` y la réplica real es `db.r6g.xlarge`. ¿Qué haces?"
+        choices:
+          - text: Alinear el HCL con la configuración real y repetir el plan hasta `1 to import, 0 to destroy`.
             next: separar_estado
-            effects: { gobernanza: -2 }
-            feedback: 'La réplica sigue viva, pero sin gestión declarativa queda expuesta a drift de seguridad y configuración.'
+            effects: &a13
+              integridad: 2
+              declarativo: 1
+            feedback: Importar significa adoptar lo que existe, no cambiarlo de paso.
+          - text: "Aplicar igualmente: es una réplica y no perderá datos."
+            next: replica_recreada
+            effects: &a14
+              integridad: -2
+            feedback: Recrear la réplica deja sin lecturas a los informes durante su resincronización.
+          - text: Añadir `ignore_changes = all` para que el plan no muestre diferencias.
+            next: separar_estado
+            effects: &a15
+              declarativo: -2
+            feedback: El código deja de describir el recurso real y ya no gestiona sus cambios.
+      replica_recreada:
+        text: La réplica se destruye y recrea. Durante 40 minutos los informes financieros fallan mientras se sincroniza. ¿Qué haces después?
+        choices:
+          - text: Añadir una política sobre el plan que bloquee reemplazos de `aws_db_instance` sin aprobación y continuar.
+            next: separar_estado
+            effects: &a16
+              gobernanza: 2
+              integridad: 1
+            feedback: Conviertes el error en una protección automática.
+          - text: "Seguir sin cambios: ya está hecho."
+            next: separar_estado
+            effects: &a17
+              gobernanza: -1
+            feedback: Nada impide que el próximo reemplazo afecte a la base de datos principal.
+          - text: Revertir todo el refactor para empezar de cero.
+            next: separar_estado
+            effects: &a18
+              declarativo: -1
+            feedback: Deshaces trabajo correcto sin abordar la causa.
       separar_estado:
-        text: 'Ahora debes mover la base de datos desde el estado monolítico `app/` hacia un nuevo estado aislado `data/` sin causar corte. `moved` no cruza archivos de estado distintos. ¿Qué secuencia ejecutas?'
+        text: Toca mover las bases de datos del estado `app/` a un estado `data/` propio. `moved` no sirve entre estados. ¿Cómo lo haces?
         choices:
-          - text: 'Validar en seco el HCL y el bloque `import` en `data/` (sin `apply`), aplicar `removed { lifecycle { destroy = false } }` en `app/` verificando `will be forgotten`, y por último aplicar `import` en `data/`.'
-            next: verificacion_plan
-            effects: { integridad: 2, declarativo: 2, gobernanza: 2 }
-            feedback: 'Secuencia impecable: validas el destino antes de soltar el origen y nunca dejas dos estados gobernando el mismo RDS a la vez.'
-          - text: 'Importar el RDS en `data/` y dejar también el recurso en `app/` «por seguridad» durante un mes.'
-            next: final_doble_dueno
-            effects: { integridad: -2, declarativo: -2 }
-          - text: 'Eliminar el bloque `resource` en `app/` sin bloque `removed` y aplicar para liberar el recurso antes de importarlo en `data/`.'
-            next: final_destruccion
-            effects: { integridad: -3 }
-      verificacion_plan:
-        text: 'Ya desvinculaste `app/` con `will be forgotten`. Al ejecutar `plan` del `import` en `data/`, el resumen indica: `1 to import, 1 to add, 0 to change, 1 to destroy` porque `identifier` dice `"orders-prod-v2"` frente al real `"orders-prod"` (`# forces replacement`). ¿Cuál es tu decisión?'
+          - text: Verificar snapshot y versionado, planificar los `import` en `data/` en seco, desvincular en `app/` con `removed` y `destroy = false`, y después aplicar el `import`.
+            next: verificacion
+            effects: &a19
+              integridad: 2
+              declarativo: 2
+            feedback: Cada paso es reversible hasta el último momento.
+          - text: Borrar los bloques `resource` de `app/` e importarlos en `data/`.
+            next: borrado_accidental
+            effects: &a20
+              integridad: -2
+            feedback: Sin `removed`, quitar el bloque significa destruir el recurso.
+          - text: Copiar a mano la parte del estado de un archivo a otro en el bucket.
+            next: estado_duplicado
+            effects: &a21
+              declarativo: -2
+              gobernanza: -2
+            feedback: Editar el estado a mano es frágil y no deja rastro revisable.
+      borrado_accidental:
+        text: El plan de `app/` muestra `2 to destroy` sobre las dos bases de datos. ¿Qué haces?
         choices:
-          - text: 'Frenar el despliegue, corregir `identifier` y los atributos inmutables en `data/` hasta obtener `1 to import, 0 to add, 0 to change, 0 to destroy`, aplicar y retirar el bloque `import` en un PR de limpieza.'
+          - text: Detenerte y añadir bloques `removed` con `destroy = false` hasta que el plan muestre `will be forgotten`.
+            next: verificacion
+            effects: &a22
+              integridad: 2
+              declarativo: 1
+            feedback: Leer la línea de resumen evitó perder los datos.
+          - text: "Aplicar: el `import` en `data/` lo recuperará."
+            next: final_desastre
+            effects: &a23
+              integridad: -3
+            feedback: "Un `import` no recupera una base de datos borrada: adopta una que existe."
+          - text: Probar primero en `dev` aplicando el plan tal cual.
+            next: verificacion
+            effects: &a24
+              integridad: -1
+              gobernanza: -1
+            feedback: Pierdes la base de datos de `dev` y sus datos de prueba, pero descubres el error antes de producción.
+      estado_duplicado:
+        text: Ahora los dos estados gestionan las mismas bases de datos. Un `apply` en `app/` revierte un parámetro que el equipo de datos cambió desde `data/`. ¿Qué haces?
+        choices:
+          - text: Desvincular los recursos de `app/` con `removed` y `destroy = false`, y dejar `data/` como único dueño.
+            next: verificacion
+            effects: &a25
+              declarativo: 2
+              integridad: 1
+            feedback: Un recurso vivo solo puede tener un estado que lo gestione.
+          - text: Dejarlo así y coordinar por chat quién aplica cada vez.
+            next: final_fragil
+            effects: &a26
+              declarativo: -2
+              gobernanza: -2
+            feedback: Tarde o temprano, dos cambios contradictorios llegarán a producción.
+          - text: Borrar el archivo de estado de `app/` y recrearlo.
+            next: verificacion
+            effects: &a27
+              gobernanza: -2
+              declarativo: -1
+            feedback: Pierdes el registro de todo lo demás que gestionaba `app/` y tienes que reimportarlo.
+      verificacion:
+        text: Todo está preparado para aplicar la separación en los tres entornos. ¿Cómo lo ejecutas?
+        choices:
+          - text: Comprobar snapshot y `prevent_destroy`, verificar `0 to destroy` en cada plan y aplicar en orden `dev`, `staging` y `prod`.
+            next: limpieza
+            effects: &a28
+              integridad: 2
+              gobernanza: 1
+            feedback: Cada entorno valida el siguiente.
+          - text: Aplicar directamente en producción el viernes a las 18:00 para terminar antes del fin de semana.
+            next: limpieza
+            effects: &a29
+              integridad: -1
+              gobernanza: -1
+            feedback: Sale bien, pero sin validación previa y con poca gente disponible si algo fallaba.
+          - text: Aplicar los tres entornos en paralelo para ahorrar tiempo.
+            next: limpieza
+            effects: &a30
+              integridad: -1
+            feedback: Si algo fallaba, habría fallado en todos los entornos a la vez.
+      limpieza:
+        text: La separación está aplicada en los tres entornos. ¿Cómo cierras el trabajo?
+        choices:
+          - text: PR de limpieza que retira los bloques `import` y `removed`, una política que bloquea borrados de bases de datos y un runbook del procedimiento.
             next: final_ideal
-            effects: { integridad: 2, declarativo: 2, gobernanza: 2 }
-          - text: 'Ejecutar `apply` igual: al tratarse de un bloque `import`, el motor nunca destruye el recurso importado.'
-            next: final_destruccion
-            effects: { integridad: -3 }
-          - text: 'Añadir `lifecycle { ignore_changes = all }` al RDS en `data/` para silenciar cualquier diferencia de forma permanente.'
-            next: final_ciego
-            effects: { gobernanza: -2, declarativo: -1 }
+            effects: &a31
+              gobernanza: 2
+              declarativo: 1
+            feedback: El código queda limpio y el siguiente refactor tiene guía y protección.
+          - text: Dejar los bloques temporales en el código indefinidamente.
+            next: final_bueno
+            effects: &a32
+              declarativo: -1
+            feedback: No rompe nada, pero confunde a quien llegue después.
+          - text: Cerrar sin documentar nada.
+            next: final_fragil
+            effects: &a33
+              gobernanza: -2
+            feedback: El conocimiento se queda en tu cabeza y el próximo refactor empieza de cero.
       final_ideal:
-        text: Fin de la migración.
+        text: Fin del refactor.
         ending:
-          title: Refactor cero cortes y 100 % auditable
-          text: 'Combinaste `moved`, `import` y `removed` con `destroy = false`, verificaste `0 to destroy` en cada plan y aislaste el estado de datos sin perder una sola transacción.'
+          title: Refactor impecable
+          text: Modularizaste, adoptaste la réplica y separaste los estados sin tocar un byte de datos, con cada paso revisado en PR y protecciones automáticas para el futuro.
           score: 1
-      final_ciego:
-        text: Fin de la migración.
+      final_bueno:
+        text: Fin del refactor.
         ending:
-          title: Datos a salvo, pero infraestructura a ciegas
-          text: 'Evitaste el reemplazo inmediato, pero `ignore_changes = all` desactiva la gestión real del recurso y oculta futuros cambios críticos de seguridad o capacidad. Lo correcto es alinear el HCL con el recurso real.'
-          score: 0.6
-      final_doble_dueno:
-        text: Fin de la migración.
+          title: Objetivo cumplido con deuda
+          text: Los datos están a salvo y la estructura es correcta, pero quedan restos temporales o pasos poco gobernados que alguien tendrá que ordenar.
+          score: 0.7
+      final_fragil:
+        text: Fin del refactor.
         ending:
-          title: Doble propiedad y conflicto entre estados
-          text: 'Mantener el mismo RDS gestionado por dos estados provoca que los despliegues de `app/` y `data/` se sobrescriban mutuamente y puedan disparar un `destroy` inesperado.'
+          title: Estado frágil
+          text: La base de datos sobrevivió, pero hay estados que se pisan o un procedimiento que nadie más sabe repetir. El próximo cambio puede provocar el incidente que hoy esquivaste.
           score: 0.4
-      final_caida_lecturas:
-        text: Fin de la migración.
+      final_desastre:
+        text: Fin del refactor.
         ending:
-          title: Caída de lecturas en producción
-          text: 'Borrar un recurso creado manualmente sin comprobar su tráfico saturó la instancia primaria. Antes de eliminar drift vivo, se audita su uso y se incorpora con `import {}`.'
-          score: 0.3
-      final_destruccion:
-        text: Fin de la migración.
-        ending:
-          title: Destrucción de la base de datos de producción
-          text: 'Aplicar un plan con `1 to destroy` (o borrar un recurso sin `removed { lifecycle { destroy = false } }`) destruyó la instancia en producción. Un `import` con un atributo `forces replacement` reemplaza el recurso en el mismo `apply`.'
-          score: 0.1
+          title: Base de datos destruida
+          text: La base de datos de pedidos se borró en producción. Toca restaurar desde snapshot, con horas de indisponibilidad y pedidos que conciliar a mano.
+          score: 0.15
   en:
     title: Refactor the production database with zero downtime
-    intro: 'You own production IaC for a payments SaaS on AWS. You must move `aws_db_instance.orders` into a module, adopt a console-created read replica, and migrate the database to an isolated `data/` state with zero downtime.'
+    intro: You own production IaC for a payments SaaS on AWS. You must move `aws_db_instance.orders` (600 GB of orders) into a module, adopt a console-created read replica, and migrate the databases to an isolated `data/` state with zero downtime. The code is applied in `dev`, `staging` and `prod`.
     competencies:
-      - { id: integridad, label: Data integrity }
-      - { id: declarativo, label: Declarative state management }
-      - { id: gobernanza, label: Governance and auditability }
+      - id: integridad
+        label: Data integrity
+      - id: declarativo
+        label: Declarative state management
+      - id: gobernanza
+        label: Governance and auditability
     start: inicio
     nodes:
       inicio:
-        text: 'You move `aws_db_instance.orders[0]` into `module.database.aws_db_instance.this["orders"]` to migrate from `count` to `for_each`. On the PR, `plan` prints `1 to add, 0 to change, 1 to destroy`. What do you do?'
+        text: The PR that moves `aws_db_instance.orders[0]` to `module.database.aws_db_instance.this["orders"]` shows `1 to add, 0 to change, 1 to destroy` in production. What do you do?
         choices:
-          - text: 'Add a declarative `moved {}` block between the old and new addresses, confirm `lifecycle { prevent_destroy = true }`, and re-run `plan` to verify `has moved` with `0 to destroy`.'
-            next: replica_manual
-            effects: { integridad: 2, declarativo: 2, gobernanza: 2 }
-            feedback: 'Spot on: `moved {}` updates state through PR review without touching the live RDS instance and replays cleanly across `dev`, `staging`, and `prod`.'
-          - text: 'Run `tofu state mv` directly from your laptop against production to save time, then re-run CI.'
+          - text: Add a `moved` block with the old and new addresses, and rerun the plan in all three environments.
+            next: moved_ok
+            effects: *a1
+            feedback: The address change is declared, reviewable and repeatable in every environment.
+          - text: Run `tofu state mv` from your laptop against the production state.
             next: atajo_cli
-            effects: { declarativo: -1, gobernanza: -2 }
-            feedback: 'You mutated production state out of band without review; `staging` is now out of sync and the audit trail is broken.'
-          - text: 'Approve and run `apply`, trusting the nightly snapshot to restore data afterward.'
-            next: final_destruccion
-            effects: { integridad: -3 }
+            effects: *a2
+            feedback: It works in one environment, but with no review or record, and the others stay as they were.
+          - text: "Approve it: it is only a code refactor."
+            next: bloqueo_prevent
+            effects: *a3
+            feedback: The plan said it was going to destroy the orders database.
+      bloqueo_prevent:
+        text: "The `apply` fails: the database has `prevent_destroy = true` and the engine refuses to delete it. What do you do?"
+        choices:
+          - text: Understand the warning, add the `moved` block and rerun the plan in every environment.
+            next: moved_ok
+            effects: *a4
+            feedback: The safety net worked; now you fix the cause.
+          - text: Remove `prevent_destroy` so the refactor can continue.
+            next: final_desastre
+            effects: *a5
+            feedback: Without the protection, the next `apply` deletes the orders database.
+          - text: Ask a teammate for help before touching anything.
+            next: moved_ok
+            effects: *a6
+            feedback: Together you identify the missing `moved` block.
       atajo_cli:
-        text: 'After running `state mv` locally, security audit flags an unreviewed state write and `staging` fails on the same branch because its address never changed. How do you recover?'
+        text: Production already has the new address, but the `dev` plan in CI shows `1 to destroy` again, and nobody else knows what you changed. What do you do?
         choices:
-          - text: 'Commit the `moved {}` block so remaining environments migrate cleanly and continue the rest of the refactor declaratively via PR.'
-            next: replica_manual
-            effects: { declarativo: 1, gobernanza: 1 }
-            feedback: 'Good recovery: in production the `moved` block is a harmless no-op while `staging` migrates automatically without manual CLI commands.'
-          - text: 'Run manual `state rm` in `app/` and manual `import` in `data/` from your laptop without removing the HCL resource block in `app/` first.'
-            next: final_doble_dueno
-            effects: { integridad: -2, declarativo: -2, gobernanza: -2 }
-      replica_manual:
-        text: 'Before splitting states, you find a read replica (`orders-prod-ro-01`) created manually in the AWS Console during last week''s traffic spike. It serves 40% of read traffic and is absent from state.'
+          - text: Add the `moved` block to the code so every environment reconciles the same way, and document it in the PR.
+            next: moved_ok
+            effects: *a7
+            feedback: In production the block is a no-op, since it is already moved; in the other environments, it applies.
+          - text: Repeat `state mv` by hand in `dev` and `staging`.
+            next: moved_ok
+            effects: *a8
+            feedback: It works today, but the next environment or person will hit the same problem.
+          - text: Restore the production state from bucket versioning and make the change with `moved`.
+            next: moved_ok
+            effects: *a9
+            feedback: You return to a known point and repeat the change declaratively.
+      moved_ok:
+        text: All three plans show `has moved to` and `0 to destroy`. Next is the read replica `orders-prod-ro-01`, created in the console months ago. How do you bring it in?
         choices:
-          - text: 'Declare an `import { to = ... id = "orders-prod-ro-01" }` block with matching HCL (or `-generate-config-out`), verify `1 to import, 0 to destroy` in `plan`, and merge via PR.'
+          - text: Write its HCL in the module and an `import` block with its identifier, and plan until you see `0 to destroy`.
+            next: import_ajuste
+            effects: *a10
+            feedback: The adoption is reviewed in the PR and verified in the plan.
+          - text: Run `tofu import` from your laptop.
+            next: import_ajuste
+            effects: *a11
+            feedback: It is possible, but with no review or repeatability in other environments.
+          - text: "Leave it out of the code: it already works."
             next: separar_estado
-            effects: { integridad: 2, declarativo: 2, gobernanza: 1 }
-            feedback: 'Right choice: `import {}` adopts the live replica with a full plan preview before mutating state.'
-          - text: 'Delete `orders-prod-ro-01` in the AWS Console right away so live AWS matches Git.'
-            next: final_caida_lecturas
-            effects: { integridad: -3 }
-          - text: 'Leave it unmanaged forever so it does not slow down the refactor.'
+            effects: *a12
+            feedback: It remains an ownerless resource outside the code and any review.
+      import_ajuste:
+        text: "The `import` plan shows `# forces replacement`: the code declares `db.r6g.large` and the real replica is `db.r6g.xlarge`. What do you do?"
+        choices:
+          - text: Align the HCL with the real configuration and rerun the plan until `1 to import, 0 to destroy`.
             next: separar_estado
-            effects: { gobernanza: -2 }
-            feedback: 'The replica keeps serving traffic, but leaving it unmanaged invites security and configuration drift.'
+            effects: *a13
+            feedback: Importing means adopting what exists, not changing it along the way.
+          - text: "Apply anyway: it is a replica and will not lose data."
+            next: replica_recreada
+            effects: *a14
+            feedback: Recreating the replica leaves reports without reads while it resyncs.
+          - text: Add `ignore_changes = all` so the plan shows no differences.
+            next: separar_estado
+            effects: *a15
+            feedback: The code stops describing the real resource and no longer manages its changes.
+      replica_recreada:
+        text: The replica is destroyed and recreated. For 40 minutes, financial reports fail while it syncs. What do you do next?
+        choices:
+          - text: Add a plan policy that blocks `aws_db_instance` replacements without approval, and continue.
+            next: separar_estado
+            effects: *a16
+            feedback: You turn the mistake into an automatic protection.
+          - text: "Carry on without changes: it is done."
+            next: separar_estado
+            effects: *a17
+            feedback: Nothing prevents the next replacement from hitting the primary database.
+          - text: Revert the whole refactor to start over.
+            next: separar_estado
+            effects: *a18
+            feedback: You undo correct work without addressing the cause.
       separar_estado:
-        text: 'Now you must move the database out of the monolithic `app/` state into an isolated `data/` state with zero downtime. `moved` cannot cross state boundaries. Which sequence do you follow?'
+        text: Time to move the databases from the `app/` state to their own `data/` state. `moved` does not work across states. How do you do it?
         choices:
-          - text: 'Dry-run the matching HCL and `import` plan in `data/` (no apply), apply `removed { lifecycle { destroy = false } }` in `app/` confirming `will be forgotten`, then apply `import` in `data/`.'
-            next: verificacion_plan
-            effects: { integridad: 2, declarativo: 2, gobernanza: 2 }
-            feedback: 'Textbook cross-state migration: you validate the target before detaching the source and never let two states own the same RDS instance.'
-          - text: 'Import the RDS into `data/` while keeping the resource in `app/` "just in case" for a month.'
-            next: final_doble_dueno
-            effects: { integridad: -2, declarativo: -2 }
-          - text: 'Delete the `resource` block in `app/` without a `removed` block and apply so `data/` can import it next.'
-            next: final_destruccion
-            effects: { integridad: -3 }
-      verificacion_plan:
-        text: '`app/` has cleanly forgotten the instance. When you run `plan` for the `import` in `data/`, the summary prints `1 to import, 1 to add, 0 to change, 1 to destroy` because `identifier` is set to `"orders-prod-v2"` instead of live `"orders-prod"` (`# forces replacement`). What do you do?'
+          - text: Check snapshot and versioning, dry-run the `import` plan in `data/`, detach in `app/` with `removed` and `destroy = false`, then apply the `import`.
+            next: verificacion
+            effects: *a19
+            feedback: Every step stays reversible until the last moment.
+          - text: Delete the `resource` blocks from `app/` and import them in `data/`.
+            next: borrado_accidental
+            effects: *a20
+            feedback: Without `removed`, deleting the block means destroying the resource.
+          - text: Copy that part of the state from one file to the other in the bucket by hand.
+            next: estado_duplicado
+            effects: *a21
+            feedback: Editing state by hand is fragile and leaves no reviewable trail.
+      borrado_accidental:
+        text: The `app/` plan shows `2 to destroy` on both databases. What do you do?
         choices:
-          - text: 'Halt the apply, align `identifier` and immutable attributes in `data/` until `plan` prints `1 to import, 0 to add, 0 to change, 0 to destroy`, apply, and remove the `import` block in a follow-up PR.'
+          - text: Stop and add `removed` blocks with `destroy = false` until the plan shows `will be forgotten`.
+            next: verificacion
+            effects: *a22
+            feedback: Reading the summary line saved the data.
+          - text: "Apply: the `import` in `data/` will recover it."
+            next: final_desastre
+            effects: *a23
+            feedback: "An `import` does not recover a deleted database: it adopts one that exists."
+          - text: Try it in `dev` first by applying the plan as is.
+            next: verificacion
+            effects: *a24
+            feedback: You lose the `dev` database and its test data, but find the error before production.
+      estado_duplicado:
+        text: Now both states manage the same databases. An `apply` in `app/` reverts a parameter the data team changed from `data/`. What do you do?
+        choices:
+          - text: Detach the resources from `app/` with `removed` and `destroy = false`, leaving `data/` as the sole owner.
+            next: verificacion
+            effects: *a25
+            feedback: A live resource must have exactly one state managing it.
+          - text: Leave it and coordinate over chat who applies each time.
+            next: final_fragil
+            effects: *a26
+            feedback: Sooner or later, two conflicting changes will reach production.
+          - text: Delete the `app/` state file and recreate it.
+            next: verificacion
+            effects: *a27
+            feedback: You lose the record of everything else `app/` managed and must reimport it.
+      verificacion:
+        text: Everything is ready to apply the split in all three environments. How do you run it?
+        choices:
+          - text: "Check the snapshot and `prevent_destroy`, verify `0 to destroy` in every plan, and apply in order: `dev`, `staging`, `prod`."
+            next: limpieza
+            effects: *a28
+            feedback: Each environment validates the next one.
+          - text: Apply straight to production on Friday at 18:00 to finish before the weekend.
+            next: limpieza
+            effects: *a29
+            feedback: It goes fine, but with no prior validation and few people around if something had failed.
+          - text: Apply all three environments in parallel to save time.
+            next: limpieza
+            effects: *a30
+            feedback: If something had failed, it would have failed in every environment at once.
+      limpieza:
+        text: The split is applied in all three environments. How do you wrap up?
+        choices:
+          - text: A cleanup PR removing the `import` and `removed` blocks, a policy that blocks database deletions, and a runbook of the procedure.
             next: final_ideal
-            effects: { integridad: 2, declarativo: 2, gobernanza: 2 }
-          - text: 'Run `apply` anyway: because it uses an `import` block, the engine will never replace the imported resource.'
-            next: final_destruccion
-            effects: { integridad: -3 }
-          - text: 'Add `lifecycle { ignore_changes = all }` to the RDS resource in `data/` to silence diffs permanently.'
-            next: final_ciego
-            effects: { gobernanza: -2, declarativo: -1 }
+            effects: *a31
+            feedback: The code is clean, and the next refactor has a guide and protection.
+          - text: Leave the temporary blocks in the code indefinitely.
+            next: final_bueno
+            effects: *a32
+            feedback: It breaks nothing, but confuses whoever comes next.
+          - text: Close without documenting anything.
+            next: final_fragil
+            effects: *a33
+            feedback: The knowledge stays in your head, and the next refactor starts from scratch.
       final_ideal:
-        text: End of the migration.
+        text: End of the refactor.
         ending:
-          title: Zero-downtime, fully auditable refactor
-          text: 'You combined `moved`, `import`, and `removed` with `destroy = false`, verified `0 to destroy` on every plan, and isolated the data state without dropping a single transaction.'
+          title: A flawless refactor
+          text: You modularized, adopted the replica and split the states without touching a byte of data, with every step reviewed in a PR and automatic protections for the future.
           score: 1
-      final_ciego:
-        text: End of the migration.
+      final_bueno:
+        text: End of the refactor.
         ending:
-          title: Data survived, but IaC is now blind
-          text: 'You avoided immediate replacement, yet `ignore_changes = all` disables real lifecycle management and hides future security or capacity drift. Always align HCL to the live resource instead.'
-          score: 0.6
-      final_doble_dueno:
-        text: End of the migration.
+          title: Goal met, with debt
+          text: The data is safe and the structure is right, but temporary leftovers or poorly governed steps remain for someone to tidy up.
+          score: 0.7
+      final_fragil:
+        text: End of the refactor.
         ending:
-          title: Split-brain ownership across two states
-          text: 'Having both `app/` and `data/` manage the same RDS instance causes competing writes and risks an unexpected destroy during routine deploys.'
+          title: A fragile state
+          text: The database survived, but states overlap or the procedure is something nobody else can repeat. The next change may cause the incident you dodged today.
           score: 0.4
-      final_caida_lecturas:
-        text: End of the migration.
+      final_desastre:
+        text: End of the refactor.
         ending:
-          title: Production read outage
-          text: 'Deleting a console-created resource without checking traffic overloaded the primary database. Always inspect live usage and adopt needed resources with `import {}`.'
-          score: 0.3
-      final_destruccion:
-        text: End of the migration.
-        ending:
-          title: Production database destroyed
-          text: 'Applying a plan with `1 to destroy`—or deleting a resource block without `removed { lifecycle { destroy = false } }`—destroyed the production instance. An `import` combined with a `forces replacement` diff replaces the resource in the very same `apply`.'
-          score: 0.1
+          title: Database destroyed
+          text: The orders database was deleted in production. It must be restored from a snapshot, with hours of downtime and orders to reconcile by hand.
+          score: 0.15

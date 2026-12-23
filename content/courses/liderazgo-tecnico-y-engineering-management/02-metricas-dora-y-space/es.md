@@ -5,41 +5,73 @@ objective: Diagnosticar la salud de entrega de un equipo combinando las 5 métri
 minutes: 50
 ---
 
-## Por qué fallan las métricas ingenuas de ingeniería
+## Situación real
 
-Medir ingeniería por líneas de código, puntos de historia o cantidad de commits distorsiona el trabajo real: premia inflar cambios, fragmentar entregas artificialmente y descuidar la arquitectura. Para diagnosticar el sistema de entrega con rigor empírico, el estándar de la industria combina las **5 métricas DORA** (sistema de entrega) con el **marco SPACE** (sostenibilidad y productividad multidimensional).
+Daniel es Engineering Manager en Logitrack, un software de seguimiento de envíos. La dirección le pide «medir la productividad» del equipo y le sugiere un panel con el número de *pull requests* por persona. Al mes, los *pull requests* se han duplicado, pero son más pequeños de lo útil, nadie quiere coger la migración compleja de la base de datos y dos personas veteranas han dejado de revisar código de los demás porque «no cuenta». Las entregas a clientes siguen igual de lentas y el equipo está molesto. Daniel necesita medir otra cosa.
 
-## Las 5 métricas DORA vigentes
+## El concepto
 
-La investigación de DORA (Google Cloud) demostró que velocidad y estabilidad no son polos opuestos: los equipos de alto desempeño mejoran ambas reduciendo el tamaño de los lotes y automatizando pruebas y despliegues. Al cuarteto clásico se sumó una quinta métrica clave, **Deployment Rework Rate**, que hace visible el coste oculto de apagar fuegos en producción.
+**Por qué fallan las métricas ingenuas.** Líneas de código, puntos de historia o número de *commits* premian inflar cambios y fragmentar el trabajo, y castigan la arquitectura, la mentoría y la deuda técnica. Para diagnosticar con rigor se combinan dos marcos: **DORA**, para el sistema de entrega, y **SPACE**, para la productividad en sentido amplio.
 
-| Métrica DORA | Eje | Qué mide exactamente | Qué alerta su deterioro |
+**Las 5 métricas DORA.** La investigación de DORA (Google Cloud) mostró que velocidad y estabilidad no se oponen: los equipos con mejores resultados mejoran ambas con lotes pequeños y automatización. A las cuatro métricas clásicas se sumó una quinta, la tasa de retrabajo.
+
+| Métrica | Eje | Qué mide | Qué indica si empeora |
 |---|---|---|---|
-| **Deployment Frequency** | Flujo (*Throughput*) | Frecuencia con la que el equipo despliega cambios con éxito a producción | Lotes gigantes, miedo a desplegar o aprobaciones manuales |
-| **Lead Time for Changes** | Flujo (*Throughput*) | Tiempo desde que un commit entra al repositorio hasta llegar a producción | Revisiones bloqueadas, CI lento o dependencias entre squads |
-| **Failed Deployment Recovery Time** | Estabilidad | Tiempo en restaurar el servicio tras un **despliegue fallido** (no caídas ajenas) | Rollbacks manuales, falta de *feature flags* o baja observabilidad |
-| **Change Fail Rate** | Estabilidad | Porcentaje de despliegues que causan degradación o fallo en producción | Pruebas frágiles, acoplamiento entre módulos o falta de *canary* |
-| **Deployment Rework Rate** | Estabilidad | Porcentaje de despliegues **no planificados** dedicados a corregir incidentes o regresiones | Deuda técnica activa devorando capacidad planificada |
+| **Frecuencia de despliegue** | Flujo | Cada cuánto se despliegan cambios a producción | Lotes grandes, miedo a desplegar, aprobaciones manuales |
+| **Tiempo de entrega de cambios** | Flujo | Del *commit* a producción | Revisiones atascadas, integración continua lenta, dependencias |
+| **Tiempo de recuperación tras un despliegue fallido** | Estabilidad | Cuánto se tarda en restaurar el servicio tras un despliegue que falla | Vueltas atrás manuales, falta de interruptores de funcionalidad, poca observabilidad |
+| **Tasa de fallo de cambios** | Estabilidad | % de despliegues que causan un fallo en producción | Pruebas frágiles, acoplamiento, falta de despliegues graduales |
+| **Tasa de retrabajo** | Estabilidad | % de despliegues no planificados para corregir incidentes | Deuda técnica que consume la capacidad |
 
-**Change Fail Rate** y **Deployment Rework Rate** se complementan: si un único despliegue defectuoso obliga a lanzar cuatro *hotfixes* urgentes para estabilizar el sistema, el Change Fail Rate registra un fallo, mientras que el Deployment Rework Rate expone que gran parte del esfuerzo real del equipo se fue en retrabajo reactivo.
+La tasa de fallo y la de retrabajo se complementan: si un despliegue defectuoso obliga a lanzar cuatro correcciones urgentes, la primera cuenta un fallo, mientras que la segunda muestra cuánto esfuerzo se ha ido en apagar fuegos.
 
-## El marco SPACE: productividad en cinco dimensiones
+**El marco SPACE.** Propuesto por Nicole Forsgren y otros autores, recuerda que la productividad tiene cinco dimensiones y recomienda combinar al menos tres, mezclando datos de herramientas con encuestas breves:
 
-Incluso con métricas DORA saludables, un equipo puede sostener la velocidad a base de horas extra y desgaste. El marco **SPACE** (Forsgren et al.) corrige ese punto ciego exigiendo combinar **al menos tres dimensiones**, mezclando telemetría objetiva con encuestas breves al equipo:
+- **Satisfacción y bienestar:** con las herramientas, carga cognitiva, señales de agotamiento.
+- **Rendimiento:** impacto en usuarios y negocio, no volumen de código.
+- **Actividad:** número de acciones; solo tiene sentido junto a otras dimensiones.
+- **Comunicación y colaboración:** tiempo de revisión, calidad de la documentación, coordinación entre equipos.
+- **Eficiencia y flujo:** tiempo de concentración, estabilidad de la integración continua, pocas esperas.
 
-- **Satisfaction and well-being:** satisfacción con herramientas, carga cognitiva y señales tempranas de *burnout*.
-- **Performance:** impacto en el usuario y resultados de negocio (fiabilidad, conversión, retención), nunca volumen de código.
-- **Activity:** conteo de acciones (PRs, despliegues, revisiones); útil solo como contexto junto a otras dimensiones.
-- **Communication and collaboration:** latencia en *code reviews*, calidad documental y fluidez entre equipos.
-- **Efficiency and flow:** tiempo de foco sin interrupciones, estabilidad de CI y minimización de *handoffs*.
+**La ley de Goodhart.** Cuando una medida se convierte en objetivo, deja de ser una buena medida. Usar estas métricas para **clasificar a personas** o calcular bonos provoca exactamente lo que vivió Daniel: cambios troceados, tareas difíciles evitadas, menos mentoría e incidentes ocultos. Las métricas sirven para diagnosticar el **sistema** a nivel de equipo, nunca para juzgar a individuos.
 
-## La Ley de Goodhart y el uso ético de métricas
+## Ejemplo trabajado
 
-La **Ley de Goodhart** advierte que *«cuando una medida se convierte en objetivo, deja de ser una buena medida»*. Usar métricas DORA o de actividad para **rankear individuos** o calcular bonos destruye al equipo: incentiva partir cambios triviales en diez PRs, evitar tareas de deuda técnica complejas, dejar de mentorizar y ocultar incidentes para maquillar el Change Fail Rate.
+Daniel retira el panel por persona y propone otro enfoque al equipo:
 
-- `✗` Publicar un ranking semanal de ingenieros por número de PRs fusionados y atar el bono trimestral al Lead Time individual.
-- `✓` Revisar en equipo las 5 métricas DORA junto a una encuesta trimestral SPACE (foco, fricción en CI, bienestar) para financiar mejoras del sistema.
+1. **DORA a nivel de equipo.** Frecuencia de despliegue: dos veces por semana. Tiempo de entrega: 6 días. Recuperación: 4 horas. Tasa de fallo: 18 %. Tasa de retrabajo: 22 %.
+2. **Encuesta SPACE trimestral** de cinco preguntas. El 70 % del equipo dice perder más de una hora al día esperando a la integración continua, y la satisfacción con las herramientas es de 2,1 sobre 5.
+3. **Diagnóstico conjunto.** Las pruebas de integración tardan 45 minutos y fallan de forma intermitente. Eso alarga el tiempo de entrega, empuja a agrupar cambios y sube la tasa de fallo.
+4. **Inversión.** El equipo dedica un trimestre a paralelizar y estabilizar las pruebas.
 
-:::callout[Métricas para diagnosticar sistemas, jamás para juzgar personas]{type="warning"}
-Las métricas DORA y SPACE miden la salud del **sistema sociotécnico** a nivel de equipo o flujo de valor. En el instante en que un Engineering Manager las usa como marcador individual, pierde tanto la confianza del equipo como la validez de los datos.
+Resultado: el tiempo de entrega baja a 2 días, la tasa de fallo al 9 % y la satisfacción con las herramientas sube a 3,8. Daniel presenta a la dirección estas cifras de equipo en lugar del número de *pull requests*.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Contar líneas, *commits* o *pull requests* | Premia inflar y trocear | DORA a nivel de equipo |
+| Clasificar a personas por métricas | Ley de Goodhart: se manipulan | Usarlas solo para diagnosticar el sistema |
+| Ligar bonos a DORA | Se ocultan incidentes | Separar métricas y retribución |
+| Mirar solo la velocidad | Se sacrifica la estabilidad | Equilibrar flujo y estabilidad |
+| Olvidar al equipo | Velocidad a costa de agotamiento | Añadir SPACE con encuestas |
+| Medir sin actuar | Cansa sin mejorar nada | Cada métrica lleva a una decisión |
+
+## Criterio profesional
+
+Quien mide ingeniería con criterio mide sistemas, no personas. Combina métricas de flujo y estabilidad con la experiencia del equipo, y explica cada cifra con su contexto. Revisa los datos con el propio equipo para encontrar cuellos de botella y decidir inversiones. Se niega a convertir las métricas en rankings o bonos, aunque se lo pidan, y explica por qué. Y presenta a la dirección resultados de equipo que conectan con el negocio.
+
+## Checklist
+
+- [ ] Se miden las 5 métricas DORA a nivel de equipo.
+- [ ] Hay al menos tres dimensiones de SPACE.
+- [ ] Se combinan datos de herramientas y encuestas.
+- [ ] Ninguna métrica se usa para clasificar personas.
+- [ ] Las métricas no están ligadas a bonos.
+- [ ] Se revisan con el equipo.
+- [ ] Cada métrica lleva a una decisión de mejora.
+- [ ] Se equilibran flujo y estabilidad.
+
+:::callout[Idea clave]{type="key"}
+DORA y SPACE diagnostican el sistema de entrega y la experiencia del equipo. En cuanto se usan para juzgar a personas, los datos dejan de ser fiables y se pierde la confianza.
 :::

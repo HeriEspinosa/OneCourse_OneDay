@@ -5,45 +5,72 @@ objective: Modelar Value Objects inmutables, Agregados con invariantes y eventos
 minutes: 50
 ---
 
-## Diseño estratégico: Bounded Contexts y Lenguaje Ubicuo
+## Situación real
 
-El error más costoso al adoptar **Domain-Driven Design (DDD)** es empezar por patrones tácticos (clases y repositorios) antes de trazar **Bounded Contexts**. Un Bounded Context es una frontera semántica explícita dentro de la cual un modelo y su **Lenguaje Ubicuo** tienen un único significado sin ambigüedad.
+Pilar es arquitecta en una plataforma de pedidos para distribuidores. El modelo de datos es una tabla `orders` con cuarenta columnas y un objeto `Order` sin comportamiento: cualquier servicio modifica sus campos directamente. El total del pedido se recalcula en cinco sitios con fórmulas ligeramente distintas, hay pedidos con líneas en euros y en dólares sumadas como si fueran la misma moneda y un proceso nocturno modificó pedidos ya confirmados.
 
-En una empresa SaaS o de comercio electrónico, la palabra `Producto` no representa lo mismo en todos los equipos: en *Catálogo* tiene descripción, fotos y categorías; en *Inventario* tiene SKU, peso y ubicación en almacén; en *Facturación* tiene código fiscal y precio unitario. Intentar construir una única entidad canónica `Product` o `User` compartida por toda la compañía acopla equipos, despliegues y migraciones de esquema.
+Además, «cliente» significa cosas distintas para cada equipo: para ventas es una empresa con condiciones comerciales, para facturación un titular fiscal y para soporte una persona de contacto. Las reuniones se pierden en malentendidos y el código intenta cubrir los tres significados con un único objeto enorme. Pilar quiere un modelo que haga imposibles los estados incorrectos.
 
-Cuando un contexto necesita datos de un sistema externo o legado, interpone una **Anti-Corruption Layer (ACL)**: un traductor que convierte contratos ajenos a tu lenguaje ubicuo para impedir que modelos externos contaminen tu dominio.
+## El concepto
 
-## Bloques tácticos: Value Objects, Entidades y Agregados
+**Lenguaje ubicuo y Bounded Contexts.** El diseño guiado por el dominio (DDD) parte de usar en el código el mismo lenguaje que los expertos del negocio. Como un término puede significar cosas distintas en áreas distintas, el sistema se divide en **Bounded Contexts**: fronteras dentro de las cuales cada término tiene un único significado. «Cliente» en Ventas y «titular» en Facturación son modelos diferentes, conectados por traducciones explícitas.
 
-| Bloque táctico | Identidad | Mutabilidad | Responsabilidad principal |
-|---|---|---|---|
-| **Value Object** | Ninguna; igualdad por atributos | **Inmutable** (`readonly` / `Object.freeze`) | Encapsular validación y aritmética (`Money`, `Email`, `DateRange`) |
-| **Entidad** | Identificador continuo (`orderId`) | Mutable mediante métodos | Seguir el ciclo de vida de un concepto con historia propia |
-| **Agregado** | La de su **Aggregate Root** | Solo mutable a través de la raíz | Frontera transaccional que protege **invariantes** de negocio |
+**Relaciones entre contextos.** Un **mapa de contextos** documenta cómo se relacionan: cliente-proveedor, lenguaje publicado (un contrato de eventos estable) o **capa anticorrupción**, que traduce el modelo de un sistema externo o heredado para que no contamine el propio.
 
-Regla operativa de Vaughn Vernon: mantén los Agregados pequeños, referencia otros Agregados solo por **identificador** (nunca por referencias de objeto anidadas) y coordina consistencia entre Agregados distintos de forma eventual mediante **Eventos de Dominio**.
+**Bloques de construcción tácticos.**
 
-## Modelo rico frente a modelo anémico y eventos de dominio
+| Bloque | Qué lo define | Ejemplo |
+|---|---|---|
+| **Value Object** | Inmutable, sin identidad, igual por valor | `Money { amountCents, currency }` |
+| **Entidad** | Identidad que persiste aunque cambien sus atributos | Línea de pedido, cliente |
+| **Agregado** | Grupo de objetos con una raíz que protege sus invariantes | `Order` con sus líneas |
+| **Evento de dominio** | Hecho pasado e inmutable | `OrderConfirmed` |
 
-- `✗` **Modelo anémico:** objetos con propiedades públicas modificables desde servicios externos (`order.status = 'CONFIRMED'`), donde cualquier llamador puede saltarse las reglas de negocio.
-- `✓` **Modelo rico:** el estado permanece encapsulado y las transiciones ocurren mediante métodos con intención de negocio (`order.addItem(...)`, `order.confirm()`) que validan invariantes y registran **Eventos de Dominio** inmutables en pasado (`OrderConfirmed`, `ItemAdded`), listos para publicarse tras persistir el cambio (habitualmente mediante el patrón *Transactional Outbox*).
+**Value Objects.** Encapsulan reglas pequeñas pero importantes. Un `Money` guarda céntimos enteros (nunca decimales de coma flotante) y su moneda, y sumar dos importes de monedas distintas es un error, no un resultado.
 
-```ts
-interface Money {
-  readonly amountCents: number;
-  readonly currency: string;
-}
+**Agregados e invariantes.** Un agregado es la frontera de consistencia: todo cambio entra por métodos de la raíz, que comprueban las reglas antes de aplicarlo. Si un pedido confirmado no puede modificarse, el método `addItem` lo rechaza, en lugar de confiar en que cada servicio lo recuerde. Conviene que los agregados sean pequeños, que se refieran a otros por identificador y que una transacción modifique uno solo.
 
-function addMoney(a: Money, b: Money): Money {
-  if (a.currency !== b.currency) throw new Error('CURRENCY_MISMATCH');
-  return Object.freeze({ amountCents: a.amountCents + b.amountCents, currency: a.currency });
-}
-```
+**Eventos de dominio.** Cada cambio relevante registra un evento en pasado (`ItemAdded`, `OrderConfirmed`). Sirven para que otros contextos reaccionen sin acoplarse al agregado y para auditar lo ocurrido.
 
-## Cuándo aplicar DDD táctico
+## Ejemplo trabajado
 
-Aplica DDD estratégico (Bounded Contexts y Lenguaje Ubicuo) en casi cualquier sistema mediano o grande. Reserva el DDD táctico completo (Value Objects estrictos, Agregados y eventos de dominio) para tu **Core Domain** —donde la complejidad de reglas genera ventaja competitiva— y evita ceremonia innecesaria en módulos CRUD auxiliares.
+Pilar empieza por el lenguaje. En un taller con ventas, facturación y soporte, separa tres contextos: Ventas (pedidos y condiciones), Facturación (facturas y titulares fiscales) y Soporte (incidencias y contactos). El pedido vive en Ventas; Facturación recibe el evento `OrderConfirmed` y crea su propia factura.
 
-:::callout[Invariante = regla que nunca puede romperse]{type="warning"}
-Si código externo puede instanciar un importe negativo o cambiar el estado de un pedido sin comprobar sus líneas, la invariante no está protegida. Valida en la construcción, encapsula el estado con campos privados y rechaza toda transición ilegal.
+Dentro de Ventas, crea el Value Object `Money` con `createMoney(amountCents, currency)`, que rechaza cantidades no enteras, y `addMoney(a, b)`, que falla si las monedas no coinciden. El agregado `Order` guarda su moneda, sus líneas, su estado y un límite de crédito, y expone cuatro métodos que comprueban las reglas en orden:
+
+- `addItem`: solo en borrador; cantidad y precio enteros positivos; misma moneda que el pedido; sin SKU repetido; sin superar el límite de crédito. Emite `ItemAdded` con el total de la línea.
+- `removeItem`: solo en borrador y si la línea existe. Emite `ItemRemoved`.
+- `confirm`: solo en borrador y con al menos una línea. Emite `OrderConfirmed` con el total y la moneda.
+- `cancel`: rechaza cancelar dos veces. Emite `OrderCancelled` con el motivo.
+
+Cada regla devuelve un código de error explícito (`ORDER_NOT_DRAFT`, `CURRENCY_MISMATCH`, `CREDIT_LIMIT_EXCEEDED`), lo que facilita mostrar mensajes claros y probar cada camino. El total se calcula en un único sitio, dentro del agregado. El proceso nocturno que modificaba pedidos confirmados ahora recibe `ORDER_NOT_DRAFT` y queda registrado. Las líneas en dólares dentro de un pedido en euros son imposibles por construcción.
+
+## Errores frecuentes y antipatrones
+
+| Error | Consecuencia | Alternativa |
+|---|---|---|
+| Modelo anémico con *setters* públicos | Reglas repartidas y olvidadas | Métodos en la raíz que protegen invariantes |
+| Un único modelo para todo el negocio | Términos ambiguos y objetos enormes | Bounded Contexts con modelos propios |
+| Importes como `number` decimal | Errores de redondeo y monedas mezcladas | Value Object `Money` en céntimos con moneda |
+| Agregados gigantes | Conflictos de concurrencia y lentitud | Agregados pequeños que se refieren por ID |
+| Integrar sistemas heredados sin traducir | Su modelo contamina el propio | Capa anticorrupción |
+
+## Criterio profesional
+
+Aplica DDD donde está la complejidad del negocio. No todo el sistema la tiene: los catálogos simples o los paneles de administración pueden ser CRUD. Reserva el modelado cuidadoso para el núcleo que diferencia a la empresa.
+
+Busca las invariantes antes que las entidades. Pregunta a los expertos qué nunca debe ocurrir y diseña los agregados alrededor de esas reglas; las fronteras correctas suelen aparecer solas.
+
+Haz que el lenguaje del código y el de las conversaciones coincidan. Si el negocio dice «confirmar un pedido» y el código dice `setStatus(2)`, el modelo todavía no refleja el dominio.
+
+## Checklist
+
+- [ ] Cada término importante tiene un único significado dentro de su contexto.
+- [ ] El mapa de contextos documenta cómo se traducen los modelos.
+- [ ] Los importes y otros conceptos con reglas son Value Objects inmutables.
+- [ ] Las invariantes se comprueban en métodos de la raíz del agregado.
+- [ ] Los cambios relevantes emiten eventos de dominio en pasado.
+
+:::callout[Idea clave]{type="key"}
+Divide el sistema en contextos donde cada término significa una sola cosa, modela con Value Objects inmutables las reglas pequeñas, protege las invariantes en los métodos de agregados pequeños y comunica los cambios con eventos de dominio para que los estados incorrectos sean imposibles.
 :::

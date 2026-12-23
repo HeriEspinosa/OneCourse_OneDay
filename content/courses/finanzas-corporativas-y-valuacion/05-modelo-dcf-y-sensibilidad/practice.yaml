@@ -1,0 +1,322 @@
+type: CODE
+shared:
+  language: javascript
+  entry: valueCompany
+  visibleTests:
+    - name: Valoración base de Distribuciones Norte
+      args:
+        - fcff:
+            - 4
+            - 4.4
+            - 4.8
+            - 5.2
+            - 5.6
+          wacc: 0.1
+          growth: 0.025
+          netDebt: 8
+          shares: 10
+      expected:
+        pvExplicit: 17.91
+        terminalValue: 76.53
+        pvTerminal: 47.52
+        enterpriseValue: 65.43
+        equityValue: 57.43
+        perShare: 5.74
+        terminalShare: 72.6
+    - name: Con tabla de sensibilidad de WACC y g
+      args:
+        - fcff:
+            - 4
+            - 4.4
+            - 4.8
+            - 5.2
+            - 5.6
+          wacc: 0.1
+          growth: 0.025
+          netDebt: 8
+          shares: 10
+          sensitivity:
+            waccs:
+              - 0.09
+              - 0.1
+              - 0.11
+            growths:
+              - 0.02
+              - 0.025
+              - 0.03
+      expected:
+        pvExplicit: 17.91
+        terminalValue: 76.53
+        pvTerminal: 47.52
+        enterpriseValue: 65.43
+        equityValue: 57.43
+        perShare: 5.74
+        terminalShare: 72.6
+        sensitivity:
+          - - 6.34
+            - 6.78
+            - 7.29
+          - - 5.42
+            - 5.74
+            - 6.11
+          - - 4.71
+            - 4.95
+            - 5.22
+    - name: Crecimiento igual al WACC
+      args:
+        - fcff:
+            - 4
+            - 4.4
+            - 4.8
+            - 5.2
+            - 5.6
+          wacc: 0.1
+          growth: 0.1
+          netDebt: 8
+          shares: 10
+      expected:
+        error: growth_not_below_wacc
+    - name: Empresa con caja neta y flujo inicial negativo
+      args:
+        - fcff:
+            - -2
+            - 1
+            - 3
+            - 5
+            - 7
+            - 8.5
+          wacc: 0.12
+          growth: 0.03
+          netDebt: -5
+          shares: 4
+      expected:
+        pvExplicit: 12.6
+        terminalValue: 97.28
+        pvTerminal: 49.28
+        enterpriseValue: 61.89
+        equityValue: 66.89
+        perShare: 16.72
+        terminalShare: 79.6
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values:
+          - fcff:
+              - 4
+              - 4.4
+              - 4.8
+              - 5.2
+              - 5.6
+            wacc: 0.1
+            growth: 0.025
+            netDebt: 8
+            shares: 10
+          - fcff:
+              - 4
+              - 4.4
+              - 4.8
+              - 5.2
+              - 5.6
+            wacc: 0.1
+            growth: 0.025
+            netDebt: 8
+            shares: 10
+            sensitivity:
+              waccs:
+                - 0.09
+                - 0.1
+                - 0.11
+              growths:
+                - 0.02
+                - 0.025
+                - 0.03
+          - fcff:
+              - -2
+              - 1
+              - 3
+              - 5
+              - 7
+              - 8.5
+            wacc: 0.12
+            growth: 0.03
+            netDebt: -5
+            shares: 4
+          - fcff:
+              - 10
+              - 10
+              - 10
+            wacc: 0.08
+            growth: 0.02
+            netDebt: -20
+            shares: 25
+          - fcff:
+              - 4
+              - 4.4
+              - 4.8
+              - 5.2
+              - 5.6
+            wacc: 0.1
+            growth: 0.025
+            netDebt: 8
+            shares: 10
+            sensitivity:
+              waccs:
+                - 0.02
+                - 0.03
+              growths:
+                - 0.025
+                - 0.03
+          - fcff:
+              - 10
+              - 10
+              - 10
+            wacc: 0.12
+            growth: 0.02
+            netDebt: -20
+            shares: 25
+          - fcff:
+              - 5.6
+            wacc: 0.1
+            growth: 0.025
+            netDebt: 8
+            shares: 10
+    edgeCases:
+      - args:
+          - fcff: []
+            wacc: 0.1
+            growth: 0.025
+            netDebt: 8
+            shares: 10
+      - args:
+          - fcff:
+              - 4
+              - 4.4
+              - 4.8
+              - 5.2
+              - 5.6
+            wacc: 0.1
+            growth: 0.025
+            netDebt: 8
+            shares: 0
+      - args:
+          - fcff:
+              - 4
+              - 4.4
+              - 4.8
+              - 5.2
+              - 5.6
+            wacc: 0.1
+            growth: 0.025
+            netDebt: 8
+            shares: 10
+            sensitivity:
+              waccs:
+                - 0.1
+              growths:
+                - 0.02
+                - 0.1
+                - 0.12
+      - args:
+          - fcff:
+              - -1
+              - -1
+              - -1
+            wacc: 0.1
+            growth: 0.025
+            netDebt: 8
+            shares: 10
+      - args:
+          - null
+      - args:
+          - fcff:
+              - 4
+              - 4.4
+              - 4.8
+              - 5.2
+              - 5.6
+            wacc: 0.1
+            growth: 0.025
+            netDebt: 8
+            shares: 10
+            sensitivity:
+              waccs: []
+              growths:
+                - 0.02
+    reference: |-
+      function valueCompany(model) {
+        const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+        const round2 = (v) => Math.round(v * 100) / 100;
+        if (!model || typeof model !== 'object') return { error: 'invalid_input' };
+        const { fcff, wacc, growth, netDebt, shares, sensitivity } = model;
+        if (!Array.isArray(fcff) || fcff.length === 0 || !fcff.every(isNum)) return { error: 'invalid_input' };
+        if (!isNum(wacc) || wacc <= 0 || !isNum(growth) || !isNum(netDebt) || !isNum(shares) || shares <= 0) return { error: 'invalid_input' };
+        if (growth >= wacc) return { error: 'growth_not_below_wacc' };
+        if (sensitivity !== undefined) {
+          const ok = (a) => Array.isArray(a) && a.length > 0 && a.every(isNum);
+          if (!sensitivity || !ok(sensitivity.waccs) || !ok(sensitivity.growths) || !sensitivity.waccs.every((w) => w > 0)) return { error: 'invalid_input' };
+        }
+        const value = (w, g) => {
+          const n = fcff.length;
+          const pvExplicit = fcff.reduce((s, cf, i) => s + cf / Math.pow(1 + w, i + 1), 0);
+          const terminalValue = (fcff[n - 1] * (1 + g)) / (w - g);
+          const pvTerminal = terminalValue / Math.pow(1 + w, n);
+          const enterpriseValue = pvExplicit + pvTerminal;
+          return { pvExplicit, terminalValue, pvTerminal, enterpriseValue, equityValue: enterpriseValue - netDebt };
+        };
+        const base = value(wacc, growth);
+        const result = {
+          pvExplicit: round2(base.pvExplicit),
+          terminalValue: round2(base.terminalValue),
+          pvTerminal: round2(base.pvTerminal),
+          enterpriseValue: round2(base.enterpriseValue),
+          equityValue: round2(base.equityValue),
+          perShare: round2(base.equityValue / shares),
+          terminalShare: base.enterpriseValue > 0 ? Math.round((base.pvTerminal / base.enterpriseValue) * 1000) / 10 : null,
+        };
+        if (sensitivity !== undefined) {
+          result.sensitivity = sensitivity.waccs.map((w) => sensitivity.growths.map((g) => (g >= w ? null : round2(value(w, g).equityValue / shares))));
+        }
+        return result;
+      }
+content:
+  es:
+    title: El modelo DCF con tabla de sensibilidad
+    instructions: |-
+      **Contexto:** Marcos es analista en un *family office* que estudia comprar Distribuciones Norte. El vendedor envió un DCF en una hoja de cálculo con supuestos escritos dentro de las fórmulas y un único resultado. Marcos quiere un cálculo revisable que, además del valor por acción, muestre cuánto pesa el valor terminal y cómo cambia el valor con el WACC y el crecimiento. Vas a programarlo.
+
+      Escribe `valueCompany(model)`. `model` tiene `fcff` (flujos de caja libre de los años 1 a N), `wacc`, `growth` (crecimiento perpetuo), `netDebt` (deuda neta; negativa si hay caja neta), `shares` (número de acciones) y, de forma opcional, `sensitivity` con `waccs` y `growths` (listas de tasas).
+
+      1. **Entrada inválida** → `{ error: 'invalid_input' }` si: `model` no es un objeto; `fcff` no es una lista no vacía de números finitos; `wacc` no es un número finito mayor que 0; `growth` o `netDebt` no son números finitos; `shares` no es un número finito mayor que 0; o `sensitivity` existe y `waccs` o `growths` no son listas no vacías de números finitos, o algún `wacc` de la tabla no es mayor que 0.
+      2. **Crecimiento imposible** → `{ error: 'growth_not_below_wacc' }` si `growth >= wacc` (se comprueba después de la validación).
+      3. **Valor presente de los flujos:** cada `fcff[t]` se descuenta por `(1 + wacc)^(t + 1)`.
+      4. **Valor terminal (Gordon):** `último fcff × (1 + growth) ÷ (wacc − growth)`, y su valor presente se descuenta por `(1 + wacc)^N`.
+      5. **Valor empresa** = suma de ambos valores presentes; **patrimonio** = valor empresa − `netDebt`; **por acción** = patrimonio ÷ `shares`.
+      6. **`terminalShare`:** peso del valor terminal descontado sobre el valor empresa, en % con 1 decimal; `null` si el valor empresa no es positivo.
+      7. **Sensibilidad** (solo si se pide): una fila por cada `wacc` de `waccs`, con el valor por acción para cada `growth` de `growths`; `null` en las combinaciones con `growth >= wacc`.
+
+      Devuelve `{ pvExplicit, terminalValue, pvTerminal, enterpriseValue, equityValue, perShare, terminalShare }` (y `sensitivity` si se pidió). Redondea los importes a 2 decimales al final, nunca en pasos intermedios.
+    starter: |
+      function valueCompany(model) {
+        // 1. Validar  2. Comprobar g < WACC  3. Flujos  4. Valor terminal  5. Valores  6. Peso terminal  7. Sensibilidad
+      }
+  en:
+    title: The DCF model with a sensitivity table
+    instructions: |-
+      **Context:** Marcos is an analyst at a family office considering buying Distribuciones Norte. The seller sent a DCF in a spreadsheet with assumptions typed inside formulas and a single result. Marcos wants a reviewable calculation that, besides value per share, shows how much the terminal value weighs and how value changes with WACC and growth. You are going to code it.
+
+      Write `valueCompany(model)`. `model` has `fcff` (free cash flows for years 1 to N), `wacc`, `growth` (perpetual growth), `netDebt` (net debt; negative if there is net cash), `shares` (number of shares) and, optionally, `sensitivity` with `waccs` and `growths` (lists of rates).
+
+      1. **Invalid input** → `{ error: 'invalid_input' }` if: `model` is not an object; `fcff` is not a non-empty list of finite numbers; `wacc` is not a finite number above 0; `growth` or `netDebt` are not finite numbers; `shares` is not a finite number above 0; or `sensitivity` exists and `waccs` or `growths` are not non-empty lists of finite numbers, or any table `wacc` is not above 0.
+      2. **Impossible growth** → `{ error: 'growth_not_below_wacc' }` if `growth >= wacc` (checked after validation).
+      3. **Present value of cash flows:** each `fcff[t]` is discounted by `(1 + wacc)^(t + 1)`.
+      4. **Terminal value (Gordon):** `last fcff × (1 + growth) ÷ (wacc − growth)`, and its present value is discounted by `(1 + wacc)^N`.
+      5. **Enterprise value** = sum of both present values; **equity** = enterprise value − `netDebt`; **per share** = equity ÷ `shares`.
+      6. **`terminalShare`:** weight of the discounted terminal value in enterprise value, in % with 1 decimal; `null` if enterprise value is not positive.
+      7. **Sensitivity** (only if requested): one row per `wacc` in `waccs`, with value per share for each `growth` in `growths`; `null` for combinations with `growth >= wacc`.
+
+      Return `{ pvExplicit, terminalValue, pvTerminal, enterpriseValue, equityValue, perShare, terminalShare }` (plus `sensitivity` if requested). Round amounts to 2 decimals at the end, never in intermediate steps.
+    starter: |
+      function valueCompany(model) {
+        // 1. Validate  2. Check g < WACC  3. Cash flows  4. Terminal value  5. Values  6. Terminal weight  7. Sensitivity
+      }

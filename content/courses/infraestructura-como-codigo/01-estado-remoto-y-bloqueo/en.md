@@ -2,24 +2,29 @@
 title: Remote state, native locking and encryption
 slug: remote-state-and-locking
 objective: Configure an S3 backend with native state locking and client-side encryption to operate declarative infrastructure safely as a team.
-minutes: 45
+minutes: 50
 ---
 
-## Declarative model and dependency graph
+## The real-world situation
 
-With imperative scripts you describe **how** to run each step and hand-code idempotency. With **Terraform** and **OpenTofu** you declare the **desired end state** in HCL. Using references between resources, the engine builds a **Directed Acyclic Graph (DAG)** that orders creation automatically and parallelizes independent work. Reserve `depends_on` strictly for hidden side effects that cloud APIs do not model (such as an IAM policy that must exist before another resource assumes it).
+Hugo works on the platform team of a payments SaaS. For two years, the AWS infrastructure was managed with Terraform from a single person's laptop, with the `terraform.tfstate` file on that disk. When the team grows to four engineers, the trouble starts. One Tuesday, two people run `apply` almost simultaneously from their machines: two duplicate security groups are created, and one of the states never records the new SQS queue.
 
-Before changing anything in the cloud, the engine reconciles three sources: your HCL configuration, the **state** file (`terraform.tfstate`), and live AWS API responses. That diff produces a deterministic execution plan (`create`, `update in-place`, `replace`, or `destroy`).
+The following week, an audit finds an old copy of the state in an internal repository. Opening it, the auditor sees in plain text the initial password of the payments database and the Redis connection string, even though both variables were marked `sensitive`. Hugo must put the state in a shared place, protected against concurrent writes and encrypted so that not even someone who can read the bucket can see the secrets.
 
-## Why state is a critical security asset
+## The concept
 
-The state file maps each HCL address (such as `aws_db_instance.orders`) to its real AWS resource ID and caches attribute metadata for faster diffing. Crucially, it stores sensitive values (initial passwords, private keys, connection strings) as **plaintext JSON**, even when variables are marked `sensitive = true`.
+With imperative scripts you describe **how** to run each step. With **Terraform** and **OpenTofu** you declare the **desired end state** in HCL. From the references between resources, the engine builds a **directed acyclic graph** that resolves creation order and parallelizes everything independent. `depends_on` is reserved for hidden dependencies that references do not capture, such as an IAM policy that must exist before another resource assumes it.
 
-Local state breaks team workflows: two engineers running `apply` concurrently create duplicate infrastructure and corrupt the inventory. Never commit `.tfstate` to Git.
+Before touching the cloud, the engine compares three sources: the HCL configuration, the **state**, and the current response of the APIs. The plan comes from that difference: create, update in place, replace or destroy.
 
-## S3 backend with native locking (`use_lockfile = true`)
+The **state** maps each HCL address (`aws_db_instance.orders`) to its real identifier in AWS. It is essential and, at the same time, dangerous: it stores attributes as **plain-text JSON**, including values marked `sensitive`, because that flag only hides them in console output. That is why state never goes into Git or lives on a laptop.
 
-Since **Terraform 1.10+** and **OpenTofu 1.10+**, the `s3` backend provides native locking via Amazon S3 conditional writes (`If-None-Match` against a `.tflock` file alongside the state object). You **no longer need a DynamoDB table** for locking, removing extra cost, IAM permissions, and bootstrap overhead. Pair it with S3 Bucket Versioning, Block Public Access, and server-side encryption (SSE-KMS).
+| Need | Current solution | Detail |
+|---|---|---|
+| Shared state | Remote `s3` backend | Private bucket, versioning, public access block and SSE-KMS |
+| Prevent concurrent `apply` runs | `use_lockfile = true` | Native locking with S3 conditional writes (Terraform and OpenTofu 1.10+); DynamoDB is no longer needed |
+| Hide secrets even from bucket readers | OpenTofu `encryption {}` | Client-side encryption of state and plans before they leave the process |
+| Never store certain secrets at all | Ephemeral values and *write-only* arguments | Available in recent Terraform and OpenTofu releases |
 
 ```hcl
 terraform {
@@ -35,9 +40,7 @@ terraform {
 }
 ```
 
-## Client-side encryption in OpenTofu (`encryption {}`)
-
-Server-side S3 encryption (`encrypt = true`) protects disks at rest, but any identity with `s3:GetObject` and KMS decrypt permission reads plaintext JSON, and saved `.tfplan` files stay unencrypted locally. **OpenTofu v1.7+** solves this with native **client-side encryption** for both state and plans before they leave the CLI:
+Server-side encryption (`encrypt = true`) protects AWS disks, but any identity with `s3:GetObject` and access to the KMS key reads the JSON in plain text. OpenTofu's **client-side encryption** closes that gap and also protects saved plan files:
 
 ```hcl
 terraform {
@@ -47,16 +50,13 @@ terraform {
       region     = "eu-west-1"
       key_spec   = "AES_256"
     }
-
     method "aes_gcm" "default" {
       keys = key_provider.aws_kms.state_key
     }
-
     state {
       method   = method.aes_gcm.default
       enforced = true
     }
-
     plan {
       method   = method.aes_gcm.default
       enforced = true
@@ -65,15 +65,41 @@ terraform {
 }
 ```
 
-## Key decisions and antipatterns
+## Worked example
 
-| Concern | Antipattern (`✗`) | Modern standard (`✓`) |
+Hugo first creates the state bucket with a small bootstrap module: versioning on, public access blocked, SSE-KMS encryption, and a policy that only allows two roles, the `plan` role and the `apply` role. Then the `backend "s3"` block is added with `use_lockfile = true`, and `tofu init -migrate-state` uploads the local state to the bucket. Hugo checks that the laptop no longer keeps a copy and deletes the old copy from the internal repository, rotating the two credentials that appeared in it.
+
+To validate locking, two colleagues run `tofu plan` at the same time: the second gets a lock error naming the run that holds it, instead of writing in parallel. The `.tflock` object appears next to the state and disappears when the run ends.
+
+Finally, the `encryption {}` block is enabled with the KMS key `alias/opentofu-state-prod`. On the first run, OpenTofu rewrites the state encrypted. When downloading the object from S3 with a read-only role, the auditor only sees encrypted data; only roles with permission on the key can decrypt it during `plan` and `apply`. At the next security review, the finding is closed.
+
+## Common mistakes and anti-patterns
+
+| Anti-pattern | Risk | Professional alternative |
 |---|---|---|
-| Storage | `terraform.tfstate` in Git or on a laptop | Private versioned S3 bucket with least-privilege IAM |
-| Concurrency lock | Legacy DynamoDB lock table on greenfield stacks | `use_lockfile = true` (native S3 locking in 1.10+) |
-| Secret protection | Relying solely on `sensitive = true` | Client-side `encryption {}` in OpenTofu plus ephemeral/write-only secrets |
-| Ordering | Sprinkling `depends_on` everywhere | Implicit attribute references for maximum DAG parallelism |
+| `terraform.tfstate` in Git or on a laptop | Exposed secrets and diverging states | A private, versioned S3 backend with minimal IAM |
+| Creating a DynamoDB lock table in new projects | Unnecessary cost, permissions and moving parts | `use_lockfile = true` |
+| Relying on `sensitive = true` to protect state | The value stays in plain text inside the JSON | Client-side encryption and ephemeral or *write-only* values |
+| Running `force-unlock` as soon as a lock appears | Two concurrent writes corrupt the state | First confirm no run is still active |
+| `depends_on` on every resource | A slower graph that is harder to reason about | Implicit references between resources |
+| A state bucket without versioning | A corrupted state cannot be recovered | Versioning and retention of old versions |
 
-:::callout[Never run force-unlock blindly]{type="warning"}
-A lock error usually means a CI runner or teammate is actively applying changes. Verify in CI and cloud logs that no run is still in progress before calling `force-unlock`; breaking a live lock causes concurrent writes and state corruption.
+## Professional judgment
+
+Treat state like a critical database: it has backups (versioning), strict access control, encryption and a single write path. If someone can write state from outside the agreed workflow, sooner or later they will.
+
+Split state by domain and environment so each lock affects little: a network `apply` should not wait on an application-layer one. And choose the level of secret protection by risk: server-side encryption is the minimum, client-side encryption is what you want in production and, when the tool allows it, the best option is for the secret never to reach the state at all.
+
+When a lock error appears, the first reaction is to investigate, not to force. A lock usually means another person or a pipeline is working at that very moment.
+
+## Checklist
+
+- [ ] State lives in a private, versioned and encrypted remote backend.
+- [ ] Locking uses `use_lockfile = true`, and I have tested it with two simultaneous runs.
+- [ ] Only the `plan` and `apply` roles can read and write the state.
+- [ ] In OpenTofu, state and plans are encrypted client-side with `enforced = true`.
+- [ ] I know what to do about a lock before thinking of `force-unlock`.
+
+:::callout[Key idea]{type="key"}
+State is the most sensitive asset of your infrastructure as code: keep it in a versioned remote backend, protect it from concurrent writes with native locking, and encrypt it client-side, because `sensitive` does not keep secrets out of plain text.
 :::

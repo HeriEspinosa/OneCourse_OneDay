@@ -2,14 +2,18 @@
 title: Tracking plans, event taxonomy, and North Star metrics
 slug: events-and-north-star
 objective: Design a consistent event taxonomy, define a North Star metric with input drivers, and filter out vanity metrics.
-minutes: 45
+minutes: 50
 ---
 
-## Tracking plans and Object + Action event taxonomy
+## The real-world situation
 
-Without a versioned **tracking plan**, product telemetry rots within weeks: two squads name the same action differently, a UI redesign breaks core dashboards, and stakeholders stop trusting the numbers. Whether you stream events into dedicated product analytics tools (PostHog, Amplitude, Mixpanel) or a warehouse-native stack (Snowplow into your data warehouse), the minimum contract defines each event, its typed properties, user and account identifiers, and a clear owner.
+Carla has just joined Planora, a project-planning SaaS with 4,000 paying accounts, as product manager. At Carla's first quarterly review, the executive dashboard celebrates "85,000 registered users" and "2.3 million clicks this month." When Carla asks how many teams created a project last week, nobody knows: the web app logs `CreateProject`, the mobile app logs `project_new_btn_tap`, and the Slack integration logs nothing at all. A recent redesign changed the button identifiers and broke half the charts. The team argues about opinions because it has no data it can trust.
 
-The standard naming convention uses **Object + Action** in past tense, lowercase `snake_case` (`workspace_created`, `report_exported`, `invoice_paid`). The event name captures the domain milestone; **properties** carry the changing context (`format`, `plan_tier`, `source`).
+## The concept
+
+**Tracking plan.** The versioned contract for telemetry: which events exist, which typed properties each one carries, which identifiers it attaches (`user_id`, `account_id`) and who owns its quality. Whether events flow into a product analytics tool (PostHog, Amplitude, Mixpanel) or straight into the data warehouse (warehouse-native), without a contract the data decays within weeks.
+
+**Object + Action taxonomy.** The most common standard names each event with a domain object and a past-tense action, lowercase and `snake_case`: `workspace_created`, `report_exported`, `invoice_paid`. The name describes a **business fact**; whatever varies (format, platform, plan) goes into **properties**.
 
 ```json
 {
@@ -17,43 +21,59 @@ The standard naming convention uses **Object + Action** in past tense, lowercase
   "user_id": "usr_9182",
   "account_id": "acc_401",
   "occurred_at": "2026-11-18T14:22:09Z",
-  "properties": {
-    "format": "csv",
-    "row_count": 1420,
-    "plan_tier": "pro"
-  }
+  "properties": { "format": "csv", "row_count": 1420, "platform": "web", "plan_tier": "pro" }
 }
 ```
 
-- ✗ **Baking property values into event names:** emitting `export_csv_clicked_mobile` and `export_pdf_clicked_desktop` explodes the catalog and blocks clean totals.
-- ✗ **Tracking every UI click blindly:** logging presentation chrome creates expensive noise and breaks whenever layouts change.
-- ✗ **Inconsistent property types:** sending `amount: "49.00"` on web and `amount: 4900` on mobile corrupts downstream aggregations.
-- ✓ **Domain events with typed properties:** firing `report_exported` with schema-validated `format`, `platform`, and integer `row_count` before events enter analytics.
+**North Star Metric.** A single indicator that captures the **core value the customer receives**, anticipates sustainable revenue and responds to the product team's work. Revenue (MRR or ARR) is a **lagging** indicator: it reacts months after the experience gets worse.
 
-## The North Star metric and its input tree
-
-A **North Star Metric (NSM)** captures the **core value delivered to customers**, serves as a **leading indicator of durable revenue**, and moves when product teams ship better experiences. Top-line revenue (ARR or MRR) is a lagging indicator: it reacts months after product quality drops and cannot guide weekly product iterations.
-
-| Product model | North Star metric | Input drivers | Guardrail metrics |
+| Product type | North Star | Input drivers | Guardrails |
 |---|---|---|---|
-| **B2B collaboration SaaS** | Weekly workspaces sharing ≥3 documents | Team activation, accepted invites, weekly cadence | Page latency, save error rate |
-| **Booking marketplace** | Nights booked and completed | Search availability match, booking conversion, repeat trips | Cancellation rate, refunds, support disputes |
-| **Self-serve analytics** | Weekly queries viewed by ≥2 teammates | Data sources connected, time to first board, shared queries | p95 query latency, data freshness errors |
+| Collaborative B2B SaaS | Weekly teams with ≥3 shared documents | Team activation, accepted invitations, weekly frequency | Load latency, save errors |
+| Booking marketplace | Nights booked and completed | Searches with availability, booking conversion, repeat stays | Cancellations, refunds, complaints |
+| Analytics platform | Weekly queries viewed by ≥2 people | Connected sources, time to first dashboard, shared queries | p95 query time, data incidents |
 
-Always decompose the North Star into three or four **actionable input drivers**—breadth (how many users), depth (how much value per visit), frequency (how often they return), and efficiency (friction to reach value)—paired with **guardrail metrics** that block Goodhart's Law gaming.
+The North Star breaks down into three or four actionable **input drivers**—breadth (how many), depth (how much value), frequency (how often) and efficiency (how much friction)—and comes with **guardrail metrics** that stop the team from optimizing the number at the business's expense (Goodhart's law: when a measure becomes a target, it ceases to be a good measure).
 
-## Spotting vanity metrics versus actionable metrics
+**Vanity versus actionable metrics.** A vanity metric rises even when the product gets worse and never says what to change tomorrow: cumulative signups, page views, downloads. An actionable metric is **normalized** (divided by a base), **time-bound** and tied to a concrete **lever**: activation rate per weekly cohort, share of users completing the key flow by D7.
 
-A **vanity metric** rises even while the product deteriorates and never clarifies what to fix next. An **actionable metric** is normalized by cohort or denominator and tied directly to a product lever.
+## Worked example
 
-| Vanity metric | Why it misleads | Actionable alternative |
+Carla spends two weeks putting measurement in order:
+
+1. **Questions before events.** Carla brings product, sales and support together and agrees on five business questions: how many teams get value each week?, where do new users drop off?, which features predict renewal?, which accounts are at risk?, does the Slack integration work?
+2. **Twelve domain events.** Carla instruments only what answers those questions: `account_created`, `project_created`, `task_assigned`, `teammate_invited`, `invitation_accepted`, `report_exported`, among others. Web, mobile and Slack now share one event with a `platform` property instead of three different names.
+3. **Typed contract.** Every event is defined in a JSON schema validated in CI: `row_count` is an integer, `plan_tier` only accepts `free`, `pro` or `business`. A non-compliant event is rejected before it reaches analytics.
+4. **North Star.** Carla proposes "weekly active teams": accounts with at least three people who assigned or completed tasks that week. Historical data shows that accounts meeting it four weeks in a row renew at 91% versus 54% for the rest.
+5. **Drivers and guardrails.** Drivers: invitations accepted in the first 7 days, projects with assigned tasks and weekly frequency. Guardrails: p95 load time and notification unsubscribe rate.
+
+The executive dashboard changes: the "85,000 registered" moves to an appendix, and the top line shows 1,870 weekly active teams with their trend by cohort.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
 |---|---|---|
-| **Cumulative registered users** | Can only go up; hides whether anyone ever returns | Weekly cohort activation rate |
-| **Total pageviews or raw clicks** | Spikes even when confusing UX forces users to hunt around | Core workflow completion rate under 2 minutes |
-| **App store downloads** | Reflects ad spend rather than delivered product value | D7 retained users completing the core action |
+| Baking values into the name (`export_csv_clicked_mobile`) | Multiplies events and blocks summing total exports | One `report_exported` event with `format` and `platform` properties |
+| Tracking every UI click | Creates expensive noise and breaks with every redesign | Track domain milestones with business meaning |
+| Inconsistent types across platforms | `"49.00"` on web and `4900` on mobile break aggregations | A typed schema validated in CI |
+| Choosing revenue as the North Star | Reacts late and does not guide weekly iterations | A leading indicator of delivered value |
+| A North Star without guardrails | The team inflates it with tactics that hurt the product | Pair it with metrics that watch the cost |
+| A tracking plan with no owner | Nobody fixes broken events | One owner per event and a review on every change |
 
-Run three checks before promoting any metric to an executive dashboard: what concrete decision changes if it drops 15%, is it normalized by a clear denominator and time window, and does it measure customer value received rather than top-of-funnel noise?
+## Professional judgment
 
-:::callout[Good events survive a UI redesign]{type="key"}
-When you name events after business milestones (`checkout_completed`, `teammate_invited`) instead of interface chrome (`green_cta_clicked`), your historical time series remain comparable even after a full frontend rewrite or a new mobile client launch.
+A strong product team measures to decide, not to hoard data. It starts from business questions, instruments few events with stable names and treats the tracking plan like code: versioned, reviewed and validated before release. It picks a North Star the team can move every week and that, with data, predicts retention or revenue; if it cannot show that, it is a hypothesis and is presented as one. It never publishes it without guardrails, because any number turned into a target ends up gamed. And before taking an indicator to leadership, it asks which decision would change if it fell by 15%; if the answer is "none," it does not belong on the dashboard.
+
+## Checklist
+
+- [ ] Events answer business questions agreed in writing.
+- [ ] All of them follow the past-tense Object + Action convention in `snake_case`.
+- [ ] Whatever varies goes into typed properties, not into the event name.
+- [ ] The event schema is validated in CI and every event has an owner.
+- [ ] The North Star reflects value received and has been checked against retention.
+- [ ] It has three or four actionable input drivers and at least one guardrail.
+- [ ] The executive dashboard shows no unnormalized vanity metrics.
+
+:::callout[Key idea]{type="key"}
+Track business facts with stable names and typed properties, and choose a North Star that reflects the value the customer receives. Pair it with input drivers the team can move and with guardrails that keep it from being inflated.
 :::

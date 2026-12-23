@@ -5,46 +5,82 @@ objective: Calculate gross margin, EBITDA, EBIT and net income, and evaluate EBI
 minutes: 50
 ---
 
-## The Income Statement waterfall
+## The real-world situation
 
-The **Income Statement** (or P&L) measures economic performance over a period (month, quarter or year) under accrual accounting. Each subtotal answers a distinct operational question on the path to **net income**:
+Gabriel is an analyst at a fund considering buying Ferrolínea, a freight transport company. The seller's presentation highlights "adjusted EBITDA" of €4.2 million and a 21% margin. Gabriel reviews the accounts and finds three things: the "adjustments" exclude restructuring costs that appear every single year, the truck fleet has an average age of nine years and will need replacing, and the company pays €1.1 million a year in interest. EBITDA looks like a cash machine; the bank tells a different story.
 
-| Line item | Formula / Definition | Example (USD) | % of revenue |
+## The concept
+
+**The income statement waterfall.** The income statement measures a period's performance on an accrual basis. Each subtotal answers a different question:
+
+| Line | Calculation | Example (€) | % of revenue |
 |---|---|---|---|
-| Net revenue | Gross sales − returns and discounts | 1,000,000 | 100.0% |
-| (−) COGS | Direct cost of producing or buying goods sold | (550,000) | 55.0% |
-| **= Gross profit** | Net revenue − COGS | **450,000** | **45.0%** |
-| (−) Operating expenses ex-D&A | Sales, G&A, marketing, R&D | (250,000) | 25.0% |
-| **= EBITDA** | Earnings before interest, taxes, D&A | **200,000** | **20.0%** |
-| (−) Depreciation & amortization (D&A) | Non-cash allocation of fixed & intangible assets | (50,000) | 5.0% |
-| **= EBIT (Operating profit)** | EBITDA − D&A | **150,000** | **15.0%** |
-| (−) Net interest expense | Financing cost of debt | (30,000) | 3.0% |
-| **= EBT (Pre-tax income)** | EBIT − Interest | **120,000** | **12.0%** |
-| (−) Income tax expense (25%) | Accrued tax burden for the period | (30,000) | 3.0% |
-| **= Net income** | Bottom-line profit attributable to equity | **90,000** | **9.0%** |
+| Net revenue | Sales − returns and discounts | 1,000,000 | 100% |
+| (−) Cost of sales | Direct cost of what was sold | (550,000) | 55% |
+| **= Gross profit** | Revenue − cost of sales | **450,000** | **45%** |
+| (−) Operating expenses excluding D&A | Sales, admin, marketing, R&D | (250,000) | 25% |
+| **= EBITDA** | Before interest, taxes, depreciation and amortization | **200,000** | **20%** |
+| (−) Depreciation and amortization | Accounting wear of assets | (50,000) | 5% |
+| **= EBIT (operating profit)** | EBITDA − D&A | **150,000** | **15%** |
+| (−) Net interest | Cost of debt | (30,000) | 3% |
+| **= Profit before tax** | EBIT − interest | **120,000** | **12%** |
+| (−) Tax (25%) | Accrued tax charge | (30,000) | 3% |
+| **= Net income** | What belongs to the owners | **90,000** | **9%** |
 
-## Why analysts use EBIT and EBITDA
+**What EBIT and EBITDA are for.** **EBIT** isolates operating profitability before the debt structure and taxes. **EBITDA** also adds back depreciation and amortization, which are not cash outflows in the period, to compare companies with different depreciation policies or asset ages.
 
-**EBIT** isolates core operating earning power before capital structure and taxes. **EBITDA** adds back depreciation and amortization (non-cash expenses in that period) to compare peers quickly across differing depreciation schedules or asset ages.
+**What the standards say.** EBITDA is not a required subtotal under IFRS or US GAAP. **IFRS 18**, mandatory for annual periods beginning on or after January 1, 2027, requires an **operating profit** subtotal and requires **management-defined performance measures**, such as "adjusted EBITDA," to be explained and reconciled in the notes.
 
-EBITDA is **not a required GAAP or IFRS subtotal**. Under **IFRS 18**—mandatory for annual periods starting January 1, 2027, with active preparation and early adoption in 2026—**operating profit (EBIT)** becomes a standardized income statement subtotal, and management-defined performance measures such as *Adjusted EBITDA* must be reconciled to the nearest IFRS subtotal in audited notes.
+**What EBITDA does not see.** Treating it as available cash ignores four real outflows:
 
-## Real limits of EBITDA as a cash proxy
+1. **Capital expenditure (CapEx):** depreciation does not leave the bank today, but replacing trucks, machines or servers does.
+2. **Working capital:** selling on credit raises EBITDA even if the customer pays in 90 days.
+3. **Interest:** a highly indebted company can show good EBITDA and a cash flow eaten by debt.
+4. **Taxes paid.**
 
-Treating EBITDA as spendable cash is one of the costliest mistakes in financial analysis. EBITDA omits four real cash drains:
+## Worked example
 
-1. **Capital expenditures (CapEx):** depreciation is non-cash today, yet replacing machinery, servers or fleets consumes real cash. In capital-intensive industries (manufacturing, telecoms, airlines), **EBITDA − CapEx** (or EBIT) reflects economic earning power far better.
-2. **Working capital swings:** credit sales boost EBITDA immediately even when customers pay in 90 days or inventory ties up cash.
-3. **Actual interest payments:** a leveraged company can post strong EBITDA while debt service drains its bank account.
-4. **Cash income taxes:** tax authorities collect on taxable profits, not on EBITDA.
+Gabriel rebuilds Ferrolínea's figures (in € millions):
 
-### Common antipatterns
+| Item | Seller | Gabriel |
+|---|---|---|
+| Adjusted EBITDA | 4.2 | — |
+| (−) "One-off" restructuring that recurs every year | — | (0.6) |
+| **Comparable EBITDA** | | **3.6** |
+| (−) Annual investment needed to maintain the fleet | | (1.9) |
+| (−) Interest | | (1.1) |
+| (−) Taxes paid | | (0.3) |
+| **Approximate available cash** | | **0.3** |
 
-- ✗ **Relying on Adjusted EBITDA that strips out recurring costs** (annual restructurings or stock-based compensation) as "one-time". ✓ Always inspect the reconciliation from operating profit to EBITDA and operating cash flow.
-- ✗ **Comparing gross margins across peers without checking COGS classification** (cloud hosting or support in SaaS versus OpEx). ✓ Verify accounting policy notes before benchmarking ratios.
+The €4.2 million "adjusted EBITDA" turns into about €0.3 million of available cash. Gabriel also calculates the EBIT margin: with €1.7 million of depreciation, EBIT is €1.9 million (3.6 − 1.7), a 9.5% margin on €20 million of revenue, versus the 21% the presentation advertised.
 
-:::callout[Decision rule: when to prefer EBIT or Free Cash Flow]{type="warning"}
-Use EBITDA only for preliminary comparisons among peers with similar capital intensity. To judge debt capacity, solvency or distributable cash, require **EBIT**, **operating cash flow** and **free cash flow (FCF = CFO − CapEx)**.
+The recommendation to the investment committee: value the company on EBIT and free cash flow, not adjusted EBITDA, and negotiate the price taking the fleet renewal into account.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Treating EBITDA as available cash | Ignores investment, working capital, interest and taxes | Calculate free cash flow |
+| Accepting "adjustments" that recur every year | Turns recurring costs into one-offs | Review the reconciliation and the history of adjustments |
+| Comparing EBITDA across sectors with different capital intensity | An airline and a SaaS do not reinvest alike | Use EBIT or EBITDA − CapEx |
+| Comparing gross margins without checking cost of sales | Each company classifies differently | Read the accounting policies |
+| Looking only at net income | It does not say whether the problem is operating or financial | Analyze the waterfall subtotal by subtotal |
+| Confusing gross profit with profit | All operating expenses are missing | Go down to operating and net profit |
+
+## Professional judgment
+
+Someone who reads an income statement with good judgment goes down the waterfall and asks at which step money is made or lost. They use EBITDA only for preliminary comparisons between similar companies and never as a synonym for cash. When they see "adjusted," they ask for the reconciliation to the official subtotal and check whether the adjustments recur. To assess the ability to service debt or pay dividends, they look at EBIT, operating cash flow and free cash flow. And they know that from 2027, IFRS 18 requires these measures to be explained in the notes, which makes inflated figures easier to spot.
+
+## Checklist
+
+- [ ] I calculate gross profit, EBITDA, EBIT, profit before tax and net income.
+- [ ] I express each subtotal as a percentage of revenue.
+- [ ] I check which items are included in cost of sales.
+- [ ] I ask for the reconciliation of any "adjusted EBITDA."
+- [ ] I check whether "one-off" adjustments recur.
+- [ ] I subtract investment, working capital, interest and taxes to estimate cash.
+- [ ] I use EBIT and free cash flow for debt or valuation decisions.
+
+:::callout[Key idea]{type="key"}
+The income statement is a waterfall: each subtotal answers a question. EBITDA helps compare similar companies, but it is not cash: before deciding, subtract investment, working capital, interest and taxes, and scrutinize any "adjustment."
 :::
-
-In the practice you will compute every line of the income statement waterfall and identify where EBITDA diverges from true liquidity.

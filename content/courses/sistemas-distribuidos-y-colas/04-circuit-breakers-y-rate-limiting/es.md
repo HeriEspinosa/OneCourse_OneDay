@@ -5,51 +5,70 @@ objective: Implementar un Circuit Breaker y un limitador de tasa por cubeta de t
 minutes: 50
 ---
 
-## Fallos en cascada: por qué los timeouts no bastan
+## Situación real
 
-Cuando una dependencia externa empieza a fallar o tarda 8 segundos por respuesta, cada petición entrante retiene un *socket*, memoria y conexiones de tu *pool* hasta agotar el timeout. Si el tráfico continúa llegando, tu servicio se satura y provoca la caída de los servicios que dependen de él: un **fallo en cascada**.
+Beatriz es responsable de fiabilidad en una tienda online. El checkout consulta a un proveedor externo el coste del envío. Un viernes, el proveedor empieza a tardar 30 segundos en responder. Cada petición del checkout espera esos 30 segundos, ocupando un hilo y una conexión. En cuatro minutos se agotan todos los hilos del servicio, y el checkout deja de responder también para los pedidos que no necesitan envío. El fallo de un proveedor secundario ha tumbado la función más importante de la tienda.
 
-Para aislar el daño se combinan dos barreras complementarias: **Rate Limiting** en el borde de entrada (protege tu servicio frente a picos o clientes abusivos) y **Circuit Breaker** en las llamadas salientes (protege tu servicio y a la dependencia degradada fallando rápido).
+Para colmo, los clientes reintentan al ver errores y la aplicación móvil reintenta automáticamente tres veces, así que la carga se multiplica justo cuando el sistema está más débil. Esa misma semana, un integrador mal configurado lanza 2 000 peticiones por segundo contra la API pública. Beatriz necesita contener los fallos y los abusos antes de que se propaguen.
 
-## Máquina de estados del Circuit Breaker
+## El concepto
 
-Un **Circuit Breaker** envuelve las llamadas hacia una dependencia remota y transita entre tres estados:
+**Fallos en cascada.** Un servicio lento es más peligroso que uno caído: las peticiones se acumulan esperando y consumen recursos (hilos, conexiones, memoria) hasta agotarlos. Los reintentos sin control amplifican el problema. Las defensas básicas son:
 
-| Estado | Comportamiento | Condición de transición |
+- **Tiempos límite** en cada llamada, ajustados a lo que el negocio tolera.
+- **Presupuesto de reintentos:** pocos, con backoff y solo para errores transitorios.
+- **Compartimentos (*bulkheads*):** pools separados por dependencia para que una no agote los recursos de todas.
+
+**Circuit Breaker.** Vigila las llamadas a una dependencia y deja de llamarla cuando falla repetidamente:
+
+| Estado | Comportamiento | Transición |
 |---|---|---|
-| `closed` | Tráfico normal; cuenta fallos consecutivos (o tasa en ventana) | Si los fallos alcanzan `failureThreshold` → pasa a `open` y registra `openedAt` |
-| `open` | Falla rápido sin llamar a la dependencia (`circuit_open`) | Al transcurrir `resetTimeoutSec` desde `openedAt` → el siguiente intento pasa a `half_open` |
-| `half_open` | Deja pasar sondas limitadas para comprobar si la dependencia se recuperó | `successThreshold` éxitos seguidos → `closed`; cualquier fallo → vuelve a `open` reiniciando `openedAt` |
+| **Cerrado** | Las llamadas pasan; se cuentan los fallos consecutivos | Al alcanzar el umbral de fallos, pasa a abierto |
+| **Abierto** | Las llamadas fallan al instante, sin llegar a la dependencia | Tras el tiempo de espera, pasa a semiabierto |
+| **Semiabierto** | Deja pasar llamadas de prueba | Con suficientes éxitos, se cierra; ante un fallo, vuelve a abierto |
 
-Al fallar rápido en `open`, liberas tus recursos de inmediato y das margen a la dependencia para recuperarse en lugar de inundarla con reintentos sincronizados.
+Fallar rápido libera recursos y da tiempo a la dependencia para recuperarse. Mientras el circuito está abierto, la aplicación usa una **alternativa**: un valor por defecto, una caché o una función degradada.
 
-## Algoritmos de Rate Limiting
+**Rate limiting con cubeta de tokens.** Una cubeta tiene una capacidad máxima y se rellena a un ritmo fijo. Cada petición consume un token; si no hay, se rechaza. La capacidad permite ráfagas cortas y el ritmo de recarga fija la media sostenida. Las peticiones rechazadas reciben `429 Too Many Requests` con la cabecera `Retry-After`.
 
-Cuando un cliente supera su cuota, la API responde `HTTP 429 Too Many Requests` junto a la cabecera `Retry-After`. Elegir el algoritmo correcto determina cómo absorbes ráfagas y cuánta memoria consumes:
+**Limitar antes de proteger.** En el orden de comprobación, el limitador va primero: una petición rechazada por exceso no debe contar como fallo de la dependencia ni alterar el estado del circuito.
 
-| Algoritmo | Memoria | Comportamiento en ráfagas | Caso ideal |
-|---|---|---|---|
-| **Ventana fija** (*fixed window*) | O(1) | Permite hasta 2× el límite en el borde entre dos ventanas | Contadores aproximados donde el pico de borde no importa |
-| **Ventana deslizante** (*sliding window counter*) | O(1) | Pondera ventana previa y actual; elimina el pico de 2× | Cuotas estrictas por minuto/hora con bajo consumo de RAM |
-| **Cubeta de tokens** (*token bucket*) | O(1) | Permite ráfagas hasta `capacity` y recarga a `refillPerSec` | APIs interactivas con tráfico legítimo en ráfagas cortas |
-| **Cubeta con fuga** (*leaky bucket*) | O(1) | Alisa la salida a tasa constante | Protección de escrituras hacia sistemas lentos sin tolerancia a picos |
+## Ejemplo trabajado
 
-```js
-// Recarga exacta por tiempo transcurrido en cubeta de tokens
-tokens = Math.min(capacity, tokens + elapsedSec * refillPerSec);
-if (tokens < 1) return { allowed: false, reason: 'rate_limited' };
-tokens -= 1;
-```
+Beatriz aplica las defensas por capas. Primero, un tiempo límite de 800 ms a la llamada de envío y un pool de conexiones propio de 20, separado del resto del checkout.
 
-## Ejecución distribuida y antipatrones
+Después, un Circuit Breaker con umbral de 5 fallos consecutivos, 30 segundos de espera en abierto y 2 éxitos para cerrarse desde semiabierto. Mientras está abierto, el checkout muestra una tarifa de envío estándar precalculada y marca el pedido para revisar el coste después. El cliente puede seguir comprando.
 
-En producción con múltiples réplicas de Node.js, un contador local en memoria multiplica el límite efectivo por el número de réplicas. El estado del *rate limiter* debe vivir en Redis/Valkey ejecutado dentro de un **script Lua atómico** (o Redis Functions) para evitar condiciones de carrera entre leer el saldo y descontar el token.
+Para la API pública, una cubeta por cliente con capacidad de 20 y recarga de 10 tokens por segundo: un integrador puede hacer una ráfaga de 20 peticiones y sostener 10 por segundo. El integrador mal configurado recibe respuestas 429 con `Retry-After` y deja de afectar al resto. Además, la aplicación móvil pasa de tres reintentos inmediatos a uno con espera aleatoria.
 
-Antipatrones habituales:
+El siguiente viernes, el proveedor vuelve a degradarse. A los pocos segundos el circuito se abre, el checkout sigue funcionando con la tarifa estándar y la latencia p99 apenas cambia. A los 30 segundos, una petición de prueba falla y el circuito vuelve a abrirse; diez minutos después, dos pruebas tienen éxito y se cierra solo. Nadie tuvo que intervenir.
 
-- ✗ **Comprobar el *circuit breaker* antes que el *rate limiter*** → ✓ Aplica *rate limiting* primero para que tráfico abusivo no consuma sondas en `half_open`.
-- ✗ **Usar `GET` seguido de `SET` sin atomicidad en Redis/Valkey** → ✓ Agrupa recarga y descuento en un único script Lua.
+## Errores frecuentes y antipatrones
 
-:::callout[Cuota local vs cuota global]{type="info"}
-Mientras el *rate limiter* suele ser compartido por cliente/tenant en Redis o Valkey, muchos equipos mantienen el *circuit breaker* por instancia de servicio (o por zona de disponibilidad) para evitar un punto único de fallo que abra todos los circuitos a la vez por un problema de red local.
+| Error | Consecuencia | Alternativa |
+|---|---|---|
+| Llamadas sin tiempo límite | Hilos y conexiones agotados | *Timeouts* ajustados por dependencia |
+| Reintentos inmediatos en cada capa | Tormenta de carga sobre el servicio débil | Presupuesto de reintentos con backoff |
+| Un único pool para todas las dependencias | Una dependencia lenta bloquea todas | Compartimentos por dependencia |
+| Circuito abierto sin alternativa | Error para el usuario aunque el resto funcione | Valor por defecto, caché o función degradada |
+| Contar los rechazos por límite como fallos | El circuito se abre sin que la dependencia falle | Limitar antes de evaluar el circuito |
+
+## Criterio profesional
+
+Decide de antemano qué hace tu sistema cuando cada dependencia falla. Para la mayoría hay una alternativa aceptable, y elegirla con calma es mucho mejor que descubrir en un incidente que todo depende de todo.
+
+Ajusta los umbrales con datos: latencias reales, tasa de errores normal y tiempo de recuperación típico de la dependencia. Un circuito demasiado sensible se abre con ruido; uno demasiado tolerante llega tarde.
+
+Trata los límites de tasa como un contrato con tus clientes: documentados, con respuestas 429 claras y cabeceras que indiquen cuándo reintentar. Protegen tu sistema y también ayudan a los integradores a corregir su comportamiento.
+
+## Checklist
+
+- [ ] Cada llamada externa tiene un tiempo límite.
+- [ ] Los reintentos están acotados y usan backoff.
+- [ ] Las dependencias críticas tienen su propio pool de recursos.
+- [ ] Cada Circuit Breaker tiene una alternativa definida.
+- [ ] La API pública aplica cubetas de tokens con 429 y `Retry-After`.
+
+:::callout[Idea clave]{type="key"}
+Contén los fallos antes de que se propaguen: tiempos límite, reintentos acotados y compartimentos por dependencia; un Circuit Breaker que falla rápido con una alternativa útil; y una cubeta de tokens que limita a los abusivos antes de que afecten a nadie más.
 :::

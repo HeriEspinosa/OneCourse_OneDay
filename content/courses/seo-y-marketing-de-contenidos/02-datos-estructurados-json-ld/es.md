@@ -5,66 +5,87 @@ objective: Implementar bloques JSON-LD de Schema.org enlazados con @id y paridad
 minutes: 50
 ---
 
-## Por qué JSON-LD y grafos con `@id` estables
+## Situación real
 
-Los datos estructurados traducen el significado de una página —quién publica, quién escribe, qué producto se vende y a qué precio— a un formato legible por máquinas. Google recomienda **JSON-LD** frente a Microdata o RDFa porque vive en un bloque `<script type="application/ld+json">` desacoplado de las clases CSS y de la jerarquía DOM, sobrevive a rediseños visuales y permite expresar un **grafo conectado de entidades** mediante `@graph`.
+Iker es desarrollador web en NorteTech, una tienda online de periféricos. Las fichas de producto no muestran precio ni disponibilidad en los resultados de búsqueda, y la prueba de resultados enriquecidos da avisos en cientos de páginas. Al revisar el código, Iker encuentra tres bloques JSON-LD distintos por ficha, añadidos por tres plugins: uno con el precio antiguo, otro con «79,00 €» dentro del campo de precio y un tercero con una sección de preguntas frecuentes inventada «para salir en la IA». Además, la marca aparece repetida como objeto suelto en 6.000 páginas.
 
-La pieza arquitectónica clave es el identificador **`@id`**: una URI persistente (por ejemplo, `https://nortetech.example/#organization` o `https://nortetech.example/autores/marta-gil#person`). En lugar de repetir objetos desconectados de marca o autor en miles de páginas, cada nodo referencia al otro por `@id`. Así el buscador consolida las relaciones `publisher`, `author`, `brand` y `mainEntityOfPage` sin fragmentar entidades duplicadas.
+## El concepto
 
-## Tipos prioritarios de Schema.org vigentes en 2026
+**Qué son los datos estructurados.** Traducen el significado de una página (quién publica, quién escribe, qué producto se vende y a qué precio) a un formato legible por máquinas. Google recomienda **JSON-LD** frente a Microdata o RDFa: vive en un bloque `<script type="application/ld+json">`, separado del DOM y de las clases CSS, sobrevive a los rediseños y permite expresar un **grafo de entidades** con `@graph`.
 
-No todo el vocabulario de Schema.org produce impacto en búsqueda. En 2026 conviene centrarse en los tipos con soporte activo y alto valor semántico, descartando formatos retirados:
+**Identificadores `@id` estables.** Cada entidad recibe una URI persistente, como `https://nortetech.example/#organization`. En lugar de repetir la marca o el autor como objetos sueltos en miles de páginas, cada nodo referencia al otro por su `@id`. Así el buscador consolida relaciones como `publisher`, `author` o `brand` sin entidades duplicadas.
 
-| Tipo Schema.org | Propiedades críticas | Rol en búsqueda |
+**Tipos prioritarios.** No todo el vocabulario de Schema.org tiene impacto en la búsqueda. Conviene centrarse en los tipos con soporte activo:
+
+| Tipo | Propiedades críticas | Función |
 |---|---|---|
-| `Organization` | `@id`, `name`, `url`, `logo`, `sameAs` | Ancla la identidad oficial de la marca y perfiles verificados |
-| `Person` | `@id`, `name`, `url`, `jobTitle`, `sameAs` | Conecta artículos con autores reales y credenciales comprobables |
-| `Article` / `BlogPosting` | `headline`, `datePublished`, `dateModified`, `author`, `publisher`, `image` | Aclara fechas, autoría y entidad editorial en noticias y guías |
-| `Product` + `Offer` | `name`, `sku`, `brand`, `offers` (`price`, `priceCurrency`, `availability`) | Habilita precio, moneda y disponibilidad en fichas comerciales |
-| `BreadcrumbList` | `itemListElement` (`position`, `name`, `item`) | Representa la jerarquía de navegación dentro del resultado |
+| `Organization` | `@id`, `name`, `url`, `logo`, `sameAs` | Identidad oficial de la marca |
+| `Person` | `@id`, `name`, `url`, `jobTitle`, `sameAs` | Autores reales con credenciales |
+| `Article` / `BlogPosting` | `headline`, `datePublished`, `dateModified`, `author`, `publisher` | Fechas y autoría editorial |
+| `Product` + `Offer` | `name`, `sku`, `brand`, `offers` (`price`, `priceCurrency`, `availability`) | Precio y disponibilidad |
+| `BreadcrumbList` | `itemListElement` | Jerarquía de navegación |
 
-Ten presentes dos hechos clave del ecosistema actual: Google restringió los resultados enriquecidos de **`FAQPage`** (limitados principalmente a sitios oficiales de gobierno y salud) y retiró por completo **`HowTo`**. Además, **no existe un «esquema especial de IA»** para aparecer en AI Overviews: basta con JSON-LD estándar de Schema.org limpio y consistente.
+Dos hechos del ecosistema actual: Google limitó los resultados enriquecidos de **`FAQPage`** a sitios oficiales de gobierno y salud, y retiró **`HowTo`**. Además, **no existe un «esquema de IA»** para aparecer en las respuestas generativas: basta con Schema.org estándar, limpio y coherente.
 
-## Paridad estricta y generación desde el modelo de datos
+**Paridad estricta.** Todo lo que declara el JSON-LD debe coincidir con lo que ve el usuario: precio, moneda ISO 4217 (`EUR`, `USD`), disponibilidad (`https://schema.org/InStock`), fechas y valoraciones reales. Declarar un precio distinto, marcar como disponible algo agotado o inventar reseñas infringe las políticas de spam y puede provocar una acción manual.
 
-Toda propiedad declarada en JSON-LD debe coincidir exactamente con lo que un usuario ve al cargar la página: precio, moneda ISO 4217 (`EUR`, `USD`), disponibilidad (`https://schema.org/InStock` o `OutOfStock`), fechas reales y valoraciones verificables. Declarar precios distintos al HTML, marcar productos agotados como disponibles o inyectar reseñas inexistentes infringe las políticas de spam de datos estructurados y puede provocar una acción manual.
+**Generar desde el modelo de datos.** La forma más segura de mantener la paridad es serializar el HTML visible y el JSON-LD desde la misma fuente de datos del servidor, y validar la sintaxis en la integración continua.
 
-```html
-<script type="application/ld+json">
+```json
 {
   "@context": "https://schema.org",
   "@graph": [
-    {
-      "@type": "Organization",
-      "@id": "https://nortetech.example/#organization",
-      "name": "NorteTech",
-      "url": "https://nortetech.example/"
-    },
+    { "@type": "Organization", "@id": "https://nortetech.example/#organization", "name": "NorteTech" },
     {
       "@type": "Product",
       "@id": "https://nortetech.example/productos/teclado-mecanico-pro#product",
       "name": "Teclado Mecánico Pro 75",
       "sku": "NT-KB-2026",
       "brand": { "@id": "https://nortetech.example/#organization" },
-      "offers": {
-        "@type": "Offer",
-        "price": "79.00",
-        "priceCurrency": "EUR",
-        "availability": "https://schema.org/InStock"
-      }
+      "offers": { "@type": "Offer", "price": "79.00", "priceCurrency": "EUR", "availability": "https://schema.org/InStock" }
     }
   ]
 }
-</script>
 ```
 
-## Antipatrones frecuentes
+## Ejemplo trabajado
 
-- **✗** Incluir el símbolo de moneda dentro de `price` (`"79,00 €"`) o mostrar un precio en HTML y otro en JSON-LD.
-- **✓** Serializar HTML y JSON-LD desde el mismo modelo del servidor, separando `price` numérico y `priceCurrency` ISO 4217.
-- **✗** Añadir `FAQPage` o `HowTo` en fichas comerciales genéricas esperando desplegables en la SERP.
-- **✓** Priorizar `Organization`, `Person`, `Article`, `Product`/`Offer` y validar despliegues con Rich Results Test y Schema Markup Validator.
+Iker rehace los datos estructurados de las fichas.
 
-:::callout[Sin paridad visible no hay dato estructurado válido]{type="warning"}
-JSON-LD es un espejo legible por máquinas del contenido visible, nunca una capa oculta para buscadores. Genera el bloque desde la misma fuente de datos que renderiza el DOM y valida su sintaxis JSON en CI.
+1. **Inventario.** Desactiva los tres plugins y comprueba que no queda ningún bloque JSON-LD en las fichas.
+2. **Grafo único.** Crea un solo bloque por página con `@graph`: la `Organization` con un `@id` fijo, el `Product` con su `@id` propio y el `BreadcrumbList`. La marca del producto referencia a la organización por `@id`, en lugar de repetirla.
+3. **Paridad.** El JSON-LD se genera desde el mismo objeto que pinta la ficha. El precio se envía como `"79.00"` con `priceCurrency: "EUR"`, y la disponibilidad sale del stock real.
+4. **Limpieza.** Elimina la sección de preguntas frecuentes inventada: no aporta resultados enriquecidos en una tienda y el contenido no era visible para el usuario.
+5. **Validación.** Una prueba en la integración continua comprueba que el JSON es válido y que el precio del JSON-LD coincide con el del HTML. Después, Iker revisa una muestra de fichas con la prueba de resultados enriquecidos y con el validador de Schema.org.
+
+En un mes, los avisos de Search Console bajan casi a cero y las fichas vuelven a mostrar precio y disponibilidad.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Varios bloques contradictorios por página | Señales incoherentes | Un único grafo por página |
+| Símbolo de moneda dentro de `price` | Valor no numérico | `price` numérico y `priceCurrency` ISO |
+| Precio distinto en HTML y JSON-LD | Infringe las políticas | Generar ambos desde la misma fuente |
+| `FAQPage` o `HowTo` en fichas comerciales | Sin resultado enriquecido | Tipos con soporte activo |
+| Entidades repetidas sin `@id` | El grafo se fragmenta | Referencias por `@id` estable |
+| Buscar un «esquema de IA» | No existe | Schema.org estándar y limpio |
+
+## Criterio profesional
+
+Quien implementa datos estructurados con criterio los trata como un espejo legible por máquinas del contenido visible, nunca como una capa oculta para buscadores. Construye un único grafo por página con identificadores estables, se centra en los tipos con soporte activo y genera el JSON-LD desde el mismo modelo que el HTML. Valida en cada despliegue y desconfía de cualquier atajo que prometa visibilidad en la IA.
+
+## Checklist
+
+- [ ] Hay un único bloque JSON-LD por página.
+- [ ] Las entidades tienen `@id` estables.
+- [ ] Las relaciones se expresan por `@id`.
+- [ ] `price` es numérico y `priceCurrency` usa ISO 4217.
+- [ ] La disponibilidad sale del stock real.
+- [ ] Todo dato del JSON-LD es visible en la página.
+- [ ] No se usan tipos retirados o restringidos sin motivo.
+- [ ] La integración continua valida sintaxis y paridad.
+
+:::callout[Idea clave]{type="key"}
+El JSON-LD es un espejo del contenido visible: un único grafo con `@id` estables, generado desde la misma fuente que el HTML y con paridad exacta en precio, disponibilidad y fechas.
 :::

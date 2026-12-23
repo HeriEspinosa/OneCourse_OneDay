@@ -1,138 +1,385 @@
 type: QUIZ
 settings:
-  minTimeSec: 35
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Hipótesis, OEC, MDE y dimensionamiento temporal
-    intro: Los valores numéricos cambian en cada intento. Aplica las fórmulas de levantamiento relativo, escalado por MDE y duración del test.
-    itemsPerAttempt: 6
+    intro: Un test lanzado «para ver qué pasaba» y decidido por clics al quinto día. Responde 10 preguntas al azar sobre hipótesis, OEC, barreras, unidad de análisis, MDE y duración; los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: relative-lift-calc
         kind: numeric
-        prompt: 'En un experimento de checkout, la tasa de conversión del control es **{base} %** y la variante B logra una mejora absoluta de **+{delta} puntos porcentuales (pp)**. ¿Cuál es el levantamiento **relativo** en porcentaje? (redondea a 1 decimal)'
+        prompt: En un experimento de checkout, la tasa de conversión del control es **{base} %** y la variante B logra una mejora absoluta de **+{delta} puntos porcentuales (pp)**. ¿Cuál es el levantamiento **relativo** en porcentaje? (redondea a 1 decimal)
         vars:
-          base: { min: 4, max: 8, step: 2 }
-          delta: { min: 0.4, max: 1.2, step: 0.4 }
+          base:
+            min: 4
+            max: 8
+            step: 2
+          delta:
+            min: 0.4
+            max: 1.2
+            step: 0.4
         answer: round((delta / base) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'El levantamiento relativo divide el cambio absoluto entre la tasa base: (Δ / base) × 100. Confundir puntos porcentuales con porcentaje relativo provoca errores graves al dimensionar el MDE.'
+        unit: "%"
+        explanation: "El levantamiento relativo divide el cambio absoluto entre la tasa base: (Δ / base) × 100. Confundir puntos porcentuales con porcentaje relativo provoca errores graves al dimensionar el MDE."
       - id: duration-days-calc
         kind: numeric
-        prompt: 'Tu cálculo de potencia exige **{n_var} 000** usuarios elegibles **por variante** en un experimento con **{variantes}** variantes en total (incluido el control). El flujo elegible recibe **{trafico} 000** usuarios únicos al día. ¿Cuántos **días completos** (redondeando siempre hacia arriba) necesitas como mínimo para reunir la muestra?'
+        prompt: Tu cálculo de potencia exige **{n_var} 000** usuarios elegibles **por variante** en un experimento con **{variantes}** variantes en total (incluido el control). El flujo elegible recibe **{trafico} 000** usuarios únicos al día. ¿Cuántos **días completos** (redondeando siempre hacia arriba) necesitas como mínimo para reunir la muestra?
         vars:
-          n_var: { min: 15, max: 45, step: 5 }
-          variantes: { min: 2, max: 4, step: 1 }
-          trafico: { min: 3, max: 9, step: 2 }
+          n_var:
+            min: 15
+            max: 45
+            step: 5
+          variantes:
+            min: 2
+            max: 4
+            step: 1
+          trafico:
+            min: 3
+            max: 9
+            step: 2
         answer: ceil((n_var * variantes) / trafico)
         tolerance: 0
-        unit: 'días'
-        explanation: 'La muestra total es n_por_variante × variantes; al dividirla entre el tráfico diario elegible y aplicar techo (ceil) obtienes los días mínimos. En producción conviene redondear después a ciclos semanales completos (7 o 14 días).'
+        unit: días
+        explanation: La muestra total es n_por_variante × variantes; al dividirla entre el tráfico diario elegible y aplicar techo (ceil) obtienes los días mínimos. En producción conviene redondear después a ciclos semanales completos (7 o 14 días).
       - id: mde-scaling-calc
         kind: numeric
-        prompt: 'Para detectar un MDE relativo del 10 % necesitas **{n_base} 000** usuarios por variante. Negocio pide ahora detectar un efecto **{factor}** veces más pequeño manteniendo `α = 0,05` y 80 % de potencia. ¿Cuántos **usuarios por variante** necesitarás aproximadamente? (número entero exacto)'
+        prompt: Para detectar un MDE relativo del 10 % necesitas **{n_base} 000** usuarios por variante. Negocio pide ahora detectar un efecto **{factor}** veces más pequeño manteniendo `α = 0,05` y 80 % de potencia. ¿Cuántos **usuarios por variante** necesitarás aproximadamente? (número entero exacto)
         vars:
-          n_base: { min: 10, max: 30, step: 5 }
-          factor: { min: 2, max: 4, step: 1 }
+          n_base:
+            min: 10
+            max: 30
+            step: 5
+          factor:
+            min: 2
+            max: 4
+            step: 1
         answer: round(n_base * 1000 * factor * factor, 0)
         tolerance: 0
-        explanation: 'Como el tamaño muestral es inversamente proporcional a Δ², reducir el MDE por un factor k multiplica la muestra requerida por k² (n_base × 1 000 × factor²).'
+        explanation: Como el tamaño muestral es inversamente proporcional a Δ², reducir el MDE por un factor k multiplica la muestra requerida por k² (n_base × 1 000 × factor²).
       - id: oec-guardrails-role
         kind: single
-        prompt: 'Al rediseñar el buscador de una tienda en línea, ¿qué configuración de métricas evita optimizar clics vacíos a costa del negocio?'
+        prompt: Al rediseñar el buscador de una tienda en línea, ¿qué configuración de métricas evita optimizar clics vacíos a costa del negocio?
         options:
-          - { text: 'Fijar ingreso neto por visitante elegible como OEC única, latencia p95 y tasa de devoluciones como métricas barrera, y CTR del buscador como diagnóstica', correct: true }
-          - { text: 'Declarar ganador el experimento si al menos una de seis métricas (CTR, páginas vistas, tiempo en sitio, carrito, compra o ticket medio) alcanza p < 0,05' }
-          - { text: 'Usar solo CTR del buscador como OEC porque converge más rápido y revisar las devoluciones un mes después del lanzamiento' }
-          - { text: 'Eliminar las métricas barrera para no bloquear innovaciones que incrementen el volumen de búsqueda' }
-        explanation: 'Una OEC única alineada con valor de negocio junto a barreras no negociables evita la ley de Goodhart y las comparaciones múltiples; el CTR actúa como diagnóstico.'
+          - text: Fijar ingreso neto por visitante elegible como OEC única, latencia p95 y tasa de devoluciones como métricas barrera, y CTR del buscador como diagnóstica
+            correct: true
+          - text: Declarar ganador el experimento si al menos una de seis métricas (CTR, páginas vistas, tiempo en sitio, carrito, compra o ticket medio) alcanza p < 0,05
+          - text: Usar solo CTR del buscador como OEC porque converge más rápido y revisar las devoluciones un mes después del lanzamiento
+          - text: Eliminar las métricas barrera para no bloquear innovaciones que incrementen el volumen de búsqueda
+        explanation: Una OEC única alineada con valor de negocio junto a barreras no negociables evita la ley de Goodhart y las comparaciones múltiples; el CTR actúa como diagnóstico.
       - id: randomization-analysis-unit
         kind: truefalse
-        prompt: 'Si aleatorizas un experimento por `user_id` pero calculas el error estándar tratando cada `page_view` como una observación independiente, subestimas la varianza real e inflas la tasa de falsos positivos.'
+        prompt: Si aleatorizas un experimento por `user_id` pero calculas el error estándar tratando cada `page_view` como una observación independiente, subestimas la varianza real e inflas la tasa de falsos positivos.
         answer: true
-        explanation: 'Las vistas de página de un mismo usuario están correlacionadas. Ignorar ese agrupamiento subestima el error estándar y genera p-valores artificialmente pequeños; debes agregar al nivel de aleatorización o aplicar método Delta / bootstrap por clúster.'
+        explanation: Las vistas de página de un mismo usuario están correlacionadas. Ignorar ese agrupamiento subestima el error estándar y genera p-valores artificialmente pequeños; debes agregar al nivel de aleatorización o aplicar método Delta / bootstrap por clúster.
       - id: design-best-practices
         kind: multiple
-        prompt: '¿Qué prácticas corresponden a un diseño experimental riguroso antes de liberar tráfico?'
+        prompt: ¿Qué prácticas corresponden a un diseño experimental riguroso antes de liberar tráfico?
         options:
-          - { text: 'Pre-registrar una única métrica principal (OEC) junto con las métricas barrera que pueden vetar el lanzamiento', correct: true }
-          - { text: 'Planificar la duración en ciclos semanales completos (al menos 7 o 14 días) incluso si la muestra bruta se alcanza antes', correct: true }
-          - { text: 'Usar covariables medidas antes del experimento (como CUPED) para reducir la varianza sin sesgar la comparación', correct: true }
-          - { text: 'Fijar el MDE después de mirar los tres primeros días de resultados para acortar la duración del test' }
-        explanation: 'Pre-registro, ciclos semanales completos y reducción de varianza con datos previos (CUPED) fortalecen el experimento; recalibrar el MDE con datos del propio test es circular e inválido.'
+          - text: Pre-registrar una única métrica principal (OEC) junto con las métricas barrera que pueden vetar el lanzamiento
+            correct: true
+          - text: Planificar la duración en ciclos semanales completos (al menos 7 o 14 días) incluso si la muestra bruta se alcanza antes
+            correct: true
+          - text: Usar covariables medidas antes del experimento (como CUPED) para reducir la varianza sin sesgar la comparación
+            correct: true
+          - text: Fijar el MDE después de mirar los tres primeros días de resultados para acortar la duración del test
+        explanation: Pre-registro, ciclos semanales completos y reducción de varianza con datos previos (CUPED) fortalecen el experimento; recalibrar el MDE con datos del propio test es circular e inválido.
       - id: experiment-design-order
         kind: order
-        prompt: 'Ordena los pasos correctos para diseñar un test A/B antes de abrir el tráfico en producción:'
+        prompt: "Ordena los pasos correctos para diseñar un test A/B antes de abrir el tráfico en producción:"
         steps:
-          - 'Formular una hipótesis falsable con mecanismo causal, una OEC única y métricas barrera.'
-          - 'Definir la unidad de aleatorización y garantizar coherencia con la unidad de análisis y varianza.'
-          - 'Establecer el MDE de negocio, α y potencia (80 %) para calcular muestra por variante y ciclos semanales.'
-          - 'Pre-registrar el diseño, validar la instrumentación y activar el experimento sin alterar criterios a mitad.'
-        explanation: 'La secuencia garantiza que la métrica, la unidad estadística y el tamaño muestral se fijen antes de observar cualquier dato del experimento.'
+          - Formular una hipótesis falsable con mecanismo causal, una OEC única y métricas barrera.
+          - Definir la unidad de aleatorización y garantizar coherencia con la unidad de análisis y varianza.
+          - Establecer el MDE de negocio, α y potencia (80 %) para calcular muestra por variante y ciclos semanales.
+          - Pre-registrar el diseño, validar la instrumentación y activar el experimento sin alterar criterios a mitad.
+        explanation: La secuencia garantiza que la métrica, la unidad estadística y el tamaño muestral se fijen antes de observar cualquier dato del experimento.
+      - id: hypothesis-parts
+        kind: single
+        prompt: ¿Qué incluye una hipótesis falsable bien escrita?
+        options:
+          - text: Cambio, segmento, métrica principal, efecto mínimo, ventana y mecanismo
+            correct: true
+          - text: Solo el cambio que se va a probar
+          - text: La lista de métricas que se mirarán
+          - text: El nombre del equipo responsable
+        explanation: Así se sabe de antemano qué resultado la refutaría.
+      - id: oec-single
+        kind: single
+        prompt: ¿Por qué conviene una única métrica principal (OEC)?
+        options:
+          - text: Para no elegir después la métrica que sale bien
+            correct: true
+          - text: Porque las plataformas solo admiten una
+          - text: Porque las demás métricas no importan
+          - text: Para acortar el test
+        explanation: Varias métricas principales abren la puerta al sesgo de selección.
+      - id: diagnostic-metric
+        kind: single
+        prompt: Los clics en «Comprar» suben, pero las compras completadas no. ¿Qué papel tienen los clics?
+        options:
+          - text: "Métrica de diagnóstico: explica, pero no decide"
+            correct: true
+          - text: OEC
+          - text: Métrica barrera
+          - text: Ninguno
+        explanation: Las métricas de diagnóstico nunca sustituyen a la OEC.
+      - id: full-weeks
+        kind: single
+        prompt: El cálculo da 9 días de test. ¿Cuánto debe durar?
+        options:
+          - text: 14 días, para cubrir semanas completas
+            correct: true
+          - text: 9 días exactos
+          - text: 7 días, para ir más rápido
+          - text: Hasta que salga significativo
+        explanation: El comportamiento cambia según el día de la semana.
+      - id: preregistration
+        kind: single
+        prompt: A mitad del test, el MDE parece demasiado ambicioso. ¿Qué haces?
+        options:
+          - text: "Mantenerlo: el diseño está prerregistrado"
+            correct: true
+          - text: Bajarlo para que el resultado salga significativo
+          - text: Cambiar la OEC
+          - text: Parar y lanzar
+        explanation: Cambiar las reglas a mitad invalida la decisión.
+      - id: clicks-not-value
+        kind: single
+        prompt: ¿Qué OEC es mejor para un nuevo proceso de pago?
+        options:
+          - text: Compras completadas por usuario expuesto
+            correct: true
+          - text: Clics en el botón de pago
+          - text: Tiempo en la página
+          - text: Páginas vistas
+        explanation: La OEC debe estar alineada con el valor.
+      - id: design-sample-order
+        kind: order
+        prompt: Ordena el cálculo de la duración de un test.
+        steps:
+          - Medir la tasa base
+          - Fijar el MDE relativo
+          - Calcular Δ = tasa base × MDE
+          - Calcular la muestra por variante
+          - Dividir el total entre el tráfico diario y redondear a semanas completas
+        explanation: De la tasa base a los días.
+      - id: oec-fill
+        kind: fill
+        prompt: La métrica principal única de un experimento se abrevia en inglés ______.
+        accept:
+          - OEC
+        explanation: "*Overall Evaluation Criterion*."
+      - id: mde-fill
+        kind: fill
+        prompt: El efecto más pequeño que compensa el cambio y que el test debe poder detectar se abrevia ______.
+        accept:
+          - MDE
+        explanation: "*Minimum Detectable Effect*."
+      - id: n-per-variant
+        kind: numeric
+        prompt: Con una tasa base del **{p} %** y un MDE relativo del **{m} %**, ¿cuántos usuarios por variante necesitas según n ≈ 16 × p₀(1 − p₀) ÷ Δ²? (redondea a entero)
+        vars:
+          p:
+            min: 2
+            max: 10
+            step: 1
+          m:
+            min: 5
+            max: 20
+            step: 5
+        answer: round(16 * (p / 100) * (1 - p / 100) / ((p / 100) * (m / 100)) ^ 2, 0)
+        tolerance: 1
+        unit: usuarios
+        explanation: Δ = p₀ × MDE relativo; n ≈ 16 × p₀(1 − p₀) ÷ Δ².
   en:
     title: Hypotheses, OEC, MDE and duration sizing
-    intro: Numeric values change on every attempt. Apply relative lift, MDE scaling and test duration formulas.
-    itemsPerAttempt: 6
+    intro: A test launched "to see what happens" and decided on clicks on day five. Answer 10 random questions on hypotheses, OEC, guardrails, analysis units, MDE and duration; the numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
       - id: relative-lift-calc
         kind: numeric
-        prompt: 'In a checkout experiment, control conversion is **{base}%** and Variant B achieves an absolute improvement of **+{delta} percentage points (pp)**. What is the **relative lift** in percent? (round to 1 decimal)'
+        prompt: In a checkout experiment, control conversion is **{base}%** and Variant B achieves an absolute improvement of **+{delta} percentage points (pp)**. What is the **relative lift** in percent? (round to 1 decimal)
         vars:
-          base: { min: 4, max: 8, step: 2 }
-          delta: { min: 0.4, max: 1.2, step: 0.4 }
+          base:
+            min: 4
+            max: 8
+            step: 2
+          delta:
+            min: 0.4
+            max: 1.2
+            step: 0.4
         answer: round((delta / base) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Relative lift divides the absolute change by the baseline rate: (Δ / base) × 100. Confusing percentage points with relative percent causes major sizing mistakes.'
+        unit: "%"
+        explanation: "Relative lift divides the absolute change by the baseline rate: (Δ / base) × 100. Confusing percentage points with relative percent causes major sizing mistakes."
       - id: duration-days-calc
         kind: numeric
-        prompt: 'Your power calculation requires **{n_var},000** eligible users **per variant** in an experiment with **{variantes}** total variants (including control). The eligible flow receives **{trafico},000** unique users per day. What is the minimum number of **full days** (always rounding up) needed to collect the required sample?'
+        prompt: Your power calculation requires **{n_var},000** eligible users **per variant** in an experiment with **{variantes}** total variants (including control). The eligible flow receives **{trafico},000** unique users per day. What is the minimum number of **full days** (always rounding up) needed to collect the required sample?
         vars:
-          n_var: { min: 15, max: 45, step: 5 }
-          variantes: { min: 2, max: 4, step: 1 }
-          trafico: { min: 3, max: 9, step: 2 }
+          n_var:
+            min: 15
+            max: 45
+            step: 5
+          variantes:
+            min: 2
+            max: 4
+            step: 1
+          trafico:
+            min: 3
+            max: 9
+            step: 2
         answer: ceil((n_var * variantes) / trafico)
         tolerance: 0
-        unit: 'days'
-        explanation: 'Total sample is n_per_variant × variants; dividing by daily eligible traffic and taking the ceiling gives minimum raw days. In production, round up further to complete 7-day weekly cycles.'
+        unit: days
+        explanation: Total sample is n_per_variant × variants; dividing by daily eligible traffic and taking the ceiling gives minimum raw days. In production, round up further to complete 7-day weekly cycles.
       - id: mde-scaling-calc
         kind: numeric
-        prompt: 'Detecting a 10% relative MDE requires **{n_base},000** users per variant. Stakeholders now ask to detect an effect **{factor}** times smaller while keeping `α = 0.05` and 80% power. Approximately how many **users per variant** are required? (exact integer)'
+        prompt: Detecting a 10% relative MDE requires **{n_base},000** users per variant. Stakeholders now ask to detect an effect **{factor}** times smaller while keeping `α = 0.05` and 80% power. Approximately how many **users per variant** are required? (exact integer)
         vars:
-          n_base: { min: 10, max: 30, step: 5 }
-          factor: { min: 2, max: 4, step: 1 }
+          n_base:
+            min: 10
+            max: 30
+            step: 5
+          factor:
+            min: 2
+            max: 4
+            step: 1
         answer: round(n_base * 1000 * factor * factor, 0)
         tolerance: 0
-        explanation: 'Because sample size scales inversely with Δ², shrinking the MDE by a factor k multiplies required sample size by k² (n_base × 1,000 × factor²).'
+        explanation: Because sample size scales inversely with Δ², shrinking the MDE by a factor k multiplies required sample size by k² (n_base × 1,000 × factor²).
       - id: oec-guardrails-role
         kind: single
-        prompt: 'When redesigning an e-commerce search experience, which metric setup prevents optimizing hollow clicks at the expense of business value?'
+        prompt: When redesigning an e-commerce search experience, which metric setup prevents optimizing hollow clicks at the expense of business value?
         options:
-          - { text: 'Set net revenue per eligible visitor as the single OEC, p95 latency and refund rate as guardrails, and search CTR as a diagnostic metric', correct: true }
-          - { text: 'Declare a winner if any one of six metrics (CTR, page views, time on site, add-to-cart, purchase or AOV) hits p < 0.05' }
-          - { text: 'Use search CTR alone as the OEC because it converges fastest, and review refunds a month after rollout' }
-          - { text: 'Drop guardrail metrics so they do not block changes that increase search engagement' }
-        explanation: 'A single business-aligned OEC paired with non-negotiable guardrails prevents Goodhart''s Law and multiple-testing inflation while keeping CTR as a diagnostic lens.'
+          - text: Set net revenue per eligible visitor as the single OEC, p95 latency and refund rate as guardrails, and search CTR as a diagnostic metric
+            correct: true
+          - text: Declare a winner if any one of six metrics (CTR, page views, time on site, add-to-cart, purchase or AOV) hits p < 0.05
+          - text: Use search CTR alone as the OEC because it converges fastest, and review refunds a month after rollout
+          - text: Drop guardrail metrics so they do not block changes that increase search engagement
+        explanation: A single business-aligned OEC paired with non-negotiable guardrails prevents Goodhart's Law and multiple-testing inflation while keeping CTR as a diagnostic lens.
       - id: randomization-analysis-unit
         kind: truefalse
-        prompt: 'If you randomize an experiment by `user_id` yet compute standard errors treating each `page_view` as an independent observation, you underestimate true variance and inflate the false positive rate.'
+        prompt: If you randomize an experiment by `user_id` yet compute standard errors treating each `page_view` as an independent observation, you underestimate true variance and inflate the false positive rate.
         answer: true
-        explanation: 'Repeated page views from the same user are correlated. Ignoring clustering underestimates standard error and produces artificially small p-values; aggregate to the randomization unit or use the Delta method / cluster bootstrap.'
+        explanation: Repeated page views from the same user are correlated. Ignoring clustering underestimates standard error and produces artificially small p-values; aggregate to the randomization unit or use the Delta method / cluster bootstrap.
       - id: design-best-practices
         kind: multiple
-        prompt: 'Which practices belong to rigorous A/B experiment design before exposing traffic?'
+        prompt: Which practices belong to rigorous A/B experiment design before exposing traffic?
         options:
-          - { text: 'Pre-registering a single primary metric (OEC) alongside guardrail metrics that can veto rollout', correct: true }
-          - { text: 'Scheduling full weekly cycles (at least 7 or 14 days) even when raw sample size is reached sooner', correct: true }
-          - { text: 'Using pre-experiment covariates (such as CUPED) to reduce metric variance without biasing the comparison', correct: true }
-          - { text: 'Setting the MDE after inspecting the first three days of live data to finish the test earlier' }
-        explanation: 'Pre-registration, full weekly cycles and pre-experiment variance reduction (CUPED) strengthen inference; picking MDE from in-flight test data is circular and invalid.'
+          - text: Pre-registering a single primary metric (OEC) alongside guardrail metrics that can veto rollout
+            correct: true
+          - text: Scheduling full weekly cycles (at least 7 or 14 days) even when raw sample size is reached sooner
+            correct: true
+          - text: Using pre-experiment covariates (such as CUPED) to reduce metric variance without biasing the comparison
+            correct: true
+          - text: Setting the MDE after inspecting the first three days of live data to finish the test earlier
+        explanation: Pre-registration, full weekly cycles and pre-experiment variance reduction (CUPED) strengthen inference; picking MDE from in-flight test data is circular and invalid.
       - id: experiment-design-order
         kind: order
-        prompt: 'Order the steps to design a reliable A/B test before opening production traffic:'
+        prompt: "Order the steps to design a reliable A/B test before opening production traffic:"
         steps:
-          - 'Write a falsifiable hypothesis with a causal mechanism, one OEC and clear guardrail metrics.'
-          - 'Choose the randomization unit and align the analysis unit and variance estimator with it.'
-          - 'Set business MDE, α and power (80%) to compute per-variant sample size and full weekly cycles.'
-          - 'Pre-register the spec, verify telemetry and launch without changing evaluation rules mid-test.'
-        explanation: 'Following this sequence locks the decision metric, statistical unit and sample horizon before any treatment data can bias judgment.'
+          - Write a falsifiable hypothesis with a causal mechanism, one OEC and clear guardrail metrics.
+          - Choose the randomization unit and align the analysis unit and variance estimator with it.
+          - Set business MDE, α and power (80%) to compute per-variant sample size and full weekly cycles.
+          - Pre-register the spec, verify telemetry and launch without changing evaluation rules mid-test.
+        explanation: Following this sequence locks the decision metric, statistical unit and sample horizon before any treatment data can bias judgment.
+      - id: hypothesis-parts
+        kind: single
+        prompt: What does a well-written falsifiable hypothesis include?
+        options:
+          - text: Change, segment, primary metric, minimum effect, window and mechanism
+            correct: true
+          - text: Only the change being tested
+          - text: The list of metrics to look at
+          - text: The name of the responsible team
+        explanation: That way you know in advance which result would refute it.
+      - id: oec-single
+        kind: single
+        prompt: Why use a single primary metric (OEC)?
+        options:
+          - text: To avoid picking the metric that looks good afterwards
+            correct: true
+          - text: Because platforms only allow one
+          - text: Because other metrics do not matter
+          - text: To shorten the test
+        explanation: Several primary metrics open the door to selection bias.
+      - id: diagnostic-metric
+        kind: single
+        prompt: Clicks on "Buy" go up, but completed purchases do not. What role do clicks play?
+        options:
+          - text: "Diagnostic metric: it explains but does not decide"
+            correct: true
+          - text: OEC
+          - text: Guardrail metric
+          - text: None
+        explanation: Diagnostic metrics never replace the OEC.
+      - id: full-weeks
+        kind: single
+        prompt: The calculation gives 9 days of testing. How long should the test run?
+        options:
+          - text: 14 days, to cover full weeks
+            correct: true
+          - text: Exactly 9 days
+          - text: 7 days, to go faster
+          - text: Until it is significant
+        explanation: Behavior changes by day of the week.
+      - id: preregistration
+        kind: single
+        prompt: Midway through the test, the MDE looks too ambitious. What do you do?
+        options:
+          - text: "Keep it: the design is pre-registered"
+            correct: true
+          - text: Lower it so the result becomes significant
+          - text: Change the OEC
+          - text: Stop and ship
+        explanation: Changing the rules midway invalidates the decision.
+      - id: clicks-not-value
+        kind: single
+        prompt: Which OEC is better for a new checkout?
+        options:
+          - text: Completed purchases per exposed user
+            correct: true
+          - text: Clicks on the checkout button
+          - text: Time on page
+          - text: Page views
+        explanation: The OEC must be aligned with value.
+      - id: design-sample-order
+        kind: order
+        prompt: Put the calculation of a test's duration in order.
+        steps:
+          - Measure the baseline rate
+          - Set the relative MDE
+          - Calculate Δ = baseline × MDE
+          - Calculate the sample per variant
+          - Divide the total by daily traffic and round up to full weeks
+        explanation: From baseline rate to days.
+      - id: oec-fill
+        kind: fill
+        prompt: The single primary metric of an experiment is abbreviated ______.
+        accept:
+          - OEC
+        explanation: Overall Evaluation Criterion.
+      - id: mde-fill
+        kind: fill
+        prompt: The smallest effect that pays for the change and that the test must be able to detect is abbreviated ______.
+        accept:
+          - MDE
+        explanation: Minimum Detectable Effect.
+      - id: n-per-variant
+        kind: numeric
+        prompt: With a **{p}%** baseline rate and a **{m}%** relative MDE, how many users per variant do you need using n ≈ 16 × p₀(1 − p₀) ÷ Δ²? (round to an integer)
+        vars:
+          p:
+            min: 2
+            max: 10
+            step: 1
+          m:
+            min: 5
+            max: 20
+            step: 5
+        answer: round(16 * (p / 100) * (1 - p / 100) / ((p / 100) * (m / 100)) ^ 2, 0)
+        tolerance: 1
+        unit: users
+        explanation: Δ = p₀ × relative MDE; n ≈ 16 × p₀(1 − p₀) ÷ Δ².

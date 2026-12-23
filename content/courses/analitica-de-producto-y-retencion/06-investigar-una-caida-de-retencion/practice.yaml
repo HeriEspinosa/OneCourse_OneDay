@@ -1,0 +1,480 @@
+type: SIMULATION
+content:
+  es:
+    title: La retención W4 ha caído seis puntos
+    intro: "Eres analista sénior en MesaLista, un SaaS de reservas para restaurantes. La directora general reenvía un gráfico: la retención W4 ha bajado del 38 % al 32 % en un mes. En el canal de producto culpan al nuevo diseño del calendario y el equipo quiere revertirlo esta tarde. Marketing lanzó hace cinco semanas una campaña para bares de tapas. Tienes que encontrar la causa y recomendar qué hacer."
+    competencies:
+      - id: rigor
+        label: Rigor con los datos
+      - id: causalidad
+        label: Análisis causal
+      - id: comunicacion
+        label: Comunicación de hallazgos
+    start: inicio
+    nodes:
+      inicio:
+        text: "La directora pregunta: «¿Qué ha roto producto?». El equipo quiere revertir el rediseño hoy. ¿Qué respondes?"
+        choices:
+          - text: Pedir 48 horas para verificar los datos y descartar causas antes de deshacer nada.
+            next: datos
+            effects: &a1
+              rigor: 2
+              comunicacion: 1
+            feedback: Ganas tiempo con un plan concreto y evitas una decisión irreversible a ciegas.
+          - text: "Apoyar la reversión: coincide en el tiempo con la caída."
+            next: revertido
+            effects: &a2
+              causalidad: -2
+            feedback: La coincidencia temporal no demuestra causalidad.
+          - text: Enviar en una hora un gráfico que culpa a la campaña de bares.
+            next: conclusion_rapida
+            effects: &a3
+              rigor: -1
+              comunicacion: -1
+            feedback: Puede que aciertes, pero sin verificar los datos tu conclusión es frágil.
+      datos:
+        text: "Primer paso: ¿es real la caída? ¿Cómo lo compruebas?"
+        choices:
+          - text: Comparar el volumen de `reservation_created` con la base de datos operativa y revisar si cambió la definición de W4.
+            next: calendario
+            effects: &a4
+              rigor: 2
+            feedback: "Volumen coherente y definición estable: la caída es real."
+          - text: Dar por buenos los datos del tablero y seguir.
+            next: calendario
+            effects: &a5
+              rigor: -1
+            feedback: Esta vez los datos estaban bien, pero no lo sabías.
+          - text: Auditar todo el *pipeline* de datos de principio a fin antes de mirar nada más.
+            next: pipeline_lento
+            effects: &a6
+              rigor: 1
+              comunicacion: -2
+            feedback: "Rigor desproporcionado: una comprobación con una fuente independiente bastaba."
+      pipeline_lento:
+        text: Han pasado dos semanas y la auditoría sigue. La directora pregunta por qué no hay respuesta. ¿Qué haces?
+        choices:
+          - text: "Reducir el alcance: confirmar la caída con la base operativa y pasar al análisis."
+            next: calendario
+            effects: &a7
+              rigor: 1
+              comunicacion: 1
+            feedback: Recuperas el ritmo con una comprobación proporcionada.
+          - text: Pedir otras dos semanas para terminar la auditoría.
+            next: final_fallido
+            effects: &a8
+              comunicacion: -2
+            feedback: La empresa decide sin ti y revierte el rediseño.
+          - text: Dar una respuesta provisional sin datos para calmar a la directora.
+            next: conclusion_rapida
+            effects: &a9
+              rigor: -2
+            feedback: Cambias un exceso de rigor por la falta de él.
+      revertido:
+        text: Se revierte el rediseño. Dos semanas después, la retención W4 sigue en el 32 %. ¿Qué haces?
+        choices:
+          - text: Reconocer que la causa no era el rediseño y empezar una investigación ordenada.
+            next: calendario
+            effects: &a10
+              causalidad: 1
+              comunicacion: 1
+            feedback: Rectificar a tiempo limita el daño, aunque se perdió trabajo.
+          - text: Culpar ahora a la subida de precio y proponer revertirla.
+            next: final_fallido
+            effects: &a11
+              causalidad: -2
+            feedback: Repites el error con otra variable.
+          - text: Esperar otro mes a ver si se recupera sola.
+            next: final_fallido
+            effects: &a12
+              rigor: -2
+            feedback: Sin investigar, la causa sigue actuando.
+      conclusion_rapida:
+        text: "Marketing responde con datos: «Los bares activan igual que los restaurantes en la primera semana». Tu gráfico pierde credibilidad. ¿Qué haces?"
+        choices:
+          - text: Dar un paso atrás y hacer una descomposición rigurosa por segmento.
+            next: mezcla
+            effects: &a13
+              causalidad: 2
+            feedback: Pasas de la opinión al análisis.
+          - text: Insistir con el mismo gráfico en la reunión de dirección.
+            next: final_parcial
+            effects: &a14
+              comunicacion: -2
+            feedback: Ganas la discusión o la pierdes, pero nadie aprende la causa.
+          - text: Escalar a la directora para que decida quién tiene razón.
+            next: final_fallido
+            effects: &a15
+              comunicacion: -1
+              causalidad: -1
+            feedback: Convertir un análisis en un conflicto de equipos no resuelve nada.
+      calendario:
+        text: ¿Puede ser estacionalidad? ¿Cómo lo compruebas?
+        choices:
+          - text: Comparar con el mismo periodo del año pasado y leer la diagonal de la matriz de cohortes.
+            next: mezcla
+            effects: &a16
+              rigor: 2
+            feedback: "El año pasado solo bajó un punto: la estacionalidad no lo explica."
+          - text: Asumir que es estacional porque «en esta época siempre baja».
+            next: final_parcial
+            effects: &a17
+              rigor: -2
+            feedback: Una suposición sin datos cierra la investigación en falso.
+          - text: Saltarte este paso y pasar a segmentar.
+            next: mezcla
+            effects: &a18
+              rigor: -1
+            feedback: Avanzas, pero dejas una explicación alternativa sin descartar.
+      mezcla:
+        text: La caída es real y no es estacional. ¿Cómo sigues?
+        choices:
+          - text: Descomponer la variación en efecto mezcla y efecto tasa por tipo de local, canal y plataforma.
+            next: resultado_mezcla
+            effects: &a19
+              causalidad: 2
+              rigor: 1
+            feedback: Es la pregunta clave cuando cambia quién llega al producto.
+          - text: Cortar los datos por 40 dimensiones hasta encontrar alguna diferencia significativa.
+            next: pesca
+            effects: &a20
+              causalidad: -1
+            feedback: Con tantos cortes, alguno parecerá significativo por azar.
+          - text: Mirar solo la tendencia global semana a semana.
+            next: resultado_mezcla
+            effects: &a21
+              causalidad: -2
+            feedback: La media global no puede separar mezcla de comportamiento; acabas haciéndolo tarde.
+      pesca:
+        text: Encuentras que «usuarios de Android 14 en Murcia» retienen 15 puntos menos, con p < 0,05. ¿Qué haces?
+        choices:
+          - text: Reconocer el problema de comparaciones múltiples y volver a hipótesis definidas de antemano.
+            next: resultado_mezcla
+            effects: &a22
+              causalidad: 2
+            feedback: De 40 cortes, uno o dos saldrán significativos por azar.
+          - text: Presentarlo como la causa de la caída.
+            next: final_fallido
+            effects: &a23
+              causalidad: -2
+              comunicacion: -1
+            feedback: "Es un segmento diminuto y un falso positivo: no explica seis puntos."
+          - text: Pedir al equipo de Android que lo investigue mientras sigues buscando.
+            next: resultado_mezcla
+            effects: &a24
+              causalidad: -1
+            feedback: Haces perder tiempo a otro equipo con una pista débil.
+      resultado_mezcla:
+        text: "Los bares pasaron del 40 % al 60 % de las altas y retienen un 20 % frente al 50 % de los restaurantes. La retención de cada segmento no ha cambiado: toda la caída es efecto mezcla. En restaurantes móviles ves 49,6 % frente a 50 % tras el rediseño. ¿Qué haces con ese dato?"
+        choices:
+          - text: "Calcular el intervalo de confianza: la diferencia está dentro del ruido."
+            next: cualitativo
+            effects: &a25
+              rigor: 2
+              causalidad: 1
+            feedback: Descartas el rediseño con evidencia y no con intuición.
+          - text: Declarar que el rediseño sí empeoró la retención móvil y pedir revertirlo.
+            next: final_fallido
+            effects: &a26
+              causalidad: -2
+            feedback: Una diferencia de 0,4 puntos sin significación no justifica deshacer el trabajo.
+          - text: Ignorar el dato y seguir.
+            next: cualitativo
+            effects: &a27
+              rigor: -1
+            feedback: Probablemente no importa, pero alguien lo preguntará y no tendrás respuesta.
+      cualitativo:
+        text: Sabes qué ha pasado, pero no por qué los bares retienen tan poco. ¿Cómo lo averiguas?
+        choices:
+          - text: Entrevistar a cinco bares y revisar sus tickets de soporte esta semana.
+            next: presentacion
+            effects: &a28
+              causalidad: 2
+            feedback: "Descubres que no aceptan reservas: solo usan la lista de espera."
+          - text: Lanzar una encuesta a todos los usuarios y esperar un mes.
+            next: presentacion
+            effects: &a29
+              comunicacion: -1
+            feedback: Llegará tarde y con respuestas poco profundas.
+          - text: "Saltarse este paso: los datos ya bastan."
+            next: presentacion
+            effects: &a30
+              causalidad: -1
+            feedback: Recomendarás sin entender la causa de fondo.
+      presentacion:
+        text: Reunión de dirección. ¿Cómo presentas los hallazgos?
+        choices:
+          - text: Qué está demostrado, qué se descarta y qué falta; no revertir el rediseño; mostrar la retención por segmento en el tablero.
+            next: seguimiento
+            effects: &a31
+              comunicacion: 2
+            feedback: Claro, honesto y accionable.
+          - text: Concluir que «la culpa es de marketing por traer bares».
+            next: final_parcial
+            effects: &a32
+              comunicacion: -2
+            feedback: El análisis es correcto, pero el mensaje genera un conflicto en lugar de una decisión.
+          - text: Presentar 40 diapositivas con todos los cortes realizados.
+            next: final_parcial
+            effects: &a33
+              comunicacion: -1
+            feedback: La conclusión se pierde entre los detalles.
+      seguimiento:
+        text: Marketing pregunta si debe dejar de captar bares. ¿Qué recomiendas?
+        choices:
+          - text: Un experimento de activación centrado en la lista de espera para bares, con métrica de éxito y revisión en seis semanas.
+            next: final_excelente
+            effects: &a34
+              causalidad: 1
+              comunicacion: 1
+            feedback: Conviertes el diagnóstico en una decisión reversible y medible.
+          - text: Dejar de captar bares de inmediato.
+            next: final_correcto
+            effects: &a35
+              causalidad: -1
+            feedback: Protege la métrica, pero renuncia a un segmento sin probar si se puede activar.
+          - text: Dejar la decisión a marketing sin más seguimiento.
+            next: final_parcial
+            effects: &a36
+              comunicacion: -1
+            feedback: El análisis no se traduce en ninguna acción.
+      final_excelente:
+        text: Fin de la investigación.
+        ending:
+          title: Causa encontrada y decisión medible
+          text: Verificaste los datos, descartaste la estacionalidad, separaste el efecto mezcla y entendiste la causa de fondo. El rediseño se mantiene, el tablero muestra la retención por segmento y hay un experimento para activar a los bares.
+          score: 1
+      final_correcto:
+        text: Fin de la investigación.
+        ending:
+          title: Diagnóstico correcto, decisión conservadora
+          text: El análisis fue sólido y evitó revertir el rediseño, pero la recomendación abandona un segmento sin comprobar si se podía activar.
+          score: 0.7
+      final_parcial:
+        text: Fin de la investigación.
+        ending:
+          title: Hallazgo a medias
+          text: Te acercaste a la causa, pero una suposición sin datos o una mala comunicación impidió que la organización actuara bien.
+          score: 0.4
+      final_fallido:
+        text: Fin de la investigación.
+        ending:
+          title: Decisión equivocada
+          text: Se actuó sobre una causa que no era la real. Se perdió trabajo y la retención siguió baja porque el efecto mezcla nunca se identificó.
+          score: 0.15
+  en:
+    title: W4 retention has dropped six points
+    intro: "You are a senior analyst at MesaLista, a booking SaaS for restaurants. The CEO forwards a chart: W4 retention fell from 38% to 32% in a month. The product channel blames the new calendar design, and the team wants to roll it back this afternoon. Five weeks ago, marketing launched a campaign for tapas bars. You have to find the cause and recommend what to do."
+    competencies:
+      - id: rigor
+        label: Data rigor
+      - id: causalidad
+        label: Causal analysis
+      - id: comunicacion
+        label: Communicating findings
+    start: inicio
+    nodes:
+      inicio:
+        text: 'The CEO asks: "What did product break?" The team wants to roll back the redesign today. How do you respond?'
+        choices:
+          - text: Ask for 48 hours to check the data and rule out causes before undoing anything.
+            next: datos
+            effects: *a1
+            feedback: You buy time with a concrete plan and avoid a blind, irreversible decision.
+          - text: "Back the rollback: it coincides in time with the drop."
+            next: revertido
+            effects: *a2
+            feedback: Coinciding in time does not prove causation.
+          - text: Send a chart within an hour blaming the bar campaign.
+            next: conclusion_rapida
+            effects: *a3
+            feedback: You may be right, but without checking the data your conclusion is fragile.
+      datos:
+        text: "First step: is the drop real? How do you check?"
+        choices:
+          - text: Compare `reservation_created` volume with the operational database and check whether the W4 definition changed.
+            next: calendario
+            effects: *a4
+            feedback: "Volume matches and the definition is stable: the drop is real."
+          - text: Take the dashboard data at face value and move on.
+            next: calendario
+            effects: *a5
+            feedback: This time the data was fine, but you did not know that.
+          - text: Audit the whole data pipeline end to end before looking at anything else.
+            next: pipeline_lento
+            effects: *a6
+            feedback: "Disproportionate rigor: a check against an independent source was enough."
+      pipeline_lento:
+        text: Two weeks have passed and the audit continues. The CEO asks why there is no answer. What do you do?
+        choices:
+          - text: "Narrow the scope: confirm the drop with the operational database and move on to the analysis."
+            next: calendario
+            effects: *a7
+            feedback: You regain pace with a proportionate check.
+          - text: Ask for another two weeks to finish the audit.
+            next: final_fallido
+            effects: *a8
+            feedback: The company decides without you and rolls back the redesign.
+          - text: Give a provisional answer without data to calm the CEO down.
+            next: conclusion_rapida
+            effects: *a9
+            feedback: You trade too much rigor for none at all.
+      revertido:
+        text: The redesign is rolled back. Two weeks later, W4 retention is still at 32%. What do you do?
+        choices:
+          - text: Acknowledge the redesign was not the cause and start an orderly investigation.
+            next: calendario
+            effects: *a10
+            feedback: Correcting course in time limits the damage, although work was lost.
+          - text: Now blame the price increase and propose reversing it.
+            next: final_fallido
+            effects: *a11
+            feedback: You repeat the mistake with another variable.
+          - text: Wait another month to see if it recovers by itself.
+            next: final_fallido
+            effects: *a12
+            feedback: Without investigating, the cause keeps acting.
+      conclusion_rapida:
+        text: 'Marketing answers with data: "Bars activate just like restaurants in the first week." Your chart loses credibility. What do you do?'
+        choices:
+          - text: Step back and do a rigorous breakdown by segment.
+            next: mezcla
+            effects: *a13
+            feedback: You move from opinion to analysis.
+          - text: Insist on the same chart at the leadership meeting.
+            next: final_parcial
+            effects: *a14
+            feedback: You win or lose the argument, but nobody learns the cause.
+          - text: Escalate to the CEO to decide who is right.
+            next: final_fallido
+            effects: *a15
+            feedback: Turning an analysis into a team conflict solves nothing.
+      calendario:
+        text: Could it be seasonality? How do you check?
+        choices:
+          - text: Compare with the same period last year and read the diagonal of the cohort matrix.
+            next: mezcla
+            effects: *a16
+            feedback: "Last year it only fell one point: seasonality does not explain it."
+          - text: Assume it is seasonal because "it always drops this time of year."
+            next: final_parcial
+            effects: *a17
+            feedback: An assumption without data closes the investigation on a false note.
+          - text: Skip this step and go straight to segmenting.
+            next: mezcla
+            effects: *a18
+            feedback: You move forward, but leave an alternative explanation unchecked.
+      mezcla:
+        text: The drop is real and not seasonal. How do you continue?
+        choices:
+          - text: Break the change into mix effect and rate effect by venue type, channel and platform.
+            next: resultado_mezcla
+            effects: *a19
+            feedback: It is the key question when who arrives at the product changes.
+          - text: Slice the data by 40 dimensions until some significant difference turns up.
+            next: pesca
+            effects: *a20
+            feedback: With so many slices, one will look significant by chance.
+          - text: Look only at the global trend week by week.
+            next: resultado_mezcla
+            effects: *a21
+            feedback: The global average cannot separate mix from behavior; you end up doing it late.
+      pesca:
+        text: You find that "Android 14 users in Murcia" retain 15 points less, with p < 0.05. What do you do?
+        choices:
+          - text: Recognize the multiple-comparisons problem and go back to hypotheses defined in advance.
+            next: resultado_mezcla
+            effects: *a22
+            feedback: Out of 40 slices, one or two will come out significant by chance.
+          - text: Present it as the cause of the drop.
+            next: final_fallido
+            effects: *a23
+            feedback: "It is a tiny segment and a false positive: it cannot explain six points."
+          - text: Ask the Android team to investigate while you keep searching.
+            next: resultado_mezcla
+            effects: *a24
+            feedback: You waste another team's time on a weak lead.
+      resultado_mezcla:
+        text: "Bars went from 40% to 60% of signups and retain 20% versus 50% for restaurants. Retention within each segment has not changed: the whole drop is the mix effect. Among mobile restaurants you see 49.6% versus 50% after the redesign. What do you do with that figure?"
+        choices:
+          - text: "Compute the confidence interval: the difference is within noise."
+            next: cualitativo
+            effects: *a25
+            feedback: You rule out the redesign with evidence, not intuition.
+          - text: Declare that the redesign did hurt mobile retention and ask to roll it back.
+            next: final_fallido
+            effects: *a26
+            feedback: A 0.4-point difference without significance does not justify undoing the work.
+          - text: Ignore the figure and move on.
+            next: cualitativo
+            effects: *a27
+            feedback: It probably does not matter, but someone will ask and you will have no answer.
+      cualitativo:
+        text: You know what happened, but not why bars retain so little. How do you find out?
+        choices:
+          - text: Interview five bars and review their support tickets this week.
+            next: presentacion
+            effects: *a28
+            feedback: "You find they do not take reservations: they only use the waitlist."
+          - text: Send a survey to all users and wait a month.
+            next: presentacion
+            effects: *a29
+            feedback: It will arrive late and with shallow answers.
+          - text: "Skip this step: the data is enough."
+            next: presentacion
+            effects: *a30
+            feedback: You will recommend without understanding the root cause.
+      presentacion:
+        text: Leadership meeting. How do you present your findings?
+        choices:
+          - text: What is proven, what is ruled out and what is missing; do not roll back the redesign; show retention by segment on the dashboard.
+            next: seguimiento
+            effects: *a31
+            feedback: Clear, honest and actionable.
+          - text: Conclude that "marketing is to blame for bringing in bars."
+            next: final_parcial
+            effects: *a32
+            feedback: The analysis is right, but the message creates conflict instead of a decision.
+          - text: Present 40 slides with every slice you made.
+            next: final_parcial
+            effects: *a33
+            feedback: The conclusion gets lost in the details.
+      seguimiento:
+        text: Marketing asks whether it should stop acquiring bars. What do you recommend?
+        choices:
+          - text: A waitlist-focused activation experiment for bars, with a success metric and a review in six weeks.
+            next: final_excelente
+            effects: *a34
+            feedback: You turn the diagnosis into a reversible, measurable decision.
+          - text: Stop acquiring bars immediately.
+            next: final_correcto
+            effects: *a35
+            feedback: It protects the metric, but gives up a segment without testing whether it can be activated.
+          - text: Leave the decision to marketing with no further follow-up.
+            next: final_parcial
+            effects: *a36
+            feedback: The analysis does not turn into any action.
+      final_excelente:
+        text: End of the investigation.
+        ending:
+          title: Cause found and a measurable decision
+          text: You checked the data, ruled out seasonality, separated the mix effect and understood the root cause. The redesign stays, the dashboard shows retention by segment and there is an experiment to activate bars.
+          score: 1
+      final_correcto:
+        text: End of the investigation.
+        ending:
+          title: Right diagnosis, conservative decision
+          text: The analysis was solid and avoided rolling back the redesign, but the recommendation abandons a segment without testing whether it could be activated.
+          score: 0.7
+      final_parcial:
+        text: End of the investigation.
+        ending:
+          title: A half-finished finding
+          text: You got close to the cause, but an assumption without data or poor communication kept the organization from acting well.
+          score: 0.4
+      final_fallido:
+        text: End of the investigation.
+        ending:
+          title: The wrong decision
+          text: Action was taken on a cause that was not the real one. Work was lost and retention stayed low because the mix effect was never identified.
+          score: 0.15

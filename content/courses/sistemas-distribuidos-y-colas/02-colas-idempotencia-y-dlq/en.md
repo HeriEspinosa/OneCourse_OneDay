@@ -5,50 +5,71 @@ objective: Implement idempotent queue consumers with deduplication keys, bounded
 minutes: 50
 ---
 
-## Why naive consumers fail
+## The real-world situation
 
-A message queue (RabbitMQ, Amazon SQS, Apache Kafka or BullMQ on Redis/Valkey) decouples producers from consumers and smooths traffic spikes (*load leveling*). Yet virtually every production broker defaults to **at-least-once** delivery: if a worker charges a card and crashes before sending `ACK`, or exceeds the visibility timeout, the broker **redelivers the exact same message** to another worker.
+Natalia maintains the service that processes payment *webhooks* for a subscription platform. Each "payment confirmed" event enters a queue and a consumer activates the subscription, adds the credit to the balance and sends an email. After a ten-minute outage at the email provider, several customers receive the credit two and three times: the consumer had added the balance, failed to send the email and retried the whole message.
 
-Without idempotency, that redelivery double-charges customers, deducts stock twice or triggers duplicate notifications.
+In addition, an event with a new format the code does not understand has been retrying nonstop for two days, consuming resources and flooding the logs, while transient errors are retried immediately and in a loop, hammering the provider right when it is saturated. Natalia needs a consumer that can receive the same message several times without consequences and that tells what to retry from what to set aside.
 
-## Idempotency keys and durable tracking
+## The concept
 
-A consumer is **idempotent** when handling the same message once or five times yields the exact same final state. To guarantee this, every message carries a stable **idempotency key** minted by the producer (such as `charge:order_8491`).
+**At-least-once delivery.** Most queueing systems (SQS, RabbitMQ, Kafka, BullMQ) guarantee that a message is delivered **at least once**: if the consumer does not acknowledge in time, the message comes back. End-to-end exactly-once delivery does not exist in general, so duplicates are normal and the consumer must tolerate them.
 
-The critical design decision is **where** processed keys live:
+**Idempotency.** A consumer is idempotent if processing the same message twice has the same effect as processing it once. The usual technique is a **deduplication key**, such as the provider event identifier. Before applying effects, you check whether the key was already processed successfully; if so, you acknowledge the message and do nothing. Ideally the key is recorded in the same transaction as the main effect, so one never exists without the other.
 
-- ✗ **An in-memory `Set` inside the Node.js process:** wiped on container restart and invisible to sibling replicas.
-- ✓ **Shared durable storage:** a `processed_messages (idempotency_key PRIMARY KEY)` table written inside the **same ACID transaction** as the domain mutation, or an atomic durable state record in Redis/Valkey (`SET key status NX EX ttl`) when no relational transaction exists.
+**Transient and permanent errors.**
 
-Check the key **before** running any side effect. If it is already recorded as completed, skip execution and `ACK` immediately. Mark a key as processed only after the work succeeds—a failed attempt must never block a later retry or manual replay.
-
-## Bounded retries with exponential backoff
-
-Not every failure should be retried. A resilient consumer classifies errors before scheduling another attempt:
-
-| Failure class | Examples | Right action |
+| Type | Example | What to do |
 |---|---|---|
-| **Transient** | Network timeout, HTTP `503`/`429`, temporary deadlock | Retry with bounded exponential backoff (+ jitter in production) |
-| **Permanent (*poison pill*)** | Malformed JSON, Zod schema mismatch, HTTP `400`/`422` | Route directly to the **DLQ** without wasting retries |
+| **Transient** | *Timeout*, service down, rate limit | Retry with growing waits |
+| **Permanent** | Invalid format, data that breaks a rule | Do not retry: set aside in the DLQ |
 
-Delay grows exponentially up to an upper cap so retries never hammer a struggling dependency:
+**Bounded exponential backoff.** Each retry waits twice as long as the previous one, up to a maximum: `delay = min(maxDelay, base × 2^(attempt − 1))`. Adding random variation (*jitter*) keeps thousands of messages from retrying at the same instant. An attempt limit prevents retrying forever.
 
-```js
-// Bounded exponential backoff (add jitter in production to prevent retry storms)
-function computeBackoffMs(attempt, baseDelayMs, maxDelayMs) {
-  return Math.min(maxDelayMs, baseDelayMs * 2 ** (attempt - 1));
-}
-```
+**Dead-letter queue (DLQ).** Messages with permanent errors or that exhaust their attempts go to a DLQ, where they do not block the rest. A DLQ needs an alarm, an owner and a procedure to **replay** messages once the problem is fixed. That is why a message sent to the DLQ must not be marked as processed: it has to be able to run again.
 
-## Dead-Letter Queue (DLQ) and safe replay
+**External effects.** If a step calls a third party (sending an email, charging a card), it is best to split it into its own message or use the idempotency key that third party offers, so retrying one step does not repeat the others.
 
-When a poison message loops back onto the main queue indefinitely, it wastes worker capacity and can stall healthy traffic (*head-of-line blocking*). A **Dead-Letter Queue (DLQ)** isolates messages that hit a permanent error or exhaust `maxAttempts`, preserving the original payload, failure reason and attempt count for inspection.
+## Worked example
 
-Common production antipatterns:
+Natalia redesigns the consumer around four decisions.
 
-- ✗ **Unbounded retries** or fixed 100 ms delays → ✓ Set a strict `maxAttempts` ceiling (3–5) and capped backoff.
-- ✗ **Treating the DLQ as an unmonitored graveyard** → ✓ Alert on DLQ depth and maintain a tested replay procedure.
+**Deduplication:** the provider event identifier becomes the key. On processing, one transaction inserts the key into the `processed_events` table and adds the balance; if the key already exists, the insert fails, the transaction rolls back and the message is acknowledged as a duplicate.
 
-:::callout[DLQ replay depends on idempotency]{type="warning"}
-Once you fix a bug and replay messages from the DLQ back into the primary queue, some entries may overlap with already-completed deliveries. Only an idempotent consumer makes bulk replay safe without risking corrupt state.
+**Separating effects:** the email is no longer sent within the same processing. The consumer publishes a `send_receipt` message with its own key, and an email provider failure only retries the email, never the credit.
+
+**Classifying errors:** *timeouts* and 429 or 503 responses are transient; validation errors are permanent. With `maxAttempts: 5`, `baseDelayMs: 1000` and `maxDelayMs: 30000`, a transient error is retried after 1, 2, 4 and 8 seconds; if the fifth attempt fails, the message goes to the DLQ.
+
+**A watched DLQ:** an alarm fires on the first message in the DLQ. The event with the new format reaches the DLQ on its first attempt, with no loops; the team adapts the code and replays it. Since it was not marked as processed, the replay applies the credit exactly once.
+
+In the next email provider outage, nobody receives duplicate credits: emails are delayed a few minutes and sent when the provider recovers.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Consequence | Alternative |
+|---|---|---|
+| Assuming exactly-once delivery | Duplicate effects | Idempotent consumer with a deduplication key |
+| Retrying permanent errors | Infinite loops and wasted resources | Send to the DLQ on the first attempt |
+| Immediate, unlimited retries | Saturating the service that is already failing | Bounded exponential backoff with jitter |
+| Marking DLQ messages as processed | Replay does nothing | Record the key only after success |
+| Several external effects in one message | Retrying one repeats the others | One message per external effect |
+
+## Professional judgment
+
+Assume every message will arrive more than once, out of order and at the worst moment. If your consumer is correct in that scenario, it will be correct in the normal one too.
+
+Classify errors with intent. Retrying only makes sense if the next attempt can go better; otherwise it delays the problem and consumes resources. A DLQ with an alarm and a replay procedure turns failures into visible work.
+
+Design idempotency around the effects that matter to the business: balances, charges, shipments. A deduplication key recorded in the same transaction as the effect is the simplest way to guarantee it is never applied twice.
+
+## Checklist
+
+- [ ] Every message has a stable deduplication key.
+- [ ] The key is recorded in the same transaction as the main effect.
+- [ ] Errors are classified as transient or permanent.
+- [ ] Retries use bounded exponential backoff, with jitter and an attempt limit.
+- [ ] The DLQ has an alarm, an owner and a replay procedure.
+
+:::callout[Key idea]{type="key"}
+With at-least-once delivery, duplicates are normal: deduplicate with a key recorded alongside the effect, retry only transient errors with bounded backoff, send permanent ones to a watched DLQ and keep replay working by not marking failed messages as processed.
 :::

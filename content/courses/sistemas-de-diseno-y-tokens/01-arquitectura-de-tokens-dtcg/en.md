@@ -5,60 +5,91 @@ objective: Structure 3-tier tokens under W3C DTCG 2025.10 and resolve aliases in
 minutes: 50
 ---
 
-## From hardcoded values to a tool-agnostic contract
+## The real-world situation
 
-Raw hex codes scattered across stylesheets and design files break down as soon as a product adds dark mode, multi-brand themes or native mobile clients. A **Design Token** replaces literal values with a named decision stored in JSON and compiled to web, iOS and Android from one source of truth.
+Rubén is an engineer on Acme's design system team; the company has four web apps and two mobile apps. The brand is changing from blue to green, and a dark mode must launch. Reviewing the code, Rubén finds 340 distinct hex values, 28 of them "almost" the same blue. There are variables named like `--new-button-blue` and design files with loose colors. Estimating the cost of the change is impossible: every screen uses colors its own way. Rubén wants a single source of visual decisions.
 
-Since October 2025, the interoperable baseline is the first stable **W3C Design Tokens Community Group specification (DTCG 2025.10)**. Reserved keys carry a `$` prefix so metadata never collides with nested token groups:
+## The concept
 
-- **`$value`**: the token's literal value or an alias reference wrapped in braces (`{color.brand.500}`).
-- **`$type`**: semantic type (`color`, `dimension`, `duration`, `fontFamily`, `number`, `shadow` and more). Declaring `$type` on a parent group lets child tokens inherit it.
-- **`$description`** and **`$deprecated`**: inline documentation and retirement flags read by both humans and build pipelines.
+**From fixed value to token.** A **design token** replaces a literal value with a name-decision pair stored in JSON and compiled for web, iOS and Android from one source. Changing the decision changes every platform.
 
-Beyond atomic types, DTCG 2025.10 defines structured color objects with explicit color spaces (`srgb`, `oklch`, `display-p3`) and composite tokens (`typography`, `shadow`, `border`) that bundle coupled visual properties without scattering a single design decision across disconnected keys.
+**The W3C DTCG 2025.10 standard.** In October 2025, the W3C's Design Tokens Community Group published the first stable version of its format. Its reserved properties carry a `$` prefix to distinguish them from groups:
 
-## The three-tier token architecture
+- **`$value`:** the value or an alias in braces, such as `{color.brand.500}`.
+- **`$type`:** the type (`color`, `dimension`, `duration`, `fontFamily`, `number`, `shadow`…). It can be declared on a group and inherited.
+- **`$description`** and **`$deprecated`:** documentation and retirement notice.
 
-Decoupling raw palette scales from interface intent keeps theme switches and brand refreshes from rippling through every component file.
+It also standardizes colors with an explicit color space (`srgb`, `oklch`, `display-p3`) and composite tokens, such as `typography`, `shadow` or `border`.
 
-| Tier | What it represents | Example DTCG path | Intended consumer |
+**Three tiers.** Separating values from decisions avoids touching dozens of components when the brand or theme changes:
+
+| Tier | What it expresses | Example | Who uses it |
 |---|---|---|---|
-| **1. Primitive** | Context-free raw scale | `color.blue.600`, `space.4` | Semantic tokens only |
-| **2. Semantic** | UI intent and theming pivot | `color.action.primary`, `color.surface.page` | Components, layouts and light/dark modes |
-| **3. Component** | Scoped contract for one UI pattern | `button.primary.bg`, `input.border.focus` | That single component when independent overrides are needed |
+| 1. Primitives | A base scale with no context | `color.blue.600`, `space.4` | Only semantic tokens |
+| 2. Semantic | Intent in the interface; the theme pivot | `color.action.primary`, `color.surface.page` | Components and screens |
+| 3. Component | A contract for one specific pattern | `button.primary.bg` | Only that component, if it must diverge |
 
-A common trap is minting hundreds of component-tier tokens on day one. Introduce a component token only when a specific widget needs to diverge from its semantic role without affecting neighboring UI.
+Creating hundreds of component tokens from day one is a mistake. That tier is added only when an element needs to depart from the semantic token without affecting the rest.
 
-- `✗` Reading `var(--color-blue-600)` directly inside a card or naming a semantic token `--color-blue-button`.
-- `✓` Pointing `--color-action-primary` to `{color.blue.600}` in light mode and remapping it to `{color.blue.300}` in dark mode.
+**Names by intent.** A semantic token is named by its function, not its appearance: `color.action.primary`, not `button-blue`. That way it survives a rebrand: the name stays true even when the color changes.
 
-## DTCG JSON contract and safe alias resolution
+**Resolve aliases safely.** A DTCG document chains aliases: the component token points to the semantic one, which points to the primitive. When compiling to CSS variables, the resolver must:
 
-A DTCG file chains aliases top-down: a component token references a semantic token, which resolves to a primitive value.
+- **Walk the groups** ignoring keys that start with `$`.
+- **Follow aliases** to a final value.
+- **Fail clearly** on two defects: **broken references**, when the target does not exist, and **cycles**, such as `a → b → a` or a token pointing to itself.
+
+Cycles are detected by keeping the set of visited paths during each resolution. If a cycle reaches production, naive compilers recurse forever or emit empty variables.
 
 ```json
 {
   "color": {
     "$type": "color",
-    "brand": {
-      "500": { "$value": "#1d4ed8", "$description": "Core brand blue" }
-    },
-    "action": {
-      "primary": { "$value": "{color.brand.500}" }
-    }
+    "brand": { "500": { "$value": "#1d4ed8" } },
+    "action": { "primary": { "$value": "{color.brand.500}" } }
   },
-  "button": {
-    "primary": {
-      "bg": { "$type": "color", "$value": "{color.action.primary}" }
-    }
-  }
+  "button": { "primary": { "bg": { "$type": "color", "$value": "{color.action.primary}" } } }
 }
 ```
 
-When compiling this tree into CSS custom properties (`--color-action-primary`, `--button-primary-bg`), the resolver must ignore `$`-prefixed group metadata, follow multi-hop aliases transitively, and fail deterministically on two classic CI bugs: **missing references** (broken paths) and **circular aliases** (`a -> b -> a` or self-references).
+## Worked example
 
-Production pipelines either flatten aliases at build time or emit `var(--...)` indirection at the semantic boundary so runtime theme switches work without loading separate stylesheets.
+Rubén builds the architecture before the rebrand.
 
-:::callout[Guard against silent alias cycles]{type="warning"}
-Circular aliases between semantic tokens trigger infinite recursion in naive compilers or resolve to invalid empty values in browser CSS. Track a visiting path set during resolution and fail CI immediately when any cycle appears.
+1. **Inventory.** The 340 hex values are grouped: the 28 near-identical blues are reduced to a 10-step primitive scale.
+2. **Semantic tokens.** 24 intent tokens are defined: primary action, surface, text, border, error and success, among others.
+3. **Components.** Only the button and the text field need their own tokens, because they diverge in dark mode.
+4. **Contract.** Everything lives in a DTCG JSON in the repository. A resolver generates the CSS variables and fails in continuous integration on a broken reference or a cycle. On day one it catches two: `color.surface.card`, which pointed to a deleted primitive, and a cycle between `color.text.muted` and `color.text.subtle`.
+5. **Rebrand.** Moving from blue to green requires changing 10 primitives and 2 semantic aliases. Dark mode is solved with a second set of values for the same semantic tokens.
+
+The change nobody dared to estimate takes two days.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Using primitives directly in components | A theme change touches everything | Consume semantic tokens |
+| Naming by appearance ("button-blue") | The name lies after a rebrand | Name by intent |
+| Hundreds of component tokens from the start | Costly maintenance | Add them only when there is divergence |
+| A proprietary format per tool | No interoperability | W3C DTCG JSON |
+| Resolving aliases without cycle detection | Infinite recursion or empty values | Visited paths and a CI failure |
+| Hand-editing generated CSS | The single source is lost | Regenerate from the JSON |
+
+## Professional judgment
+
+Engineers who design token architecture with judgment separate values from decisions in three tiers. They name semantic tokens by intent and add component tokens only when needed. The contract lives in versioned DTCG JSON, and every platform is compiled from it. Continuous integration also checks that there are no broken references or cycles.
+
+## Checklist
+
+- [ ] Literal values live in primitive tokens.
+- [ ] Components consume semantic tokens.
+- [ ] Names express intent, not appearance.
+- [ ] Component tokens exist only where there is divergence.
+- [ ] The contract uses the W3C DTCG format.
+- [ ] `$` keys are treated as metadata.
+- [ ] Continuous integration fails on broken references and cycles.
+- [ ] CSS is generated, never hand-edited.
+
+:::callout[Key idea]{type="key"}
+Separate values and decisions in three tiers, name by intent and keep everything in a W3C DTCG contract. Resolve aliases safely and block broken references and cycles in CI.
 :::

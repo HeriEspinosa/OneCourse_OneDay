@@ -5,56 +5,96 @@ objective: Optimizar la ruta crítica en HTML y CSS con prioridades de descarga,
 minutes: 50
 ---
 
-## La ruta crítica y el escáner de precarga
+## Situación real
 
-Antes de pintar el primer píxel útil, el navegador descarga el HTML, construye el DOM y el CSSOM, y calcula el árbol de renderizado. Toda hoja de estilos en `<head>` bloquea el pintado; todo `<script>` clásico sin `defer` ni `async` detiene además el parseo del HTML.
+Lidia mantiene la tienda de Norte Tech, que vende portátiles. La portada suspendía LCP y CLS en móvil: 3,8 s y 0,31. La atribución del RUM mostraba que la imagen principal tardaba 1,4 s en *empezar* a descargarse y que el titular aparecía invisible casi tres segundos.
 
-Mientras el parser espera, el **preload scanner** recorre el HTML en busca de recursos críticos para descargarlos en paralelo. Por eso el recurso LCP —casi siempre la imagen principal sobre el pliegue— debe declararse como una etiqueta `<img>` descubrible en el HTML inicial, nunca oculta en un `background-image` de un CSS externo ni inyectada tras la hidratación de JavaScript.
+Al revisar el HTML encontró cuatro causas pequeñas que sumaban mucho. Un *plugin* había añadido `loading="lazy"` a todas las imágenes, incluida la principal. El *script* de analítica, en `<head>`, bloqueaba el parseo. La fuente de marca usaba `font-display: block`. Y el banner de envíos gratis, inyectado tras la carga, empujaba la página hacia abajo. Ninguna requería reescribir la tienda; todas estaban en el HTML y el CSS.
 
-## Prioridades de descarga e imágenes sin CLS
+## El concepto
 
-No todas las imágenes compiten igual por el ancho de banda durante el primer segundo. Tratarlas con la misma configuración penaliza LCP y desperdicia red:
+### La ruta crítica y el escáner de precarga
 
-| Ubicación de la imagen | Atributos recomendados | Qué problema resuelve |
+Antes de pintar el primer píxel útil, el navegador descarga el HTML, construye el DOM y el CSSOM y calcula el árbol de renderizado. Toda hoja de estilos en `<head>` bloquea el pintado, y todo `<script>` clásico sin `defer` ni `async` detiene además el parseo del HTML.
+
+Mientras el parser espera, el **escáner de precarga** recorre el HTML buscando recursos para descargarlos en paralelo. Por eso el recurso LCP (casi siempre la imagen principal visible) debe ser una etiqueta `<img>` presente en el HTML inicial, nunca un `background-image` de un CSS externo ni un elemento que JavaScript inyecta tras la hidratación. Lo que el escáner no ve, no se adelanta.
+
+### Prioridades de descarga e imágenes sin saltos
+
+No todas las imágenes compiten igual por el ancho de banda durante el primer segundo:
+
+| Ubicación de la imagen | Atributos recomendados | Qué resuelve |
 |---|---|---|
-| **Hero / candidato LCP** (sobre el pliegue) | `fetchpriority="high"`, sin `loading="lazy"`, `width` y `height` | Eleva la prioridad de descarga y reduce *resource load delay* |
-| **Catálogo / galería** (debajo del pliegue) | `loading="lazy"`, `decoding="async"`, `width` y `height` | Libera ancho de banda inicial y decodifica fuera del camino crítico |
-| **Slots y contenedores** (tarjetas, banners) | `aspect-ratio` o `min-height` en CSS | Reserva geometría antes de cargar bytes y evita saltos de diseño |
+| **Principal / candidata a LCP** (visible al cargar) | `fetchpriority="high"`, sin `loading="lazy"`, con `width` y `height` | Sube la prioridad y reduce el retraso de carga |
+| **Catálogo o galería** (más abajo) | `loading="lazy"`, `decoding="async"`, `width` y `height` | Libera ancho de banda inicial |
+| **Contenedores** (tarjetas, banners) | `aspect-ratio` o `min-height` en CSS | Reserva el espacio antes de que lleguen los bytes |
 
-Declara siempre `width` y `height` intrínsecos junto a `img { max-width: 100%; height: auto; }`: el navegador calcula la relación de aspecto antes de recibir el primer byte de la imagen y reserva el hueco exacto, llevando el CLS de imágenes a cero. Sirve formatos **AVIF** o **WebP** con `srcset` y `sizes` para no enviar 2 400 px a una pantalla móvil de 390 px.
+Declara siempre `width` y `height` junto a `img { max-width: 100%; height: auto; }`: el navegador calcula la proporción antes de recibir la imagen y reserva el hueco exacto. Sirve **AVIF** o **WebP** con `srcset` y `sizes` para no enviar 2400 px a una pantalla de 390 px.
 
-```html
-<img
-  class="hero-img"
-  src="hero-1200.avif"
-  width="1200"
-  height="675"
-  fetchpriority="high"
-  alt="Portátil ultraligero de la serie Norte"
->
-```
+En Next.js App Router, el componente `<Image>` con `priority` genera estas primitivas. Conocer el HTML resultante te permite auditar qué llega realmente al navegador.
 
-En Next.js App Router, `<Image priority>` (o `preload` junto a `fetchPriority="high"`) genera estas primitivas automáticamente; conocer el HTML resultante te permite auditar qué llega realmente al navegador.
+### Fuentes web sin texto invisible ni saltos
 
-## Fuentes web sin texto invisible ni saltos
-
-Una tipografía mal cargada provoca **FOIT** (texto invisible hasta 3 segundos, retrasando LCP de titulares) o **FOUT** brusco (cambio de anchura de línea que dispara CLS).
+Una tipografía mal cargada provoca **FOIT** (texto invisible hasta unos 3 s, que retrasa el LCP de los titulares) o **FOUT** brusco (el cambio de anchura de línea genera CLS).
 
 | Valor de `font-display` | Comportamiento | Cuándo usarlo |
 |---|---|---|
-| `block` | Oculta el texto hasta ~3 s esperando la fuente | Evitar en contenido principal; bloquea LCP |
-| `swap` | Muestra fuente de respaldo al instante y sustituye al llegar | Estándar seguro para titulares y cuerpo con fallback ajustado |
-| `optional` | Usa la web font solo si llega en ~100 ms; si no, mantiene respaldo | Máxima estabilidad (CLS = 0) en redes móviles lentas |
+| `block` | Oculta el texto hasta ~3 s esperando la fuente | Evitarlo en contenido principal |
+| `swap` | Muestra la fuente de respaldo al instante y la sustituye al llegar | Opción segura para titulares y cuerpo con respaldo ajustado |
+| `optional` | Usa la fuente web solo si llega en ~100 ms | Máxima estabilidad en redes móviles lentas |
 
-Combina `font-display: swap` con archivos **WOFF2** autoalojados (como hace `next/font`), subconjuntos mediante `unicode-range` y descriptores de métrica (`size-adjust`, `ascent-override`, `descent-override`) para igualar la caja de la fuente de respaldo.
+Combina `swap` con archivos **WOFF2** autoalojados (como hace `next/font`), subconjuntos con `unicode-range` y descriptores de métrica (`size-adjust`, `ascent-override`, `descent-override`) que igualan la caja de la fuente de respaldo para que el cambio no mueva el texto.
 
-## Antipatrones frecuentes
+## Ejemplo trabajado
 
-- **✗** Aplicar `loading="lazy"` globalmente a todas las `<img>`, incluida la imagen hero.
-- **✗** Marcar cinco imágenes con `fetchpriority="high"`, diluyendo la prioridad real.
-- **✗** Inyectar banners promocionales encima del contenido sin `min-height`.
-- **✓** Reservar geometría desde el primer render, diferir scripts no críticos con `defer` y priorizar únicamente el candidato LCP.
+Lidia aplicó los cambios en orden de impacto, midiendo cada uno en laboratorio con CPU limitada:
 
-:::callout[Regla de oro para la imagen LCP]{type="key"}
-La imagen LCP debe cumplir cuatro condiciones a la vez: estar presente en el HTML inicial, llevar `fetchpriority="high"`, nunca tener `loading="lazy"` y declarar `width` y `height` explícitos.
+```html
+<script src="/assets/analytics.js" defer></script>
+
+<img
+  class="hero-img"
+  src="hero-laptop.avif"
+  width="1200"
+  height="675"
+  fetchpriority="high"
+  alt="Portátil Norte Pro 14"
+>
+```
+
+1. Quitó `loading="lazy"` de la imagen principal y le dio `fetchpriority="high"`. El retraso de carga bajó de 1,4 s a 0,1 s.
+2. Añadió `defer` a la analítica: el parseo dejó de detenerse 300 ms.
+3. Cambió `font-display: block` por `swap` y ajustó `size-adjust` en la fuente de respaldo: el titular aparecía al instante y sin salto.
+4. Reservó `min-height: 72px` para el banner y `aspect-ratio: 3 / 2` para las tarjetas de producto.
+
+Una semana después, el RUM móvil mostraba LCP 2,1 s y CLS 0,03. La conversión móvil subió un 6 % sin tocar el diseño.
+
+## Errores frecuentes y antipatrones
+
+| Error | Consecuencia | Alternativa |
+|---|---|---|
+| `loading="lazy"` global, incluida la imagen principal | La descarga del LCP espera al diseño | Excluir la candidata a LCP de la carga diferida |
+| Cinco imágenes con `fetchpriority="high"` | La prioridad se diluye | Solo la candidata a LCP |
+| Imagen principal como `background-image` | El escáner de precarga no la encuentra | `<img>` en el HTML inicial |
+| Banner inyectado sin altura reservada | Salto de todo el contenido | `min-height` o un hueco reservado desde el primer render |
+| `font-display: block` en titulares | Texto invisible que retrasa LCP | `swap` u `optional` con respaldo ajustado |
+
+## Criterio profesional
+
+Empieza por el recurso LCP: que esté en el HTML, que tenga prioridad alta y que nunca sea diferido. Después elimina lo que bloquea el parseo y reserva espacio para todo lo que llega tarde. Solo entonces compensa comprimir más.
+
+Audita el HTML que sirve producción, no el código fuente: *plugins*, CMS y componentes añaden atributos que nadie ha revisado. Y recuerda que `fetchpriority` es una pista: sirve para decidir entre recursos, no para pedir que todo vaya primero.
+
+## Checklist
+
+- [ ] La imagen candidata a LCP está en el HTML inicial como `<img>`.
+- [ ] Tiene `fetchpriority="high"` y no tiene `loading="lazy"`.
+- [ ] Todas las imágenes declaran `width` y `height`.
+- [ ] Las imágenes que no se ven al cargar usan `loading="lazy"`.
+- [ ] Los *scripts* no críticos usan `defer`.
+- [ ] Las fuentes usan WOFF2, `swap` u `optional` y respaldo ajustado.
+- [ ] Banners y tarjetas reservan espacio con `min-height` o `aspect-ratio`.
+
+:::callout[Idea clave]{type="key"}
+La imagen LCP debe cumplir cuatro condiciones a la vez: estar en el HTML inicial, llevar `fetchpriority="high"`, no tener `loading="lazy"` y declarar `width` y `height`. Todo lo demás se reserva o se difiere.
 :::

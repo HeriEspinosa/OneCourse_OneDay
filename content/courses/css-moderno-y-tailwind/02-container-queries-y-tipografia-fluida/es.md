@@ -5,78 +5,80 @@ objective: Adaptar componentes al ancho de su contenedor con Container Queries, 
 minutes: 50
 ---
 
-## El límite de las media queries basadas en viewport
+## Situación real
 
-Durante años diseñamos componentes preguntando por el ancho total de la ventana (`@media (min-width: 48rem)`). Ese modelo se rompe en cuanto reutilizas la misma tarjeta de producto dentro de una cuadrícula amplia y, a la vez, dentro de una barra lateral estrecha: en escritorio el viewport supera los `1280px`, pero el espacio real disponible en el lateral apenas llega a `320px`.
+Sara es desarrolladora *frontend* en una tienda de material de montaña. La ficha de producto se usa en tres sitios: la cuadrícula principal, una barra lateral de recomendados y un carrusel en el correo de bienvenida. Está maquetada con *media queries* según el ancho de la pantalla, así que en la barra lateral de un monitor grande la ficha se cree con mucho espacio y muestra dos columnas aplastadas en 280 píxeles.
 
-El diseño adaptable moderno sustituye los puntos de corte globales por tres técnicas intrínsecas: **Container Queries**, **tipografía fluida con `clamp()`** y **grids automáticos con `minmax()`**.
+Además, el título de la página tiene cinco tamaños fijos, uno por punto de ruptura, y entre ellos salta de golpe. Y la cuadrícula usa columnas fijas que, en ciertos anchos de tableta, dejan una ficha sola en la última fila con un hueco enorme. Sara quiere componentes que se adapten al espacio que realmente tienen.
 
-## Container Queries: componentes verdaderamente reutilizables
+## El concepto
 
-Para consultar el tamaño de un ancestro debes declararlo primero como contenedor. Con `container-type: inline-size` el navegador aísla el eje horizontal para medirlo sin colapsar la altura natural del contenido.
+***Media queries* frente a *container queries*.** Una *media query* pregunta por el tamaño de la ventana; una ***container query*** pregunta por el tamaño del contenedor del componente. Un mismo componente puede estar en una columna estrecha y en una zona ancha de la misma página, así que conviene que decida su diseño según su contenedor.
 
 ```css
-.card-slot {
-  container-type: inline-size;
-  container-name: card;
-}
+.ficha-wrap { container: ficha / inline-size; }
 
-.card {
-  display: grid;
-  gap: 0.75rem;
-}
-
-@container card (min-width: 28rem) {
-  .card {
-    grid-template-columns: 10rem 1fr;
-    align-items: center;
-  }
+@container ficha (min-width: 26rem) {
+  .ficha { display: grid; grid-template-columns: 1fr 1fr; }
 }
 ```
 
-| Criterio | `@media` (viewport) | `@container` (contenedor) |
+`container-type: inline-size` convierte un elemento en contenedor según su ancho. Las unidades `cqi` (1 % del ancho del contenedor) permiten dimensionar dentro de él. Las *container queries* son Baseline desde 2023.
+
+**Tipografía fluida con `clamp()`.** `clamp(mínimo, preferido, máximo)` hace que un valor crezca suavemente entre dos límites. Para que una fuente pase de 1 rem a 1,5 rem entre 320 px y 1 280 px de ancho, se calcula la recta que une esos puntos:
+
+| Dato | Cálculo | Resultado |
 |---|---|---|
-| Qué mide | Ancho o características de la ventana completa | Ancho (`inline-size`) del ancestro contenedor |
-| Uso ideal | Estructura de página, navegación global, preferencias del usuario | Tarjetas, tablas, paneles, widgets reutilizables |
-| Unidades relativas | `vw`, `vh`, `svh`, `dvh` | `cqi` (1 % del eje inline del contenedor), `cqb` |
+| Pendiente | (24 − 16) px ÷ (1 280 − 320) px | 0,833 vw |
+| Ordenada | 16 px − 0,008333 × 320 px | 13,33 px ≈ 0,833 rem |
+| Expresión | `clamp(1rem, 0.833rem + 0.833vw, 1.5rem)` | 16 px a 320 px y 24 px a 1 280 px |
 
-Nombrar el contenedor (`container-name: card` o la forma abreviada `container: card / inline-size`) evita consultar por error un contenedor intermedio distinto cuando hay varios niveles anidados.
+Combinar `rem` con `vw` respeta el zoom del usuario: usar solo `vw` impediría que el texto creciera al ampliar la página, un problema de accesibilidad.
 
-## Tipografía fluida con `clamp()` sin romper el zoom
-
-`clamp(mínimo, preferido, máximo)` escala un tamaño de forma continua entre dos límites sin saltos bruscos de media queries:
+**Grids intrínsecos.** En lugar de fijar el número de columnas, se deja que el grid decida cuántas caben:
 
 ```css
-h1 {
-  font-size: clamp(1.75rem, 1.2rem + 2.2vw, 3rem);
-  line-height: 1.15;
-}
+grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
 ```
 
-El error crítico más frecuente es usar únicamente unidades de viewport en el valor central. Según **WCAG 1.4.4 (Redimensionar texto)**, el texto debe poder ampliarse al 200 % con el zoom del navegador; si el valor preferido no incluye una base en `rem`, el zoom del usuario queda neutralizado.
+Cada columna mide al menos 16 rem (o el 100 % si el espacio es menor) y se reparten el sobrante. `min(100%, 16rem)` evita el desbordamiento en pantallas muy estrechas. `subgrid` permite que los elementos internos de las tarjetas se alineen con las filas del grid padre.
 
-- `✗` `font-size: clamp(1.5rem, 4vw, 3rem);` — al hacer zoom al 200 %, `4vw` sigue midiendo lo mismo respecto a la ventana y el texto puede dejar de crecer.
-- `✓` `font-size: clamp(1.5rem, 1rem + 2vw, 3rem);` — la parte fija en `rem` escala con las preferencias de fuente y el zoom del usuario.
+## Ejemplo trabajado
 
-## Grids intrínsecos con `repeat()` y `minmax()`
+Sara rehace la vitrina sin tocar el HTML de las fichas. Primero añade la etiqueta `<meta name="viewport" content="width=device-width, initial-scale=1">`, sin la cual los móviles simulan una pantalla de escritorio y nada de lo demás funciona bien.
 
-En lugar de escribir tres media queries para pasar de una a dos y luego tres columnas, un grid intrínseco calcula cuántas pistas caben automáticamente:
+El título pasa a `font-size: clamp(1.75rem, 1.2rem + 2vw, 3rem)`: crece de forma continua y respeta el zoom. El contenedor `.catalogo` usa `display: grid`, `gap: 1.5rem` y la regla de columnas intrínsecas con `minmax(min(100%, 16rem), 1fr)`: en un móvil hay una columna, en una tableta dos y en escritorio tres o cuatro, sin huecos aislados.
 
-```css
-.catalog {
-  display: grid;
-  gap: 1.5rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-}
-```
+Cada `.ficha-wrap` se declara contenedor con `container: ficha / inline-size`, y la regla `@container ficha (min-width: 26rem)` muestra la ficha en dos columnas solo cuando su contenedor tiene espacio. En la barra lateral de 280 px, la ficha se apila; en la cuadrícula principal, se divide. Las imágenes llevan `max-inline-size: 100%` para no desbordar nunca.
 
-Envolver el mínimo con `min(100%, 16rem)` garantiza que, si el contenedor mide menos de `16rem` en un móvil pequeño, la columna se contraiga al `100%` en lugar de provocar desplazamiento horizontal.
+El resultado se comprueba en los tres sitios de uso y en anchos de 320 a 1 920 px: la misma ficha funciona en todos. Sara elimina cinco *media queries* específicas y dos variantes duplicadas del componente.
 
-| Palabra clave | Comportamiento cuando hay menos ítems que columnas posibles |
-|---|---|
-| `auto-fit` | Colapsa las pistas vacías y estira los ítems existentes para llenar el ancho disponible |
-| `auto-fill` | Mantiene las pistas vacías reservadas; los ítems conservan su ancho de columna |
+## Errores frecuentes y antipatrones
 
-:::callout[Por qué casi siempre usarás inline-size y no size]{type="key"}
-Declarar `container-type: size` activa contención también en altura: si el elemento no tiene un `height` o `block-size` explícito, colapsa a `0px`. Usa `container-type: inline-size` por defecto salvo en paneles de altura fija.
+| Error | Consecuencia | Alternativa |
+|---|---|---|
+| *Media queries* para componentes reutilizables | Diseños rotos en columnas estrechas | *Container queries* |
+| Tamaños de fuente que saltan por punto de ruptura | Saltos bruscos y muchas reglas | `clamp()` con `rem` y `vw` |
+| Tipografía solo en `vw` | El texto no crece con el zoom | Combinar `rem` con `vw` |
+| Número fijo de columnas | Huecos y desbordamientos | `repeat(auto-fit, minmax(...))` |
+| Olvidar la etiqueta viewport | Móviles que simulan escritorio | `<meta name="viewport">` en cada página |
+
+## Criterio profesional
+
+Piensa los componentes como piezas que no saben dónde se van a usar. Si su diseño depende de la pantalla, fallará el día que alguien los coloque en otro sitio; si depende de su contenedor, funcionará en cualquier lugar.
+
+Deja que el navegador calcule. Los grids intrínsecos y `clamp()` sustituyen decenas de puntos de ruptura por unas pocas reglas que se adaptan de forma continua. Menos reglas significa menos casos que probar.
+
+Comprueba siempre los extremos: el ancho más estrecho, el más ancho y el zoom al 200 %. Ahí aparecen los desbordamientos y los textos ilegibles que un diseño centrado en tres tamaños fijos no detecta.
+
+## Checklist
+
+- [ ] Los componentes reutilizables usan *container queries*.
+- [ ] Los títulos usan `clamp()` combinando `rem` y `vw` o `cqi`.
+- [ ] Los grids usan `auto-fit` con `minmax(min(100%, ...), 1fr)`.
+- [ ] Las imágenes nunca superan el ancho de su contenedor.
+- [ ] Se ha probado de 320 px a pantallas anchas y con zoom al 200 %.
+
+:::callout[Idea clave]{type="key"}
+Diseña componentes que respondan a su contenedor y no a la pantalla: *container queries* para el diseño, `clamp()` con `rem` y `vw` para una tipografía fluida que respeta el zoom, y grids intrínsecos que deciden cuántas columnas caben.
 :::

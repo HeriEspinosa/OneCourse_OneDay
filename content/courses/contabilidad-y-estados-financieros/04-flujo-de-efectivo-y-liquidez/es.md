@@ -2,54 +2,88 @@
 title: Estado de flujo de efectivo y diagnóstico de liquidez
 slug: flujo-de-efectivo-y-liquidez
 objective: Diagnosticar crisis de liquidez en empresas rentables conciliando utilidad neta con flujo de efectivo operativo.
-minutes: 45
+minutes: 50
 ---
 
-## Cómo se conectan los tres estados financieros
+## Situación real
 
-La utilidad neta del Estado de Resultados cierra en las utilidades retenidas del Balance General, pero no explica por qué subió o bajó tu cuenta bancaria. Esa pieza faltante es el **Estado de Flujo de Efectivo** (NIC 7 / IAS 7 y ASC 230), que clasifica cada entrada y salida real de dinero en tres bloques:
+Hernán es director financiero de Andina Distribución. El año ha sido el mejor de su historia: las ventas se han duplicado y el resultado neto es de 420 000 €. El consejo propone repartir un dividendo y abrir un segundo almacén. Pero Hernán mira el banco: la cuenta ha bajado de 380 000 € a 60 000 € y la póliza de crédito está casi agotada. Dentro de tres semanas hay que pagar nóminas e impuestos. El consejo no entiende cómo una empresa tan rentable puede quedarse sin dinero. Hernán tiene que explicarlo con números antes de que se apruebe el dividendo.
 
-- **Operación (CFO):** efectivo generado o consumido por el negocio principal (cobros a clientes, pagos a proveedores, nómina, impuestos).
-- **Inversión (CFI):** compra o venta de activos de largo plazo (maquinaria, software capitalizado, adquisiciones).
-- **Financiamiento (CFF):** emisión o pago de deuda, aportaciones de capital y dividendos.
+## El concepto
 
-## Método indirecto y la regla de signos
+**El estado que une a los otros dos.** El resultado neto del estado de resultados termina en los beneficios retenidos del balance, pero no explica por qué ha subido o bajado el saldo bancario. Eso lo hace el **estado de flujos de efectivo** (NIC 7 y ASC 230), que clasifica cada movimiento real de dinero en tres bloques:
 
-Casi todas las empresas presentan el **CFO** mediante el **método indirecto**, partiendo de la utilidad contable para añadir partidas sin salida de efectivo (como depreciación) y ajustar los cambios en capital de trabajo operativo:
+- **Actividades de explotación (CFO):** cobros a clientes, pagos a proveedores, nóminas, impuestos.
+- **Actividades de inversión (CFI):** compra o venta de activos a largo plazo.
+- **Actividades de financiación (CFF):** deuda, aportaciones de capital y dividendos.
 
-| Movimiento en Balance | Efecto en Efectivo | Lógica intuitiva |
+**Método indirecto.** La mayoría de las empresas presenta el flujo de explotación partiendo del resultado contable, sumando las partidas que no son salidas de caja (como la amortización) y ajustando los cambios en el capital de trabajo:
+
+| Movimiento en el balance | Efecto en la caja | Por qué |
 |---|---|---|
-| Activo operativo sube (CxC o Inventario ↑) | **Salida (−)** | Vendiste sin cobrar aún o compraste mercancía que sigue en bodega |
-| Activo operativo baja (CxC o Inventario ↓) | **Entrada (+)** | Cobraste facturas viejas o vendiste inventario ya pagado |
-| Pasivo operativo sube (CxP o Ingresos diferidos ↑) | **Entrada (+)** | Proveedores o clientes anticipados financiaron tu operación |
-| Pasivo operativo baja (CxP ↓) | **Salida (−)** | Saldaste facturas pendientes con dinero del banco |
+| Sube un activo operativo (clientes, inventario) | Salida (−) | Vendiste sin cobrar o compraste mercancía que sigue en el almacén |
+| Baja un activo operativo | Entrada (+) | Cobraste facturas antiguas o vendiste inventario ya pagado |
+| Sube un pasivo operativo (proveedores, ingresos diferidos) | Entrada (+) | Proveedores o clientes financian tu operación |
+| Baja un pasivo operativo | Salida (−) | Pagaste facturas pendientes |
 
-Como referencia técnica vigente en la transición a **NIIF 18** (obligatoria desde enero de 2027), las enmiendas a NIC 7 estandarizan el punto de partida del método indirecto en la **utilidad operativa (EBIT)** y eliminan ambigüedades al clasificar intereses y dividendos.
+Con la entrada en vigor de la **NIIF 18** en 2027, el método indirecto parte del **resultado operativo**, y se fija la clasificación de intereses y dividendos para la mayoría de las empresas: los intereses pagados van a financiación y los cobrados, a inversión.
 
-## La paradoja del crecimiento rentable sin caja
+**Flujo de caja libre.** FCF = flujo de explotación − inversiones en activos (CapEx). Es el dinero que de verdad queda para pagar deuda o repartir dividendos.
 
-Una empresa puede duplicar ventas y mostrar utilidades récord mientras se acerca a la insolvencia. Observa esta conciliación real de una distribuidora que crece rápido cobrando a 90 días y comprando inventario al contado:
+**La paradoja del crecimiento.** Una empresa que vende a crédito y compra al contado necesita financiar el crecimiento: cada euro de ventas nuevas inmoviliza dinero en clientes e inventario antes de convertirse en caja.
 
-| Concepto | Monto (USD) |
+## Ejemplo trabajado
+
+Hernán prepara la conciliación del año (en euros):
+
+| Concepto | Importe |
 |---|---|
-| Utilidad neta | +420 000 |
-| (+) Depreciación y amortización | +180 000 |
-| (−) Aumento de Cuentas por Cobrar (ΔCxC) | −680 000 |
-| (−) Aumento de Inventario (ΔInventario) | −260 000 |
-| (+) Aumento de Cuentas por Pagar (ΔCxP) | +40 000 |
-| **= Flujo de efectivo operativo (CFO)** | **−300 000** |
-| (−) Inversiones de capital (CapEx) | −95 000 |
-| **= Flujo de caja libre (FCF)** | **−395 000** |
+| Resultado neto | +420 000 |
+| (+) Amortización | +180 000 |
+| (−) Aumento de clientes | −680 000 |
+| (−) Aumento de inventario | −260 000 |
+| (+) Aumento de proveedores | +40 000 |
+| **= Flujo de explotación** | **−300 000** |
+| (−) Inversiones en activos | −95 000 |
+| **= Flujo de caja libre** | **−395 000** |
 
-Aunque el Estado de Resultados reporta **+420 000 USD**, la operación consumió **300 000 USD** de efectivo porque clientes e inventario absorbieron 940 000 USD.
+Explicación al consejo en tres frases: «Ganamos 420 000 €, pero los clientes nos deben 680 000 € más que hace un año y tenemos 260 000 € más en inventario. La operación ha consumido 300 000 € de caja. Con el dividendo y el nuevo almacén, no podríamos pagar las nóminas de enero».
 
-### Antipatrones frecuentes
+Propuesta de Hernán:
 
-- ✗ **Financiar desfases recurrentes de capital de trabajo con deuda de corto plazo cara sin corregir DSO/DPO:** cada nuevo mes de crecimiento agrava el hoyo de liquidez. ✓ Renegociar plazos de cobro y pago junto con líneas revolventes específicas para cuentas por cobrar.
-- ✗ **Medir desempeño comercial solo por ventas facturadas:** incentiva vender a clientes morosos o con plazos impagables. ✓ Alinear incentivos comerciales con cobranza efectiva y vigilar el pronóstico móvil de 13 semanas.
+1. **Aplazar el dividendo** y el segundo almacén seis meses.
+2. **Reducir los días de cobro** de 90 a 60 con descuento por pronto pago y revisión de los clientes morosos.
+3. **Negociar con proveedores** pasar de pago al contado a 45 días.
+4. **Previsión de tesorería a 13 semanas** revisada cada lunes.
+5. **Línea de financiación de circulante** (descuento de facturas) solo como puente, no como solución estructural.
 
-:::callout[Regla de oro de liquidez]{type="warning"}
-Las empresas rara vez quiebran por falta de utilidades contables en un trimestre; quiebran el día en que el banco no cubre la nómina ni los impuestos. Revisa el **CFO** y el **FCF** antes de celebrar un salto de ventas.
+El consejo aprueba el plan. Cuatro meses después, el flujo de explotación es positivo.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Celebrar el resultado sin mirar el flujo de explotación | El beneficio no paga las nóminas | Revisar el CFO y el FCF en cada cierre |
+| Financiar con deuda cara un problema de cobros | Cada mes de crecimiento agranda el agujero | Corregir días de cobro y de pago |
+| Repartir dividendos con FCF negativo | Se descapitaliza la empresa | Condicionar el reparto al flujo de caja libre |
+| Incentivar a ventas solo por facturación | Se vende a clientes que pagan tarde o no pagan | Ligar incentivos al cobro |
+| Confundir los signos del método indirecto | El diagnóstico sale al revés | Activo que sube resta; pasivo que sube suma |
+| Gestionar la tesorería con el cierre mensual | Los problemas se ven tarde | Previsión semanal a 13 semanas |
+
+## Criterio profesional
+
+Quien gestiona las finanzas con criterio sabe que las empresas rara vez quiebran por falta de beneficio en un trimestre, sino el día en que no pueden pagar las nóminas o los impuestos. Por eso concilia siempre el resultado con el flujo de explotación y explica la diferencia en términos de clientes, inventario y proveedores. Antes de aprobar dividendos, inversiones o crecimiento, comprueba el flujo de caja libre y la previsión de tesorería. Ataca las causas en el capital de trabajo antes de buscar financiación, y usa la deuda a corto plazo como puente, no como costumbre. Y alinea a ventas y compras con la caja, no solo con la facturación.
+
+## Checklist
+
+- [ ] Clasifico los flujos en explotación, inversión y financiación.
+- [ ] Concilio el resultado neto con el flujo de explotación por el método indirecto.
+- [ ] Aplico bien los signos: activo operativo que sube resta, pasivo que sube suma.
+- [ ] Calculo el flujo de caja libre restando las inversiones.
+- [ ] Explico la diferencia entre beneficio y caja en pocas frases.
+- [ ] Tengo una previsión de tesorería semanal a 13 semanas.
+- [ ] Condiciono dividendos e inversiones al flujo de caja libre.
+
+:::callout[Idea clave]{type="key"}
+El beneficio no es caja. Concilia el resultado con el flujo de explotación para ver cuánto dinero absorben clientes e inventario, corrige el capital de trabajo antes de pedir deuda y no repartas dividendos con flujo de caja libre negativo.
 :::
-
-En la simulación asumirás el rol de controller financiero para rescatar a una distribuidora rentable al borde de quedarse sin caja.

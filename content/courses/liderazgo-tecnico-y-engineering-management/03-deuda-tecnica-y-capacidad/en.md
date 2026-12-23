@@ -5,34 +5,68 @@ objective: Translate technical debt and Deployment Rework Rate into business cos
 minutes: 50
 ---
 
-## Technical debt as a financial trade-off, not a complaint
+## The real-world situation
 
-Ward Cunningham coined the **technical debt** metaphor in financial terms: taking a deliberate shortcut ships customer value sooner (*principal*), but leaving it unpaid charges **compounding interest** on every future change. Martin Fowler's **Technical Debt Quadrant** separates **deliberate, prudent debt** ("ship a simple schema today and pay down once demand is proven") from reckless neglect or mere stylistic dislike of unfamiliar code.
+Hugo is director of engineering at Facturalia, an invoicing software for businesses. Almost a third of deployments are urgent fixes, the payments module breaks every time it is touched and the main service still runs on Node.js 20, unsupported since April 2026. When Hugo asked leadership for "a quarter to refactor," the answer was that the commercial plan did not allow it. The frustrated team proposes stopping everything for three months and rewriting from scratch. Hugo knows neither position will work.
 
-Not all messy legacy code deserves repayment. Ugly but stable code untouched for two years carries near-zero interest. Dangerous debt lives in **hotspots**: modules where **high change frequency** (*churn*), **high complexity**, and **high production rework** intersect.
+## The concept
 
-## Translating technical risk into business impact
+**Technical debt as a financial decision.** Ward Cunningham coined the metaphor: a deliberate shortcut lets you ship sooner (the **principal**), but keeping it unpaid charges **interest** on every future change. Martin Fowler's quadrant distinguishes **deliberate, prudent** debt ("we ship with a simple design and improve it once demand is validated") from reckless or accidental debt. Not all code someone dislikes is debt.
 
-Asking Product or executives for time with abstract engineering pleas ("we need to refactor `billing` because it is tightly coupled") usually fails because business leaders cannot weigh "cleaner code" against committed revenue. The joint job of the Engineering Manager and Staff Engineer is converting technical friction into **opportunity cost, revenue risk, and delivery predictability**.
+**Hotspots.** An ugly but stable module nobody has touched in two years charges almost no interest. Dangerous debt lives where **frequent changes**, **high complexity** and **heavy production rework** meet. Crossing the repository's change history with incidents reveals those hotspots.
 
-| Technical signal | Measurable evidence | Business impact |
+**Translating into business language.** "We need to refactor the payments module because it is coupled" cannot be compared with committed revenue. Symptoms must be translated into opportunity cost, revenue risk and predictability:
+
+| Technical signal | Evidence | Business impact |
 |---|---|---|
-| Coupled modules and flaky tests | Deployment Rework Rate at 29% and CFR at 19% | Nearly 1 in 3 deploys are emergency patches; ~1.5 squad-months lost per quarter |
-| Slow pipelines and lockstep releases | Lead Time jumps from 1.5 days to 8 days | Repeated slips on enterprise commitments and lost deadline-sensitive deals |
-| Unsupported runtimes (e.g., Node.js 20 EOL since April 2026) | Unpatched security exposure | Failed SOC 2 audits and blocked B2B contract renewals |
-| Contention on shared database tables | P99 latency spikes and month-end outages | SLA penalty credits, support surges, and key-account churn risk |
+| Coupled modules and fragile tests | 29% rework rate, 19% change fail rate | Almost one in three deployments is an urgent patch |
+| Slow continuous integration and coupled deployments | Lead time from 1.5 to 8 days | Delays on commitments to large customers |
+| Unsupported platform (Node.js 20, end of support April 2026) | Vulnerabilities without official patches | Risk in security audits and renewals |
+| Contention on shared tables | High latency and locking incidents | Service level penalties and customer churn |
 
-## Sustainable capacity models without big-bang freezes
+**Sustainable capacity models.** Full product freezes rarely work: they stall revenue, destroy leadership's trust and tend to drag on. Three combined mechanisms work better:
 
-Full **feature freezes** (halting product work for three months to rewrite everything) rarely succeed: they stall revenue, erode executive trust, and slip while failing to change day-to-day habits. Instead, combine three sustainable mechanisms:
+1. **A continuous technical health budget:** 15% to 25% of capacity, reserved every quarter for hotspots, with visible milestones.
+2. **Shared goals between Engineering and Product:** each technical investment tied to an outcome the business understands (for example, bringing rework rate below 12% to deliver the roadmap).
+3. **Real cost inside features:** if a feature touches a hotspot, its estimate includes the necessary cleanup.
 
-1. **Continuous engineering health budget (15%–25% of capacity):** explicitly allocated every quarter to pay down hotspots and upgrade critical dependencies, backed by observable milestones.
-2. **Shared Engineering–Product OKRs:** tie each technical investment to business-legible outcomes (for instance, cutting Deployment Rework Rate below 12% and Lead Time under 3 days to unlock next quarter's enterprise roadmap).
-3. **True cost baked into feature estimates:** when Product schedules new capabilities inside a hotspot, include required cleanup directly inside the official estimate instead of promising to "refactor on Friday afternoons."
+## Worked example
 
-- `✗` Demanding an opaque month-long feature freeze with no metrics, or accepting 100% feature scope hoping engineers fix debt in spare time.
-- `✓` Negotiating an explicit 20% capacity allocation focused strictly on hotspots with quarterly DORA targets and biweekly team-level visibility.
+Hugo prepares the conversation with leadership:
 
-:::callout[Target hotspots, leave cold code alone]{type="tip"}
-Always prioritize the intersection of **change frequency** and **rework rate**. Rewriting an internal utility nobody has touched in 18 months burns executive trust without moving a single DORA metric or business outcome.
+1. **Hotspots.** Crossing six months of changes and incidents, three modules account for 70% of rework. The old but stable report generator is left out.
+2. **Cost.** With 40 engineers and a 29% rework rate, about 1.5 team-months per quarter go to fixes. Two large customers have also received late deliveries.
+3. **Proposal.** 20% of capacity for two quarters, focused on the three modules and migrating to Node.js 24, with a goal shared with Product: rework rate below 12% and lead time under 3 days.
+4. **Visibility.** A fortnightly review of figures and progress with Product.
+
+Leadership approves because it sees the cost in money and a bounded plan. After two quarters, rework rate falls to 11% and the team regains capacity for the roadmap.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Asking for time with technical arguments | The business cannot compare it | Translate into cost and revenue |
+| Stopping everything to rewrite | Stalls revenue and usually drags on | A continuous 15–25% budget |
+| Fixing debt "in spare time" | There is never spare time | Reserved, visible capacity |
+| Rewriting cold code | Moves no metric | Target hotspots |
+| Hiding the cost in estimates | The problem becomes invisible | Include cleanup in the estimate |
+| Investment without measurable goals | Trust is lost | Goals shared with Product |
+
+## Professional judgment
+
+People who manage technical debt with judgment treat it as an economic decision, not a complaint. They use data to find hotspots and leave stable code alone even if they dislike it. They translate each technical problem into money, timelines and risks the business understands. They propose continuous, bounded capacity instead of big rewrites. And they are accountable through measurable goals shared with Product, so that technical investment gains credibility every quarter.
+
+## Checklist
+
+- [ ] Debt is identified with change and incident data.
+- [ ] Hotspots are prioritized, not cold code.
+- [ ] Each problem is translated into business impact.
+- [ ] There is a continuous technical health budget.
+- [ ] Investments have goals shared with Product.
+- [ ] Estimates include the necessary cleanup.
+- [ ] Unsupported platforms are in the plan.
+- [ ] There are periodic reviews with figures.
+
+:::callout[Key idea]{type="key"}
+Technical debt is negotiated in business language: cost, revenue at risk and predictability. Target hotspots with continuous capacity and measurable goals, not big rewrites.
 :::

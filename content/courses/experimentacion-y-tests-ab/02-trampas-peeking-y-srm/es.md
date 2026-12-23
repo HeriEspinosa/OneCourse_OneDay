@@ -2,36 +2,80 @@
 title: 'Trampas reales: peeking, SRM, novedad e interferencia'
 slug: trampas-peeking-y-srm
 objective: Detectar fallos de validez interna como peeking, SRM, efecto novedad, interferencia de red y comparaciones múltiples en tests A/B.
-minutes: 45
+minutes: 50
 ---
 
-## Peeking: por qué parar en cuanto `p < 0,05` invalida el test
+## Situación real
 
-Las pruebas de horizonte fijo (*t-test*, prueba *z*) garantizan una tasa de falsos positivos `α = 5 %` **solo si evalúas el p-valor una única vez** al alcanzar el tamaño muestral planeado.
+Andrés es analista de datos en Tiquet, una aplicación de venta de entradas para conciertos. El equipo revisa cada mañana el panel del test de la nueva ficha de evento. El cuarto día, el p-valor baja de 0,05 y alguien propone parar y lanzar. Andrés se fija en otra cosa: el test estaba configurado al 50/50, pero hay 50 850 usuarios en control y 49 150 en la variante. Además, el equipo ha revisado 20 segmentos y celebra que «en Android de gama baja sube un 12 %». El resultado parece demasiado bueno.
 
-Si revisas el panel cada día y detienes el experimento en cuanto aparece `p < 0,05` (**peeking** u *optional stopping*), acumulas múltiples oportunidades para que el ruido puro cruce el umbral. Bajo una hipótesis nula verdadera (`H0`), mirar a diario durante semanas eleva los falsos positivos reales del `5 %` hasta `20–30 %` o más, y sobreestima el tamaño del efecto anunciado.
+## El concepto
 
-Cuando el negocio necesita detener pronto por seguridad o velocidad, usa métodos diseñados para monitoreo continuo: **pruebas secuenciales en grupo (GST)** con fronteras de gasto de alfa (*O'Brien-Fleming* o *Pocock*) o **p-valores siempre válidos** (*mSPRT* / secuencias de confianza).
+**Peeking: mirar y parar.** Las pruebas estadísticas clásicas (prueba *z*, *t*) garantizan un 5 % de falsos positivos **solo si se mira el resultado una vez**, al alcanzar la muestra prevista. Si se revisa cada día y se para en cuanto aparece p < 0,05, el ruido tiene muchas oportunidades de cruzar el umbral: con revisiones diarias durante semanas, los falsos positivos pueden pasar del 5 % al 20–30 % o más, y el efecto anunciado se exagera.
 
-## Sample Ratio Mismatch (SRM): el canario de un bug
+Si hace falta poder parar antes, se usan métodos pensados para mirar a menudo: **pruebas secuenciales por grupos** con fronteras de gasto de alfa (O'Brien-Fleming, Pocock) o **p-valores siempre válidos** (mSPRT, secuencias de confianza).
 
-Hay **Sample Ratio Mismatch (SRM)** cuando la proporción real de usuarios asignados difiere significativamente de la configurada (por ejemplo, planificaste 50/50 pero registras `50 850` frente a `49 150`). Se comprueba con la prueba chi-cuadrado de bondad de ajuste (`χ² = Σ (Oᵢ − Eᵢ)² / Eᵢ`) aplicando un umbral estricto como `p < 0,001` (`χ² > 10,83` en 2 variantes).
+**SRM: el reparto no cuadra.** Hay *Sample Ratio Mismatch* cuando el reparto real de usuarios difiere del configurado más de lo que explica el azar. Se comprueba con la prueba chi-cuadrado:
 
-Un SRM casi nunca es «mala suerte»: delata un fallo técnico de asignación o telemetría:
+```text
+χ² = Σ (observado − esperado)² ÷ esperado
+```
 
-- **✗ Reacción errónea**: submuestrear al azar el grupo mayor para igualar tamaños y seguir leyendo el lift.
-- **✓ Reacción correcta**: invalidar los resultados de inmediato y auditar la causa raíz (redirecciones rotas, fallos JS antes del evento de exposición, caché/CDN sirviendo la variante equivocada, filtrado asimétrico de bots o activación disparada tras un evento posterior al tratamiento).
+Con dos grupos, se suele usar un umbral estricto de p < 0,001, que equivale a χ² > 10,83. Un SRM casi nunca es mala suerte: indica un fallo de asignación o de medición. Causas típicas:
 
-## Efecto novedad, interferencia de red y comparaciones múltiples
+- Redirecciones que fallan en una variante.
+- Errores de JavaScript antes de registrar la exposición.
+- Caché o CDN que sirve la variante equivocada.
+- Filtrado de bots distinto en cada grupo.
+- La exposición se registra después de un evento que el propio cambio afecta.
 
-Incluso con asignación limpia y sin *peeking*, tres sesgos distorsionan los resultados en producción:
+Con SRM, el resultado **no es válido**. No se arregla recortando al azar el grupo grande: hay que encontrar la causa, corregirla y repetir el test.
 
-| Trampa | Qué ocurre en la práctica | Diagnóstico y mitigación |
+**Efecto novedad o primacía.** Los usuarios habituales pueden hacer clic por curiosidad (novedad) o rechazar el cambio al principio (primacía), y el efecto cambia con los días. Se detecta separando usuarios nuevos y recurrentes y mirando la evolución del efecto durante dos a cuatro semanas.
+
+**Interferencia entre grupos.** Si el tratamiento afecta al control —repartidores o inventario compartido en un *marketplace*, redes sociales, presupuestos de puja—, se rompe el supuesto de independencia (SUTVA). Se usa **aleatorización por grupos** (ciudad, mercado) o diseños **switchback**, que alternan ventanas de tiempo.
+
+**Comparaciones múltiples.** Mirar muchas métricas o segmentos multiplica los falsos positivos: la probabilidad de al menos uno es 1 − 0,95^m. Con 20 comparaciones, un **64 %**. Se mantiene una sola OEC prerregistrada y en los análisis exploratorios se corrige con **Bonferroni** (α ÷ m) o **Benjamini-Hochberg**, y se replica lo que se encuentre.
+
+**Ley de Twyman:** cualquier cifra que parezca interesante o sorprendente probablemente es un error.
+
+## Ejemplo trabajado
+
+Andrés para la discusión y revisa en orden:
+
+1. **SRM.** Esperado: 50 000 por grupo. χ² = (850² + 850²) ÷ 50 000 = **28,9**, muy por encima de 10,83 (p < 0,001). El resultado no es válido.
+2. **Causa.** Al desglosar por dispositivo, faltan unos 1 700 usuarios de la variante en Android antiguo: la nueva ficha lanza un error de JavaScript antes de registrar la exposición. Esos usuarios, probablemente los que peor convierten, desaparecen del análisis y la variante parece mejor.
+3. **Peeking.** Aunque no hubiera SRM, parar el cuarto día por p < 0,05 no es válido: el plan era de 14 días.
+4. **Segmentos.** El «+12 % en Android de gama baja» es uno de 20 cortes. Con Bonferroni, el umbral sería 0,05 ÷ 20 = 0,0025, y el segmento no lo supera.
+
+El equipo corrige el error, hace un **test A/A** de una semana para comprobar que el reparto es correcto y relanza el experimento con revisión al final de las dos semanas. El efecto real es de +2 %, dentro del ruido.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
 |---|---|---|
-| **Efecto novedad / primacía** | Usuarios recurrentes hacen clic por curiosidad (o rechazan el cambio al principio) y el efecto se diluye con los días | Separar **usuarios nuevos frente a recurrentes** y observar la curva de lift acumulado durante 2–4 semanas |
-| **Efectos de red (viola SUTVA)** | El tratamiento afecta al control (repartidores o inventario compartido en *marketplaces*, redes sociales, presupuestos de puja) | Sustituir aleatorización por usuario por **aleatorización por clústeres** (ciudad/mercado) o diseños **switchback** (ventanas temporales alternas) |
-| **Comparaciones múltiples** | Analizar `m` métricas o segmentos a `α = 0,05` dispara falsos positivos: `FWER = 1 − 0,95^m` (`64,2 %` con `m = 20`) | Mantener 1 OEC pre-registrada; aplicar **Bonferroni** (`α / m`) o **Benjamini-Hochberg** (FDR) en cortes exploratorios y replicar hallazgos |
+| Parar en cuanto p < 0,05 | Falsos positivos muy por encima del 5 % | Muestra fija o métodos secuenciales |
+| Ignorar el SRM | Se decide con datos sesgados | Comprobar el SRM antes de leer resultados |
+| Recortar el grupo grande | No elimina el sesgo | Encontrar la causa y repetir |
+| Medir solo los primeros días | El efecto novedad engaña | Observar 2–4 semanas y separar nuevos y recurrentes |
+| Aleatorizar por usuario con recursos compartidos | El control también se ve afectado | Grupos o switchback |
+| Buscar el segmento ganador | Comparaciones múltiples | OEC prerregistrada y correcciones |
 
-:::callout[Ley de Twyman y regla de oro del SRM]{type="warning"}
-«Cualquier cifra que parezca inusualmente buena o sorprendente probablemente está equivocada» (*Ley de Twyman*). Si la prueba chi-cuadrado marca SRM (`p < 0,001`), ningún ajuste estadístico posterior rescata el experimento: corrige el bug de instrumentación y vuelve a ejecutarlo desde cero.
+## Criterio profesional
+
+Quien analiza experimentos con criterio comprueba primero que el test es válido y solo después mira el efecto. Trata un SRM como un fallo técnico que invalida el resultado. Respeta la duración prevista o usa métodos secuenciales cuando necesita parar antes. Sospecha de los resultados demasiado buenos, separa usuarios nuevos y recurrentes, y elige la unidad de aleatorización pensando en la interferencia. Y trata los hallazgos en segmentos como hipótesis para un nuevo test, no como conclusiones.
+
+## Checklist
+
+- [ ] El test se revisa al final o con un método secuencial.
+- [ ] Se comprueba el SRM antes de leer resultados.
+- [ ] Un SRM lleva a investigar y repetir, no a corregir los datos.
+- [ ] Se hizo un test A/A cuando la configuración era nueva.
+- [ ] Se separan usuarios nuevos y recurrentes.
+- [ ] La unidad de aleatorización evita la interferencia.
+- [ ] Hay una sola OEC prerregistrada.
+- [ ] Los segmentos exploratorios se corrigen y se replican.
+
+:::callout[Idea clave]{type="key"}
+Antes de leer el efecto, comprueba que el test es válido: sin SRM, sin mirar y parar, sin interferencia y sin buscar el segmento ganador. Un resultado sorprendente suele ser un error.
 :::

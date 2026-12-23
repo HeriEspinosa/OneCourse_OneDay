@@ -2,11 +2,13 @@ type: CODE
 shared:
   language: sql
   hidden:
-    count: 6
+    count: 12
 content:
   es:
     title: Auditoría SQL de duplicados, huérfanos y estados inválidos
     instructions: |
+      **Contexto:** una reexportación duplicó 18 000 pedidos y el panel de ingresos se publicó inflado. Sofía quiere una consulta de auditoría, al estilo de una prueba de datos de dbt, que devuelva cada infracción antes de publicar.
+
       Escribe una consulta de auditoría al estilo de una prueba de datos en dbt que detecte **todas las infracciones** en `stg_pedidos` contra `dim_clientes`.
 
       Devuelve una fila por cada infracción encontrada con estas columnas en orden exacto:
@@ -45,20 +47,52 @@ content:
       - name: Duplicado, huérfanos (nulo e inexistente) y estado inválido
         data:
           dim_clientes:
-            - { cliente_id: 1, nombre: Ana }
-            - { cliente_id: 2, nombre: Luis }
+            - cliente_id: 1
+              nombre: Ana
+            - cliente_id: 2
+              nombre: Luis
           stg_pedidos:
-            - { fila_id: 1, pedido_id: 100, cliente_id: 1, estado: pagado, importe: 50 }
-            - { fila_id: 2, pedido_id: 100, cliente_id: 1, estado: pagado, importe: 50 }
-            - { fila_id: 3, pedido_id: 101, cliente_id: 99, estado: pendiente, importe: 80 }
-            - { fila_id: 4, pedido_id: 102, cliente_id: null, estado: borrador, importe: 30 }
-            - { fila_id: 5, pedido_id: 103, cliente_id: 2, estado: cancelado, importe: 40 }
+            - fila_id: 1
+              pedido_id: 100
+              cliente_id: 1
+              estado: pagado
+              importe: 50
+            - fila_id: 2
+              pedido_id: 100
+              cliente_id: 1
+              estado: pagado
+              importe: 50
+            - fila_id: 3
+              pedido_id: 101
+              cliente_id: 99
+              estado: pendiente
+              importe: 80
+            - fila_id: 4
+              pedido_id: 102
+              cliente_id: null
+              estado: borrador
+              importe: 30
+            - fila_id: 5
+              pedido_id: 103
+              cliente_id: 2
+              estado: cancelado
+              importe: 40
         expected:
-          - [1, 100, duplicado]
-          - [2, 100, duplicado]
-          - [3, 101, huerfano]
-          - [4, 102, estado_invalido]
-          - [4, 102, huerfano]
+          - - 1
+            - 100
+            - duplicado
+          - - 2
+            - 100
+            - duplicado
+          - - 3
+            - 101
+            - huerfano
+          - - 4
+            - 102
+            - estado_invalido
+          - - 4
+            - 102
+            - huerfano
     hidden:
       data:
         type: object
@@ -66,9 +100,12 @@ content:
           dim_clientes:
             type: const
             value:
-              - { cliente_id: 1, nombre: Ana }
-              - { cliente_id: 2, nombre: Luis }
-              - { cliente_id: 3, nombre: Marta }
+              - cliente_id: 1
+                nombre: Ana
+              - cliente_id: 2
+                nombre: Luis
+              - cliente_id: 3
+                nombre: Marta
           stg_pedidos:
             type: array
             minLength: 4
@@ -76,25 +113,72 @@ content:
             of:
               type: object
               fields:
-                fila_id: { type: index }
-                pedido_id: { type: pick, values: [101, 102, 103, 104, 105, 106, 107] }
-                cliente_id: { type: pick, values: [1, 2, 3, 99, null] }
-                estado: { type: pick, values: [pagado, pendiente, cancelado, borrador] }
-                importe: { type: pick, values: [25, 50, 100] }
+                fila_id:
+                  type: index
+                pedido_id:
+                  type: pick
+                  values:
+                    - 101
+                    - 102
+                    - 103
+                    - 104
+                    - 105
+                    - 106
+                    - 107
+                cliente_id:
+                  type: pick
+                  values:
+                    - 1
+                    - 2
+                    - 3
+                    - 99
+                    - null
+                estado:
+                  type: pick
+                  values:
+                    - pagado
+                    - pendiente
+                    - cancelado
+                    - borrador
+                importe:
+                  type: pick
+                  values:
+                    - 25
+                    - 50
+                    - 100
       edgeCases:
         - data:
             dim_clientes:
-              - { cliente_id: 1, nombre: Ana }
-              - { cliente_id: 2, nombre: Luis }
+              - cliente_id: 1
+                nombre: Ana
+              - cliente_id: 2
+                nombre: Luis
             stg_pedidos:
-              - { fila_id: 1, pedido_id: 201, cliente_id: 1, estado: pagado, importe: 100 }
-              - { fila_id: 2, pedido_id: 202, cliente_id: 2, estado: pendiente, importe: 50 }
+              - fila_id: 1
+                pedido_id: 201
+                cliente_id: 1
+                estado: pagado
+                importe: 100
+              - fila_id: 2
+                pedido_id: 202
+                cliente_id: 2
+                estado: pendiente
+                importe: 50
         - data:
             dim_clientes:
-              - { cliente_id: 1, nombre: Ana }
+              - cliente_id: 1
+                nombre: Ana
             stg_pedidos:
-              - { fila_id: 1, pedido_id: 301, cliente_id: 77, estado: error, importe: 10 }
-              - { fila_id: 2, pedido_id: 301, cliente_id: null, estado: error, importe: 10 }
+              - fila_id: 1
+                pedido_id: 301
+                cliente_id: 77
+                estado: error
+                importe: 10
+              - fila_id: 2
+                pedido_id: 301
+                cliente_id: null
+                estado: error
+                importe: 10
       reference: |
         WITH duplicados AS (
           SELECT fila_id, pedido_id, 'duplicado' AS regla
@@ -128,6 +212,8 @@ content:
   en:
     title: SQL audit for duplicates, orphans, and invalid statuses
     instructions: |
+      **Context:** a re-export duplicated 18,000 orders and the revenue dashboard was published inflated. Sofía wants an audit query, in the style of a dbt data test, that returns every violation before publishing.
+
       Write a dbt-style data quality audit query that detects **every rule violation** in `stg_orders` against `dim_customers`.
 
       Return one row per violation with these columns in exact order:
@@ -166,20 +252,52 @@ content:
       - name: Duplicate, orphans (null and missing), and invalid status
         data:
           dim_customers:
-            - { customer_id: 1, name: Ana }
-            - { customer_id: 2, name: Luis }
+            - customer_id: 1
+              name: Ana
+            - customer_id: 2
+              name: Luis
           stg_orders:
-            - { row_id: 1, order_id: 100, customer_id: 1, status: paid, amount: 50 }
-            - { row_id: 2, order_id: 100, customer_id: 1, status: paid, amount: 50 }
-            - { row_id: 3, order_id: 101, customer_id: 99, status: pending, amount: 80 }
-            - { row_id: 4, order_id: 102, customer_id: null, status: draft, amount: 30 }
-            - { row_id: 5, order_id: 103, customer_id: 2, status: cancelled, amount: 40 }
+            - row_id: 1
+              order_id: 100
+              customer_id: 1
+              status: paid
+              amount: 50
+            - row_id: 2
+              order_id: 100
+              customer_id: 1
+              status: paid
+              amount: 50
+            - row_id: 3
+              order_id: 101
+              customer_id: 99
+              status: pending
+              amount: 80
+            - row_id: 4
+              order_id: 102
+              customer_id: null
+              status: draft
+              amount: 30
+            - row_id: 5
+              order_id: 103
+              customer_id: 2
+              status: cancelled
+              amount: 40
         expected:
-          - [1, 100, duplicate]
-          - [2, 100, duplicate]
-          - [3, 101, orphan]
-          - [4, 102, invalid_status]
-          - [4, 102, orphan]
+          - - 1
+            - 100
+            - duplicate
+          - - 2
+            - 100
+            - duplicate
+          - - 3
+            - 101
+            - orphan
+          - - 4
+            - 102
+            - invalid_status
+          - - 4
+            - 102
+            - orphan
     hidden:
       data:
         type: object
@@ -187,9 +305,12 @@ content:
           dim_customers:
             type: const
             value:
-              - { customer_id: 1, name: Ana }
-              - { customer_id: 2, name: Luis }
-              - { customer_id: 3, name: Marta }
+              - customer_id: 1
+                name: Ana
+              - customer_id: 2
+                name: Luis
+              - customer_id: 3
+                name: Marta
           stg_orders:
             type: array
             minLength: 4
@@ -197,25 +318,72 @@ content:
             of:
               type: object
               fields:
-                row_id: { type: index }
-                order_id: { type: pick, values: [101, 102, 103, 104, 105, 106, 107] }
-                customer_id: { type: pick, values: [1, 2, 3, 99, null] }
-                status: { type: pick, values: [paid, pending, cancelled, draft] }
-                amount: { type: pick, values: [25, 50, 100] }
+                row_id:
+                  type: index
+                order_id:
+                  type: pick
+                  values:
+                    - 101
+                    - 102
+                    - 103
+                    - 104
+                    - 105
+                    - 106
+                    - 107
+                customer_id:
+                  type: pick
+                  values:
+                    - 1
+                    - 2
+                    - 3
+                    - 99
+                    - null
+                status:
+                  type: pick
+                  values:
+                    - paid
+                    - pending
+                    - cancelled
+                    - draft
+                amount:
+                  type: pick
+                  values:
+                    - 25
+                    - 50
+                    - 100
       edgeCases:
         - data:
             dim_customers:
-              - { customer_id: 1, name: Ana }
-              - { customer_id: 2, name: Luis }
+              - customer_id: 1
+                name: Ana
+              - customer_id: 2
+                name: Luis
             stg_orders:
-              - { row_id: 1, order_id: 201, customer_id: 1, status: paid, amount: 100 }
-              - { row_id: 2, order_id: 202, customer_id: 2, status: pending, amount: 50 }
+              - row_id: 1
+                order_id: 201
+                customer_id: 1
+                status: paid
+                amount: 100
+              - row_id: 2
+                order_id: 202
+                customer_id: 2
+                status: pending
+                amount: 50
         - data:
             dim_customers:
-              - { customer_id: 1, name: Ana }
+              - customer_id: 1
+                name: Ana
             stg_orders:
-              - { row_id: 1, order_id: 301, customer_id: 77, status: error, amount: 10 }
-              - { row_id: 2, order_id: 301, customer_id: null, status: error, amount: 10 }
+              - row_id: 1
+                order_id: 301
+                customer_id: 77
+                status: error
+                amount: 10
+              - row_id: 2
+                order_id: 301
+                customer_id: null
+                status: error
+                amount: 10
       reference: |
         WITH duplicates AS (
           SELECT row_id, order_id, 'duplicate' AS rule

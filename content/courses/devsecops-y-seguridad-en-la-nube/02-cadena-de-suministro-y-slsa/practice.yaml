@@ -1,126 +1,337 @@
 type: QUIZ
 settings:
-  minTimeSec: 35
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Blindaje de la cadena de suministro con SBOM y SLSA v1.2
-    intro: Tu plataforma financiera publica imágenes de contenedor desde GitHub Actions. Evalúa los controles frente a ataques a la cadena de suministro.
-    itemsPerAttempt: 6
+    intro: Un paquete popular de npm salió comprometido y nadie supo decir en dos días si les afectaba. Responde 10 preguntas al azar sobre SBOM, referencias fijadas, SLSA v1.2 y firma de artefactos.
+    itemsPerAttempt: 10
     items:
       - id: owasp-a03
         kind: single
-        prompt: 'En el OWASP Top 10:2025, ¿qué categoría específica cubre dependencias transitivas comprometidas, acciones de CI secuestradas e imágenes base alteradas?'
+        prompt: En el OWASP Top 10:2025, ¿qué categoría específica cubre dependencias transitivas comprometidas, acciones de CI secuestradas e imágenes base alteradas?
         options:
-          - { text: 'A03:2025 Software Supply Chain Failures', correct: true }
-          - { text: 'A01:2025 Broken Access Control' }
-          - { text: 'A05:2025 Injection' }
-          - { text: 'A09:2025 Security Logging and Alerting Failures' }
+          - text: A03:2025 Software Supply Chain Failures
+            correct: true
+          - text: A01:2025 Broken Access Control
+          - text: A05:2025 Injection
+          - text: A09:2025 Security Logging and Alerting Failures
         explanation: OWASP Top 10:2025 (noviembre de 2025) situó Software Supply Chain Failures como categoría propia en A03:2025.
-      - id: slsa-source-track
-        kind: single
-        prompt: '¿Qué pista normativa promovió oficialmente SLSA v1.2 (finales de 2025) junto al Build Track para proteger el código antes de la compilación?'
-        options:
-          - { text: 'El Source Track (Source L1–L3), que cubre historial inmutable, identidad verificable y revisión obligatoria de dos personas', correct: true }
-          - { text: 'El Runtime Track, centrado exclusivamente en firewalls de aplicaciones web (WAF)' }
-          - { text: 'La eliminación de la proveniencia firmada para acelerar las compilaciones' }
-          - { text: 'Un estándar obligatorio que reemplaza Git por repositorios cerrados' }
-        explanation: SLSA v1.2 promovió oficialmente el Source Track (Source L1–L3) para cerrar la brecha previa al build mediante historial inmutable y revisión de dos personas.
       - id: slsa-build-l3
         kind: single
-        prompt: '¿Qué diferencia crítica aporta SLSA Build L3 frente a Build L2?'
+        prompt: ¿Qué diferencia crítica aporta SLSA Build L3 frente a Build L2?
         options:
-          - { text: 'Aísla y endurece la plataforma de build efímera para que pasos controlados por el usuario no puedan forjar la proveniencia ni acceder a las claves de firma', correct: true }
-          - { text: 'Solo requiere ejecutar la compilación en el portátil del desarrollador con un script Bash' }
-          - { text: 'Sustituye las atestaciones firmadas por una etiqueta Git manual' }
-          - { text: 'Impide usar contenedores Docker en el entorno de integración continua' }
+          - text: Aísla y endurece la plataforma de build efímera para que pasos controlados por el usuario no puedan forjar la proveniencia ni acceder a las claves de firma
+            correct: true
+          - text: Solo requiere ejecutar la compilación en el portátil del desarrollador con un script Bash
+          - text: Sustituye las atestaciones firmadas por una etiqueta Git manual
+          - text: Impide usar contenedores Docker en el entorno de integración continua
         explanation: Build L2 genera proveniencia firmada en un servicio alojado, mientras Build L3 aísla el entorno de compilación y protege las claves de firma contra manipulación desde el propio código.
       - id: sbom-practices
         kind: multiple
-        prompt: '¿Qué afirmaciones son correctas respecto al uso de SBOM en DevSecOps?'
+        prompt: ¿Qué afirmaciones son correctas respecto al uso de SBOM en DevSecOps?
         options:
-          - { text: 'CycloneDX (OWASP) y SPDX (ISO/IEC 5962) son los dos formatos estándar principales', correct: true }
-          - { text: 'Debe generarse automáticamente durante el build y adjuntarse firmado al artefacto', correct: true }
-          - { text: 'Permite localizar rápidamente qué servicios incluyen una dependencia vulnerable ante un cero-día', correct: true }
-          - { text: 'Reemplaza la firma criptográfica de imágenes y hace innecesaria la verificación en despliegue' }
+          - text: CycloneDX (OWASP) y SPDX (ISO/IEC 5962) son los dos formatos estándar principales
+            correct: true
+          - text: Debe generarse automáticamente durante el build y adjuntarse firmado al artefacto
+            correct: true
+          - text: Permite localizar rápidamente qué servicios incluyen una dependencia vulnerable ante un cero-día
+            correct: true
+          - text: Reemplaza la firma criptográfica de imágenes y hace innecesaria la verificación en despliegue
         explanation: Un SBOM firmado en CycloneDX o SPDX acelera el inventario y el triaje, pero complementa —no sustituye— la firma y verificación de artefactos.
       - id: mutable-tag-tf
         kind: truefalse
-        prompt: 'Fijar una acción de terceros con `uses: vendor/deploy@v4` garantiza que nunca se ejecutará código distinto al que revisaste, aunque comprometan el repositorio origen.'
+        prompt: "Fijar una acción de terceros con `uses: vendor/deploy@v4` garantiza que nunca se ejecutará código distinto al que revisaste, aunque comprometan el repositorio origen."
         answer: false
         explanation: Una etiqueta como `@v4` es mutable y puede repuntarse a un commit malicioso. Solo el SHA completo de 40 caracteres garantiza inmutabilidad.
       - id: sigstore-flow
         kind: order
-        prompt: 'Ordena el flujo completo de firma sin llaves (keyless) con Sigstore y verificación en despliegue:'
+        prompt: "Ordena el flujo completo de firma sin llaves (keyless) con Sigstore y verificación en despliegue:"
         steps:
-          - 'El runner de CI solicita un token OIDC que certifica repositorio y workflow'
-          - 'Fulcio emite un certificado efímero vinculado a esa identidad OIDC'
-          - 'Cosign firma el digest del artefacto y registra la evidencia en el log de transparencia Rekor'
-          - 'El controlador de admisión verifica la firma, el emisor OIDC y la proveniencia antes de admitir el contenedor'
+          - El runner de CI solicita un token OIDC que certifica repositorio y workflow
+          - Fulcio emite un certificado efímero vinculado a esa identidad OIDC
+          - Cosign firma el digest del artefacto y registra la evidencia en el log de transparencia Rekor
+          - El controlador de admisión verifica la firma, el emisor OIDC y la proveniencia antes de admitir el contenedor
         explanation: Sigstore elimina llaves estáticas ligando un certificado efímero a la identidad OIDC del workflow, registrándolo en Rekor y exigiendo verificación al desplegar.
       - id: sbom-acronym
         kind: fill
-        prompt: 'El inventario legible por máquina de dependencias directas y transitivas de un artefacto (en formato CycloneDX o SPDX) se conoce por las siglas ________.'
-        accept: [SBOM, sbom]
+        prompt: El inventario legible por máquina de dependencias directas y transitivas de un artefacto (en formato CycloneDX o SPDX) se conoce por las siglas ________.
+        accept:
+          - SBOM
+          - sbom
         caseSensitive: false
         explanation: SBOM (Software Bill of Materials) documenta cada componente, versión y hash incluido en el artefacto distribuido.
+      - id: slsa-source-track
+        kind: single
+        prompt: ¿Qué añadió SLSA v1.2 (noviembre de 2025) junto a la pista de *build*?
+        options:
+          - text: El Source Track, con niveles hasta L4, que exige revisión por dos personas
+            correct: true
+          - text: Una pista de pruebas unitarias
+          - text: La obligación de usar un proveedor cloud concreto
+          - text: Un nivel L5 de *build*
+        explanation: El Source Track protege el código antes de compilar; L4 exige revisión por dos personas.
+      - id: sbom-question
+        kind: single
+        prompt: Aparece un paquete comprometido. ¿Qué te permite responder «¿nos afecta?» en minutos?
+        options:
+          - text: Un SBOM generado en cada *build* y consultable
+            correct: true
+          - text: Un pentest anual
+          - text: Un cortafuegos de aplicaciones web
+          - text: El historial de commits
+        explanation: El inventario automático convierte la pregunta en una consulta.
+      - id: frozen-lockfile
+        kind: single
+        prompt: ¿Por qué el CI debe instalar con `pnpm install --frozen-lockfile` o `npm ci`?
+        options:
+          - text: Para que instale exactamente las versiones del *lockfile* y falle si no coinciden
+            correct: true
+          - text: Para instalar siempre la última versión disponible
+          - text: Para acelerar la descarga desde npm
+          - text: Para firmar los paquetes
+        explanation: Evita que el CI resuelva versiones distintas a las revisadas.
+      - id: release-age
+        kind: single
+        prompt: ¿Qué aporta un periodo mínimo antes de adoptar versiones recién publicadas?
+        options:
+          - text: Reduce la exposición a paquetes comprometidos que se retiran en horas
+            correct: true
+          - text: Garantiza que el paquete no tiene vulnerabilidades
+          - text: Sustituye al SBOM
+          - text: Firma automáticamente las dependencias
+        explanation: Muchas versiones maliciosas se detectan y retiran en poco tiempo.
+      - id: rekor
+        kind: single
+        prompt: ¿Qué es Rekor en el ecosistema Sigstore?
+        options:
+          - text: Un registro público de transparencia donde se anotan las firmas
+            correct: true
+          - text: Una autoridad que vende certificados de larga duración
+          - text: Un escáner de vulnerabilidades
+          - text: Un formato de SBOM
+        explanation: Permite auditar qué se firmó, cuándo y con qué identidad.
+      - id: verify-at-deploy
+        kind: single
+        prompt: Firmas todas las imágenes, pero el clúster admite cualquier imagen. ¿Qué falta?
+        options:
+          - text: Una política de admisión que verifique firma y proveniencia
+            correct: true
+          - text: Firmar también los *lockfiles*
+          - text: Un segundo registro de imágenes
+          - text: Cambiar a imágenes `:latest`
+        explanation: Una firma que nadie verifica no protege nada.
+      - id: cra-dates
+        kind: single
+        prompt: ¿Desde cuándo obliga la Ley de Ciberresiliencia de la UE a los fabricantes a notificar vulnerabilidades explotadas activamente?
+        options:
+          - text: Desde el 11 de septiembre de 2026
+            correct: true
+          - text: Desde el 1 de enero de 2025
+          - text: Desde el 11 de diciembre de 2030
+          - text: No obliga a notificar nada
+        explanation: Los requisitos principales se aplican desde el 11 de diciembre de 2027.
+      - id: pin-references
+        kind: multiple
+        prompt: ¿Qué referencias son inmutables?
+        options:
+          - text: Una acción de GitHub fijada por el SHA completo del commit
+            correct: true
+          - text: Una imagen referenciada por su digest `sha256:`
+            correct: true
+          - text: "`actions/checkout@v4`"
+          - text: "`node:22-alpine`"
+          - text: "`mi-imagen:latest`"
+        explanation: Etiquetas y versiones mayores pueden repuntarse.
+      - id: supply-chain-roadmap
+        kind: order
+        prompt: Ordena una hoja de ruta realista para la cadena de suministro.
+        steps:
+          - Generar SBOM en cada *build*
+          - Fijar acciones por SHA e imágenes por digest
+          - Construir en *runners* efímeros con proveniencia SLSA
+          - Firmar artefactos con Sigstore
+          - Verificar firma y proveniencia al desplegar
+        explanation: Primero inventario, después referencias fijas y, al final, integridad verificada.
+      - id: cyclonedx
+        kind: fill
+        prompt: Además de SPDX, ¿cuál es el otro formato estándar de SBOM, impulsado por OWASP?
+        accept:
+          - CycloneDX
+          - cyclonedx
+          - Cyclone DX
+        explanation: CycloneDX (OWASP) y SPDX (ISO/IEC 5962).
+      - id: provenance
+        kind: fill
+        prompt: ¿Cómo se llama el documento firmado que describe cómo, dónde y a partir de qué se construyó un artefacto?
+        accept:
+          - proveniencia
+          - procedencia
+          - provenance
+        explanation: SLSA define niveles según cómo se genera y protege.
   en:
     title: Hardening the supply chain with SBOMs and SLSA v1.2
-    intro: Your financial platform publishes container images from GitHub Actions. Evaluate controls against software supply chain attacks.
-    itemsPerAttempt: 6
+    intro: A popular npm package was compromised and for two days nobody could say whether the company was affected. Answer 10 random questions on SBOMs, pinned references, SLSA v1.2 and artifact signing.
+    itemsPerAttempt: 10
     items:
       - id: owasp-a03
         kind: single
-        prompt: 'In the OWASP Top 10:2025, which dedicated category covers compromised transitive dependencies, hijacked CI actions and tampered base images?'
+        prompt: In the OWASP Top 10:2025, which dedicated category covers compromised transitive dependencies, hijacked CI actions and tampered base images?
         options:
-          - { text: 'A03:2025 Software Supply Chain Failures', correct: true }
-          - { text: 'A01:2025 Broken Access Control' }
-          - { text: 'A05:2025 Injection' }
-          - { text: 'A09:2025 Security Logging and Alerting Failures' }
+          - text: A03:2025 Software Supply Chain Failures
+            correct: true
+          - text: A01:2025 Broken Access Control
+          - text: A05:2025 Injection
+          - text: A09:2025 Security Logging and Alerting Failures
         explanation: OWASP Top 10:2025 (November 2025) established Software Supply Chain Failures as its own top-three category at A03:2025.
-      - id: slsa-source-track
-        kind: single
-        prompt: 'Which normative track did SLSA v1.2 (approved late 2025) officially promote alongside the Build Track to protect code before compilation?'
-        options:
-          - { text: 'The Source Track (Source L1–L3), covering immutable history, verified identity and enforced two-party review', correct: true }
-          - { text: 'The Runtime Track, focused exclusively on web application firewalls (WAFs)' }
-          - { text: 'The removal of signed provenance to make CI builds faster' }
-          - { text: 'A mandatory standard replacing Git with proprietary repositories' }
-        explanation: SLSA v1.2 officially promoted the Source Track (Source L1–L3) to close pre-build gaps via immutable history and enforced two-party review.
       - id: slsa-build-l3
         kind: single
-        prompt: 'What critical guarantee distinguishes SLSA Build L3 from Build L2?'
+        prompt: What critical guarantee distinguishes SLSA Build L3 from Build L2?
         options:
-          - { text: 'It hardens and isolates the ephemeral build platform so user-controlled build steps cannot forge provenance or access signing keys', correct: true }
-          - { text: 'It only requires running a local build script on a developer laptop' }
-          - { text: 'It replaces signed attestations with a manual Git tag' }
-          - { text: 'It forbids using Docker containers inside continuous integration' }
+          - text: It hardens and isolates the ephemeral build platform so user-controlled build steps cannot forge provenance or access signing keys
+            correct: true
+          - text: It only requires running a local build script on a developer laptop
+          - text: It replaces signed attestations with a manual Git tag
+          - text: It forbids using Docker containers inside continuous integration
         explanation: Build L2 generates signed provenance on a hosted builder, whereas Build L3 isolates builds and signing keys so compromised build scripts cannot forge provenance.
       - id: sbom-practices
         kind: multiple
-        prompt: 'Which statements are accurate about using SBOMs in DevSecOps?'
+        prompt: Which statements are accurate about using SBOMs in DevSecOps?
         options:
-          - { text: 'CycloneDX (OWASP) and SPDX (ISO/IEC 5962) are the two primary standard formats', correct: true }
-          - { text: 'An SBOM should be generated automatically at build time and attached as a signed attestation', correct: true }
-          - { text: 'It lets teams locate affected services within minutes when a zero-day dependency flaw drops', correct: true }
-          - { text: 'It replaces cryptographic image signing and makes deploy-time verification unnecessary' }
+          - text: CycloneDX (OWASP) and SPDX (ISO/IEC 5962) are the two primary standard formats
+            correct: true
+          - text: An SBOM should be generated automatically at build time and attached as a signed attestation
+            correct: true
+          - text: It lets teams locate affected services within minutes when a zero-day dependency flaw drops
+            correct: true
+          - text: It replaces cryptographic image signing and makes deploy-time verification unnecessary
         explanation: A signed CycloneDX or SPDX SBOM accelerates component inventory and triage, complementing — not replacing — cryptographic signing and admission verification.
       - id: mutable-tag-tf
         kind: truefalse
-        prompt: 'Pinning a third-party action with `uses: vendor/deploy@v4` guarantees it can never execute different code than what you reviewed, even if the upstream repository is compromised.'
+        prompt: "Pinning a third-party action with `uses: vendor/deploy@v4` guarantees it can never execute different code than what you reviewed, even if the upstream repository is compromised."
         answer: false
         explanation: Tags like `@v4` are mutable pointers that an attacker can move to a malicious commit. Only a full 40-character commit SHA guarantees immutability.
       - id: sigstore-flow
         kind: order
-        prompt: 'Order the full keyless signing flow with Sigstore and deploy-time verification:'
+        prompt: "Order the full keyless signing flow with Sigstore and deploy-time verification:"
         steps:
-          - 'The CI runner requests an OIDC token certifying the repository and workflow'
-          - 'Fulcio issues an ephemeral certificate bound to that OIDC identity'
-          - 'Cosign signs the artifact digest and records the proof in the Rekor transparency log'
-          - 'The admission controller verifies the signature, OIDC issuer and provenance before admitting the container'
+          - The CI runner requests an OIDC token certifying the repository and workflow
+          - Fulcio issues an ephemeral certificate bound to that OIDC identity
+          - Cosign signs the artifact digest and records the proof in the Rekor transparency log
+          - The admission controller verifies the signature, OIDC issuer and provenance before admitting the container
         explanation: Sigstore eliminates static private keys by binding a short-lived certificate to the workflow OIDC identity, logging it in Rekor and enforcing verification at deploy time.
       - id: sbom-acronym
         kind: fill
-        prompt: 'The machine-readable inventory of direct and transitive dependencies in an artifact (in CycloneDX or SPDX format) is known by the acronym ________.'
-        accept: [SBOM, sbom]
+        prompt: The machine-readable inventory of direct and transitive dependencies in an artifact (in CycloneDX or SPDX format) is known by the acronym ________.
+        accept:
+          - SBOM
+          - sbom
         caseSensitive: false
         explanation: An SBOM (Software Bill of Materials) documents every component, version and hash shipped inside the artifact.
+      - id: slsa-source-track
+        kind: single
+        prompt: What did SLSA v1.2 (November 2025) add alongside the build track?
+        options:
+          - text: The Source Track, with levels up to L4, which requires two-party review
+            correct: true
+          - text: A unit testing track
+          - text: An obligation to use a specific cloud provider
+          - text: A build level L5
+        explanation: The Source Track covers code before the build; L4 requires two-party review.
+      - id: sbom-question
+        kind: single
+        prompt: A compromised package appears. What lets you answer "are we affected?" in minutes?
+        options:
+          - text: An SBOM generated on every build and queryable
+            correct: true
+          - text: A yearly pentest
+          - text: A web application firewall
+          - text: The commit history
+        explanation: Automatic inventory turns the question into a query.
+      - id: frozen-lockfile
+        kind: single
+        prompt: Why should CI install with `pnpm install --frozen-lockfile` or `npm ci`?
+        options:
+          - text: So it installs exactly the *lockfile* versions and fails if they do not match
+            correct: true
+          - text: To always install the latest available version
+          - text: To speed up downloads from npm
+          - text: To sign the packages
+        explanation: It keeps CI from resolving versions other than the reviewed ones.
+      - id: release-age
+        kind: single
+        prompt: What does a minimum period before adopting freshly published versions provide?
+        options:
+          - text: Less exposure to compromised packages that get pulled within hours
+            correct: true
+          - text: A guarantee that the package has no vulnerabilities
+          - text: A replacement for the SBOM
+          - text: Automatic signing of dependencies
+        explanation: Many malicious versions are detected and removed quickly.
+      - id: rekor
+        kind: single
+        prompt: What is Rekor in the Sigstore ecosystem?
+        options:
+          - text: A public transparency log where signatures are recorded
+            correct: true
+          - text: An authority that sells long-lived certificates
+          - text: A vulnerability scanner
+          - text: An SBOM format
+        explanation: It lets you audit what was signed, when and by which identity.
+      - id: verify-at-deploy
+        kind: single
+        prompt: You sign every image, but the cluster admits any image. What is missing?
+        options:
+          - text: An admission policy that verifies signature and provenance
+            correct: true
+          - text: Signing the *lockfiles* too
+          - text: A second image registry
+          - text: Switching to `:latest` images
+        explanation: A signature nobody verifies protects nothing.
+      - id: cra-dates
+        kind: single
+        prompt: Since when has the EU Cyber Resilience Act required manufacturers to report actively exploited vulnerabilities?
+        options:
+          - text: Since 11 September 2026
+            correct: true
+          - text: Since 1 January 2025
+          - text: Since 11 December 2030
+          - text: It requires no reporting
+        explanation: Its main requirements apply from 11 December 2027.
+      - id: pin-references
+        kind: multiple
+        prompt: Which references are immutable?
+        options:
+          - text: A GitHub action pinned by full commit SHA
+            correct: true
+          - text: An image referenced by its `sha256:` digest
+            correct: true
+          - text: "`actions/checkout@v4`"
+          - text: "`node:22-alpine`"
+          - text: "`my-image:latest`"
+        explanation: Tags and major versions can be repointed.
+      - id: supply-chain-roadmap
+        kind: order
+        prompt: Put a realistic supply chain roadmap in order.
+        steps:
+          - Generate an SBOM on every build
+          - Pin actions by SHA and images by digest
+          - Build on ephemeral runners with SLSA provenance
+          - Sign artifacts with Sigstore
+          - Verify signature and provenance at deployment
+        explanation: Inventory first, then pinned references and, finally, verified integrity.
+      - id: cyclonedx
+        kind: fill
+        prompt: Besides SPDX, what is the other standard SBOM format, driven by OWASP?
+        accept:
+          - CycloneDX
+          - cyclonedx
+          - Cyclone DX
+        explanation: CycloneDX (OWASP) and SPDX (ISO/IEC 5962).
+      - id: provenance
+        kind: fill
+        prompt: What is the signed document called that describes how, where and from what an artifact was built?
+        accept:
+          - provenance
+        explanation: SLSA defines levels by how it is generated and protected.

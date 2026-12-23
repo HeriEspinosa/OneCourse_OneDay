@@ -1,0 +1,339 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    intro: 41 000 «usuarios» en el tablero y 26 000 personas en facturación. Responde 10 preguntas al azar sobre resolución de identidad, robots y usuarios internos, eventos duplicados y tardíos, monitorización y consentimiento.
+    items:
+      - id: identify
+        kind: single
+        prompt: ¿Qué hace la llamada de identificación al iniciar sesión?
+        options:
+          - text: Vincula el identificador anónimo del dispositivo con el `user_id` de la persona
+            correct: true
+          - text: Borra los eventos anónimos
+          - text: Crea un usuario nuevo en cada dispositivo
+          - text: Envía el correo a la herramienta de analítica
+        explanation: Así los eventos previos al inicio de sesión se asignan a la persona.
+      - id: email-id
+        kind: single
+        prompt: ¿Por qué no conviene usar el correo como identificador de usuario?
+        options:
+          - text: Cambia, es dato personal y puede filtrarse a terceros
+            correct: true
+          - text: Es demasiado largo
+          - text: No es único
+          - text: Las herramientas no lo aceptan
+        explanation: Se usa un `user_id` interno estable.
+      - id: reset
+        kind: single
+        prompt: En una tableta compartida, dos personas aparecen fusionadas en un único usuario. ¿Qué faltó?
+        options:
+          - text: Reiniciar el identificador anónimo al cerrar sesión
+            correct: true
+          - text: Pedir el correo en cada sesión
+          - text: Desactivar la analítica en tabletas
+          - text: Usar cookies más largas
+        explanation: Sin reinicio, los eventos de la segunda persona se atribuyen a la primera.
+      - id: bot
+        kind: single
+        prompt: Aparecen 3 000 usuarios diarios con una sola sesión y una petición cada 60 segundos. ¿Qué es lo más probable?
+        options:
+          - text: Tráfico no humano, como un robot de monitorización
+            correct: true
+          - text: Un éxito de una campaña
+          - text: Usuarios muy comprometidos
+          - text: Un cambio de estacionalidad
+        explanation: Se excluye por agente de usuario y patrón de comportamiento.
+      - id: duplicates
+        kind: single
+        prompt: Los reintentos del SDK duplican eventos. ¿Qué control lo resuelve?
+        options:
+          - text: Un `event_id` único por evento y deduplicación al procesar
+            correct: true
+          - text: Enviar menos eventos
+          - text: Desactivar los reintentos
+          - text: Dividir los totales entre dos
+        explanation: El identificador único permite descartar repeticiones.
+      - id: late
+        kind: single
+        prompt: Los eventos de la app móvil sin conexión llegan días después. ¿Qué haces?
+        options:
+          - text: Guardar `occurred_at` y `received_at` y reprocesar una ventana de días recientes
+            correct: true
+          - text: Descartar los eventos tardíos
+          - text: Asignarlos a la fecha de recepción
+          - text: Ignorar la app móvil
+        explanation: La fecha del hecho es `occurred_at`; la de llegada solo sirve para procesar.
+      - id: volume-drop
+        kind: single
+        prompt: El volumen del evento `checkout_completed` cae un 40 % de un día para otro, pero los pagos no. ¿Qué es lo más probable?
+        options:
+          - text: Un error de instrumentación
+            correct: true
+          - text: Un cambio de comportamiento de los usuarios
+          - text: Estacionalidad
+          - text: Un efecto mezcla
+        explanation: Contrastar con una fuente independiente lo confirma.
+      - id: server-side
+        kind: single
+        prompt: Un equipo propone pasar todo el seguimiento al servidor «para no depender del banner de cookies». ¿Qué respondes?
+        options:
+          - text: El seguimiento desde el servidor no exime del consentimiento; hay que respetar la elección del usuario
+            correct: true
+          - text: Es una buena idea porque el servidor no usa cookies
+          - text: Solo hace falta consentimiento en móvil
+          - text: Basta con avisar en la política de privacidad
+        explanation: La base legal depende del tratamiento, no del lugar desde el que se envía.
+      - id: minimization
+        kind: single
+        prompt: ¿Qué propiedad NO debería enviarse en un evento de analítica?
+        options:
+          - text: El texto libre que el usuario escribió en un formulario de contacto
+            correct: true
+          - text: El plan de suscripción
+          - text: La plataforma
+          - text: El número de filas exportadas
+        explanation: El texto libre puede contener datos personales; se aplica minimización.
+      - id: b2b-account
+        kind: single
+        prompt: En un SaaS B2B quieres analizar la salud de cada cliente. ¿Qué identificador añades a los eventos?
+        options:
+          - text: "`account_id`"
+            correct: true
+          - text: El nombre de la empresa en texto
+          - text: La dirección IP
+          - text: El correo del administrador
+        explanation: Permite agregar a nivel de cuenta además de persona.
+      - id: quality-checks
+        kind: multiple
+        prompt: ¿Qué controles de calidad conviene automatizar?
+        options:
+          - text: Alertas de volumen por evento
+            correct: true
+          - text: Porcentaje de nulos en propiedades clave
+            correct: true
+          - text: Eventos fuera del esquema
+            correct: true
+          - text: Revisión manual mensual de paneles
+          - text: Aumentar el número de eventos
+        explanation: Detectan errores antes de que alguien tome decisiones con ellos.
+      - id: privacy-practices
+        kind: multiple
+        prompt: ¿Qué prácticas protegen la privacidad en analítica de producto?
+        options:
+          - text: Seudonimizar con identificadores internos
+            correct: true
+          - text: Definir plazos de retención
+            correct: true
+          - text: Atender solicitudes de borrado también en el almacén de datos
+            correct: true
+          - text: Guardar el correo en cada evento
+          - text: Inicializar el SDK antes del consentimiento
+        explanation: La privacidad es un requisito de diseño.
+      - id: identity-flow
+        kind: order
+        prompt: Ordena el ciclo de identidad de un usuario en una app.
+        steps:
+          - El dispositivo recibe un identificador anónimo
+          - El usuario navega y genera eventos anónimos
+          - Inicia sesión y se llama a la identificación con su `user_id`
+          - Los eventos anónimos previos se asignan a la persona
+          - Al cerrar sesión se reinicia el identificador anónimo
+        explanation: El reinicio evita fusionar personas en dispositivos compartidos.
+      - id: cleanup-order
+        kind: order
+        prompt: Ordena la limpieza de un modelo de datos de producto según impacto y riesgo.
+        steps:
+          - Corregir los problemas de consentimiento
+          - Resolver la identidad entre plataformas
+          - Excluir robots y usuarios internos
+          - Deduplicar eventos
+          - Configurar alertas de calidad
+        explanation: Primero el riesgo legal, después lo que más distorsiona las cifras.
+      - id: internal-flag
+        kind: fill
+        prompt: Para excluir a empleados y cuentas de prueba se suele añadir una marca booleana llamada ______.
+        accept:
+          - is_internal
+        explanation: Se asigna por dominio o por una lista de cuentas.
+      - id: utc
+        kind: fill
+        prompt: Las fechas de los eventos se guardan en ______ y se convierten a la zona horaria local al presentar.
+        accept:
+          - UTC
+        explanation: Evita que la actividad nocturna caiga en el día equivocado.
+      - id: consent-reject
+        kind: truefalse
+        prompt: Si un usuario de la UE rechaza las cookies de analítica, se pueden seguir guardando identificadores persistentes siempre que no se usen para publicidad.
+        answer: false
+        explanation: Sin consentimiento no se guardan identificadores persistentes no esenciales.
+    itemsPerAttempt: 10
+  en:
+    intro: 41,000 "users" on the dashboard and 26,000 people in billing. Answer 10 random questions on identity resolution, bots and internal users, duplicate and late events, monitoring and consent.
+    items:
+      - id: identify
+        kind: single
+        prompt: What does the identify call at login do?
+        options:
+          - text: It links the device's anonymous identifier to the person's `user_id`
+            correct: true
+          - text: It deletes anonymous events
+          - text: It creates a new user on every device
+          - text: It sends the email to the analytics tool
+        explanation: That way events before login are assigned to the person.
+      - id: email-id
+        kind: single
+        prompt: Why is the email a poor user identifier?
+        options:
+          - text: It changes, is personal data and can leak to third parties
+            correct: true
+          - text: It is too long
+          - text: It is not unique
+          - text: Tools do not accept it
+        explanation: Use a stable internal `user_id`.
+      - id: reset
+        kind: single
+        prompt: On a shared tablet, two people show up merged into one user. What was missing?
+        options:
+          - text: Resetting the anonymous identifier on logout
+            correct: true
+          - text: Asking for the email every session
+          - text: Disabling analytics on tablets
+          - text: Using longer-lived cookies
+        explanation: Without a reset, the second person's events are attributed to the first.
+      - id: bot
+        kind: single
+        prompt: 3,000 daily users appear with a single session and one request every 60 seconds. What is most likely?
+        options:
+          - text: Non-human traffic, such as a monitoring bot
+            correct: true
+          - text: A successful campaign
+          - text: Highly engaged users
+          - text: A seasonal change
+        explanation: Exclude it by user agent and behavior pattern.
+      - id: duplicates
+        kind: single
+        prompt: SDK retries duplicate events. Which control fixes it?
+        options:
+          - text: A unique `event_id` per event and deduplication during processing
+            correct: true
+          - text: Sending fewer events
+          - text: Disabling retries
+          - text: Dividing totals by two
+        explanation: The unique id lets you discard repeats.
+      - id: late
+        kind: single
+        prompt: Offline mobile events arrive days later. What do you do?
+        options:
+          - text: Store `occurred_at` and `received_at` and reprocess a window of recent days
+            correct: true
+          - text: Discard late events
+          - text: Assign them to the received date
+          - text: Ignore the mobile app
+        explanation: The date of the fact is `occurred_at`; arrival time is only for processing.
+      - id: volume-drop
+        kind: single
+        prompt: The `checkout_completed` event volume drops 40% overnight, but payments do not. What is most likely?
+        options:
+          - text: An instrumentation bug
+            correct: true
+          - text: A change in user behavior
+          - text: Seasonality
+          - text: A mix effect
+        explanation: Checking an independent source confirms it.
+      - id: server-side
+        kind: single
+        prompt: A team proposes moving all tracking to the server "so we don't depend on the cookie banner." How do you respond?
+        options:
+          - text: Server-side tracking does not exempt you from consent; the user's choice must be respected
+            correct: true
+          - text: Good idea, because the server does not use cookies
+          - text: Consent is only needed on mobile
+          - text: A note in the privacy policy is enough
+        explanation: The legal basis depends on the processing, not on where it is sent from.
+      - id: minimization
+        kind: single
+        prompt: Which property should NOT be sent in an analytics event?
+        options:
+          - text: The free text the user typed into a contact form
+            correct: true
+          - text: The subscription plan
+          - text: The platform
+          - text: The number of exported rows
+        explanation: Free text can contain personal data; apply minimization.
+      - id: b2b-account
+        kind: single
+        prompt: In a B2B SaaS you want to analyze each customer's health. Which identifier do you add to events?
+        options:
+          - text: "`account_id`"
+            correct: true
+          - text: The company name as text
+          - text: The IP address
+          - text: The admin's email
+        explanation: It lets you aggregate at account level as well as person level.
+      - id: quality-checks
+        kind: multiple
+        prompt: Which quality checks should be automated?
+        options:
+          - text: Volume alerts per event
+            correct: true
+          - text: Null rate in key properties
+            correct: true
+          - text: Out-of-schema events
+            correct: true
+          - text: A monthly manual dashboard review
+          - text: Increasing the number of events
+        explanation: They catch errors before anyone makes decisions with them.
+      - id: privacy-practices
+        kind: multiple
+        prompt: Which practices protect privacy in product analytics?
+        options:
+          - text: Pseudonymizing with internal identifiers
+            correct: true
+          - text: Defining retention periods
+            correct: true
+          - text: Handling deletion requests in the data warehouse too
+            correct: true
+          - text: Storing the email in every event
+          - text: Initializing the SDK before consent
+        explanation: Privacy is a design requirement.
+      - id: identity-flow
+        kind: order
+        prompt: Put a user's identity lifecycle in an app in order.
+        steps:
+          - The device receives an anonymous identifier
+          - The user browses and generates anonymous events
+          - They log in and identify is called with their `user_id`
+          - Earlier anonymous events are assigned to the person
+          - On logout the anonymous identifier is reset
+        explanation: The reset prevents merging people on shared devices.
+      - id: cleanup-order
+        kind: order
+        prompt: Put the cleanup of a product data model in order by impact and risk.
+        steps:
+          - Fix consent problems
+          - Resolve identity across platforms
+          - Exclude bots and internal users
+          - Deduplicate events
+          - Set up quality alerts
+        explanation: Legal risk first, then whatever distorts the figures most.
+      - id: internal-flag
+        kind: fill
+        prompt: To exclude employees and test accounts, a boolean flag called ______ is usually added.
+        accept:
+          - is_internal
+        explanation: It is assigned by domain or by an account list.
+      - id: utc
+        kind: fill
+        prompt: Event timestamps are stored in ______ and converted to local time when presented.
+        accept:
+          - UTC
+        explanation: It keeps late-night activity from landing on the wrong day.
+      - id: consent-reject
+        kind: truefalse
+        prompt: If an EU user rejects analytics cookies, persistent identifiers can still be stored as long as they are not used for advertising.
+        answer: false
+        explanation: Without consent, non-essential persistent identifiers are not stored.
+    itemsPerAttempt: 10

@@ -2,20 +2,28 @@
 title: JavaScript, INP and HTTP caching
 slug: javascript-inp-and-http-caching
 objective: Design strategies to break up main-thread long tasks and configure Cache-Control headers per resource type.
-minutes: 45
+minutes: 50
 ---
 
-## Anatomy of INP and main-thread long tasks
+## The real-world situation
 
-Every user interaction moves through three phases before the next frame appears: **input delay** (waiting for a busy main thread), **processing duration** (running event handlers), and **presentation delay** (style calculation, layout, and paint). Keeping **INP ≤ 200 ms** at mobile p75 requires fitting all three phases inside that single budget.
+Tomás works at Mercalia, a second-hand marketplace. Sellers complained that the filter panel "froze": when ticking a category, the checkbox took almost a second to appear checked. Mobile INP at p75 was 620 ms.
 
-Browsers share one main thread for JavaScript execution, input handling, and rendering. Any synchronous task longer than **50 ms** is a **Long Task** that blocks incoming clicks or taps. In Chromium browsers, the **Long Animation Frames (LoAF)** API goes further by attributing the exact first-party or third-party script that delayed the frame.
+That same week, a deploy left some users on an old version of the app for hours, and someone proposed "putting `no-store` on everything" to avoid it. Tomás faced two problems that looked different (a saturated main thread and a misconfigured cache) with one shared cause: nobody had decided which work should happen when, or what could be stored and for how long.
 
-To keep the main thread responsive:
+## The concept
 
-- **Break up heavy work by yielding:** call `scheduler.yield()` when supported with a `setTimeout(..., 0)` fallback so the browser can paint and process urgent input between chunks.
-- **Prioritize visual feedback:** commit lightweight UI state first (such as toggling an active filter) and defer secondary work with React `startTransition` or move pure computation into a Web Worker.
-- **Ship less JavaScript and curb DOM size:** Server Components in Next.js App Router keep static components out of the client bundle and off hydration, while a leaner DOM shrinks presentation delay.
+### Anatomy of INP and long tasks
+
+Each interaction goes through three phases before the next frame is painted: **input delay** (waiting for the main thread to be free), **processing** (running the event handlers) and **presentation delay** (styles, layout and paint). For **INP ≤ 200 ms** at mobile p75, all three together must fit within that budget.
+
+The browser uses a single main thread to run JavaScript, handle events and paint. Any task longer than **50 ms** is a **long task** that blocks responsiveness. Chromium's **Long Animation Frames (LoAF)** API lets you attribute which *script*, yours or a third party's, delayed the frame.
+
+To keep the thread responsive:
+
+- **Break heavy work by yielding the thread:** use `scheduler.yield()` where it exists and `setTimeout(..., 0)` as a fallback, so the browser can paint and handle taps between chunks.
+- **Give visual feedback first:** apply the light change (ticking the filter) and defer secondary work with `startTransition` in React or a Web Worker for pure computation.
+- **Ship less JavaScript and keep the DOM small:** with Server Components, static code never reaches the client or hydrates, and a contained DOM reduces presentation delay.
 
 ```js
 async function yieldToMain() {
@@ -31,23 +39,52 @@ async function applyBulkFilters(items, renderChunk) {
 }
 ```
 
-## HTTP caching: eliminating TTFB and network trips
+### HTTP caching: the fastest request is the one never made
 
-The fastest network request is the one that never leaves the device or hits a nearby edge node. The `Cache-Control` header (RFC 9111) governs both private browser caches and shared CDN caches.
+The `Cache-Control` header (RFC 9111) coordinates the browser's private cache and shared caches such as a CDN.
 
-| Resource class | Recommended header | Practical effect |
+| Resource type | Recommended header | Practical effect |
 |---|---|---|
-| **Content-hashed JS/CSS/images** (`app.8f3a1c.js`) | `public, max-age=31536000, immutable` | Zero revalidations for a year; deployments roll out via new filenames |
-| **Public HTML or ISR pages** | `public, max-age=0, s-maxage=60, stale-while-revalidate=300` | Browsers check freshness; the CDN serves in milliseconds and refreshes in the background |
-| **Public read APIs** | `public, max-age=30, stale-while-revalidate=120` | Absorbs traffic spikes across browsers and edge nodes at low latency |
-| **Private data** (session, cart, checkout) | `private, no-store` | Prevents shared caching and cross-user session leakage |
+| **Hashed JS, CSS or images** (`app.8f3a1c.js`) | `public, max-age=31536000, immutable` | No revalidation for a year; each deploy changes the name |
+| **Public HTML** | `public, max-age=0, s-maxage=60, stale-while-revalidate=300` | The browser revalidates; the CDN answers instantly and refreshes in the background |
+| **Public read API** | `public, max-age=30, stale-while-revalidate=120` | Absorbs spikes with low latency |
+| **Private data** (session, cart, payment) | `private, no-store` | Prevents shared storage and cross-user leaks |
 
-## Antipatterns that break releases or security
+`no-cache` does not mean "do not store": it allows storage but forces revalidation with the origin (for example with `ETag` and `304 Not Modified`) before reuse.
 
-- **✗** Applying `immutable` to `/index.html` or an unhashed `bundle.js`: users stay stuck on stale code.
-- **✗** Marking cookie-dependent responses as `public` or adding `s-maxage`: CDNs can leak one shopper's cart to another.
-- **✓** Pair content hashes with `immutable`, serve public HTML from the edge with `s-maxage` + `stale-while-revalidate`, and lock down personalized responses with `private, no-store`.
+## Worked example
 
-:::callout[no-cache does not mean "do not store"]{type="info"}
-Under RFC 9111, `no-cache` allows storing a response while requiring origin revalidation (such as `ETag` and `304 Not Modified`) before reuse. When a payload holds sensitive user data that must never be stored anywhere, always emit `private, no-store`.
+Tomás recorded a trace with 4× CPU throttling while ticking a filter. The click handler recomputed and repainted 1,200 cards in a single 540 ms task. LoAF attribution also pointed to a 90 ms chat *script* running in the same frame.
+
+First, the checkbox was ticked and the result count shown immediately. Then filtering moved into `startTransition` and the list was painted in chunks of 50, yielding the thread between them. Finally, the chat loaded only when its button was pressed. INP p75 fell to 170 ms.
+
+For caching, Tomás checked why users saw old versions: `index.html` had `max-age=86400`, so browsers did not request the new HTML pointing to the new *bundles*. The fix was not `no-store` everywhere but the table above: HTML with `max-age=0` and `s-maxage`, hashed assets with `immutable`, and `private, no-store` only for the cart and messages.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Consequence | Alternative |
+|---|---|---|
+| Doing all the work in the click handler | Long task and high INP | Visual feedback first; the rest chunked or in a transition |
+| `immutable` on `index.html` or unhashed files | Users stuck on old versions | `immutable` only with a content hash |
+| `public` or `s-maxage` on cookie-dependent responses | The CDN serves one user's data to another | `private, no-store` on everything personalized |
+| `no-store` on everything "for safety" | More latency, more origin load and worse back/forward cache use | Decide per resource type |
+| Loading third-party widgets at startup | Foreign long tasks on every interaction | A lightweight facade that loads on click |
+
+## Professional judgment
+
+With high INP, identify which phase dominates before touching code: high input delay points to long tasks unrelated to the interaction; high processing, to your handler; high presentation, to a large DOM or expensive styles.
+
+For caching, the question is not "cache or not?" but "who may store this and how stale may it be?". Privacy beats performance: if there is any doubt about whether a response is personalized, treat it as private.
+
+## Checklist
+
+- [ ] I know which INP phase dominates in my slow interactions.
+- [ ] No frequent interaction runs tasks longer than 50 ms.
+- [ ] I give visual feedback before the heavy work.
+- [ ] Assets carry a content hash and `immutable`.
+- [ ] HTML is revalidated in the browser and cached at the CDN.
+- [ ] Everything personalized uses `private, no-store`.
+
+:::callout[Key idea]{type="key"}
+INP improves when the main thread is free to respond: yield the thread and give visual feedback first. Caching improves when each resource has the policy its nature calls for: immutable when hashed, revalidated when HTML and private when personal.
 :::

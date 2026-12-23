@@ -5,34 +5,68 @@ objective: Traducir deuda técnica y Deployment Rework Rate a impacto económico
 minutes: 50
 ---
 
-## Deuda técnica como decisión financiera, no como queja
+## Situación real
 
-Ward Cunningham acuñó la metáfora de la **deuda técnica** con precisión financiera: asumir un atajo consciente permite entregar valor antes (*principal*), pero mantener ese atajo sin amortizar cobra **intereses compuestos** en cada cambio futuro. Martin Fowler formalizó el **Cuadrante de Deuda Técnica** distinguiendo la deuda **deliberada y prudente** («salimos hoy con un esquema simple y pagamos el coste tras validar demanda») de la negligencia imprudente o el simple código que no coincide con las preferencias estéticas de un equipo.
+Hugo es director de ingeniería en Facturalia, un software de facturación para empresas. Casi un tercio de los despliegues son correcciones urgentes, el módulo de cobros falla cada vez que se toca y el servicio principal sigue en Node.js 20, sin soporte desde abril de 2026. Cuando Hugo pidió a la dirección «un trimestre para refactorizar», le respondieron que el plan comercial no lo permitía. El equipo, frustrado, propone parar todo durante tres meses y reescribir desde cero. Hugo sabe que ninguna de las dos posturas funcionará.
 
-No todo código antiguo es deuda prioritaria. Un módulo feo pero estable que nadie modifica en dos años cobra un interés cercano a cero. La deuda peligrosa vive en los **hotspots**: zonas donde coinciden **alta frecuencia de cambios** (*churn*), **alta complejidad** y **alto retrabajo en producción**.
+## El concepto
 
-## Traducir riesgo técnico a impacto de negocio
+**Deuda técnica como decisión financiera.** Ward Cunningham acuñó la metáfora: un atajo consciente permite entregar antes (el **principal**), pero mantenerlo sin pagar cobra **intereses** en cada cambio futuro. Martin Fowler distinguió en su cuadrante entre deuda **deliberada y prudente** («salimos con un diseño simple y lo mejoramos cuando validemos la demanda») y la deuda imprudente o accidental. No todo código que no gusta es deuda.
 
-Pedir tiempo a Producto o a Dirección con argumentos técnicos abstractos («hay que refactorizar `billing` porque está muy acoplado») suele fracasar porque negocio no puede comparar «limpieza de código» contra ingresos comprometidos. El papel del Engineering Manager junto al Staff Engineer es traducir síntomas técnicos a **coste de oportunidad, riesgo de ingresos y previsibilidad**.
+**Los puntos calientes.** Un módulo feo pero estable que nadie toca desde hace dos años apenas cobra intereses. La deuda peligrosa está donde coinciden **cambios frecuentes**, **alta complejidad** y **mucho retrabajo en producción**. Cruzar el historial de cambios del repositorio con los incidentes permite encontrar esos puntos calientes.
 
-| Señal técnica | Evidencia medible | Impacto de negocio |
+**Traducir a lenguaje de negocio.** «Hay que refactorizar el módulo de cobros porque está acoplado» no se puede comparar con ingresos comprometidos. Hay que traducir los síntomas a coste de oportunidad, riesgo de ingresos y previsibilidad:
+
+| Señal técnica | Evidencia | Impacto de negocio |
 |---|---|---|
-| Módulos acoplados y pruebas frágiles | Deployment Rework Rate al 29 % y CFR al 19 % | Casi 1 de cada 3 despliegues son parches urgentes; ~1,5 meses-squad perdidos por trimestre |
-| Pipelines lentos y despliegues acoplados | Lead Time pasa de 1,5 días a 8 días | Retrasos repetidos en entregas *enterprise* y pérdida de acuerdos con plazos estrictos |
-| Runtimes sin soporte (p. ej. Node.js 20 EOL desde abril de 2026) | Vulnerabilidades sin parche oficial | Bloqueo en auditorías SOC 2 y riesgo de no renovación en cuentas B2B |
-| Contención en tablas compartidas | Latencia P99 degradada e incidentes de cierre | Créditos por incumplimiento de SLA, sobrecarga de soporte y riesgo de *churn* |
+| Módulos acoplados y pruebas frágiles | Tasa de retrabajo del 29 %, tasa de fallo del 19 % | Casi uno de cada tres despliegues es un parche urgente |
+| Integración continua lenta y despliegues acoplados | Tiempo de entrega de 1,5 a 8 días | Retrasos en compromisos con grandes clientes |
+| Plataforma sin soporte (Node.js 20, fin de soporte en abril de 2026) | Vulnerabilidades sin parche oficial | Riesgo en auditorías de seguridad y renovaciones |
+| Contención en tablas compartidas | Latencia alta e incidentes de bloqueo | Penalizaciones por niveles de servicio y clientes que se van |
 
-## Modelos sostenibles de reserva de capacidad
+**Modelos sostenibles de capacidad.** Las paradas totales de producto rara vez funcionan: frenan ingresos, destruyen la confianza de la dirección y suelen alargarse. Funcionan mejor tres mecanismos combinados:
 
-Las **congelaciones totales de producto** (*feature freezes* de 3 meses para reescribir desde cero) rara vez funcionan: frenan ingresos, destruyen la confianza ejecutiva y suelen alargarse sin resolver la disciplina diaria. En su lugar, combina tres mecanismos sostenibles:
+1. **Presupuesto continuo de salud técnica:** entre el 15 % y el 25 % de la capacidad, reservado cada trimestre para los puntos calientes, con hitos visibles.
+2. **Objetivos compartidos entre Ingeniería y Producto:** cada inversión técnica ligada a un resultado que el negocio entiende (por ejemplo, bajar la tasa de retrabajo del 12 % para poder cumplir la hoja de ruta).
+3. **Coste real dentro de las funcionalidades:** si una funcionalidad toca un punto caliente, su estimación incluye el saneamiento necesario.
 
-1. **Presupuesto continuo de salud técnica (15 %–25 % de capacidad):** reservado de forma explícita cada trimestre para amortizar hotspots y actualizar plataformas críticas, siempre con hitos observables.
-2. **OKRs compartidos entre Ingeniería y Producto:** vincula cada inversión técnica a resultados que negocio entiende (por ejemplo, bajar Deployment Rework Rate por debajo del 12 % y Lead Time a menos de 3 días para habilitar la hoja de ruta del próximo trimestre).
-3. **Coste real integrado en funcionalidades:** cuando Producto prioriza una funcionalidad sobre un hotspot, incluye el saneamiento necesario en la estimación oficial en lugar de prometer «refactorizar los viernes si sobra tiempo».
+## Ejemplo trabajado
 
-- `✗` Pedir un mes de *feature freeze* opaco sin métricas o aceptar el 100 % del roadmap esperando arreglar deuda en ratos libres.
-- `✓` Negociar un 20 % de capacidad explícita enfocada en hotspots con metas trimestrales de DORA y visibilidad quincenal a nivel de equipo.
+Hugo prepara la conversación con la dirección:
 
-:::callout[Ataca los hotspots, ignora el código frío]{type="tip"}
-Prioriza siempre el cruce entre **frecuencia de cambio** y **tasa de retrabajo**. Reescribir una herramienta interna que nadie toca desde hace 18 meses consume credibilidad ejecutiva sin mover ni una sola métrica DORA ni un objetivo de negocio.
+1. **Puntos calientes.** Cruza seis meses de cambios e incidentes: tres módulos concentran el 70 % del retrabajo. El generador de informes, antiguo pero estable, queda fuera.
+2. **Coste.** Con 40 ingenieros y una tasa de retrabajo del 29 %, unos 1,5 meses-equipo por trimestre se van en correcciones. Además, dos grandes clientes han recibido entregas con retraso.
+3. **Propuesta.** Un 20 % de capacidad durante dos trimestres, centrado en los tres módulos y en migrar a Node.js 24, con un objetivo compartido con Producto: tasa de retrabajo por debajo del 12 % y tiempo de entrega por debajo de 3 días.
+4. **Visibilidad.** Revisión quincenal con Producto de cifras y avances.
+
+La dirección aprueba porque ve el coste en dinero y un plan acotado. Al cabo de dos trimestres, la tasa de retrabajo baja al 11 % y el equipo recupera capacidad para la hoja de ruta.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Pedir tiempo con argumentos técnicos | El negocio no puede compararlo | Traducir a coste e ingresos |
+| Parar todo para reescribir | Frena ingresos y suele alargarse | Presupuesto continuo del 15–25 % |
+| Arreglar deuda «en ratos libres» | Nunca hay ratos libres | Capacidad reservada y visible |
+| Reescribir código frío | No mueve ninguna métrica | Atacar los puntos calientes |
+| Ocultar el coste en las estimaciones | El problema se vuelve invisible | Incluir el saneamiento en la estimación |
+| Inversión sin objetivos medibles | Se pierde la confianza | Metas compartidas con Producto |
+
+## Criterio profesional
+
+Quien gestiona deuda técnica con criterio la trata como una decisión económica, no como una queja. Usa datos para encontrar los puntos calientes y deja en paz el código estable aunque no le guste. Traduce cada problema técnico a dinero, plazos y riesgos que el negocio entiende. Propone capacidad continua y acotada en lugar de grandes reescrituras. Y rinde cuentas con objetivos medibles compartidos con Producto, para que la inversión técnica gane credibilidad con cada trimestre.
+
+## Checklist
+
+- [ ] La deuda está identificada con datos de cambios e incidentes.
+- [ ] Se priorizan los puntos calientes, no el código frío.
+- [ ] Cada problema está traducido a impacto de negocio.
+- [ ] Hay un presupuesto continuo de salud técnica.
+- [ ] Las inversiones tienen objetivos compartidos con Producto.
+- [ ] Las estimaciones incluyen el saneamiento necesario.
+- [ ] Las plataformas sin soporte están en el plan.
+- [ ] Hay revisiones periódicas con cifras.
+
+:::callout[Idea clave]{type="key"}
+La deuda técnica se negocia en el lenguaje del negocio: coste, ingresos en riesgo y previsibilidad. Ataca los puntos calientes con capacidad continua y objetivos medibles, no con grandes reescrituras.
 :::

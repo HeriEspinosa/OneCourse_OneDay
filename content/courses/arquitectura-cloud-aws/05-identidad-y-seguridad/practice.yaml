@@ -1,0 +1,413 @@
+type: SIMULATION
+content:
+  es:
+    title: "Domingo, 7:00: una clave de administrador en un repositorio público"
+    intro: Eres responsable de seguridad de una tienda online. AWS te avisa de que una clave de acceso de producción aparece en un repositorio público. Pertenece a un usuario IAM con `AdministratorAccess`, creado hace dos años para un script olvidado. GuardDuty ya muestra instancias de GPU lanzándose en varias regiones.
+    competencies:
+      - id: contencion
+        label: Contención
+      - id: investigacion
+        label: Investigación
+      - id: prevencion
+        label: Prevención
+    start: inicio
+    nodes:
+      inicio:
+        text: ¿Qué haces primero?
+        choices:
+          - text: Desactivar la clave, añadir al usuario una política de denegación total y revocar sus sesiones activas.
+            next: investigacion
+            effects: &a1
+              contencion: 3
+            feedback: Cortas el acceso en minutos sin destruir evidencias.
+          - text: Borrar el usuario IAM de inmediato.
+            next: borrar_usuario
+            effects: &a2
+              contencion: 2
+              investigacion: -1
+            feedback: Cortas el acceso de esa clave, pero no sabes todavía qué más se ha creado con ella.
+          - text: Borrar primero el archivo del repositorio para que nadie más la vea.
+            next: repo_primero
+            effects: &a3
+              contencion: -2
+            feedback: "La clave sigue siendo válida: quien ya la copió puede seguir usándola."
+      repo_primero:
+        text: El archivo ya no está en el repositorio, pero GuardDuty muestra instancias nuevas en tres regiones más. ¿Qué haces?
+        choices:
+          - text: Desactivar la clave y revocar sus sesiones ahora mismo.
+            next: investigacion
+            effects: &a4
+              contencion: 2
+            feedback: Llegas tarde, pero cortas el acceso.
+          - text: Crear una clave nueva para el script y desactivar la antigua.
+            next: investigacion
+            effects: &a5
+              contencion: 1
+              prevencion: -1
+            feedback: Cortas el acceso, pero mantienes el mismo modelo de clave permanente con permisos de administrador.
+          - text: Esperar al lunes para tratarlo con el equipo.
+            next: final_desastre
+            effects: &a6
+              contencion: -3
+            feedback: En 24 horas el atacante lanza cientos de instancias y crea más puertas traseras.
+      borrar_usuario:
+        text: "El usuario ya no existe, pero las instancias siguen apareciendo: las lanza otro usuario, `support-backup`, creado hace una hora. ¿Qué haces?"
+        choices:
+          - text: Buscar en CloudTrail todo lo que hizo la clave filtrada desde la primera llamada sospechosa.
+            next: investigacion
+            effects: &a7
+              investigacion: 2
+            feedback: Solo el rastro completo revela todo lo que creó el atacante.
+          - text: "Dar el incidente por cerrado: el usuario filtrado ya no existe."
+            next: persistencia
+            effects: &a8
+              investigacion: -2
+            feedback: El atacante dejó una forma de volver a entrar.
+          - text: Obligar a todos los usuarios a cambiar su contraseña.
+            next: investigacion
+            effects: &a9
+              contencion: -1
+            feedback: Las contraseñas no afectan a las claves de acceso que usa el atacante.
+      investigacion:
+        text: CloudTrail muestra que, con la clave filtrada, se lanzaron 38 instancias de GPU en 6 regiones, se creó el usuario `support-backup` con claves propias y se abrió un grupo de seguridad. ¿Cómo procedes?
+        choices:
+          - text: Inventariar cada acción de la clave, terminar las instancias, eliminar el usuario creado y sus claves, revertir el grupo de seguridad y revisar si hubo acceso a datos.
+            next: alcance_datos
+            effects: &a10
+              investigacion: 3
+              contencion: 1
+            feedback: Cierras todas las puertas que el atacante abrió.
+          - text: Terminar solo las instancias, que son lo que más cuesta.
+            next: persistencia
+            effects: &a11
+              investigacion: -2
+            feedback: El usuario creado por el atacante sigue activo.
+          - text: Pedir al soporte de AWS que lo resuelva por ti.
+            next: persistencia
+            effects: &a12
+              investigacion: -1
+              contencion: -1
+            feedback: AWS ayuda, pero la contención dentro de la cuenta es tu responsabilidad.
+      persistencia:
+        text: Tres horas después aparecen instancias nuevas, lanzadas por `support-backup`. ¿Qué haces?
+        choices:
+          - text: Eliminar ese usuario y auditar todo recurso de IAM creado desde la hora de la filtración.
+            next: alcance_datos
+            effects: &a13
+              investigacion: 2
+              contencion: 1
+            feedback: Buscas de forma sistemática cualquier persistencia.
+          - text: Aplicar ya una SCP que deniegue las regiones no usadas y eliminar el usuario.
+            next: alcance_datos
+            effects: &a14
+              contencion: 2
+              prevencion: 1
+            feedback: El límite de regiones frena cualquier intento nuevo aunque quede otra credencial.
+          - text: Volver a terminar las instancias y esperar.
+            next: final_desastre
+            effects: &a15
+              contencion: -3
+            feedback: Sin cerrar la vía de entrada, el atacante vuelve una y otra vez.
+      alcance_datos:
+        text: Los eventos de datos de CloudTrail muestran dos descargas del bucket `exports-clientes`, que contiene correos y direcciones de clientes. ¿Qué haces?
+        choices:
+          - text: Determinar qué datos se descargaron, avisar a legal y al delegado de protección de datos y preparar la notificación dentro del plazo de 72 horas.
+            next: soporte_factura
+            effects: &a16
+              investigacion: 2
+              prevencion: 1
+            feedback: "Tratas la exposición de datos personales como lo que es: un incidente con obligaciones legales."
+          - text: "No decir nada: solo fueron dos archivos."
+            next: soporte_factura
+            effects: &a17
+              investigacion: -3
+            feedback: Ocultar una brecha de datos personales agrava el incidente y sus consecuencias legales.
+          - text: Borrar el bucket para eliminar el riesgo.
+            next: soporte_factura
+            effects: &a18
+              investigacion: -2
+            feedback: Los datos ya salieron y destruyes la evidencia que necesitas para evaluar el alcance.
+      soporte_factura:
+        text: La factura estimada del día supera los 14 000 USD por las instancias del atacante. ¿Qué haces?
+        choices:
+          - text: Abrir un caso con el soporte de AWS con la cronología del incidente y las medidas tomadas.
+            next: causa_raiz
+            effects: &a19
+              contencion: 1
+            feedback: Una cronología clara facilita revisar los cargos.
+          - text: Pagar y pasar página.
+            next: causa_raiz
+            effects: &a20
+              contencion: -1
+            feedback: Renuncias a una revisión que podrías haber solicitado.
+          - text: Pedir al banco que rechace el cargo.
+            next: causa_raiz
+            effects: &a21
+              contencion: -2
+            feedback: Una disputa bancaria puede suspender la cuenta en pleno incidente.
+      causa_raiz:
+        text: El incidente está contenido. ¿Cómo eliminas la causa raíz?
+        choices:
+          - text: Identity Center con MFA para personas, roles para el script y los servicios, y Access Analyzer para eliminar usuarios y permisos sin uso.
+            next: guardrails
+            effects: &a22
+              prevencion: 3
+            feedback: Sin claves permanentes, no hay clave que filtrar.
+          - text: Rotar todas las claves cada 90 días.
+            next: guardrails
+            effects: &a23
+              prevencion: -1
+            feedback: Una clave filtrada sigue sirviendo hasta 90 días.
+          - text: Añadir escaneo de secretos a los repositorios y nada más.
+            next: guardrails
+            effects: &a24
+              prevencion: 1
+            feedback: Ayuda a detectar filtraciones, pero la clave de administrador sigue existiendo.
+      guardrails:
+        text: ¿Qué límites y detecciones añades a toda la organización?
+        choices:
+          - text: SCP que deniegan las regiones no usadas y la creación de claves de usuarios IAM en producción; GuardDuty y Security Hub en todas las cuentas con alertas al canal de guardia.
+            next: simulacro
+            effects: &a25
+              prevencion: 3
+              contencion: 1
+            feedback: Las instancias del atacante habrían fallado y la alerta habría llegado en minutos.
+          - text: Activar GuardDuty solo en la región principal.
+            next: simulacro
+            effects: &a26
+              prevencion: -1
+            feedback: El atacante usó precisamente las regiones donde nadie miraba.
+          - text: Revisar la factura cada mes para detectar abusos.
+            next: simulacro
+            effects: &a27
+              prevencion: -2
+            feedback: Detectar un abuso un mes después es demasiado tarde.
+      simulacro:
+        text: ¿Cómo te aseguras de que la próxima respuesta sea rápida?
+        choices:
+          - text: Un runbook de credencial filtrada y un simulacro trimestral con una clave de prueba publicada a propósito.
+            next: final_ideal
+            effects: &a28
+              prevencion: 2
+              contencion: 1
+            feedback: En el primer simulacro, la alerta llega en 15 minutos y la clave no sirve fuera de las regiones permitidas.
+          - text: Escribir el runbook, sin ensayarlo.
+            next: final_bueno
+            effects: &a29
+              prevencion: 1
+            feedback: El procedimiento existe, pero nadie sabe si funciona bajo presión.
+          - text: "Nada más: ya aprendimos la lección."
+            next: final_fragil
+            effects: &a30
+              prevencion: -2
+            feedback: El conocimiento se pierde cuando cambian las personas.
+      final_ideal:
+        text: Fin del incidente.
+        ending:
+          title: Incidente contenido y causa eliminada
+          text: Cortaste el acceso en minutos, cerraste cada puerta del atacante, gestionaste la brecha de datos con transparencia y eliminaste las claves permanentes, con límites y detección que ya están ensayados.
+          score: 1
+      final_bueno:
+        text: Fin del incidente.
+        ending:
+          title: Buena respuesta, preparación incompleta
+          text: El incidente está resuelto y la causa corregida, pero falta comprobar que el equipo sabría repetir la respuesta.
+          score: 0.7
+      final_fragil:
+        text: Fin del incidente.
+        ending:
+          title: Respuesta con huecos
+          text: El servicio sigue funcionando, pero quedaron decisiones arriesgadas, evidencias perdidas o una preparación que depende de la memoria de unas pocas personas.
+          score: 0.4
+      final_desastre:
+        text: Fin del incidente.
+        ending:
+          title: Cuenta comprometida
+          text: El atacante mantuvo el acceso durante horas, la factura se multiplicó y no se puede asegurar qué más se alteró en la cuenta.
+          score: 0.15
+  en:
+    title: "Sunday, 7:00: an administrator key in a public repository"
+    intro: You lead security at an online store. AWS notifies you that a production access key appears in a public repository. It belongs to an IAM user with `AdministratorAccess`, created two years ago for a forgotten script. GuardDuty already shows GPU instances launching in several regions.
+    competencies:
+      - id: contencion
+        label: Containment
+      - id: investigacion
+        label: Investigation
+      - id: prevencion
+        label: Prevention
+    start: inicio
+    nodes:
+      inicio:
+        text: What do you do first?
+        choices:
+          - text: Deactivate the key, attach a deny-all policy to the user, and revoke its active sessions.
+            next: investigacion
+            effects: *a1
+            feedback: You cut off access within minutes without destroying evidence.
+          - text: Delete the IAM user immediately.
+            next: borrar_usuario
+            effects: *a2
+            feedback: You cut off that key, but you do not yet know what else was created with it.
+          - text: First delete the file from the repository so nobody else sees it.
+            next: repo_primero
+            effects: *a3
+            feedback: "The key is still valid: whoever already copied it can keep using it."
+      repo_primero:
+        text: The file is gone from the repository, but GuardDuty shows new instances in three more regions. What do you do?
+        choices:
+          - text: Deactivate the key and revoke its sessions right now.
+            next: investigacion
+            effects: *a4
+            feedback: You are late, but you cut off access.
+          - text: Create a new key for the script and deactivate the old one.
+            next: investigacion
+            effects: *a5
+            feedback: You cut off access, but keep the same model of a permanent key with administrator permissions.
+          - text: Wait until Monday to handle it with the team.
+            next: final_desastre
+            effects: *a6
+            feedback: Within 24 hours the attacker launches hundreds of instances and creates more backdoors.
+      borrar_usuario:
+        text: "The user is gone, but instances keep appearing: they are launched by another user, `support-backup`, created an hour ago. What do you do?"
+        choices:
+          - text: Search CloudTrail for everything the leaked key did since the first suspicious call.
+            next: investigacion
+            effects: *a7
+            feedback: Only the full trail reveals everything the attacker created.
+          - text: "Consider the incident closed: the leaked user no longer exists."
+            next: persistencia
+            effects: *a8
+            feedback: The attacker left a way back in.
+          - text: Force every user to change their password.
+            next: investigacion
+            effects: *a9
+            feedback: Passwords do not affect the access keys the attacker is using.
+      investigacion:
+        text: CloudTrail shows that the leaked key launched 38 GPU instances in 6 regions, created the user `support-backup` with its own keys, and opened a security group. How do you proceed?
+        choices:
+          - text: Inventory every action of the key, terminate the instances, delete the created user and its keys, revert the security group, and check for data access.
+            next: alcance_datos
+            effects: *a10
+            feedback: You close every door the attacker opened.
+          - text: Terminate only the instances, which cost the most.
+            next: persistencia
+            effects: *a11
+            feedback: The attacker-created user is still active.
+          - text: Ask AWS Support to sort it out for you.
+            next: persistencia
+            effects: *a12
+            feedback: AWS helps, but containment inside the account is your responsibility.
+      persistencia:
+        text: Three hours later new instances appear, launched by `support-backup`. What do you do?
+        choices:
+          - text: Delete that user and audit every IAM resource created since the time of the leak.
+            next: alcance_datos
+            effects: *a13
+            feedback: You search systematically for any persistence.
+          - text: Apply an SCP denying unused regions right away, and delete the user.
+            next: alcance_datos
+            effects: *a14
+            feedback: The region limit stops any new attempt even if another credential remains.
+          - text: Terminate the instances again and wait.
+            next: final_desastre
+            effects: *a15
+            feedback: Without closing the way in, the attacker comes back again and again.
+      alcance_datos:
+        text: CloudTrail data events show two downloads from the `exports-clientes` bucket, which holds customer emails and addresses. What do you do?
+        choices:
+          - text: Determine which data was downloaded, inform legal and the data protection officer, and prepare the notification within the 72-hour deadline.
+            next: soporte_factura
+            effects: *a16
+            feedback: "You treat the personal data exposure as what it is: an incident with legal obligations."
+          - text: "Say nothing: it was only two files."
+            next: soporte_factura
+            effects: *a17
+            feedback: Hiding a personal data breach makes the incident and its legal consequences worse.
+          - text: Delete the bucket to remove the risk.
+            next: soporte_factura
+            effects: *a18
+            feedback: The data has already left, and you destroy the evidence needed to assess the scope.
+      soporte_factura:
+        text: The day's estimated bill exceeds 14,000 USD from the attacker's instances. What do you do?
+        choices:
+          - text: Open an AWS Support case with the incident timeline and the measures taken.
+            next: causa_raiz
+            effects: *a19
+            feedback: A clear timeline makes it easier to review the charges.
+          - text: Pay and move on.
+            next: causa_raiz
+            effects: *a20
+            feedback: You give up a review you could have requested.
+          - text: Ask the bank to reject the charge.
+            next: causa_raiz
+            effects: *a21
+            feedback: A bank dispute can suspend the account in the middle of the incident.
+      causa_raiz:
+        text: The incident is contained. How do you remove the root cause?
+        choices:
+          - text: Identity Center with MFA for people, roles for the script and services, and Access Analyzer to remove unused users and permissions.
+            next: guardrails
+            effects: *a22
+            feedback: With no permanent keys, there is no key to leak.
+          - text: Rotate every key every 90 days.
+            next: guardrails
+            effects: *a23
+            feedback: A leaked key still works for up to 90 days.
+          - text: Add secret scanning to the repositories and nothing else.
+            next: guardrails
+            effects: *a24
+            feedback: It helps detect leaks, but the administrator key still exists.
+      guardrails:
+        text: Which limits and detections do you add across the organization?
+        choices:
+          - text: SCPs that deny unused regions and IAM user key creation in production; GuardDuty and Security Hub in every account with alerts to the on-call channel.
+            next: simulacro
+            effects: *a25
+            feedback: The attacker's instances would have failed, and the alert would have arrived within minutes.
+          - text: Enable GuardDuty only in the main region.
+            next: simulacro
+            effects: *a26
+            feedback: The attacker used precisely the regions nobody was watching.
+          - text: Review the bill every month to spot abuse.
+            next: simulacro
+            effects: *a27
+            feedback: Detecting abuse a month later is far too late.
+      simulacro:
+        text: How do you make sure the next response is fast?
+        choices:
+          - text: A leaked-credential runbook and a quarterly drill with a test key published on purpose.
+            next: final_ideal
+            effects: *a28
+            feedback: In the first drill, the alert arrives within 15 minutes and the key is useless outside the allowed regions.
+          - text: Write the runbook, without rehearsing it.
+            next: final_bueno
+            effects: *a29
+            feedback: The procedure exists, but nobody knows whether it works under pressure.
+          - text: "Nothing more: the lesson has been learned."
+            next: final_fragil
+            effects: *a30
+            feedback: The knowledge is lost when people change.
+      final_ideal:
+        text: End of the incident.
+        ending:
+          title: Incident contained and cause removed
+          text: You cut off access within minutes, closed every door the attacker opened, handled the data breach transparently, and removed permanent keys, with limits and detection that have already been rehearsed.
+          score: 1
+      final_bueno:
+        text: End of the incident.
+        ending:
+          title: A good response, incomplete preparation
+          text: The incident is resolved and the cause fixed, but it remains to be seen whether the team could repeat the response.
+          score: 0.7
+      final_fragil:
+        text: End of the incident.
+        ending:
+          title: A response with gaps
+          text: The service keeps running, but risky decisions, lost evidence or a preparedness that depends on a few people's memory remain.
+          score: 0.4
+      final_desastre:
+        text: End of the incident.
+        ending:
+          title: A compromised account
+          text: The attacker kept access for hours, the bill multiplied, and nobody can be sure what else was altered in the account.
+          score: 0.15

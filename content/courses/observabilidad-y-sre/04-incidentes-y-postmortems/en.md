@@ -5,47 +5,70 @@ objective: Handle a production P1 incident using incident command, mitigation fi
 minutes: 50
 ---
 
-## Incident command during a P1 outage
+## The real-world situation
 
-When a fast-burn alert confirms severe customer impact—broken checkout, widespread errors or data integrity risk—you declare a **P1 incident**. Without explicit coordination, ten engineers restart pods and alter tables simultaneously while customers and executives flood Slack demanding ETAs.
+Friday, 18:10. Twelve minutes after deploying a new version of the payments service, the fast-burn alert fires: 3% of payments return a 503 error. Five engineers show up in the general channel with five different theories. One restarts the database without telling anyone, another starts reviewing the code of the last change and a third proposes scaling to 40 replicas. Leadership asks every two minutes when it will be fixed and nobody answers, because nobody knows who decides.
 
-The **Incident Command System (ICS)** adapted for SRE separates response into non-overlapping roles:
+Esteban, the reliability lead, has seen this scene before. In the end the problem was fixed, but it took 70 minutes, the database restart made things worse for a while and the report afterwards ended up pointing at the developer who made the change. Esteban wants the next incident to be handled in an orderly way and the analysis to prevent a repeat.
 
-| Role | Core responsibility | What it avoids |
+## The concept
+
+**Severity.** Classifying the incident decides who gets mobilized and how urgently. A P1 (or SEV1) affects a critical function for many users, such as charging or signing in; a P3 is a minor degradation that can wait for working hours. Declaring early is not overreacting: lowering the severity later is cheaper than arriving late.
+
+**Incident command roles.** Inspired by emergency services, it separates responsibilities:
+
+| Role | Responsibility |
+|---|---|
+| **Incident Commander (IC)** | Coordinates, decides and delegates; does not debug |
+| **Operations lead** | Directs the technical diagnosis and mitigation work |
+| **Communications lead** | Updates customers, support and leadership on a fixed cadence |
+| **Scribe** | Records the timeline, decisions and actions with their time |
+
+In small incidents one person may hold several roles, but it must always be clear who the IC is. All work happens in a dedicated channel, not the general one.
+
+**Mitigate before understanding.** The priority is to restore service, not to find the root cause. Common mitigations are reversible and fast: roll back the last deployment, turn off a *feature flag*, shift traffic to another region, shed load or add capacity. The cause is investigated calmly afterwards, with the data preserved.
+
+**Communication on a cadence.** Short, regular updates, even when there is nothing new: what is affected, what is being done and when the next update will be. In a P1, every 15 minutes internally and every 30 on the status page. Never promise a resolution time you do not know.
+
+**Blameless postmortem.** It assumes people acted reasonably with the information they had, and looks for the system factors that allowed the failure. It includes impact, timeline, contributing factors, what went well, where the team got lucky and actions with an owner and a date. It tracks time to detect (MTTD), time to acknowledge (MTTA) and time to mitigate (MTTR).
+
+## Worked example
+
+In the next incident, Esteban applies the process. At 18:10 the alert fires; at 18:13 the on-call engineer declares a P1, opens the `#inc-payments` channel and takes the IC role. Operations goes to Lidia, communications to Bruno and the scribe role to Ana, and nobody touches production without announcing it in the channel.
+
+At 18:18, the dashboard shows that errors start with the deployment and that the PostgreSQL pool is at 98%. Lidia proposes a rollback: it is reversible and fast. The IC approves it at 18:19, the rollback completes at 18:24 and at 18:29 the error rate is back to normal. Bruno posted on the status page at 18:20 and 18:35, without promising times. Time to mitigate was 19 minutes.
+
+Impact is stated without adjectives: about 1,500 payment requests per minute, for 19 minutes, at a 3% error rate, means 855 failed payments. With a 99.9% SLO, the monthly budget is 64,800 failures, so the incident consumed 1.3%.
+
+The postmortem is written within three days and looks for no culprits. Contributing factors: the new version raised the pool of each of the 12 pods from 50 to 200 connections, 2,400 in total, above the database maximum; the deployment went straight to 100% of traffic; the configuration had no automatic validation. Actions: canary deployment with automatic SLO analysis (platform, two weeks), a connection pooler in front of PostgreSQL (data, one month) and a CI test that compares total connections against the limit (payments, one week).
+
+## Common mistakes and anti-patterns
+
+| Mistake | Consequence | Alternative |
 |---|---|---|
-| **Incident Commander (IC)** | Owns decisions, assigns hypotheses, tracks scope and cadence | Debugging in a terminal or running live commands |
-| **Operations Lead (Ops)** | Executes mitigations, rollbacks and technical investigation | Fielding executive or customer status pings |
-| **Communications Lead (Comms)** | Updates the status page and internal stakeholders every 15–30 min | Inventing ETAs unconfirmed by the IC |
-| **Scribe** | Logs actions, telemetry snapshots and decisions in UTC | Performing live system changes |
+| Nobody in charge | Contradictory actions and lost time | Declare an IC from the first minute |
+| Looking for the root cause before mitigating | More minutes of impact | Roll back or disable first |
+| Unannounced production changes | Effects nobody can attribute | Every action is announced and recorded |
+| Promising a resolution time | Lost credibility when it slips | Fixed update cadence |
+| A postmortem that points at a person | Information gets hidden next time | Blameless analysis focused on the system |
+| Actions without owner or date | The same incident repeats | Every action with an owner and a deadline |
 
-Small teams can combine Comms and Scribe, yet **IC and Ops must stay separate**: losing situational awareness inside a terminal routinely extends outage duration.
+## Professional judgment
 
-## Mitigate first, diagnose second
+When in doubt, declare the incident and escalate. The cost of mobilizing people who turn out not to be needed is small compared to reacting late. And if you are the IC, resist the temptation to debug: your job is to let the others do theirs well.
 
-The top priority in a P1 is to **stop customer bleeding and restore the SLI**, not achieve perfect root-cause certainty while traffic fails. Before spending an hour inspecting query plans, evaluate fast reversible mitigations:
+Prefer the simplest reversible mitigation, even if you do not yet understand the cause. A rollback that can be undone is better than a brilliant fix nobody has tested under pressure.
 
-- **Roll back** the latest release or backward-compatible schema change.
-- Flip off a newly enabled **feature flag**.
-- **Drain traffic** away from a degraded zone, enable graceful degradation or add capacity.
+Judge a postmortem by its actions, not its prose. If the actions have no owner, date and follow-up, the document is a chronicle, not a lesson. And protect the blameless culture: the day someone is afraid to say what they did, you lose the information you need.
 
-Spend at most 1–2 minutes capturing volatile evidence (active OTel traces, pool metrics or a CPU profile) if a restart would wipe it, then mitigate immediately. Deep root-cause analysis belongs offline once users are safe.
+## Checklist
 
-## Disciplined crisis communication
+- [ ] Severity levels exist with clear criteria.
+- [ ] Every incident has an IC, a dedicated channel and a scribe.
+- [ ] Mitigation comes before investigating the cause.
+- [ ] Communications follow a fixed cadence and promise no times.
+- [ ] The postmortem is blameless and its actions have an owner and a date.
 
-Silence fuels panic and interrupts Ops. Every external or executive update follows a steady cadence and three facts: **what user capability is impacted**, **what mitigation is underway** and **the exact timestamp of the next update**. Never leak raw internal stack traces, speculate about fault or promise unverified ETAs.
-
-## Blameless postmortems
-
-Once service stabilizes, the team conducts a **blameless postmortem**. In complex distributed systems, "human error" is never a root cause—it is a symptom of missing guardrails. Ask what made a routine change able to take down production unchecked.
-
-An effective postmortem documents five parts: impact summary (duration, affected traffic and error budget spent), UTC timeline, systemic contributing factors, what went well and **preventive action items with a single owner and due date** (such as canary rollouts with automatic burn-rate rollback, database statement timeouts or staging load tests). Its timestamps also feed DORA recovery (*Failed Deployment Recovery Time*) and rework (*Deployment Rework Rate*) tracking.
-
-## Common antipatterns
-
-- ✗ The IC jumps into running live SQL queries while nobody coordinates → ✓ Delegate execution to Ops and maintain command oversight.
-- ✗ Running blocking DDL live instead of rolling back a suspect release → ✓ Roll back to a known-good artifact and fix root cause calmly.
-- ✗ Closing the postmortem with "engineers should review PRs more carefully" → ✓ Ship concrete technical guardrails with owners and deadlines.
-
-:::callout[Psychological safety speeds recovery]{type="key"}
-Blaming the engineer who shipped the last commit teaches people to hide mistakes and escalate late. Assuming good intent accelerates honesty during crises and turns outages into durable system defenses.
+:::callout[Key idea]{type="key"}
+In an incident, order comes before technique: name an IC, mitigate with the simplest reversible action, communicate on a fixed cadence and close with a blameless postmortem whose actions have an owner and a date.
 :::

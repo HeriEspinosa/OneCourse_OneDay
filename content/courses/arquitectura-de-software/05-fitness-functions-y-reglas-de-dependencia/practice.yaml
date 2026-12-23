@@ -1,0 +1,234 @@
+type: CODE
+shared:
+  language: javascript
+  entry: checkArchitecture
+  visibleTests:
+    - name: A cycle between two application modules
+      args:
+        - - { name: tax, layer: domain, imports: [] }
+          - { name: billing, layer: application, imports: [tax, customers] }
+          - { name: customers, layer: application, imports: [billing] }
+          - { name: pg, layer: infrastructure, imports: [billing, tax] }
+          - { name: http, layer: interface, imports: [billing, customers] }
+        - [domain, application, infrastructure, interface]
+      expected:
+        passed: false
+        violations:
+          - { type: cycle, modules: [billing, customers] }
+        metrics:
+          tax: { ca: 2, ce: 0, instability: 0 }
+          billing: { ca: 3, ce: 2, instability: 0.4 }
+          customers: { ca: 2, ce: 1, instability: 0.33 }
+          pg: { ca: 0, ce: 2, instability: 1 }
+          http: { ca: 0, ce: 2, instability: 1 }
+    - name: The domain imports infrastructure and an unknown module appears
+      args:
+        - - { name: orders, layer: domain, imports: [postgres] }
+          - { name: postgres, layer: infrastructure, imports: [orders] }
+          - { name: api, layer: interface, imports: [orders, payments] }
+        - [domain, application, infrastructure, interface]
+      expected:
+        passed: false
+        violations:
+          - { type: layer_violation, from: orders, to: postgres }
+          - { type: unknown_module, from: api, to: payments }
+          - { type: cycle, modules: [orders, postgres] }
+        metrics:
+          orders: { ca: 2, ce: 1, instability: 0.33 }
+          postgres: { ca: 1, ce: 1, instability: 0.5 }
+          api: { ca: 0, ce: 1, instability: 1 }
+    - name: Repeated imports count once and a clean graph passes
+      args:
+        - - { name: core, layer: domain, imports: [] }
+          - { name: app, layer: application, imports: [core, core] }
+        - [domain, application, infrastructure, interface]
+      expected:
+        passed: true
+        violations: []
+        metrics:
+          core: { ca: 1, ce: 0, instability: 0 }
+          app: { ca: 0, ce: 1, instability: 1 }
+    - name: A module that imports itself is a cycle
+      args:
+        - - { name: ledger, layer: domain, imports: [ledger] }
+        - [domain, application, infrastructure, interface]
+      expected:
+        passed: false
+        violations:
+          - { type: cycle, modules: [ledger] }
+        metrics:
+          ledger: { ca: 0, ce: 0, instability: 0 }
+    - name: An unknown layer is rejected
+      args:
+        - - { name: screen, layer: ui, imports: [] }
+        - [domain, application, infrastructure, interface]
+      expected: { error: invalid_input }
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values:
+          - - { name: money, layer: domain, imports: [] }
+            - { name: orders, layer: domain, imports: [money] }
+            - { name: checkout, layer: application, imports: [orders, money] }
+            - { name: stripe, layer: infrastructure, imports: [checkout] }
+            - { name: rest, layer: interface, imports: [checkout] }
+          - - { name: users, layer: domain, imports: [sessions] }
+            - { name: sessions, layer: domain, imports: [users] }
+            - { name: login, layer: application, imports: [users, sessions, redis] }
+            - { name: redis, layer: infrastructure, imports: [] }
+          - - { name: catalog, layer: application, imports: [search] }
+            - { name: search, layer: application, imports: [ranking] }
+            - { name: ranking, layer: application, imports: [catalog] }
+            - { name: web, layer: interface, imports: [catalog, missing] }
+          - - { name: core, layer: domain, imports: [api] }
+            - { name: api, layer: interface, imports: [core] }
+          - - { name: solo, layer: domain, imports: [] }
+          - - { name: dup, layer: domain, imports: [] }
+            - { name: dup, layer: application, imports: [] }
+      - type: pick
+        values:
+          - [domain, application, infrastructure, interface]
+          - [domain, application, interface, infrastructure]
+          - []
+    edgeCases:
+      - args:
+          - []
+          - [domain, application, infrastructure, interface]
+      - args:
+          - - { name: a, layer: application, imports: [b] }
+            - { name: b, layer: application, imports: [c] }
+            - { name: c, layer: application, imports: [a] }
+            - { name: d, layer: application, imports: [e] }
+            - { name: e, layer: application, imports: [d] }
+          - [domain, application, infrastructure, interface]
+      - args:
+          - - { name: repo, layer: infrastructure, imports: [ui] }
+            - { name: ui, layer: interface, imports: [] }
+          - [domain, application, infrastructure, interface]
+      - args:
+          - - { name: x, layer: domain, imports: not-a-list }
+          - [domain, application, infrastructure, interface]
+    reference: |
+      function checkArchitecture(modules, layerOrder) {
+        if (!Array.isArray(modules) || !Array.isArray(layerOrder) || layerOrder.length === 0) return { error: 'invalid_input' };
+        const names = new Set();
+        for (const m of modules) {
+          if (!m || typeof m.name !== 'string' || names.has(m.name) || !layerOrder.includes(m.layer) || !Array.isArray(m.imports)) {
+            return { error: 'invalid_input' };
+          }
+          names.add(m.name);
+        }
+        const byName = new Map(modules.map((m) => [m.name, m]));
+        const violations = [];
+        const edges = new Map(modules.map((m) => [m.name, []]));
+        for (const m of modules) {
+          for (const to of [...new Set(m.imports)]) {
+            if (!byName.has(to)) {
+              violations.push({ type: 'unknown_module', from: m.name, to });
+              continue;
+            }
+            edges.get(m.name).push(to);
+            if (layerOrder.indexOf(byName.get(to).layer) > layerOrder.indexOf(m.layer)) {
+              violations.push({ type: 'layer_violation', from: m.name, to });
+            }
+          }
+        }
+        let counter = 0;
+        const idx = new Map();
+        const low = new Map();
+        const stack = [];
+        const onStack = new Set();
+        const components = [];
+        const visit = (v) => {
+          idx.set(v, counter);
+          low.set(v, counter);
+          counter += 1;
+          stack.push(v);
+          onStack.add(v);
+          for (const w of edges.get(v)) {
+            if (!idx.has(w)) {
+              visit(w);
+              low.set(v, Math.min(low.get(v), low.get(w)));
+            } else if (onStack.has(w)) {
+              low.set(v, Math.min(low.get(v), idx.get(w)));
+            }
+          }
+          if (low.get(v) === idx.get(v)) {
+            const comp = [];
+            let w;
+            do {
+              w = stack.pop();
+              onStack.delete(w);
+              comp.push(w);
+            } while (w !== v);
+            components.push(comp);
+          }
+        };
+        for (const m of modules) if (!idx.has(m.name)) visit(m.name);
+        const cycles = components
+          .filter((c) => c.length > 1 || edges.get(c[0]).includes(c[0]))
+          .map((c) => c.sort())
+          .sort((a, b) => (a[0] < b[0] ? -1 : 1));
+        for (const c of cycles) violations.push({ type: 'cycle', modules: c });
+        const metrics = {};
+        for (const m of modules) {
+          const ce = edges.get(m.name).filter((t) => t !== m.name).length;
+          const ca = modules.filter((o) => o.name !== m.name && edges.get(o.name).includes(m.name)).length;
+          metrics[m.name] = { ca, ce, instability: ca + ce === 0 ? 0 : Math.round((ce / (ca + ce)) * 100) / 100 };
+        }
+        return { passed: violations.length === 0, violations, metrics };
+      }
+content:
+  es:
+    title: Escribe una fitness function para la arquitectura
+    instructions: |
+      **Contexto:** Daniel comprobó que el diagrama de capas de su equipo ya no se parecía al código: el dominio importaba el repositorio de PostgreSQL y dos módulos de aplicación se importaban mutuamente. Quiere un paso del CI que falle cuando se rompan las reglas y que mida la estabilidad de cada módulo.
+
+      Implementa `checkArchitecture(modules, layerOrder)`.
+
+      - `modules`: array de `{ name, layer, imports }`, donde `imports` es un array de nombres de módulos.
+      - `layerOrder`: capas ordenadas de la más interna a la más externa, por ejemplo `['domain', 'application', 'infrastructure', 'interface']`.
+
+      Reglas:
+
+      1. **Validación:** devuelve `{ error: 'invalid_input' }` si `modules` o `layerOrder` no son arrays, si `layerOrder` está vacío, o si algún módulo no tiene `name` string, repite un nombre, tiene una `layer` que no está en `layerOrder` o tiene `imports` que no es un array.
+      2. Recorre los módulos en orden y sus importaciones **sin repetir** (la primera aparición de cada nombre):
+         - Si el destino no existe: `{ type: 'unknown_module', from, to }`, y se ignora para lo demás.
+         - Si la capa del destino es más externa que la del origen (índice mayor en `layerOrder`): `{ type: 'layer_violation', from, to }`.
+      3. **Ciclos:** calcula las componentes fuertemente conexas del grafo de importaciones conocidas. Cada componente con más de un módulo, o un módulo que se importa a sí mismo, es un ciclo `{ type: 'cycle', modules }`, con `modules` ordenado alfabéticamente. Añade los ciclos al final de `violations`, ordenados por su primer módulo.
+      4. **Métricas** por módulo: `ce` = módulos conocidos distintos que importa (sin contarse a sí mismo), `ca` = módulos distintos que lo importan (sin contarse a sí mismo) e `instability = ce / (ca + ce)` redondeado a 2 decimales con `Math.round(x * 100) / 100`, o `0` si `ca + ce` es 0.
+
+      Devuelve `{ passed, violations, metrics }`, con `passed` igual a `true` solo si no hay violaciones y `metrics` como objeto indexado por nombre de módulo.
+    starter: |
+      function checkArchitecture(modules, layerOrder) {
+        // Valida la entrada, detecta módulos desconocidos, violaciones de capa y ciclos,
+        // y calcula ca, ce e instability por módulo
+        return { passed: true, violations: [], metrics: {} };
+      }
+  en:
+    title: Write a fitness function for the architecture
+    instructions: |
+      **Context:** Daniel found that the team's layer diagram no longer matched the code: the domain imported the PostgreSQL repository and two application modules imported each other. The goal is a CI step that fails when the rules break and measures each module's stability.
+
+      Implement `checkArchitecture(modules, layerOrder)`.
+
+      - `modules`: array of `{ name, layer, imports }`, where `imports` is an array of module names.
+      - `layerOrder`: layers ordered from innermost to outermost, for example `['domain', 'application', 'infrastructure', 'interface']`.
+
+      Rules:
+
+      1. **Validation:** return `{ error: 'invalid_input' }` if `modules` or `layerOrder` are not arrays, if `layerOrder` is empty, or if any module lacks a string `name`, repeats a name, has a `layer` not in `layerOrder` or has `imports` that is not an array.
+      2. Walk the modules in order and their imports **without repeats** (first occurrence of each name):
+         - If the target does not exist: `{ type: 'unknown_module', from, to }`, and it is ignored for everything else.
+         - If the target layer is more external than the source layer (higher index in `layerOrder`): `{ type: 'layer_violation', from, to }`.
+      3. **Cycles:** compute the strongly connected components of the graph of known imports. Each component with more than one module, or a module that imports itself, is a cycle `{ type: 'cycle', modules }`, with `modules` sorted alphabetically. Append cycles at the end of `violations`, ordered by their first module.
+      4. **Metrics** per module: `ce` = distinct known modules it imports (not counting itself), `ca` = distinct modules that import it (not counting itself) and `instability = ce / (ca + ce)` rounded to 2 decimals with `Math.round(x * 100) / 100`, or `0` if `ca + ce` is 0.
+
+      Return `{ passed, violations, metrics }`, with `passed` equal to `true` only when there are no violations and `metrics` as an object keyed by module name.
+    starter: |
+      function checkArchitecture(modules, layerOrder) {
+        // Validate the input, detect unknown modules, layer violations and cycles,
+        // and compute ca, ce and instability per module
+        return { passed: true, violations: [], metrics: {} };
+      }

@@ -1,29 +1,43 @@
 type: QUIZ
 settings:
-  minTimeSec: 35
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Diagnóstico con Core Web Vitals y RUM
-    intro: Aplica los umbrales en p75, distingue datos de campo frente a laboratorio y analiza el desglose de LCP.
-    itemsPerAttempt: 5
+    intro: "Un 98 en Lighthouse y las páginas de resultados en «Pobre» en Search Console: el equipo discutía qué número era el verdadero. Responde 10 preguntas al azar sobre umbrales, p75, CrUX, RUM y la descomposición de LCP; los números cambian en cada intento."
+    itemsPerAttempt: 10
     items:
       - id: cwv-thresholds
         kind: single
         prompt: ¿Qué combinación cumple el umbral «Bueno» de los tres Core Web Vitals al percentil 75 en CrUX?
         options:
-          - { text: 'LCP ≤ 2,5 s, INP ≤ 200 ms y CLS ≤ 0,1', correct: true }
-          - { text: 'LCP ≤ 4,0 s, INP ≤ 500 ms y CLS ≤ 0,25' }
-          - { text: 'LCP ≤ 1,5 s, FID ≤ 100 ms y CLS ≤ 0,2' }
-          - { text: 'TTFB ≤ 800 ms, TBT ≤ 300 ms y CLS ≤ 0,1' }
+          - text: LCP ≤ 2,5 s, INP ≤ 200 ms y CLS ≤ 0,1
+            correct: true
+          - text: LCP ≤ 4,0 s, INP ≤ 500 ms y CLS ≤ 0,25
+          - text: LCP ≤ 1,5 s, FID ≤ 100 ms y CLS ≤ 0,2
+          - text: TTFB ≤ 800 ms, TBT ≤ 300 ms y CLS ≤ 0,1
         explanation: Los umbrales «Bueno» vigentes al p75 son LCP ≤ 2,5 s, INP ≤ 200 ms y CLS ≤ 0,1. Las tres métricas deben aprobar en conjunto.
       - id: lcp-total-calc
         kind: numeric
-        prompt: 'En el p75 móvil de una ficha de producto, la imagen LCP registra TTFB = **{ttfb} ms**, resource load delay = **{loadDelay} ms**, resource load duration = **{loadDur} ms** y element render delay = **{renderDelay} ms**. ¿Cuál es el LCP total en segundos? (redondea a 2 decimales)'
+        prompt: En el p75 móvil de una ficha de producto, la imagen LCP registra TTFB = **{ttfb} ms**, resource load delay = **{loadDelay} ms**, resource load duration = **{loadDur} ms** y element render delay = **{renderDelay} ms**. ¿Cuál es el LCP total en segundos? (redondea a 2 decimales)
         vars:
-          ttfb: { min: 400, max: 900, step: 50 }
-          loadDelay: { min: 200, max: 600, step: 50 }
-          loadDur: { min: 500, max: 1000, step: 50 }
-          renderDelay: { min: 100, max: 500, step: 50 }
+          ttfb:
+            min: 400
+            max: 900
+            step: 50
+          loadDelay:
+            min: 200
+            max: 600
+            step: 50
+          loadDur:
+            min: 500
+            max: 1000
+            step: 50
+          renderDelay:
+            min: 100
+            max: 500
+            step: 50
         answer: round((ttfb + loadDelay + loadDur + renderDelay) / 1000, 2)
         tolerance: 0.01
         unit: s
@@ -39,12 +53,13 @@ content:
         explanation: Primero llega el primer byte del documento (TTFB), luego el navegador descubre y solicita la imagen (load delay), descarga sus bytes (load duration) y finalmente la pinta (render delay).
       - id: lcp-load-delay-cause
         kind: single
-        prompt: 'El desglose RUM de una landing muestra: TTFB = 350 ms, resource load delay = 1 450 ms, resource load duration = 420 ms y element render delay = 180 ms. ¿Qué acción ataca la causa raíz?'
+        prompt: "El desglose RUM de una landing muestra: TTFB = 350 ms, resource load delay = 1 450 ms, resource load duration = 420 ms y element render delay = 180 ms. ¿Qué acción ataca la causa raíz?"
         options:
-          - { text: 'Hacer descubrible la imagen LCP directamente en el HTML inicial en lugar de inyectarla tras cargar CSS o JS', correct: true }
-          - { text: 'Reemplazar el servidor por instancias con más CPU para bajar TTFB' }
-          - { text: 'Recomprimir la imagen de WebP a AVIF para ahorrar 30 KB' }
-          - { text: 'Añadir loading="lazy" a la imagen hero para acelerar el resto de la página' }
+          - text: Hacer descubrible la imagen LCP directamente en el HTML inicial en lugar de inyectarla tras cargar CSS o JS
+            correct: true
+          - text: Reemplazar el servidor por instancias con más CPU para bajar TTFB
+          - text: Recomprimir la imagen de WebP a AVIF para ahorrar 30 KB
+          - text: Añadir loading="lazy" a la imagen hero para acelerar el resto de la página
         explanation: El 60 % del tiempo está en resource load delay (1 450 ms). Eso indica que el navegador descubre la imagen demasiado tarde, no un fallo de servidor ni de peso de archivo.
       - id: lab-inp-myth
         kind: truefalse
@@ -55,39 +70,164 @@ content:
         kind: multiple
         prompt: ¿Qué afirmaciones distinguen correctamente el RUM propio frente a CrUX y al laboratorio?
         options:
-          - { text: 'El RUM propio refleja el efecto de un despliegue en minutos en lugar de esperar la ventana móvil de 28 días de CrUX', correct: true }
-          - { text: 'CrUX evalúa p75 móvil y escritorio por separado usando sesiones reales de usuarios de Chrome', correct: true }
-          - { text: 'Con web-vitals/attribution puedes capturar las subfases de LCP y el objetivo de la interacción en INP', correct: true }
-          - { text: 'Un 100 en Lighthouse escritorio garantiza aprobar Core Web Vitals en CrUX móvil' }
+          - text: El RUM propio refleja el efecto de un despliegue en minutos en lugar de esperar la ventana móvil de 28 días de CrUX
+            correct: true
+          - text: CrUX evalúa p75 móvil y escritorio por separado usando sesiones reales de usuarios de Chrome
+            correct: true
+          - text: Con web-vitals/attribution puedes capturar las subfases de LCP y el objetivo de la interacción en INP
+            correct: true
+          - text: Un 100 en Lighthouse escritorio garantiza aprobar Core Web Vitals en CrUX móvil
         explanation: El RUM propio da granularidad inmediata por release y atribución; CrUX es la referencia de 28 días de Google; Lighthouse no predice resultados de campo móviles.
       - id: inp-acronym
         kind: fill
-        prompt: 'La métrica Core Web Vital que reemplazó a FID para medir la capacidad de respuesta durante toda la sesión se abrevia con las siglas ________.'
-        accept: [INP, Interaction to Next Paint]
+        prompt: La métrica Core Web Vital que reemplazó a FID para medir la capacidad de respuesta durante toda la sesión se abrevia con las siglas ________.
+        accept:
+          - INP
+          - Interaction to Next Paint
         caseSensitive: false
         explanation: Interaction to Next Paint (INP) sustituyó a First Input Delay (FID) para evaluar todas las interacciones de la visita, no solo la primera.
+      - id: p75-why
+        kind: single
+        prompt: ¿Por qué se evalúan los Core Web Vitals en el p75 y no con la media?
+        options:
+          - text: La media se distorsiona con valores atípicos y la mediana oculta al 25 % de usuarios más lentos
+            correct: true
+          - text: Porque el p75 siempre da cifras mejores
+          - text: Porque CrUX no puede calcular medias
+          - text: Porque así lo exige el estándar HTTP
+        explanation: El p75 representa a tres de cada cuatro visitas sin que unos pocos valores extremos lo dominen.
+      - id: pass-rule
+        kind: single
+        prompt: En el p75 móvil, una página tiene LCP 2,1 s, INP 240 ms y CLS 0,05. ¿Aprueba Core Web Vitals?
+        options:
+          - text: "No: INP supera 200 ms y hay que aprobar las tres métricas"
+            correct: true
+          - text: "Sí: dos de tres métricas están en «Bueno»"
+          - text: "Sí: LCP es la única métrica que cuenta"
+          - text: No se puede saber sin Lighthouse
+        explanation: La evaluación exige las tres métricas en «Bueno» a la vez.
+      - id: safari-support
+        kind: single
+        prompt: ¿Desde cuándo se pueden medir LCP e INP en Safari?
+        options:
+          - text: Desde Safari 26.2, en diciembre de 2025
+            correct: true
+          - text: Desde Safari 14
+          - text: "Nunca: solo en Chromium"
+          - text: Solo en Safari para macOS, no en iOS
+        explanation: Con Safari 26.2, LCP e INP pasaron a estar disponibles en los tres motores principales.
+      - id: cls-support
+        kind: single
+        prompt: ¿Dónde se puede medir CLS con las API del navegador a fecha de este curso?
+        options:
+          - text: Solo en navegadores Chromium
+            correct: true
+          - text: En todos los navegadores principales
+          - text: Solo en Safari
+          - text: Solo en Firefox
+        explanation: CLS no formaba parte de Interop 2025; sigue siendo exclusivo de Chromium.
+      - id: crux-window
+        kind: single
+        prompt: ¿Qué periodo agrega CrUX para calcular el p75 de un sitio?
+        options:
+          - text: Una ventana móvil de 28 días
+            correct: true
+          - text: La última hora
+          - text: Un año natural
+          - text: Solo el último despliegue
+        explanation: Por eso CrUX tarda en reflejar una mejora y conviene validar antes con RUM propio.
+      - id: inp-phases
+        kind: single
+        prompt: ¿Qué tres fases forman la latencia de una interacción en INP?
+        options:
+          - text: Retraso de entrada, procesamiento y retraso de presentación
+            correct: true
+          - text: DNS, TCP y TLS
+          - text: TTFB, descarga y renderizado
+          - text: Parseo, compilación y ejecución
+        explanation: Las tres juntas deben caber en 200 ms en el p75.
+      - id: render-delay-causes
+        kind: multiple
+        prompt: ¿Qué causas inflan el *element render delay* del LCP?
+        options:
+          - text: Hojas de estilo que bloquean el renderizado
+            correct: true
+          - text: "*Scripts* síncronos en `<head>`"
+            correct: true
+          - text: Una hidratación pesada antes de pintar
+            correct: true
+          - text: Un servidor lento al responder el HTML
+          - text: Una imagen sin comprimir
+        explanation: El servidor lento es TTFB y la imagen pesada es *resource load duration*.
+      - id: validation-flow
+        kind: order
+        prompt: Ordena cómo validar una mejora de LCP de principio a fin.
+        steps:
+          - Detectar la regresión en el RUM móvil
+          - Desglosar LCP en sus cuatro subfases
+          - Reproducir la causa en laboratorio
+          - Desplegar la corrección
+          - Comprobar el p75 en el RUM en días
+          - Confirmar el cambio en CrUX semanas después
+        explanation: Campo para decidir, laboratorio para depurar y campo otra vez para validar.
+      - id: percentile
+        kind: fill
+        prompt: Los Core Web Vitals se evalúan en el percentil ______ de las visitas reales. (número)
+        accept:
+          - "75"
+          - p75
+        explanation: Móvil y escritorio se evalúan por separado.
+      - id: ttfb-share
+        kind: numeric
+        prompt: El LCP p75 de una página es **{lcp}** ms y su TTFB es **{ttfb}** ms. ¿Qué porcentaje del LCP corresponde al TTFB?
+        vars:
+          lcp:
+            min: 3000
+            max: 5000
+            step: 500
+          ttfb:
+            min: 600
+            max: 2400
+            step: 200
+        answer: round(ttfb / lcp * 100, 1)
+        tolerance: 0.5
+        unit: "%"
+        explanation: Porcentaje = TTFB / LCP × 100. Por encima del 40 %, empieza por el servidor o el CDN.
   en:
     title: Diagnosing with Core Web Vitals and RUM
-    intro: Apply p75 thresholds, distinguish field data from lab runs, and analyze LCP sub-parts.
-    itemsPerAttempt: 5
+    intro: 'A Lighthouse 98 and the results pages "Poor" in Search Console: the team argued about which number was real. Answer 10 random questions on thresholds, p75, CrUX, RUM and the LCP breakdown; the numbers change on every attempt.'
+    itemsPerAttempt: 10
     items:
       - id: cwv-thresholds
         kind: single
         prompt: Which combination meets the "Good" threshold for all three Core Web Vitals at p75 in CrUX?
         options:
-          - { text: 'LCP ≤ 2.5 s, INP ≤ 200 ms, and CLS ≤ 0.1', correct: true }
-          - { text: 'LCP ≤ 4.0 s, INP ≤ 500 ms, and CLS ≤ 0.25' }
-          - { text: 'LCP ≤ 1.5 s, FID ≤ 100 ms, and CLS ≤ 0.2' }
-          - { text: 'TTFB ≤ 800 ms, TBT ≤ 300 ms, and CLS ≤ 0.1' }
+          - text: LCP ≤ 2.5 s, INP ≤ 200 ms, and CLS ≤ 0.1
+            correct: true
+          - text: LCP ≤ 4.0 s, INP ≤ 500 ms, and CLS ≤ 0.25
+          - text: LCP ≤ 1.5 s, FID ≤ 100 ms, and CLS ≤ 0.2
+          - text: TTFB ≤ 800 ms, TBT ≤ 300 ms, and CLS ≤ 0.1
         explanation: The current "Good" thresholds at p75 are LCP ≤ 2.5 s, INP ≤ 200 ms, and CLS ≤ 0.1. All three metrics must pass together.
       - id: lcp-total-calc
         kind: numeric
-        prompt: 'At mobile p75 on a product page, the LCP image records TTFB = **{ttfb} ms**, resource load delay = **{loadDelay} ms**, resource load duration = **{loadDur} ms**, and element render delay = **{renderDelay} ms**. What is the total LCP in seconds? (round to 2 decimals)'
+        prompt: At mobile p75 on a product page, the LCP image records TTFB = **{ttfb} ms**, resource load delay = **{loadDelay} ms**, resource load duration = **{loadDur} ms**, and element render delay = **{renderDelay} ms**. What is the total LCP in seconds? (round to 2 decimals)
         vars:
-          ttfb: { min: 400, max: 900, step: 50 }
-          loadDelay: { min: 200, max: 600, step: 50 }
-          loadDur: { min: 500, max: 1000, step: 50 }
-          renderDelay: { min: 100, max: 500, step: 50 }
+          ttfb:
+            min: 400
+            max: 900
+            step: 50
+          loadDelay:
+            min: 200
+            max: 600
+            step: 50
+          loadDur:
+            min: 500
+            max: 1000
+            step: 50
+          renderDelay:
+            min: 100
+            max: 500
+            step: 50
         answer: round((ttfb + loadDelay + loadDur + renderDelay) / 1000, 2)
         tolerance: 0.01
         unit: s
@@ -103,12 +243,13 @@ content:
         explanation: First the initial document byte arrives (TTFB), then the browser discovers and requests the image (load delay), downloads its bytes (load duration), and finally paints it (render delay).
       - id: lcp-load-delay-cause
         kind: single
-        prompt: 'A landing page RUM breakdown shows TTFB = 350 ms, resource load delay = 1,450 ms, resource load duration = 420 ms, and element render delay = 180 ms. Which action targets the root cause?'
+        prompt: A landing page RUM breakdown shows TTFB = 350 ms, resource load delay = 1,450 ms, resource load duration = 420 ms, and element render delay = 180 ms. Which action targets the root cause?
         options:
-          - { text: 'Make the LCP image discoverable directly in the initial HTML instead of injecting it after CSS or JS loads', correct: true }
-          - { text: 'Upgrade server CPU instances to shave TTFB' }
-          - { text: 'Recompress the image from WebP to AVIF to save 30 KB' }
-          - { text: 'Add loading="lazy" to the hero image to speed up the rest of the page' }
+          - text: Make the LCP image discoverable directly in the initial HTML instead of injecting it after CSS or JS loads
+            correct: true
+          - text: Upgrade server CPU instances to shave TTFB
+          - text: Recompress the image from WebP to AVIF to save 30 KB
+          - text: Add loading="lazy" to the hero image to speed up the rest of the page
         explanation: 60% of the time sits in resource load delay (1,450 ms). That points to late discovery of the image, not server speed or file weight.
       - id: lab-inp-myth
         kind: truefalse
@@ -119,14 +260,127 @@ content:
         kind: multiple
         prompt: Which statements accurately distinguish first-party RUM from CrUX and lab testing?
         options:
-          - { text: 'First-party RUM shows the impact of a release within minutes instead of waiting for CrUX''s 28-day rolling window', correct: true }
-          - { text: 'CrUX evaluates mobile and desktop p75 separately using real Chrome user sessions', correct: true }
-          - { text: 'Using web-vitals/attribution lets you capture LCP sub-parts and the interaction target behind INP', correct: true }
-          - { text: 'A 100 desktop Lighthouse score guarantees passing Core Web Vitals in mobile CrUX' }
+          - text: First-party RUM shows the impact of a release within minutes instead of waiting for CrUX's 28-day rolling window
+            correct: true
+          - text: CrUX evaluates mobile and desktop p75 separately using real Chrome user sessions
+            correct: true
+          - text: Using web-vitals/attribution lets you capture LCP sub-parts and the interaction target behind INP
+            correct: true
+          - text: A 100 desktop Lighthouse score guarantees passing Core Web Vitals in mobile CrUX
         explanation: First-party RUM gives fast release-level attribution; CrUX is Google's 28-day reference; desktop Lighthouse cannot guarantee mobile field scores.
       - id: inp-acronym
         kind: fill
-        prompt: 'The Core Web Vital that replaced FID to measure responsiveness across the whole session is abbreviated as ________.'
-        accept: [INP, Interaction to Next Paint]
+        prompt: The Core Web Vital that replaced FID to measure responsiveness across the whole session is abbreviated as ________.
+        accept:
+          - INP
+          - Interaction to Next Paint
         caseSensitive: false
         explanation: Interaction to Next Paint (INP) replaced First Input Delay (FID) to capture responsiveness across all interactions during a visit, not just the first one.
+      - id: p75-why
+        kind: single
+        prompt: Why are Core Web Vitals evaluated at p75 rather than with the mean?
+        options:
+          - text: The mean is distorted by outliers and the median hides the slowest 25% of users
+            correct: true
+          - text: Because p75 always gives better figures
+          - text: Because CrUX cannot compute means
+          - text: Because the HTTP standard requires it
+        explanation: p75 represents three in four visits without a few extreme values dominating it.
+      - id: pass-rule
+        kind: single
+        prompt: At mobile p75, a page has LCP 2.1 s, INP 240 ms and CLS 0.05. Does it pass Core Web Vitals?
+        options:
+          - text: "No: INP exceeds 200 ms and all three metrics must pass"
+            correct: true
+          - text: 'Yes: two of the three metrics are "Good"'
+          - text: "Yes: LCP is the only metric that counts"
+          - text: It cannot be known without Lighthouse
+        explanation: The assessment requires all three metrics to be "Good" at once.
+      - id: safari-support
+        kind: single
+        prompt: Since when can LCP and INP be measured in Safari?
+        options:
+          - text: Since Safari 26.2, in December 2025
+            correct: true
+          - text: Since Safari 14
+          - text: "Never: Chromium only"
+          - text: Only in Safari for macOS, not on iOS
+        explanation: With Safari 26.2, LCP and INP became available in all three major engines.
+      - id: cls-support
+        kind: single
+        prompt: Where can CLS be measured with browser APIs as of this course?
+        options:
+          - text: Only in Chromium browsers
+            correct: true
+          - text: In all major browsers
+          - text: Only in Safari
+          - text: Only in Firefox
+        explanation: CLS was not part of Interop 2025; it is still Chromium-only.
+      - id: crux-window
+        kind: single
+        prompt: What period does CrUX aggregate to compute a site p75?
+        options:
+          - text: A rolling 28-day window
+            correct: true
+          - text: The last hour
+          - text: A calendar year
+          - text: Only the latest deploy
+        explanation: That is why CrUX is slow to reflect an improvement and you should validate sooner with your own RUM.
+      - id: inp-phases
+        kind: single
+        prompt: Which three phases make up an interaction latency in INP?
+        options:
+          - text: Input delay, processing and presentation delay
+            correct: true
+          - text: DNS, TCP and TLS
+          - text: TTFB, download and render
+          - text: Parse, compile and execute
+        explanation: Together they must fit in 200 ms at p75.
+      - id: render-delay-causes
+        kind: multiple
+        prompt: Which causes inflate the LCP *element render delay*?
+        options:
+          - text: Render-blocking stylesheets
+            correct: true
+          - text: Synchronous *scripts* in `<head>`
+            correct: true
+          - text: Heavy hydration before painting
+            correct: true
+          - text: A slow server responding with the HTML
+          - text: An uncompressed image
+        explanation: A slow server is TTFB and a heavy image is *resource load duration*.
+      - id: validation-flow
+        kind: order
+        prompt: Put the steps to validate an LCP improvement end to end in order.
+        steps:
+          - Detect the regression in mobile RUM
+          - Break LCP into its four sub-parts
+          - Reproduce the cause in the lab
+          - Deploy the fix
+          - Check p75 in RUM within days
+          - Confirm the change in CrUX weeks later
+        explanation: Field to decide, lab to debug and field again to validate.
+      - id: percentile
+        kind: fill
+        prompt: Core Web Vitals are evaluated at the ______ percentile of real visits. (number)
+        accept:
+          - "75"
+          - p75
+          - 75th
+        explanation: Mobile and desktop are evaluated separately.
+      - id: ttfb-share
+        kind: numeric
+        prompt: A page p75 LCP is **{lcp}** ms and its TTFB is **{ttfb}** ms. What percentage of LCP is TTFB?
+        vars:
+          lcp:
+            min: 3000
+            max: 5000
+            step: 500
+          ttfb:
+            min: 600
+            max: 2400
+            step: 200
+        answer: round(ttfb / lcp * 100, 1)
+        tolerance: 0.5
+        unit: "%"
+        explanation: Percentage = TTFB / LCP × 100. Above 40%, start with the server or CDN.

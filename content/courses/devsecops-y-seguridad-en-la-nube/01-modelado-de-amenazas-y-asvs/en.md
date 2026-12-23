@@ -2,57 +2,74 @@
 title: STRIDE threat modeling and OWASP ASVS 5.0
 slug: threat-modeling-and-owasp-asvs
 objective: Model threats with STRIDE on architecture changes and map verifiable controls to the right OWASP ASVS 5.0 level.
-minutes: 45
+minutes: 50
 ---
 
-## Incremental modeling on trust boundaries
+## The real-world situation
 
-Threat modeling fails when it becomes an annual document nobody reopens. In a DevSecOps workflow it runs **incrementally** on every RFC, ADR or Pull Request that changes a **trust boundary**: a new public endpoint, an authentication flow, a third-party integration, an IAM permission change or a new data store.
+Teresa leads application security at a fintech. The product team has built a new feature in six weeks: "pay by link". A merchant generates a link, the customer pays, the partner bank's gateway confirms the payment with a *webhook* and the system renders a PDF receipt from a URL holding the merchant's template. One week before launch, the external pentest finds fourteen problems, three of them critical: the *webhook* accepts unsigned requests, the PDF generator can read the cloud metadata service and anyone can see another merchant's link by changing an identifier.
 
-The **four questions** framework structures a focused 30-minute review:
+Fixing it delays the launch by a month. Teresa knows this is not a careless team: nobody asked what could go wrong while designing. The goal is to bring security into the conversation when drawing an arrow costs five minutes, not when changing it costs a month.
 
-1. **What are we working on?** Sketch a data flow diagram (DFD) with processes, data stores, external actors and the trust boundaries where privilege levels change.
-2. **What can go wrong?** Walk every flow crossing a boundary using **STRIDE**.
-3. **What are we going to do about it?** Mitigate with a concrete control, eliminate the risky design, transfer or accept the risk with an explicit owner and review date.
-4. **Did we do a good enough job?** Verify that every mitigation became an automated test or CI check and revisit the model after each incident.
+## The concept
 
-## STRIDE applied to cloud systems
+**Threat modeling.** It is a structured analysis of the design that answers four questions: what are we working on?, what can go wrong?, what are we going to do about it? and did we do a good job? It relies on a **data flow diagram** with processes, stores, flows and, above all, **trust boundaries**: the points where data moves from a controlled zone to one that is not, such as the internet, an external partner or a service with different permissions.
 
-| Letter | Threat | Violated property | Real cloud and CI/CD example |
-|---|---|---|---|
-| **S** | Spoofing | Authentication | Unverified webhook signature or OIDC token accepted without checking `iss` |
-| **T** | Tampering | Integrity | Altered container image or queue payload modified in transit |
-| **R** | Repudiation | Non-repudiation | IAM privilege escalation without an immutable CloudTrail audit entry |
-| **I** | Information Disclosure | Confidentiality | SSRF querying cloud metadata (`169.254.169.254`) or logs leaking tokens |
-| **D** | Denial of Service | Availability | Expensive endpoint lacking rate limits or per-tenant quotas |
-| **E** | Elevation of Privilege | Authorization | Broken object access (IDOR) or an IAM role with unrestricted `iam:PassRole` |
+**STRIDE.** It is a list of categories so you do not forget types of threat. Each one attacks a security property:
 
-## Turning threats into requirements with OWASP ASVS 5.0
-
-Listing threats without verification criteria produces vague tickets like "make the API secure". **OWASP ASVS 5.0** (released May 30, 2025) gives engineers a testable catalog of controls. This release restructured chapters, retired outdated rules and added dedicated sections for **OAuth/OIDC** and **self-contained tokens (JWT)**, aligning verification with distributed architectures.
-
-| Level | Scope and application profile | Verification method |
+| Threat | Property violated | Example in pay by link |
 |---|---|---|
-| **L1** | Minimum baseline for any web app or API | Verifiable through black-box testing without full source review |
-| **L2** | Recommended standard for production apps handling sensitive data or core business logic | Requires architecture, code and configuration review plus automated tests |
-| **L3** | High-assurance systems (core banking, healthcare, critical infrastructure) | Defense in depth, strict isolation and continuous formal threat modeling |
+| **S**poofing | Authenticity | An attacker sends a fake "payment confirmed" *webhook* |
+| **T**ampering | Integrity | The amount in the link is altered |
+| **R**epudiation | Non-repudiation | A merchant denies issuing a link and there is no record |
+| **I**nformation disclosure | Confidentiality | The PDF reads credentials from the metadata service |
+| **D**enial of service | Availability | Mass generation of heavy PDFs |
+| **E**levation of privilege | Authorization | A merchant sees other merchants' links by changing the ID |
 
-```yaml
-# Example: traceability entry in a payments webhook RFC
-threat: "S/T — Attacker forges webhook or replays a captured event"
-asvs_level: L2
-controls:
-  - "Verify HMAC-SHA256 signature using constant-time comparison"
-  - "Reject timestamps skewed > 300 s and store idempotency_key"
-verification: "tests/webhook-signature.spec.ts (blocks CI merge)"
-```
+**OWASP ASVS 5.0.** The *Application Security Verification Standard* turns threats into verifiable requirements. Version 5.0, published in May 2025, reorganizes the requirements and keeps three levels: **L1** is the minimum baseline for any application, **L2** is the recommended level for most applications handling sensitive data or transactions and **L3** is reserved for critical systems such as banking, healthcare or infrastructure. Every requirement has a versioned identifier, so it can be cited in a user story or an audit report without ambiguity.
 
-## Common antipatterns
+**When to model.** You do not need a day-long workshop for every change. You model when designing a new feature, when crossing a new trust boundary (a partner, an integration, a public endpoint) or when changing how something sensitive is authenticated or stored. For small changes, reviewing the existing diagram during design review is enough.
 
-- ✗ **Modeling once a year before an audit** → ✓ Run STRIDE on every change that creates or alters a trust boundary.
-- ✗ **Mandating ASVS L3 for low-risk internal tools** → ✓ Assign L1, L2 or L3 per component based on data classification and exposure.
-- ✗ **Closing a threat with a wiki note** → ✓ Link every control to an OWASP ASVS 5.0 requirement and an executable CI test.
+## Worked example
 
-:::callout[An unverified control is just wishful thinking]{type="key"}
-A threat is not mitigated when someone writes a requirement in a ticket; it is mitigated when an automated test or CI policy fails if a future commit removes that control.
+For the next feature, a refunds program, Teresa proposes a 90-minute session with the lead developer, the product manager and a platform engineer. They draw the diagram: merchant browser, refunds API, processing queue, partner bank *webhook*, receipt generator and database. They mark three trust boundaries: the internet, the partner bank and the generator, which makes outbound requests.
+
+They apply STRIDE element by element and get eleven threats. They prioritize them by impact and likelihood, and turn the top seven into requirements with acceptance criteria:
+
+- ***Webhook* spoofing:** HMAC signature with a timestamp, rejecting messages older than 5 minutes to block replays.
+- **Access to other merchants' refunds:** ownership check on every query, with an automated test that tries to read another merchant's refund.
+- **Metadata reads from the generator:** allowlist of domains and blocking of internal ranges.
+- **Repudiation:** immutable audit log of who creates and approves each refund.
+- **Endpoint abuse:** per-merchant rate limiting.
+
+Since the application moves money, the target is full ASVS level 2, with some level 3 requirements for authentication. Every requirement is linked in the *backlog* with its ASVS identifier and its test. The pentest of the new feature finds two minor issues, and the launch ships on time.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Consequence | Alternative |
+|---|---|---|
+| Leaving security for the final pentest | Costly last-minute redesigns | Model while designing, when change is cheap |
+| Modeling without trust boundaries | Untrusted inputs are overlooked | Mark where the trust level changes |
+| Threat lists without actions | A document nobody applies | Every prioritized threat becomes a requirement and a test |
+| Requiring L3 for everything | Disproportionate effort and abandonment | Choose the level from the system risk |
+| One huge workshop a year | The model goes stale | Lightweight reviews on every relevant change |
+
+## Professional judgment
+
+Threat modeling is a design conversation, not a security formality. Its value lies in the team that builds the system thinking like an attacker while it can still change the design. That is why it works better with developers, product and platform in the same room than with an expert working alone.
+
+Measure the result by the requirements it produces and the tests that verify them. ASVS provides the shared language so that "secure" stops being an opinion and becomes a list of checkable controls at the level the risk justifies.
+
+Start small: a diagram, STRIDE and one hour. An imperfect model made in time is worth more than a perfect one that arrives after launch.
+
+## Checklist
+
+- [ ] New features have a data flow diagram with trust boundaries.
+- [ ] STRIDE is applied to every element that crosses a boundary.
+- [ ] Threats are prioritized by impact and likelihood.
+- [ ] Every prioritized threat has an ASVS requirement and a test.
+- [ ] The target ASVS level is justified by the system risk.
+
+:::callout[Key idea]{type="key"}
+Ask what can go wrong while you design: draw the trust boundaries, walk STRIDE element by element and turn the priority threats into ASVS requirements with tests, at the level the risk justifies.
 :::

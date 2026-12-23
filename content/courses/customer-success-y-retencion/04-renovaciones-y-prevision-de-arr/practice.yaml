@@ -1,0 +1,314 @@
+type: CODE
+shared:
+  language: javascript
+  entry: forecastRenewals
+  visibleTests:
+    - name: Trimestre con riesgo concentrado en dos cuentas
+      args:
+        - - id: clinica-norte
+            arr: 120000
+            status: at_risk
+            contraction: 0
+            expansion: 0
+          - id: grupo-vega
+            arr: 80000
+            status: committed
+            contraction: 0
+            expansion: 20000
+          - id: logistica-sur
+            arr: 60000
+            status: likely
+            contraction: 10000
+            expansion: 0
+          - id: farmacias-luz
+            arr: 40000
+            status: churning
+            contraction: 0
+            expansion: 0
+          - id: hotel-mar
+            arr: 50000
+            status: at_risk
+            contraction: 0
+            expansion: 5000
+      expected:
+        accounts: 5
+        grr: 53.7
+        nrr: 60
+        worstCaseGrr: 22.9
+        atRiskArr: 210000
+        priority:
+          - clinica-norte
+          - hotel-mar
+        invalid: 0
+    - name: Empates de ARR en la lista de prioridad
+      args:
+        - - id: a-uno
+            arr: 30000
+            status: committed
+            contraction: 3000
+            expansion: 6000
+          - id: b-dos
+            arr: 30000
+            status: at_risk
+            contraction: 0
+            expansion: 0
+          - id: c-tres
+            arr: 45000
+            status: at_risk
+            contraction: 5000
+            expansion: 0
+          - id: d-cuatro
+            arr: 30000
+            status: at_risk
+            contraction: 0
+            expansion: 0
+      expected:
+        accounts: 4
+        grr: 49.6
+        nrr: 54.1
+        worstCaseGrr: 20
+        atRiskArr: 105000
+        priority:
+          - c-tres
+          - b-dos
+          - d-cuatro
+        invalid: 0
+    - name: Cuentas inválidas descartadas
+      args:
+        - - id: ok-1
+            arr: 50000
+            status: likely
+            contraction: 0
+            expansion: 10000
+          - id: ""
+            arr: 20000
+            status: likely
+            contraction: 0
+            expansion: 0
+          - id: bad-status
+            arr: 20000
+            status: maybe
+            contraction: 0
+            expansion: 0
+          - id: bad-contraction
+            arr: 10000
+            status: committed
+            contraction: 15000
+            expansion: 0
+          - id: bad-arr
+            arr: -5000
+            status: committed
+            contraction: 0
+            expansion: 0
+      expected:
+        accounts: 1
+        grr: 80
+        nrr: 96
+        worstCaseGrr: 0
+        atRiskArr: 0
+        priority: []
+        invalid: 4
+    - name: Sin cuentas válidas
+      args:
+        - []
+      expected:
+        accounts: 0
+        grr: null
+        nrr: null
+        worstCaseGrr: null
+        atRiskArr: 0
+        priority: []
+        invalid: 0
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values:
+          - - id: clinica-norte
+              arr: 120000
+              status: at_risk
+              contraction: 0
+              expansion: 0
+            - id: grupo-vega
+              arr: 80000
+              status: committed
+              contraction: 0
+              expansion: 20000
+            - id: logistica-sur
+              arr: 60000
+              status: likely
+              contraction: 10000
+              expansion: 0
+            - id: farmacias-luz
+              arr: 40000
+              status: churning
+              contraction: 0
+              expansion: 0
+            - id: hotel-mar
+              arr: 50000
+              status: at_risk
+              contraction: 0
+              expansion: 5000
+          - - id: a-uno
+              arr: 30000
+              status: committed
+              contraction: 3000
+              expansion: 6000
+            - id: b-dos
+              arr: 30000
+              status: at_risk
+              contraction: 0
+              expansion: 0
+            - id: c-tres
+              arr: 45000
+              status: at_risk
+              contraction: 5000
+              expansion: 0
+            - id: d-cuatro
+              arr: 30000
+              status: at_risk
+              contraction: 0
+              expansion: 0
+          - - id: ok-1
+              arr: 50000
+              status: likely
+              contraction: 0
+              expansion: 10000
+            - id: ""
+              arr: 20000
+              status: likely
+              contraction: 0
+              expansion: 0
+            - id: bad-status
+              arr: 20000
+              status: maybe
+              contraction: 0
+              expansion: 0
+            - id: bad-contraction
+              arr: 10000
+              status: committed
+              contraction: 15000
+              expansion: 0
+            - id: bad-arr
+              arr: -5000
+              status: committed
+              contraction: 0
+              expansion: 0
+          - - id: solo
+              arr: 100000
+              status: committed
+              contraction: 0
+              expansion: 25000
+          - []
+          - - id: clinica-norte
+              arr: 120000
+              status: at_risk
+              contraction: 0
+              expansion: 0
+            - id: b-dos
+              arr: 30000
+              status: at_risk
+              contraction: 0
+              expansion: 0
+            - id: solo
+              arr: 100000
+              status: committed
+              contraction: 0
+              expansion: 25000
+    edgeCases:
+      - args:
+          - - id: solo
+              arr: 100000
+              status: committed
+              contraction: 0
+              expansion: 25000
+      - args:
+          - null
+      - args:
+          - - id: x
+              arr: 0
+              status: committed
+              contraction: 0
+              expansion: 0
+    reference: |-
+      function forecastRenewals(accounts) {
+        if (!Array.isArray(accounts)) return { error: 'invalid_input' };
+        const PROBABILITY = { committed: 1, likely: 0.8, at_risk: 0.4, churning: 0 };
+        const isAmount = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+        const valid = [];
+        let invalid = 0;
+        for (const a of accounts) {
+          const ok = a && typeof a.id === 'string' && a.id !== '' && isAmount(a.arr) && a.arr > 0
+            && Object.hasOwn(PROBABILITY, a.status) && isAmount(a.contraction) && a.contraction <= a.arr
+            && isAmount(a.expansion);
+          if (ok) valid.push(a); else invalid += 1;
+        }
+        const atRisk = valid.filter((a) => a.status === 'at_risk' || a.status === 'churning');
+        const atRiskArr = atRisk.reduce((s, a) => s + a.arr, 0);
+        const priority = valid
+          .filter((a) => a.status === 'at_risk')
+          .sort((x, y) => y.arr - x.arr || (x.id < y.id ? -1 : 1))
+          .map((a) => a.id);
+        const base = valid.reduce((s, a) => s + a.arr, 0);
+        if (base === 0) return { accounts: 0, grr: null, nrr: null, worstCaseGrr: null, atRiskArr: 0, priority: [], invalid };
+        const pct = (v) => Math.round((v / base) * 1000) / 10;
+        let retained = 0;
+        let net = 0;
+        let worst = 0;
+        for (const a of valid) {
+          const p = PROBABILITY[a.status];
+          retained += p * (a.arr - a.contraction);
+          net += p * (a.arr - a.contraction + a.expansion);
+          if (a.status === 'committed') worst += a.arr - a.contraction;
+        }
+        return { accounts: valid.length, grr: pct(retained), nrr: pct(net), worstCaseGrr: pct(worst), atRiskArr, priority, invalid };
+      }
+content:
+  es:
+    title: La previsión de renovaciones del trimestre
+    instructions: |-
+      **Contexto:** Noemí dirige Customer Success en una empresa SaaS. Cada trimestre, la dirección financiera pregunta «¿qué GRR y NRR vamos a cerrar?» y el equipo responde con intuiciones. Noemí quiere una previsión ponderada por el estado de cada renovación, un escenario pesimista y la lista de cuentas en riesgo ordenada por ARR para decidir dónde poner el tiempo de los CSM. Vas a programarla.
+
+      Escribe `forecastRenewals(accounts)`. Cada cuenta que renueva este trimestre tiene `id` (texto), `arr` (ARR actual), `status`, `contraction` (ARR que se perderá por reducción si renueva) y `expansion` (ARR adicional previsto si renueva).
+
+      1. **Entrada inválida:** si `accounts` no es un array, devuelve `{ error: 'invalid_input' }`.
+      2. **Cuentas válidas:** `id` texto no vacío; `arr` número finito mayor que 0; `status` uno de `committed`, `likely`, `at_risk` o `churning`; `contraction` y `expansion` números finitos mayores o iguales que 0, con `contraction <= arr`. Las demás se descartan y se cuentan en `invalid`.
+      3. **Probabilidad de renovación:** `committed` 1; `likely` 0,8; `at_risk` 0,4; `churning` 0.
+      4. **Base** = suma del `arr` de las cuentas válidas.
+      5. **GRR previsto** = Σ probabilidad × (`arr` − `contraction`) ÷ base × 100.
+      6. **NRR previsto** = Σ probabilidad × (`arr` − `contraction` + `expansion`) ÷ base × 100.
+      7. **GRR pesimista** (`worstCaseGrr`): solo renuevan las `committed`: Σ (`arr` − `contraction`) de esas cuentas ÷ base × 100.
+      8. Redondea los tres porcentajes a 1 decimal.
+      9. **`atRiskArr`**: suma del `arr` de las cuentas `at_risk` y `churning`.
+      10. **`priority`**: `id` de las cuentas `at_risk` ordenados por `arr` descendente y, a igualdad, por `id` ascendente.
+      11. Si la base es 0, devuelve `grr`, `nrr` y `worstCaseGrr` como `null`.
+
+      Devuelve `{ accounts, grr, nrr, worstCaseGrr, atRiskArr, priority, invalid }`, donde `accounts` es el número de cuentas válidas.
+    starter: |
+      function forecastRenewals(accounts) {
+        // 1. Validar  2. Probabilidades  3. Base  4. GRR, NRR y pesimista  5. ARR en riesgo y prioridad
+      }
+  en:
+    title: The quarterly renewal forecast
+    instructions: |-
+      **Context:** Noemí leads Customer Success at a SaaS company. Every quarter, finance asks "what GRR and NRR will we close?" and the team answers with gut feelings. Noemí wants a forecast weighted by each renewal's status, a worst-case scenario and the list of at-risk accounts sorted by ARR to decide where CSM time goes. You are going to program it.
+
+      Write `forecastRenewals(accounts)`. Each account renewing this quarter has `id` (text), `arr` (current ARR), `status`, `contraction` (ARR to be lost through downgrade if it renews) and `expansion` (additional ARR expected if it renews).
+
+      1. **Invalid input:** if `accounts` is not an array, return `{ error: 'invalid_input' }`.
+      2. **Valid accounts:** `id` non-empty text; `arr` finite number greater than 0; `status` one of `committed`, `likely`, `at_risk` or `churning`; `contraction` and `expansion` finite numbers greater than or equal to 0, with `contraction <= arr`. Others are discarded and counted in `invalid`.
+      3. **Renewal probability:** `committed` 1; `likely` 0.8; `at_risk` 0.4; `churning` 0.
+      4. **Base** = sum of `arr` across valid accounts.
+      5. **Forecast GRR** = Σ probability × (`arr` − `contraction`) ÷ base × 100.
+      6. **Forecast NRR** = Σ probability × (`arr` − `contraction` + `expansion`) ÷ base × 100.
+      7. **Worst-case GRR** (`worstCaseGrr`): only `committed` accounts renew: Σ (`arr` − `contraction`) for those accounts ÷ base × 100.
+      8. Round all three percentages to 1 decimal.
+      9. **`atRiskArr`**: sum of `arr` for `at_risk` and `churning` accounts.
+      10. **`priority`**: `id`s of `at_risk` accounts sorted by `arr` descending and, for ties, by `id` ascending.
+      11. If the base is 0, return `grr`, `nrr` and `worstCaseGrr` as `null`.
+
+      Return `{ accounts, grr, nrr, worstCaseGrr, atRiskArr, priority, invalid }`, where `accounts` is the number of valid accounts.
+    starter: |
+      function forecastRenewals(accounts) {
+        // 1. Validate  2. Probabilities  3. Base  4. GRR, NRR and worst case  5. At-risk ARR and priority
+      }

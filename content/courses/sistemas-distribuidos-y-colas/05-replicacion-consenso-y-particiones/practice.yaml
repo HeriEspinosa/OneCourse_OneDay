@@ -1,0 +1,345 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Replicación y consenso en la práctica
+    intro: Un fallo de red dejó dos primarios aceptando escrituras y se vendieron 340 unidades que no existían. Responde 10 preguntas al azar sobre replicación, consistencia, quórums, consenso y fencing; los números cambian en cada intento.
+    itemsPerAttempt: 10
+    items:
+      - id: async-loss
+        kind: single
+        prompt: Con replicación asíncrona, ¿qué se pierde si el primario cae?
+        options:
+          - text: Las escrituras confirmadas que aún no habían llegado a la réplica
+            correct: true
+          - text: Nada, porque la réplica siempre está al día
+          - text: Solo las lecturas en curso
+          - text: El esquema de la base de datos
+        explanation: El retraso de replicación determina el RPO real.
+      - id: cap-partition
+        kind: single
+        prompt: Según CAP, ¿qué debe elegir un sistema durante una partición de red?
+        options:
+          - text: Entre seguir respondiendo o garantizar que no hay datos contradictorios
+            correct: true
+          - text: Entre cifrar o no los datos
+          - text: Entre SQL y NoSQL
+          - text: "Nada: puede garantizarlo todo"
+        explanation: PACELC añade el compromiso entre latencia y consistencia sin partición.
+      - id: split-brain
+        kind: single
+        prompt: ¿Qué evita que un primario aislado siga aceptando escrituras tras una partición?
+        options:
+          - text: Que el liderazgo dependa de la mayoría de un clúster de consenso
+            correct: true
+          - text: Un *timeout* más largo en el *script* de conmutación
+          - text: Más réplicas asíncronas
+          - text: Reiniciar el primario cada hora
+        explanation: En minoría, pierde el liderazgo y deja de escribir.
+      - id: fencing
+        kind: single
+        prompt: ¿Qué hace un *fencing token*?
+        options:
+          - text: Hace que el almacenamiento rechace escrituras de un líder con un número menor al último visto
+            correct: true
+          - text: Cifra la conexión entre réplicas
+          - text: Acelera la elección de líder
+          - text: Comprime el registro de replicación
+        explanation: Protege frente a líderes antiguos que no saben que ya no lo son.
+      - id: read-your-writes
+        kind: fill
+        prompt: "Un cliente compra y la página sigue mostrando el stock antiguo porque lee de una réplica. ¿Qué garantía de sesión falta? (en inglés: read your ...)"
+        accept:
+          - writes
+          - read your writes
+          - read-your-writes
+        explanation: Esa lectura debe ir al primario durante un tiempo tras la escritura.
+      - id: even-nodes
+        kind: single
+        prompt: ¿Por qué no compensa un clúster de consenso de 4 nodos frente a uno de 3?
+        options:
+          - text: Porque ambos toleran solo 1 caída y el de 4 cuesta más
+            correct: true
+          - text: Porque 4 nodos no pueden elegir líder
+          - text: Porque Raft exige exactamente 3 nodos
+          - text: Porque 4 nodos duplican la latencia
+        explanation: "La mayoría de 4 es 3: tolera la misma caída que 3 nodos."
+      - id: strong-data
+        kind: multiple
+        prompt: ¿Qué datos suelen necesitar consistencia fuerte?
+        options:
+          - text: El stock al confirmar una venta
+            correct: true
+          - text: El saldo de una cuenta
+            correct: true
+          - text: El contador de visitas de un producto
+          - text: Las recomendaciones personalizadas
+          - text: El número de «me gusta» de una reseña
+        explanation: Pagar latencia por consistencia solo donde importa.
+      - id: failover-flow
+        kind: order
+        prompt: Ordena lo que ocurre cuando el primario queda aislado en una partición minoritaria con Patroni y etcd.
+        steps:
+          - El primario deja de poder renovar su *lock* de liderazgo
+          - Pierde el liderazgo y deja de aceptar escrituras
+          - La mayoría detecta que no hay líder
+          - Se elige un nuevo primario entre las réplicas al día
+          - Los clientes se reconectan al nuevo primario
+        explanation: El liderazgo nunca existe en dos sitios a la vez.
+      - id: raft
+        kind: fill
+        prompt: Cita un algoritmo de consenso muy usado, por ejemplo en etcd y en KRaft.
+        accept:
+          - Raft
+          - raft
+          - Paxos
+          - paxos
+        explanation: Ambos necesitan una mayoría para avanzar.
+      - id: quorum-rule
+        kind: truefalse
+        prompt: Con N = 3 réplicas, W = 2 y R = 2, toda lectura toca al menos una réplica con la última escritura.
+        answer: true
+        explanation: R + W = 4 > 3.
+      - id: tolerated-failures
+        kind: numeric
+        prompt: Un clúster de consenso tiene **{n}** nodos. ¿Cuántos fallos simultáneos tolera manteniendo la mayoría?
+        vars:
+          n:
+            min: 3
+            max: 9
+            step: 2
+        answer: floor((n - 1) / 2)
+        tolerance: 0
+        unit: nodos
+        explanation: Tolerancia = ⌊(N − 1) / 2⌋.
+      - id: majority-size
+        kind: numeric
+        prompt: En un clúster de **{n}** nodos, ¿cuántos forman la mayoría mínima?
+        vars:
+          n:
+            min: 3
+            max: 9
+            step: 1
+        answer: floor(n / 2) + 1
+        tolerance: 0
+        unit: nodos
+        explanation: Mayoría = ⌊N / 2⌋ + 1.
+      - id: lag-loss
+        kind: numeric
+        prompt: Un primario recibe **{wps}** escrituras/s y la réplica asíncrona va **{lag}** s por detrás. ¿Cuántas escrituras confirmadas se perderían si el primario cayera ahora?
+        vars:
+          wps:
+            min: 100
+            max: 1000
+            step: 100
+          lag:
+            min: 1
+            max: 10
+            step: 1
+        answer: wps * lag
+        tolerance: 0.5
+        unit: escrituras
+        explanation: Pérdida aproximada = escrituras por segundo × retraso.
+      - id: quorum-read
+        kind: numeric
+        prompt: Con **{n}** réplicas y escrituras confirmadas en **{w}**, ¿cuál es el número mínimo de réplicas que debe consultar cada lectura para cumplir `R + W > N`?
+        vars:
+          n:
+            min: 3
+            max: 7
+            step: 2
+          w:
+            min: 2
+            max: 3
+            step: 1
+        answer: n - w + 1
+        tolerance: 0
+        unit: réplicas
+        explanation: R mínimo = N − W + 1.
+      - id: consistency-decision
+        kind: order
+        prompt: Ordena cómo decidir la consistencia de un dato.
+        steps:
+          - Identificar qué pasa si se lee un valor antiguo
+          - Estimar cuánto retraso tolera el negocio
+          - Elegir el modelo de consistencia
+          - Decidir de dónde se lee y cómo se replica
+          - Medir el retraso real y alertar sobre él
+        explanation: La consistencia se decide por dato, no por sistema.
+      - id: partitions-rare
+        kind: truefalse
+        prompt: Las particiones de red son tan raras que no merece la pena diseñar para ellas.
+        answer: false
+        explanation: Ocurren entre zonas, centros de datos y dentro de un clúster.
+  en:
+    title: Replication and consensus in practice
+    intro: A network failure left two primaries accepting writes and 340 nonexistent units were sold. Answer 10 random questions on replication, consistency, quorums, consensus and fencing; the numbers change on every attempt.
+    itemsPerAttempt: 10
+    items:
+      - id: async-loss
+        kind: single
+        prompt: With asynchronous replication, what is lost if the primary fails?
+        options:
+          - text: Confirmed writes that had not yet reached the replica
+            correct: true
+          - text: Nothing, the replica is always up to date
+          - text: Only in-flight reads
+          - text: The database schema
+        explanation: Replication lag determines the real RPO.
+      - id: cap-partition
+        kind: single
+        prompt: According to CAP, what must a system choose during a network partition?
+        options:
+          - text: Between keeping responding and guaranteeing there is no contradictory data
+            correct: true
+          - text: Between encrypting the data or not
+          - text: Between SQL and NoSQL
+          - text: "Nothing: it can guarantee everything"
+        explanation: PACELC adds the latency versus consistency trade-off without a partition.
+      - id: split-brain
+        kind: single
+        prompt: What keeps an isolated primary from accepting writes after a partition?
+        options:
+          - text: Making leadership depend on the majority of a consensus cluster
+            correct: true
+          - text: A longer timeout in the failover *script*
+          - text: More asynchronous replicas
+          - text: Restarting the primary every hour
+        explanation: In the minority, it loses leadership and stops writing.
+      - id: fencing
+        kind: single
+        prompt: What does a *fencing token* do?
+        options:
+          - text: It makes storage reject writes from a leader carrying a number lower than the last one seen
+            correct: true
+          - text: It encrypts the connection between replicas
+          - text: It speeds up leader election
+          - text: It compresses the replication log
+        explanation: It protects against old leaders that do not know they no longer lead.
+      - id: read-your-writes
+        kind: fill
+        prompt: A customer buys and the page still shows the old stock because it reads from a replica. Which session guarantee is missing? (read your ...)
+        accept:
+          - writes
+          - read your writes
+          - read-your-writes
+        explanation: That read must go to the primary for a while after the write.
+      - id: even-nodes
+        kind: single
+        prompt: Why is a 4-node consensus cluster not worth it over a 3-node one?
+        options:
+          - text: Both tolerate only 1 failure and the 4-node one costs more
+            correct: true
+          - text: Because 4 nodes cannot elect a leader
+          - text: Because Raft requires exactly 3 nodes
+          - text: Because 4 nodes double latency
+        explanation: "The majority of 4 is 3: it tolerates the same failure as 3 nodes."
+      - id: strong-data
+        kind: multiple
+        prompt: Which data usually needs strong consistency?
+        options:
+          - text: Stock when confirming a sale
+            correct: true
+          - text: An account balance
+            correct: true
+          - text: A product view counter
+          - text: Personalized recommendations
+          - text: The number of likes on a review
+        explanation: Pay latency for consistency only where it matters.
+      - id: failover-flow
+        kind: order
+        prompt: Put what happens when the primary is isolated in a minority partition with Patroni and etcd in order.
+        steps:
+          - The primary can no longer renew its leadership *lock*
+          - It loses leadership and stops accepting writes
+          - The majority detects there is no leader
+          - A new primary is elected among the up-to-date replicas
+          - Clients reconnect to the new primary
+        explanation: Leadership never exists in two places at once.
+      - id: raft
+        kind: fill
+        prompt: Name a widely used consensus algorithm, for example in etcd and KRaft.
+        accept:
+          - Raft
+          - raft
+          - Paxos
+          - paxos
+        explanation: Both need a majority to make progress.
+      - id: quorum-rule
+        kind: truefalse
+        prompt: With N = 3 replicas, W = 2 and R = 2, every read touches at least one replica holding the latest write.
+        answer: true
+        explanation: R + W = 4 > 3.
+      - id: tolerated-failures
+        kind: numeric
+        prompt: A consensus cluster has **{n}** nodes. How many simultaneous failures does it tolerate while keeping a majority?
+        vars:
+          n:
+            min: 3
+            max: 9
+            step: 2
+        answer: floor((n - 1) / 2)
+        tolerance: 0
+        unit: nodes
+        explanation: Tolerance = ⌊(N − 1) / 2⌋.
+      - id: majority-size
+        kind: numeric
+        prompt: In a cluster of **{n}** nodes, how many form the minimum majority?
+        vars:
+          n:
+            min: 3
+            max: 9
+            step: 1
+        answer: floor(n / 2) + 1
+        tolerance: 0
+        unit: nodes
+        explanation: Majority = ⌊N / 2⌋ + 1.
+      - id: lag-loss
+        kind: numeric
+        prompt: A primary receives **{wps}** writes/s and the asynchronous replica is **{lag}** s behind. How many confirmed writes would be lost if the primary failed now?
+        vars:
+          wps:
+            min: 100
+            max: 1000
+            step: 100
+          lag:
+            min: 1
+            max: 10
+            step: 1
+        answer: wps * lag
+        tolerance: 0.5
+        unit: writes
+        explanation: Approximate loss = writes per second × lag.
+      - id: quorum-read
+        kind: numeric
+        prompt: With **{n}** replicas and writes confirmed on **{w}**, what is the minimum number of replicas each read must query to satisfy `R + W > N`?
+        vars:
+          n:
+            min: 3
+            max: 7
+            step: 2
+          w:
+            min: 2
+            max: 3
+            step: 1
+        answer: n - w + 1
+        tolerance: 0
+        unit: replicas
+        explanation: Minimum R = N − W + 1.
+      - id: consistency-decision
+        kind: order
+        prompt: Put how to decide the consistency of a piece of data in order.
+        steps:
+          - Identify what happens if a stale value is read
+          - Estimate how much lag the business tolerates
+          - Choose the consistency model
+          - Decide where reads come from and how it is replicated
+          - Measure the real lag and alert on it
+        explanation: Consistency is decided per piece of data, not per system.
+      - id: partitions-rare
+        kind: truefalse
+        prompt: Network partitions are so rare that designing for them is not worth it.
+        answer: false
+        explanation: They happen between zones, data centers and inside a cluster.

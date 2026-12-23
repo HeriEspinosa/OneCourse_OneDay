@@ -2,41 +2,78 @@
 title: The kernel of good strategy versus bad strategy
 slug: the-strategy-kernel
 objective: Diagnose hallmarks of bad strategy and formulate a Richard Rumelt strategy kernel uniting diagnosis, guiding policy, and coherent actions.
-minutes: 45
+minutes: 50
 ---
 
-## Why strategic plans fail before execution starts
+## The real-world situation
 
-Most documents labeled "strategy" fail before a single line of code ships or a campaign launches: they are financial wish lists or political compromises stitched together to keep every VP happy. **Richard Rumelt**, UCLA professor emeritus and author of *Good Strategy Bad Strategy* (2011) and *The Crux* (2022), showed that bad strategy is not merely weak strategy—it is the active avoidance of hard choices.
+Paula is the CEO of Vialtrak, a fleet management software for mid-sized transport companies. The leadership team has just approved the "2027 Strategic Plan": twenty slides with the mission, a vision to "lead the digital transformation of transport," a target of 40% growth in recurring revenue and twelve initiatives, one per director. Six months later, no initiative has made enough progress, sales keeps signing custom integrations that block engineering, and growth stands at 9%. When Paula asks what the strategy actually said, nobody can answer in one sentence.
 
-Rumelt identifies four unmistakable hallmarks of **bad strategy**:
+The problem is not execution. The document contained no decisions: it was a wish list.
 
-- **Fluff:** inflated buzzwords that mimic analytical rigor while saying nothing actionable ("become the agile leader in customer-centric synergies").
-- **Failure to face the challenge:** stating ambitions without naming the specific obstacle blocking growth, retention, or margin.
-- **Mistaking goals for strategy:** declaring "grow ARR 35% and push churn under 3%" names a desired scoreboard, not the lever that overcomes market resistance.
-- **Bad strategic objectives:** bundling conflicting initiatives under "everything is priority one," spreading scarce capacity too thin to reach critical mass.
+## The concept
 
-## The kernel of good strategy
+**Richard Rumelt**, professor emeritus at UCLA and author of *Good Strategy Bad Strategy* (2011) and *The Crux* (2022), argues that bad strategy is not weak strategy but the absence of hard choices. Rumelt identifies four hallmarks of **bad strategy**:
 
-Operational strategy concentrates force on the **crux**—the bottleneck that is both highest-stakes and actually addressable. Rumelt distills its structure into three inseparable parts called the **strategy kernel**:
+- **Fluff:** inflated phrases that sound deep and say nothing ("be the agile leader in customer-centric solutions").
+- **Failure to face the challenge:** describing aspirations without naming the specific obstacle that blocks growth.
+- **Mistaking goals for strategy:** "grow 40%" is a destination, not the way to get there.
+- **Disconnected objectives:** a list of unrelated priorities where everything is critical and nothing gets enough resources.
 
-| Element | Exact purpose | B2B SaaS example | Common failure mode |
+By contrast, good strategy focuses on the **crux**: the most important problem that can also be solved. Rumelt describes its structure with three inseparable parts, the **strategy kernel**:
+
+| Element | What it does | Example | Common failure |
 |---|---|---|---|
-| **Diagnosis** | Simplifies reality by naming the central bottleneck backed by evidence | We lose 28% of mid-market accounts before day 90 because onboarding takes 9 weeks and depends on bespoke engineering scripts | Listing fifteen symptoms without isolating the root constraint |
-| **Guiding policy** | Sets the overall approach and explicit trade-offs to tackle the diagnosis | Standardize self-serve onboarding around 3 core connectors and freeze bespoke enterprise integrations for two quarters | Promising to serve every segment and custom request simultaneously |
-| **Coherent actions** | Mutually reinforcing investments, rules, and initiatives designed to amplify one another | Product ships guided setup; Engineering retires ad-hoc scripts for declarative webhooks; Sales drops custom SLA clauses and pays commission on activated accounts | Rewarding Sales for custom deals that derail the product roadmap |
+| **Diagnosis** | Names the central obstacle with data and simplifies the situation | 30% of mid-sized customers cancel before day 90 because implementation takes nine weeks | Listing fifteen symptoms without choosing the main cause |
+| **Guiding policy** | Defines the approach and the trade-offs used to tackle the diagnosis | Standard implementation on three key integrations; no custom integrations for two quarters | Promising to serve every segment and request |
+| **Coherent actions** | Investments, rules and projects that reinforce each other | Product builds guided setup; engineering retires custom work; sales earns commission per activated account | Rewarding sales for closing exceptions that break the roadmap |
 
-### Coherence as a force multiplier
+**Coherence multiplies force.** One area's actions cannot sabotage another's. If engineering spends the quarter standardizing, but sales still earns incentives on contracts with customizations, the effort cancels out.
 
-Coherence demands that incentives and rules across teams reinforce rather than cancel each other. If Engineering spends the quarter standardizing the platform while Sales still earns commissions on bespoke contracts, execution grinds to a halt.
+**The opposite test.** A real guiding policy has a reasonable opposite that a smart competitor might choose. "Fast, standard implementation" has the opposite "custom implementation for large accounts": both are viable strategies. The opposite of "deliver excellent service," however, is absurd, so that phrase is a slogan.
 
-Contrast these common antipatterns with operational clarity:
+**Strategy is not planning.** A budget or a roadmap allocates resources; strategy decides where to concentrate them and what to give up. Without trade-offs there is no strategy.
 
-- ✗ **Goal masquerading as strategy:** "Reach $40M ARR and an NPS of 65 through operational excellence and continuous innovation."
-- ✓ **Guiding policy with explicit trade-off:** "Win 50-to-250-seat accounts through sub-48-hour self-serve deployment, declining custom implementation contracts through Q1–Q2."
-- ✗ **Unfocused wish list:** "Launch a native mobile app, enter four European markets, migrate our ERP, and roll out AI assistants in parallel."
-- ✓ **Focus on the crux:** "Allocate 70% of Product and Engineering capacity to cutting time-to-first-value from 9 weeks to 5 days before opening new markets."
+## Worked example
 
-:::callout[The opposite test]{type="key"}
-Stress-test your guiding policy by flipping it. If the opposite sounds absurd ("deliver bad service" or "ignore customers"), you wrote a slogan, not a strategy. A real guiding policy has a plausible opposite a smart competitor could rationally pursue—"standardized self-serve onboarding" versus "white-glove custom enterprise deployment."
+Paula brings the leadership team together and rebuilds the plan in three steps:
+
+1. **Diagnosis.** The team analyzes the past year's cancellations. 64% of early cancellations are customers who take more than six weeks to connect their route planning system and leave before seeing value. That is the crux: it is critical (it explains most churn) and solvable (two systems account for 80% of cases).
+2. **Guiding policy.** "Get a mid-sized customer up and running in under 72 hours with the two most common systems, giving up new niche integrations and custom development for the first half of the year." The opposite—"custom integrations for every large customer"—is a plausible strategy, so the sentence passes the test.
+3. **Coherent actions.**
+   - Product builds a connection wizard.
+   - Engineering publishes integration templates and stops accepting custom work.
+   - Sales earns commission when the account is active at day 14, not at signature.
+   - Customer support creates a launch team for the first 72 hours.
+
+Of the twelve original initiatives, nine are paused. The 40% target stays as an aspiration but is no longer "the strategy." By year-end, implementation time has fallen to four days and early cancellations have halved.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Presenting a financial target as strategy | It does not explain how the obstacle will be overcome | Start with the diagnosis of the obstacle |
+| One initiative per director | Resources are split by internal politics, not impact | Concentrate resources on the crux |
+| A diagnosis with fifteen symptoms | Nobody knows what to tackle first | Choose the most important, solvable cause |
+| A guiding policy without trade-offs | Everything remains a priority | Write down explicitly what will not be done |
+| Incentives that contradict the policy | Areas sabotage each other | Review each area's commissions and targets |
+| Phrases whose opposite is absurd | They are slogans, not decisions | Apply the opposite test |
+
+## Professional judgment
+
+People who craft strategy with judgment understand the problem before proposing solutions and rely on data to choose a single central obstacle. They write the guiding policy with clear trade-offs, even when part of the leadership team is uncomfortable, and check that its opposite is a reasonable alternative. They make sure each area's actions reinforce each other, incentives included. They separate strategy from goals and budgets, and explain the strategy in one sentence anyone on the team can repeat. If the diagnosis changes, they review the whole kernel instead of adding initiatives.
+
+## Checklist
+
+- [ ] The diagnosis names a central obstacle with data.
+- [ ] The obstacle is important and also solvable.
+- [ ] The guiding policy includes explicit trade-offs.
+- [ ] The opposite of the guiding policy is a plausible alternative.
+- [ ] Each area's actions reinforce each other.
+- [ ] Incentives do not contradict the guiding policy.
+- [ ] Financial targets are not presented as strategy.
+- [ ] The strategy can be explained in one sentence.
+
+:::callout[Key idea]{type="key"}
+Good strategy names the main obstacle, chooses an approach with explicit trade-offs and coordinates actions that reinforce each other. Without a diagnosis and trade-offs, there is only a wish list.
 :::

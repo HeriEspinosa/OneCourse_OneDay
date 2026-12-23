@@ -2,203 +2,505 @@ type: SIMULATION
 content:
   es:
     title: Rentable en papel, al borde de quedarse sin caja
-    intro: 'Eres controller financiero de MedSupply, una distribuidora B2B de insumos médicos. En 12 meses las ventas saltaron de 1,8 M a 3,6 M USD, el EBITDA alcanzó 640 000 USD y la utilidad neta cerró en 420 000 USD. Sin embargo, el saldo bancario cayó de 310 000 a 55 000 USD y en 18 días vencen 140 000 USD de nómina y renta. Los hospitales pagan a 90 días y tus proveedores extranjeros exigen pago al contado.'
+    intro: Eres controller financiero de MedSupply, una distribuidora de material sanitario. En 12 meses las ventas han pasado de 1,8 a 3,6 millones de euros y el resultado neto es de 420 000 €. Pero el saldo bancario ha caído de 310 000 € a 55 000 € y en 18 días vencen 140 000 € de nóminas y alquiler. Los hospitales pagan a 90 días y los proveedores extranjeros exigen pago al contado. El director general quiere firmar un contrato que aumentaría las ventas otro 30 %.
     competencies:
-      - { id: diagnostico, label: Diagnóstico financiero }
-      - { id: liquidez, label: Gestión de liquidez y capital de trabajo }
-      - { id: gobernanza, label: Disciplina de financiamiento }
+      - id: diagnostico
+        label: Diagnóstico financiero
+      - id: liquidez
+        label: Gestión de liquidez y capital de trabajo
+      - id: gobernanza
+        label: Disciplina de financiación y gobierno
     start: inicio
     nodes:
       inicio:
-        text: 'El director general celebra la utilidad neta de 420 000 USD y pregunta por qué solo hay 55 000 USD en el banco antes de la nómina. ¿Cuál es tu primer paso?'
+        text: "El director general dice: «Somos rentables; lo del banco es temporal. Firmemos el contrato». ¿Qué haces?"
         choices:
-          - text: 'Conciliar la utilidad neta con el flujo de efectivo operativo (+D&A, −ΔCxC, −ΔInventario, +ΔCxP) para aislar exactamente dónde quedó atrapada la caja.'
-            next: conciliacion
-            effects: { diagnostico: 2, liquidez: 1 }
-            feedback: 'Diagnóstico preciso: sin conciliar el Estado de Resultados con el Balance, cualquier recorte sería a ciegas.'
-          - text: 'Congelar de inmediato 35 000 USD en mantenimiento de equipos y gastos administrativos sin auditar cuentas por cobrar ni inventario.'
-            next: ajuste_superficial
-            effects: { diagnostico: -2, liquidez: -1 }
-            feedback: 'Atacas gastos menores sin entender la magnitud real del desfase de capital de trabajo.'
-          - text: 'Detener de golpe todos los pedidos de hospitales nuevos hasta cobrar todas las facturas pendientes.'
-            next: final_estancamiento
-            effects: { diagnostico: 0, liquidez: -1, gobernanza: -1 }
-            feedback: 'Frenar ventas en seco mantiene los gastos fijos corriendo mientras pierdes cuentas hospitalarias clave.'
-      conciliacion:
-        text: 'Tu conciliación expone la causa: Utilidad neta (+420 000) + D&A (+180 000) − ΔCxC (−680 000) − ΔInventario (−260 000) + ΔCxP (+40 000) = CFO de −300 000 USD. Crecer con cobros a 90 días e inventario al contado secó la tesorería. Faltan 18 días para la nómina de 140 000 USD. ¿Qué plan ejecutas?'
+          - text: Pedir dos días para conciliar el resultado con el flujo de explotación y preparar una previsión de tesorería a 13 semanas.
+            next: diagnostico
+            effects: &a1
+              diagnostico: 2
+            feedback: Antes de decidir, entiendes adónde ha ido la caja.
+          - text: "Aprobar el contrato: el resultado es excelente."
+            next: contrato_firmado
+            effects: &a2
+              diagnostico: -2
+            feedback: Más ventas a 90 días consumirán todavía más caja.
+          - text: Pedir hoy mismo un préstamo grande al banco.
+            next: prestamo_urgente
+            effects: &a3
+              gobernanza: -1
+            feedback: Buscas financiación sin saber cuánto necesitas ni para qué.
+      prestamo_urgente:
+        text: El banco pide una previsión de tesorería que no tienes y ofrece un préstamo a corto plazo al 14 %. ¿Qué haces?
         choices:
-          - text: 'Negociar 45–50 días con 1,5 % de descuento por pronto pago en hospitales clave, pedir 30 días a proveedores mostrando estados auditados y usar una línea revolvente respaldada por facturas solo como puente para la nómina.'
-            next: gobernanza_caja
-            effects: { diagnostico: 1, liquidez: 2, gobernanza: 2 }
-            feedback: 'Excelente calce financiero: atacas el ciclo de conversión de efectivo (DSO y DPO) y usas crédito de corto plazo solo para el puente.'
-          - text: 'Contratar un préstamo caro a 5 años para rellenar la cuenta bancaria sin tocar los 90 días de crédito a hospitales ni las compras al contado.'
+          - text: Rechazarlo de momento y hacer primero el diagnóstico y la previsión.
+            next: diagnostico
+            effects: &a4
+              gobernanza: 2
+            feedback: Con datos negociarás mejores condiciones.
+          - text: "Aceptarlo sin más: el dinero es urgente."
             next: deuda_cara
-            effects: { liquidez: -1, gobernanza: -2 }
-            feedback: 'Financias un problema estructural de capital de trabajo con deuda permanente y costosa.'
-          - text: 'Retrasar 45 días la nómina y las retenciones fiscales hasta que maduren las facturas de los hospitales.'
-            next: final_insolvencia
-            effects: { liquidez: -3, gobernanza: -3 }
-            feedback: 'Incumplir nómina y obligaciones fiscales destruye la operación y activa sanciones inmediatas.'
-      ajuste_superficial:
-        text: 'El recorte de 35 000 USD no alcanza frente a un CFO de −300 000 USD. Diez días después quedan 25 000 USD en caja, la nómina vence la próxima semana y finalmente descubres que CxC (+680 000) e inventario (+260 000) drenaron el banco. Con el reloj encima, ¿qué decides?'
-        choices:
-          - text: 'Activar factoraje sin recurso de urgencia sobre 250 000 USD en facturas hospitalarias (comisión alta del 3,5 %) para cumplir nómina e iniciar de inmediato renegociación de plazos.'
-            next: final_parcial
-            effects: { diagnostico: 1, liquidez: 1, gobernanza: 0 }
-            feedback: 'Evitaste el impago de nómina, aunque el retraso inicial encareció el rescate.'
-          - text: 'Tomar un crédito rápido de muy alto costo sin renegociar los 90 días de cobro ni las compras al contado.'
+            effects: &a5
+              gobernanza: -2
+            feedback: Deuda cara sin plan para la causa del problema.
+          - text: Aceptarlo con una garantía personal del director general.
             next: deuda_cara
-            effects: { liquidez: -1, gobernanza: -2 }
-            feedback: 'Compras unas semanas de oxígeno pero dejas intacta la fuga estructural de caja.'
-          - text: 'Posponer la nómina y pagos críticos sin acuerdo previo esperando que entren cobros.'
-            next: final_insolvencia
-            effects: { liquidez: -3, gobernanza: -3 }
-      gobernanza_caja:
-        text: 'Dos cadenas hospitalarias aceptan pagar a 50 días con 1,5 % de descuento, tu proveedor principal concede 30 días tras revisar tus estados y la línea revolvente cubre sin sobresaltos el puente de nómina. ¿Qué control estableces para que el próximo salto de ventas no repita la crisis?'
-        choices:
-          - text: 'Implantar un pronóstico móvil de flujo de efectivo a 13 semanas, fijar límites de DSO y DIO por contrato y vincular parte de las comisiones comerciales al cobro efectivo.'
-            next: final_excelente
-            effects: { diagnostico: 2, liquidez: 2, gobernanza: 2 }
-          - text: 'Volver al reporte mensual de EBITDA y dejar abierta la línea revolvente para cubrir futuros huecos.'
-            next: final_parcial
-            effects: { diagnostico: -1, gobernanza: -1 }
+            effects: &a6
+              gobernanza: -1
+            feedback: Trasladas el riesgo sin resolver nada.
       deuda_cara:
-        text: 'El préstamo cubrió la nómina de este mes, pero el trimestre siguiente el crecimiento con DSO de 90 días e inventario al contado absorbe otros 320 000 USD en capital de trabajo, ahora agravado por intereses mensuales elevados. ¿Qué decides?'
+        text: Tres meses después, la deuda ha crecido y la caja sigue igual de tensa. ¿Qué haces?
         choices:
-          - text: 'Frenar el endeudamiento, reestructurar plazos con hospitales y proveedores y sujetar el crecimiento a un presupuesto de capital de trabajo ligado al CFO.'
-            next: final_dependencia
-            effects: { liquidez: 1, gobernanza: 1 }
-          - text: 'Solicitar una segunda línea de emergencia para financiar otro lote de inventario al contado.'
-            next: final_insolvencia
-            effects: { liquidez: -2, gobernanza: -3 }
+          - text: "Atacar las causas: cobros, proveedores e inventario."
+            next: plan_cobros
+            effects: &a7
+              diagnostico: 1
+              liquidez: 1
+            feedback: Tarde, pero vas a la raíz.
+          - text: Pedir una ampliación del préstamo.
+            next: final_crisis
+            effects: &a8
+              gobernanza: -2
+            feedback: Cada mes de crecimiento agranda el agujero.
+          - text: Renegociar solo el tipo de interés.
+            next: final_parcial
+            effects: &a9
+              liquidez: -1
+            feedback: Alivia algo el coste, pero no la causa.
+      diagnostico:
+        text: "La conciliación muestra un flujo de explotación de −300 000 €: los clientes deben 680 000 € más y el inventario ha crecido 260 000 €. ¿Cómo se lo presentas al director general?"
+        choices:
+          - text: "En tres frases: ganamos 420 000 €, pero clientes e inventario han absorbido 940 000 €; con el contrato nuevo, no pagaríamos las nóminas."
+            next: plan_cobros
+            effects: &a10
+              diagnostico: 2
+            feedback: "Claro y directo: el director general entiende el problema."
+          - text: Enviar la hoja de cálculo completa con 40 pestañas.
+            next: ceo_confundido
+            effects: &a11
+              diagnostico: -1
+            feedback: El mensaje se pierde entre los datos.
+          - text: Esperar a tener mejores noticias para no alarmar.
+            next: contrato_firmado
+            effects: &a12
+              gobernanza: -2
+            feedback: Ocultar el problema lo agrava.
+      ceo_confundido:
+        text: El director general no entiende la hoja de cálculo e insiste en firmar el contrato. ¿Qué haces?
+        choices:
+          - text: Resumirlo en tres frases con la cifra de caja de dentro de 18 días.
+            next: plan_cobros
+            effects: &a13
+              diagnostico: 1
+            feedback: El resumen funciona donde la hoja de cálculo no.
+          - text: Dejar que lo firme.
+            next: contrato_firmado
+            effects: &a14
+              gobernanza: -2
+            feedback: Renuncias a tu papel de control.
+          - text: Llevar el tema directamente al consejo sin hablar con el director general.
+            next: plan_cobros
+            effects: &a15
+              gobernanza: -1
+            feedback: Se frena el contrato, pero dañas la confianza.
+      contrato_firmado:
+        text: Se firma el contrato. Dos semanas después, quedan 20 000 € en el banco y las nóminas vencen en cuatro días. ¿Qué haces?
+        choices:
+          - text: Descontar facturas de hospitales y negociar con los proveedores un aplazamiento puntual.
+            next: puente
+            effects: &a16
+              liquidez: 1
+            feedback: Evitas el impago, con un coste financiero alto.
+          - text: Retrasar el pago de las nóminas.
+            next: final_crisis
+            effects: &a17
+              gobernanza: -2
+            feedback: Dañas a la plantilla y la reputación de la empresa.
+          - text: Dejar de pagar los impuestos este trimestre.
+            next: final_crisis
+            effects: &a18
+              gobernanza: -2
+            feedback: Recargos, sanciones y un riesgo legal serio.
+      plan_cobros:
+        text: Los hospitales pagan a 90 días. ¿Cómo reduces los días de cobro?
+        choices:
+          - text: Resolver las facturas en disputa, asignar a una persona de cobros y ofrecer un 1,5 % de descuento por pago a 30 días.
+            next: proveedores
+            effects: &a19
+              liquidez: 2
+            feedback: Atacas la causa principal del consumo de caja.
+          - text: Vender todas las facturas a una empresa de *factoring* de forma permanente.
+            next: proveedores
+            effects: &a20
+              liquidez: 1
+              gobernanza: -1
+            feedback: Libera caja, pero a un coste que se come el margen.
+          - text: Amenazar a los hospitales con cortar el suministro.
+            next: hospital_enfadado
+            effects: &a21
+              liquidez: -1
+            feedback: Presionar sin negociar pone en riesgo a tus mejores clientes.
+      hospital_enfadado:
+        text: El hospital más grande amenaza con cambiar de proveedor. ¿Qué haces?
+        choices:
+          - text: Disculparte y ofrecer el descuento por pronto pago.
+            next: proveedores
+            effects: &a22
+              liquidez: 1
+            feedback: Recuperas la relación y mejoras el cobro.
+          - text: Mantener la amenaza.
+            next: final_parcial
+            effects: &a23
+              liquidez: -2
+            feedback: Pierdes al cliente y una parte de las ventas.
+          - text: Renunciar a mejorar los cobros con ese hospital.
+            next: proveedores
+            effects: &a24
+              liquidez: -1
+            feedback: Evitas el conflicto, pero el problema sigue.
+      proveedores:
+        text: Los proveedores extranjeros cobran al contado. ¿Qué haces?
+        choices:
+          - text: Negociar pago a 45 días a cambio de un compromiso de volumen y un seguro de crédito.
+            next: inventario
+            effects: &a25
+              liquidez: 2
+            feedback: Los proveedores pasan a financiar parte de la operación.
+          - text: Dejar de comprar hasta que mejore la caja.
+            next: inventario
+            effects: &a26
+              liquidez: -1
+            feedback: Ahorras caja, pero provocas roturas de stock en hospitales.
+          - text: Pagar tarde sin avisar.
+            next: proveedores_cortan
+            effects: &a27
+              gobernanza: -2
+            feedback: Rompes la confianza con tus proveedores.
+      proveedores_cortan:
+        text: Un proveedor clave suspende los envíos. ¿Qué haces?
+        choices:
+          - text: Proponer un plan de pagos formal y cumplirlo.
+            next: inventario
+            effects: &a28
+              gobernanza: 1
+            feedback: Recuperas el suministro con compromisos claros.
+          - text: Buscar otro proveedor más caro.
+            next: inventario
+            effects: &a29
+              liquidez: -1
+            feedback: Sigues vendiendo, pero con menos margen.
+          - text: Ignorarlo y esperar.
+            next: final_crisis
+            effects: &a30
+              liquidez: -2
+            feedback: Sin producto no hay ventas ni cobros.
+      inventario:
+        text: El inventario ha crecido 260 000 €, con muchas referencias de baja rotación. ¿Qué haces?
+        choices:
+          - text: Clasificar el inventario por rotación, liquidar lo que no se mueve y fijar puntos de pedido.
+            next: puente
+            effects: &a31
+              liquidez: 2
+            feedback: Liberas caja sin dejar de atender a los clientes.
+          - text: Comprar más para conseguir un descuento por volumen.
+            next: puente
+            effects: &a32
+              liquidez: -2
+            feedback: El descuento no compensa la caja inmovilizada.
+          - text: No tocarlo.
+            next: puente
+            effects: &a33
+              liquidez: -1
+            feedback: El inventario sigue consumiendo caja.
+      puente:
+        text: La previsión muestra un hueco de 60 000 € durante seis semanas mientras las medidas surten efecto. ¿Cómo lo cubres?
+        choices:
+          - text: Una línea de circulante como puente, respaldada por la previsión y con fecha de salida.
+            next: consejo
+            effects: &a34
+              gobernanza: 2
+            feedback: Financiación acotada para una necesidad temporal.
+          - text: Un préstamo del socio sin documentar.
+            next: consejo
+            effects: &a35
+              gobernanza: -1
+            feedback: Resuelve el hueco, pero crea problemas de control.
+          - text: Retrasar el pago de impuestos.
+            next: final_crisis
+            effects: &a36
+              gobernanza: -2
+            feedback: Un riesgo legal no es una forma de financiación.
+      consejo:
+        text: El consejo propone repartir un dividendo de 200 000 € «porque hemos ganado 420 000 €». ¿Qué recomiendas?
+        choices:
+          - text: No repartir hasta que el flujo de caja libre sea positivo, y seguir DSO, ciclo de efectivo y caja semanal.
+            next: final_excelente
+            effects: &a37
+              gobernanza: 2
+              diagnostico: 1
+            feedback: Proteges la empresa con un criterio claro.
+          - text: Repartir la mitad como compromiso.
+            next: final_bueno
+            effects: &a38
+              gobernanza: -1
+            feedback: Reduces el riesgo, pero sacas caja que todavía falta.
+          - text: Aprobar el dividendo completo.
+            next: final_parcial
+            effects: &a39
+              gobernanza: -2
+            feedback: El agujero de caja vuelve en pocas semanas.
       final_excelente:
-        text: Fin.
+        text: Fin del trimestre.
         ending:
-          title: Liquidez restaurada y crecimiento autosostenible
-          text: 'Conciliaste utilidad con efectivo, acortaste el DSO, conseguiste crédito de proveedores, usaste financiamiento de corto plazo solo como puente e instalaste disciplina de caja a 13 semanas. MedSupply sigue creciendo sin riesgo de insolvencia.'
+          title: Empresa rentable y con caja
+          text: Diagnosticaste el problema, atacaste cobros, proveedores e inventario, usaste deuda solo como puente y protegiste la caja. En un trimestre, el flujo de explotación es positivo.
           score: 1
+      final_bueno:
+        text: Fin del trimestre.
+        ending:
+          title: Liquidez recuperada con riesgo
+          text: Las medidas funcionaron, pero el dividendo parcial deja poco margen ante cualquier imprevisto.
+          score: 0.7
       final_parcial:
-        text: Fin.
+        text: Fin del trimestre.
         ending:
-          title: Crisis contenida, pero con fricción evitable
-          text: 'Lograste salvar la nómina y mantener operativa la empresa, pero pagaste comisiones más altas o dejaste controles débiles frente al próximo ciclo de crecimiento. La vigilancia continua del CFO y el CCE evita repetir rescates costosos.'
-          score: 0.6
-      final_dependencia:
-        text: Fin.
-        ending:
-          title: Margen erosionado por financiamiento reactivo
-          text: 'Corregiste los plazos comerciales demasiado tarde: la deuda cara contratada antes del diagnóstico seguirá consumiendo buena parte de tu EBIT durante los próximos años.'
+          title: Problema aplazado
+          text: Evitaste el impago inmediato, pero la causa del consumo de caja sigue activa o perdiste clientes por el camino.
           score: 0.4
-      final_estancamiento:
-        text: Fin.
+      final_crisis:
+        text: Fin del trimestre.
         ending:
-          title: Caja protegida a costa del mercado
-          text: 'Rechazar pedidos en seco evitó comprar más inventario, pero los gastos fijos siguieron drenando efectivo mientras los hospitales migraron a competidores. El problema eran las condiciones de cobro y pago, no vender.'
-          score: 0.35
-      final_insolvencia:
-        text: Fin.
-        ending:
-          title: Rentable en el Estado de Resultados, insolvente en el banco
-          text: 'La utilidad neta de 420 000 USD no pagó la nómina ni los impuestos. Sin corregir el desfase de 90 días de cobro frente a compras al contado, el crecimiento acelerado terminó ahogando la empresa.'
+          title: Crisis de liquidez
+          text: La empresa, rentable en papel, no puede atender nóminas, impuestos o proveedores. Hay que negociar con acreedores en una posición muy débil.
           score: 0.15
   en:
-    title: Profitable on paper, running out of cash
-    intro: 'You are the financial controller at MedSupply, a B2B medical supplies distributor. Over 12 months revenue doubled from 1.8M to 3.6M USD, EBITDA reached 640,000 USD and net income hit 420,000 USD. Yet cash dropped from 310,000 to 55,000 USD, and 140,000 USD in payroll and rent is due in 18 days. Hospital chains pay at 90 days while overseas suppliers demand cash upfront.'
+    title: Profitable on paper, about to run out of cash
+    intro: You are the financial controller at MedSupply, a medical supplies distributor. In 12 months, sales have grown from €1.8 million to €3.6 million and net income is €420,000. But the bank balance has fallen from €310,000 to €55,000, and €140,000 of payroll and rent is due in 18 days. Hospitals pay in 90 days and overseas suppliers demand cash up front. The CEO wants to sign a contract that would raise sales another 30%.
     competencies:
-      - { id: diagnostico, label: Financial diagnostics }
-      - { id: liquidez, label: Liquidity & working capital management }
-      - { id: gobernanza, label: Financing discipline }
+      - id: diagnostico
+        label: Financial diagnosis
+      - id: liquidez
+        label: Liquidity and working capital management
+      - id: gobernanza
+        label: Financing discipline and governance
     start: inicio
     nodes:
       inicio:
-        text: 'The CEO celebrates the 420,000 USD net income and asks why only 55,000 USD sits in the bank ahead of payroll. What is your first move?'
+        text: "The CEO says: \"We're profitable; the bank thing is temporary. Let's sign the contract.\" What do you do?"
         choices:
-          - text: 'Reconcile net income to operating cash flow (+D&A, −ΔAR, −ΔInventory, +ΔAP) to pinpoint exactly where cash is trapped.'
-            next: conciliacion
-            effects: { diagnostico: 2, liquidez: 1 }
-            feedback: 'Sharp diagnosis: without reconciling the Income Statement to the Balance Sheet, any cost cut is guesswork.'
-          - text: 'Immediately freeze 35,000 USD in equipment maintenance and overhead without auditing receivables or inventory.'
-            next: ajuste_superficial
-            effects: { diagnostico: -2, liquidez: -1 }
-            feedback: 'You trimmed minor overhead without measuring the true size of the working-capital drain.'
-          - text: 'Halt all new hospital orders immediately until every overdue invoice is collected.'
-            next: final_estancamiento
-            effects: { diagnostico: 0, liquidez: -1, gobernanza: -1 }
-            feedback: 'Freezing sales abruptly leaves fixed overhead burning cash while key hospital accounts switch to rivals.'
-      conciliacion:
-        text: 'Your reconciliation reveals the culprit: Net income (+420,000) + D&A (+180,000) − ΔAR (−680,000) − ΔInventory (−260,000) + ΔAP (+40,000) = CFO of −300,000 USD. Growing with 90-day collections and cash-upfront inventory drained treasury. Payroll of 140,000 USD is due in 18 days. What plan do you execute?'
+          - text: Ask for two days to reconcile net income with operating cash flow and prepare a 13-week cash forecast.
+            next: diagnostico
+            effects: *a1
+            feedback: Before deciding, you find out where the cash went.
+          - text: "Approve the contract: results are excellent."
+            next: contrato_firmado
+            effects: *a2
+            feedback: More sales on 90-day terms will consume even more cash.
+          - text: Ask the bank for a large loan today.
+            next: prestamo_urgente
+            effects: *a3
+            feedback: You seek financing without knowing how much you need or why.
+      prestamo_urgente:
+        text: The bank asks for a cash forecast you do not have and offers a short-term loan at 14%. What do you do?
         choices:
-          - text: 'Negotiate 45–50 day terms with a 1.5% prompt-pay discount for top hospitals, secure 30-day supplier credit using audited statements, and use a receivables-backed revolving line strictly to bridge payroll.'
-            next: gobernanza_caja
-            effects: { diagnostico: 1, liquidez: 2, gobernanza: 2 }
-            feedback: 'Strong financial matching: you fix the cash conversion cycle (DSO and DPO) and use short-term credit strictly as a bridge.'
-          - text: 'Take out an expensive 5-year term loan to refill the bank account while leaving 90-day hospital terms and upfront inventory purchases unchanged.'
+          - text: Turn it down for now and do the diagnosis and forecast first.
+            next: diagnostico
+            effects: *a4
+            feedback: With data you will negotiate better terms.
+          - text: "Accept it as is: the money is urgent."
             next: deuda_cara
-            effects: { liquidez: -1, gobernanza: -2 }
-            feedback: 'You are funding a structural working-capital leak with costly long-term debt.'
-          - text: 'Delay payroll and payroll tax remittances by 45 days until hospital invoices mature.'
-            next: final_insolvencia
-            effects: { liquidez: -3, gobernanza: -3 }
-            feedback: 'Missing payroll and tax obligations damages staff trust and triggers immediate legal penalties.'
-      ajuste_superficial:
-        text: 'Cutting 35,000 USD barely dents a −300,000 USD operating cash deficit. Ten days later cash hits 25,000 USD, payroll is due next week, and you finally uncover that AR (+680,000) and inventory (+260,000) drained the bank. Under severe time pressure, what do you do?'
-        choices:
-          - text: 'Trigger emergency non-recourse factoring on 250,000 USD of hospital invoices (high 3.5% fee) to meet payroll and immediately start renegotiating customer and supplier terms.'
-            next: final_parcial
-            effects: { diagnostico: 1, liquidez: 1, gobernanza: 0 }
-            feedback: 'You avoided missing payroll, though losing ten days made the rescue far more expensive.'
-          - text: 'Take a high-rate emergency loan without renegotiating 90-day receivables or upfront supplier payments.'
+            effects: *a5
+            feedback: Expensive debt with no plan for the root cause.
+          - text: Accept it with a personal guarantee from the CEO.
             next: deuda_cara
-            effects: { liquidez: -1, gobernanza: -2 }
-            feedback: 'You bought a few weeks of breathing room while leaving the underlying cash leak untouched.'
-          - text: 'Postpone payroll and critical supplier bills without prior agreement and hope collections arrive.'
-            next: final_insolvencia
-            effects: { liquidez: -3, gobernanza: -3 }
-      gobernanza_caja:
-        text: 'Two hospital groups agree to 50-day terms with a 1.5% discount, your main supplier grants 30-day open credit after reviewing audited statements, and the revolving line bridges payroll smoothly. Which control do you institutionalize so the next growth wave never triggers another crunch?'
-        choices:
-          - text: 'Roll out a weekly 13-week cash flow forecast, enforce contract caps on DSO and DIO, and tie part of sales commissions to cash collected.'
-            next: final_excelente
-            effects: { diagnostico: 2, liquidez: 2, gobernanza: 2 }
-          - text: 'Return to monthly EBITDA reporting and leave the revolving credit line open to absorb future gaps.'
-            next: final_parcial
-            effects: { diagnostico: -1, gobernanza: -1 }
+            effects: *a6
+            feedback: You shift the risk without solving anything.
       deuda_cara:
-        text: 'The loan covered this month''s payroll, but next quarter growth under 90-day DSO and prepaid inventory absorbs another 320,000 USD in working capital—now compounded by steep monthly interest. What do you decide?'
+        text: Three months later, debt has grown and cash is just as tight. What do you do?
         choices:
-          - text: 'Halt further borrowing, renegotiate hospital and supplier terms, and cap growth inside a working-capital budget tied to CFO.'
-            next: final_dependencia
-            effects: { liquidez: 1, gobernanza: 1 }
-          - text: 'Request a second emergency credit line to fund another batch of prepaid inventory.'
-            next: final_insolvencia
-            effects: { liquidez: -2, gobernanza: -3 }
+          - text: "Tackle the causes: collections, suppliers and inventory."
+            next: plan_cobros
+            effects: *a7
+            feedback: Late, but you go to the root.
+          - text: Ask for a larger loan.
+            next: final_crisis
+            effects: *a8
+            feedback: Every month of growth makes the hole deeper.
+          - text: Renegotiate only the interest rate.
+            next: final_parcial
+            effects: *a9
+            feedback: It eases the cost a little, but not the cause.
+      diagnostico:
+        text: "The reconciliation shows operating cash flow of −€300,000: customers owe €680,000 more and inventory has grown by €260,000. How do you present it to the CEO?"
+        choices:
+          - text: "In three sentences: we earned €420,000, but receivables and inventory absorbed €940,000; with the new contract, we could not meet payroll."
+            next: plan_cobros
+            effects: *a10
+            feedback: "Clear and direct: the CEO understands the problem."
+          - text: Send the full spreadsheet with 40 tabs.
+            next: ceo_confundido
+            effects: *a11
+            feedback: The message gets lost in the data.
+          - text: Wait for better news so as not to cause alarm.
+            next: contrato_firmado
+            effects: *a12
+            feedback: Hiding the problem makes it worse.
+      ceo_confundido:
+        text: The CEO does not understand the spreadsheet and insists on signing the contract. What do you do?
+        choices:
+          - text: Sum it up in three sentences with the cash figure 18 days from now.
+            next: plan_cobros
+            effects: *a13
+            feedback: The summary works where the spreadsheet did not.
+          - text: Let the contract be signed.
+            next: contrato_firmado
+            effects: *a14
+            feedback: You give up your control role.
+          - text: Take the issue straight to the board without talking to the CEO.
+            next: plan_cobros
+            effects: *a15
+            feedback: The contract is stopped, but you damage trust.
+      contrato_firmado:
+        text: The contract is signed. Two weeks later, €20,000 is left in the bank and payroll is due in four days. What do you do?
+        choices:
+          - text: Discount hospital invoices and negotiate a one-off deferral with suppliers.
+            next: puente
+            effects: *a16
+            feedback: You avoid default, at a high financing cost.
+          - text: Delay payroll.
+            next: final_crisis
+            effects: *a17
+            feedback: You harm staff and the company's reputation.
+          - text: Stop paying taxes this quarter.
+            next: final_crisis
+            effects: *a18
+            feedback: Surcharges, penalties and serious legal risk.
+      plan_cobros:
+        text: Hospitals pay in 90 days. How do you cut collection days?
+        choices:
+          - text: Resolve disputed invoices, assign a collections owner and offer a 1.5% discount for payment in 30 days.
+            next: proveedores
+            effects: *a19
+            feedback: You tackle the main cause of cash consumption.
+          - text: Sell all invoices to a factoring company permanently.
+            next: proveedores
+            effects: *a20
+            feedback: It frees cash, but at a cost that eats the margin.
+          - text: Threaten hospitals with cutting off supply.
+            next: hospital_enfadado
+            effects: *a21
+            feedback: Pressure without negotiation puts your best customers at risk.
+      hospital_enfadado:
+        text: The largest hospital threatens to switch suppliers. What do you do?
+        choices:
+          - text: Apologize and offer the early-payment discount.
+            next: proveedores
+            effects: *a22
+            feedback: You recover the relationship and improve collections.
+          - text: Stand by the threat.
+            next: final_parcial
+            effects: *a23
+            feedback: You lose the customer and part of your sales.
+          - text: Give up on improving collections with that hospital.
+            next: proveedores
+            effects: *a24
+            feedback: You avoid conflict, but the problem remains.
+      proveedores:
+        text: Overseas suppliers require cash up front. What do you do?
+        choices:
+          - text: Negotiate 45-day terms in exchange for a volume commitment and credit insurance.
+            next: inventario
+            effects: *a25
+            feedback: Suppliers start financing part of the operation.
+          - text: Stop buying until cash improves.
+            next: inventario
+            effects: *a26
+            feedback: You save cash, but cause stockouts at hospitals.
+          - text: Pay late without warning.
+            next: proveedores_cortan
+            effects: *a27
+            feedback: You break trust with your suppliers.
+      proveedores_cortan:
+        text: A key supplier suspends shipments. What do you do?
+        choices:
+          - text: Propose a formal payment plan and stick to it.
+            next: inventario
+            effects: *a28
+            feedback: You restore supply with clear commitments.
+          - text: Find a more expensive supplier.
+            next: inventario
+            effects: *a29
+            feedback: You keep selling, but at a lower margin.
+          - text: Ignore it and wait.
+            next: final_crisis
+            effects: *a30
+            feedback: No product means no sales and no collections.
+      inventario:
+        text: Inventory has grown by €260,000, with many slow-moving items. What do you do?
+        choices:
+          - text: Classify inventory by turnover, clear what does not move and set reorder points.
+            next: puente
+            effects: *a31
+            feedback: You free cash without failing customers.
+          - text: Buy more to get a volume discount.
+            next: puente
+            effects: *a32
+            feedback: The discount does not offset the cash tied up.
+          - text: Leave it alone.
+            next: puente
+            effects: *a33
+            feedback: Inventory keeps consuming cash.
+      puente:
+        text: The forecast shows a €60,000 gap for six weeks while the measures take effect. How do you cover it?
+        choices:
+          - text: A working capital line as a bridge, backed by the forecast and with an exit date.
+            next: consejo
+            effects: *a34
+            feedback: Bounded financing for a temporary need.
+          - text: An undocumented loan from the owner.
+            next: consejo
+            effects: *a35
+            feedback: It fills the gap but creates control problems.
+          - text: Delay tax payments.
+            next: final_crisis
+            effects: *a36
+            feedback: A legal risk is not a form of financing.
+      consejo:
+        text: The board proposes a €200,000 dividend "because we earned €420,000." What do you recommend?
+        choices:
+          - text: No dividend until free cash flow is positive, and track DSO, the cash cycle and weekly cash.
+            next: final_excelente
+            effects: *a37
+            feedback: You protect the company with a clear rule.
+          - text: Pay half as a compromise.
+            next: final_bueno
+            effects: *a38
+            feedback: You reduce the risk, but take out cash that is still short.
+          - text: Approve the full dividend.
+            next: final_parcial
+            effects: *a39
+            feedback: The cash hole returns within weeks.
       final_excelente:
-        text: End.
+        text: End of the quarter.
         ending:
-          title: Liquidity restored and self-funding growth
-          text: 'You reconciled profit to cash, shortened DSO, earned supplier credit, used short-term debt strictly as a bridge and instituted 13-week cash governance. MedSupply keeps scaling without liquidity risk.'
+          title: Profitable and cash-positive
+          text: You diagnosed the problem, tackled collections, suppliers and inventory, used debt only as a bridge and protected cash. Within a quarter, operating cash flow is positive.
           score: 1
+      final_bueno:
+        text: End of the quarter.
+        ending:
+          title: Liquidity restored, with risk
+          text: The measures worked, but the partial dividend leaves little room for anything unexpected.
+          score: 0.7
       final_parcial:
-        text: End.
+        text: End of the quarter.
         ending:
-          title: Crisis contained, with avoidable friction
-          text: 'You protected payroll and kept the business running, but paid higher financing fees or left weak controls ahead of the next growth wave. Continuous CFO and CCC tracking prevents costly rescues.'
-          score: 0.6
-      final_dependencia:
-        text: End.
-        ending:
-          title: Margin eroded by reactive financing
-          text: 'You restructured commercial terms too late: expensive debt taken before diagnosing the cash cycle will keep eating a hefty share of EBIT for years.'
+          title: Problem postponed
+          text: You avoided immediate default, but the cause of cash consumption is still active or you lost customers along the way.
           score: 0.4
-      final_estancamiento:
-        text: End.
+      final_crisis:
+        text: End of the quarter.
         ending:
-          title: Cash protected at the cost of market share
-          text: 'Halting sales abruptly stopped new inventory purchases, yet fixed overhead kept draining cash while hospitals moved to rivals. The root issue was payment terms, not demand.'
-          score: 0.35
-      final_insolvencia:
-        text: End.
-        ending:
-          title: Profitable on the Income Statement, insolvent at the bank
-          text: '420,000 USD in net income could not pay payroll or taxes. Without fixing the mismatch between 90-day collections and upfront inventory purchases, rapid growth choked the company.'
+          title: Liquidity crisis
+          text: The company, profitable on paper, cannot meet payroll, taxes or suppliers. It must negotiate with creditors from a very weak position.
           score: 0.15

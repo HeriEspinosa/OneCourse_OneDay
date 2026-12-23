@@ -5,48 +5,74 @@ objective: Configurar flujos de delegación y login federado con OAuth 2.1, PKCE
 minutes: 50
 ---
 
-## OAuth 2.1: consolidación segura de la autorización delegada
+## Situación real
 
-Antes de elegir flujos conviene fijar la frontera: **OAuth** resuelve **autorización delegada** (qué API puede invocar una aplicación en nombre de un usuario); **OpenID Connect (OIDC)** añade encima la capa de **autenticación** (quién es el usuario). **OWASP ASVS 5.0** (mayo de 2025) incorporó secciones dedicadas exclusivamente a auditar ambos protocolos.
+Elena hereda el panel de clientes de una plataforma de facturación, una aplicación de una sola página (SPA) que permite iniciar sesión con la cuenta corporativa. Se escribió hace años con el flujo implícito de OAuth: el proveedor de identidad devuelve el token de acceso en el fragmento de la URL y la SPA lo guarda en el navegador. El registro del cliente acepta cualquier URL de redirección que empiece por `https://app.ejemplo.com/`, y la API da por autenticado a cualquiera que presente un token de acceso válido, sin comprobar para quién se emitió.
 
-**OAuth 2.1** —borrador activo del IETF (versiones `-17`/`-18` en 2026)— consolida OAuth 2.0 y sus mejores prácticas de seguridad en una sola línea base:
+Una auditoría encuentra tres problemas: los tokens aparecen en el historial del navegador y en los logs del proxy, una página de redirección abierta en el propio dominio permite desviar el token a un tercero y un token emitido para otra aplicación del mismo proveedor sirve para entrar al panel. Elena tiene que modernizar el *login* sin romper la experiencia.
 
-- **PKCE obligatorio** en todos los flujos *Authorization Code*, tanto para clientes públicos (móvil, SPA) como confidenciales, usando `code_challenge_method=S256`.
-- **Eliminación de Implicit Grant (`response_type=token`) y ROPC (`grant_type=password`):** Implicit exponía tokens en el fragmento de la URL y el historial del navegador; ROPC obligaba a capturar la contraseña del usuario en el cliente, rompiendo MFA y passkeys.
-- **Coincidencia exacta de `redirect_uri`:** quedan prohibidos los comodines (`https://*.ejemplo.com/cb`) o prefijos abiertos que facilitan el robo de códigos mediante redirecciones abiertas.
-- **Prohibición de tokens en la *query string*:** los *access tokens* viajan en la cabecera `Authorization: Bearer` (o vinculados al emisor con DPoP/mTLS), nunca en `?access_token=`.
+## El concepto
 
-## Flujo Authorization Code con PKCE (`S256`)
+**Roles de OAuth.** El **propietario del recurso** (el usuario) autoriza a un **cliente** (la aplicación) a acceder a un **servidor de recursos** (la API) mediante tokens que emite un **servidor de autorización**. OAuth sirve para **delegar acceso**; no dice quién es el usuario.
 
-El cliente genera un secreto aleatorio `code_verifier` (43–128 caracteres), deriva `code_challenge = BASE64URL(SHA256(code_verifier))` y redirige al servidor de autorización con `code_challenge`, `S256`, `state` (anti-CSRF) y `nonce` (protección contra repetición en OIDC). Al volver con un `code` de un solo uso, el cliente lo canjea en `/token` entregando el `code_verifier` original. Si un atacante intercepta el `code` en la redirección, no puede canjearlo sin conocer el verificador.
+**OAuth 2.1.** Es un borrador del IETF que consolida diez años de buenas prácticas de OAuth 2.0; a finales de 2026 sigue sin publicarse como RFC, pero sus reglas ya están recogidas en la guía de seguridad RFC 9700, de enero de 2025:
 
-```http
-POST /oauth/token HTTP/1.1
-Content-Type: application/x-www-form-urlencoded
+- Elimina el flujo **implícito** y el de **contraseña del propietario**.
+- Exige **PKCE** en el flujo de código de autorización.
+- Exige coincidencia **exacta** de las URL de redirección.
+- Pide que los refresh tokens de clientes públicos roten o estén ligados al cliente.
 
-grant_type=authorization_code&code=SplxlOBeZQQYbYS6WxSbIA
-&redirect_uri=https%3A%2F%2Fapp.acme.com%2Fcallback
-&client_id=acme-bff&code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
-```
+**PKCE.** Protege el código de autorización frente a quien lo intercepte. El cliente genera un `code_verifier` aleatorio y envía en la petición de autorización su resumen: `code_challenge = BASE64URL(SHA256(code_verifier))` con `code_challenge_method=S256`. Al canjear el código, presenta el `code_verifier` original; el servidor comprueba que coincide. Quien robe el código sin el verificador no puede canjearlo. El método `plain` no aporta esta protección y no debe usarse.
 
-## OpenID Connect: ID Token frente a Access Token
+**OpenID Connect.** Añade autenticación sobre OAuth. Además del token de acceso, el proveedor emite un **ID token**, un JWT que dice quién inició sesión y para qué cliente:
 
-Cuando el cliente solicita `scope=openid`, el servidor de autorización emite además un **ID Token**. Confundir ambos tokens es uno de los errores más graves en integraciones federadas:
-
-| Aspecto | ID Token (OIDC) | Access Token (OAuth) |
+| Token | Para quién es | Para qué sirve |
 |---|---|---|
-| Propósito | Autenticar al usuario ante el cliente | Autorizar llamadas a una API (*Resource Server*) |
-| Formato | Siempre JWT firmado (JWS) | Opaco o JWT según el servidor |
-| Audiencia (`aud`) | `client_id` de la aplicación | Identificador de la API destino |
-| Quién lo valida | El cliente (JWKS, `iss`, `aud`, `exp`, `nonce`) | La API (`aud`, `scope`, `exp`, firma o introspección) |
+| **ID token** | El cliente que pidió el *login* (`aud` = su identificador) | Saber quién es el usuario |
+| **Token de acceso** | La API (servidor de recursos) | Autorizar llamadas a la API |
 
-- ✗ **Enviar el ID Token en `Authorization: Bearer` a una API** o decodificar un Access Token en el frontend asumiendo que contiene identidad estable.
-- ✓ **Validar el ID Token en el cliente** para crear la sesión y **enviar solo el Access Token** a las APIs cuyas audiencias y *scopes* coincidan.
+El cliente valida el ID token comprobando firma, `iss`, `aud`, `exp` y `nonce`. Usar un token de acceso como prueba de identidad es un error clásico: puede haberse emitido para otra aplicación. El parámetro `state` protege el flujo frente a CSRF, y `nonce` frente a la reutilización del ID token.
 
-## Patrón BFF (*Backend for Frontend*) para SPAs
+**Patrón BFF.** En un *Backend for Frontend*, el servidor de la aplicación actúa como cliente **confidencial**: hace el flujo OAuth, guarda los tokens y entrega al navegador solo una cookie de sesión `HttpOnly`. El navegador nunca ve un token, así que un XSS no puede robarlo.
 
-PKCE protege el intercambio del código, no el almacenamiento posterior en el navegador. En aplicaciones web sensibles (banca, B2B, salud), adopta el **patrón BFF**: un backend ligero bajo el mismo origen actúa como cliente confidencial (con `private_key_jwt` o secreto), ejecuta Authorization Code + PKCE, guarda los tokens en servidor, inyecta `Authorization: Bearer` hacia las APIs y entrega al navegador únicamente una cookie `__Host-` `HttpOnly`.
+## Ejemplo trabajado
 
-:::callout[PKCE no protege tokens frente a XSS]{type="warning"}
-Usar OAuth 2.1 con PKCE directamente desde JavaScript en el navegador no impide que un script XSS exfiltre o abuse de los tokens obtenidos. Si manejas datos críticos, desplaza el rol de cliente OAuth a un BFF en servidor.
+Elena reemplaza el flujo implícito por código de autorización con PKCE y un BFF:
+
+1. El usuario pulsa «Entrar». El BFF genera `state`, `nonce` y un `code_verifier` de 64 caracteres aleatorios, los guarda en una cookie temporal cifrada y redirige al proveedor con el `code_challenge` S256.
+2. El usuario se autentica en el proveedor, que redirige a `https://app.ejemplo.com/auth/callback` (registrada de forma exacta) con un código y el `state`.
+3. El BFF comprueba que `state` coincide, canjea el código con su secreto de cliente y el `code_verifier`, y recibe ID token, token de acceso y refresh token.
+4. Valida el ID token (firma, `iss`, `aud` igual a su `client_id`, `exp` y `nonce`), crea una sesión en servidor y entrega una cookie `__Host-session`.
+5. Cuando la SPA llama a la API, lo hace a través del BFF, que añade el token de acceso. La API valida que el token se emitió para ella (`aud`) y con los permisos (`scope`) necesarios.
+
+Elena borra las URL de redirección con comodín y registra solo dos URL exactas: producción y pruebas. Tras el cambio, los tokens desaparecen del historial y de los logs, la redirección abierta ya no sirve de nada porque no coincide exactamente, y los tokens emitidos para otras aplicaciones se rechazan por audiencia.
+
+## Errores frecuentes y antipatrones
+
+| Error | Consecuencia | Alternativa |
+|---|---|---|
+| Flujo implícito | Tokens en URL, historial y logs | Código de autorización con PKCE |
+| PKCE `plain` o sin PKCE | Código interceptado canjeable | PKCE con `S256` |
+| URL de redirección con comodín | Desvío de códigos o tokens | Coincidencia exacta |
+| Usar el token de acceso como *login* | Tokens de otras aplicaciones aceptados | Validar el ID token y su `aud` |
+| Tokens en el navegador de una SPA | Robo por XSS | Patrón BFF con cookie `HttpOnly` |
+
+## Criterio profesional
+
+Distingue siempre delegar de autenticar. OAuth responde «¿qué puede hacer esta aplicación en nombre del usuario?»; OpenID Connect responde «¿quién es el usuario?». Mezclarlos produce los fallos más comunes.
+
+Aplica ya las reglas de OAuth 2.1 aunque el documento siga en borrador: PKCE en todos los clientes, redirecciones exactas y adiós a los flujos implícito y de contraseña. Son las mismas que exige hoy la guía de seguridad publicada.
+
+Para aplicaciones web, prefiere que los tokens no lleguen al navegador. Un BFF añade un componente, pero elimina una clase entera de ataques y simplifica la revocación. Y en las APIs, valida siempre emisor, audiencia, caducidad y permisos de cada token.
+
+## Checklist
+
+- [ ] Ningún cliente usa el flujo implícito ni el de contraseña.
+- [ ] Todos los flujos de código usan PKCE con `S256`.
+- [ ] Las URL de redirección se registran de forma exacta.
+- [ ] El ID token se valida con firma, `iss`, `aud`, `exp` y `nonce`.
+- [ ] Las aplicaciones web usan un BFF y la API comprueba `aud` y `scope`.
+
+:::callout[Idea clave]{type="key"}
+Usa código de autorización con PKCE S256 y redirecciones exactas, distingue el ID token (quién es el usuario) del token de acceso (qué puede hacer la aplicación) y, en la web, deja que un BFF guarde los tokens para que nunca lleguen al navegador.
 :::

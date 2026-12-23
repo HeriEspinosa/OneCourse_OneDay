@@ -5,55 +5,75 @@ objective: Calculate series and parallel availability, SLA downtime budgets and 
 minutes: 50
 ---
 
-## Composite availability: series versus parallel
+## The real-world situation
 
-**Availability** measures the percentage of time a system serves traffic properly. In distributed architectures, combining components shifts the outcome sharply depending on whether they depend on each other (**series**) or back each other up (**parallel**):
+Marina is an architect at a telemedicine platform that has just signed a 99.95% SLA for appointment booking with a hospital network. The contract also requires losing no more than 5 minutes of clinical data (RPO) and recovering service within an hour after a regional disaster (RTO).
 
-- **Components in series:** a request fails if **any** dependency fails (for example, an API synchronously querying a database). Multiply their availabilities expressed between 0 and 1:
+The current architecture was not designed with those numbers in mind: the API runs in a single availability zone, the database is an RDS instance without Multi-AZ, and booking waits synchronously for confirmation from an external video call provider with a 99.9% SLA. Last month, a zone outage took the service offline for 50 minutes, more than double what the new contract will allow. Marina needs to prove with calculations that the new design complies, rather than trusting that "AWS is very reliable".
 
-> A_series = A₁ × A₂ × … × Aₙ
+## The concept
 
-Two **99.9%** (`0.999`) services in series drop to `0.999 × 0.999 = 0.998001` (**99.80%**). Every mandatory synchronous dependency **lowers** overall availability.
+**Composite availability.** Combining components changes the result depending on whether they depend on or back each other up:
 
-- **Components in parallel (active redundancy):** the system fails only if **every** replica fails simultaneously (for example, two independent nodes across two AZs behind an ALB). Subtract the joint failure probability from 1:
+- **In series:** the request fails if **any** component goes down. Availabilities multiply: `A = A₁ × A₂ × … × Aₙ`. Two 99.9% services in series give 99.80%. Every mandatory synchronous dependency subtracts availability.
+- **In parallel:** the system only fails if **all** components fail at once: `A = 1 − (1 − A₁) × (1 − A₂)`. Two independent 99% nodes give 99.99%.
 
-> A_parallel = 1 − (1 − A₁) × (1 − A₂)
+**Downtime budget.** An SLA becomes minutes by multiplying the unavailability fraction by 43,200 minutes per month (30 days) or 525,600 per year:
 
-For two identical nodes with availability `a`: `1 − (1 − a)²`. Two **99%** (`0.99`) nodes in parallel climb to `1 − 0.01² = 0.9999` (**99.99%**).
-
-## SLA downtime budgets
-
-An **SLA** (Service Level Agreement) commits to a minimum availability percentage. To translate it into real downtime minutes, multiply the unavailability fraction `(100 − SLA) ÷ 100` by **43,200 minutes** in a 30-day month (or **525,600 minutes** in a 365-day year):
-
-| SLA | Max downtime / month (30 days) | Max downtime / year |
+| SLA | Maximum downtime per month | Maximum downtime per year |
 |---|---|---|
-| **99%** (two nines) | 432 min (~7.2 h) | ~3.65 days |
-| **99.9%** (three nines) | 43.2 min | ~8.76 h |
-| **99.95%** | 21.6 min | ~4.38 h |
-| **99.99%** (four nines) | 4.32 min | ~52.6 min |
-| **99.999%** (five nines) | ~26 s | ~5.26 min |
+| 99% | 432 min (~7.2 h) | ~3.65 days |
+| 99.9% | 43.2 min | ~8.76 h |
+| 99.95% | 21.6 min | ~4.38 h |
+| 99.99% | 4.32 min | ~52.6 min |
+| 99.999% | ~26 s | ~5.26 min |
 
-Every extra nine multiplies both infrastructure spend and operational complexity; target the level the business actually justifies.
+The AWS SLA covers its infrastructure, not your application: a faulty deployment or a migration that locks tables takes your service down without AWS breaching anything.
 
-:::callout[AWS SLAs do not guarantee your application SLA]{type="warning"}
-AWS covers underlying infrastructure, yet a bad release, a locking schema migration or a single-AZ deployment will take your product offline without AWS ever breaching its SLA.
-:::
+**RPO, RTO and strategies.** **RPO** is the maximum tolerable data loss, measured in time, and dictates the replication type. **RTO** is the maximum time to get back into operation and dictates how much infrastructure you keep ready. **Multi-AZ** allows synchronous replication with near-zero RPO against a data center failure. **Multi-Region** protects against a full regional outage, but distance forces asynchronous replication (Aurora Global Database, S3 cross-region replication, DynamoDB Global Tables).
 
-## RPO, RTO and Multi-AZ versus Multi-Region strategies
-
-Two targets drive every disaster recovery (DR) plan:
-
-- **RPO (Recovery Point Objective):** maximum tolerable data loss measured in time (for instance, "lose no more than 5 minutes of orders"). It dictates backup cadence or replication mode.
-- **RTO (Recovery Time Objective):** maximum tolerable time to restore service after an outage. It dictates how much infrastructure stays pre-provisioned.
-
-**Multi-AZ** (multiple Availability Zones within one Region) delivers 1–2 ms latency, enabling **synchronous** replication (RDS Multi-AZ, Aurora across 3 AZs) with near-zero RPO against facility failures. **Multi-Region** protects against a full regional outage or global latency needs, but physical distance requires **asynchronous** replication (Aurora Global Database, S3 CRR, DynamoDB Global Tables) and higher spend:
-
-| DR strategy | Typical RTO | Typical RPO | Ongoing cost |
+| Strategy | Typical RTO | Typical RPO | Ongoing cost |
 |---|---|---|---|
-| **Backup & Restore** | Hours | Hours | Lowest (remote backups only) |
-| **Pilot Light** | Tens of minutes | Minutes | Low (data replicated, compute off) |
-| **Warm Standby** | Minutes | Seconds to minutes | Medium (scaled-down live stack) |
-| **Multi-Site Active-Active** | Near zero | Near zero | Highest (parallel live traffic) |
+| Backup & Restore | Hours | Hours | Minimal |
+| Pilot Light | Tens of minutes | Minutes | Low: data replicated, compute off |
+| Warm Standby | Minutes | Seconds to minutes | Medium: scaled-down environment always on |
+| Multi-Site Active-Active | Near zero | Near zero | Highest |
 
-- `✗` Engineering Multi-Site Active-Active when the business accepts a 2-hour RTO on a tight budget.
-- `✓` Treating Multi-AZ as the production baseline and picking the Multi-Region tier that matches agreed RPO and RTO targets.
+## Worked example
+
+Marina models a booking's critical path as four components in series. In the proposed design, the API runs in two AZs at 99.5% availability per zone, which in parallel gives `1 − 0.005² = 99.9975%`. With the ALB (99.99%), RDS Multi-AZ (99.95%) and the video provider (99.9%), the total is `0.9999 × 0.999975 × 0.9995 × 0.999 ≈ 99.84%`, below the contracted 99.95%.
+
+The calculation shows where to act. First, the video call does not need to block the booking: the appointment is confirmed and the video link is generated asynchronously, with a second fallback provider. With two providers in parallel, that component becomes `1 − 0.001² = 99.9999%`. Even so, the total stays at 99.94%: now the database is the limit. Moving to Aurora, with a 99.99% SLA, the chain reaches `0.9999 × 0.999975 × 0.9999 × 0.999999 ≈ 99.977%`. That is about 10 minutes of downtime per month, below the 21.6 allowed, with room for deployments.
+
+For a regional disaster, a 5-minute RPO and a one-hour RTO point to **Pilot Light**: Aurora Global Database replicates to the secondary region within seconds, the infrastructure is defined in code and deployed with zero replicas, and a runbook rehearsed every quarter scales up compute and switches DNS. In the first drill, full recovery takes 34 minutes.
+
+## Common mistakes and anti-patterns
+
+| Anti-pattern | Consequence | Professional alternative |
+|---|---|---|
+| Deploying in a single AZ | A zone outage takes the service down | At least two AZs for compute and data |
+| Adding instead of multiplying availabilities in series | Promising an SLA the architecture cannot reach | Calculate the full chain of synchronous dependencies |
+| Synchronous external dependencies on the critical path | The provider's SLA caps yours | Asynchronous processing, degradation or a redundant provider |
+| Multi-region active-active for an RTO measured in hours | Far higher cost than needed | Choose the strategy that meets RPO and RTO exactly |
+| A recovery plan that has never been rehearsed | The real RTO is unknown until disaster strikes | Regular drills with measured times |
+| Confusing the AWS SLA with your application's | Self-inflicted outages nobody planned for | An error budget that includes deployments and changes |
+
+## Professional judgment
+
+Calculate before you promise. A system's availability is a property of its architecture, and simple arithmetic can estimate it. That calculation tells you which component limits the result and where to invest: sometimes removing a synchronous dependency is cheaper than duplicating infrastructure.
+
+Each extra nine multiplies cost and complexity. Agree with the business on the level it really needs and can pay for, and translate the SLA into minutes so the whole team understands the error budget, including deployments and migrations.
+
+Choose the recovery strategy from the RPO and RTO targets, not from fashion, and rehearse it. A recovery plan that has not been tested is not a plan: it is a hypothesis.
+
+## Checklist
+
+- [ ] I have calculated the composite availability of the critical path.
+- [ ] The architecture meets the SLA with headroom for deployments and changes.
+- [ ] No synchronous external dependency caps the SLA without an alternative.
+- [ ] RPO and RTO are agreed in writing and justify the chosen strategy.
+- [ ] Recovery is rehearsed regularly and its real time is measured.
+
+:::callout[Key idea]{type="key"}
+In series, availabilities multiply; in parallel, failure probabilities multiply. Calculate the critical path before signing an SLA, remove unnecessary synchronous dependencies, and choose the recovery strategy that meets RPO and RTO exactly.
+:::

@@ -5,43 +5,81 @@ objective: Calculate pipeline velocity and coverage ratios and audit deal stages
 minutes: 50
 ---
 
-## The pipeline velocity equation
+## The real-world situation
 
-In revenue operations (**RevOps**), raw pipeline volume tells you little unless you know how quickly opportunities turn into closed bookings. **Pipeline velocity** measures the daily revenue throughput of your commercial engine:
+It is week 4 of the quarter at AtlasGrid. Sonia, the sales director, presents leadership with a USD 1.4 million forecast and "5× coverage." At quarter end, USD 760,000 closes. The review reveals the causes: 30 opportunities had gone over 200 days without moving, the "Proposal sent" stage was ticked as soon as a PDF went out, and several Commit opportunities had not even had a meeting with the economic buyer. Sonia needs a pipeline that tells the truth.
+
+## The concept
+
+**Pipeline velocity.** In revenue operations (RevOps), opportunity volume says little if you do not know how fast it turns into revenue. Pipeline velocity measures how much revenue the sales engine generates per day:
 
 ```text
-Pipeline velocity (USD/day) = (Qualified opportunities × Average deal size × Win rate) ÷ Sales cycle (days)
+Velocity (USD/day) = (Opportunities × Average deal size × Win rate) ÷ Sales cycle (days)
 ```
 
-Multiplying daily velocity by 30 or 90 projects your monthly or quarterly bookings run rate. The strategic edge lies in how the four levers interact:
+Multiplied by 30 or 90, it estimates the monthly or quarterly pace. The four levers interact:
 
-- **Qualified opportunities (N)**: inflating top-of-funnel volume with poorly qualified deals typically drags down win rate and stretches cycle time, leaving velocity flat or worse.
-- **Average contract value (ACV)**: grows through enterprise packaging, multi-year scope, and multi-team expansion, though higher ACV often lengthens procurement review.
-- **Win rate**: climbs through strict qualification, multithreading, and disqualifying accounts that lack a compelling event early.
-- **Sales cycle (days)**: cutting the denominator from 100 to 80 days raises pipeline velocity by 25% without sourcing a single extra lead.
+- **Qualified opportunities:** pushing unfiltered volume usually lowers the win rate and lengthens the cycle.
+- **Average annual contract value (ACV):** rises with enterprise packages, multi-year contracts or more departments, though it usually lengthens the cycle.
+- **Win rate:** improves with rigorous qualification, multithreading and early disqualification.
+- **Sales cycle:** cutting it from 100 to 80 days raises velocity by 25% without a single new prospect.
 
-## Pipeline coverage and the 3×–4× benchmark
+**Pipeline coverage.** It divides open qualified pipeline expected to close in the period by the remaining quota. With a historical win rate of 25%, the minimum arithmetic is `1 ÷ 0.25 = 4×`. In enterprise sales with cycles over 90 days, almost no opportunity created during the quarter will close within it, so teams usually aim for 3× to 4× at the start, and more if historical close-date slippage exceeds 20%.
 
-**Pipeline coverage** divides qualified open pipeline scheduled to close in the period by remaining quota (`Open pipeline ÷ Remaining quota`). At a 25% historical win rate, baseline math requires `1 ÷ 0.25 = 4×` coverage. Because enterprise sales cycles often exceed 90 days—meaning almost no newly created in-quarter opportunity will close before day 90—teams typically target **3× to 4×** qualified coverage entering the quarter, calibrating upward whenever historical deal slippage exceeds 20%.
+**Stages with buyer criteria.** The main cause of forecast errors is not a lack of demand but a CRM organized around **what the seller does** instead of **what the buyer has verified**:
 
-## Buyer-verifiable stage exit criteria and forecast categories
-
-Most enterprise forecast misses stem not from sudden demand drops, but from CRM stages built around **seller activities** instead of **buyer-verifiable commitments**:
-
-| CRM stage | ✗ Seller-centric activity | ✓ Buyer-verifiable exit criterion |
+| Stage | Seller criterion | Buyer-verifiable criterion |
 |---|---|---|
-| **Discovery** | Qualification call completed and notes logged | Quantified pain, economic impact, and business priority confirmed in writing |
-| **Evaluation** | Product demo delivered and PDF proposal emailed | Technical validation signed off against agreed success criteria with a verified champion |
-| **Executive alignment** | Meeting requested with finance leadership | Economic buyer validates ROI, budget path, and Mutual Action Plan milestones |
-| **Negotiation & close** | Order form sent to primary contact | Security review approved, legal redlines bounded, and signature date confirmed |
+| Discovery | Call held | Pain quantified and priority confirmed in writing |
+| Evaluation | Demo done and proposal sent | Technical validation passed and champion confirmed |
+| Executive alignment | Meeting requested with finance | The economic buyer validates return, budget and dates |
+| Negotiation | Contract sent | Security approved, legal changes scoped and signing date agreed |
 
-Grounded in clean stage gates, weekly forecasting sorts deals into four disciplined categories:
+**Forecast categories.**
 
-- **Commit**: exit criteria met through executive alignment, security and legal paths bounded by date, with ≥90% historical conversion.
-- **Best Case (Upside)**: real buyer momentum and verified ROI, yet one or more open dependencies (legal redline or final budget sign-off) could push signature past quarter-end.
-- **Pipeline**: qualified early- or mid-stage deals not yet de-risked for current-quarter close.
-- **Omitted**: unresponsive accounts, deals stalled beyond 2× average cycle length, or closes outside the period.
+- **Commit:** criteria met through executive alignment, security and legal scoped with dates. At least 90% is expected to close.
+- **Best case:** value validated, but an open dependency could push the close into next quarter.
+- **Pipeline:** qualified opportunities in evaluation, without the close unblocked.
+- **Omitted:** no response, stalled more than twice the average cycle or outside the period.
 
-:::callout[Bloated pipeline ruins forecast accuracy]{type="key"}
-Keeping "zombie" deals alive just to display 4× coverage warps hiring plans, drains solutions engineering capacity, and masks real demand-generation gaps. Clean 2.8× coverage backed by buyer-verifiable milestones consistently outperforms bloated 5× pipeline packed with single-threaded deals lacking dated buyer next steps.
+## Worked example
+
+Sonia redoes the analysis with the team.
+
+1. **Velocity.** 40 qualified opportunities, an average deal of USD 80,000, a 25% win rate and a 90-day cycle: `40 × 80,000 × 0.25 ÷ 90 ≈ USD 8,889 per day`, about USD 800,000 per quarter. The 1.4 million forecast was impossible.
+2. **Cleanup.** The 30 opportunities stalled over 200 days (twice the average cycle) move to Omitted. Pipeline drops from 6 to 3 million.
+3. **Real coverage.** With a remaining quota of 1.2 million, coverage is `3 ÷ 1.2 = 2.5×`, below the 4× the win rate requires. The gap is now visible and demand generation is reinforced.
+4. **Stages.** Exit criteria are rewritten around buyer evidence; four Commit opportunities drop to Best case for lacking access to the economic buyer.
+5. **Chosen lever.** The team focuses on shortening the cycle with mutual action plans and security in parallel: 90 to 75 days raises velocity by 20%.
+
+The next quarter, the week-4 forecast is off by only 8% from the result.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| "Zombie" opportunities | Fictitious coverage | Move them to Omitted |
+| Stages based on seller actions | Apparent progress | Buyer-verifiable criteria |
+| More unqualified volume | The win rate drops | Rigorous qualification |
+| One coverage target for everyone | It ignores the win rate | `1 ÷ win rate` as a minimum |
+| Commit without the economic buyer | Surprises at close | Downgrade to Best case |
+| Looking only at total pipeline | It hides the pace | Pipeline velocity |
+
+## Professional judgment
+
+People who run a pipeline with judgment measure its velocity, know which lever drives each result and calculate coverage from their own win rate. They define stages around buyer evidence, fearlessly clean out stalled opportunities and classify the forecast with strict rules, even when the resulting number is less comfortable.
+
+## Checklist
+
+- [ ] Pipeline velocity is calculated every month.
+- [ ] Coverage is compared with `1 ÷ win rate`.
+- [ ] Stages have buyer-verifiable criteria.
+- [ ] Stalled opportunities are reviewed and cleaned out.
+- [ ] Commit requires access to the economic buyer.
+- [ ] Open dependencies are reflected in Best case.
+- [ ] Historical close-date slippage is measured.
+- [ ] One velocity lever is chosen and its effect measured.
+
+:::callout[Key idea]{type="key"}
+An inflated pipeline destroys the forecast. A clean 2.5× coverage with buyer-verifiable criteria is worth more than a 5× full of stalled, single-threaded opportunities.
 :::

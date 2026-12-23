@@ -5,36 +5,69 @@ objective: Run a quarterly OKR cadence by cutting focus overload, aligning cross
 minutes: 50
 ---
 
-## Why OKR rollouts decay into quarterly theater
+## The real-world situation
 
-Even well-written Key Results fail when daily execution ignores them. The classic symptom is **OKR theater**: teams spend weeks filling templates at the start of the quarter, bury the document in a shared drive, and reopen it in week 12 to rationalize scores.
+Lorena has just become head of operations at Mediva, a 120-person telemedicine platform. There are 17 OKRs across five teams, most with five or more Key Results. Quarterly planning took four weeks because OKRs were passed down level by level from leadership. The weekly meeting lasts an hour and consists of reading green percentages aloud. In week 11, suddenly, half the KRs turn red: the Growth team depended on an API that Platform never committed to deliver. The OKRs exist, but they do not help anyone decide anything.
 
-Three structural failures drive that bureaucracy:
+## The concept
 
-- **Focus inflation:** carrying 5 to 7 objectives per squad and stuffing routine operations (*Run the Business*, or BAU) into strategic change goals (*Change the Business*). Disciplined teams cap each quarter at **1–3 Objectives** (ideally 1–2 during a reset) and **2–4 KRs per Objective**, tracking ongoing operational KPIs on a persistent health dashboard outside OKRs.
-- **Rigid top-down cascading:** mechanically translating CEO OKRs down four layers burns up to five weeks, kills team ownership, and hides cross-team bottlenecks. High-performing organizations use **bidirectional alignment**: leadership shares the strategy kernel and 2–3 company priorities; squads draft their own OKRs explaining which lever they will move, then negotiate horizontal dependencies before locking plans.
-- **Status-parade meetings:** spending an hour every week reading green percentages off a spreadsheet instead of unblocking stalled work.
+**Why OKRs turn into theater.** The symptom is known as **OKR theater**: weeks go into filling templates, the document is forgotten and reopened in week 12 to justify the scores. It has three causes:
 
-## The lean quarterly cadence
+- **Focus overload:** too many Objectives, and day-to-day operational work mixed with change bets. A healthy team works with **one to three Objectives** per quarter (one or two during a rescue) and **two to four KRs** per Objective. Permanent indicators, such as uptime or response time, live on a **health dashboard**, not in the OKRs.
+- **Rigid cascade:** passing leadership's OKRs down level by level takes weeks, removes ownership and hides dependencies. The alternative is **two-way alignment**: leadership publishes the strategy and two or three priorities; teams propose their OKRs and negotiate dependencies with each other before the plan is locked.
+- **Reading meetings:** reciting percentages instead of removing blockers.
 
-An effective cadence—drawing on Christina Wodtke's weekly operating rhythm—turns OKRs into a live decision loop through four lightweight rituals:
+**A lightweight cadence.** Inspired by the weekly rhythm Christina Wodtke proposes, it rests on four rituals:
 
-| Ritual | Timing & length | Core decision | Antipattern to cut |
+| Ritual | When and how long | Decision | Anti-pattern |
 |---|---|---|---|
-| **Planning & dependencies** | Week T−2 · 2 focused sessions | Cap at 1–2 squad OKRs and lock cross-team handoffs with explicit dates | Committing to a KR that depends on another squad with zero confirmed capacity |
-| **Weekly check-in** | Every Monday · 15–20 min | Update confidence (1–10), unblock yellow/red KRs, and set 3 weekly priorities | Reading 20 green metrics aloud without resolving a single blocker |
-| **Mid-quarter review** | Weeks 6–7 · 45 min | Kill initiatives not moving the KR and reallocate effort to stronger hypotheses | Lowering targets silently or defending a dead plan out of sunk cost |
-| **Scoring & retrospective** | Week 12 · 60 min | Score objectively (0.0–1.0), capture learning, and feed next quarter's diagnosis | Rolling unfinished tasks blindly into next quarter with no root-cause review |
+| **Planning and dependencies** | Two weeks before the quarter · 2 short sessions | Narrow the OKRs and agree dated deliveries between teams | Approving a KR that depends on another team without confirming its capacity |
+| **Weekly check-in** | Every Monday · 15–20 min | Update confidence (1–10), resolve reds and yellows, choose 3 priorities | Reading 20 green metrics without deciding anything |
+| **Mid-quarter review** | Weeks 6–7 · 45 min | Cut initiatives that do not move the KR and reallocate capacity | Lowering the target or insisting on a failing plan |
+| **Scoring and retrospective** | Week 12 · 60 min | Score (0.0–1.0), document lessons and feed the next diagnosis | Copying unfinished tasks into the next quarter without analyzing causes |
 
-### Rescuing a bureaucratic OKR rollout
+**Confidence matters more than percentage.** Weekly confidence—how likely is it that the KR will be reached?—warns earlier than cumulative progress, which usually grows late.
 
-When you inherit an overloaded OKR program, reset four habits before opening the next planning cycle:
+**Explicit dependencies.** If a KR depends on another team, both agree on what that team delivers, when, and what it stops doing to deliver it. If there is no agreement, the KR is postponed transparently.
 
-- ✗ **Mixing BAU with change:** putting "keep uptime at 99.9% and answer tickets under 4 hours" inside OKRs alongside strategic growth bets.
-- ✓ **Separate dashboards:** move permanent health KPIs to an always-on BAU dashboard and reserve OKRs strictly for the quarter's 1–2 strategic shifts.
-- ✗ **Implicit dependencies:** signing up for an activation KR assuming Platform will "squeeze the API in on Fridays" without dropping other scope.
-- ✓ **Explicit cross-team trade-offs:** agree upfront what Platform will pause to deliver the API by week 3, or defer the dependent KR transparently.
+## Worked example
 
-:::callout[Keep initiatives flexible and Key Results steady]{type="tip"}
-When confidence in a Key Result drops to red in week 5, the healthy response is neither hiding the status nor quietly lowering the target: keep the KR visible, kill initiatives failing to move the needle, and redirect that capacity to a higher-leverage bet or to clearing a critical cross-team dependency.
+Lorena has ten days before planning the next quarter:
+
+1. **Separate dashboards.** Permanent indicators (99.9% uptime, response in under 4 hours) come out of the OKRs and go to a health dashboard with owners.
+2. **Narrow the focus.** The 17 OKRs become 7: one or two per team, all connected to the company priority, reducing the wait until the first consultation.
+3. **Dependency map.** In a two-hour session, each team states what it needs from the others. Platform agrees to deliver the scheduling API in week 3 in exchange for pausing an internal migration.
+4. **New weekly meeting.** Twenty minutes: each team gives its confidence, only KRs below 7 are discussed and three priorities are agreed.
+5. **Mid-quarter review.** In week 6, a Growth KR is still at confidence 3. The campaign that was not working is cancelled and its capacity moves to improving the signup form. The target does not change.
+
+At quarter-end, five of the seven OKRs score above 0.7 and the next planning round takes one week.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it fails | What to do instead |
+|---|---|---|
+| Five or more Objectives per team | Nothing gets enough attention | One to three Objectives |
+| Mixing permanent indicators with OKRs | OKRs fill up with maintenance | A separate health dashboard |
+| Level-by-level cascade | Lost weeks and hidden dependencies | Two-way alignment |
+| Implicit dependencies | Blockers that surface in week 11 | Dated agreements with trade-offs |
+| Metric-reading meetings | Nothing gets decided | Confidence, blockers and three priorities |
+| Lowering the target mid-quarter | The lesson is lost | Change initiatives, keep the KR |
+
+## Professional judgment
+
+People who run an OKR cadence with judgment limit focus to a few Objectives and separate operational work from change bets. They replace the cascade with two-way alignment and require every dependency to have a dated agreement. They use the weekly meeting to decide, not to report, and look at confidence before percentage. At the mid-quarter review they cut what is not working without massaging targets. And in the retrospective they look for causes, not culprits.
+
+## Checklist
+
+- [ ] Each team has one to three Objectives.
+- [ ] Permanent indicators sit on a separate health dashboard.
+- [ ] Teams propose their OKRs based on the strategy.
+- [ ] Every dependency has a dated agreement.
+- [ ] The weekly check-in lasts 15–20 minutes and ends with decisions.
+- [ ] Confidence for each KR is recorded every week.
+- [ ] The mid-quarter review cuts initiatives that are not working.
+- [ ] The retrospective documents lessons for the next cycle.
+
+:::callout[Key idea]{type="key"}
+OKRs are useful when they help people decide every week: few Objectives, agreed dependencies, updated confidence and initiatives that change without lowering the Key Results.
 :::

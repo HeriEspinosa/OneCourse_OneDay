@@ -2,62 +2,85 @@
 title: Jerarquía visual, leyes de Gestalt y ritmo espacial
 slug: jerarquia-y-ritmo-espacial
 objective: Estructurar jerarquía visual en tarjetas e interfaces aplicando leyes de Gestalt y una escala espacial de 4 y 8 px.
-minutes: 45
+minutes: 50
 ---
 
-## Cómo escanea el ojo una interfaz
+## Situación real
 
-Una persona no lee una pantalla de arriba abajo como un libro: la escanea en milisegundos buscando puntos de anclaje, grupos relacionados y la acción principal. La **jerarquía visual** existe para dirigir esa lectura sin esfuerzo, controlando cuatro palancas independientes: tamaño, contraste tonal, peso tipográfico y espacio.
+Clara es diseñadora en Estudio Norte, una plataforma de cursos en línea. El catálogo de planes convierte mal y las pruebas con usuarios lo explican: nadie sabe dónde mirar. Cada tarjeta tiene el título en negrita, una etiqueta naranja, el precio enorme y dos botones rellenos del mismo color. Los márgenes se pusieron a ojo —13, 19, 27 píxeles— y en algunas tarjetas el subtítulo queda a la misma distancia del párrafo que del bloque anterior, así que parece flotar. Desarrollo pide medidas exactas y cada pantalla nueva sale distinta.
 
-Un error común consiste en enfatizar todos los elementos a la vez —título en negrita, etiqueta de color saturado, precio enorme y dos botones rellenos—. Cuando todo compite por la atención, la pantalla se vuelve ruido plano. Limita cada componente o tarjeta a **tres niveles de jerarquía**: un foco primario (el dato o título que decide la acción), información de soporte (metadatos y descripción breve) y acciones con peso diferenciado (una primaria, el resto secundarias).
+## El concepto
 
-## Leyes de Gestalt aplicadas a interfaces reales
+**Cómo se escanea una interfaz.** Nadie lee una pantalla de arriba abajo: se escanea en milisegundos buscando anclas, grupos y la acción principal. La **jerarquía visual** dirige esa lectura con cuatro palancas: tamaño, contraste tonal, peso tipográfico y espacio. Si todo se enfatiza a la vez, nada destaca. Cada tarjeta o componente debería tener **tres niveles**: un foco principal (el dato o título que decide la acción), información de apoyo y acciones con peso diferenciado (una principal; el resto, secundarias).
 
-El cerebro agrupa elementos automáticamente antes de interpretar el texto. Cuatro principios de Gestalt resuelven la mayor parte de los problemas de claridad en diseño UI:
+**Leyes de Gestalt.** El cerebro agrupa antes de leer:
 
-| Principio | Mecanismo perceptivo | Aplicación concreta en UI |
+| Principio | Mecanismo | Aplicación en UI |
 |---|---|---|
-| **Proximidad** | Los elementos más cercanos se perciben como una unidad | Separar etiqueta y campo `4–8 px`; separar campos distintos `16–24 px` |
-| **Similitud** | Forma, peso o color idénticos comunican la misma función | Todos los botones secundarios comparten borde y relleno; evitar estilos distintos para acciones equivalentes |
-| **Región común** | Un borde o fondo delimitado agrupa elementos heterogéneos | Tarjetas de producto, paneles de filtros y alertas agrupadas en un contenedor limpio |
-| **Figura-fondo** | El contraste separa el plano activo del lienzo base | Modales con velo semitransparente y tarjetas claras sobre fondo neutro ligeramente tintado |
+| Proximidad | Lo cercano se percibe como una unidad | Etiqueta a 4–8 px de su campo; campos distintos a 16–24 px |
+| Similitud | La misma forma, peso o color comunica la misma función | Todos los botones secundarios comparten estilo |
+| Región común | Un fondo o borde agrupa elementos distintos | Tarjetas de producto, paneles de filtros |
+| Figura-fondo | El contraste separa el plano activo del fondo | Modales con velo y tarjetas claras sobre fondo neutro |
 
-La región común vence a la proximidad cuando necesitas reunir piezas distintas —imagen, precio, valoraciones y botón— dentro de una sola tarjeta sin depender de grandes huecos vacíos.
+La región común gana a la proximidad cuando hay que reunir piezas distintas —imagen, precio, valoración y botón— sin depender de grandes huecos.
 
-## Escala espacial de 4 y 8 px y la regla interior ≤ exterior
+**Escala espacial de 4 y 8 px.** Una base de 8 px, con un paso fino de 4 px para microespacios, encaja en pantallas de densidad 1×, 2× y 3× y se traduce directamente a `rem`:
 
-Definir márgenes a ojo (`13 px`, `19 px`, `27 px`) destruye la consistencia visual y dificulta la entrega entre Figma y CSS. La **escala base de 8 px** (con paso fino de **4 px** para microespacios) encaja en pantallas de densidad 1×, 2× y 3× sin subpíxeles borrosos y se traduce directamente a `rem` (`0.25rem`, `0.5rem`, `1rem`, `1.5rem`, `2rem`).
-
-| Paso | Valor | Uso habitual en componentes |
+| Paso | Valor | Uso habitual |
 |---|---|---|
-| Micro | `4 px` (`0.25rem`) | Espacio entre icono y etiqueta, separación mínima en insignias |
-| Estrecho | `8 px` (`0.5rem`) | Etiqueta sobre campo, `gap` interno entre título y metadato |
-| Compacto | `12 px` (`0.75rem`) | Separación entre botones hermanos o chips |
-| Base | `16 px` (`1rem`) | Relleno compacto, margen entre bloque de texto y acciones |
-| Contenedor | `24 px` (`1.5rem`) | Relleno de tarjeta y `gap` entre tarjetas de una colección |
-| Sección | `32–48 px` (`2–3rem`) | Separación entre bloques principales de una vista |
+| Micro | 4 px (`0.25rem`) | Icono y etiqueta |
+| Estrecho | 8 px (`0.5rem`) | Etiqueta sobre campo, título y metadato |
+| Compacto | 12 px (`0.75rem`) | Botones hermanos |
+| Base | 16 px (`1rem`) | Texto y acciones |
+| Contenedor | 24 px (`1.5rem`) | Relleno de tarjeta y separación entre tarjetas |
+| Sección | 32–48 px | Bloques principales de una vista |
 
-Para que la proximidad nunca engañe al lector, aplica la **regla interior ≤ exterior**: el espacio entre elementos dentro de un grupo debe ser estrictamente menor que el espacio que separa ese grupo del vecino.
+**Regla interior ≤ exterior.** El espacio dentro de un grupo debe ser menor que el espacio que lo separa del grupo vecino. Si son iguales, la proximidad engaña.
 
 ```css
-.catalog {
-  display: grid;
-  gap: 24px; /* espacio exterior entre tarjetas */
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px; /* espacio interior estrecho entre piezas de la misma tarjeta */
-  padding: 24px;
-  border: 1px solid #cbd5e1;
-  border-radius: 12px;
-}
+.catalog { display: grid; gap: 24px; }          /* espacio exterior */
+.card    { display: flex; flex-direction: column;
+           gap: 8px; padding: 24px; }            /* espacio interior */
 ```
 
-- `✗` Dejar `16 px` entre un subtítulo y su párrafo y también `16 px` respecto al bloque anterior: el subtítulo queda flotando sin dueño visual.
-- `✓` Usar `8 px` entre subtítulo y contenido relacionado y `24 px` antes del siguiente bloque para que el agrupamiento sea inmediato.
+**Radios anidados.** En esquinas redondeadas dentro de otras, el radio interior es menor: `radio interior = radio exterior − relleno`, o al menos claramente menor (12 px en la tarjeta, 8 px en el botón).
 
-:::callout[Alineación óptica y radios anidados]{type="tip"}
-La geometría exacta a veces parece torcida al ojo humano. En esquinas redondeadas anidadas, calcula el radio interior restando el relleno (`radio_interior = radio_exterior - padding`) o mantén el radio interior claramente menor (`12 px` en tarjeta, `8 px` en botón interno) para lograr curvas concéntricas limpias.
+## Ejemplo trabajado
+
+Clara rediseña la tarjeta de plan en cuatro pasos:
+
+1. **Tres niveles.** Foco: el nombre del plan y el precio. Apoyo: una línea de descripción y la etiqueta «Más elegido» en gris oscuro, no en naranja. Acciones: «Empezar» como botón principal relleno; «Ver detalles» como secundario con borde.
+2. **Región común.** Cada plan va en una tarjeta blanca con borde gris claro sobre un fondo ligeramente tintado.
+3. **Escala espacial.** Todo pasa a la escala: 8 px entre etiqueta, título y precio; 16 px antes de las acciones; 24 px de relleno y 24 px entre tarjetas.
+4. **Interior ≤ exterior.** El subtítulo de cada sección queda a 8 px de su párrafo y a 32 px del bloque anterior: ya pertenece visualmente a su contenido.
+
+Clara documenta la escala como variables y desarrollo la aplica en todo el producto. En la siguiente prueba con usuarios, el tiempo hasta pulsar «Empezar» baja de 9 a 4 segundos y la conversión del catálogo sube un 12 %.
+
+## Errores frecuentes y antipatrones
+
+| Error | Por qué falla | Qué hacer en su lugar |
+|---|---|---|
+| Enfatizarlo todo a la vez | Todo compite y nada destaca | Tres niveles de jerarquía por componente |
+| Márgenes a ojo (13, 19, 27 px) | Inconsistencia y entregas confusas | Escala de 4 y 8 px |
+| Mismo espacio dentro y fuera de un grupo | Los elementos parecen flotar sin dueño | Regla interior ≤ exterior |
+| Dos botones principales iguales | El usuario duda qué hacer | Una acción principal y el resto secundarias |
+| Estilos distintos para acciones equivalentes | Rompe la similitud | Mismo estilo para la misma función |
+| Radio interior igual al exterior | Curvas que no parecen concéntricas | Radio interior menor |
+
+## Criterio profesional
+
+Quien diseña con criterio decide primero qué debe ver el usuario en el primer segundo y construye la jerarquía alrededor de esa decisión. Usa pocos recursos y con intención: tamaño, contraste, peso y espacio, sin añadir colores para destacar lo que ya podría destacar el espacio. Trabaja con una escala espacial cerrada que desarrollo pueda aplicar sin interpretar, y comprueba la regla interior ≤ exterior en cada agrupación. Y valida con usuarios reales: una jerarquía es buena si la gente encuentra la acción principal sin pensar.
+
+## Checklist
+
+- [ ] Cada componente tiene un foco principal, información de apoyo y acciones diferenciadas.
+- [ ] Solo hay una acción principal por tarjeta o vista.
+- [ ] Los grupos se forman con proximidad o región común.
+- [ ] Todos los espacios salen de la escala de 4 y 8 px.
+- [ ] El espacio interior de cada grupo es menor que el exterior.
+- [ ] Las acciones equivalentes comparten estilo.
+- [ ] Los radios anidados son concéntricos.
+
+:::callout[Idea clave]{type="key"}
+La jerarquía visual dirige la mirada con tamaño, contraste, peso y espacio. Limita cada componente a tres niveles, agrupa con las leyes de Gestalt y usa una escala de 4 y 8 px donde el espacio interior de un grupo siempre sea menor que el exterior.
 :::

@@ -1,206 +1,508 @@
 type: SIMULATION
 content:
   es:
-    title: 'Incidente P1: caída del checkout en hora pico'
-    intro: 'Viernes 18:10 UTC. Salta la alerta multi-ventana de quema rápida (burn rate 28×) en `POST /v2/payments` doce minutos después de desplegar `v4.18.0`. El 3 % de los pagos devuelve 503, el pool de PostgreSQL está al 98 %, cinco ingenieros proponen cambios distintos en Slack y la dirección pide un ETA.'
+    title: "Incidente P1: caída del checkout en hora pico"
+    intro: Viernes 18:10 UTC. Salta la alerta de quema rápida (*burn rate* 28) en `POST /v2/payments` doce minutos después de desplegar `v4.18.0`. El 3 % de los pagos devuelve 503, el pool de PostgreSQL está al 98 %, cinco ingenieros proponen cambios distintos en el canal general y la dirección pide una hora de resolución. Estás de guardia.
     competencies:
-      - { id: comando, label: Comando y comunicación }
-      - { id: mitigacion, label: Mitigación prioritaria }
-      - { id: aprendizaje, label: Postmortem sistémico }
-    start: alerta
+      - id: comando
+        label: Comando y comunicación
+      - id: mitigacion
+        label: Mitigación prioritaria
+      - id: aprendizaje
+        label: Postmortem sistémico
+    start: inicio
     nodes:
-      alerta:
-        text: 'El canal general de ingeniería es un caos: alguien quiere reiniciar pods, otro pide ampliar conexiones en caliente y el VP pregunta cuánto tardará en resolverse. ¿Cuál es tu primer paso?'
+      inicio:
+        text: ¿Qué haces en los primeros minutos?
         choices:
-          - text: 'Declarar incidente P1, asumir el rol de Incident Commander (IC), abrir canal dedicado, asignar Ops Lead y Comms Lead, y congelar despliegues no urgentes.'
-            next: mitigacion
-            effects: { comando: 2 }
-            feedback: Separar comando, ejecución y comunicación elimina acciones contradictorias desde el minuto uno.
-          - text: 'Entrar tú mismo por kubectl y psql para investigar el cuello de botella mientras respondes al VP por Slack.'
-            next: caos_rol
-            effects: { comando: -1 }
-          - text: 'Esperar 20 minutos para ver si el autoescalado absorbe el pico antes de declarar un incidente formal.'
-            next: final_critico
-            effects: { comando: -2, mitigacion: -2 }
-      caos_rol:
-        text: 'Pasan 15 minutos. Mientras miras trazas, dos ingenieros reiniciaron réplicas en paralelo y la tasa de error subió al 8 %. El VP sigue sin actualización clara. ¿Cómo corriges el rumbo?'
+          - text: Declarar un P1, asumir el rol de IC, abrir un canal dedicado y asignar operaciones, comunicación y escriba.
+            next: hipotesis
+            effects: &a1
+              comando: 3
+            feedback: "Pones orden antes de tocar nada: cada persona sabe qué hacer y quién decide."
+          - text: Ponerte a depurar en el canal general para no perder tiempo.
+            next: sin_mando
+            effects: &a2
+              comando: -2
+            feedback: Eres una voz más entre cinco; nadie coordina ni registra lo que se hace.
+          - text: Escalar a 40 réplicas, como propone alguien, para absorber la carga.
+            next: escalar
+            effects: &a3
+              mitigacion: -2
+              comando: -1
+            feedback: "Actúas sin hipótesis y sin coordinar: más réplicas significan más conexiones a una base de datos ya saturada."
+      sin_mando:
+        text: Quince minutos después, alguien reinició una réplica de lectura sin avisar y los errores suben al 5 %. ¿Qué haces?
         choices:
-          - text: 'Salir de la consola, asumir formalmente el rol de IC, delegar la mitigación técnica en Ops Lead y asignar Comms para emitir el primer parte inmediato.'
-            next: mitigacion
-            effects: { comando: 1 }
-            feedback: Recuperar la estructura ICS detiene la descoordinación, aunque los 15 minutos perdidos quemaron presupuesto de error.
-          - text: 'Seguir depurando el plan de ejecución SQL tú solo para no perder más tiempo coordinando.'
-            next: final_critico
-            effects: { comando: -2, mitigacion: -1 }
-      mitigacion:
-        text: 'Las trazas de OpenTelemetry muestran que `v4.18.0` introdujo una consulta sin índice que retiene conexiones 4 segundos y satura el pool. El artefacto `v4.17.9` es reversible y está listo. Ops pregunta cómo proceder.'
+          - text: "Parar: declarar el P1, nombrar un IC y exigir que todo cambio se anuncie en el canal del incidente."
+            next: hipotesis
+            effects: &a4
+              comando: 2
+            feedback: Llegas tarde, pero recuperas el control del incidente.
+          - text: Seguir depurando y pedir a los demás que te cuenten lo que hacen.
+            next: diagnostico_caotico
+            effects: &a5
+              comando: -1
+            feedback: Sin un rol de mando, las acciones siguen cruzándose.
+          - text: Escalar a 40 réplicas para ganar margen.
+            next: escalar
+            effects: &a6
+              mitigacion: -2
+            feedback: Una acción no coordinada más, sobre una base de datos que ya no da para más conexiones.
+      escalar:
+        text: Con 40 réplicas, cada una abriendo hasta 200 conexiones, PostgreSQL rechaza conexiones nuevas y los errores llegan al 15 %. ¿Qué haces?
         choices:
-          - text: 'Capturar en 2 minutos un volcado de las trazas y métricas del pool, ejecutar el rollback inmediato a `v4.17.9` y vigilar que la ventana corta de 5 min baje del umbral.'
+          - text: Devolver el número de réplicas al original y revertir el despliegue de `v4.18.0`.
+            next: rollback
+            effects: &a7
+              mitigacion: 2
+            feedback: Deshaces tu propio cambio y aplicas la mitigación reversible que apunta al origen.
+          - text: Reiniciar PostgreSQL para liberar las conexiones.
+            next: bd_reinicio
+            effects: &a8
+              mitigacion: -2
+            feedback: Un reinicio corta todos los pagos durante minutos y no elimina la causa.
+          - text: Subir `max_connections` de la base de datos, aunque exija reiniciarla.
+            next: bd_reinicio
+            effects: &a9
+              mitigacion: -2
+            feedback: Cambias la configuración de la base de datos en plena crisis y provocas una caída total.
+      diagnostico_caotico:
+        text: Son las 18:45. Sigue sin haber IC y la directora general entra en el canal preguntando cuándo estará resuelto. ¿Qué haces?
+        choices:
+          - text: Asumir el mando, nombrar responsables y aprobar revertir el despliegue de inmediato.
+            next: rollback
+            effects: &a10
+              comando: 2
+              mitigacion: 1
+            feedback: Por fin alguien decide, y la decisión es la mitigación más simple y reversible.
+          - text: Prometer que estará resuelto en diez minutos para calmar a la dirección.
+            next: promesa
+            effects: &a11
+              comando: -2
+            feedback: Prometes una hora que no conoces; cuando no se cumpla, perderás credibilidad.
+          - text: Seguir leyendo el código del último cambio hasta encontrar la causa raíz.
+            next: causa_primero
+            effects: &a12
+              mitigacion: -2
+            feedback: Los clientes siguen fallando mientras investigas.
+      hipotesis:
+        text: El panel muestra que los errores empiezan con el despliegue y que el pool de PostgreSQL está al 98 %. La responsable de operaciones propone revertir. ¿Qué decides como IC?
+        choices:
+          - text: "Aprobar el *rollback*: es rápido, reversible y coincide con la evidencia."
+            next: rollback
+            effects: &a13
+              mitigacion: 3
+            feedback: Mitigas primero y dejas la causa raíz para después.
+          - text: Esperar a encontrar la línea exacta del cambio antes de tocar nada.
+            next: causa_primero
+            effects: &a14
+              mitigacion: -2
+            feedback: Entender la causa no es la prioridad mientras los pagos fallan.
+          - text: Preparar un *hotfix* que corrija la configuración del pool y desplegarlo.
+            next: hotfix
+            effects: &a15
+              mitigacion: -1
+            feedback: Un arreglo hacia delante es más lento y arriesgado que volver a la versión que funcionaba.
+      causa_primero:
+        text: "Tras 20 minutos más, encuentras la causa: la versión nueva subió el pool de cada pod de 50 a 200 conexiones. ¿Qué haces ahora?"
+        choices:
+          - text: Revertir el despliegue ya y dejar la corrección para el lunes.
+            next: rollback
+            effects: &a16
+              mitigacion: 1
+            feedback: Bien, aunque los 20 minutos de investigación costaron pagos.
+          - text: Escribir el *hotfix* con el valor correcto y desplegarlo.
+            next: hotfix
+            effects: &a17
+              mitigacion: -1
+            feedback: Ya sabes la causa, pero el *rollback* sigue siendo más rápido y probado.
+          - text: Reiniciar PostgreSQL para liberar conexiones mientras preparas la corrección.
+            next: bd_reinicio
+            effects: &a18
+              mitigacion: -2
+            feedback: El reinicio deja sin servicio a todos los pagos, no solo al 3 %.
+      hotfix:
+        text: El *pipeline* del *hotfix* tarda 25 minutos y una prueba de integración falla. ¿Qué haces?
+        choices:
+          - text: Abandonar el *hotfix* y revertir a la versión anterior.
+            next: rollback
+            effects: &a19
+              mitigacion: 1
+            feedback: Vuelves a la opción segura, aunque tarde.
+          - text: Saltarte las pruebas y forzar el despliegue.
             next: comunicacion
-            effects: { mitigacion: 2 }
-            feedback: Preservar la evidencia mínima y revertir de inmediato prioriza restaurar el SLI antes que perfeccionar el diagnóstico.
-          - text: 'Mantener `v4.18.0` en producción 45 minutos más para reproducir el plan exacto de la consulta antes de hacer rollback.'
+            effects: &a20
+              mitigacion: -2
+            feedback: Funciona por suerte, pero desplegaste código no probado en plena crisis.
+          - text: Esperar a que alguien arregle la prueba y relanzar el *pipeline*.
             next: comunicacion
-            effects: { mitigacion: -1 }
-            feedback: Retrasar una mitigación reversible conocida prolonga el daño al usuario; el diagnóstico fino va después de restaurar el servicio.
-          - text: 'Ejecutar un `CREATE INDEX` bloqueante directamente en la tabla principal de pagos sin revertir el despliegue.'
-            next: final_critico
-            effects: { mitigacion: -2 }
+            effects: &a21
+              mitigacion: -1
+            feedback: El servicio se recupera 40 minutos más tarde de lo que permitía un *rollback*.
+      bd_reinicio:
+        text: El reinicio de PostgreSQL deja todos los pagos caídos durante cuatro minutos. Al volver, el pool se satura de nuevo. ¿Qué haces?
+        choices:
+          - text: Revertir el despliegue de `v4.18.0` de inmediato.
+            next: rollback
+            effects: &a22
+              mitigacion: 1
+            feedback: Llegas a la mitigación correcta tras empeorar el impacto.
+          - text: Reiniciar de nuevo la base de datos.
+            next: final_caida
+            effects: &a23
+              mitigacion: -3
+            feedback: Repites una acción que ya demostró no funcionar.
+          - text: Migrar la base de datos a una instancia mayor.
+            next: final_caida
+            effects: &a24
+              mitigacion: -3
+            feedback: Un cambio de infraestructura grande en plena crisis añade 20 minutos de caída total.
+      promesa:
+        text: Pasan los diez minutos prometidos y los errores siguen. La dirección pregunta otra vez. ¿Qué haces?
+        choices:
+          - text: "Corregir el rumbo: nombrar responsable de comunicación con actualizaciones cada 15 minutos sin prometer horas, y aprobar el *rollback*."
+            next: rollback
+            effects: &a25
+              comando: 2
+              mitigacion: 1
+            feedback: Recuperas la confianza con transparencia y cadencia, y mitigas.
+          - text: Prometer otros diez minutos y reiniciar la base de datos para cumplir.
+            next: bd_reinicio
+            effects: &a26
+              comando: -2
+              mitigacion: -2
+            feedback: La presión por cumplir la promesa te lleva a una acción arriesgada.
+          - text: Dejar de responder a la dirección hasta que esté resuelto y revertir.
+            next: rollback
+            effects: &a27
+              comando: -2
+              mitigacion: 1
+            feedback: Mitigas, pero el silencio genera más alarma que una actualización honesta.
+      rollback:
+        text: El *rollback* termina y la tasa de error vuelve a la normalidad. ¿Qué haces ahora?
+        choices:
+          - text: Publicar «mitigado, en observación», mantener el incidente abierto 30 minutos y bloquear el redespliegue de `v4.18.0`.
+            next: comunicacion
+            effects: &a28
+              comando: 2
+            feedback: Confirmas la recuperación antes de cerrar y evitas que alguien repita el error.
+          - text: Cerrar el incidente en el acto y que todo el mundo se vaya a casa.
+            next: comunicacion
+            effects: &a29
+              comando: -1
+            feedback: Cierras sin confirmar la estabilidad ni bloquear la versión defectuosa.
+          - text: Volver a desplegar `v4.18.0` con más réplicas, ahora que «se entiende».
+            next: final_fragil
+            effects: &a30
+              mitigacion: -3
+            feedback: Más réplicas con la misma configuración reproducen el problema, ampliado.
       comunicacion:
-        text: 'El rollback estabiliza la latencia p99 y la tasa de error cae al 0,02 % en seis minutos; se quemó el 18 % del presupuesto de error mensual. Comms pregunta qué publicar en la página de estado y a dirección.'
+        text: El lunes, la dirección pide un informe. En el canal, alguien escribe que «el desarrollador del cambio debería haberlo revisado mejor». ¿Cómo enfocas el análisis?
         choices:
-          - text: 'Publicar hechos verificados: impacto en checkout observado, mitigación confirmada tras revertir cambios, servicio en observación y próxima actualización en 30 minutos.'
-            next: postmortem
-            effects: { comando: 2 }
-            feedback: Comunicación sobria, sin promesas imposibles y con cadencia clara genera confianza en clientes y liderazgo.
-          - text: 'Publicar trazas internas con nombres de tablas en la página pública y prometer que el fallo nunca volverá a ocurrir.'
-            next: postmortem
-            effects: { comando: -1 }
-            feedback: Exponer detalles internos crea riesgo operativo y prometer cero incidentes futuros erosiona la credibilidad.
-          - text: 'Omitir el aviso en la página de estado pública y enviar solo un mensaje interno diciendo que ya pasó todo.'
-            next: final_opaco
-            effects: { comando: -2 }
-      postmortem:
-        text: 'El lunes diriges el postmortem. El equipo confirma que `v4.18.0` pasó pruebas unitarias, pero no hubo despliegue canario, faltaba `statement_timeout` en PostgreSQL y no existía prueba de carga en staging. ¿Cómo cierras el documento?'
+          - text: "Postmortem sin culpa en tres días: impacto cuantificado, cronología y factores del sistema que permitieron el fallo."
+            next: acciones
+            effects: &a31
+              aprendizaje: 3
+            feedback: Te centras en por qué el sistema permitió el error, no en quién lo cometió.
+          - text: Un informe que identifica al desarrollador y le pide más cuidado.
+            next: postmortem_culpa
+            effects: &a32
+              aprendizaje: -2
+            feedback: Señalar a una persona no evita que otra cometa el mismo error.
+          - text: "Ningún análisis: ya está resuelto y hay trabajo pendiente."
+            next: final_fragil
+            effects: &a33
+              aprendizaje: -3
+            feedback: Sin análisis, nada impide que se repita.
+      postmortem_culpa:
+        text: Tras el informe, el desarrollador recibe una amonestación. En el siguiente incidente, nadie admite qué cambió. ¿Qué haces?
         choices:
-          - text: 'Registrar impacto, línea de tiempo UTC y factores sistémicos sin culpar a nadie; asignar acciones con dueño y fecha (canario con rollback por burn rate, statement_timeout y prueba de carga en CI) y revisar la política de error budget.'
-            next: final_excelente
-            effects: { aprendizaje: 2, mitigacion: 1 }
-          - text: 'Escribir un resumen técnico sin culpa con buenas ideas de mejora, pero dejar las acciones en el backlog sin responsable ni fecha por falta de capacidad del sprint.'
+          - text: Rehacer el análisis sin culpa y acordar con la dirección que los postmortems no tendrán consecuencias personales.
+            next: acciones
+            effects: &a34
+              aprendizaje: 2
+            feedback: Recuperas la confianza necesaria para que la información fluya.
+          - text: "Mantener el informe: la responsabilidad individual es importante."
+            next: final_fragil
+            effects: &a35
+              aprendizaje: -2
+            feedback: El miedo oculta información y los incidentes se repiten.
+          - text: Añadir una aprobación manual de la dirección a todos los despliegues.
             next: final_parcial
-            effects: { aprendizaje: -1 }
-          - text: 'Concluir que la causa raíz fue error humano del autor del PR #412 e imponer una regla de dos revisiones manuales obligatorias.'
-            next: final_culpa
-            effects: { aprendizaje: -2 }
-      final_excelente:
-        text: Fin de la simulación.
+            effects: &a36
+              aprendizaje: -1
+            feedback: "Frenas la entrega sin atacar la causa: la configuración sigue sin validarse."
+      acciones:
+        text: "El postmortem identifica tres factores: el pool pasó de 600 a 2 400 conexiones en total, el despliegue fue al 100 % directo y la configuración no se valida. ¿Qué acciones acuerdas?"
+        choices:
+          - text: "Tres acciones con responsable y fecha: canario con análisis del SLO, un *pooler* delante de PostgreSQL y una prueba en CI que compare conexiones con el límite."
+            next: final_ideal
+            effects: &a37
+              aprendizaje: 3
+            feedback: Cada acción ataca un factor y tiene seguimiento.
+          - text: Quince acciones genéricas sin responsable para cubrirlo todo.
+            next: final_parcial
+            effects: &a38
+              aprendizaje: -1
+            feedback: Muchas acciones sin dueño suelen quedarse sin hacer.
+          - text: "Una sola acción: «revisar con más cuidado los cambios de configuración»."
+            next: final_fragil
+            effects: &a39
+              aprendizaje: -2
+            feedback: Pedir cuidado no cambia el sistema.
+      final_ideal:
+        text: Fin del incidente.
         ending:
-          title: Respuesta SRE ejemplar
-          text: 'Separaste comando y operación, priorizaste la mitigación reversible con evidencia mínima, comunicaste con transparencia y convertiste el P1 en salvaguardas técnicas con dueño y fecha. Así se construye resiliencia sostenible.'
+          title: Incidente ejemplar
+          text: Pusiste orden desde el principio, mitigaste con la acción reversible más simple, comunicaste con cadencia y convertiste el incidente en mejoras del sistema con responsables y fechas.
           score: 1
       final_parcial:
-        text: Fin de la simulación.
+        text: Fin del incidente.
         ending:
-          title: Buena respuesta, aprendizaje incompleto
-          text: 'El incidente se mitigó y comunicó bien, pero las acciones sin propietario ni fecha suelen quedar enterradas en el backlog. Dentro de dos meses la misma clase de fallo puede repetirse.'
-          score: 0.65
-      final_opaco:
-        text: Fin de la simulación.
+          title: Resuelto, aprendizaje a medias
+          text: El servicio se recuperó, pero las acciones no tienen dueño claro o no atacan la causa. Es probable que algo parecido se repita.
+          score: 0.7
+      final_fragil:
+        text: Fin del incidente.
         ending:
-          title: Servicio recuperado, confianza dañada
-          text: 'Ocultar un fallo visible en la página de estado multiplica los tickets de soporte y destruye la credibilidad ante clientes empresariales. La transparencia estructurada es parte de la fiabilidad.'
+          title: Mitigado sin aprender
+          text: El incidente terminó, pero sin un análisis útil, con culpa o con una versión defectuosa redesplegada. El sistema sigue igual de expuesto.
           score: 0.4
-      final_culpa:
-        text: Fin de la simulación.
+      final_caida:
+        text: Fin del incidente.
         ending:
-          title: Postmortem punitivo
-          text: 'Atribuir un P1 a «error humano» y sumar aprobaciones manuales no frena la siguiente caída y enseña al equipo a ocultar errores. Los sistemas seguros dependen de barreras técnicas, no de miedo.'
-          score: 0.3
-      final_critico:
-        text: Fin de la simulación.
-        ending:
-          title: Incidente agravado por demora o acción riesgosa
-          text: 'Demorar la declaración de un P1, operar sin comando claro o lanzar cambios bloqueantes en caliente convirtió una degradación reversible en una caída total del checkout que agotó el presupuesto de error mensual.'
+          title: Caída prolongada
+          text: Las acciones improvisadas sobre la base de datos convirtieron un 3 % de errores en una caída total de los pagos durante decenas de minutos.
           score: 0.15
   en:
-    title: 'P1 incident: peak-hour checkout outage'
-    intro: 'Friday 18:10 UTC. A multi-window fast-burn alert (28× burn rate) fires on `POST /v2/payments` twelve minutes after deploying `v4.18.0`. 3% of payments fail with HTTP 503, the PostgreSQL pool sits at 98%, five engineers suggest conflicting fixes in Slack and leadership demands an ETA.'
+    title: "P1 incident: peak-hour checkout outage"
+    intro: Friday 18:10 UTC. The fast-burn alert (burn rate 28) fires on `POST /v2/payments` twelve minutes after deploying `v4.18.0`. 3% of payments return 503, the PostgreSQL pool sits at 98%, five engineers suggest different changes in the general channel and leadership asks for a resolution time. You are on call.
     competencies:
-      - { id: comando, label: Command & communication }
-      - { id: mitigacion, label: Mitigation first }
-      - { id: aprendizaje, label: Systemic postmortem }
-    start: alerta
+      - id: comando
+        label: Command & communication
+      - id: mitigacion
+        label: Mitigation first
+      - id: aprendizaje
+        label: Systemic postmortem
+    start: inicio
     nodes:
-      alerta:
-        text: 'The main engineering channel is chaotic: someone wants to restart pods, another asks to raise DB pool limits live and the VP asks when it will be fixed. What is your first move?'
+      inicio:
+        text: What do you do in the first minutes?
         choices:
-          - text: 'Declare a P1 incident, take Incident Commander (IC), open a dedicated incident channel, assign Ops Lead and Comms Lead, and freeze non-emergency deploys.'
-            next: mitigacion
-            effects: { comando: 2 }
-            feedback: Separating command, execution and communication prevents conflicting actions from minute one.
-          - text: 'Jump straight into kubectl and psql yourself to debug the bottleneck while replying to the VP in Slack.'
-            next: caos_rol
-            effects: { comando: -1 }
-          - text: 'Wait 20 minutes to see if autoscaling absorbs the spike before declaring a formal incident.'
-            next: final_critico
-            effects: { comando: -2, mitigacion: -2 }
-      caos_rol:
-        text: '15 minutes pass. While you inspect traces, two engineers restarted replicas in parallel and errors climb to 8%. The VP still has no clear update. How do you recover control?'
+          - text: Declare a P1, take the IC role, open a dedicated channel and assign operations, communications and scribe.
+            next: hipotesis
+            effects: *a1
+            feedback: "You bring order before touching anything: everyone knows what to do and who decides."
+          - text: Start debugging in the general channel so no time is lost.
+            next: sin_mando
+            effects: *a2
+            feedback: You are one more voice among five; nobody coordinates or records what is done.
+          - text: Scale to 40 replicas, as someone suggests, to absorb the load.
+            next: escalar
+            effects: *a3
+            feedback: "You act without a hypothesis or coordination: more replicas mean more connections to an already saturated database."
+      sin_mando:
+        text: Fifteen minutes later, someone restarted a read replica without telling anyone and errors rise to 5%. What do you do?
         choices:
-          - text: 'Step away from the terminal, formally take IC, delegate live mitigation to an Ops Lead and assign Comms to publish the first update immediately.'
-            next: mitigacion
-            effects: { comando: 1 }
-            feedback: Restoring ICS structure stops the chaos, though the lost 15 minutes spent extra error budget.
-          - text: 'Keep debugging the SQL execution plan yourself so you do not lose more time coordinating.'
-            next: final_critico
-            effects: { comando: -2, mitigacion: -1 }
-      mitigacion:
-        text: 'OpenTelemetry traces show `v4.18.0` introduced an unindexed query holding connections for 4 seconds and saturating the pool. Artifact `v4.17.9` is reversible and ready. Ops asks how to proceed.'
+          - text: "Stop: declare the P1, name an IC and require every change to be announced in the incident channel."
+            next: hipotesis
+            effects: *a4
+            feedback: You are late, but you regain control of the incident.
+          - text: Keep debugging and ask the others to tell you what they are doing.
+            next: diagnostico_caotico
+            effects: *a5
+            feedback: Without a command role, actions keep colliding.
+          - text: Scale to 40 replicas to gain headroom.
+            next: escalar
+            effects: *a6
+            feedback: One more uncoordinated action, on a database that cannot take more connections.
+      escalar:
+        text: With 40 replicas, each opening up to 200 connections, PostgreSQL refuses new connections and errors reach 15%. What do you do?
         choices:
-          - text: 'Spend 2 minutes snapshotting active traces and pool metrics, roll back immediately to `v4.17.9` and watch the 5-minute short window drop below threshold.'
+          - text: Return the replica count to the original and roll back the `v4.18.0` deployment.
+            next: rollback
+            effects: *a7
+            feedback: You undo your own change and apply the reversible mitigation that targets the origin.
+          - text: Restart PostgreSQL to free the connections.
+            next: bd_reinicio
+            effects: *a8
+            feedback: A restart cuts every payment for minutes and does not remove the cause.
+          - text: Raise the database `max_connections`, even though it requires a restart.
+            next: bd_reinicio
+            effects: *a9
+            feedback: You change database configuration mid-crisis and cause a full outage.
+      diagnostico_caotico:
+        text: It is 18:45. There is still no IC and the CEO joins the channel asking when it will be fixed. What do you do?
+        choices:
+          - text: Take command, name leads and approve rolling back the deployment immediately.
+            next: rollback
+            effects: *a10
+            feedback: Finally someone decides, and the decision is the simplest reversible mitigation.
+          - text: Promise it will be fixed in ten minutes to calm leadership down.
+            next: promesa
+            effects: *a11
+            feedback: You promise a time you do not know; when it slips, you will lose credibility.
+          - text: Keep reading the code of the last change until you find the root cause.
+            next: causa_primero
+            effects: *a12
+            feedback: Customers keep failing while you investigate.
+      hipotesis:
+        text: The dashboard shows errors starting with the deployment and the PostgreSQL pool at 98%. The operations lead proposes a rollback. What do you decide as IC?
+        choices:
+          - text: "Approve the rollback: it is fast, reversible and matches the evidence."
+            next: rollback
+            effects: *a13
+            feedback: You mitigate first and leave the root cause for later.
+          - text: Wait to find the exact line of the change before touching anything.
+            next: causa_primero
+            effects: *a14
+            feedback: Understanding the cause is not the priority while payments fail.
+          - text: Prepare a hotfix that corrects the pool configuration and deploy it.
+            next: hotfix
+            effects: *a15
+            feedback: A fix forward is slower and riskier than returning to the version that worked.
+      causa_primero:
+        text: "After 20 more minutes, you find the cause: the new version raised each pod pool from 50 to 200 connections. What do you do now?"
+        choices:
+          - text: Roll back the deployment now and leave the fix for Monday.
+            next: rollback
+            effects: *a16
+            feedback: Good, although the 20 minutes of investigation cost payments.
+          - text: Write the hotfix with the correct value and deploy it.
+            next: hotfix
+            effects: *a17
+            feedback: You know the cause now, but the rollback is still faster and proven.
+          - text: Restart PostgreSQL to free connections while you prepare the fix.
+            next: bd_reinicio
+            effects: *a18
+            feedback: The restart takes down every payment, not just 3%.
+      hotfix:
+        text: The hotfix pipeline takes 25 minutes and an integration test fails. What do you do?
+        choices:
+          - text: Abandon the hotfix and roll back to the previous version.
+            next: rollback
+            effects: *a19
+            feedback: You return to the safe option, if late.
+          - text: Skip the tests and force the deployment.
             next: comunicacion
-            effects: { mitigacion: 2 }
-            feedback: Capturing minimal volatile evidence and rolling back prioritizes restoring the SLI over perfecting root-cause analysis.
-          - text: 'Keep `v4.18.0` live for 45 more minutes to reproduce the exact query plan before rolling back.'
+            effects: *a20
+            feedback: It works by luck, but you deployed untested code in the middle of a crisis.
+          - text: Wait for someone to fix the test and rerun the pipeline.
             next: comunicacion
-            effects: { mitigacion: -1 }
-            feedback: Delaying a known reversible mitigation extends customer harm; deep diagnosis happens after recovery.
-          - text: 'Run a blocking `CREATE INDEX` directly on the primary payments table without rolling back.'
-            next: final_critico
-            effects: { mitigacion: -2 }
+            effects: *a21
+            feedback: Service recovers 40 minutes later than a rollback would have allowed.
+      bd_reinicio:
+        text: The PostgreSQL restart takes every payment down for four minutes. When it returns, the pool saturates again. What do you do?
+        choices:
+          - text: Roll back the `v4.18.0` deployment immediately.
+            next: rollback
+            effects: *a22
+            feedback: You reach the right mitigation after making the impact worse.
+          - text: Restart the database again.
+            next: final_caida
+            effects: *a23
+            feedback: You repeat an action that has already proven not to work.
+          - text: Migrate the database to a larger instance.
+            next: final_caida
+            effects: *a24
+            feedback: A large infrastructure change mid-crisis adds 20 minutes of full outage.
+      promesa:
+        text: The promised ten minutes pass and errors continue. Leadership asks again. What do you do?
+        choices:
+          - text: "Change course: name a communications lead with updates every 15 minutes without promising times, and approve the rollback."
+            next: rollback
+            effects: *a25
+            feedback: You regain trust with transparency and cadence, and you mitigate.
+          - text: Promise another ten minutes and restart the database to deliver.
+            next: bd_reinicio
+            effects: *a26
+            feedback: The pressure to keep the promise pushes you into a risky action.
+          - text: Stop answering leadership until it is fixed and roll back.
+            next: rollback
+            effects: *a27
+            feedback: You mitigate, but silence creates more alarm than an honest update.
+      rollback:
+        text: The rollback finishes and the error rate returns to normal. What do you do now?
+        choices:
+          - text: Post "mitigated, monitoring", keep the incident open for 30 minutes and block redeploying `v4.18.0`.
+            next: comunicacion
+            effects: *a28
+            feedback: You confirm recovery before closing and prevent someone from repeating the mistake.
+          - text: Close the incident on the spot and send everyone home.
+            next: comunicacion
+            effects: *a29
+            feedback: You close without confirming stability or blocking the faulty version.
+          - text: Redeploy `v4.18.0` with more replicas, now that it is "understood".
+            next: final_fragil
+            effects: *a30
+            feedback: More replicas with the same configuration reproduce the problem, amplified.
       comunicacion:
-        text: 'The rollback stabilizes p99 latency and error rate drops to 0.02% within six minutes; 18% of the monthly error budget was burned. Comms asks what to publish on the status page and tell leadership.'
+        text: On Monday, leadership asks for a report. In the channel, someone writes that "the developer of the change should have reviewed it better". How do you approach the analysis?
         choices:
-          - text: 'Publish verified facts: observed checkout impact, confirmed mitigation via rollback, recovery monitoring underway and exact timestamp of the next 30-minute update.'
-            next: postmortem
-            effects: { comando: 2 }
-            feedback: Clear, factual updates on a predictable cadence build trust with both customers and executives.
-          - text: 'Paste raw internal stack traces with table names on the public status page and promise it will never happen again.'
-            next: postmortem
-            effects: { comando: -1 }
-            feedback: Exposing internal details adds risk and promising zero future outages erodes credibility.
-          - text: 'Skip updating the public status page and only post an internal note saying everything is fine.'
-            next: final_opaco
-            effects: { comando: -2 }
-      postmortem:
-        text: 'On Monday you lead the postmortem. The team confirms `v4.18.0` passed unit tests, yet lacked a canary stage, a PostgreSQL `statement_timeout` and staging load tests. How do you close the postmortem?'
+          - text: "Blameless postmortem within three days: quantified impact, timeline and system factors that allowed the failure."
+            next: acciones
+            effects: *a31
+            feedback: You focus on why the system allowed the mistake, not on who made it.
+          - text: A report that names the developer and asks for more care.
+            next: postmortem_culpa
+            effects: *a32
+            feedback: Pointing at a person does not stop someone else from making the same mistake.
+          - text: "No analysis: it is fixed and there is pending work."
+            next: final_fragil
+            effects: *a33
+            feedback: Without analysis, nothing prevents a repeat.
+      postmortem_culpa:
+        text: After the report, the developer receives a reprimand. In the next incident, nobody admits what changed. What do you do?
         choices:
-          - text: 'Record impact, UTC timeline and systemic factors without blame; assign owned, dated action items (burn-rate auto-rollback canary, statement_timeout, CI load test) and review the error budget policy.'
-            next: final_excelente
-            effects: { aprendizaje: 2, mitigacion: 1 }
-          - text: 'Write a blameless technical summary with good ideas, but drop action items into the backlog without owners or due dates due to tight sprint capacity.'
+          - text: Redo the analysis blamelessly and agree with leadership that postmortems will carry no personal consequences.
+            next: acciones
+            effects: *a34
+            feedback: You restore the trust needed for information to flow.
+          - text: "Keep the report: individual accountability matters."
+            next: final_fragil
+            effects: *a35
+            feedback: Fear hides information and incidents repeat.
+          - text: Add a manual leadership approval to every deployment.
             next: final_parcial
-            effects: { aprendizaje: -1 }
-          - text: 'Conclude the root cause was human error by the author of PR #412 and mandate two manual senior approvals on every PR.'
-            next: final_culpa
-            effects: { aprendizaje: -2 }
-      final_excelente:
-        text: End of simulation.
+            effects: *a36
+            feedback: "You slow delivery without addressing the cause: configuration is still unvalidated."
+      acciones:
+        text: "The postmortem identifies three factors: the pool went from 600 to 2,400 total connections, the deployment went straight to 100% and configuration is not validated. What actions do you agree on?"
+        choices:
+          - text: "Three actions with owner and date: canary with SLO analysis, a pooler in front of PostgreSQL and a CI test comparing connections against the limit."
+            next: final_ideal
+            effects: *a37
+            feedback: Each action addresses a factor and has follow-up.
+          - text: Fifteen generic actions with no owner to cover everything.
+            next: final_parcial
+            effects: *a38
+            feedback: Many ownerless actions usually go undone.
+          - text: 'A single action: "review configuration changes more carefully".'
+            next: final_fragil
+            effects: *a39
+            feedback: Asking for care does not change the system.
+      final_ideal:
+        text: End of the incident.
         ending:
-          title: Exemplary SRE response
-          text: 'You separated command from operations, prioritized reversible mitigation with minimal evidence capture, communicated transparently and turned a P1 into owned, dated technical guardrails. That is how durable reliability is built.'
+          title: Exemplary incident
+          text: You brought order from the start, mitigated with the simplest reversible action, communicated on a cadence and turned the incident into system improvements with owners and dates.
           score: 1
       final_parcial:
-        text: End of simulation.
+        text: End of the incident.
         ending:
-          title: Solid response, incomplete learning
-          text: 'Mitigation and communication went well, yet unowned action items with no due dates rarely get finished. Two months from now the same failure class can strike again.'
-          score: 0.65
-      final_opaco:
-        text: End of simulation.
+          title: Resolved, half the lesson
+          text: Service recovered, but the actions lack clear owners or do not address the cause. Something similar will likely happen again.
+          score: 0.7
+      final_fragil:
+        text: End of the incident.
         ending:
-          title: Service restored, trust eroded
-          text: 'Hiding a customer-visible outage from the status page floods support queues and undermines enterprise confidence. Predictable transparency is part of reliability.'
+          title: Mitigated without learning
+          text: The incident ended, but without useful analysis, with blame or with a faulty version redeployed. The system remains just as exposed.
           score: 0.4
-      final_culpa:
-        text: End of simulation.
+      final_caida:
+        text: End of the incident.
         ending:
-          title: Blame-driven postmortem
-          text: 'Labeling a P1 as "human error" and adding manual sign-off gates fails to prevent the next outage and trains engineers to hide mistakes. Safe systems rely on technical guardrails, not fear.'
-          score: 0.3
-      final_critico:
-        text: End of simulation.
-        ending:
-          title: Outage escalated by delay or risky live changes
-          text: 'Delaying P1 declaration, working without clear command or running blocking DDL live turned a reversible regression into a full checkout outage that wiped out the monthly error budget.'
+          title: Prolonged outage
+          text: Improvised database actions turned a 3% error rate into a full payment outage lasting tens of minutes.
           score: 0.15
