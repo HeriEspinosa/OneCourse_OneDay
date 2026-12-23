@@ -5,24 +5,54 @@ shared:
   visibleTests:
     - name: Suma por región y mes
       args:
-        - - { region: Norte, channel: Web, month: Ene, amount: 100, units: 2 }
-          - { region: Norte, channel: Tienda, month: Ene, amount: 50.5, units: 1 }
-          - { region: Sur, channel: Web, month: Feb, amount: 20, units: 1 }
+        - - region: Norte
+            channel: Web
+            month: Ene
+            amount: 100
+            units: 2
+          - region: Norte
+            channel: Tienda
+            month: Ene
+            amount: 50.5
+            units: 1
+          - region: Sur
+            channel: Web
+            month: Feb
+            amount: 20
+            units: 1
         - region
         - month
         - amount
-      expected: { Norte: { Ene: 150.5 }, Sur: { Feb: 20 } }
+      expected:
+        Norte:
+          Ene: 150.5
+        Sur:
+          Feb: 20
     - name: Sin filas, tabla vacía
-      args: [[], region, month, amount]
+      args:
+        - []
+        - region
+        - month
+        - amount
       expected: {}
     - name: Redondeo a 2 decimales
       args:
-        - - { region: Centro, channel: Web, month: Mar, amount: 0.1, units: 1 }
-          - { region: Centro, channel: Web, month: Mar, amount: 0.2, units: 1 }
+        - - region: Centro
+            channel: Web
+            month: Mar
+            amount: 0.1
+            units: 1
+          - region: Centro
+            channel: Web
+            month: Mar
+            amount: 0.2
+            units: 1
         - channel
         - month
         - amount
-      expected: { Web: { Mar: 0.3 } }
+      expected:
+        Web:
+          Mar: 0.3
   hidden:
     count: 12
     args:
@@ -32,19 +62,97 @@ shared:
         of:
           type: object
           fields:
-            region: { type: pick, values: [Norte, Sur, Centro] }
-            channel: { type: pick, values: [Web, Tienda] }
-            month: { type: pick, values: [Ene, Feb, Mar] }
-            amount: { type: pick, values: [10, 19.99, 25.5, 100, 250.75] }
-            units: { type: pick, values: [1, 2, 3, 5] }
+            region:
+              type: pick
+              values:
+                - Norte
+                - Sur
+                - Centro
+            channel:
+              type: pick
+              values:
+                - Web
+                - Tienda
+            month:
+              type: pick
+              values:
+                - Ene
+                - Feb
+                - Mar
+            amount:
+              type: pick
+              values:
+                - 10
+                - 19.99
+                - 25.5
+                - 100
+                - 250.75
+            units:
+              type: pick
+              values:
+                - 1
+                - 2
+                - 3
+                - 5
       - type: pick
-        values: [region, channel]
+        values:
+          - region
+          - channel
       - type: pick
-        values: [month]
+        values:
+          - month
       - type: pick
-        values: [amount, units]
+        values:
+          - amount
+          - units
     edgeCases:
-      - args: [[{ region: Sur, channel: Web, month: Ene, amount: 19.99, units: 3 }], region, month, units]
+      - args:
+          - - region: Sur
+              channel: Web
+              month: Ene
+              amount: 19.99
+              units: 3
+          - region
+          - month
+          - units
+      - args:
+          - - region: Norte
+              channel: Web
+              month: Ene
+              amount: 100
+              units: 1
+            - region: Norte
+              channel: Web
+              month: Ene
+              amount: -100
+              units: -1
+          - region
+          - month
+          - amount
+      - args:
+          - - region: Sur
+              channel: Tienda
+              month: Feb
+              amount: 19.99
+              units: 1
+            - region: Sur
+              channel: Tienda
+              month: Feb
+              amount: 19.99
+              units: 1
+            - region: Sur
+              channel: Tienda
+              month: Feb
+              amount: 19.99
+              units: 1
+            - region: Sur
+              channel: Web
+              month: Mar
+              amount: 25.5
+              units: 2
+          - channel
+          - month
+          - amount
     reference: |
       def pivot_sum(rows, row_field, col_field, value_field):
           table = {}
@@ -60,12 +168,15 @@ content:
   es:
     title: Tu propia tabla dinámica
     instructions: |
+      **Contexto:** Lorena, responsable de operaciones de una cadena de tiendas, presenta en una hora las ventas por región y mes. Antes de confiar en la tabla dinámica de Excel, quiere entender exactamente qué calcula y tener un cálculo independiente con el que validarla. Vas a programar esa misma agregación.
+
       Escribe `pivot_sum(rows, row_field, col_field, value_field)`, que hace lo mismo que una tabla dinámica con un campo en **Filas**, otro en **Columnas** y **Suma** en **Valores**.
 
       - `rows` es una lista de diccionarios (las filas de la tabla de ventas).
       - Devuelve un diccionario anidado `{valor_fila: {valor_columna: suma}}`.
       - Redondea cada suma a **2 decimales**.
       - Las combinaciones sin datos **no aparecen** (no pongas ceros).
+      - Una combinación con datos aparece aunque su suma sea **0** (por ejemplo, una venta y su devolución).
 
       Ejemplo: con `row_field='region'`, `col_field='month'` y `value_field='amount'`, dos ventas de Norte en Ene de 100 y 50.5 dan `{'Norte': {'Ene': 150.5}}`.
     starter: |
@@ -75,12 +186,15 @@ content:
   en:
     title: Your own PivotTable
     instructions: |
+      **Context:** Lorena, operations lead at a retail chain, presents sales by region and month in an hour. Before trusting the Excel PivotTable, Lorena wants to understand exactly what it calculates and have an independent calculation to validate it. You are going to program that same aggregation.
+
       Write `pivot_sum(rows, row_field, col_field, value_field)`, which does the same as a PivotTable with one field in **Rows**, another in **Columns** and **Sum** in **Values**.
 
       - `rows` is a list of dictionaries (the rows of the sales table).
       - Return a nested dictionary `{row_value: {column_value: sum}}`.
       - Round each sum to **2 decimals**.
       - Combinations with no data **do not appear** (do not add zeros).
+      - A combination with data appears even if its sum is **0** (for example, a sale and its refund).
 
       Example: with `row_field='region'`, `col_field='month'` and `value_field='amount'`, two North sales in Ene of 100 and 50.5 give `{'Norte': {'Ene': 150.5}}`.
     starter: |

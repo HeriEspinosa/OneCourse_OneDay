@@ -2,173 +2,443 @@ type: SIMULATION
 content:
   es:
     title: La llamada con Logística Andina
-    intro: 'Javier, coordinador de operaciones de una empresa de transporte con 80 camiones, pidió una demo de tu software de rutas. Tienes 30 minutos.'
+    intro: Javier, coordinador de operaciones de una empresa de transporte con 80 camiones, pidió una demo de tu software de rutas. Tienes 30 minutos y es tu primera conversación con la empresa. Tu objetivo no es vender hoy, sino saber si esta oportunidad es real y qué hace falta para ganarla.
     competencies:
-      - { id: calificacion, label: Calidad de la calificación }
-      - { id: avance, label: Avance de la oportunidad }
+      - id: calificacion
+        label: Calidad de la calificación
+      - id: avance
+        label: Avance de la oportunidad
+      - id: relacion
+        label: Confianza con el campeón
     start: inicio
     nodes:
       inicio:
-        text: 'Javier abre: «Muéstrame el software y dime cuánto cuesta».'
+        text: "Javier abre la videollamada: «Muéstrame el software y dime cuánto cuesta, que tengo poco tiempo»."
         choices:
-          - text: '«Claro. Para enseñarte lo que te sirva, ¿me cuentas qué te llevó a buscar una solución ahora?»'
+          - text: «Claro. Para enseñarte solo lo que te sirva, ¿me cuentas qué os llevó a buscar una solución ahora?»
             next: dolor
-            effects: { calificacion: 2 }
-            feedback: Redirigiste hacia el problema sin negarte a la demo.
-          - text: Hacer la demo completa de 25 minutos y enviar el precio al final.
+            effects: &a1
+              calificacion: 2
+            feedback: Rediriges hacia el problema sin negarte a la demo.
+          - text: Hacer la demo completa de 25 minutos y dar el precio al final.
             next: demo_ciega
-            effects: { calificacion: -2 }
-            feedback: Mostraste todo sin saber qué le importa.
-      demo_ciega:
-        text: 'Al terminar, Javier dice: «Interesante, lo comento con mi jefe y te aviso». ¿Qué haces?'
+            effects: &a2
+              calificacion: -2
+            feedback: Muestras todo sin saber qué le importa.
+          - text: Darle el precio de la tarifa estándar de inmediato para no perder su atención.
+            next: precio_temprano
+            effects: &a3
+              calificacion: -1
+              avance: -1
+            feedback: Un precio sin contexto de valor solo se puede comparar con otros precios.
+      precio_temprano:
+        text: "Javier frunce el ceño: «¿Tanto? Eso es caro para nosotros»."
         choices:
-          - text: '«Perfecto. Para preparar lo que necesita tu jefe, ¿qué problema le preocupa más y cómo suelen aprobar algo así?»'
+          - text: «Entiendo. ¿Caro comparado con qué? ¿Cuánto os está costando hoy el problema que queréis resolver?»
             next: dolor
-            effects: { calificacion: 1 }
-            feedback: Recuperaste la conversación hacia el dolor y el proceso.
-          - text: Enviarle la propuesta con precio y esperar.
-            next: final_fantasma
-            effects: { avance: -2 }
-      dolor:
-        text: 'Javier: «El combustible nos subió muchísimo y los clientes se quejan de entregas tarde». ¿Qué preguntas?'
-        choices:
-          - text: '«¿Cuánto gastan al mes en combustible y cuántas entregas llegan tarde? ¿Qué meta se han puesto?»'
-            next: comprador
-            effects: { calificacion: 2 }
-            feedback: Convertiste el dolor en métricas del propio cliente.
-          - text: '«Nuestro software reduce el combustible hasta un 20 %», y pasas a la demo.'
-            next: comprador
-            effects: { calificacion: -1 }
-            feedback: Afirmaste un beneficio sin cuantificar su problema.
-      comprador:
-        text: 'Javier: «Gastamos unos 90 000 USD al mes en combustible y el 15 % de entregas llega tarde. Nos pidieron bajar costos un 10 % este año». ¿Siguiente paso?'
-        choices:
-          - text: '«Ese objetivo del 10 %, ¿quién lo fijó y quién aprobaría una inversión para lograrlo? ¿Cómo suelen decidir estas compras?»'
-            next: proceso
-            effects: { calificacion: 2, avance: 1 }
-            feedback: Buscas al comprador económico y el proceso de decisión.
-          - text: '«Genial, te envío la propuesta hoy mismo.»'
-            next: final_fantasma
-            effects: { avance: -1 }
-      proceso:
-        text: 'Javier: «La meta la puso Carolina, la directora financiera. Ella aprueba todo lo que pase de 20 000 USD. Yo quiero que esto salga: me tienen loco con los retrasos».'
-        choices:
-          - text: 'Proponer a Javier preparar juntos un caso de negocio con sus números y pedirle que organice una reunión de 30 minutos con Carolina la próxima semana.'
-            next: final_ideal
-            effects: { avance: 2, calificacion: 1 }
-          - text: Ofrecer un 15 % de descuento si firma este mes, para acelerar.
+            effects: &a4
+              calificacion: 1
+            feedback: Recuperas la conversación hacia el costo del problema.
+          - text: Ofrecer un 20 % de descuento para que no se enfríe.
             next: final_descuento
-            effects: { avance: -1 }
-          - text: 'Pedirle a Javier el correo de Carolina y escribirle directamente, sin decírselo.'
-            next: final_quemado
-            effects: { avance: -2, calificacion: -1 }
+            effects: &a5
+              avance: -1
+            feedback: Cedes margen sin saber siquiera si hay un problema que resolver.
+          - text: Defender el precio enumerando todas las funciones del producto.
+            next: demo_ciega
+            effects: &a6
+              calificacion: -1
+            feedback: Hablas de funciones, no de su problema.
+      demo_ciega:
+        text: "Al terminar, Javier dice: «Interesante, lo comento con mi jefe y te aviso». ¿Qué haces?"
+        choices:
+          - text: «Perfecto. Para preparar lo que necesite tu jefe, ¿qué problema os preocupa más y cómo soléis aprobar algo así?»
+            next: dolor
+            effects: &a7
+              calificacion: 1
+            feedback: Recuperas la conversación hacia el dolor y el proceso.
+          - text: Enviarle la propuesta con precio y esperar su respuesta.
+            next: final_fantasma
+            effects: &a8
+              avance: -2
+            feedback: Sin dolor, comprador ni siguiente paso, la propuesta no tiene a dónde ir.
+          - text: «¿Quién es tu jefe? Pásame su correo y le escribo yo.»
+            next: comprador
+            effects: &a9
+              relacion: -1
+            feedback: Buscas al comprador económico, pero de forma brusca y sin entender aún el problema.
+      dolor:
+        text: "Javier: «El combustible nos ha subido muchísimo y los clientes se quejan de entregas tarde». ¿Qué haces ahora?"
+        choices:
+          - text: «¿Cuánto gastáis al mes en combustible y qué parte de las entregas llega tarde? ¿Os habéis puesto alguna meta?»
+            next: metricas
+            effects: &a10
+              calificacion: 2
+            feedback: Conviertes el dolor en métricas del propio cliente.
+          - text: «Nuestro software reduce el combustible hasta un 20 %», y pasas a la demo.
+            next: beneficio_inflado
+            effects: &a11
+              calificacion: -1
+            feedback: Afirmas un beneficio sin cuantificar su problema.
+          - text: Preguntar cuántos camiones, conductores y rutas tienen, y con qué sistema planifican.
+            next: metricas
+            effects: &a12
+              calificacion: 0
+            feedback: "Datos útiles, pero son preguntas de situación: el dolor sigue sin cifras."
+      beneficio_inflado:
+        text: "Javier: «¿Un 20 %? Eso dicen todos los proveedores. ¿En qué te basas?»."
+        choices:
+          - text: «Tienes razón, depende de cada operación. ¿Me compartes vuestras cifras y lo estimamos juntos con datos reales?»
+            next: metricas
+            effects: &a13
+              calificacion: 1
+              relacion: 1
+            feedback: Reconoces el límite de la afirmación y pasas a sus números.
+          - text: Insistir con el caso de éxito del mejor cliente de tu empresa.
+            next: metricas
+            effects: &a14
+              relacion: -1
+            feedback: Un caso ajeno no sustituye a sus datos y suena a discurso.
+          - text: Enviarle el estudio de marketing y cerrar la llamada.
+            next: final_fantasma
+            effects: &a15
+              avance: -2
+            feedback: Abandonas el descubrimiento justo cuando el cliente pedía rigor.
+      metricas:
+        text: "Javier: «Gastamos unos 90 000 USD al mes en combustible y el 15 % de las entregas llega tarde. Nos han pedido bajar costos un 10 % este año». ¿Qué exploras?"
+        choices:
+          - text: «Ese objetivo del 10 %, ¿quién lo fijó y quién aprobaría una inversión para lograrlo?»
+            next: comprador
+            effects: &a16
+              calificacion: 2
+              avance: 1
+            feedback: Buscas al comprador económico a partir de su propia meta.
+          - text: «Genial, te envío la propuesta hoy mismo.»
+            next: final_fantasma
+            effects: &a17
+              avance: -1
+            feedback: Tienes métricas, pero no sabes quién decide ni cómo.
+          - text: «¿Qué tendría que cumplir sí o sí una solución para que la consideraseis?»
+            next: criterios
+            effects: &a18
+              calificacion: 1
+            feedback: Exploras los criterios de decisión antes de seguir.
+      criterios:
+        text: "Javier: «Tiene que integrarse con nuestro sistema de GPS y dar soporte en español. Y TI querrá revisarlo todo»."
+        choices:
+          - text: Proponer una sesión técnica con TI la semana que viene y preguntar quién más participa en la decisión.
+            next: comprador
+            effects: &a19
+              calificacion: 1
+              avance: 1
+            feedback: Involucras pronto al evaluador técnico y amplías el mapa del comité.
+          - text: «Seguro que se integra, no te preocupes», sin comprobarlo.
+            next: comprador
+            effects: &a20
+              relacion: -1
+            feedback: Una promesa sin verificar puede volverse en tu contra ante TI.
+          - text: Anotar los criterios y pasar a la demo de las funciones de rutas.
+            next: comprador
+            effects: &a21
+              calificacion: 0
+            feedback: Registras los criterios, pero no avanzas en quién decide.
+      comprador:
+        text: "Javier: «La meta la puso Carolina, la directora financiera. Ella aprueba todo lo que pase de 20 000 USD. Yo quiero que esto salga: me tienen loco con los retrasos»."
+        choices:
+          - text: «¿Qué pasos seguiríais desde hoy hasta firmar, y quién más participa además de Carolina y TI?»
+            next: proceso
+            effects: &a22
+              calificacion: 2
+            feedback: Exploras el proceso de decisión con tu campeón.
+          - text: Pedirle el correo de Carolina y escribirle directamente esa tarde, sin decírselo.
+            next: campeon_molesto
+            effects: &a23
+              relacion: -2
+            feedback: Saltarte al campeón pone en riesgo a tu mejor aliado.
+          - text: Ofrecer un 15 % de descuento si firman este mes, para acelerar.
+            next: final_descuento
+            effects: &a24
+              avance: -1
+            feedback: Regalas margen antes de hablar con quien decide.
+      campeon_molesto:
+        text: "Carolina responde: «Habla con Javier, él lleva este tema». Al día siguiente, Javier te escribe molesto: «¿Por qué no me dijiste que ibas a escribirle?»."
+        choices:
+          - text: Llamar a Javier, reconocer el error, explicar tu intención y proponer preparar juntos la reunión con Carolina.
+            next: proceso
+            effects: &a25
+              relacion: 1
+            feedback: Reparas la confianza asumiendo el error y devolviéndole el protagonismo.
+          - text: Justificarte («solo quería acelerar») y seguir escribiendo a Carolina.
+            next: final_fantasma
+            effects: &a26
+              relacion: -2
+              avance: -1
+            feedback: Pierdes al campeón y Carolina no tiene motivos para atenderte.
+          - text: Ofrecer a Javier un descuento especial para compensar el malestar.
+            next: final_descuento
+            effects: &a27
+              avance: -1
+            feedback: El descuento no repara la confianza y reduce tu margen.
+      proceso:
+        text: "Javier: «El comité de inversiones se reúne el día 20. Compras pedirá tres cotizaciones y Carolina decide al final»."
+        choices:
+          - text: Proponer a Javier construir juntos un caso de negocio con sus cifras y presentarlo a Carolina antes del comité.
+            next: competencia
+            effects: &a28
+              avance: 2
+              calificacion: 1
+            feedback: El campeón tendrá un argumento con números de su empresa.
+          - text: Pedirle a Javier que reenvíe tu presentación comercial a Carolina.
+            next: final_parcial
+            effects: &a29
+              avance: 0
+            feedback: Algo avanza, pero tu presentación no responde a lo que le importa a finanzas.
+          - text: «Perfecto, te llamo después del comité para ver qué decidieron.»
+            next: final_fantasma
+            effects: &a30
+              avance: -2
+            feedback: Dejas que el comité decida sin tu caso de negocio.
+      competencia:
+        text: "Javier: «Ojo, hay otro proveedor más barato. Y Carolina se pregunta si no bastaría con mejorar nuestras hojas de cálculo»."
+        choices:
+          - text: Preguntar cómo compararán las opciones e incluir en el caso el costo de no hacer nada; acordar con Javier la fecha de la reunión con Carolina.
+            next: final_ideal
+            effects: &a31
+              calificacion: 2
+              avance: 1
+            feedback: Cubres la competencia, incluida la opción de no hacer nada, y cierras un paso con fecha.
+          - text: Criticar al otro proveedor y explicar por qué es peor.
+            next: final_parcial
+            effects: &a32
+              relacion: -1
+            feedback: Hablar mal de la competencia resta credibilidad y no responde a la duda de Carolina.
+          - text: Igualar el precio del otro proveedor para quitarlo de en medio.
+            next: final_descuento
+            effects: &a33
+              avance: -1
+            feedback: Compites por precio justo cuando tenías un caso de valor.
       final_ideal:
         text: Fin de la llamada.
         ending:
           title: Oportunidad calificada y en marcha
-          text: 'Tienes métricas (90 000 USD/mes, 15 % de retrasos, meta del 10 %), el comprador económico, un campeón motivado y un siguiente paso con fecha.'
+          text: Tienes métricas (90 000 USD/mes, 15 % de retrasos, meta del 10 %), criterios, proceso, comprador económico, competencia incluida la opción de no hacer nada, un campeón que confía en ti y una reunión con fecha.
           score: 1
+      final_parcial:
+        text: Fin de la llamada.
+        ending:
+          title: Oportunidad viva, pero frágil
+          text: La oportunidad sigue abierta, pero depende de materiales que no responden a lo que le importa a finanzas o de una relación que dañaste. Te falta un caso de negocio con los números del cliente.
+          score: 0.7
       final_descuento:
         text: Fin de la llamada.
         ending:
           title: Descuento sin motivo
-          text: Regalaste margen antes de hablar con quien decide. El descuento no sustituye un caso de negocio.
+          text: Regalaste margen antes de entender el problema o de hablar con quien decide. El descuento no sustituye un caso de negocio y enseña al cliente a negociar solo por precio.
           score: 0.4
-      final_quemado:
-        text: Fin de la llamada.
-        ending:
-          title: Campeón perdido
-          text: Saltarte a Javier rompió la confianza de tu mejor aliado. El campeón te abre la puerta; no se la cierres.
-          score: 0.3
       final_fantasma:
         text: Fin de la llamada.
         ending:
           title: El cliente fantasma
-          text: Sin dolor cuantificado, comprador económico ni siguiente paso, la propuesta queda sin respuesta.
-          score: 0.1
+          text: Sin dolor cuantificado, comprador económico, proceso ni siguiente paso, la oportunidad se apaga y nadie responde a tus correos.
+          score: 0.15
   en:
     title: The call with Andean Logistics
-    intro: 'Javier, operations coordinator at a transport company with 80 trucks, asked for a demo of your routing software. You have 30 minutes.'
+    intro: Javier, operations coordinator at a transport company with 80 trucks, asked for a demo of your routing software. You have 30 minutes, and this is your first conversation with the company. Your goal is not to sell today, but to find out whether this opportunity is real and what it takes to win it.
     competencies:
-      - { id: calificacion, label: Qualification quality }
-      - { id: avance, label: Opportunity progress }
+      - id: calificacion
+        label: Qualification quality
+      - id: avance
+        label: Opportunity progress
+      - id: relacion
+        label: Trust with the champion
     start: inicio
     nodes:
       inicio:
-        text: 'Javier opens: "Show me the software and tell me how much it costs."'
+        text: "Javier opens the video call: \"Show me the software and tell me how much it costs; I don't have much time.\""
         choices:
-          - text: '"Sure. So I show you what is useful, can you tell me what made you look for a solution now?"'
+          - text: '"Sure. So I only show you what is useful, can you tell me what made you look for a solution now?"'
             next: dolor
-            effects: { calificacion: 2 }
-            feedback: You steered toward the problem without refusing the demo.
-          - text: Run the full 25-minute demo and send the price at the end.
+            effects: *a1
+            feedback: You steer toward the problem without refusing the demo.
+          - text: Run the full 25-minute demo and give the price at the end.
             next: demo_ciega
-            effects: { calificacion: -2 }
-            feedback: You showed everything without knowing what matters to him.
-      demo_ciega:
-        text: 'At the end, Javier says: "Interesting, I will mention it to my boss and let you know." What do you do?'
+            effects: *a2
+            feedback: You show everything without knowing what matters to Javier.
+          - text: Give the standard list price right away so you do not lose Javier's attention.
+            next: precio_temprano
+            effects: *a3
+            feedback: A price with no value context can only be compared with other prices.
+      precio_temprano:
+        text: "Javier frowns: \"That much? That's expensive for us.\""
         choices:
-          - text: '"Great. To prepare what your boss needs, which problem worries them most and how do you usually approve something like this?"'
+          - text: '"I understand. Expensive compared to what? How much is the problem you want to solve costing you today?"'
             next: dolor
-            effects: { calificacion: 1 }
-            feedback: You brought the conversation back to the pain and the process.
-          - text: Send him the priced proposal and wait.
-            next: final_fantasma
-            effects: { avance: -2 }
-      dolor:
-        text: 'Javier: "Fuel costs went way up and customers complain about late deliveries." What do you ask?'
-        choices:
-          - text: '"How much do you spend on fuel per month and how many deliveries arrive late? What target have you set?"'
-            next: comprador
-            effects: { calificacion: 2 }
-            feedback: You turned the pain into the customer's own metrics.
-          - text: '"Our software cuts fuel by up to 20%", and you move to the demo.'
-            next: comprador
-            effects: { calificacion: -1 }
-            feedback: You claimed a benefit without quantifying his problem.
-      comprador:
-        text: 'Javier: "We spend about 90,000 USD a month on fuel and 15% of deliveries are late. We were asked to cut costs by 10% this year." Next step?'
-        choices:
-          - text: '"Who set that 10% target, and who would approve an investment to reach it? How do you usually decide purchases like this?"'
-            next: proceso
-            effects: { calificacion: 2, avance: 1 }
-            feedback: You are looking for the economic buyer and the decision process.
-          - text: '"Great, I will send you the proposal today."'
-            next: final_fantasma
-            effects: { avance: -1 }
-      proceso:
-        text: 'Javier: "Carolina, the CFO, set the target. She approves anything over 20,000 USD. I want this to happen: the delays are driving me crazy."'
-        choices:
-          - text: 'Propose building a business case together with his numbers and ask him to set up a 30-minute meeting with Carolina next week.'
-            next: final_ideal
-            effects: { avance: 2, calificacion: 1 }
-          - text: Offer a 15% discount if he signs this month, to speed things up.
+            effects: *a4
+            feedback: You bring the conversation back to the cost of the problem.
+          - text: Offer a 20% discount so the deal does not cool off.
             next: final_descuento
-            effects: { avance: -1 }
-          - text: 'Ask Javier for Carolina''s email and write to her directly, without telling him.'
-            next: final_quemado
-            effects: { avance: -2, calificacion: -1 }
+            effects: *a5
+            feedback: You give away margin without even knowing whether there is a problem to solve.
+          - text: Defend the price by listing every product feature.
+            next: demo_ciega
+            effects: *a6
+            feedback: You talk about features, not about the problem.
+      demo_ciega:
+        text: "At the end, Javier says: \"Interesting, I'll mention it to my boss and let you know.\" What do you do?"
+        choices:
+          - text: '"Great. To prepare what your boss needs, which problem worries you most and how do you usually approve something like this?"'
+            next: dolor
+            effects: *a7
+            feedback: You bring the conversation back to the pain and the process.
+          - text: Send Javier the priced proposal and wait for a reply.
+            next: final_fantasma
+            effects: *a8
+            feedback: With no pain, buyer or next step, the proposal has nowhere to go.
+          - text: "\"Who is your boss? Give me their email and I'll write to them myself.\""
+            next: comprador
+            effects: *a9
+            feedback: You go after the economic buyer, but abruptly and without understanding the problem yet.
+      dolor:
+        text: 'Javier: "Fuel costs have gone way up, and customers complain about late deliveries." What do you do now?'
+        choices:
+          - text: '"How much do you spend on fuel per month, and what share of deliveries arrives late? Have you set a target?"'
+            next: metricas
+            effects: *a10
+            feedback: You turn the pain into the customer's own metrics.
+          - text: '"Our software cuts fuel by up to 20%," and you move to the demo.'
+            next: beneficio_inflado
+            effects: *a11
+            feedback: You claim a benefit without quantifying the problem.
+          - text: Ask how many trucks, drivers and routes they have, and which system they use to plan.
+            next: metricas
+            effects: *a12
+            feedback: "Useful facts, but these are situation questions: the pain still has no numbers."
+      beneficio_inflado:
+        text: 'Javier: "20%? Every supplier says that. What is it based on?"'
+        choices:
+          - text: "\"You're right, it depends on each operation. Can you share your figures so we estimate it together with real data?\""
+            next: metricas
+            effects: *a13
+            feedback: You acknowledge the limit of the claim and move to the customer's numbers.
+          - text: Insist with your company's best customer success story.
+            next: metricas
+            effects: *a14
+            feedback: Someone else's case does not replace the customer's data and sounds like a pitch.
+          - text: Send the marketing study and end the call.
+            next: final_fantasma
+            effects: *a15
+            feedback: You abandon discovery just as the customer was asking for rigor.
+      metricas:
+        text: "Javier: \"We spend about 90,000 USD a month on fuel, and 15% of deliveries are late. We've been asked to cut costs by 10% this year.\" What do you explore?"
+        choices:
+          - text: '"Who set that 10% target, and who would approve an investment to reach it?"'
+            next: comprador
+            effects: *a16
+            feedback: You look for the economic buyer, starting from the customer's own target.
+          - text: "\"Great, I'll send you the proposal today.\""
+            next: final_fantasma
+            effects: *a17
+            feedback: You have metrics, but you do not know who decides or how.
+          - text: '"What would a solution absolutely have to meet for you to consider it?"'
+            next: criterios
+            effects: *a18
+            feedback: You explore the decision criteria before moving on.
+      criterios:
+        text: 'Javier: "It has to integrate with our GPS system and offer support in Spanish. And IT will want to review everything."'
+        choices:
+          - text: Propose a technical session with IT next week and ask who else is involved in the decision.
+            next: comprador
+            effects: *a19
+            feedback: You involve the technical evaluator early and widen the committee map.
+          - text: "\"I'm sure it integrates, don't worry,\" without checking."
+            next: comprador
+            effects: *a20
+            feedback: An unverified promise can backfire with IT.
+          - text: Write down the criteria and move to the routing feature demo.
+            next: comprador
+            effects: *a21
+            feedback: You record the criteria but make no progress on who decides.
+      comprador:
+        text: 'Javier: "Carolina, the CFO, set the target. Carolina approves anything over 20,000 USD. I want this to happen: the delays are driving me crazy."'
+        choices:
+          - text: '"What steps would you follow from today until signing, and who else is involved besides Carolina and IT?"'
+            next: proceso
+            effects: *a22
+            feedback: You explore the decision process with your champion.
+          - text: Ask for Carolina's email and write directly that afternoon, without telling Javier.
+            next: campeon_molesto
+            effects: *a23
+            feedback: Going around the champion puts your best ally at risk.
+          - text: Offer a 15% discount if they sign this month, to speed things up.
+            next: final_descuento
+            effects: *a24
+            feedback: You give away margin before talking to the decision maker.
+      campeon_molesto:
+        text: "Carolina replies: \"Talk to Javier, who is handling this.\" The next day, Javier writes, upset: \"Why didn't you tell me you were going to write to Carolina?\""
+        choices:
+          - text: Call Javier, acknowledge the mistake, explain your intention and propose preparing the meeting with Carolina together.
+            next: proceso
+            effects: *a25
+            feedback: You repair trust by owning the mistake and putting Javier back in the lead.
+          - text: Justify yourself ("I just wanted to speed things up") and keep writing to Carolina.
+            next: final_fantasma
+            effects: *a26
+            feedback: You lose the champion, and Carolina has no reason to engage with you.
+          - text: Offer Javier a special discount to make up for it.
+            next: final_descuento
+            effects: *a27
+            feedback: The discount does not repair trust and cuts your margin.
+      proceso:
+        text: 'Javier: "The investment committee meets on the 20th. Purchasing will ask for three quotes, and Carolina decides in the end."'
+        choices:
+          - text: Propose building a business case together with Javier's figures and presenting it to Carolina before the committee.
+            next: competencia
+            effects: *a28
+            feedback: The champion will have an argument built on the company's own numbers.
+          - text: Ask Javier to forward your sales deck to Carolina.
+            next: final_parcial
+            effects: *a29
+            feedback: Something moves, but your deck does not answer what finance cares about.
+          - text: "\"Perfect, I'll call you after the committee to see what they decided.\""
+            next: final_fantasma
+            effects: *a30
+            feedback: You let the committee decide without your business case.
+      competencia:
+        text: "Javier: \"Heads up, there's a cheaper supplier. And Carolina wonders whether improving our spreadsheets would be enough.\""
+        choices:
+          - text: Ask how they will compare the options and include the cost of doing nothing in the case; agree with Javier on the date of the meeting with Carolina.
+            next: final_ideal
+            effects: *a31
+            feedback: You cover the competition, including the do-nothing option, and lock in a dated step.
+          - text: Criticize the other supplier and explain why it is worse.
+            next: final_parcial
+            effects: *a32
+            feedback: Badmouthing the competition costs credibility and does not answer Carolina's doubt.
+          - text: Match the other supplier's price to take them out of the picture.
+            next: final_descuento
+            effects: *a33
+            feedback: You compete on price just when you had a value case.
       final_ideal:
         text: End of the call.
         ending:
           title: Opportunity qualified and moving
-          text: 'You have metrics (90,000 USD/month, 15% late, 10% target), the economic buyer, a motivated champion and a dated next step.'
+          text: You have metrics (90,000 USD/month, 15% late, 10% target), criteria, process, economic buyer, competition including the do-nothing option, a champion who trusts you and a dated meeting.
           score: 1
+      final_parcial:
+        text: End of the call.
+        ending:
+          title: Opportunity alive, but fragile
+          text: The opportunity is still open, but it depends on material that does not answer what finance cares about, or on a relationship you damaged. You are missing a business case with the customer's numbers.
+          score: 0.7
       final_descuento:
         text: End of the call.
         ending:
           title: A discount for no reason
-          text: You gave away margin before talking to the decision maker. A discount does not replace a business case.
+          text: You gave away margin before understanding the problem or talking to the decision maker. A discount does not replace a business case and teaches the customer to negotiate on price alone.
           score: 0.4
-      final_quemado:
-        text: End of the call.
-        ending:
-          title: Champion lost
-          text: Going around Javier broke the trust of your best ally. The champion opens the door for you; do not slam it.
-          score: 0.3
       final_fantasma:
         text: End of the call.
         ending:
           title: The ghost customer
-          text: Without quantified pain, an economic buyer or a next step, the proposal goes unanswered.
-          score: 0.1
+          text: Without quantified pain, an economic buyer, a process or a next step, the opportunity fades and nobody replies to your emails.
+          score: 0.15

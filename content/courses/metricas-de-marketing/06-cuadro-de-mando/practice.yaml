@@ -1,0 +1,438 @@
+type: SIMULATION
+content:
+  es:
+    title: La reunión mensual con el director general
+    intro: "Acabas de asumir el marketing de una marca de cosmética online. En la primera reunión mensual, el director general te dice: «Cada mes me enseñáis cuarenta gráficos y sigo sin saber si el marketing funciona». Tienes un mes para preparar un informe que sirva para decidir."
+    competencies:
+      - id: seleccion
+        label: Selección de indicadores
+      - id: fiabilidad
+        label: Fiabilidad de los datos
+      - id: decision
+        label: Orientación a decisiones
+    start: inicio
+    nodes:
+      inicio:
+        text: ¿Por dónde empiezas a rediseñar el informe?
+        choices:
+          - text: Preguntar al director general qué decisiones necesita tomar cada mes con el informe.
+            next: seleccion
+            effects: &a1
+              decision: 2
+            feedback: Diseñas el informe alrededor de las decisiones, no de los datos.
+          - text: Añadir más gráficos para que no falte nada.
+            next: mas_graficos
+            effects: &a2
+              seleccion: -2
+            feedback: Más datos no responden a la pregunta del director.
+          - text: Mantener el mismo informe, pero presentarlo más rápido.
+            next: final_debil
+            effects: &a3
+              decision: -1
+            feedback: El problema no era la velocidad, sino el contenido.
+      mas_graficos:
+        text: "El director general hojea el borrador: «Ahora son sesenta». ¿Qué haces?"
+        choices:
+          - text: Dar un paso atrás y preguntar qué decisiones necesita tomar.
+            next: seleccion
+            effects: &a4
+              decision: 1
+            feedback: Vuelves a la pregunta correcta.
+          - text: Enviarlo como anexo en PDF para que lo lea con calma.
+            next: final_debil
+            effects: &a5
+              seleccion: -1
+            feedback: Nadie lee sesenta gráficos con calma.
+          - text: Quedarte con los diez gráficos que más te gustan.
+            next: seleccion_vanidad
+            effects: &a6
+              seleccion: -1
+            feedback: Reduces el volumen, pero sin criterio de negocio.
+      seleccion:
+        text: El director quiere saber si el marketing trae clientes rentables y dónde invertir. ¿Qué indicadores pones en la portada?
+        choices:
+          - text: Clientes nuevos, CAC combinado, MER, payback del CAC y margen después de marketing.
+            next: conciliar
+            effects: &a7
+              seleccion: 2
+            feedback: Pocos indicadores que conectan el marketing con el negocio.
+          - text: Impresiones, seguidores, CTR, ROAS de cada plataforma y tiempo en la página.
+            next: seleccion_vanidad
+            effects: &a8
+              seleccion: -2
+            feedback: Métricas de actividad que no dicen si el marketing es rentable.
+          - text: Quince indicadores, para cubrir todos los ángulos.
+            next: demasiados
+            effects: &a9
+              seleccion: -1
+            feedback: Demasiados indicadores diluyen la atención.
+      seleccion_vanidad:
+        text: "El director general pregunta: «Vale, pero ¿cuánto dinero nos trae todo esto?». ¿Qué haces?"
+        choices:
+          - text: "Sustituir esas métricas por indicadores de negocio: clientes nuevos, CAC, MER, payback y margen."
+            next: conciliar
+            effects: &a10
+              seleccion: 2
+            feedback: Respondes a la pregunta que de verdad importa.
+          - text: Explicar que la notoriedad de marca también importa.
+            next: final_debil
+            effects: &a11
+              decision: -1
+            feedback: Puede ser cierto, pero no responde a la pregunta.
+          - text: Sumar el ROAS de todas las plataformas para dar una cifra de retorno.
+            next: suma_roas
+            effects: &a12
+              fiabilidad: -1
+            feedback: La suma cuenta varias veces las mismas ventas.
+      demasiados:
+        text: Con quince indicadores, el director vuelve a perderse a mitad de la reunión. ¿Qué haces?
+        choices:
+          - text: Quedarte con cinco o seis indicadores de negocio y pasar el resto a un anexo para el equipo.
+            next: conciliar
+            effects: &a13
+              seleccion: 2
+            feedback: Separas lo que necesita dirección de lo que necesita el equipo.
+          - text: "Mantenerlos: todos son importantes."
+            next: final_debil
+            effects: &a14
+              seleccion: -1
+            feedback: Si todo es importante, nada lo es.
+          - text: Resaltar en color los que han mejorado.
+            next: final_debil
+            effects: &a15
+              fiabilidad: -1
+            feedback: Destacar solo lo bueno resta credibilidad.
+      suma_roas:
+        text: La suma del ROAS de las plataformas da 9, pero con los ingresos reales de finanzas el MER es 4,2. ¿Qué haces?
+        choices:
+          - text: Usar el MER y el CAC combinado, que se basan en los datos reales del negocio.
+            next: conciliar
+            effects: &a16
+              fiabilidad: 2
+            feedback: Cambias a cifras que no dependen de la atribución de cada plataforma.
+          - text: "Presentar el 9: es lo que dicen las herramientas."
+            next: desconfianza
+            effects: &a17
+              fiabilidad: -2
+            feedback: Una cifra inflada se descubre en cuanto finanzas la compara.
+          - text: Presentar las dos cifras sin explicar la diferencia.
+            next: desconfianza
+            effects: &a18
+              fiabilidad: -1
+            feedback: Dos cifras contradictorias sin explicación generan desconfianza.
+      conciliar:
+        text: Tus datos dicen 2 300 clientes nuevos en noviembre; el cierre de finanzas, 2 150. ¿Qué número usas?
+        choices:
+          - text: Investigar la diferencia con finanzas y usar su cifra, que es la fuente de verdad.
+            next: contexto
+            effects: &a19
+              fiabilidad: 2
+            feedback: Un solo número para toda la empresa.
+          - text: "Usar el tuyo: es más alto y favorece al marketing."
+            next: desconfianza
+            effects: &a20
+              fiabilidad: -2
+            feedback: Elegir el número que te conviene rompe la confianza.
+          - text: Mostrar los dos sin explicación.
+            next: desconfianza
+            effects: &a21
+              fiabilidad: -1
+            feedback: El director no sabrá cuál creer.
+      desconfianza:
+        text: "En la reunión, la directora financiera señala que tus cifras no cuadran con las suyas. El director general pregunta: «¿Cuál es el número bueno?». ¿Qué haces?"
+        choices:
+          - text: Reconocerlo, comprometerte a conciliar las cifras con finanzas antes del viernes y usar las suyas desde ahora.
+            next: contexto
+            effects: &a22
+              fiabilidad: 1
+            feedback: Recuperas parte de la confianza con transparencia.
+          - text: Defender tu número.
+            next: final_desconfianza
+            effects: &a23
+              fiabilidad: -2
+            feedback: Enfrentarte a finanzas delante de dirección deja al marketing sin credibilidad.
+          - text: Decir que ambos son correctos según la definición.
+            next: final_debil
+            effects: &a24
+              fiabilidad: -1
+            feedback: Sin una definición común, el informe no sirve para decidir.
+      contexto:
+        text: Tienes las cifras conciliadas. ¿Cómo las presentas?
+        choices:
+          - text: Cada indicador con su objetivo, el mismo mes del año anterior y la tendencia de los últimos meses.
+            next: diagnostico
+            effects: &a25
+              decision: 2
+            feedback: Con referencias, el director sabe al instante qué va bien y qué no.
+          - text: Solo las cifras del mes.
+            next: diagnostico
+            effects: &a26
+              decision: -1
+            feedback: Sin referencia, un número no dice si algo va bien o mal.
+          - text: En verde o rojo según tu criterio, sin objetivos.
+            next: diagnostico
+            effects: &a27
+              fiabilidad: -1
+            feedback: El color sin un objetivo acordado es una opinión.
+      diagnostico:
+        text: Los clientes nuevos superan el objetivo, pero el CAC combinado subió de 38 a 41 USD frente al año anterior. ¿Cómo lo explicas?
+        choices:
+          - text: "Investigar por canal: el video está cerca de saturarse y su CAC marginal en noviembre fue de 70 USD."
+            next: acciones
+            effects: &a28
+              decision: 2
+              fiabilidad: 1
+            feedback: Encuentras una causa concreta y medible.
+          - text: Culpar a la subida de precios de las plataformas, sin comprobarlo.
+            next: final_util
+            effects: &a29
+              fiabilidad: -1
+            feedback: Puede ser parte, pero una explicación sin comprobar no permite actuar bien.
+          - text: No mencionar la subida del CAC.
+            next: final_debil
+            effects: &a30
+              fiabilidad: -2
+            feedback: Ocultar una mala noticia acaba descubriéndose.
+      acciones:
+        text: ¿Qué propones para el mes siguiente?
+        choices:
+          - text: Mover 8 000 USD del video al programa de recomendaciones, con una prueba geográfica para medir el efecto y la fecha en que se revisará.
+            next: final_ideal
+            effects: &a31
+              decision: 2
+            feedback: Una acción concreta, medible y con fecha de revisión.
+          - text: «Seguiremos optimizando las campañas.»
+            next: final_util
+            effects: &a32
+              decision: -1
+            feedback: Una frase vaga no es una decisión.
+          - text: Recortar un 20 % todo el presupuesto de marketing.
+            next: final_debil
+            effects: &a33
+              decision: -1
+            feedback: Un recorte general castiga también a los canales que funcionan.
+      final_ideal:
+        text: Fin de la reunión.
+        ending:
+          title: Un informe que sirve para decidir
+          text: Cinco indicadores de negocio conciliados con finanzas, con objetivo y comparación, un diagnóstico con causa concreta y una acción medible. La reunión se dedica a decidir, no a interpretar gráficos.
+          score: 1
+      final_util:
+        text: Fin de la reunión.
+        ending:
+          title: Mejor informe, decisiones vagas
+          text: Los indicadores son los correctos y las cifras son fiables, pero la explicación o la propuesta de acción no es concreta ni medible.
+          score: 0.7
+      final_debil:
+        text: Fin de la reunión.
+        ending:
+          title: Mucho dato, poca dirección
+          text: El informe sigue lleno de métricas sin contexto, oculta malas noticias o propone acciones que no responden a una causa. Dirección sigue sin saber si el marketing funciona.
+          score: 0.4
+      final_desconfianza:
+        text: Fin de la reunión.
+        ending:
+          title: Cifras en las que nadie confía
+          text: Las cifras de marketing no coinciden con las de finanzas y defendiste las tuyas. A partir de ahora, dirección revisará cada número que presentes.
+          score: 0.15
+  en:
+    title: The monthly meeting with the CEO
+    intro: "You have just taken over marketing at an online cosmetics brand. At the first monthly meeting, the CEO tells you: \"Every month you show me forty charts, and I still don't know whether marketing works.\" You have a month to prepare a report that helps leadership decide."
+    competencies:
+      - id: seleccion
+        label: Choosing indicators
+      - id: fiabilidad
+        label: Data reliability
+      - id: decision
+        label: Decision focus
+    start: inicio
+    nodes:
+      inicio:
+        text: Where do you start redesigning the report?
+        choices:
+          - text: Ask the CEO which decisions the report needs to support each month.
+            next: seleccion
+            effects: *a1
+            feedback: You design the report around decisions, not data.
+          - text: Add more charts so nothing is missing.
+            next: mas_graficos
+            effects: *a2
+            feedback: More data does not answer the CEO's question.
+          - text: Keep the same report but present it faster.
+            next: final_debil
+            effects: *a3
+            feedback: The problem was not speed but content.
+      mas_graficos:
+        text: 'The CEO flips through the draft: "Now there are sixty." What do you do?'
+        choices:
+          - text: Step back and ask which decisions need to be made.
+            next: seleccion
+            effects: *a4
+            feedback: You return to the right question.
+          - text: Send it as a PDF appendix to read at leisure.
+            next: final_debil
+            effects: *a5
+            feedback: Nobody reads sixty charts at leisure.
+          - text: Keep the ten charts you like best.
+            next: seleccion_vanidad
+            effects: *a6
+            feedback: You reduce the volume, but without business criteria.
+      seleccion:
+        text: The CEO wants to know whether marketing brings profitable customers and where to invest. Which indicators go on the front page?
+        choices:
+          - text: New customers, blended CAC, MER, CAC payback and margin after marketing.
+            next: conciliar
+            effects: *a7
+            feedback: A few indicators that connect marketing to the business.
+          - text: Impressions, followers, CTR, each platform's ROAS and time on page.
+            next: seleccion_vanidad
+            effects: *a8
+            feedback: Activity metrics that do not say whether marketing is profitable.
+          - text: Fifteen indicators, to cover every angle.
+            next: demasiados
+            effects: *a9
+            feedback: Too many indicators dilute attention.
+      seleccion_vanidad:
+        text: 'The CEO asks: "Fine, but how much money does all this bring us?" What do you do?'
+        choices:
+          - text: "Replace those metrics with business indicators: new customers, CAC, MER, payback and margin."
+            next: conciliar
+            effects: *a10
+            feedback: You answer the question that really matters.
+          - text: Explain that brand awareness also matters.
+            next: final_debil
+            effects: *a11
+            feedback: It may be true, but it does not answer the question.
+          - text: Add up the ROAS of every platform to give a return figure.
+            next: suma_roas
+            effects: *a12
+            feedback: The sum counts the same sales several times.
+      demasiados:
+        text: With fifteen indicators, the CEO gets lost again halfway through the meeting. What do you do?
+        choices:
+          - text: Keep five or six business indicators and move the rest to an appendix for the team.
+            next: conciliar
+            effects: *a13
+            feedback: You separate what leadership needs from what the team needs.
+          - text: "Keep them: they are all important."
+            next: final_debil
+            effects: *a14
+            feedback: If everything is important, nothing is.
+          - text: Highlight the ones that improved in color.
+            next: final_debil
+            effects: *a15
+            feedback: Highlighting only the good news costs credibility.
+      suma_roas:
+        text: The sum of the platforms' ROAS gives 9, but with finance's real revenue, MER is 4.2. What do you do?
+        choices:
+          - text: Use MER and blended CAC, which are based on the business's real data.
+            next: conciliar
+            effects: *a16
+            feedback: You switch to figures that do not depend on each platform's attribution.
+          - text: "Present the 9: it is what the tools say."
+            next: desconfianza
+            effects: *a17
+            feedback: An inflated figure is exposed as soon as finance compares it.
+          - text: Present both figures without explaining the difference.
+            next: desconfianza
+            effects: *a18
+            feedback: Two contradictory figures with no explanation breed distrust.
+      conciliar:
+        text: Your data says 2,300 new customers in November; finance's close says 2,150. Which number do you use?
+        choices:
+          - text: Investigate the difference with finance and use their figure, which is the source of truth.
+            next: contexto
+            effects: *a19
+            feedback: One number for the whole company.
+          - text: "Use yours: it is higher and favors marketing."
+            next: desconfianza
+            effects: *a20
+            feedback: Choosing the number that suits you breaks trust.
+          - text: Show both without explanation.
+            next: desconfianza
+            effects: *a21
+            feedback: The CEO will not know which to believe.
+      desconfianza:
+        text: 'In the meeting, the CFO points out that your figures do not match theirs. The CEO asks: "Which is the right number?" What do you do?'
+        choices:
+          - text: Acknowledge it, commit to reconciling the figures with finance by Friday and use theirs from now on.
+            next: contexto
+            effects: *a22
+            feedback: You recover some trust through transparency.
+          - text: Defend your number.
+            next: final_desconfianza
+            effects: *a23
+            feedback: Confronting finance in front of leadership leaves marketing with no credibility.
+          - text: Say both are correct depending on the definition.
+            next: final_debil
+            effects: *a24
+            feedback: Without a shared definition, the report cannot support decisions.
+      contexto:
+        text: You have reconciled figures. How do you present them?
+        choices:
+          - text: Each indicator with its target, the same month last year and the trend over recent months.
+            next: diagnostico
+            effects: *a25
+            feedback: With references, the CEO instantly knows what is going well and what is not.
+          - text: Only the month's figures.
+            next: diagnostico
+            effects: *a26
+            feedback: Without a reference, a number does not say whether things are going well or badly.
+          - text: In green or red based on your judgment, with no targets.
+            next: diagnostico
+            effects: *a27
+            feedback: Color without an agreed target is an opinion.
+      diagnostico:
+        text: New customers beat the target, but blended CAC rose from 38 to 41 USD versus last year. How do you explain it?
+        choices:
+          - text: "Investigate by channel: video is close to saturation, and its marginal CAC in November was 70 USD."
+            next: acciones
+            effects: *a28
+            feedback: You find a specific, measurable cause.
+          - text: Blame rising platform prices, without checking.
+            next: final_util
+            effects: *a29
+            feedback: It may be part of it, but an unchecked explanation does not support good action.
+          - text: Leave out the CAC increase.
+            next: final_debil
+            effects: *a30
+            feedback: Hiding bad news eventually comes out.
+      acciones:
+        text: What do you propose for next month?
+        choices:
+          - text: Move 8,000 USD from video to the referral program, with a geo test to measure the effect and the date it will be reviewed.
+            next: final_ideal
+            effects: *a31
+            feedback: A concrete, measurable action with a review date.
+          - text: '"We will keep optimizing the campaigns."'
+            next: final_util
+            effects: *a32
+            feedback: A vague sentence is not a decision.
+          - text: Cut the whole marketing budget by 20%.
+            next: final_debil
+            effects: *a33
+            feedback: An across-the-board cut also punishes the channels that work.
+      final_ideal:
+        text: End of the meeting.
+        ending:
+          title: A report that drives decisions
+          text: Five business indicators reconciled with finance, with targets and comparisons, a diagnosis with a specific cause and a measurable action. The meeting is spent deciding, not interpreting charts.
+          score: 1
+      final_util:
+        text: End of the meeting.
+        ending:
+          title: A better report, vague decisions
+          text: The indicators are right and the figures reliable, but the explanation or proposed action is neither concrete nor measurable.
+          score: 0.7
+      final_debil:
+        text: End of the meeting.
+        ending:
+          title: Lots of data, little direction
+          text: The report is still full of metrics without context, hides bad news or proposes actions that do not address a cause. Leadership still does not know whether marketing works.
+          score: 0.4
+      final_desconfianza:
+        text: End of the meeting.
+        ending:
+          title: Figures nobody trusts
+          text: Marketing's figures do not match finance's, and you defended yours. From now on, leadership will question every number you present.
+          score: 0.15

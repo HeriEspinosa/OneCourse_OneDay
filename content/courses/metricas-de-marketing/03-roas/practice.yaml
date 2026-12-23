@@ -1,142 +1,474 @@
 type: SIMULATION
 content:
   es:
-    title: El reparto del presupuesto
-    intro: 'Diriges el marketing de una tienda online de café con un margen bruto del 40 %. Inviertes 30 000 USD al mes. ROAS reportado por canal: búsqueda de marca 12, retargeting 8, búsqueda genérica 3,5 y anuncios de captación en redes 2,2.'
+    title: ¿Apagamos el video?
+    intro: Gestionas los anuncios de una tienda online de muebles con un margen bruto del 30 %. Según las plataformas, la búsqueda de marca tiene un ROAS de 12, el retargeting de 8 y la campaña de video en redes de 1,8. Tu director propone apagar el video y pasar su presupuesto a lo que «funciona».
     competencies:
-      - { id: analisis, label: Análisis financiero }
-      - { id: medicion, label: Medición rigurosa }
+      - id: rentabilidad
+        label: Lectura de rentabilidad
+      - id: experimentacion
+        label: Diseño de experimentos
+      - id: comunicacion
+        label: Comunicación con dirección
     start: inicio
     nodes:
       inicio:
-        text: 'La dirección pregunta qué canales son rentables. ¿Cómo empiezas?'
+        text: ¿Qué haces antes de responder al director?
         choices:
-          - text: 'Calcular el ROAS de equilibrio (1 ÷ 0,40 = 2,5) y señalar que captación queda por debajo según último clic, pero antes de decidir comprobar si alimenta a los demás canales.'
-            next: duplicados
-            effects: { analisis: 2 }
-            feedback: Partes del margen y no confundes atribución con causalidad.
-          - text: 'Recortar todo lo que tenga ROAS menor que 4.'
-            next: final_recorte
-            effects: { analisis: -1 }
-          - text: 'Mover todo el presupuesto a búsqueda de marca, que tiene el ROAS más alto.'
-            next: final_canibal
-            effects: { analisis: -2 }
-      duplicados:
-        text: 'Sumas los ingresos que reporta cada plataforma: dan 1,6 veces lo que la tienda vendió realmente en el mes.'
+          - text: Calcular el ROAS de equilibrio (1 ÷ 0,30 = 3,33) y comparar la suma de ventas atribuidas por las plataformas con las ventas reales.
+            next: conciliacion
+            effects: &a1
+              rentabilidad: 2
+            feedback: Pones las cifras en contexto antes de decidir.
+          - text: "Apagar el video hoy: su ROAS está por debajo del equilibrio."
+            next: video_apagado
+            effects: &a2
+              experimentacion: -2
+            feedback: Decides con un ROAS atribuido, sin saber si el canal genera demanda.
+          - text: Pasar el presupuesto del video a la búsqueda de marca, que tiene el ROAS más alto.
+            next: mas_marca
+            effects: &a3
+              rentabilidad: -1
+            feedback: Un ROAS atribuido alto no garantiza ventas adicionales.
+      conciliacion:
+        text: La suma de ventas que se atribuyen las plataformas es un 40 % mayor que las ventas reales de la tienda. ¿Qué haces?
         choices:
-          - text: 'Tomar las ventas reales de la tienda como fuente de verdad y diseñar pruebas de incrementalidad: pausar búsqueda de marca y retargeting en regiones de control durante cuatro semanas.'
-            next: decision
-            effects: { medicion: 2 }
-            feedback: Cada plataforma se atribuye la misma venta; solo un experimento mide lo que añade cada canal.
-          - text: 'Confiar en las plataformas: cada una conoce mejor sus datos.'
-            next: final_doble
-            effects: { medicion: -2 }
-      decision:
-        text: 'Resultado: en las regiones sin búsqueda de marca las ventas solo bajaron un 10 % de lo que esa campaña se atribuía; quien buscaba la marca compró por el resultado orgánico. En cambio, al reforzar captación en redes subieron los clientes nuevos y también las búsquedas de marca.'
+          - text: Proponer al director una prueba de incrementalidad del video antes de decidir.
+            next: diseno_prueba
+            effects: &a4
+              experimentacion: 2
+              comunicacion: 1
+            feedback: Cambias la discusión de atribución por un experimento.
+          - text: Usar solo los datos de último clic de Google Analytics.
+            next: ultimo_clic
+            effects: &a5
+              rentabilidad: 0
+            feedback: Evitas el doble conteo, pero el último clic tiene su propio sesgo.
+          - text: "Presentar la suma de las plataformas igualmente: es lo que ellas reportan."
+            next: final_caro
+            effects: &a6
+              comunicacion: -2
+              rentabilidad: -1
+            feedback: Presentar ventas que no existen lleva a decisiones equivocadas.
+      ultimo_clic:
+        text: Con último clic, el video casi no recibe mérito y la búsqueda de marca se lleva la mayoría. ¿Qué concluyes?
         choices:
-          - text: 'Reducir la búsqueda de marca a lo necesario para defenderse de las pujas de competidores, mover ese presupuesto a captación y búsqueda genérica, medir por margen incremental y CAC de clientes nuevos, y repetir las pruebas cada trimestre.'
+          - text: Que el último clic infravalora los canales que generan demanda; planificar una prueba geográfica.
+            next: diseno_prueba
+            effects: &a7
+              experimentacion: 2
+            feedback: Reconoces el sesgo del modelo y buscas evidencia causal.
+          - text: "Que el video no funciona: apagarlo."
+            next: video_apagado
+            effects: &a8
+              rentabilidad: -1
+            feedback: Tomas el sesgo del modelo por una conclusión.
+          - text: Cambiar al modelo basado en datos de GA4 y decidir solo con él.
+            next: final_debil
+            effects: &a9
+              experimentacion: -1
+            feedback: Mejora el reparto del mérito, pero sigue sin medir lo que habría pasado sin anuncios.
+      video_apagado:
+        text: Tres semanas después de apagar el video, las búsquedas de marca caen un 18 % y las ventas totales un 9 %. ¿Qué haces?
+        choices:
+          - text: Reactivar el video y diseñar una prueba bien controlada para medir su efecto real.
+            next: diseno_prueba
+            effects: &a10
+              experimentacion: 1
+            feedback: Corriges a tiempo y vuelves al método.
+          - text: Atribuirlo a la estacionalidad y mantenerlo apagado.
+            next: final_caro
+            effects: &a11
+              rentabilidad: -2
+            feedback: Ignoras la señal más clara de que el video generaba demanda.
+          - text: Subir el retargeting y la búsqueda de marca para compensar.
+            next: mas_marca
+            effects: &a12
+              rentabilidad: -1
+            feedback: Inviertes en recoger una demanda que ya no se está generando.
+      mas_marca:
+        text: "Duplicas la inversión en búsqueda de marca: su ROAS baja de 12 a 7 y las ventas totales no suben. ¿Qué concluyes?"
+        choices:
+          - text: Que la búsqueda de marca tiene poca incrementalidad; probar con grupos de control antes de seguir.
+            next: diseno_prueba
+            effects: &a13
+              experimentacion: 1
+              rentabilidad: 1
+            feedback: Entiendes que el ROAS alto venía de gente que iba a comprar igual.
+          - text: "Seguir subiendo: un ROAS de 7 sigue siendo bueno."
+            next: final_caro
+            effects: &a14
+              rentabilidad: -2
+            feedback: El ROAS atribuido no dice cuántas ventas son adicionales.
+          - text: Recortar toda la inversión en anuncios.
+            next: final_debil
+            effects: &a15
+              rentabilidad: -1
+            feedback: Pasas de un error a otro sin medir qué funciona.
+      diseno_prueba:
+        text: ¿Cómo diseñas la prueba de incrementalidad del video?
+        choices:
+          - text: "Apagar el video en seis provincias y mantenerlo en otras seis de tamaño y ventas parecidas durante cuatro semanas, con la métrica definida de antemano: ventas totales y clientes nuevos."
+            next: resultado_video
+            effects: &a16
+              experimentacion: 2
+            feedback: Grupos comparables, duración suficiente y métrica fijada antes de mirar.
+          - text: Apagarlo en las dos provincias más grandes.
+            next: prueba_sesgada
+            effects: &a17
+              experimentacion: -1
+            feedback: Sin un grupo de control comparable, el resultado mezcla otras diferencias.
+          - text: Apagarlo tres días en todo el país y mirar qué pasa.
+            next: prueba_corta
+            effects: &a18
+              experimentacion: -1
+            feedback: Sin grupo de control y con un plazo demasiado corto para efectos retardados.
+      prueba_sesgada:
+        text: "Los resultados son confusos: en esas provincias hubo una promoción del centro comercial esa misma semana. ¿Qué haces?"
+        choices:
+          - text: Repetir la prueba con grupos comparables y sin eventos especiales.
+            next: resultado_video
+            effects: &a19
+              experimentacion: 1
+            feedback: Aprendes del fallo y rediseñas la prueba.
+          - text: Sacar conclusiones igualmente.
+            next: final_debil
+            effects: &a20
+              experimentacion: -2
+            feedback: Una prueba contaminada da conclusiones poco fiables.
+          - text: "Abandonar las pruebas: son demasiado complicadas."
+            next: final_debil
+            effects: &a21
+              experimentacion: -1
+            feedback: Vuelves a decidir con atribución sesgada.
+      prueba_corta:
+        text: Tras tres días sin video, las ventas no cambian. ¿Qué concluyes?
+        choices:
+          - text: Que tres días no bastan para un canal con efecto retardado; repetir durante cuatro semanas con grupos de control.
+            next: resultado_video
+            effects: &a22
+              experimentacion: 1
+            feedback: Entiendes que el efecto de los anuncios de marca llega con retraso.
+          - text: "Que el video no aporta nada: apagarlo."
+            next: final_caro
+            effects: &a23
+              rentabilidad: -2
+            feedback: Una prueba demasiado corta te lleva a cortar un canal que genera demanda.
+          - text: Que no se puede medir y dejar todo como está.
+            next: final_debil
+            effects: &a24
+              experimentacion: -1
+            feedback: Renuncias a la evidencia que necesitabas.
+      resultado_video:
+        text: "Resultado: por cada dólar de video, las ventas incrementales son de 4,10 USD, un ROAS incremental de 4,1, por encima del equilibrio de 3,33. ¿Qué haces?"
+        choices:
+          - text: Mantener el video y probar también el retargeting con un grupo de control.
+            next: retargeting
+            effects: &a25
+              experimentacion: 2
+              rentabilidad: 1
+            feedback: Aplicas el mismo rigor a los canales que parecían estrella.
+          - text: Mantener el video y no tocar nada más.
+            next: final_bueno
+            effects: &a26
+              rentabilidad: 1
+            feedback: Salvas un canal rentable, pero no revisas los que podían estar inflados.
+          - text: Triplicar la inversión en video de inmediato.
+            next: saturacion
+            effects: &a27
+              rentabilidad: -1
+            feedback: El ROAS incremental medido no se mantiene al triplicar la inversión.
+      saturacion:
+        text: Con el triple de inversión, el ROAS incremental del dinero adicional cae a 2. ¿Qué haces?
+        choices:
+          - text: Volver al nivel de inversión en el que el retorno marginal supera el equilibrio.
+            next: final_bueno
+            effects: &a28
+              rentabilidad: 1
+            feedback: Corriges al ver los rendimientos decrecientes.
+          - text: "Mantenerlo: el canal funcionaba en la prueba."
+            next: final_debil
+            effects: &a29
+              rentabilidad: -2
+            feedback: El resultado de la prueba valía para su nivel de inversión, no para el triple.
+          - text: Apagar el video del todo.
+            next: final_caro
+            effects: &a30
+              rentabilidad: -2
+            feedback: Pierdes un canal rentable por un error de escala.
+      retargeting:
+        text: "La prueba con grupo de control muestra que solo el 25 % de las ventas atribuidas al retargeting son incrementales: su ROAS incremental es 8 × 0,25 = 2, por debajo del equilibrio. ¿Qué haces?"
+        choices:
+          - text: Reducir el retargeting a la mitad y mover ese presupuesto a canales con retorno incremental mayor.
+            next: informe
+            effects: &a31
+              rentabilidad: 2
+            feedback: Reasignas según lo que de verdad añade ventas.
+          - text: "Mantenerlo: un ROAS de 8 es excelente."
+            next: final_bueno
+            effects: &a32
+              rentabilidad: -1
+            feedback: Ignoras que la mayoría de esas ventas habrían ocurrido igual.
+          - text: Eliminar todo el retargeting sin más pruebas.
+            next: final_bueno
+            effects: &a33
+              experimentacion: -1
+            feedback: Puede que una parte sí aporte; un recorte gradual permite comprobarlo.
+      informe:
+        text: ¿Cómo presentas los resultados al director?
+        choices:
+          - text: Con ventas reales, margen, costo por cliente nuevo y los resultados de las pruebas, en lugar de la suma de ROAS de cada plataforma.
             next: final_ideal
-            effects: { analisis: 2, medicion: 1 }
-          - text: 'Mantener el reparto actual: los informes de las plataformas siguen mostrando buenos ROAS.'
-            next: final_inercia
-            effects: { analisis: -1 }
+            effects: &a34
+              comunicacion: 2
+            feedback: Pocas cifras confiables y la evidencia que respalda la decisión.
+          - text: Con el ROAS actualizado de cada plataforma.
+            next: final_bueno
+            effects: &a35
+              comunicacion: -1
+            feedback: La decisión es buena, pero el informe vuelve a la métrica que confundía.
+          - text: Solo con los resultados de las pruebas, sin contexto de ventas.
+            next: final_bueno
+            effects: &a36
+              comunicacion: -1
+            feedback: Al director le cuesta conectar las pruebas con el negocio.
       final_ideal:
-        text: Fin del trimestre.
+        text: Fin de la simulación.
         ending:
-          title: Presupuesto guiado por incrementalidad
-          text: 'Con la misma inversión, el margen incremental sube porque el dinero va a donde crea ventas nuevas. Mediste con la fuente de verdad y con experimentos, no con la atribución de cada plataforma.'
+          title: Presupuesto guiado por la incrementalidad
+          text: Comparaste cada canal con el ROAS de equilibrio, desconfiaste de la suma de atribuciones, mediste con experimentos bien diseñados y reasignaste el presupuesto hacia lo que de verdad añade ventas. Dirección ahora decide con ventas reales.
           score: 1
-      final_inercia:
-        text: Fin del trimestre.
+      final_bueno:
+        text: Fin de la simulación.
         ending:
-          title: Medido, pero sin decidir
-          text: 'Hiciste el experimento correcto y no actuaste sobre él. Seguir pagando por ventas que ocurrirían igual deja margen sobre la mesa cada mes.'
-          score: 0.6
-      final_doble:
-        text: Fin del trimestre.
+          title: Buena decisión, revisión incompleta
+          text: Salvaste un canal rentable o corregiste un error, pero dejaste sin revisar algún canal inflado o volviste a comunicar con métricas que confunden.
+          score: 0.7
+      final_debil:
+        text: Fin de la simulación.
         ending:
-          title: Ventas contadas dos veces
-          text: 'Las plataformas se atribuyen la misma venta con reglas distintas. Sin una fuente de verdad ni experimentos, el presupuesto premia a quien mejor se atribuye el mérito.'
-          score: 0.3
-      final_recorte:
-        text: Fin del trimestre.
+          title: Decisiones sin evidencia fiable
+          text: Decidiste con un modelo de atribución, una prueba contaminada o sin tener en cuenta la saturación. El presupuesto sigue sin responder a lo que de verdad genera ventas.
+          score: 0.4
+      final_caro:
+        text: Fin de la simulación.
         ending:
-          title: Embudo sin alimentar
-          text: 'Al cortar la captación, dos meses después también cayeron la búsqueda de marca y el retargeting: ya no llegaba gente nueva al embudo. Un umbral arbitrario no sustituye al ROAS de equilibrio ni a la incrementalidad.'
-          score: 0.3
-      final_canibal:
-        text: Fin del trimestre.
-        ending:
-          title: Pagar por clientes que ya venían
-          text: 'La búsqueda de marca tiene un ROAS altísimo porque captura a quien ya te buscaba. Sin inversión que genere demanda, las ventas totales bajan aunque el ROAS reportado suba.'
-          score: 0.1
+          title: Se apagó la demanda
+          text: Cortaste o ignoraste el canal que generaba la demanda que los demás recogían, o presentaste ventas que no existían. Las ventas totales caen y nadie sabe por qué.
+          score: 0.15
   en:
-    title: Allocating the budget
-    intro: 'You run marketing for an online coffee store with a 40% gross margin. You spend 30,000 USD a month. Reported ROAS by channel: brand search 12, retargeting 8, generic search 3.5 and social prospecting ads 2.2.'
+    title: Do we switch off video?
+    intro: You manage ads for an online furniture store with a 30% gross margin. According to the platforms, brand search has a ROAS of 12, retargeting 8 and the social video campaign 1.8. Your director proposes switching off video and moving its budget to what "works."
     competencies:
-      - { id: analisis, label: Financial analysis }
-      - { id: medicion, label: Rigorous measurement }
+      - id: rentabilidad
+        label: Reading profitability
+      - id: experimentacion
+        label: Experiment design
+      - id: comunicacion
+        label: Communicating with leadership
     start: inicio
     nodes:
       inicio:
-        text: 'Management asks which channels are profitable. How do you start?'
+        text: What do you do before answering the director?
         choices:
-          - text: 'Calculate break-even ROAS (1 ÷ 0.40 = 2.5) and point out that prospecting falls below it under last click, but before deciding check whether it feeds the other channels.'
-            next: duplicados
-            effects: { analisis: 2 }
-            feedback: You start from margin and do not confuse attribution with causation.
-          - text: 'Cut everything with a ROAS below 4.'
-            next: final_recorte
-            effects: { analisis: -1 }
-          - text: 'Move the whole budget to brand search, which has the highest ROAS.'
-            next: final_canibal
-            effects: { analisis: -2 }
-      duplicados:
-        text: 'You add up the revenue each platform reports: it comes to 1.6 times what the store actually sold that month.'
+          - text: Calculate break-even ROAS (1 ÷ 0.30 = 3.33) and compare the sum of platform-attributed sales with real sales.
+            next: conciliacion
+            effects: *a1
+            feedback: You put the numbers in context before deciding.
+          - text: "Switch off video today: its ROAS is below break-even."
+            next: video_apagado
+            effects: *a2
+            feedback: You decide on attributed ROAS without knowing whether the channel creates demand.
+          - text: Move the video budget to brand search, which has the highest ROAS.
+            next: mas_marca
+            effects: *a3
+            feedback: A high attributed ROAS does not guarantee additional sales.
+      conciliacion:
+        text: The sum of sales the platforms claim is 40% higher than the store's real sales. What do you do?
         choices:
-          - text: 'Take the store''s real sales as the source of truth and design incrementality tests: pause brand search and retargeting in control regions for four weeks.'
-            next: decision
-            effects: { medicion: 2 }
-            feedback: Each platform credits itself with the same sale; only an experiment measures what each channel adds.
-          - text: 'Trust the platforms: each knows its own data best.'
-            next: final_doble
-            effects: { medicion: -2 }
-      decision:
-        text: 'Result: in the regions without brand search, sales only dropped by 10% of what that campaign credited itself with; people searching for the brand bought through the organic result. Meanwhile, boosting social prospecting raised new customers and brand searches too.'
+          - text: Propose an incrementality test of the video to the director before deciding.
+            next: diseno_prueba
+            effects: *a4
+            feedback: You swap the attribution debate for an experiment.
+          - text: Use only last-click data from Google Analytics.
+            next: ultimo_clic
+            effects: *a5
+            feedback: You avoid double counting, but last click has its own bias.
+          - text: "Present the platforms' sum anyway: it is what they report."
+            next: final_caro
+            effects: *a6
+            feedback: Presenting sales that do not exist leads to wrong decisions.
+      ultimo_clic:
+        text: Under last click, video gets almost no credit, and brand search takes most of it. What do you conclude?
         choices:
-          - text: 'Cut brand search to what is needed to defend against competitor bids, move that budget to prospecting and generic search, measure by incremental margin and new-customer CAC, and repeat the tests every quarter.'
+          - text: That last click undervalues demand-creating channels; plan a geo test.
+            next: diseno_prueba
+            effects: *a7
+            feedback: You recognize the model's bias and seek causal evidence.
+          - text: "That video does not work: switch it off."
+            next: video_apagado
+            effects: *a8
+            feedback: You mistake the model's bias for a conclusion.
+          - text: Switch to GA4's data-driven model and decide with it alone.
+            next: final_debil
+            effects: *a9
+            feedback: It spreads credit better but still does not measure what would have happened without ads.
+      video_apagado:
+        text: Three weeks after switching off video, brand searches fall 18% and total sales 9%. What do you do?
+        choices:
+          - text: Reactivate video and design a well-controlled test to measure its real effect.
+            next: diseno_prueba
+            effects: *a10
+            feedback: You correct in time and return to the method.
+          - text: Blame seasonality and keep it off.
+            next: final_caro
+            effects: *a11
+            feedback: You ignore the clearest sign that video was creating demand.
+          - text: Raise retargeting and brand search to compensate.
+            next: mas_marca
+            effects: *a12
+            feedback: You invest in capturing demand that is no longer being created.
+      mas_marca:
+        text: "You double brand search spend: its ROAS drops from 12 to 7, and total sales do not rise. What do you conclude?"
+        choices:
+          - text: That brand search has little incrementality; test with holdout groups before going further.
+            next: diseno_prueba
+            effects: *a13
+            feedback: You understand the high ROAS came from people who were going to buy anyway.
+          - text: "Keep raising it: a ROAS of 7 is still good."
+            next: final_caro
+            effects: *a14
+            feedback: Attributed ROAS does not say how many sales are additional.
+          - text: Cut all ad spend.
+            next: final_debil
+            effects: *a15
+            feedback: You swing from one mistake to another without measuring what works.
+      diseno_prueba:
+        text: How do you design the video incrementality test?
+        choices:
+          - text: "Switch video off in six provinces and keep it in six others of similar size and sales for four weeks, with the metric defined in advance: total sales and new customers."
+            next: resultado_video
+            effects: *a16
+            feedback: Comparable groups, enough duration and a metric fixed before looking.
+          - text: Switch it off in the two largest provinces.
+            next: prueba_sesgada
+            effects: *a17
+            feedback: Without a comparable control group, the result mixes in other differences.
+          - text: Switch it off for three days nationwide and see what happens.
+            next: prueba_corta
+            effects: *a18
+            feedback: No control group, and too short to capture delayed effects.
+      prueba_sesgada:
+        text: "The results are confusing: those provinces had a mall promotion that same week. What do you do?"
+        choices:
+          - text: Rerun the test with comparable groups and no special events.
+            next: resultado_video
+            effects: *a19
+            feedback: You learn from the failure and redesign the test.
+          - text: Draw conclusions anyway.
+            next: final_debil
+            effects: *a20
+            feedback: A contaminated test gives unreliable conclusions.
+          - text: "Abandon testing: it is too complicated."
+            next: final_debil
+            effects: *a21
+            feedback: You go back to deciding on biased attribution.
+      prueba_corta:
+        text: After three days without video, sales do not change. What do you conclude?
+        choices:
+          - text: That three days is not enough for a channel with a delayed effect; rerun for four weeks with control groups.
+            next: resultado_video
+            effects: *a22
+            feedback: You understand that brand ad effects arrive with a delay.
+          - text: "That video adds nothing: switch it off."
+            next: final_caro
+            effects: *a23
+            feedback: A test that is too short leads you to cut a demand-creating channel.
+          - text: That it cannot be measured and leave everything as it is.
+            next: final_debil
+            effects: *a24
+            feedback: You give up on the evidence you needed.
+      resultado_video:
+        text: "Result: for every dollar of video, incremental sales are 4.10 USD, an incremental ROAS of 4.1, above the 3.33 break-even. What do you do?"
+        choices:
+          - text: Keep video and also test retargeting with a holdout group.
+            next: retargeting
+            effects: *a25
+            feedback: You apply the same rigor to the channels that looked like stars.
+          - text: Keep video and change nothing else.
+            next: final_bueno
+            effects: *a26
+            feedback: You save a profitable channel but do not check the ones that might be inflated.
+          - text: Triple video spend immediately.
+            next: saturacion
+            effects: *a27
+            feedback: The measured incremental ROAS does not hold when you triple spend.
+      saturacion:
+        text: With triple the spend, the incremental ROAS of the additional money falls to 2. What do you do?
+        choices:
+          - text: Return to the spend level where marginal return beats break-even.
+            next: final_bueno
+            effects: *a28
+            feedback: You correct course once you see diminishing returns.
+          - text: "Keep it: the channel worked in the test."
+            next: final_debil
+            effects: *a29
+            feedback: The test result applied to its spend level, not to triple.
+          - text: Switch video off entirely.
+            next: final_caro
+            effects: *a30
+            feedback: You lose a profitable channel over a scaling mistake.
+      retargeting:
+        text: "The holdout test shows that only 25% of retargeting's attributed sales are incremental: its incremental ROAS is 8 × 0.25 = 2, below break-even. What do you do?"
+        choices:
+          - text: Halve retargeting and move that budget to channels with higher incremental return.
+            next: informe
+            effects: *a31
+            feedback: You reallocate based on what really adds sales.
+          - text: "Keep it: a ROAS of 8 is excellent."
+            next: final_bueno
+            effects: *a32
+            feedback: You ignore that most of those sales would have happened anyway.
+          - text: Eliminate all retargeting without further testing.
+            next: final_bueno
+            effects: *a33
+            feedback: Part of it may contribute; a gradual cut lets you check.
+      informe:
+        text: How do you present the results to the director?
+        choices:
+          - text: With real sales, margin, cost per new customer and the test results, instead of the sum of each platform's ROAS.
             next: final_ideal
-            effects: { analisis: 2, medicion: 1 }
-          - text: 'Keep the current allocation: the platform reports still show good ROAS.'
-            next: final_inercia
-            effects: { analisis: -1 }
+            effects: *a34
+            feedback: A few reliable figures and the evidence behind the decision.
+          - text: With each platform's updated ROAS.
+            next: final_bueno
+            effects: *a35
+            feedback: The decision is good, but the report goes back to the metric that caused the confusion.
+          - text: Only with the test results, with no sales context.
+            next: final_bueno
+            effects: *a36
+            feedback: The director struggles to connect the tests to the business.
       final_ideal:
-        text: End of the quarter.
+        text: End of the simulation.
         ending:
-          title: A budget guided by incrementality
-          text: 'With the same spend, incremental margin rises because money goes where it creates new sales. You measured with the source of truth and with experiments, not with each platform''s attribution.'
+          title: Budget guided by incrementality
+          text: You compared each channel with break-even ROAS, distrusted the sum of attributions, measured with well-designed experiments and reallocated budget toward what really adds sales. Leadership now decides with real sales.
           score: 1
-      final_inercia:
-        text: End of the quarter.
+      final_bueno:
+        text: End of the simulation.
         ending:
-          title: Measured, but undecided
-          text: 'You ran the right experiment and did not act on it. Paying for sales that would happen anyway leaves margin on the table every month.'
-          score: 0.6
-      final_doble:
-        text: End of the quarter.
+          title: A good decision, an incomplete review
+          text: You saved a profitable channel or fixed a mistake, but left an inflated channel unchecked or went back to communicating with confusing metrics.
+          score: 0.7
+      final_debil:
+        text: End of the simulation.
         ending:
-          title: Sales counted twice
-          text: 'Platforms credit themselves with the same sale under different rules. Without a source of truth or experiments, the budget rewards whoever claims credit best.'
-          score: 0.3
-      final_recorte:
-        text: End of the quarter.
+          title: Decisions without reliable evidence
+          text: You decided with an attribution model, a contaminated test or without considering saturation. The budget still does not follow what really generates sales.
+          score: 0.4
+      final_caro:
+        text: End of the simulation.
         ending:
-          title: A starved funnel
-          text: 'After cutting prospecting, brand search and retargeting also fell two months later: new people stopped entering the funnel. An arbitrary threshold does not replace break-even ROAS or incrementality.'
-          score: 0.3
-      final_canibal:
-        text: End of the quarter.
-        ending:
-          title: Paying for customers who were already coming
-          text: 'Brand search has a sky-high ROAS because it captures people who were already looking for you. Without spend that creates demand, total sales drop even as reported ROAS rises.'
-          score: 0.1
+          title: Demand was switched off
+          text: You cut or ignored the channel creating the demand the others collected, or presented sales that did not exist. Total sales fall, and nobody knows why.
+          score: 0.15

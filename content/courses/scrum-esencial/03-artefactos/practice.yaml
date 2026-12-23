@@ -2,135 +2,448 @@ type: SIMULATION
 content:
   es:
     title: Un sprint bajo presión
-    intro: 'Eres Scrum Master de un equipo que desarrolla la app de una clínica. Objetivo del Sprint: «Los pacientes pueden reprogramar su cita desde la app». Sprint de 2 semanas.'
+    intro: "Eres Scrum Master de un equipo que desarrolla la app de una clínica. Objetivo del Producto: «Que los pacientes gestionen sus citas sin llamar por teléfono». Objetivo del Sprint: «Los pacientes pueden reprogramar su cita desde la app». Sprint de dos semanas. La Definición de Terminado exige pruebas automatizadas y revisión de código."
     competencies:
-      - { id: scrum, label: Aplicación de Scrum }
-      - { id: transparencia, label: Transparencia }
+      - id: scrum
+        label: Aplicación de Scrum
+      - id: transparencia
+        label: Transparencia
+      - id: calidad
+        label: Calidad del Incremento
     start: inicio
     nodes:
       inicio:
-        text: 'Día 3. El director comercial entra a la sala: «Necesito que añadan pagos con tarjeta para la demo de un cliente el viernes. Déjenlo todo».'
+        text: "Día 3. El director comercial entra en la sala: «Necesito pagos con tarjeta para la demo de un cliente el viernes. Dejadlo todo»."
         choices:
-          - text: 'Explicarle con calma que el sprint tiene un objetivo comprometido y llevarlo con el Product Owner, que decide si la petición va al Product Backlog o si justifica cancelar el sprint.'
+          - text: Explicar con calma que el sprint tiene un objetivo comprometido y llevar la petición al Product Owner, que decide su lugar en el Product Backlog.
             next: po_decide
-            effects: { scrum: 2 }
-            feedback: Protegiste el foco sin bloquear al negocio y respetaste a quien decide las prioridades.
-          - text: 'Pedir a los Developers que lo metan en el sprint; el director manda.'
+            effects: &a1
+              scrum: 2
+            feedback: Proteges el foco sin bloquear al negocio y respetas a quien ordena el trabajo.
+          - text: "Pedir a los Developers que lo metan en el sprint: el director manda."
             next: objetivo_roto
-            effects: { scrum: -2 }
-            feedback: El Objetivo del Sprint quedó en peligro sin que el Product Owner decidiera nada.
-      objetivo_roto:
-        text: 'Día 8. El equipo está dividido entre pagos y reprogramación, y ninguna de las dos avanza. ¿Qué haces?'
+            effects: &a2
+              scrum: -2
+            feedback: El Objetivo del Sprint queda en peligro sin que el Product Owner decida nada.
+          - text: Responder que no y pedirle que salga de la sala.
+            next: director_escala
+            effects: &a3
+              transparencia: -1
+            feedback: Proteges el sprint, pero sin explicar ni ofrecer un camino; el conflicto crece.
+      director_escala:
+        text: "Una hora después llama la directora de tecnología: el director comercial se ha quejado de que «el equipo no colabora». ¿Qué haces?"
         choices:
-          - text: 'Reunir al Product Owner y a los Developers para hacer transparente la situación y que el Product Owner decida qué es lo prioritario, aunque eso implique renegociar el alcance.'
-            next: dod
-            effects: { scrum: 1, transparencia: 1 }
-            feedback: Tarde, pero recuperas la transparencia y la decisión vuelve a quien corresponde.
-          - text: 'Pedir horas extra a todo el equipo para hacer las dos cosas.'
+          - text: Proponer una reunión breve con el director y el Product Owner para explicar el proceso y estudiar juntos la petición.
+            next: po_decide
+            effects: &a4
+              scrum: 1
+              transparencia: 2
+            feedback: Reparas la relación y llevas la decisión a quien corresponde.
+          - text: Ceder para evitar problemas y meter pagos en el sprint.
+            next: objetivo_roto
+            effects: &a5
+              scrum: -2
+            feedback: Evitas el conflicto hoy a costa del objetivo del sprint.
+          - text: Mantener la negativa sin hablar con nadie más.
             next: final_quemado
-            effects: { scrum: -2 }
+            effects: &a6
+              transparencia: -2
+            feedback: La negativa sin diálogo convierte el proceso en una barrera.
       po_decide:
-        text: 'La Product Owner, Elena, decide que pagos vaya al Product Backlog como prioridad del próximo sprint. Día 7: los Developers descubren que la integración con la agenda de la clínica es más compleja de lo previsto.'
+        text: El Product Owner escucha al director. El cliente de la demo es importante, pero los pagos no tienen relación con el Objetivo del Sprint. ¿Qué sugieres?
         choices:
-          - text: 'Facilitar que los Developers y Elena renegocien el alcance: reprogramar solo citas de medicina general este sprint, manteniendo el objetivo.'
+          - text: Que añada pagos al Product Backlog, lo ordene para el próximo sprint y ofrezca en la demo un prototipo navegable, sin tocar el sprint actual.
+            next: tablero
+            effects: &a7
+              scrum: 2
+              transparencia: 1
+            feedback: El negocio recibe una respuesta concreta y el sprint mantiene su foco.
+          - text: Que cancele el sprint para empezar con pagos.
+            next: tablero
+            effects: &a8
+              scrum: -1
+            feedback: El objetivo no se ha vuelto obsoleto; el Product Owner descarta cancelar y se pierde un día discutiéndolo.
+          - text: Que acepte pagos además de la reprogramación, «haciendo un esfuerzo».
+            next: objetivo_roto
+            effects: &a9
+              scrum: -2
+            feedback: Dos objetivos en un sprint equivalen a ningún objetivo.
+      objetivo_roto:
+        text: Día 8. El equipo está repartido entre pagos y reprogramación, y ninguno de los dos avanza. ¿Qué haces?
+        choices:
+          - text: Reunir al Product Owner y a los Developers, hacer visible la situación y que el Product Owner renegocie el alcance para salvar el Objetivo del Sprint.
+            next: renegociar
+            effects: &a10
+              scrum: 2
+              transparencia: 2
+            feedback: La transparencia permite adaptar a tiempo.
+          - text: Proponer horas extra para llegar a todo.
+            next: horas_extra
+            effects: &a11
+              scrum: -1
+              calidad: -1
+            feedback: Las horas extra esconden el problema de foco y aumentan los errores.
+          - text: Marcar las tareas como avanzadas en el tablero para que nadie se preocupe.
+            next: final_quemado
+            effects: &a12
+              transparencia: -3
+            feedback: Maquillar el tablero destruye la base del empirismo.
+      renegociar:
+        text: El Product Owner saca pagos del sprint y propone recortar las notificaciones por SMS, manteniendo la reprogramación de punta a punta. ¿Qué cambia en los artefactos?
+        choices:
+          - text: El Objetivo del Sprint se mantiene; los Developers actualizan el Sprint Backlog y las SMS vuelven al Product Backlog.
+            next: tablero
+            effects: &a13
+              scrum: 2
+            feedback: El objetivo es fijo; el plan para alcanzarlo se adapta.
+          - text: Se reescribe el Objetivo del Sprint para incluir pagos.
+            next: tablero
+            effects: &a14
+              scrum: -2
+            feedback: Cambiar el objetivo a mitad de sprint le quita su función de compromiso.
+          - text: No se toca nada escrito; ya se verá al final.
+            next: tablero
+            effects: &a15
+              transparencia: -2
+            feedback: Los artefactos dejan de reflejar la realidad.
+      horas_extra:
+        text: Día 10. Tras tres noches de horas extra aparecen errores en la reprogramación y el equipo está agotado. ¿Qué haces?
+        choices:
+          - text: Parar las horas extra y pedir al Product Owner que renegocie el alcance para terminar bien la reprogramación.
             next: dod
-            effects: { scrum: 2, transparencia: 1 }
-            feedback: El alcance se ajusta, el objetivo se mantiene. Así funciona el Sprint Backlog.
-          - text: 'Cambiar el Objetivo del Sprint por uno más fácil sin decir nada.'
+            effects: &a16
+              scrum: 1
+              calidad: 1
+            feedback: Tarde, pero corriges el rumbo antes del final.
+          - text: Seguir con las horas extra hasta el último día.
             next: dod
-            effects: { transparencia: -2 }
-            feedback: El objetivo no cambia durante el sprint, y menos sin transparencia.
+            effects: &a17
+              calidad: -2
+            feedback: El cansancio se nota en la calidad del código.
+          - text: Culpar a los Developers por no planificar bien.
+            next: final_quemado
+            effects: &a18
+              scrum: -2
+            feedback: Buscar culpables rompe la confianza del equipo.
+      tablero:
+        text: Día 6. El tablero del Sprint Backlog lleva días sin actualizarse y la directora de tecnología te pide «un informe de estado». ¿Qué haces?
+        choices:
+          - text: Ayudar a los Developers a mantener el Sprint Backlog al día en el Daily y compartir el enlace del tablero con la directora.
+            next: dod
+            effects: &a19
+              transparencia: 2
+              scrum: 1
+            feedback: El Sprint Backlog pertenece a los Developers y es la fuente de verdad del avance.
+          - text: Actualizar tú el tablero cada tarde.
+            next: dod
+            effects: &a20
+              transparencia: 1
+              scrum: -1
+            feedback: El tablero queda al día, pero el equipo deja de usarlo para planificar.
+          - text: Preparar una hoja de cálculo aparte para la dirección.
+            next: dod
+            effects: &a21
+              transparencia: -1
+            feedback: Dos fuentes de verdad acaban contando historias distintas.
       dod:
-        text: 'Último día. La reprogramación funciona, pero faltan las pruebas automatizadas que exige la Definición de Terminado. El director quiere verla en la Sprint Review. ¿Qué propones?'
+        text: Día 9. La reprogramación funciona, pero le faltan pruebas automatizadas y la revisión de código. El director quiere enseñarla y liberarla hoy. ¿Qué haces?
         choices:
-          - text: 'No presentarla como terminada: en la Review se muestra lo que cumple la DoD, se explica con transparencia el estado del resto y el elemento vuelve al Product Backlog.'
-            next: final_ideal
-            effects: { transparencia: 2, scrum: 1 }
-          - text: 'Presentarla como terminada y hacer las pruebas el próximo sprint.'
+          - text: "Recordar que no cumple la Definición de Terminado: no forma parte del Incremento hasta completarla. Se libera en cuanto esté terminada."
+            next: revision
+            effects: &a22
+              calidad: 2
+              scrum: 1
+            feedback: La Definición de Terminado protege la calidad que todos esperan.
+          - text: Liberarla hoy y añadir las pruebas «más adelante».
+            next: deuda
+            effects: &a23
+              calidad: -2
+            feedback: El «más adelante» rara vez llega y la deuda queda oculta.
+          - text: Quitar las pruebas de la Definición de Terminado solo esta vez.
+            next: deuda
+            effects: &a24
+              calidad: -2
+              transparencia: -1
+            feedback: Rebajar el estándar en secreto engaña a todos sobre la calidad.
+      revision:
+        text: Sprint Review. La reprogramación ya cumple la Definición de Terminado. ¿Cómo planteas la sesión?
+        choices:
+          - text: Que los Developers muestren el Incremento funcionando, recoger la opinión de recepción y del director y ajustar juntos el Product Backlog.
+            next: retro
+            effects: &a25
+              scrum: 2
+              transparencia: 1
+            feedback: La Sprint Review es una sesión de trabajo, no un examen.
+          - text: Presentar también las SMS a medio hacer como si estuvieran terminadas.
             next: final_deuda
-            effects: { transparencia: -2 }
+            effects: &a26
+              transparencia: -3
+            feedback: Mostrar como terminado lo que no lo está rompe la confianza en el Incremento.
+          - text: Preparar diapositivas con métricas en lugar de enseñar el producto.
+            next: retro
+            effects: &a27
+              scrum: -1
+            feedback: Sin producto delante, los interesados no pueden inspeccionar nada real.
+      deuda:
+        text: Una semana después, la reprogramación duplica citas en producción y recepción tiene que llamar a veinte pacientes. ¿Qué haces?
+        choices:
+          - text: Corregirlo con pruebas, reconocer el error en la retrospectiva y reforzar la Definición de Terminado.
+            next: final_bueno
+            effects: &a28
+              calidad: 2
+              transparencia: 2
+            feedback: Aprendes del fallo y lo conviertes en una mejora del estándar.
+          - text: Parchearlo en silencio para que no se note.
+            next: final_deuda
+            effects: &a29
+              transparencia: -2
+            feedback: El problema de fondo sigue ahí, y también la deuda.
+          - text: Culpar al equipo de pruebas.
+            next: final_quemado
+            effects: &a30
+              scrum: -2
+            feedback: La calidad es responsabilidad de todo el Scrum Team.
+      retro:
+        text: Retrospectiva. ¿Con qué mejora sale el equipo?
+        choices:
+          - text: "Dos acuerdos concretos: toda petición externa pasa por el Product Owner y el Sprint Backlog se actualiza en cada Daily."
+            next: final_ideal
+            effects: &a31
+              scrum: 2
+              transparencia: 1
+            feedback: Mejoras concretas y verificables en el siguiente sprint.
+          - text: «Comunicarnos mejor».
+            next: final_bueno
+            effects: &a32
+              scrum: -1
+            feedback: Buena intención, pero difícil de comprobar.
+          - text: "Ninguna: «ya sabemos lo que pasó»."
+            next: final_deuda
+            effects: &a33
+              scrum: -2
+            feedback: Sin acción, los mismos problemas volverán el próximo sprint.
       final_ideal:
         text: Fin del sprint.
         ending:
-          title: Scrum aplicado con criterio
-          text: 'Protegiste el Objetivo del Sprint, la decisión de prioridades quedó en el Product Owner, el alcance se renegoció a tiempo y la Definición de Terminado se respetó. Los interesados saben exactamente qué existe.'
+          title: Sprint ejemplar
+          text: El Objetivo del Sprint se cumple, el Incremento cumple la Definición de Terminado, el negocio recibe una respuesta clara sobre pagos y el equipo sale con mejoras concretas.
           score: 1
+      final_bueno:
+        text: Fin del sprint.
+        ending:
+          title: Buen sprint con aprendizaje
+          text: El valor llega a los pacientes, aunque con algún tropiezo. El equipo ha aprendido, pero aún le falta convertir lo aprendido en acuerdos concretos.
+          score: 0.7
       final_deuda:
         text: Fin del sprint.
         ending:
-          title: Incremento que no existe
-          text: 'Los interesados creen que la función está lista. Cuando falle en producción, la confianza en el equipo caerá. Lo que no cumple la DoD no es parte del Incremento.'
+          title: Entrega con deuda oculta
+          text: Algo se entrega, pero los artefactos no reflejan la realidad y la calidad queda comprometida. La confianza en el Incremento se resiente.
           score: 0.4
       final_quemado:
         text: Fin del sprint.
         ending:
-          title: Equipo agotado, objetivo perdido
-          text: 'Las horas extra no sustituyen al foco. Sin una decisión clara de prioridades, el sprint terminó sin un Incremento útil.'
-          score: 0.1
+          title: Equipo quemado
+          text: El sprint pierde el foco, la transparencia y la confianza. El equipo termina agotado y nadie sabe qué está realmente terminado.
+          score: 0.15
   en:
     title: A sprint under pressure
-    intro: 'You are the Scrum Master of a team building a clinic''s app. Sprint Goal: "Patients can reschedule their appointment from the app". 2-week sprint.'
+    intro: "You are the Scrum Master of a team building a clinic's app. Product Goal: \"Patients manage their appointments without phoning.\" Sprint Goal: \"Patients can reschedule their appointment from the app.\" Two-week sprint. The Definition of Done requires automated tests and code review."
     competencies:
-      - { id: scrum, label: Applying Scrum }
-      - { id: transparencia, label: Transparency }
+      - id: scrum
+        label: Applying Scrum
+      - id: transparencia
+        label: Transparency
+      - id: calidad
+        label: Increment quality
     start: inicio
     nodes:
       inicio:
-        text: 'Day 3. The sales director walks in: "I need you to add card payments for a client demo on Friday. Drop everything."'
+        text: 'Day 3. The sales director walks into the room: "I need card payments for a customer demo on Friday. Drop everything."'
         choices:
-          - text: 'Calmly explain that the sprint has a committed goal and take it to the Product Owner, who decides whether the request goes to the Product Backlog or justifies cancelling the sprint.'
+          - text: Calmly explain that the sprint has a committed goal and take the request to the Product Owner, who decides its place in the Product Backlog.
             next: po_decide
-            effects: { scrum: 2 }
-            feedback: You protected focus without blocking the business and respected who sets priorities.
-          - text: 'Ask the Developers to add it to the sprint; the director is the boss.'
+            effects: *a1
+            feedback: You protect focus without blocking the business and respect the person who orders the work.
+          - text: "Ask the Developers to add it to the sprint: the director is in charge."
             next: objetivo_roto
-            effects: { scrum: -2 }
-            feedback: The Sprint Goal was endangered without the Product Owner deciding anything.
-      objetivo_roto:
-        text: 'Day 8. The team is split between payments and rescheduling, and neither is moving. What do you do?'
+            effects: *a2
+            feedback: The Sprint Goal is put at risk without the Product Owner deciding anything.
+          - text: Say no and ask the director to leave the room.
+            next: director_escala
+            effects: *a3
+            feedback: You protect the sprint, but without explaining or offering a path; the conflict grows.
+      director_escala:
+        text: "An hour later the CTO calls: the sales director has complained that \"the team won't cooperate.\" What do you do?"
         choices:
-          - text: 'Bring the Product Owner and the Developers together to make the situation transparent and let the Product Owner decide what matters most, even if that means renegotiating scope.'
-            next: dod
-            effects: { scrum: 1, transparencia: 1 }
-            feedback: Late, but you restore transparency and the decision returns to its owner.
-          - text: 'Ask the whole team for overtime to do both.'
+          - text: Propose a short meeting with the director and the Product Owner to explain the process and look at the request together.
+            next: po_decide
+            effects: *a4
+            feedback: You repair the relationship and take the decision to the right person.
+          - text: Give in to avoid trouble and add payments to the sprint.
+            next: objetivo_roto
+            effects: *a5
+            feedback: You avoid conflict today at the cost of the sprint goal.
+          - text: Hold your refusal without talking to anyone else.
             next: final_quemado
-            effects: { scrum: -2 }
+            effects: *a6
+            feedback: Refusal without dialogue turns the process into a wall.
       po_decide:
-        text: 'The Product Owner, Elena, decides payments goes to the Product Backlog as the top priority for the next sprint. Day 7: the Developers find the integration with the clinic''s scheduling system is more complex than expected.'
+        text: The Product Owner listens to the director. The demo customer matters, but payments have nothing to do with the Sprint Goal. What do you suggest?
         choices:
-          - text: 'Help the Developers and Elena renegotiate scope: reschedule only general medicine appointments this sprint, keeping the goal.'
+          - text: That they add payments to the Product Backlog, order it for the next sprint and offer a clickable prototype for the demo, without touching the current sprint.
+            next: tablero
+            effects: *a7
+            feedback: The business gets a concrete answer, and the sprint keeps its focus.
+          - text: That they cancel the sprint to start on payments.
+            next: tablero
+            effects: *a8
+            feedback: The goal has not become obsolete; the Product Owner decides not to cancel, and a day is lost debating it.
+          - text: That they accept payments on top of rescheduling, "with a bit of extra effort."
+            next: objetivo_roto
+            effects: *a9
+            feedback: Two goals in one sprint amount to no goal.
+      objetivo_roto:
+        text: Day 8. The team is split between payments and rescheduling, and neither is moving forward. What do you do?
+        choices:
+          - text: Bring the Product Owner and the Developers together, make the situation visible and have the Product Owner renegotiate scope to save the Sprint Goal.
+            next: renegociar
+            effects: *a10
+            feedback: Transparency allows adapting in time.
+          - text: Propose overtime to get everything done.
+            next: horas_extra
+            effects: *a11
+            feedback: Overtime hides the focus problem and increases mistakes.
+          - text: Mark tasks as further along on the board so nobody worries.
+            next: final_quemado
+            effects: *a12
+            feedback: Faking the board destroys the foundation of empiricism.
+      renegociar:
+        text: The Product Owner removes payments from the sprint and proposes dropping SMS notifications while keeping rescheduling end to end. What changes in the artifacts?
+        choices:
+          - text: The Sprint Goal stays; the Developers update the Sprint Backlog, and SMS goes back to the Product Backlog.
+            next: tablero
+            effects: *a13
+            feedback: The goal is fixed; the plan to reach it adapts.
+          - text: The Sprint Goal is rewritten to include payments.
+            next: tablero
+            effects: *a14
+            feedback: Changing the goal mid-sprint removes its role as a commitment.
+          - text: Nothing written changes; we will see at the end.
+            next: tablero
+            effects: *a15
+            feedback: The artifacts stop reflecting reality.
+      horas_extra:
+        text: Day 10. After three nights of overtime, bugs appear in rescheduling, and the team is exhausted. What do you do?
+        choices:
+          - text: Stop the overtime and ask the Product Owner to renegotiate scope so rescheduling is finished properly.
             next: dod
-            effects: { scrum: 2, transparencia: 1 }
-            feedback: Scope adjusts, the goal stays. That is how the Sprint Backlog works.
-          - text: 'Swap the Sprint Goal for an easier one without telling anyone.'
+            effects: *a16
+            feedback: Late, but you correct course before the end.
+          - text: Keep up the overtime until the last day.
             next: dod
-            effects: { transparencia: -2 }
-            feedback: The goal does not change during the sprint, let alone without transparency.
+            effects: *a17
+            feedback: Fatigue shows in the code quality.
+          - text: Blame the Developers for poor planning.
+            next: final_quemado
+            effects: *a18
+            feedback: Looking for culprits breaks the team's trust.
+      tablero:
+        text: Day 6. The Sprint Backlog board has not been updated for days, and the CTO asks you for "a status report." What do you do?
+        choices:
+          - text: Help the Developers keep the Sprint Backlog up to date at the Daily and share the board link with the CTO.
+            next: dod
+            effects: *a19
+            feedback: The Sprint Backlog belongs to the Developers and is the source of truth for progress.
+          - text: Update the board yourself every evening.
+            next: dod
+            effects: *a20
+            feedback: The board is up to date, but the team stops using it to plan.
+          - text: Prepare a separate spreadsheet for leadership.
+            next: dod
+            effects: *a21
+            feedback: Two sources of truth end up telling different stories.
       dod:
-        text: 'Last day. Rescheduling works, but the automated tests required by the Definition of Done are missing. The director wants to see it at the Sprint Review. What do you propose?'
+        text: Day 9. Rescheduling works, but it lacks automated tests and code review. The director wants to show it and release it today. What do you do?
         choices:
-          - text: 'Do not present it as done: at the Review, show what meets the DoD, explain the state of the rest transparently and return the item to the Product Backlog.'
-            next: final_ideal
-            effects: { transparencia: 2, scrum: 1 }
-          - text: 'Present it as done and write the tests next sprint.'
+          - text: "Point out that it does not meet the Definition of Done: it is not part of the Increment until it does. It is released as soon as it is done."
+            next: revision
+            effects: *a22
+            feedback: The Definition of Done protects the quality everyone expects.
+          - text: Release it today and add the tests "later."
+            next: deuda
+            effects: *a23
+            feedback: '"Later" rarely comes, and the debt stays hidden.'
+          - text: Remove tests from the Definition of Done just this once.
+            next: deuda
+            effects: *a24
+            feedback: Quietly lowering the standard misleads everyone about quality.
+      revision:
+        text: Sprint Review. Rescheduling now meets the Definition of Done. How do you set up the session?
+        choices:
+          - text: Have the Developers show the working Increment, gather input from the front desk and the director and adjust the Product Backlog together.
+            next: retro
+            effects: *a25
+            feedback: The Sprint Review is a working session, not an exam.
+          - text: Also present the half-built SMS feature as if it were done.
             next: final_deuda
-            effects: { transparencia: -2 }
+            effects: *a26
+            feedback: Showing unfinished work as done breaks trust in the Increment.
+          - text: Prepare slides with metrics instead of showing the product.
+            next: retro
+            effects: *a27
+            feedback: Without the product in front of them, stakeholders cannot inspect anything real.
+      deuda:
+        text: A week later, rescheduling duplicates appointments in production, and the front desk has to call twenty patients. What do you do?
+        choices:
+          - text: Fix it with tests, own the mistake at the retrospective and strengthen the Definition of Done.
+            next: final_bueno
+            effects: *a28
+            feedback: You learn from the failure and turn it into a better standard.
+          - text: Patch it quietly so nobody notices.
+            next: final_deuda
+            effects: *a29
+            feedback: The root problem is still there, and so is the debt.
+          - text: Blame the testing team.
+            next: final_quemado
+            effects: *a30
+            feedback: Quality is the whole Scrum Team's accountability.
+      retro:
+        text: Retrospective. Which improvement does the team leave with?
+        choices:
+          - text: "Two concrete agreements: every external request goes through the Product Owner, and the Sprint Backlog is updated at every Daily."
+            next: final_ideal
+            effects: *a31
+            feedback: Concrete improvements that can be checked next sprint.
+          - text: '"Communicate better."'
+            next: final_bueno
+            effects: *a32
+            feedback: Good intention, but hard to check.
+          - text: 'None: "we already know what happened."'
+            next: final_deuda
+            effects: *a33
+            feedback: Without action, the same problems will return next sprint.
       final_ideal:
         text: End of the sprint.
         ending:
-          title: Scrum applied with judgment
-          text: 'You protected the Sprint Goal, priority decisions stayed with the Product Owner, scope was renegotiated in time and the Definition of Done was respected. Stakeholders know exactly what exists.'
+          title: Exemplary sprint
+          text: The Sprint Goal is met, the Increment meets the Definition of Done, the business gets a clear answer on payments, and the team leaves with concrete improvements.
           score: 1
+      final_bueno:
+        text: End of the sprint.
+        ending:
+          title: A good sprint with lessons learned
+          text: Value reaches patients, with some stumbles. The team has learned, but still needs to turn lessons into concrete agreements.
+          score: 0.7
       final_deuda:
         text: End of the sprint.
         ending:
-          title: An Increment that does not exist
-          text: 'Stakeholders believe the feature is ready. When it fails in production, trust in the team will drop. What does not meet the DoD is not part of the Increment.'
+          title: Delivery with hidden debt
+          text: Something is delivered, but the artifacts do not reflect reality, and quality is compromised. Trust in the Increment suffers.
           score: 0.4
       final_quemado:
         text: End of the sprint.
         ending:
-          title: Team exhausted, goal lost
-          text: 'Overtime is no substitute for focus. Without a clear priority decision, the sprint ended without a usable Increment.'
-          score: 0.1
+          title: Burned-out team
+          text: The sprint loses focus, transparency and trust. The team ends exhausted, and nobody knows what is really done.
+          score: 0.15

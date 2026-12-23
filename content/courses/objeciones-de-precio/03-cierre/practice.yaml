@@ -1,164 +1,409 @@
 type: SIMULATION
 content:
   es:
-    title: El 15 % de descuento
-    intro: Laura ya ve el valor de la solución. Ahora toca cerrar.
+    title: El 15 % que pide Laura
+    intro: "Laura, gerente de compras de una cadena de 30 tiendas, ya está convencida del valor: el análisis con sus datos muestra que pierden 24 000 USD al mes por quiebres de stock. El plan mensual cuesta 2 500 USD (30 000 al año). Tienes autorización para llegar hasta un 10 % de descuento. Laura abre la reunión: «Lo queremos, pero necesito un 15 % para que mi director lo apruebe»."
     competencies:
-      - { id: margen, label: Protección del margen }
-      - { id: relacion, label: Relación con el cliente }
+      - id: intercambio
+        label: Intercambio de concesiones
+      - id: margen
+        label: Protección del margen
+      - id: relacion
+        label: Relación con el cliente
     start: inicio
     nodes:
       inicio:
-        text: 'Laura: «Está bien, lo quiero. Pero necesito un 15 % de descuento para que mi jefe lo apruebe».'
+        text: "Laura: «Necesito un 15 %». ¿Qué respondes?"
         choices:
-          - text: '«Puedo ajustar el precio si ajustamos algo a cambio: ¿qué tal un contrato anual en lugar de mensual?»'
-            next: intercambio
-            effects: { margen: 2, relacion: 1 }
-            feedback: Condicionaste la concesión. Laura lo considera un trato justo.
-          - text: '«Hecho, 15 % de descuento.»'
+          - text: "«Entiendo. ¿Qué necesita tu director para aprobarlo: un precio más bajo o un costo anual dentro de cierta cifra?»"
+            next: presupuesto
+            effects: &a1
+              intercambio: 1
+              relacion: 1
+            feedback: Exploras qué hay detrás de la cifra antes de moverte.
+          - text: «De acuerdo, el 15 %.»
             next: cedido
-            effects: { margen: -2 }
-            feedback: Fue fácil. Quizá demasiado fácil.
-          - text: '«Lo siento, no puedo bajar el precio.»'
+            effects: &a2
+              margen: -2
+            feedback: Superas tu límite y no pides nada a cambio.
+          - text: «No puedo bajar el precio.»
             next: rigido
-            effects: { relacion: -1 }
-            feedback: Firme, pero la conversación se tensó.
-      intercambio:
-        text: 'Laura: «Un contrato anual está bien, pero el 15 % sigue siendo importante para mi jefe».'
-        choices:
-          - text: Ofrezco un 8 % por pago anual adelantado e incluyo la capacitación, que para ella vale mucho y a nosotros nos cuesta poco.
-            next: final_ideal
-            effects: { margen: 2, relacion: 2 }
-          - text: Acepto el 15 % porque ya firma por un año.
-            next: final_aceptable
-            effects: { margen: -1 }
+            effects: &a3
+              relacion: -2
+            feedback: Cierras la puerta sin explorar qué necesita.
       cedido:
-        text: 'Laura: «¡Genial! Ah, y también necesitamos la capacitación gratis».'
+        text: "Laura sonríe: «Genial. Y ya que estamos, ¿podemos pagar a 90 días?». ¿Qué haces?"
         choices:
-          - text: '«La capacitación tiene un costo; si la incluimos, necesitamos el contrato anual.»'
-            next: final_recuperado
-            effects: { margen: 1 }
-          - text: '«Claro, la incluimos.»'
+          - text: «Para pagar a 90 días necesitaría un contrato anual.»
             next: final_regalado
-            effects: { margen: -2 }
+            effects: &a4
+              intercambio: 1
+            feedback: Por fin pides algo, pero el 15 % ya se fue sin contrapartida.
+          - text: Aceptar los 90 días.
+            next: final_regalado
+            effects: &a5
+              margen: -2
+            feedback: Cada concesión gratuita invita a pedir la siguiente.
+          - text: "Rectificar: explicar que el 15 % solo es posible con un contrato de tres años y pago anticipado."
+            next: final_aceptable
+            effects: &a6
+              intercambio: 1
+              relacion: -1
+            feedback: Recuperas parte del intercambio, aunque retirar lo ofrecido resta confianza.
       rigido:
-        text: 'Laura: «Entonces tendré que buscar otras opciones».'
+        text: "Laura: «Entonces no hay trato». ¿Qué haces?"
         choices:
-          - text: '«Entiendo. ¿Qué necesita ver tu jefe para aprobarlo? Quizá podemos ajustar el alcance o las condiciones de pago en lugar del precio.»'
-            next: intercambio
-            effects: { relacion: 2 }
-            feedback: Mantuviste el precio y abriste una salida. Buen giro.
-          - text: '«Lo siento, es nuestro precio.»'
+          - text: «Espera. Quiero que esto funcione. ¿Qué necesitáis exactamente para aprobarlo?»
+            next: presupuesto
+            effects: &a7
+              relacion: 1
+            feedback: Reabres la conversación con una pregunta.
+          - text: «Lo siento, es nuestro precio.»
             next: final_perdida
-            effects: { relacion: -2 }
+            effects: &a8
+              relacion: -2
+            feedback: Firmeza sin exploración termina la conversación.
+          - text: Conceder el 15 % para salvar la venta.
+            next: cedido
+            effects: &a9
+              margen: -2
+            feedback: Pasas de la rigidez a la rendición.
+      presupuesto:
+        text: "Laura: «Mi director tiene 27 000 USD aprobados para este año y el plan mensual sale a 30 000». ¿Qué propones?"
+        choices:
+          - text: «Si firmáis un contrato anual pagado por adelantado, puedo dejarlo en 27 000, un 10 % menos, e incluir la formación de las 30 tiendas.»
+            next: contraoferta
+            effects: &a10
+              intercambio: 2
+              margen: 1
+            feedback: Condición primero, concesión después, y dentro de tu límite.
+          - text: «Te hago directamente el 10 %.»
+            next: laura_pide_mas
+            effects: &a11
+              intercambio: -1
+            feedback: Concedes sin pedir nada; Laura entenderá que hay más.
+          - text: "«Partimos la diferencia: un 12,5 %.»"
+            next: laura_pide_mas
+            effects: &a12
+              margen: -1
+            feedback: Superas tu límite y no obtienes contrapartida.
+      laura_pide_mas:
+        text: "Laura: «Si ya has bajado sin pedir nada, seguro que puedes llegar al 15 %». ¿Qué haces?"
+        choices:
+          - text: "Mantener el límite: «Ese es mi máximo. Lo que sí puedo es un piloto en cinco tiendas si firmáis el contrato anual»."
+            next: piloto
+            effects: &a13
+              intercambio: 1
+            feedback: Paras la escalada y vuelves a intercambiar.
+          - text: Llegar al 15 %.
+            next: final_regalado
+            effects: &a14
+              margen: -2
+            feedback: La concesión sin contrapartida generó la siguiente petición.
+          - text: Ofrecer un 13 % para cerrar ya.
+            next: final_regalado
+            effects: &a15
+              margen: -1
+            feedback: Concesiones crecientes indican que aún hay margen.
+      contraoferta:
+        text: "Laura: «¿Y no podéis llegar al 15 %?». ¿Qué haces?"
+        choices:
+          - text: «En precio no. Lo que sí puedo es empezar con un piloto de dos meses en cinco tiendas dentro del mismo contrato, para que tu director vea resultados.»
+            next: piloto
+            effects: &a16
+              intercambio: 1
+              relacion: 1
+            feedback: Mantienes el precio y reduces el riesgo del cliente con algo barato para ti.
+          - text: Añadir un 2 % más sin pedir nada.
+            next: concesion_extra
+            effects: &a17
+              margen: -1
+            feedback: Superas tu límite sin contrapartida.
+          - text: «Si añadís diez tiendas más, podría llegar al 13 %.»
+            next: volumen
+            effects: &a18
+              intercambio: 1
+            feedback: Es un intercambio, pero supera tu límite y depende de algo que quizá no tengan.
+      concesion_extra:
+        text: "Laura: «Y ya puestos, incluid el soporte prioritario». ¿Qué haces?"
+        choices:
+          - text: «Puedo incluirlo si a los seis meses nos dais un caso de éxito con vuestros resultados.»
+            next: final_aceptable
+            effects: &a19
+              intercambio: 1
+            feedback: Vuelves a intercambiar, aunque el 2 % extra se fue gratis.
+          - text: Aceptar sin más.
+            next: final_regalado
+            effects: &a20
+              margen: -1
+            feedback: Cada concesión gratuita invita a la siguiente.
+          - text: «Ya os he dado bastante», con tono cortante.
+            next: final_perdida
+            effects: &a21
+              relacion: -2
+            feedback: El enfado convierte un cierre cercano en una ruptura.
+      volumen:
+        text: "Laura: «No tenemos diez tiendas más este año». ¿Qué haces?"
+        choices:
+          - text: Retirar esa opción y proponer el piloto en cinco tiendas dentro del contrato anual.
+            next: piloto
+            effects: &a22
+              intercambio: 1
+            feedback: Cambias a un intercambio realista para ambos.
+          - text: Dar el 13 % igualmente.
+            next: final_regalado
+            effects: &a23
+              margen: -2
+            feedback: Concedes sin la condición que tú mismo planteaste.
+          - text: Insistir en el volumen como única vía.
+            next: final_perdida
+            effects: &a24
+              relacion: -1
+            feedback: Pides algo que el cliente no puede dar.
+      piloto:
+        text: "Laura: «El piloto me gusta. Pero necesito que mi director lo vea por escrito hoy». ¿Qué haces?"
+        choices:
+          - text: "Enviar esa tarde una propuesta con todas las condiciones: contrato anual con pago anticipado, 27 000 USD, formación, piloto en cinco tiendas y fecha de firma."
+            next: firma
+            effects: &a25
+              intercambio: 1
+              relacion: 1
+            feedback: Todo queda por escrito, con cada concesión ligada a su condición.
+          - text: Confirmarlo de palabra y enviar la propuesta la semana que viene.
+            next: final_aceptable
+            effects: &a26
+              relacion: -1
+            feedback: El acuerdo es bueno, pero el retraso pone en riesgo la aprobación.
+          - text: Añadir un 2 % extra para que el director firme rápido.
+            next: final_regalado
+            effects: &a27
+              margen: -1
+            feedback: Concedes otra vez sin que nadie lo haya pedido.
+      firma:
+        text: "El director aprueba y pregunta: «¿Podéis empezar el piloto en dos semanas?». ¿Qué respondes?"
+        choices:
+          - text: Consultar con el equipo de implantación y confirmar una fecha realista ese mismo día.
+            next: final_ideal
+            effects: &a28
+              relacion: 2
+            feedback: Cierras con una promesa que puedes cumplir.
+          - text: Prometer que empezaréis en una semana sin consultarlo.
+            next: final_aceptable
+            effects: &a29
+              relacion: -1
+            feedback: Una promesa sin verificar puede estropear el inicio de la relación.
+          - text: «Antes de dos meses es imposible», sin ofrecer alternativas.
+            next: final_aceptable
+            effects: &a30
+              relacion: -1
+            feedback: La firma se mantiene, pero empiezas con fricción.
       final_ideal:
-        text: Fin.
+        text: Fin de la negociación.
         ending:
-          title: Trato cerrado, margen protegido
-          text: Contrato anual, pago adelantado y un descuento moderado a cambio de compromisos reales. Laura se va contenta y tu empresa también.
+          title: Cierre con intercambios y margen protegido
+          text: Concediste un 10 %, dentro de tu límite, a cambio de un contrato anual pagado por adelantado; añadiste formación y un piloto, baratos para ti y valiosos para el cliente; y todo quedó por escrito con una fecha realista.
           score: 1
       final_aceptable:
-        text: Fin.
+        text: Fin de la negociación.
         ending:
-          title: Cierre correcto, margen mejorable
-          text: Conseguiste un año de contrato, pero cediste todo el descuento. Podías haber ofrecido valor en lugar de precio.
+          title: Venta cerrada con alguna fuga
+          text: La venta sale, pero concediste algo sin contrapartida, retiraste lo ofrecido o empezaste la relación con una promesa arriesgada o con fricción.
           score: 0.7
-      final_recuperado:
-        text: Fin.
-        ending:
-          title: Recuperaste algo, tarde
-          text: Frenaste la segunda concesión, pero el 15 % ya estaba regalado sin nada a cambio.
-          score: 0.6
       final_regalado:
-        text: Fin.
+        text: Fin de la negociación.
         ending:
-          title: Todo regalado
-          text: Descuento y capacitación sin ningún compromiso. Cada concesión gratuita invita a la siguiente.
-          score: 0.1
+          title: Descuento regalado
+          text: Superaste tu límite o concediste sin pedir nada a cambio. El cliente aprendió que pedir funciona, y lo hará de nuevo en la renovación.
+          score: 0.4
       final_perdida:
-        text: Fin.
+        text: Fin de la negociación.
         ending:
-          title: Venta perdida por rigidez
-          text: Defender el precio está bien, pero sin explorar alternativas cerraste la puerta.
-          score: 0
+          title: Venta perdida en el último paso
+          text: La rigidez, el enfado o una exigencia imposible rompieron una negociación que estaba a punto de cerrarse.
+          score: 0.15
   en:
-    title: The 15% discount
-    intro: Laura already sees the value of the solution. Now it is time to close.
+    title: The 15% Laura asks for
+    intro: "Laura, purchasing manager at a 30-store chain, is already convinced of the value: the analysis with the chain's data shows it loses 24,000 USD a month to stockouts. The monthly plan costs 2,500 USD (30,000 a year). You are authorized to go as far as a 10% discount. Laura opens the meeting: \"We want it, but I need 15% for my director to approve it.\""
     competencies:
-      - { id: margen, label: Margin protection }
-      - { id: relacion, label: Customer relationship }
+      - id: intercambio
+        label: Trading concessions
+      - id: margen
+        label: Protecting the margin
+      - id: relacion
+        label: Customer relationship
     start: inicio
     nodes:
       inicio:
-        text: 'Laura: "OK, I want it. But I need a 15% discount for my boss to approve it."'
+        text: 'Laura: "I need 15%." What do you answer?'
         choices:
-          - text: '"I can adjust the price if we adjust something in return: how about an annual contract instead of monthly?"'
-            next: intercambio
-            effects: { margen: 2, relacion: 1 }
-            feedback: You made the concession conditional. Laura sees it as a fair deal.
-          - text: '"Done, 15% off."'
+          - text: '"I understand. What does your director need to approve it: a lower price or an annual cost within a certain figure?"'
+            next: presupuesto
+            effects: *a1
+            feedback: You explore what lies behind the figure before moving.
+          - text: '"Okay, 15%."'
             next: cedido
-            effects: { margen: -2 }
-            feedback: That was easy. Maybe too easy.
-          - text: '"Sorry, I can''t lower the price."'
+            effects: *a2
+            feedback: You exceed your limit and ask for nothing in return.
+          - text: "\"I can't lower the price.\""
             next: rigido
-            effects: { relacion: -1 }
-            feedback: Firm, but the conversation got tense.
-      intercambio:
-        text: 'Laura: "An annual contract is fine, but the 15% still matters to my boss."'
-        choices:
-          - text: I offer 8% for annual upfront payment and include the training, which is worth a lot to her and costs us little.
-            next: final_ideal
-            effects: { margen: 2, relacion: 2 }
-          - text: I accept 15% since she is signing for a year.
-            next: final_aceptable
-            effects: { margen: -1 }
+            effects: *a3
+            feedback: You shut the door without exploring what is needed.
       cedido:
-        text: 'Laura: "Great! Oh, and we also need the training for free."'
+        text: "Laura smiles: \"Great. And while we're at it, can we pay at 90 days?\" What do you do?"
         choices:
-          - text: '"Training has a cost; if we include it, we need the annual contract."'
-            next: final_recuperado
-            effects: { margen: 1 }
-          - text: '"Sure, we''ll include it."'
+          - text: '"To pay at 90 days, I would need an annual contract."'
             next: final_regalado
-            effects: { margen: -2 }
+            effects: *a4
+            feedback: You finally ask for something, but the 15% is already gone with nothing in return.
+          - text: Accept the 90 days.
+            next: final_regalado
+            effects: *a5
+            feedback: Every free concession invites the next request.
+          - text: "Backtrack: explain that 15% is only possible with a three-year contract and upfront payment."
+            next: final_aceptable
+            effects: *a6
+            feedback: You recover part of the trade, although withdrawing what you offered costs trust.
       rigido:
-        text: 'Laura: "Then I''ll have to look at other options."'
+        text: "Laura: \"Then there's no deal.\" What do you do?"
         choices:
-          - text: '"I understand. What does your boss need to see to approve it? Maybe we can adjust scope or payment terms instead of price."'
-            next: intercambio
-            effects: { relacion: 2 }
-            feedback: You held the price and opened a way out. Good pivot.
-          - text: '"Sorry, that''s our price."'
+          - text: '"Wait. I want this to work. What exactly do you need to get it approved?"'
+            next: presupuesto
+            effects: *a7
+            feedback: You reopen the conversation with a question.
+          - text: "\"I'm sorry, that's our price.\""
             next: final_perdida
-            effects: { relacion: -2 }
+            effects: *a8
+            feedback: Firmness without exploration ends the conversation.
+          - text: Grant the 15% to save the sale.
+            next: cedido
+            effects: *a9
+            feedback: You swing from rigidity to surrender.
+      presupuesto:
+        text: 'Laura: "My director has 27,000 USD approved for this year, and the monthly plan comes to 30,000." What do you propose?'
+        choices:
+          - text: '"If you sign an annual contract paid upfront, I can bring it to 27,000, 10% less, and include training for all 30 stores."'
+            next: contraoferta
+            effects: *a10
+            feedback: Condition first, concession second, and within your limit.
+          - text: "\"I'll just give you 10%.\""
+            next: laura_pide_mas
+            effects: *a11
+            feedback: You concede without asking for anything; Laura will assume there is more.
+          - text: "\"Let's split the difference: 12.5%.\""
+            next: laura_pide_mas
+            effects: *a12
+            feedback: You exceed your limit and get nothing in return.
+      laura_pide_mas:
+        text: "Laura: \"If you've already come down without asking for anything, surely you can reach 15%.\" What do you do?"
+        choices:
+          - text: 'Hold the limit: "That is my maximum. What I can do is a pilot in five stores if you sign the annual contract."'
+            next: piloto
+            effects: *a13
+            feedback: You stop the escalation and go back to trading.
+          - text: Go to 15%.
+            next: final_regalado
+            effects: *a14
+            feedback: The free concession triggered the next request.
+          - text: Offer 13% to close now.
+            next: final_regalado
+            effects: *a15
+            feedback: Growing concessions signal there is still room.
+      contraoferta:
+        text: "Laura: \"And you can't get to 15%?\" What do you do?"
+        choices:
+          - text: '"Not on price. What I can do is start with a two-month pilot in five stores within the same contract, so your director sees results."'
+            next: piloto
+            effects: *a16
+            feedback: You hold the price and reduce the customer's risk with something cheap for you.
+          - text: Add another 2% without asking for anything.
+            next: concesion_extra
+            effects: *a17
+            feedback: You exceed your limit with nothing in return.
+          - text: '"If you add ten more stores, I could get to 13%."'
+            next: volumen
+            effects: *a18
+            feedback: It is a trade, but it exceeds your limit and depends on something they may not have.
+      concesion_extra:
+        text: "Laura: \"And while you're at it, include priority support.\" What do you do?"
+        choices:
+          - text: '"I can include it if, after six months, you give us a case study with your results."'
+            next: final_aceptable
+            effects: *a19
+            feedback: You go back to trading, although the extra 2% was given away.
+          - text: Simply accept.
+            next: final_regalado
+            effects: *a20
+            feedback: Every free concession invites the next one.
+          - text: "\"I've given you enough already,\" in a curt tone."
+            next: final_perdida
+            effects: *a21
+            feedback: Irritation turns a near-close into a breakdown.
+      volumen:
+        text: "Laura: \"We don't have ten more stores this year.\" What do you do?"
+        choices:
+          - text: Drop that option and propose the five-store pilot within the annual contract.
+            next: piloto
+            effects: *a22
+            feedback: You switch to a trade that is realistic for both sides.
+          - text: Give the 13% anyway.
+            next: final_regalado
+            effects: *a23
+            feedback: You concede without the condition you yourself proposed.
+          - text: Insist on volume as the only way.
+            next: final_perdida
+            effects: *a24
+            feedback: You ask for something the customer cannot give.
+      piloto:
+        text: 'Laura: "I like the pilot. But my director needs to see it in writing today." What do you do?'
+        choices:
+          - text: "Send a proposal that afternoon with every condition: annual contract paid upfront, 27,000 USD, training, five-store pilot and signing date."
+            next: firma
+            effects: *a25
+            feedback: Everything is in writing, with each concession tied to its condition.
+          - text: Confirm verbally and send the proposal next week.
+            next: final_aceptable
+            effects: *a26
+            feedback: The deal is good, but the delay puts the approval at risk.
+          - text: Add an extra 2% so the director signs quickly.
+            next: final_regalado
+            effects: *a27
+            feedback: You concede again without anyone asking.
+      firma:
+        text: 'The director approves and asks: "Can you start the pilot in two weeks?" How do you answer?'
+        choices:
+          - text: Check with the implementation team and confirm a realistic date that same day.
+            next: final_ideal
+            effects: *a28
+            feedback: You close with a promise you can keep.
+          - text: Promise you will start in one week without checking.
+            next: final_aceptable
+            effects: *a29
+            feedback: An unverified promise can spoil the start of the relationship.
+          - text: "\"Before two months, it's impossible,\" without offering alternatives."
+            next: final_aceptable
+            effects: *a30
+            feedback: The signature holds, but you start with friction.
       final_ideal:
-        text: End.
+        text: End of the negotiation.
         ending:
-          title: Deal closed, margin protected
-          text: Annual contract, upfront payment and a moderate discount in exchange for real commitments. Laura leaves happy and so does your company.
+          title: A close with trades and protected margin
+          text: You conceded 10%, within your limit, in exchange for an annual contract paid upfront; you added training and a pilot, cheap for you and valuable to the customer; and everything was put in writing with a realistic date.
           score: 1
       final_aceptable:
-        text: End.
+        text: End of the negotiation.
         ending:
-          title: Solid close, margin could be better
-          text: You got a one-year contract but gave away the whole discount. You could have offered value instead of price.
+          title: Sale closed with some leakage
+          text: The sale happens, but you conceded something for nothing, withdrew what you had offered or started the relationship with a risky promise or friction.
           score: 0.7
-      final_recuperado:
-        text: End.
-        ending:
-          title: You recovered something, late
-          text: You stopped the second concession, but the 15% was already given away for nothing.
-          score: 0.6
       final_regalado:
-        text: End.
+        text: End of the negotiation.
         ending:
-          title: Everything given away
-          text: Discount and training without any commitment. Every free concession invites the next one.
-          score: 0.1
+          title: Discount given away
+          text: You exceeded your limit or conceded without asking for anything. The customer learned that asking works and will do it again at renewal.
+          score: 0.4
       final_perdida:
-        text: End.
+        text: End of the negotiation.
         ending:
-          title: Deal lost to rigidity
-          text: Defending the price is fine, but without exploring alternatives you closed the door.
-          score: 0
+          title: Sale lost at the last step
+          text: Rigidity, irritation or an impossible demand broke a negotiation that was about to close.
+          score: 0.15

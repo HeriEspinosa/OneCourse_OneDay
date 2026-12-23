@@ -1,128 +1,401 @@
 type: QUIZ
 settings:
-  minTimeSec: 40
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Cuánto te queda de cada venta
-    intro: Los números cambian en cada intento. Redondea como se indica.
-    itemsPerAttempt: 5
+    intro: Tienes una tienda online de cerámica que vende más cada año, pero termina con menos dinero en el banco. Responde 10 preguntas al azar sobre márgenes, contribución, markup y descuentos; los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: gross
         kind: numeric
-        prompt: 'Vendiste **{ventas} USD** y el costo de lo vendido fue **{costo} USD**. ¿Cuál es el margen bruto, en %? (redondea a 1 decimal)'
+        prompt: Vendiste **{ventas} USD** y el costo de lo vendido fue **{costo} USD**. ¿Cuál es el margen bruto, en %? (redondea a 1 decimal)
         vars:
-          ventas: { min: 50000, max: 200000, step: 5000 }
-          costo: { min: 20000, max: 45000, step: 1000 }
+          ventas:
+            min: 50000
+            max: 200000
+            step: 5000
+          costo:
+            min: 20000
+            max: 45000
+            step: 1000
         answer: round((ventas - costo) / ventas * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Margen bruto = (ventas − costo de ventas) ÷ ventas × 100.'
+        unit: "%"
+        explanation: Margen bruto = (ventas − costo de ventas) ÷ ventas × 100.
       - id: contribution
         kind: numeric
-        prompt: 'Vendes cada unidad a **{precio} USD** y su costo variable es **{variable} USD**. ¿Cuál es el margen de contribución unitario, en USD?'
+        prompt: Vendes cada unidad a **{precio} USD** y su costo variable es **{variable} USD**. ¿Cuál es el margen de contribución unitario, en USD?
         vars:
-          precio: { min: 10, max: 60, step: 0.5 }
-          variable: { min: 2, max: 9, step: 0.1 }
+          precio:
+            min: 10
+            max: 60
+            step: 0.5
+          variable:
+            min: 2
+            max: 9
+            step: 0.1
         answer: precio - variable
         tolerance: 0.01
         unit: USD
-        explanation: 'Contribución unitaria = precio − costo variable unitario.'
+        explanation: Contribución unitaria = precio − costo variable unitario.
       - id: target-price
         kind: numeric
-        prompt: 'Un producto te cuesta **{costo} USD** y quieres un margen del **{margen} %** sobre el precio de venta. ¿A qué precio debes venderlo, en USD? (redondea a 2 decimales)'
+        prompt: Un producto te cuesta **{costo} USD** y quieres un margen del **{margen} %** sobre el precio de venta. ¿A qué precio debes venderlo, en USD? (redondea a 2 decimales)
         vars:
-          costo: { min: 20, max: 200, step: 5 }
-          margen: { min: 20, max: 60, step: 5 }
+          costo:
+            min: 20
+            max: 200
+            step: 5
+          margen:
+            min: 20
+            max: 60
+            step: 5
         answer: round(costo / (1 - margen / 100), 2)
         tolerance: 0.01
         unit: USD
-        explanation: 'Precio = costo ÷ (1 − margen objetivo).'
+        explanation: Precio = costo ÷ (1 − margen objetivo).
       - id: markup-to-margin
         kind: numeric
-        prompt: 'Aplicas un markup del **{markup} %** sobre el costo. ¿Qué margen sobre el precio obtienes, en %? (redondea a 1 decimal)'
+        prompt: Aplicas un markup del **{markup} %** sobre el costo. ¿Qué margen sobre el precio obtienes, en %? (redondea a 1 decimal)
         vars:
-          markup: { min: 20, max: 150, step: 10 }
+          markup:
+            min: 20
+            max: 150
+            step: 10
         answer: round(markup / (100 + markup) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Margen = markup ÷ (1 + markup). Un markup del 100 % da un margen del 50 %.'
+        unit: "%"
+        explanation: Margen = markup ÷ (1 + markup). Un markup del 100 % da un margen del 50 %.
       - id: fixed-variable
         kind: multiple
         prompt: En una cafetería, ¿cuáles son costos variables?
         options:
-          - { text: 'Café en grano y leche', correct: true }
-          - { text: 'Vasos para llevar', correct: true }
-          - { text: 'Comisión de la terminal de pago por venta', correct: true }
-          - { text: 'Alquiler del local' }
+          - text: Café en grano y leche
+            correct: true
+          - text: Vasos para llevar
+            correct: true
+          - text: Comisión de la terminal de pago por venta
+            correct: true
+          - text: Alquiler del local
         explanation: Los variables cambian con cada unidad vendida; el alquiler se paga aunque no vendas.
       - id: discount
         kind: single
         prompt: Tu margen es del 40 %. Haces un descuento del 10 % sobre el precio. ¿Cuánto cae tu utilidad bruta por unidad?
         options:
-          - { text: 'Un 25 %', correct: true }
-          - { text: 'Un 10 %' }
-          - { text: 'Un 4 %' }
-          - { text: 'Un 40 %' }
-        explanation: 'De 40 a 30 por cada 100 de precio original: 10 ÷ 40 = 25 %.'
+          - text: Un 25 %
+            correct: true
+          - text: Un 10 %
+          - text: Un 4 %
+          - text: Un 40 %
+        explanation: "De 40 a 30 por cada 100 de precio original: 10 ÷ 40 = 25 %."
+      - id: discount-volume
+        kind: numeric
+        prompt: Vendes un producto a **{p} USD** con una contribución de **{c} USD**. Si haces un descuento de **{d} USD**, ¿cuántas veces más unidades necesitas vender para mantener la misma contribución total? (redondea a 2 decimales)
+        vars:
+          p:
+            min: 40
+            max: 80
+            step: 5
+          c:
+            min: 20
+            max: 30
+            step: 1
+          d:
+            min: 4
+            max: 12
+            step: 1
+        answer: round(c / max(c - d, 1), 2)
+        tolerance: 0.01
+        unit: veces
+        explanation: "El descuento sale íntegro de la contribución: nueva contribución = c − d. Unidades necesarias = c ÷ (c − d) veces las actuales."
+      - id: margin-vs-revenue
+        kind: single
+        prompt: Una tienda duplicó su facturación, pero terminó el año con menos dinero. ¿Cuál es la explicación más probable?
+        options:
+          - text: Creció en ventas con una contribución por venta muy baja, por descuentos y costos variables
+            correct: true
+          - text: Facturar más siempre reduce la caja
+          - text: Los impuestos se duplican al duplicar ventas
+          - text: "Es imposible: más ventas siempre significan más utilidad"
+        explanation: Si cada venta aporta poca contribución, vender más no cubre los costos fijos ni mejora el resultado.
+      - id: hidden-variable
+        kind: single
+        prompt: Calculas la contribución de un producto con su costo de fabricación. ¿Qué te falta incluir probablemente?
+        options:
+          - text: Embalaje, envío y comisiones de la pasarela de pago
+            correct: true
+          - text: El alquiler del local
+          - text: El sueldo base del equipo
+          - text: La suscripción anual al software contable
+        explanation: Son costos que cambian con cada venta; el alquiler, los sueldos base y las suscripciones son fijos.
+      - id: gross-sector
+        kind: single
+        prompt: ¿Para qué sirve comparar tu margen bruto con el de tu sector?
+        options:
+          - text: Para entender si tu modelo de negocio y tus precios son razonables frente a negocios parecidos
+            correct: true
+          - text: Para calcular tus impuestos
+          - text: Para saber cuánto efectivo tienes
+          - text: "No sirve: cada negocio es único"
+        explanation: El software suele tener márgenes brutos altos y la distribución bajos; compararte con tu sector revela problemas de precio o costo.
+      - id: free-shipping
+        kind: single
+        prompt: Ofreces envío gratis desde 30 USD y el envío te cuesta 7 USD. ¿Qué medida mejora más la contribución por pedido?
+        options:
+          - text: Subir el mínimo para envío gratis para que cada pedido incluya más productos
+            correct: true
+          - text: Bajar todos los precios un 10 %
+          - text: Eliminar el embalaje
+          - text: Ofrecer envío gratis sin mínimo
+        explanation: Repartir el costo del envío entre más productos por pedido aumenta la contribución sin tocar el precio.
+      - id: rank-products
+        kind: multiple
+        prompt: ¿Qué decisiones conviene tomar después de ordenar tus productos por contribución?
+        options:
+          - text: Concentrar las promociones en productos con contribución alta
+            correct: true
+          - text: Revisar precio o costo de los productos con contribución baja
+            correct: true
+          - text: Evaluar si mantener productos que restan
+            correct: true
+          - text: Descontar más los productos con menor margen
+          - text: Ignorar el resultado si las ventas crecen
+        explanation: La contribución por producto indica dónde invertir, qué corregir y qué podrías dejar de vender.
+      - id: price-from-margin
+        kind: order
+        prompt: Ordena los pasos para fijar el precio de un producto nuevo a partir de un margen objetivo.
+        steps:
+          - Listar todos los costos variables unitarios
+          - Sumar el costo variable total
+          - Elegir el margen objetivo
+          - Calcular precio = costo ÷ (1 − margen)
+          - Comprobar el precio frente al mercado
+        explanation: Primero el costo completo, después la fórmula y, por último, el contraste con lo que el mercado acepta.
+      - id: discount-check
+        kind: order
+        prompt: Ordena cómo evaluar un descuento antes de lanzarlo.
+        steps:
+          - Calcular la contribución actual por unidad
+          - Calcular la contribución con el precio rebajado
+          - Calcular cuántas unidades más hacen falta para igualar la contribución total
+          - Decidir si ese volumen extra es realista
+        explanation: Un descuento solo tiene sentido si el volumen adicional que exige es alcanzable.
+      - id: contribution-fill
+        kind: fill
+        prompt: Precio menos costo variable unitario es el margen de ___ unitario.
+        accept:
+          - contribución
+          - contribucion
+        explanation: Es lo que cada unidad aporta para cubrir los costos fijos y, después, generar utilidad.
+      - id: markup-fill
+        kind: fill
+        prompt: El porcentaje que se añade sobre el costo para obtener el precio se llama ___.
+        accept:
+          - markup
+          - margen de marcado
+          - recargo
+        explanation: El markup se calcula sobre el costo; el margen, sobre el precio. Confundirlos es un error de precios muy común.
+      - id: markup-equal
+        kind: truefalse
+        prompt: Un markup del 50 % sobre el costo da un margen del 50 % sobre el precio.
+        answer: false
+        explanation: "Da un margen del 33,3 %: con costo 100 y precio 150, quedan 50 de 150."
   en:
     title: How much you keep from each sale
-    intro: Numbers change on every attempt. Round as instructed.
-    itemsPerAttempt: 5
+    intro: You run an online ceramics store that sells more every year but ends up with less money in the bank. Answer 10 random questions on margins, contribution, markup and discounts; the numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
       - id: gross
         kind: numeric
-        prompt: 'You sold **{ventas} USD** and the cost of what you sold was **{costo} USD**. What is the gross margin, in %? (round to 1 decimal)'
+        prompt: You sold **{ventas} USD** and the cost of what you sold was **{costo} USD**. What is the gross margin, in %? (round to 1 decimal)
         vars:
-          ventas: { min: 50000, max: 200000, step: 5000 }
-          costo: { min: 20000, max: 45000, step: 1000 }
+          ventas:
+            min: 50000
+            max: 200000
+            step: 5000
+          costo:
+            min: 20000
+            max: 45000
+            step: 1000
         answer: round((ventas - costo) / ventas * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Gross margin = (sales − cost of goods sold) ÷ sales × 100.'
+        unit: "%"
+        explanation: Gross margin = (sales − cost of goods sold) ÷ sales × 100.
       - id: contribution
         kind: numeric
-        prompt: 'You sell each unit at **{precio} USD** and its variable cost is **{variable} USD**. What is the unit contribution margin, in USD?'
+        prompt: You sell each unit at **{precio} USD** and its variable cost is **{variable} USD**. What is the unit contribution margin, in USD?
         vars:
-          precio: { min: 10, max: 60, step: 0.5 }
-          variable: { min: 2, max: 9, step: 0.1 }
+          precio:
+            min: 10
+            max: 60
+            step: 0.5
+          variable:
+            min: 2
+            max: 9
+            step: 0.1
         answer: precio - variable
         tolerance: 0.01
         unit: USD
-        explanation: 'Unit contribution = price − unit variable cost.'
+        explanation: Unit contribution = price − unit variable cost.
       - id: target-price
         kind: numeric
-        prompt: 'A product costs you **{costo} USD** and you want a **{margen}%** margin on the selling price. At what price should you sell it, in USD? (round to 2 decimals)'
+        prompt: A product costs you **{costo} USD** and you want a **{margen}%** margin on the selling price. At what price should you sell it, in USD? (round to 2 decimals)
         vars:
-          costo: { min: 20, max: 200, step: 5 }
-          margen: { min: 20, max: 60, step: 5 }
+          costo:
+            min: 20
+            max: 200
+            step: 5
+          margen:
+            min: 20
+            max: 60
+            step: 5
         answer: round(costo / (1 - margen / 100), 2)
         tolerance: 0.01
         unit: USD
-        explanation: 'Price = cost ÷ (1 − target margin).'
+        explanation: Price = cost ÷ (1 − target margin).
       - id: markup-to-margin
         kind: numeric
-        prompt: 'You apply a **{markup}%** markup on cost. What margin on price do you get, in %? (round to 1 decimal)'
+        prompt: You apply a **{markup}%** markup on cost. What margin on price do you get, in %? (round to 1 decimal)
         vars:
-          markup: { min: 20, max: 150, step: 10 }
+          markup:
+            min: 20
+            max: 150
+            step: 10
         answer: round(markup / (100 + markup) * 100, 1)
         tolerance: 0.1
-        unit: '%'
-        explanation: 'Margin = markup ÷ (1 + markup). A 100% markup gives a 50% margin.'
+        unit: "%"
+        explanation: Margin = markup ÷ (1 + markup). A 100% markup gives a 50% margin.
       - id: fixed-variable
         kind: multiple
         prompt: In a coffee shop, which are variable costs?
         options:
-          - { text: 'Coffee beans and milk', correct: true }
-          - { text: 'Takeaway cups', correct: true }
-          - { text: 'Card terminal fee per sale', correct: true }
-          - { text: 'Shop rent' }
+          - text: Coffee beans and milk
+            correct: true
+          - text: Takeaway cups
+            correct: true
+          - text: Card terminal fee per sale
+            correct: true
+          - text: Shop rent
         explanation: Variable costs change with each unit sold; rent is paid even if you sell nothing.
       - id: discount
         kind: single
         prompt: Your margin is 40%. You give a 10% discount on price. How much does your gross profit per unit drop?
         options:
-          - { text: 'By 25%', correct: true }
-          - { text: 'By 10%' }
-          - { text: 'By 4%' }
-          - { text: 'By 40%' }
-        explanation: 'From 40 to 30 per 100 of original price: 10 ÷ 40 = 25%.'
+          - text: By 25%
+            correct: true
+          - text: By 10%
+          - text: By 4%
+          - text: By 40%
+        explanation: "From 40 to 30 per 100 of original price: 10 ÷ 40 = 25%."
+      - id: discount-volume
+        kind: numeric
+        prompt: You sell a product for **{p} USD** with a contribution of **{c} USD**. If you give a **{d} USD** discount, how many times more units do you need to sell to keep the same total contribution? (round to 2 decimals)
+        vars:
+          p:
+            min: 40
+            max: 80
+            step: 5
+          c:
+            min: 20
+            max: 30
+            step: 1
+          d:
+            min: 4
+            max: 12
+            step: 1
+        answer: round(c / max(c - d, 1), 2)
+        tolerance: 0.01
+        unit: times
+        explanation: "The discount comes entirely out of contribution: new contribution = c − d. Units needed = c ÷ (c − d) times the current ones."
+      - id: margin-vs-revenue
+        kind: single
+        prompt: A store doubled its revenue but ended the year with less money. What is the most likely explanation?
+        options:
+          - text: It grew sales with very low contribution per sale, because of discounts and variable costs
+            correct: true
+          - text: Billing more always reduces cash
+          - text: Taxes double when sales double
+          - text: "It is impossible: more sales always mean more profit"
+        explanation: If each sale contributes little, selling more does not cover fixed costs or improve results.
+      - id: hidden-variable
+        kind: single
+        prompt: You calculate a product's contribution using its manufacturing cost. What are you probably missing?
+        options:
+          - text: Packaging, shipping and payment gateway fees
+            correct: true
+          - text: Store rent
+          - text: The team's base salaries
+          - text: The annual accounting software subscription
+        explanation: These costs change with each sale; rent, base salaries and subscriptions are fixed.
+      - id: gross-sector
+        kind: single
+        prompt: What is the point of comparing your gross margin with your industry's?
+        options:
+          - text: To understand whether your business model and prices are reasonable compared with similar businesses
+            correct: true
+          - text: To calculate your taxes
+          - text: To know how much cash you have
+          - text: "There is none: every business is unique"
+        explanation: Software tends to have high gross margins and distribution low ones; comparing with your industry reveals price or cost problems.
+      - id: free-shipping
+        kind: single
+        prompt: You offer free shipping above 30 USD, and shipping costs you 7 USD. Which measure improves contribution per order the most?
+        options:
+          - text: Raise the free shipping threshold so each order includes more products
+            correct: true
+          - text: Lower every price by 10%
+          - text: Drop the packaging
+          - text: Offer free shipping with no minimum
+        explanation: Spreading the shipping cost over more products per order increases contribution without touching the price.
+      - id: rank-products
+        kind: multiple
+        prompt: Which decisions make sense after ranking your products by contribution?
+        options:
+          - text: Focus promotions on high-contribution products
+            correct: true
+          - text: Review the price or cost of low-contribution products
+            correct: true
+          - text: Evaluate whether to keep products that drag results down
+            correct: true
+          - text: Discount the lowest-margin products even more
+          - text: Ignore the result if sales are growing
+        explanation: Contribution per product shows where to invest, what to fix and what you might stop selling.
+      - id: price-from-margin
+        kind: order
+        prompt: Put the steps for pricing a new product from a target margin in order.
+        steps:
+          - List every unit variable cost
+          - Add up the total variable cost
+          - Choose the target margin
+          - Calculate price = cost ÷ (1 − margin)
+          - Check the price against the market
+        explanation: First the full cost, then the formula and, finally, a check against what the market accepts.
+      - id: discount-check
+        kind: order
+        prompt: Put the steps for evaluating a discount before launching it in order.
+        steps:
+          - Calculate the current contribution per unit
+          - Calculate the contribution at the discounted price
+          - Calculate how many more units are needed to match total contribution
+          - Decide whether that extra volume is realistic
+        explanation: A discount only makes sense if the additional volume it requires is achievable.
+      - id: contribution-fill
+        kind: fill
+        prompt: Price minus unit variable cost is the unit ___ margin.
+        accept:
+          - contribution
+        explanation: It is what each unit contributes to cover fixed costs and then generate profit.
+      - id: markup-fill
+        kind: fill
+        prompt: The percentage added on top of cost to get the price is called ___.
+        accept:
+          - markup
+          - mark-up
+        explanation: Markup is calculated on cost; margin, on price. Confusing them is a very common pricing mistake.
+      - id: markup-equal
+        kind: truefalse
+        prompt: A 50% markup on cost gives a 50% margin on price.
+        answer: false
+        explanation: "It gives a 33.3% margin: with a cost of 100 and a price of 150, 50 of 150 remains."

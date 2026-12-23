@@ -1,0 +1,510 @@
+type: SIMULATION
+content:
+  es:
+    title: Renovar con subida frente a compras
+    intro: Gestionas la cuenta de un grupo hotelero que usa tu software de reservas desde hace tres años (60 000 USD al año). El contrato vence en 90 días y tu empresa sube los precios un 8 %. La directora de operaciones está satisfecha, pero esta vez la renovación la lleva el nuevo departamento de compras.
+    competencies:
+      - id: valor
+        label: Valor demostrado
+      - id: negociacion
+        label: Negociación con compras
+      - id: relacion
+        label: Relación con la cuenta
+    start: inicio
+    nodes:
+      inicio:
+        text: Faltan 90 días para el vencimiento. ¿Qué haces primero?
+        choices:
+          - text: Preparar con la directora de operaciones una revisión de los resultados del año antes de hablar de precio.
+            next: revision_valor
+            effects: &a1
+              valor: 2
+              relacion: 1
+            feedback: Llegas a la renovación con el valor demostrado.
+          - text: Enviar a compras un correo con la nueva tarifa.
+            next: correo_compras
+            effects: &a2
+              valor: -1
+            feedback: La subida llega sola, sin contexto ni resultados.
+          - text: Esperar a la última semana para evitar un conflicto largo.
+            next: ultima_semana
+            effects: &a3
+              relacion: -2
+            feedback: Comunicar tarde deja al cliente sin margen para presupuestar.
+      revision_valor:
+        text: "Los datos del año: las reservas directas subieron un 22 % y las comisiones a intermediarios bajaron 140 000 USD. ¿Cómo los usas?"
+        choices:
+          - text: Pedir a la directora que firme un breve informe de resultados y que participe en la renovación.
+            next: aviso
+            effects: &a4
+              valor: 2
+              relacion: 1
+            feedback: El valor lo respalda quien usa el producto, no solo el vendedor.
+          - text: Guardar los datos para usarlos solo si compras presiona.
+            next: aviso
+            effects: &a5
+              valor: 1
+            feedback: Tienes el argumento, pero sin el respaldo de la directora.
+          - text: "No hace falta: la directora ya está contenta."
+            next: aviso
+            effects: &a6
+              valor: -1
+            feedback: La satisfacción no se convierte sola en argumento ante compras.
+      correo_compras:
+        text: "Compras responde: «Inaceptable. Queremos un 10 % de descuento sobre el precio actual o cambiamos de proveedor». ¿Qué haces?"
+        choices:
+          - text: Pedir una reunión e invitar a la directora de operaciones con los resultados del año.
+            next: reunion_compras
+            effects: &a7
+              relacion: 1
+              valor: 1
+            feedback: Sacas la negociación del correo y traes el valor a la mesa.
+          - text: Responder por correo explicando el aumento de tus costos.
+            next: guerra_correos
+            effects: &a8
+              negociacion: -1
+            feedback: A compras le importa su valor, no tus costos.
+          - text: Ofrecer retirar la subida para calmar la situación.
+            next: sin_subida
+            effects: &a9
+              negociacion: -2
+            feedback: Concedes antes de negociar.
+      ultima_semana:
+        text: "A siete días del vencimiento, compras responde: «No tenemos presupuesto para esta subida. Renovamos sin subida o nos vamos; ya hemos pedido otras ofertas». ¿Qué haces?"
+        choices:
+          - text: Disculparte por el aviso tardío y proponer mantener el precio tres meses mientras se revisa la subida con tiempo.
+            next: final_parcial
+            effects: &a10
+              relacion: 1
+            feedback: Salvas la cuenta, pero la subida queda pendiente por tu retraso.
+          - text: "Mantener la subida: es la política de la empresa."
+            next: final_perdida
+            effects: &a11
+              relacion: -2
+            feedback: Sin tiempo para presupuestar, el cliente elige irse.
+          - text: Renovar al precio actual sin más.
+            next: final_cedido
+            effects: &a12
+              negociacion: -1
+            feedback: Conservas el cliente, pero renuncias a la subida sin intercambio.
+      aviso:
+        text: "Comunicas la subida con 80 días de antelación y sus motivos. Compras responde: «Esperamos vuestra mejor oferta final antes del viernes, con un 10 % de descuento. Hemos pedido ofertas a otros dos proveedores». ¿Qué haces?"
+        choices:
+          - text: Pedir una reunión y preguntar en qué se basa la cifra del 10 % y qué alcance tienen las otras ofertas.
+            next: reunion_compras
+            effects: &a13
+              negociacion: 2
+            feedback: "No negocias contra ti mismo: primero entiendes."
+          - text: Ofrecer un 5 % de descuento de inmediato.
+            next: contra_ti_mismo
+            effects: &a14
+              negociacion: -2
+            feedback: Te mueves sin información y sin contrapartida.
+          - text: Ignorar a compras y hablar solo con la directora de operaciones.
+            next: rodeo
+            effects: &a15
+              relacion: -1
+            feedback: Saltarte el proceso de compras suele volverse en tu contra.
+      guerra_correos:
+        text: "Tres correos después, el tono es cada vez más tenso y compras repite: «10 % o nos vamos». ¿Qué haces?"
+        choices:
+          - text: Llamar y proponer una reunión con la directora de operaciones y los resultados del año.
+            next: reunion_compras
+            effects: &a16
+              relacion: 1
+            feedback: "Cambias de canal y de tema: del costo al valor."
+          - text: Quejarte al jefe de compras del tono de su equipo.
+            next: final_perdida
+            effects: &a17
+              relacion: -2
+            feedback: Escalar con una queja convierte una negociación en un conflicto.
+          - text: Ceder y renovar sin subida.
+            next: final_cedido
+            effects: &a18
+              negociacion: -1
+            feedback: Terminas el conflicto pagando con margen.
+      sin_subida:
+        text: "Compras responde: «Gracias, pero seguimos necesitando un 10 % sobre el precio actual». ¿Qué haces?"
+        choices:
+          - text: Dejar de conceder, preguntar en qué se basa la cifra y presentar opciones con intercambios.
+            next: opciones
+            effects: &a19
+              negociacion: 1
+            feedback: Frenas la escalada, aunque ya cediste la subida.
+          - text: Conceder el 10 %.
+            next: final_cedido
+            effects: &a20
+              negociacion: -2
+            feedback: Cada concesión sin contrapartida generó la siguiente petición.
+          - text: Conceder un 5 % como punto medio.
+            next: final_cedido
+            effects: &a21
+              negociacion: -1
+            feedback: Partir la diferencia sin intercambio sigue siendo regalar margen.
+      contra_ti_mismo:
+        text: "Compras: «Un 5 % es un comienzo. Necesitamos llegar al 10 %». ¿Qué haces?"
+        choices:
+          - text: Detenerte, preguntar en qué se basa la cifra y pedir una reunión con los resultados del año.
+            next: reunion_compras
+            effects: &a22
+              negociacion: 1
+              valor: 1
+            feedback: Recuperas el control de la negociación.
+          - text: Llegar al 10 %.
+            next: final_cedido
+            effects: &a23
+              negociacion: -2
+            feedback: Negociaste contra ti mismo hasta su cifra.
+          - text: Subir al 8 %.
+            next: final_cedido
+            effects: &a24
+              negociacion: -1
+            feedback: Concesiones crecientes y sin contrapartida.
+      rodeo:
+        text: "La directora de operaciones te responde: «Compras lleva este tema y no les ha gustado que me escribas a mí». ¿Qué haces?"
+        choices:
+          - text: Disculparte y proponer una reunión conjunta con compras en la que la directora aporte los resultados.
+            next: reunion_compras
+            effects: &a25
+              relacion: 1
+            feedback: Respetas el proceso y mantienes el valor en la conversación.
+          - text: Insistir con la directora para que presione a compras.
+            next: final_perdida
+            effects: &a26
+              relacion: -2
+            feedback: Pones a tu aliada en una posición incómoda y pierdes a compras.
+          - text: Bajar el precio para arreglar la situación.
+            next: final_cedido
+            effects: &a27
+              negociacion: -1
+            feedback: Usas margen para reparar un error de proceso.
+      reunion_compras:
+        text: "En la reunión explicas los motivos de la subida (de 60 000 a 64 800 USD) y los resultados del año. Descubres que una oferta rival no incluye la integración con facturación y la otra exige tres meses de migración. Compras insiste: «Aun así, el precio es el precio. ¿Qué podéis hacer?»."
+        choices:
+          - text: "Presentar tres opciones: renovación anual con el 8 %; tres años con el precio congelado el primer año y un 4 % el segundo; o el precio actual con menos alcance."
+            next: opciones
+            effects: &a28
+              negociacion: 2
+              valor: 1
+            feedback: Ofreces opciones con intercambios, no un «sí o no».
+          - text: "Advertir: «Si os vais, perderéis reservas durante la migración»."
+            next: amenaza
+            effects: &a29
+              relacion: -1
+            feedback: Un costo real presentado como amenaza genera rechazo.
+          - text: Ofrecer un 4 % de descuento sin pedir nada.
+            next: final_cedido
+            effects: &a30
+              negociacion: -1
+            feedback: Tenías argumentos y los cambiaste por margen.
+      amenaza:
+        text: "Compras se tensa: «No nos gustan las amenazas». ¿Qué haces?"
+        choices:
+          - text: "Reformularlo como información: estimar con sus datos el costo de una migración y después presentar opciones."
+            next: opciones
+            effects: &a31
+              relacion: 1
+              valor: 1
+            feedback: El costo de cambiar es información útil cuando se presenta con datos y sin presión.
+          - text: Insistir en el riesgo de irse.
+            next: final_perdida
+            effects: &a32
+              relacion: -2
+            feedback: La presión convierte a compras en adversario.
+          - text: Ofrecer un descuento para rebajar la tensión.
+            next: final_cedido
+            effects: &a33
+              negociacion: -1
+            feedback: Pagas con margen un error de tono.
+      opciones:
+        text: "Compras: «Nos interesa el contrato de tres años, pero queremos pagar a 90 días en lugar de a 30». ¿Qué respondes?"
+        choices:
+          - text: «Podemos hacerlo a 90 días con un 2 % más el primer año, o mantener 30 días con el precio congelado.»
+            next: cierre
+            effects: &a34
+              negociacion: 2
+            feedback: Cada condición tiene su precio y el cliente elige.
+          - text: Aceptar los 90 días sin más.
+            next: final_parcial
+            effects: &a35
+              negociacion: -1
+            feedback: Buen acuerdo, pero regalas el costo financiero del plazo.
+          - text: Proponer 60 días como punto medio sin pedir nada.
+            next: final_parcial
+            effects: &a36
+              negociacion: -1
+            feedback: Partir la diferencia sin intercambio sigue siendo ceder.
+      cierre:
+        text: Compras elige pagar a 30 días con el precio congelado el primer año. ¿Cómo cierras?
+        choices:
+          - text: Confirmar todas las condiciones por escrito y acordar revisiones trimestrales de resultados con la directora de operaciones.
+            next: final_ideal
+            effects: &a37
+              relacion: 2
+              valor: 1
+            feedback: La próxima renovación empieza a prepararse hoy.
+          - text: Cerrarlo de palabra y enviar el contrato más adelante.
+            next: final_parcial
+            effects: &a38
+              relacion: -1
+            feedback: Sin confirmación escrita, las condiciones pueden reabrirse.
+          - text: Firmar y no volver a revisar resultados hasta la próxima renovación.
+            next: final_parcial
+            effects: &a39
+              valor: -1
+            feedback: Dentro de tres años tendrás que demostrar el valor otra vez desde cero.
+      final_ideal:
+        text: Fin de la renovación.
+        ending:
+          title: Renovación de tres años con subida moderada
+          text: Llegaste con el valor demostrado por la propia usuaria, respetaste el proceso de compras, preguntaste antes de moverte y ofreciste opciones con intercambios. El cliente tiene estabilidad de precio y tú, tres años de ingresos.
+          score: 1
+      final_parcial:
+        text: Fin de la renovación.
+        ending:
+          title: Cuenta renovada con concesiones evitables
+          text: El cliente sigue, pero cediste algo sin contrapartida, retrasaste la subida por avisar tarde o dejaste las condiciones sin cerrar por escrito.
+          score: 0.7
+      final_cedido:
+        text: Fin de la renovación.
+        ending:
+          title: Renovación sin subida y con descuento
+          text: Conservaste el cliente, pero renunciaste a la subida o concediste descuentos sin intercambio. Compras aprendió que presionar funciona.
+          score: 0.4
+      final_perdida:
+        text: Fin de la renovación.
+        ending:
+          title: Cliente perdido
+          text: El aviso tardío, la presión o el conflicto con compras llevaron al cliente a cambiar de proveedor, pese a los buenos resultados del producto.
+          score: 0.15
+  en:
+    title: Renewing with an increase, facing purchasing
+    intro: You manage the account of a hotel group that has used your booking software for three years (60,000 USD a year). The contract expires in 90 days, and your company is raising prices by 8%. The operations director is satisfied, but this time the renewal is handled by the new purchasing department.
+    competencies:
+      - id: valor
+        label: Demonstrated value
+      - id: negociacion
+        label: Negotiating with purchasing
+      - id: relacion
+        label: Account relationship
+    start: inicio
+    nodes:
+      inicio:
+        text: There are 90 days until expiry. What do you do first?
+        choices:
+          - text: Prepare a review of the year's results with the operations director before talking about price.
+            next: revision_valor
+            effects: *a1
+            feedback: You reach the renewal with the value demonstrated.
+          - text: Email purchasing the new rate.
+            next: correo_compras
+            effects: *a2
+            feedback: The increase arrives alone, with no context or results.
+          - text: Wait until the last week to avoid a long conflict.
+            next: ultima_semana
+            effects: *a3
+            feedback: Late notice leaves the customer no room to budget.
+      revision_valor:
+        text: "The year's data: direct bookings rose 22%, and commissions to intermediaries fell by 140,000 USD. How do you use it?"
+        choices:
+          - text: Ask the director to sign off on a short results report and take part in the renewal.
+            next: aviso
+            effects: *a4
+            feedback: The value is backed by the person who uses the product, not just the seller.
+          - text: Keep the data to use only if purchasing pushes back.
+            next: aviso
+            effects: *a5
+            feedback: You have the argument, but without the director's backing.
+          - text: "No need: the director is already happy."
+            next: aviso
+            effects: *a6
+            feedback: Satisfaction does not turn into an argument with purchasing on its own.
+      correo_compras:
+        text: 'Purchasing replies: "Unacceptable. We want a 10% discount on the current price or we switch suppliers." What do you do?'
+        choices:
+          - text: Request a meeting and invite the operations director with the year's results.
+            next: reunion_compras
+            effects: *a7
+            feedback: You take the negotiation out of email and bring value to the table.
+          - text: Reply by email explaining your rising costs.
+            next: guerra_correos
+            effects: *a8
+            feedback: Purchasing cares about its value, not your costs.
+          - text: Offer to withdraw the increase to calm things down.
+            next: sin_subida
+            effects: *a9
+            feedback: You concede before negotiating.
+      ultima_semana:
+        text: "Seven days before expiry, purchasing replies: \"We have no budget for this increase. We renew without it or we leave; we've already requested other offers.\" What do you do?"
+        choices:
+          - text: Apologize for the late notice and propose keeping the price for three months while the increase is reviewed properly.
+            next: final_parcial
+            effects: *a10
+            feedback: You save the account, but the increase is left pending because of your delay.
+          - text: "Hold the increase: it is company policy."
+            next: final_perdida
+            effects: *a11
+            feedback: With no time to budget, the customer chooses to leave.
+          - text: Renew at the current price, no strings attached.
+            next: final_cedido
+            effects: *a12
+            feedback: You keep the customer but give up the increase with no trade.
+      aviso:
+        text: 'You announce the increase 80 days ahead, with its reasons. Purchasing replies: "We expect your best and final offer by Friday, with a 10% discount. We have requested offers from two other suppliers." What do you do?'
+        choices:
+          - text: Request a meeting and ask what the 10% figure is based on and what scope the other offers cover.
+            next: reunion_compras
+            effects: *a13
+            feedback: "You do not negotiate against yourself: first you understand."
+          - text: Offer a 5% discount immediately.
+            next: contra_ti_mismo
+            effects: *a14
+            feedback: You move without information and with nothing in return.
+          - text: Ignore purchasing and talk only to the operations director.
+            next: rodeo
+            effects: *a15
+            feedback: Going around the purchasing process usually backfires.
+      guerra_correos:
+        text: 'Three emails later, the tone is increasingly tense, and purchasing repeats: "10% or we leave." What do you do?'
+        choices:
+          - text: Call and propose a meeting with the operations director and the year's results.
+            next: reunion_compras
+            effects: *a16
+            feedback: "You change channel and topic: from cost to value."
+          - text: Complain to the head of purchasing about the team's tone.
+            next: final_perdida
+            effects: *a17
+            feedback: Escalating with a complaint turns a negotiation into a conflict.
+          - text: Give in and renew without the increase.
+            next: final_cedido
+            effects: *a18
+            feedback: You end the conflict by paying with margin.
+      sin_subida:
+        text: 'Purchasing replies: "Thank you, but we still need 10% off the current price." What do you do?'
+        choices:
+          - text: Stop conceding, ask what the figure is based on and present options with trades.
+            next: opciones
+            effects: *a19
+            feedback: You stop the escalation, although you already gave up the increase.
+          - text: Grant the 10%.
+            next: final_cedido
+            effects: *a20
+            feedback: Every concession with nothing in return triggered the next request.
+          - text: Grant 5% as a middle ground.
+            next: final_cedido
+            effects: *a21
+            feedback: Splitting the difference with no trade is still giving away margin.
+      contra_ti_mismo:
+        text: 'Purchasing: "5% is a start. We need to get to 10%." What do you do?'
+        choices:
+          - text: Stop, ask what the figure is based on and request a meeting with the year's results.
+            next: reunion_compras
+            effects: *a22
+            feedback: You regain control of the negotiation.
+          - text: Go to 10%.
+            next: final_cedido
+            effects: *a23
+            feedback: You negotiated against yourself all the way to their figure.
+          - text: Move to 8%.
+            next: final_cedido
+            effects: *a24
+            feedback: Growing concessions with nothing in return.
+      rodeo:
+        text: "The operations director replies: \"Purchasing is handling this, and they didn't like that you wrote to me.\" What do you do?"
+        choices:
+          - text: Apologize and propose a joint meeting with purchasing where the director contributes the results.
+            next: reunion_compras
+            effects: *a25
+            feedback: You respect the process and keep value in the conversation.
+          - text: Keep pressing the director to lean on purchasing.
+            next: final_perdida
+            effects: *a26
+            feedback: You put your ally in an awkward position and lose purchasing.
+          - text: Lower the price to smooth things over.
+            next: final_cedido
+            effects: *a27
+            feedback: You use margin to repair a process mistake.
+      reunion_compras:
+        text: "In the meeting, you explain the reasons for the increase (from 60,000 to 64,800 USD) and the year's results. You learn that one rival offer lacks billing integration and the other requires a three-month migration. Purchasing insists: \"Even so, price is price. What can you do?\""
+        choices:
+          - text: "Present three options: an annual renewal with the 8%; three years with the price frozen in year one and 4% in year two; or the current price with reduced scope."
+            next: opciones
+            effects: *a28
+            feedback: You offer options with trades, not a yes-or-no.
+          - text: "Warn: \"If you leave, you'll lose bookings during the migration.\""
+            next: amenaza
+            effects: *a29
+            feedback: A real cost presented as a threat triggers pushback.
+          - text: Offer a 4% discount without asking for anything.
+            next: final_cedido
+            effects: *a30
+            feedback: You had arguments and traded them for margin.
+      amenaza:
+        text: "Purchasing stiffens: \"We don't like threats.\" What do you do?"
+        choices:
+          - text: "Reframe it as information: estimate the cost of a migration with their data, then present options."
+            next: opciones
+            effects: *a31
+            feedback: Switching cost is useful information when presented with data and without pressure.
+          - text: Insist on the risk of leaving.
+            next: final_perdida
+            effects: *a32
+            feedback: Pressure turns purchasing into an adversary.
+          - text: Offer a discount to ease the tension.
+            next: final_cedido
+            effects: *a33
+            feedback: You pay for a slip in tone with margin.
+      opciones:
+        text: "Purchasing: \"We're interested in the three-year contract, but we want to pay at 90 days instead of 30.\" How do you answer?"
+        choices:
+          - text: '"We can do 90 days with 2% more in the first year, or keep 30 days with the price frozen."'
+            next: cierre
+            effects: *a34
+            feedback: Each condition has its price, and the customer chooses.
+          - text: Simply accept the 90 days.
+            next: final_parcial
+            effects: *a35
+            feedback: A good deal, but you give away the financing cost of the term.
+          - text: Propose 60 days as a middle ground without asking for anything.
+            next: final_parcial
+            effects: *a36
+            feedback: Splitting the difference with no trade is still giving in.
+      cierre:
+        text: Purchasing chooses 30-day payment with the price frozen in year one. How do you close?
+        choices:
+          - text: Confirm every condition in writing and agree on quarterly results reviews with the operations director.
+            next: final_ideal
+            effects: *a37
+            feedback: Preparation for the next renewal starts today.
+          - text: Close it verbally and send the contract later.
+            next: final_parcial
+            effects: *a38
+            feedback: Without written confirmation, the terms can be reopened.
+          - text: Sign and not review results again until the next renewal.
+            next: final_parcial
+            effects: *a39
+            feedback: In three years, you will have to prove the value again from scratch.
+      final_ideal:
+        text: End of the renewal.
+        ending:
+          title: A three-year renewal with a moderate increase
+          text: You arrived with the value backed by the user, respected the purchasing process, asked before moving and offered options with trades. The customer gets price stability; you get three years of revenue.
+          score: 1
+      final_parcial:
+        text: End of the renewal.
+        ending:
+          title: Account renewed with avoidable concessions
+          text: The customer stays, but you conceded something for nothing, postponed the increase because of late notice or left the terms unconfirmed in writing.
+          score: 0.7
+      final_cedido:
+        text: End of the renewal.
+        ending:
+          title: Renewal with no increase and a discount
+          text: You kept the customer but gave up the increase or granted discounts with no trade. Purchasing learned that pressure works.
+          score: 0.4
+      final_perdida:
+        text: End of the renewal.
+        ending:
+          title: Customer lost
+          text: Late notice, pressure or conflict with purchasing led the customer to switch suppliers, despite the product's good results.
+          score: 0.15

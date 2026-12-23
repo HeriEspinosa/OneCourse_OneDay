@@ -1,0 +1,402 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: ¿Cuánto vale cada cliente?
+    intro: Tu suscripción mensual crece rápido y quieres duplicar el presupuesto de anuncios. Responde 10 preguntas al azar sobre CAC, churn, LTV y plazo de recuperación; los números cambian en cada intento.
+    itemsPerAttempt: 10
+    items:
+      - id: cac
+        kind: numeric
+        prompt: Gastaste **{g} USD** en marketing y ventas y conseguiste **{n} clientes** nuevos. ¿Cuál es tu CAC? (redondea a 2 decimales)
+        vars:
+          g:
+            min: 10000
+            max: 60000
+            step: 1000
+          n:
+            min: 200
+            max: 2000
+            step: 50
+        answer: round(g / n, 2)
+        tolerance: 0.01
+        unit: USD
+        explanation: CAC = gasto en marketing y ventas ÷ clientes nuevos.
+      - id: lifetime
+        kind: numeric
+        prompt: Tu churn mensual es del **{c} %**. ¿Cuál es la vida media de un cliente, en meses? (redondea a 1 decimal)
+        vars:
+          c:
+            min: 2
+            max: 12
+            step: 0.5
+        answer: round(100 / c, 1)
+        tolerance: 0.1
+        unit: meses
+        explanation: Vida media = 1 ÷ churn mensual. Con un 5 %, 20 meses.
+      - id: ltv
+        kind: numeric
+        prompt: Cada cliente paga **{a} USD** al mes, tu margen bruto es del **{m} %** y el churn mensual del **{c} %**. ¿Cuál es el LTV? (redondea a 2 decimales)
+        vars:
+          a:
+            min: 20
+            max: 80
+            step: 5
+          m:
+            min: 20
+            max: 70
+            step: 5
+          c:
+            min: 2
+            max: 10
+            step: 1
+        answer: round(a * m / c, 2)
+        tolerance: 0.01
+        unit: USD
+        explanation: "LTV = ingreso mensual × margen ÷ churn. Con porcentajes: a × (m/100) ÷ (c/100) = a × m ÷ c."
+      - id: payback-cac
+        kind: numeric
+        prompt: Tu CAC es de **{k} USD**, cada cliente paga **{a} USD** al mes y tu margen bruto es del **{m} %**. ¿En cuántos meses recuperas el CAC? (redondea a 1 decimal)
+        vars:
+          k:
+            min: 20
+            max: 300
+            step: 10
+          a:
+            min: 20
+            max: 80
+            step: 5
+          m:
+            min: 20
+            max: 70
+            step: 5
+        answer: round(k / (a * m / 100), 1)
+        tolerance: 0.1
+        unit: meses
+        explanation: Recuperación del CAC = CAC ÷ (ingreso mensual × margen bruto).
+      - id: margin-not-revenue
+        kind: single
+        prompt: ¿Por qué el LTV se calcula con el margen bruto y no con el ingreso?
+        options:
+          - text: Porque lo que deja el cliente para cubrir costos y generar utilidad es la contribución, no el ingreso total
+            correct: true
+          - text: Porque el ingreso es confidencial
+          - text: Porque así el LTV sale más alto
+          - text: "Da igual: el resultado es el mismo"
+        explanation: Un cliente que paga 40 USD con un margen del 30 % deja 12 USD, no 40.
+      - id: ratio-under-one
+        kind: single
+        prompt: Un canal tiene una relación LTV:CAC de 0,8. ¿Qué significa?
+        options:
+          - text: "Cada cliente de ese canal cuesta más de lo que deja: crecer ahí destruye valor"
+            correct: true
+          - text: Es un canal excelente
+          - text: Hay que duplicar el presupuesto en ese canal
+          - text: El churn es cero
+        explanation: Por debajo de 1, cada cliente nuevo resta valor; una regla práctica habitual es apuntar a 3 o más.
+      - id: payback-cash
+        kind: single
+        prompt: Tu LTV:CAC es de 5, pero tardas 24 meses en recuperar el CAC. ¿Qué riesgo tiene crecer rápido?
+        options:
+          - text: Que consumas mucha caja antes de recuperar lo invertido en cada cliente
+            correct: true
+          - text: "Ninguno: el LTV:CAC es excelente"
+          - text: Que el churn baje
+          - text: Que el margen bruto suba
+        explanation: "La relación habla de valor y el plazo de recuperación de caja: hay que mirar ambos."
+      - id: cohort-insight
+        kind: single
+        prompt: El churn promedio es del 8 %, pero los clientes que llegaron con un cupón del 50 % cancelan un 20 % al mes. ¿Qué haces?
+        options:
+          - text: Calcular la economía unitaria por canal y reconsiderar el cupón
+            correct: true
+          - text: "Ignorarlo: el promedio es aceptable"
+          - text: Aumentar el cupón al 70 %
+          - text: Dejar de medir cohortes
+        explanation: Un promedio puede esconder canales que destruyen valor; las decisiones se toman canal a canal.
+      - id: marginal-cac
+        kind: single
+        prompt: Duplicas el presupuesto de un canal de anuncios. ¿Qué suele pasar con el CAC de los clientes adicionales?
+        options:
+          - text: Suele subir, porque los primeros clientes de un canal son los más baratos
+            correct: true
+          - text: Baja siempre a la mitad
+          - text: Se mantiene exactamente igual
+          - text: Desaparece
+        explanation: Por eso conviene escalar con incrementos pequeños y medir el CAC marginal.
+      - id: ltv-cap
+        kind: single
+        prompt: Tu negocio tiene solo seis meses de historia y un churn del 1 %. ¿Cómo tratas el LTV?
+        options:
+          - text: "Con prudencia: limitar la vida del cliente a un máximo razonable, porque hay poca evidencia"
+            correct: true
+          - text: Suponer 100 meses de vida media sin más
+          - text: Ignorar el churn
+          - text: Usar el LTV más alto posible para atraer inversión
+        explanation: Con poca historia, un churn muy bajo puede ser engañoso; ser conservador evita sobreinvertir.
+      - id: cac-includes
+        kind: multiple
+        prompt: ¿Qué debe incluir el CAC?
+        options:
+          - text: Gasto en anuncios
+            correct: true
+          - text: Comisiones de venta
+            correct: true
+          - text: Herramientas de marketing y ventas
+            correct: true
+          - text: Parte del sueldo dedicada a captar clientes
+            correct: true
+          - text: Costo de fabricación del producto
+          - text: Alquiler de la oficina de producción
+        explanation: El CAC incluye todo lo que cuesta conseguir clientes nuevos, no el costo de servirlos.
+      - id: reduce-churn
+        kind: multiple
+        prompt: ¿Qué efectos tiene reducir el churn?
+        options:
+          - text: Aumenta la vida media del cliente
+            correct: true
+          - text: Aumenta el LTV
+            correct: true
+          - text: Mejora la relación LTV:CAC sin gastar más en captación
+            correct: true
+          - text: Reduce el CAC directamente
+          - text: Aumenta el margen bruto
+        explanation: Un cliente que se queda el doble vale el doble; el CAC y el margen no cambian por sí solos.
+      - id: unit-calc
+        kind: order
+        prompt: Ordena el cálculo de la economía unitaria de un canal.
+        steps:
+          - Reunir el gasto de captación y los clientes nuevos del canal
+          - Calcular el CAC
+          - Calcular el margen mensual por cliente
+          - Calcular el LTV con el churn del canal
+          - Calcular LTV:CAC y el plazo de recuperación
+        explanation: Del gasto al CAC, del margen y el churn al LTV y, por último, las dos relaciones que guían la inversión.
+      - id: scale-channel
+        kind: order
+        prompt: Ordena cómo escalar un canal de captación con prudencia.
+        steps:
+          - Medir el CAC y el LTV actuales del canal
+          - Aumentar el presupuesto un poco
+          - Medir el CAC de los clientes adicionales
+          - Comprobar que LTV:CAC y la recuperación siguen sanos
+          - Repetir o detener según el resultado
+        explanation: Escalar por incrementos permite detectar cuándo el canal se satura.
+      - id: churn-fill
+        kind: fill
+        prompt: El porcentaje de clientes que cancela cada mes se llama tasa de cancelación o, en inglés, ___.
+        accept:
+          - churn
+        explanation: Con un churn mensual del 5 %, la vida media de un cliente es de 20 meses.
+      - id: cohort-fill
+        kind: fill
+        prompt: Un grupo de clientes que se dio de alta en el mismo mes y se sigue en el tiempo es una ___.
+        accept:
+          - cohorte
+        explanation: Las cohortes revelan si el churn mejora o empeora y qué canales retienen mejor.
+      - id: ltv-revenue
+        kind: truefalse
+        prompt: Si un cliente paga 40 USD al mes durante 10 meses, su LTV es de 400 USD aunque tu margen sea del 30 %.
+        answer: false
+        explanation: "Con un margen del 30 %, deja 12 USD al mes: un LTV de 120 USD."
+  en:
+    title: How much is each customer worth?
+    intro: Your monthly subscription is growing fast, and you want to double the ad budget. Answer 10 random questions on CAC, churn, LTV and payback period; the numbers change on every attempt.
+    itemsPerAttempt: 10
+    items:
+      - id: cac
+        kind: numeric
+        prompt: You spent **{g} USD** on marketing and sales and won **{n} new customers**. What is your CAC? (round to 2 decimals)
+        vars:
+          g:
+            min: 10000
+            max: 60000
+            step: 1000
+          n:
+            min: 200
+            max: 2000
+            step: 50
+        answer: round(g / n, 2)
+        tolerance: 0.01
+        unit: USD
+        explanation: CAC = marketing and sales spend ÷ new customers.
+      - id: lifetime
+        kind: numeric
+        prompt: Your monthly churn is **{c}%**. What is the average customer lifetime, in months? (round to 1 decimal)
+        vars:
+          c:
+            min: 2
+            max: 12
+            step: 0.5
+        answer: round(100 / c, 1)
+        tolerance: 0.1
+        unit: months
+        explanation: Average lifetime = 1 ÷ monthly churn. At 5%, 20 months.
+      - id: ltv
+        kind: numeric
+        prompt: Each customer pays **{a} USD** a month, your gross margin is **{m}%** and monthly churn is **{c}%**. What is the LTV? (round to 2 decimals)
+        vars:
+          a:
+            min: 20
+            max: 80
+            step: 5
+          m:
+            min: 20
+            max: 70
+            step: 5
+          c:
+            min: 2
+            max: 10
+            step: 1
+        answer: round(a * m / c, 2)
+        tolerance: 0.01
+        unit: USD
+        explanation: "LTV = monthly revenue × margin ÷ churn. With percentages: a × (m/100) ÷ (c/100) = a × m ÷ c."
+      - id: payback-cac
+        kind: numeric
+        prompt: Your CAC is **{k} USD**, each customer pays **{a} USD** a month and your gross margin is **{m}%**. In how many months do you recover CAC? (round to 1 decimal)
+        vars:
+          k:
+            min: 20
+            max: 300
+            step: 10
+          a:
+            min: 20
+            max: 80
+            step: 5
+          m:
+            min: 20
+            max: 70
+            step: 5
+        answer: round(k / (a * m / 100), 1)
+        tolerance: 0.1
+        unit: months
+        explanation: CAC payback = CAC ÷ (monthly revenue × gross margin).
+      - id: margin-not-revenue
+        kind: single
+        prompt: Why is LTV calculated with gross margin rather than revenue?
+        options:
+          - text: Because what the customer leaves to cover costs and generate profit is the contribution, not total revenue
+            correct: true
+          - text: Because revenue is confidential
+          - text: Because it makes LTV higher
+          - text: "It makes no difference: the result is the same"
+        explanation: A customer paying 40 USD at a 30% margin leaves 12 USD, not 40.
+      - id: ratio-under-one
+        kind: single
+        prompt: A channel has an LTV:CAC ratio of 0.8. What does that mean?
+        options:
+          - text: "Each customer from that channel costs more than they leave: growing there destroys value"
+            correct: true
+          - text: It is an excellent channel
+          - text: You should double the budget on that channel
+          - text: Churn is zero
+        explanation: Below 1, every new customer subtracts value; a common rule of thumb is to aim for 3 or more.
+      - id: payback-cash
+        kind: single
+        prompt: Your LTV:CAC is 5, but it takes 24 months to recover CAC. What is the risk of growing fast?
+        options:
+          - text: Burning a lot of cash before recovering what you invested in each customer
+            correct: true
+          - text: "None: the LTV:CAC is excellent"
+          - text: Churn will fall
+          - text: Gross margin will rise
+        explanation: "The ratio speaks to value and the payback period to cash: you need to watch both."
+      - id: cohort-insight
+        kind: single
+        prompt: Average churn is 8%, but customers who came in with a 50% coupon cancel at 20% a month. What do you do?
+        options:
+          - text: Calculate unit economics by channel and reconsider the coupon
+            correct: true
+          - text: "Ignore it: the average is acceptable"
+          - text: Raise the coupon to 70%
+          - text: Stop measuring cohorts
+        explanation: An average can hide channels that destroy value; decisions are made channel by channel.
+      - id: marginal-cac
+        kind: single
+        prompt: You double the budget of an ad channel. What usually happens to the CAC of the additional customers?
+        options:
+          - text: It usually rises, because a channel's first customers are the cheapest
+            correct: true
+          - text: It always halves
+          - text: It stays exactly the same
+          - text: It disappears
+        explanation: That is why you should scale in small increments and measure marginal CAC.
+      - id: ltv-cap
+        kind: single
+        prompt: Your business has only six months of history and 1% churn. How do you treat LTV?
+        options:
+          - text: "Cautiously: cap customer lifetime at a reasonable maximum, because there is little evidence"
+            correct: true
+          - text: Simply assume a 100-month average lifetime
+          - text: Ignore churn
+          - text: Use the highest possible LTV to attract investment
+        explanation: With little history, very low churn can be misleading; staying conservative avoids overinvesting.
+      - id: cac-includes
+        kind: multiple
+        prompt: What should CAC include?
+        options:
+          - text: Ad spend
+            correct: true
+          - text: Sales commissions
+            correct: true
+          - text: Marketing and sales tools
+            correct: true
+          - text: The share of salaries devoted to winning customers
+            correct: true
+          - text: Product manufacturing cost
+          - text: Rent for the production facility
+        explanation: CAC includes everything it costs to win new customers, not the cost of serving them.
+      - id: reduce-churn
+        kind: multiple
+        prompt: What are the effects of reducing churn?
+        options:
+          - text: It increases average customer lifetime
+            correct: true
+          - text: It increases LTV
+            correct: true
+          - text: It improves LTV:CAC without spending more on acquisition
+            correct: true
+          - text: It directly reduces CAC
+          - text: It increases gross margin
+        explanation: A customer who stays twice as long is worth twice as much; CAC and margin do not change on their own.
+      - id: unit-calc
+        kind: order
+        prompt: Put the calculation of a channel's unit economics in order.
+        steps:
+          - Gather the channel's acquisition spend and new customers
+          - Calculate CAC
+          - Calculate monthly margin per customer
+          - Calculate LTV with the channel's churn
+          - Calculate LTV:CAC and the payback period
+        explanation: From spend to CAC, from margin and churn to LTV and, finally, the two ratios that guide investment.
+      - id: scale-channel
+        kind: order
+        prompt: Put the steps for scaling an acquisition channel prudently in order.
+        steps:
+          - Measure the channel's current CAC and LTV
+          - Increase the budget a little
+          - Measure the CAC of the additional customers
+          - Check that LTV:CAC and payback are still healthy
+          - Repeat or stop depending on the result
+        explanation: Scaling in increments lets you spot when the channel saturates.
+      - id: churn-fill
+        kind: fill
+        prompt: The percentage of customers who cancel each month is called ___.
+        accept:
+          - churn
+          - churn rate
+        explanation: With 5% monthly churn, the average customer lifetime is 20 months.
+      - id: cohort-fill
+        kind: fill
+        prompt: A group of customers who signed up in the same month and are tracked over time is a ___.
+        accept:
+          - cohort
+        explanation: Cohorts show whether churn is improving or getting worse and which channels retain best.
+      - id: ltv-revenue
+        kind: truefalse
+        prompt: If a customer pays 40 USD a month for 10 months, their LTV is 400 USD even if your margin is 30%.
+        answer: false
+        explanation: "At a 30% margin, they leave 12 USD a month: an LTV of 120 USD."

@@ -1,0 +1,369 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Flujo y previsiones honestas
+    intro: La dirección quiere una fecha y propone subir la velocidad de todos los equipos un 20 %. Responde 10 preguntas al azar sobre métricas de flujo y previsiones honestas; los números cambian en cada intento.
+    itemsPerAttempt: 10
+    items:
+      - id: little
+        kind: numeric
+        prompt: Un equipo tiene de media **{w} elementos** en curso y termina **{t} elementos por semana**. Según la ley de Little, ¿cuántas semanas tarda de media un elemento? (redondea a 1 decimal)
+        vars:
+          w:
+            min: 4
+            max: 20
+            step: 1
+          t:
+            min: 2
+            max: 8
+            step: 1
+        answer: round(w / t, 1)
+        tolerance: 0.1
+        unit: semanas
+        explanation: Tiempo de ciclo medio = trabajo en curso medio ÷ rendimiento medio.
+      - id: forecast-likely
+        kind: numeric
+        prompt: Quedan **{n} elementos** y el rendimiento medio es de **{a} elementos por sprint**. ¿Cuántos sprints harán falta en el escenario probable? (redondea hacia arriba)
+        vars:
+          n:
+            min: 30
+            max: 120
+            step: 5
+          a:
+            min: 5
+            max: 15
+            step: 1
+        answer: ceil(n / a)
+        tolerance: 0
+        unit: sprints
+        explanation: Sprints = elementos restantes ÷ rendimiento medio, redondeado hacia arriba.
+      - id: forecast-pess
+        kind: numeric
+        prompt: Quedan **{n} elementos** y el peor sprint reciente terminó **{p} elementos**. ¿Cuántos sprints harán falta en el escenario pesimista? (redondea hacia arriba)
+        vars:
+          n:
+            min: 30
+            max: 120
+            step: 5
+          p:
+            min: 3
+            max: 8
+            step: 1
+        answer: ceil(n / p)
+        tolerance: 0
+        unit: sprints
+        explanation: El escenario pesimista usa el rendimiento más bajo observado.
+      - id: growth
+        kind: numeric
+        prompt: Quedan **{n} elementos** y el Product Backlog suele crecer un **{g} %** mientras se trabaja. ¿Cuántos elementos habrá que terminar en total? (redondea hacia arriba)
+        vars:
+          n:
+            min: 30
+            max: 120
+            step: 5
+          g:
+            min: 5
+            max: 25
+            step: 5
+        answer: ceil(n * (1 + g / 100))
+        tolerance: 0
+        unit: elementos
+        explanation: Incluir el crecimiento histórico evita previsiones que siempre se quedan cortas.
+      - id: throughput
+        kind: single
+        prompt: ¿Qué mide el rendimiento (throughput)?
+        options:
+          - text: Los elementos terminados por unidad de tiempo
+            correct: true
+          - text: Las horas trabajadas
+          - text: Los puntos de historia estimados
+          - text: El número de reuniones
+        explanation: Es la base para prever cuánto se terminará.
+      - id: wip
+        kind: single
+        prompt: El tiempo de ciclo es muy largo y el equipo tiene muchos elementos empezados a la vez. ¿Qué palanca es la más directa?
+        options:
+          - text: "Limitar el trabajo en curso: empezar menos y terminar más"
+            correct: true
+          - text: Trabajar horas extra
+          - text: Añadir más elementos al sprint
+          - text: Cambiar de herramienta de tablero
+        explanation: Con menos trabajo en curso y el mismo rendimiento, el tiempo de ciclo baja.
+      - id: compare-velocity
+        kind: single
+        prompt: La dirección publica un ranking de velocidad entre equipos. ¿Qué problema tiene?
+        options:
+          - text: Cada equipo estima a su manera y el ranking lleva a inflar estimaciones
+            correct: true
+          - text: "Ninguno: motiva a los equipos"
+          - text: Que la velocidad es obligatoria según la Guía
+          - text: Que solo funciona con sprints de un mes
+        explanation: La velocidad no es comparable entre equipos y, si se convierte en objetivo, deja de ser útil.
+      - id: honest
+        kind: single
+        prompt: ¿Cuál es una previsión honesta?
+        options:
+          - text: «Entre 5 y 9 sprints; lo más probable, 7. La actualizaremos cada sprint»
+            correct: true
+          - text: «En 6 sprints exactos»
+          - text: «Cuando esté listo»
+          - text: «Lo antes posible»
+        explanation: Un rango con su base y el compromiso de actualizarlo.
+      - id: age
+        kind: single
+        prompt: ¿Para qué sirve mirar la antigüedad del trabajo en curso?
+        options:
+          - text: Para detectar a tiempo elementos atascados
+            correct: true
+          - text: Para medir cuánto trabaja cada persona
+          - text: Para calcular la velocidad
+          - text: Para decidir los sueldos
+        explanation: Un elemento mucho más antiguo que el tiempo de ciclo típico necesita atención.
+      - id: flow-metrics
+        kind: multiple
+        prompt: ¿Cuáles son métricas de flujo?
+        options:
+          - text: Rendimiento
+            correct: true
+          - text: Tiempo de ciclo
+            correct: true
+          - text: Trabajo en curso
+            correct: true
+          - text: Antigüedad del trabajo
+            correct: true
+          - text: Horas facturadas por persona
+          - text: Número de correos enviados
+        explanation: Describen cómo avanza el trabajo y son difíciles de manipular.
+      - id: bad-uses
+        kind: multiple
+        prompt: ¿Qué usos de las métricas las vuelven inútiles?
+        options:
+          - text: Comparar la velocidad entre equipos
+            correct: true
+          - text: Fijar la velocidad como objetivo
+            correct: true
+          - text: Usar el rendimiento para prever
+          - text: Revisar el tiempo de ciclo en la retrospectiva
+          - text: Actualizar la previsión cada sprint
+        explanation: Cuando una medida se convierte en objetivo, deja de medir bien.
+      - id: forecast-steps
+        kind: order
+        prompt: Ordena cómo construir una previsión honesta.
+        steps:
+          - Reunir el rendimiento de los últimos sprints
+          - Calcular el escenario optimista, el probable y el pesimista
+          - Ajustar por el crecimiento del Product Backlog
+          - Comunicar el rango y su base
+          - Actualizarla al final de cada sprint
+        explanation: Datos, escenarios, ajuste, comunicación y actualización.
+      - id: wip-steps
+        kind: order
+        prompt: Ordena cómo introducir un límite de trabajo en curso.
+        steps:
+          - Medir cuántos elementos hay en curso y el tiempo de ciclo
+          - Acordar un límite con el equipo
+          - Terminar antes de empezar elementos nuevos
+          - Medir de nuevo el tiempo de ciclo tras dos sprints
+        explanation: Medir, acordar, aplicar y comprobar.
+      - id: cycle-fill
+        kind: fill
+        prompt: El tiempo desde que se empieza un elemento hasta que se termina se llama tiempo de ___.
+        accept:
+          - ciclo
+        explanation: En inglés, cycle time.
+      - id: montecarlo-fill
+        kind: fill
+        prompt: La técnica que usa el rendimiento histórico para asignar probabilidades a cada fecha se llama simulación de Monte ___.
+        accept:
+          - Carlo
+        explanation: Simula muchos futuros posibles con los datos reales del equipo.
+      - id: velocity-guide
+        kind: truefalse
+        prompt: La velocidad y los puntos de historia forman parte de la Guía de Scrum.
+        answer: false
+        explanation: Son prácticas opcionales; la Guía no prescribe métricas concretas.
+  en:
+    title: Flow and honest forecasts
+    intro: Leadership wants a date and proposes raising every team's velocity by 20%. Answer 10 random questions on flow metrics and honest forecasts; the numbers change on every attempt.
+    itemsPerAttempt: 10
+    items:
+      - id: little
+        kind: numeric
+        prompt: A team averages **{w} items** in progress and finishes **{t} items per week**. According to Little's Law, how many weeks does an item take on average? (round to 1 decimal)
+        vars:
+          w:
+            min: 4
+            max: 20
+            step: 1
+          t:
+            min: 2
+            max: 8
+            step: 1
+        answer: round(w / t, 1)
+        tolerance: 0.1
+        unit: weeks
+        explanation: Average cycle time = average WIP ÷ average throughput.
+      - id: forecast-likely
+        kind: numeric
+        prompt: "**{n} items** remain, and average throughput is **{a} items per sprint**. How many sprints are needed in the likely scenario? (round up)"
+        vars:
+          n:
+            min: 30
+            max: 120
+            step: 5
+          a:
+            min: 5
+            max: 15
+            step: 1
+        answer: ceil(n / a)
+        tolerance: 0
+        unit: sprints
+        explanation: Sprints = remaining items ÷ average throughput, rounded up.
+      - id: forecast-pess
+        kind: numeric
+        prompt: "**{n} items** remain, and the worst recent sprint finished **{p} items**. How many sprints are needed in the pessimistic scenario? (round up)"
+        vars:
+          n:
+            min: 30
+            max: 120
+            step: 5
+          p:
+            min: 3
+            max: 8
+            step: 1
+        answer: ceil(n / p)
+        tolerance: 0
+        unit: sprints
+        explanation: The pessimistic scenario uses the lowest observed throughput.
+      - id: growth
+        kind: numeric
+        prompt: "**{n} items** remain, and the Product Backlog usually grows by **{g}%** while the team works. How many items will need finishing in total? (round up)"
+        vars:
+          n:
+            min: 30
+            max: 120
+            step: 5
+          g:
+            min: 5
+            max: 25
+            step: 5
+        answer: ceil(n * (1 + g / 100))
+        tolerance: 0
+        unit: items
+        explanation: Including historical growth avoids forecasts that always fall short.
+      - id: throughput
+        kind: single
+        prompt: What does throughput measure?
+        options:
+          - text: Items finished per unit of time
+            correct: true
+          - text: Hours worked
+          - text: Estimated story points
+          - text: The number of meetings
+        explanation: It is the basis for forecasting how much will get done.
+      - id: wip
+        kind: single
+        prompt: Cycle time is very long, and the team has many items started at once. Which lever is most direct?
+        options:
+          - text: "Limit work in progress: start less and finish more"
+            correct: true
+          - text: Work overtime
+          - text: Add more items to the sprint
+          - text: Switch board tools
+        explanation: With less work in progress and the same throughput, cycle time drops.
+      - id: compare-velocity
+        kind: single
+        prompt: Leadership publishes a velocity ranking across teams. What is the problem?
+        options:
+          - text: Each team estimates its own way, and the ranking leads to inflated estimates
+            correct: true
+          - text: "None: it motivates teams"
+          - text: Velocity is mandatory per the Guide
+          - text: It only works with one-month sprints
+        explanation: Velocity is not comparable across teams and stops being useful once it becomes a target.
+      - id: honest
+        kind: single
+        prompt: Which is an honest forecast?
+        options:
+          - text: '"Between 5 and 9 sprints; most likely 7. We will update it every sprint"'
+            correct: true
+          - text: '"In exactly 6 sprints"'
+          - text: "\"When it's ready\""
+          - text: '"As soon as possible"'
+        explanation: A range with its basis and a commitment to update it.
+      - id: age
+        kind: single
+        prompt: What is the point of looking at the age of work in progress?
+        options:
+          - text: Spotting stuck items in time
+            correct: true
+          - text: Measuring how much each person works
+          - text: Calculating velocity
+          - text: Deciding salaries
+        explanation: An item much older than the typical cycle time needs attention.
+      - id: flow-metrics
+        kind: multiple
+        prompt: Which are flow metrics?
+        options:
+          - text: Throughput
+            correct: true
+          - text: Cycle time
+            correct: true
+          - text: Work in progress
+            correct: true
+          - text: Work item age
+            correct: true
+          - text: Billable hours per person
+          - text: Number of emails sent
+        explanation: They describe how work moves and are hard to game.
+      - id: bad-uses
+        kind: multiple
+        prompt: Which uses of metrics make them useless?
+        options:
+          - text: Comparing velocity across teams
+            correct: true
+          - text: Setting velocity as a target
+            correct: true
+          - text: Using throughput to forecast
+          - text: Reviewing cycle time at the retrospective
+          - text: Updating the forecast every sprint
+        explanation: When a measure becomes a target, it stops measuring well.
+      - id: forecast-steps
+        kind: order
+        prompt: Put the steps for building an honest forecast in order.
+        steps:
+          - Gather the throughput of recent sprints
+          - Calculate the optimistic, likely and pessimistic scenarios
+          - Adjust for Product Backlog growth
+          - Communicate the range and its basis
+          - Update it at the end of every sprint
+        explanation: Data, scenarios, adjustment, communication and updating.
+      - id: wip-steps
+        kind: order
+        prompt: Put the steps for introducing a work-in-progress limit in order.
+        steps:
+          - Measure how many items are in progress and the cycle time
+          - Agree on a limit with the team
+          - Finish before starting new items
+          - Measure cycle time again after two sprints
+        explanation: Measure, agree, apply and check.
+      - id: cycle-fill
+        kind: fill
+        prompt: The time from starting an item to finishing it is called ___ time.
+        accept:
+          - cycle
+        explanation: It shows how long a typical item takes.
+      - id: montecarlo-fill
+        kind: fill
+        prompt: The technique that uses historical throughput to assign probabilities to each date is called Monte ___ simulation.
+        accept:
+          - Carlo
+        explanation: It simulates many possible futures with the team's real data.
+      - id: velocity-guide
+        kind: truefalse
+        prompt: Velocity and story points are part of the Scrum Guide.
+        answer: false
+        explanation: They are optional practices; the Guide does not prescribe specific metrics.

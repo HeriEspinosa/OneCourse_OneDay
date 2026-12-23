@@ -1,21 +1,23 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Pedidos y clientes
-    intro: 'Tablas: `Pedidos` (Pedido, Cliente, Importe) y `Clientes` (Código, Nombre, Segmento).'
-    itemsPerAttempt: 5
+    intro: Tienes las Tablas `Pedidos` (Pedido, Cliente, Importe) y `Clientes` (Código, Nombre, Segmento), y tu directora quiere las ventas por segmento. Responde 10 preguntas al azar sobre cómo cruzar tablas sin errores silenciosos.
+    itemsPerAttempt: 10
     items:
       - id: basic
         kind: single
-        prompt: '¿Qué fórmula trae el **Segmento** de cada pedido?'
+        prompt: ¿Qué fórmula trae el **Segmento** de cada pedido?
         options:
-          - { text: '`=BUSCARX([@Cliente]; Clientes[Código]; Clientes[Segmento])`', correct: true }
-          - { text: '`=BUSCARX(Clientes[Segmento]; [@Cliente]; Clientes[Código])`' }
-          - { text: '`=BUSCARX([@Cliente]; Clientes[Segmento]; Clientes[Código])`' }
-          - { text: '`=BUSCARX([@Importe]; Clientes[Código]; Clientes[Segmento])`' }
-        explanation: 'Orden: qué buscas, dónde lo buscas y qué devuelves.'
+          - text: "`=BUSCARX([@Cliente]; Clientes[Código]; Clientes[Segmento])`"
+            correct: true
+          - text: "`=BUSCARX(Clientes[Segmento]; [@Cliente]; Clientes[Código])`"
+          - text: "`=BUSCARX([@Cliente]; Clientes[Segmento]; Clientes[Código])`"
+          - text: "`=BUSCARX([@Importe]; Clientes[Código]; Clientes[Segmento])`"
+        explanation: "Orden: qué buscas, dónde lo buscas y qué devuelves."
       - id: default-match
         kind: truefalse
         prompt: Si omites el modo de coincidencia, BUSCARX busca una coincidencia exacta.
@@ -23,50 +25,169 @@ content:
         explanation: Es una diferencia clave con BUSCARV, cuyo valor por defecto es la coincidencia aproximada.
       - id: not-found
         kind: single
-        prompt: 'Algunos pedidos tienen clientes dados de baja y aparece `#N/D`. ¿Cómo muestras «Sin cliente» con BUSCARX?'
+        prompt: Algunos pedidos tienen clientes dados de baja y aparece `#N/D`. ¿Cómo muestras «Sin cliente» con BUSCARX?
         options:
-          - { text: 'Usar el cuarto argumento: `...; Clientes[Segmento]; "Sin cliente")`', correct: true }
-          - { text: 'Borrar los pedidos de esos clientes' }
-          - { text: 'Cambiar el modo de coincidencia a aproximada' }
-          - { text: 'Escribir «Sin cliente» a mano sobre cada error' }
+          - text: 'Usar el cuarto argumento: `...; Clientes[Segmento]; "Sin cliente")`'
+            correct: true
+          - text: Borrar los pedidos de esos clientes
+          - text: Cambiar el modo de coincidencia a aproximada
+          - text: Escribir «Sin cliente» a mano sobre cada error
         explanation: El argumento si_no_se_encuentra evita el error sin ocultar otros problemas como haría un SI.ERROR general.
       - id: tiers
         kind: single
-        prompt: 'Una tabla `Tramos` tiene Desde = 0, 1000, 5000, 10000 y su comisión. Para una venta de 7 200 quieres la comisión del tramo de 5 000. ¿Qué modo de coincidencia usas?'
+        prompt: Una tabla `Tramos` tiene Desde = 0, 1000, 5000, 10000 y su comisión. Para una venta de 7 200 quieres la comisión del tramo de 5 000. ¿Qué modo de coincidencia usas?
         options:
-          - { text: '`-1`: exacta o la siguiente menor', correct: true }
-          - { text: '`1`: exacta o la siguiente mayor' }
-          - { text: '`0`: exacta' }
-          - { text: '`2`: comodines' }
+          - text: "`-1`: exacta o la siguiente menor"
+            correct: true
+          - text: "`1`: exacta o la siguiente mayor"
+          - text: "`0`: exacta"
+          - text: "`2`: comodines"
         explanation: El tramo correcto es el mayor valor de Desde que no supera la venta.
       - id: vlookup-issues
         kind: multiple
-        prompt: '¿Qué problemas de `BUSCARV` resuelve BUSCARX?'
+        prompt: ¿Qué problemas de `BUSCARV` resuelve BUSCARX?
         options:
-          - { text: 'No poder devolver una columna situada a la izquierda', correct: true }
-          - { text: 'Romperse al insertar una columna en medio', correct: true }
-          - { text: 'Coincidencia aproximada por defecto', correct: true }
-          - { text: 'Que los datos tengan espacios sobrantes' }
+          - text: No poder devolver una columna situada a la izquierda
+            correct: true
+          - text: Romperse al insertar una columna en medio
+            correct: true
+          - text: Coincidencia aproximada por defecto
+            correct: true
+          - text: Que los datos tengan espacios sobrantes
         explanation: Los espacios sobrantes hay que limpiarlos con ESPACIOS; ninguna función de búsqueda lo hace sola.
       - id: spaces
         kind: fill
-        prompt: 'La función que elimina los espacios sobrantes de un texto se llama `________` en español (TRIM en inglés).'
-        accept: [ESPACIOS]
+        prompt: La función que elimina los espacios sobrantes de un texto se llama `________` en español (TRIM en inglés).
+        accept:
+          - ESPACIOS
         explanation: Limpiar los códigos antes de buscar evita fallos con valores que parecen iguales.
+      - id: silent-wrong
+        kind: single
+        prompt: Un informe con `BUSCARV(...; 3)` sin cuarto argumento muestra un crecimiento sorprendente en un segmento. ¿Qué sospechas?
+        options:
+          - text: Que la coincidencia aproximada asignó datos de otros clientes sin avisar
+            correct: true
+          - text: Que el segmento creció de verdad
+          - text: Que Excel tiene un error de cálculo
+          - text: Que faltan filas en la tabla de pedidos
+        explanation: Sin el cuarto argumento, `BUSCARV` busca de forma aproximada y puede devolver el valor de otra fila.
+      - id: duplicates
+        kind: single
+        prompt: El código C-014 aparece dos veces en la tabla Clientes con segmentos distintos. ¿Qué hace `BUSCARX`?
+        options:
+          - text: Devuelve el primero que encuentra y oculta el duplicado
+            correct: true
+          - text: Devuelve un error
+          - text: Devuelve ambos valores
+          - text: Suma los dos
+        explanation: Por eso hay que comprobar que la clave es única antes de cruzar.
+      - id: check-unique
+        kind: single
+        prompt: ¿Cómo compruebas que cada código aparece una sola vez en Clientes?
+        options:
+          - text: Con `=CONTAR.SI(Clientes[Código]; [@Código])`, que debe dar 1 en todas las filas
+            correct: true
+          - text: Ordenando la tabla
+          - text: Con `=SUMA(Clientes[Código])`
+          - text: Mirando el número total de filas
+        explanation: Cualquier fila con un resultado mayor que 1 indica un duplicado.
+      - id: count-missing
+        kind: single
+        prompt: Usas «Sin cliente» como valor de no encontrado. ¿Qué haces después?
+        options:
+          - text: Contar cuántos hay con `CONTAR.SI` e investigar cada caso
+            correct: true
+          - text: Borrar esas filas del informe
+          - text: Asignarles el segmento más frecuente
+          - text: "Nada: ya no hay errores"
+        explanation: Los no encontrados suelen revelar clientes nuevos o problemas en los datos maestros.
+      - id: search-last
+        kind: single
+        prompt: Una tabla de precios tiene varias filas por producto, ordenadas por fecha. Quieres el precio más reciente. ¿Qué argumento de `BUSCARX` usas?
+        options:
+          - text: "`modo_búsqueda` igual a `-1`, para buscar desde el último"
+            correct: true
+          - text: "`modo_coincidencia` igual a `2`"
+          - text: "`si_no_se_encuentra` igual a 0"
+          - text: "Ninguno: siempre devuelve el último"
+        explanation: Con `-1`, la búsqueda empieza por el final y devuelve la última coincidencia.
+      - id: by-name
+        kind: single
+        prompt: ¿Por qué es mejor cruzar por código de cliente que por nombre?
+        options:
+          - text: Porque los nombres cambian y se escriben de muchas formas, y el código es único
+            correct: true
+          - text: Porque los nombres ocupan más memoria
+          - text: Porque BUSCARX no admite texto
+          - text: Porque los códigos se ordenan mejor
+        explanation: Una clave única y estable evita coincidencias falsas y fallidas.
+      - id: validate-join
+        kind: multiple
+        prompt: ¿Qué comprobaciones haces después de cruzar las tablas?
+        options:
+          - text: Contar los no encontrados
+            correct: true
+          - text: Verificar que la suma por segmento coincide con el total de pedidos
+            correct: true
+          - text: Revisar algunos casos a mano
+            correct: true
+          - text: Ocultar las filas con error
+          - text: Borrar la tabla Clientes
+        explanation: Validar el cruce evita que un error silencioso llegue al informe.
+      - id: clean-keys
+        kind: multiple
+        prompt: ¿Qué problemas de las claves hacen que una búsqueda falle con datos que «se ven igual»?
+        options:
+          - text: Espacios al final
+            correct: true
+          - text: Números guardados como texto
+            correct: true
+          - text: Caracteres invisibles copiados de otro sistema
+            correct: true
+          - text: Que la tabla tenga encabezados
+          - text: Que la columna esté en negrita
+        explanation: Hay que limpiar con `ESPACIOS` y `LIMPIAR` y unificar los tipos antes de cruzar.
+      - id: join-steps
+        kind: order
+        prompt: Ordena un cruce de tablas fiable.
+        steps:
+          - Limpiar espacios y tipos de las claves
+          - Comprobar que no hay claves duplicadas en la tabla de búsqueda
+          - Cruzar con coincidencia exacta y un valor para no encontrados
+          - Contar e investigar los no encontrados
+          - Validar los totales
+        explanation: Preparar la clave, cruzar con seguridad y comprobar el resultado.
+      - id: tiers-steps
+        kind: order
+        prompt: Ordena cómo asignar comisiones por tramos con `BUSCARX`.
+        steps:
+          - Crear una tabla de tramos con el límite inferior de cada uno
+          - Ordenar los tramos de menor a mayor
+          - Usar `modo_coincidencia` igual a `-1`
+          - Comprobar un caso a mano, por ejemplo 7 200
+        explanation: La coincidencia «exacta o siguiente menor» devuelve el tramo cuyo límite inferior es el inmediato por debajo.
+      - id: xlookup-fill
+        kind: fill
+        prompt: La función de Microsoft 365 que sustituye a `BUSCARV` con coincidencia exacta por defecto es ___.
+        accept:
+          - BUSCARX
+          - XLOOKUP
+        explanation: También busca a la izquierda y gestiona los no encontrados.
   en:
     title: Orders and customers
-    intro: 'Tables: `Orders` (Order, Customer, Amount) and `Customers` (Code, Name, Segment).'
-    itemsPerAttempt: 5
+    intro: You have the `Orders` (Order, Customer, Amount) and `Customers` (Code, Name, Segment) Tables, and the director wants sales by segment. Answer 10 random questions on joining tables without silent errors.
+    itemsPerAttempt: 10
     items:
       - id: basic
         kind: single
-        prompt: 'Which formula brings each order''s **Segment**?'
+        prompt: Which formula brings each order's **Segment**?
         options:
-          - { text: '`=XLOOKUP([@Customer], Customers[Code], Customers[Segment])`', correct: true }
-          - { text: '`=XLOOKUP(Customers[Segment], [@Customer], Customers[Code])`' }
-          - { text: '`=XLOOKUP([@Customer], Customers[Segment], Customers[Code])`' }
-          - { text: '`=XLOOKUP([@Amount], Customers[Code], Customers[Segment])`' }
-        explanation: 'Order: what you look for, where you look for it and what you return.'
+          - text: "`=XLOOKUP([@Customer], Customers[Code], Customers[Segment])`"
+            correct: true
+          - text: "`=XLOOKUP(Customers[Segment], [@Customer], Customers[Code])`"
+          - text: "`=XLOOKUP([@Customer], Customers[Segment], Customers[Code])`"
+          - text: "`=XLOOKUP([@Amount], Customers[Code], Customers[Segment])`"
+        explanation: "Order: what you look for, where you look for it and what you return."
       - id: default-match
         kind: truefalse
         prompt: If you omit the match mode, XLOOKUP looks for an exact match.
@@ -74,33 +195,150 @@ content:
         explanation: That is a key difference from VLOOKUP, whose default is an approximate match.
       - id: not-found
         kind: single
-        prompt: 'Some orders belong to closed customers and `#N/A` shows up. How do you show "No customer" with XLOOKUP?'
+        prompt: Some orders belong to closed customers and `#N/A` shows up. How do you show "No customer" with XLOOKUP?
         options:
-          - { text: 'Use the fourth argument: `..., Customers[Segment], "No customer")`', correct: true }
-          - { text: 'Delete those customers'' orders' }
-          - { text: 'Switch the match mode to approximate' }
-          - { text: 'Type "No customer" by hand over each error' }
+          - text: 'Use the fourth argument: `..., Customers[Segment], "No customer")`'
+            correct: true
+          - text: Delete those customers' orders
+          - text: Switch the match mode to approximate
+          - text: Type "No customer" by hand over each error
         explanation: The if_not_found argument avoids the error without hiding other problems as a blanket IFERROR would.
       - id: tiers
         kind: single
-        prompt: 'A `Tiers` table has From = 0, 1000, 5000, 10000 and their commission. For a 7,200 sale you want the 5,000 tier''s commission. Which match mode do you use?'
+        prompt: A `Tiers` table has From = 0, 1000, 5000, 10000 and their commission. For a 7,200 sale you want the 5,000 tier's commission. Which match mode do you use?
         options:
-          - { text: '`-1`: exact or next smaller', correct: true }
-          - { text: '`1`: exact or next larger' }
-          - { text: '`0`: exact' }
-          - { text: '`2`: wildcards' }
+          - text: "`-1`: exact or next smaller"
+            correct: true
+          - text: "`1`: exact or next larger"
+          - text: "`0`: exact"
+          - text: "`2`: wildcards"
         explanation: The right tier is the largest From value that does not exceed the sale.
       - id: vlookup-issues
         kind: multiple
-        prompt: 'Which `VLOOKUP` problems does XLOOKUP solve?'
+        prompt: Which `VLOOKUP` problems does XLOOKUP solve?
         options:
-          - { text: 'Not being able to return a column to the left', correct: true }
-          - { text: 'Breaking when a column is inserted in between', correct: true }
-          - { text: 'Approximate match by default', correct: true }
-          - { text: 'Data with extra spaces' }
+          - text: Not being able to return a column to the left
+            correct: true
+          - text: Breaking when a column is inserted in between
+            correct: true
+          - text: Approximate match by default
+            correct: true
+          - text: Data with extra spaces
         explanation: Extra spaces must be cleaned with TRIM; no lookup function does it by itself.
       - id: spaces
         kind: fill
-        prompt: 'The function that removes extra spaces from text is called `____` in English (ESPACIOS in Spanish).'
-        accept: [TRIM]
+        prompt: The function that removes extra spaces from text is called `____` in English (ESPACIOS in Spanish).
+        accept:
+          - TRIM
         explanation: Cleaning codes before looking them up avoids failures with values that look the same.
+      - id: silent-wrong
+        kind: single
+        prompt: A report using `VLOOKUP(..., 3)` without a fourth argument shows surprising growth in one segment. What do you suspect?
+        options:
+          - text: The approximate match assigned other customers' data without warning
+            correct: true
+          - text: The segment really grew
+          - text: Excel has a calculation bug
+          - text: Rows are missing from the orders table
+        explanation: Without the fourth argument, `VLOOKUP` matches approximately and can return another row's value.
+      - id: duplicates
+        kind: single
+        prompt: Code C-014 appears twice in the Customers table with different segments. What does `XLOOKUP` do?
+        options:
+          - text: Returns the first one it finds and hides the duplicate
+            correct: true
+          - text: Returns an error
+          - text: Returns both values
+          - text: Adds them up
+        explanation: That is why you must check that the key is unique before joining.
+      - id: check-unique
+        kind: single
+        prompt: How do you check that each code appears only once in Customers?
+        options:
+          - text: With `=COUNTIF(Customers[Code], [@Code])`, which must return 1 on every row
+            correct: true
+          - text: By sorting the table
+          - text: With `=SUM(Customers[Code])`
+          - text: By looking at the total row count
+        explanation: Any row with a result greater than 1 indicates a duplicate.
+      - id: count-missing
+        kind: single
+        prompt: You use "No customer" as the not-found value. What do you do next?
+        options:
+          - text: Count them with `COUNTIF` and investigate each case
+            correct: true
+          - text: Delete those rows from the report
+          - text: Assign them the most common segment
+          - text: "Nothing: there are no more errors"
+        explanation: Missing matches often reveal new customers or problems in the master data.
+      - id: search-last
+        kind: single
+        prompt: A price table has several rows per product, sorted by date. You want the most recent price. Which `XLOOKUP` argument do you use?
+        options:
+          - text: "`search_mode` set to `-1`, to search from the last"
+            correct: true
+          - text: "`match_mode` set to `2`"
+          - text: "`if_not_found` set to 0"
+          - text: "None: it always returns the last"
+        explanation: With `-1`, the search starts from the end and returns the last match.
+      - id: by-name
+        kind: single
+        prompt: Why is it better to join on customer code rather than name?
+        options:
+          - text: Because names change and are written many ways, while the code is unique
+            correct: true
+          - text: Because names take up more memory
+          - text: Because XLOOKUP does not accept text
+          - text: Because codes sort better
+        explanation: A unique, stable key avoids false and failed matches.
+      - id: validate-join
+        kind: multiple
+        prompt: Which checks do you run after joining the tables?
+        options:
+          - text: Count the missing matches
+            correct: true
+          - text: Check that the sum by segment matches the order total
+            correct: true
+          - text: Review a few cases by hand
+            correct: true
+          - text: Hide the rows with errors
+          - text: Delete the Customers table
+        explanation: Validating the join keeps a silent error out of the report.
+      - id: clean-keys
+        kind: multiple
+        prompt: Which key problems make a lookup fail with data that "looks the same"?
+        options:
+          - text: Trailing spaces
+            correct: true
+          - text: Numbers stored as text
+            correct: true
+          - text: Invisible characters copied from another system
+            correct: true
+          - text: The table having headers
+          - text: The column being bold
+        explanation: Clean with `TRIM` and `CLEAN` and unify types before joining.
+      - id: join-steps
+        kind: order
+        prompt: Put a reliable table join in order.
+        steps:
+          - Clean spaces and types in the keys
+          - Check there are no duplicate keys in the lookup table
+          - Join with exact match and a not-found value
+          - Count and investigate the missing matches
+          - Validate the totals
+        explanation: Prepare the key, join safely and check the result.
+      - id: tiers-steps
+        kind: order
+        prompt: Put the steps for assigning tiered commissions with `XLOOKUP` in order.
+        steps:
+          - Create a tier table with each tier's lower limit
+          - Sort the tiers from lowest to highest
+          - Use `match_mode` set to `-1`
+          - Check one case by hand, for example 7,200
+        explanation: The "exact or next smaller" match returns the tier whose lower limit is immediately below.
+      - id: xlookup-fill
+        kind: fill
+        prompt: The Microsoft 365 function that replaces `VLOOKUP` with exact match by default is ___.
+        accept:
+          - XLOOKUP
+        explanation: It also looks to the left and handles missing values.

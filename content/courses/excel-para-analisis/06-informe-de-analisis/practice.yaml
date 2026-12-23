@@ -1,0 +1,413 @@
+type: SIMULATION
+content:
+  es:
+    title: ¿Por qué bajaron las ventas de octubre?
+    intro: "Viernes, 16:00. El gerente comercial te escribe: «Las ventas de octubre bajaron. Necesito saber por qué para el lunes». Tienes el archivo de ventas exportado del sistema, Excel con Microsoft 365 y un fin de semana por delante. Tu informe puede decidir recortes de presupuesto."
+    competencies:
+      - id: datos
+        label: Calidad de los datos
+      - id: analisis
+        label: Rigor del análisis
+      - id: comunicacion
+        label: Comunicación del resultado
+    start: pregunta
+    nodes:
+      pregunta:
+        text: Una tabla dinámica rápida muestra una caída del 18 % frente a septiembre. ¿Qué haces primero?
+        choices:
+          - text: Precisar la pregunta con el gerente (¿frente a qué referencia? ¿qué decisión depende de esto?) y comprobar los datos antes de concluir.
+            next: revision_datos
+            effects: &a1
+              analisis: 2
+              comunicacion: 1
+            feedback: Antes de explicar una caída, confirmas que es real y para qué se necesita.
+          - text: Enviar ya un gráfico con el titular «Las ventas caen un 18 %».
+            next: titular_alarma
+            effects: &a2
+              analisis: -2
+              comunicacion: -1
+            feedback: Un número llamativo sin comprobar puede desencadenar malas decisiones.
+          - text: Preguntar al asistente de IA de Excel «¿por qué bajaron las ventas?» y usar su respuesta.
+            next: respuesta_ia
+            effects: &a3
+              analisis: -1
+            feedback: El asistente puede ayudar, pero no sabe si tus datos están completos.
+      respuesta_ia:
+        text: "El asistente responde: «Las ventas cayeron un 18 % por una menor demanda en la región Norte» y propone un gráfico. ¿Qué haces?"
+        choices:
+          - text: Revisar qué datos y qué cálculo usó, y comprobar los totales contra el sistema antes de aceptar nada.
+            next: revision_datos
+            effects: &a4
+              datos: 2
+              analisis: 1
+            feedback: Tratas la sugerencia como una hipótesis que hay que verificar.
+          - text: "Copiar la respuesta en el correo al gerente: suena convincente."
+            next: final_grave
+            effects: &a5
+              analisis: -2
+              comunicacion: -2
+            feedback: Una explicación sin verificar se convierte en una decisión equivocada.
+          - text: Pedirle más gráficos para que el informe se vea completo.
+            next: titular_alarma
+            effects: &a6
+              comunicacion: -1
+            feedback: Más gráficos sobre una base sin comprobar no aportan rigor.
+      titular_alarma:
+        text: "El gerente responde en minutos: «¡Terrible! Convoco una reunión el lunes para recortar el marketing de la región Norte». ¿Qué haces?"
+        choices:
+          - text: "Escribirle de inmediato: «Antes de decidir, déjame verificar los datos; puede haber un problema de exportación»."
+            next: revision_datos
+            effects: &a7
+              comunicacion: 1
+              datos: 1
+            feedback: Corregir pronto un mensaje precipitado limita el daño.
+          - text: "Mantener la cifra: es lo que dice la tabla dinámica."
+            next: final_grave
+            effects: &a8
+              analisis: -2
+            feedback: Defiendes un resultado que nunca comprobaste.
+          - text: Añadir un desglose por región sobre los mismos datos para apoyar la reunión.
+            next: desglose_incompleto
+            effects: &a9
+              analisis: -1
+            feedback: Desglosas sin haber comprobado que los datos están completos.
+      revision_datos:
+        text: "Comparas el total del archivo con el del sistema contable: tu archivo tiene un 9 % menos. Parece que faltan los dos últimos días de octubre. ¿Qué haces?"
+        choices:
+          - text: Pedir la exportación completa, anotar la fecha de corte y repetir la comprobación de totales.
+            next: completo
+            effects: &a10
+              datos: 2
+            feedback: Trabajas con datos completos y documentados.
+          - text: Multiplicar todo por 1,09 para compensar la diferencia.
+            next: estimacion
+            effects: &a11
+              datos: -1
+            feedback: Un ajuste global supone que los días que faltan se parecen al resto, y no tiene por qué ser así.
+          - text: "Ignorarlo: un 9 % no cambia la conclusión."
+            next: desglose_incompleto
+            effects: &a12
+              datos: -2
+            feedback: Un 9 % de datos faltantes es la mitad de la caída que intentas explicar.
+      estimacion:
+        text: "El gerente pregunta: «¿Estos números son los del sistema?». ¿Qué respondes?"
+        choices:
+          - text: Reconocer que son una estimación, pedir la exportación completa y rehacer el análisis con los datos reales.
+            next: completo
+            effects: &a13
+              datos: 1
+              comunicacion: 1
+            feedback: La transparencia te devuelve al camino correcto.
+          - text: Decir que sí, para no generar dudas.
+            next: final_debil
+            effects: &a14
+              comunicacion: -2
+            feedback: Presentar una estimación como dato real compromete tu credibilidad.
+          - text: Explicar que es una estimación y marcarla claramente en el informe, sin pedir los datos completos.
+            next: final_util
+            effects: &a15
+              comunicacion: 1
+            feedback: Eres transparente con la limitación, pero podías tener los datos reales.
+      desglose_incompleto:
+        text: Con los datos incompletos, todas las regiones caen, sobre todo Norte, donde los últimos días del mes suelen tener ventas altas. ¿Qué concluyes?
+        choices:
+          - text: Sospechar de una caída tan uniforme, comprobar los datos y pedir la exportación completa.
+            next: completo
+            effects: &a16
+              datos: 1
+              analisis: 1
+            feedback: Un patrón demasiado uniforme suele indicar un problema de datos.
+          - text: Concluir que Norte es el problema y recomendar el recorte.
+            next: final_grave
+            effects: &a17
+              analisis: -2
+              comunicacion: -1
+            feedback: Culpas a una región de un efecto de datos incompletos.
+          - text: Enviar el desglose con la nota «datos posiblemente incompletos».
+            next: final_debil
+            effects: &a18
+              comunicacion: 0
+            feedback: La advertencia ayuda, pero entregas un análisis que sabes que puede ser erróneo.
+      completo:
+        text: Con los datos completos, la caída frente a septiembre es del 7 %. ¿Con qué referencia comparas?
+        choices:
+          - text: Con octubre del año anterior, y ajustando por días laborables.
+            next: comparacion
+            effects: &a19
+              analisis: 2
+            feedback: Eliminas la estacionalidad y el efecto del calendario.
+          - text: Informar ya del 7 % frente a septiembre.
+            next: final_debil
+            effects: &a20
+              analisis: -1
+            feedback: Septiembre y octubre no son comparables sin ajustar estacionalidad ni calendario.
+          - text: Con el promedio mensual del año.
+            next: comparacion
+            effects: &a21
+              analisis: 0
+            feedback: El promedio mezcla meses fuertes y débiles; sirve, pero no elimina la estacionalidad.
+      comparacion:
+        text: "Frente a octubre del año pasado, las ventas bajan un 2 %. Octubre tuvo un día laborable menos: por día laborable, las ventas están planas. ¿Qué haces?"
+        choices:
+          - text: Desglosar la variación por región, tienda, número de pedidos y ticket medio para ver si algo concreto la explica.
+            next: desglose
+            effects: &a22
+              analisis: 2
+            feedback: El desglose localiza el origen de la variación.
+          - text: Informar de que las ventas están planas y no hay nada que investigar.
+            next: final_util
+            effects: &a23
+              analisis: 0
+            feedback: La conclusión general es correcta, pero se te escapa un problema concreto.
+          - text: Atribuir toda la caída al día festivo sin revisar más.
+            next: final_debil
+            effects: &a24
+              analisis: -1
+            feedback: Explicas parte de la caída, pero no compruebas el resto.
+      desglose:
+        text: Todas las regiones están estables salvo una tienda cerrada por obras, que explica casi toda la caída. El ticket medio sube un 3 %. ¿Cómo presentas el resultado?
+        choices:
+          - text: Una hoja de resumen con el titular como conclusión, dos gráficos sencillos frente al año anterior y una nota de fuentes, fecha de corte y supuestos; datos y cálculos en otras hojas.
+            next: revision_final
+            effects: &a25
+              comunicacion: 2
+            feedback: El lector entiende la conclusión en segundos y puede auditar el detalle.
+          - text: Una hoja con quince gráficos y la tabla dinámica completa, para que se vea todo.
+            next: final_util
+            effects: &a26
+              comunicacion: -1
+            feedback: El análisis es correcto, pero la conclusión se pierde entre tanto detalle.
+          - text: Titular «Análisis de ventas de octubre» y todo el detalle debajo.
+            next: final_util
+            effects: &a27
+              comunicacion: -1
+            feedback: Un titular que describe el tema obliga al lector a sacar su propia conclusión.
+      revision_final:
+        text: "Lunes, 8:00. El gerente revisa el borrador y pide: «Empieza el eje del gráfico de barras en el 90 % para que se note más la recuperación». ¿Qué haces?"
+        choices:
+          - text: Mantener el eje de las barras en cero, explicar que cortarlo exagera las diferencias y ofrecer destacar la cifra clave con una etiqueta.
+            next: final_ideal
+            effects: &a28
+              comunicacion: 2
+              analisis: 1
+            feedback: Mantienes la honestidad visual y das una alternativa útil.
+          - text: "Hacer el cambio: es el gerente quien presenta."
+            next: final_debil
+            effects: &a29
+              comunicacion: -2
+            feedback: Un eje de barras cortado exagera las diferencias y resta credibilidad al informe.
+          - text: Cambiar a un gráfico de líneas con el eje rotulado con claridad, sin explicar el motivo.
+            next: final_util
+            effects: &a30
+              comunicacion: 0
+            feedback: Es una opción aceptable, pero pierdes la ocasión de explicar el criterio.
+      final_ideal:
+        text: Fin de la simulación.
+        ending:
+          title: Un informe que evita una mala decisión
+          text: Precisaste la pregunta, completaste los datos, comparaste con la referencia correcta, localizaste la causa y la comunicaste con un titular claro y gráficos honestos. El gerente cancela el recorte a la región Norte.
+          score: 1
+      final_util:
+        text: Fin de la simulación.
+        ending:
+          title: Útil, pero mejorable
+          text: "El análisis llega a una conclusión razonable, pero le falta algo: una causa concreta, datos completos o una presentación que haga evidente la conclusión."
+          score: 0.7
+      final_debil:
+        text: Fin de la simulación.
+        ending:
+          title: Conclusión poco fiable
+          text: Comparaste con una referencia engañosa, presentaste estimaciones como datos o aceptaste un gráfico que distorsiona. El informe puede llevar a una decisión equivocada.
+          score: 0.4
+      final_grave:
+        text: Fin de la simulación.
+        ending:
+          title: Un recorte basado en datos incompletos
+          text: Una cifra sin verificar llegó a dirección y se recortó el presupuesto de una región que no tenía la culpa. La caída era, en gran parte, un problema de datos.
+          score: 0.15
+  en:
+    title: Why did October sales drop?
+    intro: 'Friday, 16:00. The sales manager writes to you: "October sales dropped. I need to know why by Monday." You have the sales file exported from the system, Excel with Microsoft 365 and a weekend ahead. Your report may drive budget cuts.'
+    competencies:
+      - id: datos
+        label: Data quality
+      - id: analisis
+        label: Analytical rigor
+      - id: comunicacion
+        label: Communicating the result
+    start: pregunta
+    nodes:
+      pregunta:
+        text: A quick PivotTable shows an 18% drop versus September. What do you do first?
+        choices:
+          - text: Sharpen the question with the manager (against which baseline? which decision depends on this?) and check the data before concluding.
+            next: revision_datos
+            effects: *a1
+            feedback: Before explaining a drop, you confirm it is real and what it is needed for.
+          - text: Send a chart right away headlined "Sales fall 18%."
+            next: titular_alarma
+            effects: *a2
+            feedback: A striking, unchecked number can trigger bad decisions.
+          - text: Ask Excel's AI assistant "why did sales drop?" and use its answer.
+            next: respuesta_ia
+            effects: *a3
+            feedback: The assistant can help, but it does not know whether your data is complete.
+      respuesta_ia:
+        text: 'The assistant replies: "Sales fell 18% because of lower demand in the North region" and suggests a chart. What do you do?'
+        choices:
+          - text: Review which data and calculation it used, and check totals against the system before accepting anything.
+            next: revision_datos
+            effects: *a4
+            feedback: You treat the suggestion as a hypothesis to verify.
+          - text: "Copy the answer into the email to the manager: it sounds convincing."
+            next: final_grave
+            effects: *a5
+            feedback: An unverified explanation turns into a wrong decision.
+          - text: Ask it for more charts so the report looks complete.
+            next: titular_alarma
+            effects: *a6
+            feedback: More charts on an unchecked base add no rigor.
+      titular_alarma:
+        text: "The manager replies within minutes: \"Terrible! I'm calling a meeting on Monday to cut the North region's marketing.\" What do you do?"
+        choices:
+          - text: 'Write back immediately: "Before deciding, let me verify the data; there may be an export problem."'
+            next: revision_datos
+            effects: *a7
+            feedback: Correcting a hasty message early limits the damage.
+          - text: "Stand by the number: it is what the PivotTable says."
+            next: final_grave
+            effects: *a8
+            feedback: You defend a result you never checked.
+          - text: Add a breakdown by region on the same data to support the meeting.
+            next: desglose_incompleto
+            effects: *a9
+            feedback: You break it down without checking the data is complete.
+      revision_datos:
+        text: "You compare the file's total with the accounting system's: your file is 9% lower. The last two days of October seem to be missing. What do you do?"
+        choices:
+          - text: Request the complete export, note the cutoff date and rerun the total check.
+            next: completo
+            effects: *a10
+            feedback: You work with complete, documented data.
+          - text: Multiply everything by 1.09 to make up the difference.
+            next: estimacion
+            effects: *a11
+            feedback: A blanket adjustment assumes the missing days look like the rest, which need not be true.
+          - text: "Ignore it: 9% does not change the conclusion."
+            next: desglose_incompleto
+            effects: *a12
+            feedback: A 9% data gap is half the drop you are trying to explain.
+      estimacion:
+        text: "The manager asks: \"Are these the system's numbers?\" How do you answer?"
+        choices:
+          - text: Admit they are an estimate, request the complete export and redo the analysis with the real data.
+            next: completo
+            effects: *a13
+            feedback: Transparency puts you back on the right track.
+          - text: Say yes, so as not to raise doubts.
+            next: final_debil
+            effects: *a14
+            feedback: Presenting an estimate as real data compromises your credibility.
+          - text: Explain it is an estimate and label it clearly in the report, without requesting the complete data.
+            next: final_util
+            effects: *a15
+            feedback: You are honest about the limitation, but the real data was within reach.
+      desglose_incompleto:
+        text: With the incomplete data, every region drops, especially North, where the last days of the month usually have high sales. What do you conclude?
+        choices:
+          - text: Grow suspicious of such a uniform drop, check the data and request the complete export.
+            next: completo
+            effects: *a16
+            feedback: An overly uniform pattern often points to a data problem.
+          - text: Conclude that North is the problem and recommend the cut.
+            next: final_grave
+            effects: *a17
+            feedback: You blame a region for an effect of incomplete data.
+          - text: Send the breakdown with the note "data possibly incomplete."
+            next: final_debil
+            effects: *a18
+            feedback: The warning helps, but you deliver an analysis you know may be wrong.
+      completo:
+        text: With complete data, the drop versus September is 7%. Which baseline do you compare against?
+        choices:
+          - text: Against October last year, adjusting for working days.
+            next: comparacion
+            effects: *a19
+            feedback: You remove seasonality and calendar effects.
+          - text: Report the 7% versus September now.
+            next: final_debil
+            effects: *a20
+            feedback: September and October are not comparable without adjusting for seasonality and calendar.
+          - text: Against the year's monthly average.
+            next: comparacion
+            effects: *a21
+            feedback: The average mixes strong and weak months; it helps, but it does not remove seasonality.
+      comparacion:
+        text: "Versus October last year, sales are down 2%. October had one fewer working day: per working day, sales are flat. What do you do?"
+        choices:
+          - text: Break down the change by region, store, number of orders and average ticket to see whether something specific explains it.
+            next: desglose
+            effects: *a22
+            feedback: The breakdown pinpoints the source of the change.
+          - text: Report that sales are flat and there is nothing to investigate.
+            next: final_util
+            effects: *a23
+            feedback: The overall conclusion is right, but you miss a specific problem.
+          - text: Attribute the whole drop to the holiday without looking further.
+            next: final_debil
+            effects: *a24
+            feedback: You explain part of the drop, but you do not check the rest.
+      desglose:
+        text: Every region is stable except one store closed for renovation, which explains almost the entire drop. The average ticket is up 3%. How do you present the result?
+        choices:
+          - text: A summary sheet with the headline as the conclusion, two simple charts versus last year and a note on sources, cutoff date and assumptions; data and calculations on other sheets.
+            next: revision_final
+            effects: *a25
+            feedback: The reader grasps the conclusion in seconds and can audit the detail.
+          - text: A sheet with fifteen charts and the full PivotTable, so everything is visible.
+            next: final_util
+            effects: *a26
+            feedback: The analysis is right, but the conclusion gets lost in all the detail.
+          - text: Headline "October sales analysis" with all the detail below.
+            next: final_util
+            effects: *a27
+            feedback: A headline that describes the topic forces the reader to draw their own conclusion.
+      revision_final:
+        text: "Monday, 8:00. The manager reviews the draft and asks: \"Start the bar chart's axis at 90% so the recovery stands out more.\" What do you do?"
+        choices:
+          - text: Keep the bar axis at zero, explain that truncating it exaggerates differences and offer to highlight the key number with a label.
+            next: final_ideal
+            effects: *a28
+            feedback: You keep the chart honest and offer a useful alternative.
+          - text: "Make the change: the manager is the one presenting."
+            next: final_debil
+            effects: *a29
+            feedback: A truncated bar axis exaggerates differences and undermines the report's credibility.
+          - text: Switch to a line chart with a clearly labeled axis, without explaining why.
+            next: final_util
+            effects: *a30
+            feedback: It is an acceptable option, but you miss the chance to explain the reasoning.
+      final_ideal:
+        text: End of the simulation.
+        ending:
+          title: A report that prevents a bad decision
+          text: You sharpened the question, completed the data, compared with the right baseline, found the cause and communicated it with a clear headline and honest charts. The manager cancels the cut to the North region.
+          score: 1
+      final_util:
+        text: End of the simulation.
+        ending:
+          title: Useful, but could be better
+          text: "The analysis reaches a reasonable conclusion but lacks something: a specific cause, complete data or a presentation that makes the conclusion obvious."
+          score: 0.7
+      final_debil:
+        text: End of the simulation.
+        ending:
+          title: An unreliable conclusion
+          text: You compared with a misleading baseline, presented estimates as data or accepted a distorting chart. The report may lead to a wrong decision.
+          score: 0.4
+      final_grave:
+        text: End of the simulation.
+        ending:
+          title: A cut based on incomplete data
+          text: An unverified number reached leadership, and a region that was not to blame lost budget. The drop was largely a data problem.
+          score: 0.15

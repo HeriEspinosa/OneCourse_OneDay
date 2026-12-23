@@ -1,51 +1,72 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Calcula el valor
-    intro: Los números cambian en cada intento. Usa los del enunciado.
-    itemsPerAttempt: 5
+    intro: Tu cliente dice que tu servicio es caro comparado con «no hacer nada». Responde 10 preguntas al azar sobre cómo traducir el precio en valor con los números del propio cliente; los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: net-savings
         kind: numeric
-        prompt: 'Un software cuesta **{precio} USD al mes** y le ahorra al cliente **{horas} horas** de trabajo mensuales. Si la hora de trabajo cuesta **{costo} USD**, ¿cuál es el ahorro neto mensual del cliente, en USD?'
+        prompt: Un software cuesta **{precio} USD al mes** y le ahorra al cliente **{horas} horas** de trabajo mensuales. Si la hora de trabajo cuesta **{costo} USD**, ¿cuál es el ahorro neto mensual del cliente, en USD?
         vars:
-          precio: { min: 200, max: 400, step: 50 }
-          horas: { min: 30, max: 60, step: 5 }
-          costo: { min: 15, max: 30 }
+          precio:
+            min: 200
+            max: 400
+            step: 50
+          horas:
+            min: 30
+            max: 60
+            step: 5
+          costo:
+            min: 15
+            max: 30
         answer: horas * costo - precio
         tolerance: 0.5
         unit: USD
-        explanation: 'Ahorro neto = horas ahorradas × costo por hora − precio mensual.'
+        explanation: Ahorro neto = horas ahorradas × costo por hora − precio mensual.
       - id: cost-per-use
         kind: numeric
-        prompt: 'Un equipo cuesta **{precio} USD**, dura **{anios} años** y se usa **{usos} veces al año**. ¿Cuál es su costo por uso, en USD? (redondea a 2 decimales)'
+        prompt: Un equipo cuesta **{precio} USD**, dura **{anios} años** y se usa **{usos} veces al año**. ¿Cuál es su costo por uso, en USD? (redondea a 2 decimales)
         vars:
-          precio: { min: 600, max: 3000, step: 100 }
-          anios: { min: 2, max: 6 }
-          usos: { min: 100, max: 400, step: 50 }
+          precio:
+            min: 600
+            max: 3000
+            step: 100
+          anios:
+            min: 2
+            max: 6
+          usos:
+            min: 100
+            max: 400
+            step: 50
         answer: round(precio / (anios * usos), 2)
         tolerance: 0.01
         unit: USD
-        explanation: 'Costo por uso = precio ÷ (años × usos por año).'
+        explanation: Costo por uso = precio ÷ (años × usos por año).
       - id: first-step
         kind: single
         prompt: La clienta dice «está caro». ¿Qué haces primero para hablar de valor?
         options:
-          - { text: Preguntar con qué lo está comparando y cuánto le cuesta hoy su problema, correct: true }
-          - { text: Ofrecer un descuento para no perder la venta }
-          - { text: Enumerar todas las funciones del producto }
-          - { text: Cambiar de tema y volver al precio más tarde }
+          - text: Preguntar con qué lo está comparando y cuánto le cuesta hoy su problema
+            correct: true
+          - text: Ofrecer un descuento para no perder la venta
+          - text: Enumerar todas las funciones del producto
+          - text: Cambiar de tema y volver al precio más tarde
         explanation: Sin conocer su comparación ni sus números, no puedes construir el valor.
       - id: quantifiable
         kind: multiple
         prompt: ¿Cuáles son ejemplos de valor que puedes cuantificar con el cliente?
         options:
-          - { text: Horas de trabajo ahorradas, correct: true }
-          - { text: Ventas perdidas que se evitan, correct: true }
-          - { text: Errores o devoluciones que se reducen, correct: true }
-          - { text: Que la interfaz tiene colores modernos }
+          - text: Horas de trabajo ahorradas
+            correct: true
+          - text: Ventas perdidas que se evitan
+            correct: true
+          - text: Errores o devoluciones que se reducen
+            correct: true
+          - text: Que la interfaz tiene colores modernos
         explanation: El valor cuantificable se expresa en tiempo, dinero o riesgo para el cliente.
       - id: features
         kind: truefalse
@@ -61,50 +82,192 @@ content:
           - Conectar la solución con ese costo
           - Presentar el precio como inversión frente a ese costo
         explanation: Primero el problema y su costo; el precio llega al final, ya en contexto.
+      - id: breakdown-cost
+        kind: numeric
+        prompt: Un cliente tuvo **{a} averías** al año. Cada una deja una furgoneta **{d} días** parada, sin facturar **{f} USD** por día. ¿Cuántos USD al año pierde en ingresos por averías?
+        vars:
+          a:
+            min: 10
+            max: 40
+            step: 1
+          d:
+            min: 1
+            max: 4
+            step: 1
+          f:
+            min: 200
+            max: 600
+            step: 50
+        answer: a * d * f
+        tolerance: 1
+        unit: USD
+        explanation: Ingresos perdidos = averías × días parados × facturación diaria.
+      - id: payback-months
+        kind: numeric
+        prompt: Tu solución cuesta **{p} USD** y le ahorra al cliente **{b} USD** al mes. ¿En cuántos meses la recupera? (redondea a 1 decimal)
+        vars:
+          p:
+            min: 2000
+            max: 20000
+            step: 500
+          b:
+            min: 300
+            max: 3000
+            step: 100
+        answer: round(p / b, 1)
+        tolerance: 0.1
+        unit: meses
+        explanation: Recuperación = precio ÷ beneficio mensual.
+      - id: features-vs-results
+        kind: single
+        prompt: El cliente dice «muy bonito, pero sigue siendo caro» después de una presentación de funciones. ¿Qué faltó?
+        options:
+          - text: Traducir las funciones a dinero con los números del cliente
+            correct: true
+          - text: Enseñar más funciones
+          - text: Ofrecer un descuento
+          - text: Una presentación más larga
+        explanation: El cliente piensa en dinero; las funciones solo convencen cuando se conectan con un resultado medible.
+      - id: prudent
+        kind: single
+        prompt: Tu servicio reduce las averías un 60 % en clientes parecidos. ¿Con qué porcentaje calculas el ahorro?
+        options:
+          - text: Con uno algo menor, por ejemplo el 50 %, y lo dices en voz alta
+            correct: true
+          - text: Con el 80 %, para que impresione
+          - text: Con el 60 % sin explicar de dónde sale
+          - text: "Sin porcentaje: el cliente ya lo intuye"
+        explanation: Un supuesto prudente y explícito es más creíble y resiste mejor la revisión de finanzas.
+      - id: unit
+        kind: single
+        prompt: Un cliente decide su presupuesto por empleado. ¿Cómo expresas el valor?
+        options:
+          - text: En costo y ahorro por empleado
+            correct: true
+          - text: En ahorro anual total sin desglosar
+          - text: En número de funciones
+          - text: En precio por licencia corporativa
+        explanation: Hablar en la unidad con la que decide el cliente facilita la comparación y la aprobación.
+      - id: written
+        kind: single
+        prompt: El cliente confirma tus cálculos en la reunión. ¿Qué haces después?
+        options:
+          - text: Enviarle el cálculo por escrito para que lo defienda ante quien aprueba
+            correct: true
+          - text: "Nada: ya está convencido"
+          - text: Enviar una propuesta sin el cálculo
+          - text: Esperar a que pida el documento
+        explanation: Tu interlocutor suele tener que convencer a otra persona; necesita el cálculo por escrito.
+      - id: free-option
+        kind: single
+        prompt: El cliente compara tu precio con su hoja de cálculo «gratuita». ¿Qué cuantificas?
+        options:
+          - text: Lo que le cuesta hoy la hoja de cálculo en tiempo, errores y ventas perdidas
+            correct: true
+          - text: El precio de una licencia de hojas de cálculo
+          - text: El número de funciones que le faltan a la hoja
+          - text: "Nada: no se puede competir con lo gratuito"
+        explanation: La opción «gratis» casi nunca es gratis; hacer visible su costo cambia la comparación.
+      - id: three-questions
+        kind: multiple
+        prompt: ¿Cuáles son las tres preguntas del valor?
+        options:
+          - text: ¿Cuánto tiempo pierde?
+            correct: true
+          - text: ¿Cuánto dinero deja de ganar?
+            correct: true
+          - text: ¿Cuánto le cuestan los errores o riesgos?
+            correct: true
+          - text: ¿Cuántas funciones necesita?
+          - text: ¿Qué opina de tu marca?
+        explanation: Tiempo, dinero e impacto de los errores convierten el problema en cifras.
+      - id: build-case
+        kind: order
+        prompt: Ordena cómo construir el cálculo de valor con el cliente.
+        steps:
+          - Preguntar por tiempo, dinero y errores
+          - Escribir los números del cliente
+          - Calcular el costo actual del problema
+          - Aplicar un supuesto prudente de mejora
+          - Restar el precio para obtener el ahorro neto
+          - Confirmar cada número con el cliente
+        explanation: Construido con el cliente y confirmado, el cálculo pasa a ser suyo.
+      - id: net-fill
+        kind: fill
+        prompt: Horas ahorradas × costo por hora − precio mensual da el ahorro ___ mensual.
+        accept:
+          - neto
+        explanation: El ahorro neto descuenta el precio de la solución del beneficio bruto.
+      - id: cpu-fill
+        kind: fill
+        prompt: Dividir el precio entre los años de vida y los usos por año da el costo por ___.
+        accept:
+          - uso
+        explanation: Expresar un precio alto como costo por uso suele cambiar la percepción.
   en:
     title: Calculate the value
-    intro: The numbers change on every attempt. Use the ones in the question.
-    itemsPerAttempt: 5
+    intro: Your customer says your service is expensive compared with "doing nothing." Answer 10 random questions on translating price into value with the customer's own numbers; the numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
       - id: net-savings
         kind: numeric
-        prompt: 'A software costs **{precio} USD per month** and saves the customer **{horas} hours** of work per month. If one work hour costs **{costo} USD**, what is the customer''s net monthly saving, in USD?'
+        prompt: A software costs **{precio} USD per month** and saves the customer **{horas} hours** of work per month. If one work hour costs **{costo} USD**, what is the customer's net monthly saving, in USD?
         vars:
-          precio: { min: 200, max: 400, step: 50 }
-          horas: { min: 30, max: 60, step: 5 }
-          costo: { min: 15, max: 30 }
+          precio:
+            min: 200
+            max: 400
+            step: 50
+          horas:
+            min: 30
+            max: 60
+            step: 5
+          costo:
+            min: 15
+            max: 30
         answer: horas * costo - precio
         tolerance: 0.5
         unit: USD
-        explanation: 'Net saving = hours saved × hourly cost − monthly price.'
+        explanation: Net saving = hours saved × hourly cost − monthly price.
       - id: cost-per-use
         kind: numeric
-        prompt: 'A piece of equipment costs **{precio} USD**, lasts **{anios} years** and is used **{usos} times a year**. What is its cost per use, in USD? (round to 2 decimals)'
+        prompt: A piece of equipment costs **{precio} USD**, lasts **{anios} years** and is used **{usos} times a year**. What is its cost per use, in USD? (round to 2 decimals)
         vars:
-          precio: { min: 600, max: 3000, step: 100 }
-          anios: { min: 2, max: 6 }
-          usos: { min: 100, max: 400, step: 50 }
+          precio:
+            min: 600
+            max: 3000
+            step: 100
+          anios:
+            min: 2
+            max: 6
+          usos:
+            min: 100
+            max: 400
+            step: 50
         answer: round(precio / (anios * usos), 2)
         tolerance: 0.01
         unit: USD
-        explanation: 'Cost per use = price ÷ (years × uses per year).'
+        explanation: Cost per use = price ÷ (years × uses per year).
       - id: first-step
         kind: single
         prompt: The customer says "it's expensive". What do you do first to talk about value?
         options:
-          - { text: Ask what she is comparing it with and what her problem costs her today, correct: true }
-          - { text: Offer a discount so you don't lose the sale }
-          - { text: List every feature of the product }
-          - { text: Change the subject and come back to price later }
-        explanation: Without knowing her comparison and her numbers, you cannot build value.
+          - text: Ask what the customer is comparing it with and what their problem costs them today
+            correct: true
+          - text: Offer a discount so you don't lose the sale
+          - text: List every feature of the product
+          - text: Change the subject and come back to price later
+        explanation: Without knowing their comparison and their numbers, you cannot build value.
       - id: quantifiable
         kind: multiple
         prompt: Which are examples of value you can quantify with the customer?
         options:
-          - { text: Work hours saved, correct: true }
-          - { text: Lost sales that are avoided, correct: true }
-          - { text: Fewer errors or returns, correct: true }
-          - { text: The interface has modern colors }
+          - text: Work hours saved
+            correct: true
+          - text: Lost sales that are avoided
+            correct: true
+          - text: Fewer errors or returns
+            correct: true
+          - text: The interface has modern colors
         explanation: Quantifiable value is expressed in time, money or risk for the customer.
       - id: features
         kind: truefalse
@@ -120,3 +283,125 @@ content:
           - Connect the solution to that cost
           - Present the price as an investment against that cost
         explanation: First the problem and its cost; price comes last, already in context.
+      - id: breakdown-cost
+        kind: numeric
+        prompt: A customer had **{a} breakdowns** a year. Each one leaves a van out of service for **{d} days**, losing **{f} USD** in billing per day. How many USD a year does it lose in revenue to breakdowns?
+        vars:
+          a:
+            min: 10
+            max: 40
+            step: 1
+          d:
+            min: 1
+            max: 4
+            step: 1
+          f:
+            min: 200
+            max: 600
+            step: 50
+        answer: a * d * f
+        tolerance: 1
+        unit: USD
+        explanation: Lost revenue = breakdowns × days out of service × daily billing.
+      - id: payback-months
+        kind: numeric
+        prompt: Your solution costs **{p} USD** and saves the customer **{b} USD** a month. In how many months do they recover it? (round to 1 decimal)
+        vars:
+          p:
+            min: 2000
+            max: 20000
+            step: 500
+          b:
+            min: 300
+            max: 3000
+            step: 100
+        answer: round(p / b, 1)
+        tolerance: 0.1
+        unit: months
+        explanation: Payback = price ÷ monthly benefit.
+      - id: features-vs-results
+        kind: single
+        prompt: The customer says "very nice, but it's still expensive" after a feature presentation. What was missing?
+        options:
+          - text: Translating the features into money with the customer's numbers
+            correct: true
+          - text: Showing more features
+          - text: Offering a discount
+          - text: A longer presentation
+        explanation: The customer thinks in money; features only persuade when connected to a measurable result.
+      - id: prudent
+        kind: single
+        prompt: Your service cuts breakdowns by 60% at similar customers. Which percentage do you use to calculate savings?
+        options:
+          - text: A slightly lower one, such as 50%, and you say so out loud
+            correct: true
+          - text: 80%, to impress
+          - text: 60% without explaining where it comes from
+          - text: "None: the customer can sense it"
+        explanation: A prudent, explicit assumption is more credible and holds up better under finance's review.
+      - id: unit
+        kind: single
+        prompt: A customer sets budgets per employee. How do you express value?
+        options:
+          - text: As cost and savings per employee
+            correct: true
+          - text: As total annual savings with no breakdown
+          - text: As the number of features
+          - text: As a price per corporate license
+        explanation: Speaking in the unit the customer decides with makes comparison and approval easier.
+      - id: written
+        kind: single
+        prompt: The customer confirms your calculations in the meeting. What do you do next?
+        options:
+          - text: Send the calculation in writing so they can defend it to the approver
+            correct: true
+          - text: "Nothing: they are already convinced"
+          - text: Send a proposal without the calculation
+          - text: Wait for them to ask for the document
+        explanation: Your contact usually has to convince someone else and needs the calculation in writing.
+      - id: free-option
+        kind: single
+        prompt: The customer compares your price with their "free" spreadsheet. What do you quantify?
+        options:
+          - text: What the spreadsheet costs them today in time, errors and lost sales
+            correct: true
+          - text: The price of a spreadsheet license
+          - text: The number of features the spreadsheet lacks
+          - text: "Nothing: you cannot compete with free"
+        explanation: The "free" option is almost never free; making its cost visible changes the comparison.
+      - id: three-questions
+        kind: multiple
+        prompt: What are the three value questions?
+        options:
+          - text: How much time do they lose?
+            correct: true
+          - text: How much money do they fail to earn?
+            correct: true
+          - text: How much do errors or risks cost them?
+            correct: true
+          - text: How many features do they need?
+          - text: What do they think of your brand?
+        explanation: Time, money and the impact of errors turn the problem into numbers.
+      - id: build-case
+        kind: order
+        prompt: Put the steps for building the value calculation with the customer in order.
+        steps:
+          - Ask about time, money and errors
+          - Write down the customer's numbers
+          - Calculate the current cost of the problem
+          - Apply a prudent improvement assumption
+          - Subtract the price to get net savings
+          - Confirm each number with the customer
+        explanation: Built with the customer and confirmed, the calculation becomes theirs.
+      - id: net-fill
+        kind: fill
+        prompt: Hours saved × cost per hour − monthly price gives the monthly ___ savings.
+        accept:
+          - net
+        explanation: Net savings subtract the solution's price from the gross benefit.
+      - id: cpu-fill
+        kind: fill
+        prompt: Dividing the price by years of life and uses per year gives the cost per ___.
+        accept:
+          - use
+        explanation: Expressing a high price as cost per use often changes the perception.

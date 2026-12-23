@@ -1,50 +1,77 @@
 type: QUIZ
 settings:
-  minTimeSec: 40
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: ¿Cuánto hay que vender?
-    intro: Los números cambian en cada intento.
-    itemsPerAttempt: 5
+    intro: Te ofrecen abrir un segundo local con nuevos costos fijos. Responde 10 preguntas al azar sobre punto de equilibrio, utilidad objetivo y margen de seguridad; los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: units
         kind: numeric
-        prompt: 'Tus costos fijos son **{fijos} USD** al mes. Vendes a **{precio} USD** por unidad con un costo variable de **{variable} USD**. ¿Cuántas unidades al mes necesitas para llegar al punto de equilibrio? (redondea hacia arriba)'
+        prompt: Tus costos fijos son **{fijos} USD** al mes. Vendes a **{precio} USD** por unidad con un costo variable de **{variable} USD**. ¿Cuántas unidades al mes necesitas para llegar al punto de equilibrio? (redondea hacia arriba)
         vars:
-          fijos: { min: 3000, max: 20000, step: 500 }
-          precio: { min: 12, max: 40 }
-          variable: { min: 3, max: 10 }
+          fijos:
+            min: 3000
+            max: 20000
+            step: 500
+          precio:
+            min: 12
+            max: 40
+          variable:
+            min: 3
+            max: 10
         answer: ceil(fijos / max(precio - variable, 1))
         tolerance: 0
         unit: unidades
-        explanation: 'Equilibrio = costos fijos ÷ (precio − costo variable), redondeado hacia arriba.'
+        explanation: Equilibrio = costos fijos ÷ (precio − costo variable), redondeado hacia arriba.
       - id: sales
         kind: numeric
-        prompt: 'Tus costos fijos son **{fijos} USD** al mes y tu razón de contribución es del **{razon} %**. ¿Cuántos USD tienes que vender al mes para no perder dinero?'
+        prompt: Tus costos fijos son **{fijos} USD** al mes y tu razón de contribución es del **{razon} %**. ¿Cuántos USD tienes que vender al mes para no perder dinero?
         vars:
-          fijos: { min: 4000, max: 30000, step: 1000 }
-          razon: { min: 20, max: 80, step: 5 }
+          fijos:
+            min: 4000
+            max: 30000
+            step: 1000
+          razon:
+            min: 20
+            max: 80
+            step: 5
         answer: round(fijos / (razon / 100), 2)
         tolerance: 1
         unit: USD
-        explanation: 'Equilibrio en ventas = costos fijos ÷ razón de contribución.'
+        explanation: Equilibrio en ventas = costos fijos ÷ razón de contribución.
       - id: target
         kind: numeric
-        prompt: 'Costos fijos: **{fijos} USD**. Contribución por unidad: **{contribucion} USD**. Quieres ganar **{utilidad} USD** este mes. ¿Cuántas unidades necesitas vender? (redondea hacia arriba)'
+        prompt: "Costos fijos: **{fijos} USD**. Contribución por unidad: **{contribucion} USD**. Quieres ganar **{utilidad} USD** este mes. ¿Cuántas unidades necesitas vender? (redondea hacia arriba)"
         vars:
-          fijos: { min: 5000, max: 15000, step: 500 }
-          contribucion: { min: 5, max: 25 }
-          utilidad: { min: 1000, max: 8000, step: 500 }
+          fijos:
+            min: 5000
+            max: 15000
+            step: 500
+          contribucion:
+            min: 5
+            max: 25
+          utilidad:
+            min: 1000
+            max: 8000
+            step: 500
         answer: ceil((fijos + utilidad) / contribucion)
         tolerance: 0
         unit: unidades
-        explanation: 'Unidades = (costos fijos + utilidad objetivo) ÷ contribución unitaria.'
+        explanation: Unidades = (costos fijos + utilidad objetivo) ÷ contribución unitaria.
       - id: new-hire
         kind: numeric
-        prompt: 'Contratas a alguien por **{sueldo} USD** al mes. Cada unidad contribuye **{contribucion} USD**. ¿Cuántas unidades más al mes necesitas vender para cubrir ese costo? (redondea hacia arriba)'
+        prompt: Contratas a alguien por **{sueldo} USD** al mes. Cada unidad contribuye **{contribucion} USD**. ¿Cuántas unidades más al mes necesitas vender para cubrir ese costo? (redondea hacia arriba)
         vars:
-          sueldo: { min: 800, max: 3000, step: 100 }
-          contribucion: { min: 4, max: 20 }
+          sueldo:
+            min: 800
+            max: 3000
+            step: 100
+          contribucion:
+            min: 4
+            max: 20
         answer: ceil(sueldo / contribucion)
         tolerance: 0
         unit: unidades
@@ -58,54 +85,193 @@ content:
         kind: multiple
         prompt: ¿Qué cambios bajan el punto de equilibrio en unidades?
         options:
-          - { text: 'Subir el precio sin perder ventas', correct: true }
-          - { text: 'Reducir el costo variable por unidad', correct: true }
-          - { text: 'Reducir costos fijos', correct: true }
-          - { text: 'Contratar más personal fijo' }
+          - text: Subir el precio sin perder ventas
+            correct: true
+          - text: Reducir el costo variable por unidad
+            correct: true
+          - text: Reducir costos fijos
+            correct: true
+          - text: Contratar más personal fijo
         explanation: Más contribución por unidad o menos costos fijos reducen las unidades necesarias.
+      - id: safety
+        kind: numeric
+        prompt: Vendes **{v} unidades** al mes y tu punto de equilibrio es de **{e} unidades**. ¿Cuál es tu margen de seguridad, en %? (redondea a 1 decimal)
+        vars:
+          v:
+            min: 800
+            max: 2000
+            step: 50
+          e:
+            min: 300
+            max: 750
+            step: 25
+        answer: round((v - e) / v * 100, 1)
+        tolerance: 0.1
+        unit: "%"
+        explanation: Margen de seguridad = (ventas actuales − ventas de equilibrio) ÷ ventas actuales × 100.
+      - id: daily
+        kind: single
+        prompt: ¿Por qué conviene traducir el punto de equilibrio a una cifra diaria, como «13 cajas al día»?
+        options:
+          - text: Porque es más fácil compararla con la demanda real y detectar si es irrealista
+            correct: true
+          - text: Porque así el equilibrio baja
+          - text: Porque los bancos lo exigen
+          - text: "No conviene: el mensual es suficiente"
+        explanation: Una cifra concreta y pequeña se puede contrastar con lo que vende un puesto, un local o un vendedor en un día.
+      - id: validate-demand
+        kind: single
+        prompt: El nuevo local necesita 340 cajas al mes para no perder dinero. ¿Qué haces antes de firmar el alquiler?
+        options:
+          - text: Probar la demanda en la zona, por ejemplo con un puesto temporal, y compararla con el equilibrio
+            correct: true
+          - text: "Firmar: con un buen producto, la demanda llegará"
+          - text: Bajar el precio para vender más
+          - text: Contratar más personal para vender más
+        explanation: Validar la demanda antes de comprometer costos fijos evita apostar a ciegas.
+      - id: leverage
+        kind: single
+        prompt: Un negocio tiene costos fijos altos y una contribución alta por unidad. ¿Qué implica?
+        options:
+          - text: Gana mucho al superar el equilibrio, pero pierde rápido si las ventas caen
+            correct: true
+          - text: No tiene riesgo
+          - text: Su equilibrio es siempre bajo
+          - text: Debe bajar precios
+        explanation: "Es el apalancamiento operativo: más costos fijos amplifican tanto las ganancias como las pérdidas."
+      - id: fixed-to-variable
+        kind: single
+        prompt: La demanda de un mercado nuevo es incierta. ¿Qué estrategia reduce el riesgo?
+        options:
+          - text: Convertir costos fijos en variables, por ejemplo con comisiones o socios de distribución
+            correct: true
+          - text: Firmar un alquiler a cinco años para conseguir mejor precio
+          - text: Contratar un equipo completo desde el principio
+          - text: Comprar todo el inventario del año por adelantado
+        explanation: "Con costos variables, si vendes poco también pagas poco: el equilibrio baja y el riesgo también."
+      - id: break-even-cash
+        kind: single
+        prompt: Tu negocio supera el punto de equilibrio contable cada mes. ¿Garantiza eso que no te quedarás sin efectivo?
+        options:
+          - text: "No: si cobras tarde o compras inventario por adelantado, puedes quedarte sin caja"
+            correct: true
+          - text: Sí, siempre
+          - text: Sí, si tienes un buen contador
+          - text: Solo si vendes al contado
+        explanation: El equilibrio mide resultados, no caja; los plazos de cobro y pago deciden el efectivo disponible.
+      - id: fixed-list
+        kind: multiple
+        prompt: ¿Qué costos fijos debes incluir al calcular el equilibrio de un local nuevo?
+        options:
+          - text: Alquiler
+            correct: true
+          - text: Sueldos base del personal del local
+            correct: true
+          - text: Servicios, seguros y suscripciones
+            correct: true
+          - text: Materia prima de cada caja
+          - text: Comisión de pago por venta
+        explanation: "La materia prima y las comisiones son variables: forman parte de la contribución, no de los fijos."
+      - id: new-location
+        kind: order
+        prompt: Ordena el análisis antes de abrir un segundo local.
+        steps:
+          - Listar todos los costos fijos nuevos
+          - Calcular la contribución por unidad
+          - Calcular el punto de equilibrio y traducirlo a una cifra diaria
+          - Validar la demanda real en la zona
+          - "Decidir: abrir, buscar una alternativa con menos costos fijos o esperar"
+        explanation: Del costo a la cifra de equilibrio, y de la cifra a la evidencia de demanda antes de decidir.
+      - id: be-sales
+        kind: order
+        prompt: Ordena el cálculo del punto de equilibrio en ventas de una tienda con muchos productos.
+        steps:
+          - Calcular la contribución total del periodo
+          - Dividirla entre las ventas para obtener la razón de contribución
+          - Sumar los costos fijos del periodo
+          - Dividir los costos fijos entre la razón de contribución
+        explanation: Con muchos productos, la razón de contribución promedio permite calcular el equilibrio en dinero.
+      - id: be-fill
+        kind: fill
+        prompt: El nivel de ventas en el que la contribución cubre exactamente los costos fijos es el punto de ___.
+        accept:
+          - equilibrio
+        explanation: Por debajo hay pérdida; por encima, cada unidad extra es utilidad.
+      - id: safety-fill
+        kind: fill
+        prompt: Cuánto pueden caer tus ventas actuales antes de entrar en pérdidas se llama margen de ___.
+        accept:
+          - seguridad
+        explanation: "Es un indicador de riesgo: cuanto menor, más vulnerable es el negocio a una caída de ventas."
   en:
     title: How much do you need to sell?
-    intro: Numbers change on every attempt.
-    itemsPerAttempt: 5
+    intro: You are offered a second location with new fixed costs. Answer 10 random questions on break-even, target profit and margin of safety; the numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
       - id: units
         kind: numeric
-        prompt: 'Your fixed costs are **{fijos} USD** a month. You sell at **{precio} USD** per unit with a variable cost of **{variable} USD**. How many units a month do you need to break even? (round up)'
+        prompt: Your fixed costs are **{fijos} USD** a month. You sell at **{precio} USD** per unit with a variable cost of **{variable} USD**. How many units a month do you need to break even? (round up)
         vars:
-          fijos: { min: 3000, max: 20000, step: 500 }
-          precio: { min: 12, max: 40 }
-          variable: { min: 3, max: 10 }
+          fijos:
+            min: 3000
+            max: 20000
+            step: 500
+          precio:
+            min: 12
+            max: 40
+          variable:
+            min: 3
+            max: 10
         answer: ceil(fijos / max(precio - variable, 1))
         tolerance: 0
         unit: units
-        explanation: 'Break-even = fixed costs ÷ (price − variable cost), rounded up.'
+        explanation: Break-even = fixed costs ÷ (price − variable cost), rounded up.
       - id: sales
         kind: numeric
-        prompt: 'Your fixed costs are **{fijos} USD** a month and your contribution ratio is **{razon}%**. How many USD do you need to sell each month not to lose money?'
+        prompt: Your fixed costs are **{fijos} USD** a month and your contribution ratio is **{razon}%**. How many USD do you need to sell each month not to lose money?
         vars:
-          fijos: { min: 4000, max: 30000, step: 1000 }
-          razon: { min: 20, max: 80, step: 5 }
+          fijos:
+            min: 4000
+            max: 30000
+            step: 1000
+          razon:
+            min: 20
+            max: 80
+            step: 5
         answer: round(fijos / (razon / 100), 2)
         tolerance: 1
         unit: USD
-        explanation: 'Break-even sales = fixed costs ÷ contribution ratio.'
+        explanation: Break-even sales = fixed costs ÷ contribution ratio.
       - id: target
         kind: numeric
-        prompt: 'Fixed costs: **{fijos} USD**. Contribution per unit: **{contribucion} USD**. You want to earn **{utilidad} USD** this month. How many units do you need to sell? (round up)'
+        prompt: "Fixed costs: **{fijos} USD**. Contribution per unit: **{contribucion} USD**. You want to earn **{utilidad} USD** this month. How many units do you need to sell? (round up)"
         vars:
-          fijos: { min: 5000, max: 15000, step: 500 }
-          contribucion: { min: 5, max: 25 }
-          utilidad: { min: 1000, max: 8000, step: 500 }
+          fijos:
+            min: 5000
+            max: 15000
+            step: 500
+          contribucion:
+            min: 5
+            max: 25
+          utilidad:
+            min: 1000
+            max: 8000
+            step: 500
         answer: ceil((fijos + utilidad) / contribucion)
         tolerance: 0
         unit: units
-        explanation: 'Units = (fixed costs + target profit) ÷ unit contribution.'
+        explanation: Units = (fixed costs + target profit) ÷ unit contribution.
       - id: new-hire
         kind: numeric
-        prompt: 'You hire someone for **{sueldo} USD** a month. Each unit contributes **{contribucion} USD**. How many more units a month do you need to sell to cover that cost? (round up)'
+        prompt: You hire someone for **{sueldo} USD** a month. Each unit contributes **{contribucion} USD**. How many more units a month do you need to sell to cover that cost? (round up)
         vars:
-          sueldo: { min: 800, max: 3000, step: 100 }
-          contribucion: { min: 4, max: 20 }
+          sueldo:
+            min: 800
+            max: 3000
+            step: 100
+          contribucion:
+            min: 4
+            max: 20
         answer: ceil(sueldo / contribucion)
         tolerance: 0
         unit: units
@@ -119,8 +285,123 @@ content:
         kind: multiple
         prompt: Which changes lower the break-even point in units?
         options:
-          - { text: 'Raising the price without losing sales', correct: true }
-          - { text: 'Cutting the variable cost per unit', correct: true }
-          - { text: 'Cutting fixed costs', correct: true }
-          - { text: 'Hiring more fixed staff' }
+          - text: Raising the price without losing sales
+            correct: true
+          - text: Cutting the variable cost per unit
+            correct: true
+          - text: Cutting fixed costs
+            correct: true
+          - text: Hiring more fixed staff
         explanation: More contribution per unit or lower fixed costs reduce the units needed.
+      - id: safety
+        kind: numeric
+        prompt: You sell **{v} units** a month, and your break-even point is **{e} units**. What is your margin of safety, in %? (round to 1 decimal)
+        vars:
+          v:
+            min: 800
+            max: 2000
+            step: 50
+          e:
+            min: 300
+            max: 750
+            step: 25
+        answer: round((v - e) / v * 100, 1)
+        tolerance: 0.1
+        unit: "%"
+        explanation: Margin of safety = (current sales − break-even sales) ÷ current sales × 100.
+      - id: daily
+        kind: single
+        prompt: Why is it useful to translate break-even into a daily figure, such as "13 boxes a day"?
+        options:
+          - text: Because it is easier to compare with real demand and spot whether it is unrealistic
+            correct: true
+          - text: Because it lowers break-even
+          - text: Because banks require it
+          - text: "It is not: the monthly figure is enough"
+        explanation: A concrete, small number can be checked against what a stand, a store or a salesperson sells in a day.
+      - id: validate-demand
+        kind: single
+        prompt: The new location needs 340 boxes a month to avoid losing money. What do you do before signing the lease?
+        options:
+          - text: Test demand in the area, for example with a temporary stand, and compare it with break-even
+            correct: true
+          - text: "Sign: with a good product, demand will come"
+          - text: Lower the price to sell more
+          - text: Hire more staff to sell more
+        explanation: Validating demand before committing fixed costs avoids betting blind.
+      - id: leverage
+        kind: single
+        prompt: A business has high fixed costs and high contribution per unit. What does that imply?
+        options:
+          - text: It earns a lot once past break-even but loses money fast if sales drop
+            correct: true
+          - text: It carries no risk
+          - text: Its break-even is always low
+          - text: It should lower prices
+        explanation: "This is operating leverage: more fixed costs amplify both gains and losses."
+      - id: fixed-to-variable
+        kind: single
+        prompt: Demand in a new market is uncertain. Which strategy reduces risk?
+        options:
+          - text: Turn fixed costs into variable ones, for example with commissions or distribution partners
+            correct: true
+          - text: Sign a five-year lease to get a better price
+          - text: Hire a full team from the start
+          - text: Buy the whole year's inventory upfront
+        explanation: "With variable costs, if you sell little you also pay little: break-even drops, and so does risk."
+      - id: break-even-cash
+        kind: single
+        prompt: Your business passes accounting break-even every month. Does that guarantee you will not run out of cash?
+        options:
+          - text: "No: if you collect late or buy inventory upfront, you can run out of cash"
+            correct: true
+          - text: Yes, always
+          - text: Yes, if you have a good accountant
+          - text: Only if you sell for cash
+        explanation: Break-even measures results, not cash; collection and payment terms decide how much cash you have.
+      - id: fixed-list
+        kind: multiple
+        prompt: Which fixed costs must you include when calculating a new location's break-even?
+        options:
+          - text: Rent
+            correct: true
+          - text: Base salaries of the location's staff
+            correct: true
+          - text: Utilities, insurance and subscriptions
+            correct: true
+          - text: Raw materials for each box
+          - text: Payment fee per sale
+        explanation: "Raw materials and fees are variable: they belong in contribution, not in fixed costs."
+      - id: new-location
+        kind: order
+        prompt: Put the analysis before opening a second location in order.
+        steps:
+          - List every new fixed cost
+          - Calculate contribution per unit
+          - Calculate break-even and translate it into a daily figure
+          - Validate real demand in the area
+          - "Decide: open, look for an alternative with fewer fixed costs or wait"
+        explanation: From cost to the break-even figure, and from the figure to evidence of demand before deciding.
+      - id: be-sales
+        kind: order
+        prompt: Put the calculation of break-even sales for a store with many products in order.
+        steps:
+          - Calculate total contribution for the period
+          - Divide it by sales to get the contribution ratio
+          - Add up the period's fixed costs
+          - Divide fixed costs by the contribution ratio
+        explanation: With many products, the average contribution ratio lets you calculate break-even in money.
+      - id: be-fill
+        kind: fill
+        prompt: The level of sales at which contribution exactly covers fixed costs is the ___ point.
+        accept:
+          - break-even
+          - breakeven
+          - break even
+        explanation: Below it there is a loss; above it, every extra unit is profit.
+      - id: safety-fill
+        kind: fill
+        prompt: How far your current sales can fall before you start losing money is called the margin of ___.
+        accept:
+          - safety
+        explanation: "It is a risk indicator: the smaller it is, the more vulnerable the business is to a sales drop."
