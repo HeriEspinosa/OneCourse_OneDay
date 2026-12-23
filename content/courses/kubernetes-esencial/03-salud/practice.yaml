@@ -2,157 +2,485 @@ type: SIMULATION
 content:
   es:
     title: Guardia de viernes
-    intro: 'Estás de guardia. Son las 21:00 del viernes y la alerta dice: «la API de reservas responde errores 503». Tienes acceso con kubectl al namespace de producción.'
+    intro: "Estás de guardia. Son las 21:00 del viernes y la alerta dice: «la API de reservas responde errores 503». Hace una hora, el proveedor de nube hizo mantenimiento en los nodos y los Pods se reprogramaron. Tienes acceso con kubectl al namespace de producción."
     competencies:
-      - { id: diagnostico, label: Diagnóstico }
-      - { id: fiabilidad, label: Fiabilidad }
+      - id: diagnostico
+        label: Diagnóstico
+      - id: fiabilidad
+        label: Fiabilidad
+      - id: recursos
+        label: Dimensionamiento de recursos
     start: inicio
     nodes:
       inicio:
-        text: '`kubectl get pods` muestra los 3 Pods de la API en `CrashLoopBackOff`, con 14 reinicios. ¿Qué haces primero?'
+        text: "`kubectl get pods` muestra los 3 Pods de la API en `CrashLoopBackOff`, con 14 reinicios. ¿Qué haces primero?"
         choices:
-          - text: 'Ejecutar `kubectl describe pod` y `kubectl logs <pod> --previous` para ver por qué termina el proceso.'
+          - text: Ejecutar `kubectl describe pod` y `kubectl logs <pod> --previous` para ver por qué termina el proceso.
             next: causa
-            effects: { diagnostico: 2 }
+            effects: &a1
+              diagnostico: 2
             feedback: Los logs del contenedor que acaba de morir suelen decir la causa exacta.
-          - text: 'Borrar los Pods para que se creen de nuevo.'
+          - text: Borrar los Pods para que se creen de nuevo.
             next: borrar
-            effects: { diagnostico: -1 }
-          - text: 'Escalar a 10 réplicas.'
-            next: borrar
-            effects: { diagnostico: -2 }
+            effects: &a2
+              diagnostico: -1
+            feedback: Los Pods nuevos heredan el mismo problema y pierdes la evidencia de los anteriores.
+          - text: Hacer `kubectl rollout undo` por si la última versión es la culpable.
+            next: rollback
+            effects: &a3
+              diagnostico: -1
+              fiabilidad: 1
+            feedback: Volver atrás es útil cuando el fallo viene de un despliegue, pero hoy no ha habido ninguno.
       borrar:
-        text: 'Los Pods nuevos vuelven a `CrashLoopBackOff` en un minuto. Sigues sin saber por qué.'
+        text: Los Pods nuevos entran en `CrashLoopBackOff` en menos de un minuto. ¿Qué haces ahora?
         choices:
-          - text: 'Revisar `describe` y `logs --previous`.'
+          - text: Revisar `logs --previous` y los eventos de uno de los Pods nuevos.
             next: causa
-            effects: { diagnostico: 1 }
-          - text: 'Reiniciar los nodos del clúster.'
-            next: final_caos
-            effects: { diagnostico: -2, fiabilidad: -2 }
+            effects: &a4
+              diagnostico: 2
+            feedback: "Vuelves al método: evidencia antes de actuar."
+          - text: Subir las réplicas a 6 para tener más Pods disponibles.
+            next: escalar_ciego
+            effects: &a5
+              fiabilidad: -1
+              diagnostico: -1
+            feedback: Seis Pods que fallan por la misma causa no atienden más tráfico que tres.
+          - text: Reiniciar los nodos del clúster.
+            next: escalar_ciego
+            effects: &a6
+              fiabilidad: -2
+            feedback: Afectas a todos los servicios del clúster sin saber todavía qué falla.
+      rollback:
+        text: El `rollout undo` termina, pero los Pods de la revisión anterior también entran en `CrashLoopBackOff`. ¿Qué haces?
+        choices:
+          - text: "Dejar de probar versiones y leer `logs --previous`: el problema no está en el código."
+            next: causa
+            effects: &a7
+              diagnostico: 2
+            feedback: Si dos versiones fallan igual, la causa está en el entorno.
+          - text: Volver a una revisión todavía más antigua.
+            next: borrar
+            effects: &a8
+              diagnostico: -1
+              fiabilidad: -1
+            feedback: Repites la misma hipótesis sin datos nuevos.
+          - text: Aumentar `initialDelaySeconds` de la liveness por si las sondas matan los Pods demasiado pronto.
+            next: sondas_parche
+            effects: &a9
+              diagnostico: -1
+            feedback: Sin mirar el código de salida, no sabes si las sondas tienen algo que ver.
+      escalar_ciego:
+        text: Ahora hay más Pods fallando y los eventos repiten `Back-off restarting failed container`. El equipo de producto pregunta cuándo volverá el servicio. ¿Qué haces?
+        choices:
+          - text: Volver a las réplicas originales y leer `logs --previous` de un Pod.
+            next: causa
+            effects: &a10
+              diagnostico: 2
+              fiabilidad: 1
+            feedback: Deshaces lo que no ayudaba y buscas la causa.
+          - text: Relajar las sondas para que Kubernetes deje de reiniciar los Pods.
+            next: sondas_parche
+            effects: &a11
+              diagnostico: -1
+            feedback: Las sondas no causan un proceso que termina por sí solo.
+          - text: Dejar la API caída hasta que el equipo de desarrollo la revise el lunes.
+            next: final_desastre
+            effects: &a12
+              fiabilidad: -3
+            feedback: Un fin de semana sin reservas es un incidente mucho mayor que el original.
+      sondas_parche:
+        text: "Cambias las sondas, pero `describe` sigue mostrando `Exit Code: 1`: el proceso termina solo, sin que la liveness lo mate. ¿Qué haces?"
+        choices:
+          - text: Revertir el cambio de sondas y leer `logs --previous`.
+            next: causa
+            effects: &a13
+              diagnostico: 2
+            feedback: El código de salida indica que la aplicación falla al arrancar.
+          - text: Eliminar las sondas por completo y leer los logs.
+            next: causa
+            effects: &a14
+              diagnostico: 1
+              fiabilidad: -1
+            feedback: "Llegas a los logs, pero dejas los Pods sin sondas: tendrás que restaurarlas."
+          - text: Esperar a que el back-off se estabilice solo.
+            next: final_desastre
+            effects: &a15
+              fiabilidad: -3
+              diagnostico: -2
+            feedback: El back-off solo alarga las esperas entre reinicios; el servicio sigue caído toda la noche.
       causa:
-        text: 'Los logs dicen «Error: STRIPE_API_KEY no está definida». El despliegue de las 20:45 renombró el Secret y el Deployment apunta al nombre viejo. ¿Qué haces?'
+        text: 'Los logs dicen: `password authentication failed for user "api"`. El equipo de seguridad rotó la contraseña de la base de datos a las 20:30 en el gestor de secretos, y los Pods la leen como variable de entorno desde el Secret `db-credentials`. ¿Qué haces?'
         choices:
-          - text: 'Ejecutar `kubectl rollout undo` para recuperar el servicio ya y, después, corregir la referencia al Secret con calma en un despliegue revisado.'
-            next: oom
-            effects: { fiabilidad: 2, diagnostico: 1 }
-            feedback: Primero restaurar, después corregir. Recuperar el servicio es la prioridad.
-          - text: 'Editar el Deployment en vivo con `kubectl edit` y pegar la clave real como variable de entorno.'
-            next: oom
-            effects: { fiabilidad: -1 }
-            feedback: Funciona, pero la clave queda en texto plano en el manifiesto y el cambio no está en Git.
-      oom:
-        text: 'Servicio recuperado. El lunes notas que un Pod se reinicia cada pocas horas con `OOMKilled`. Su límite de memoria es 512Mi y el uso crece de forma constante desde el arranque.'
+          - text: Revisar el estado del ExternalSecret que sincroniza `db-credentials` desde el gestor.
+            next: secreto
+            effects: &a16
+              diagnostico: 2
+            feedback: Compruebas si el Secret del clúster contiene de verdad la contraseña nueva.
+          - text: Editar el Secret a mano con la contraseña nueva copiada del gestor.
+            next: secreto_manual
+            effects: &a17
+              fiabilidad: 1
+              diagnostico: -1
+            feedback: Puede devolver el servicio rápido, pero no sabes por qué falló la sincronización.
+          - text: Pedir que restauren la contraseña anterior en la base de datos.
+            next: recuperacion
+            effects: &a18
+              fiabilidad: 1
+              diagnostico: -1
+            feedback: El servicio vuelve, pero deshaces una rotación de seguridad sin entender el fallo.
+      secreto:
+        text: "El ExternalSecret muestra `SecretSyncedError`: el permiso del clúster para leer el gestor de secretos caducó ayer. El Secret conserva la contraseña antigua y, al reprogramarse tras el mantenimiento, los Pods arrancaron con ella. ¿Qué haces?"
         choices:
-          - text: 'Subir el límite de forma temporal para ganar margen, abrir una incidencia para investigar la fuga con perfiles de memoria y añadir una alerta de reinicios.'
-            next: sondas
-            effects: { fiabilidad: 2, diagnostico: 1 }
-          - text: 'Quitar el límite de memoria del contenedor.'
-            next: sondas
-            effects: { fiabilidad: -2 }
-            feedback: Sin límite, la fuga puede agotar la memoria del nodo y afectar a otros servicios.
-      sondas:
-        text: 'Para el postmortem revisas las sondas: la `livenessProbe` comprueba la conexión a PostgreSQL. ¿Qué propones?'
+          - text: Renovar el permiso en el repositorio de infraestructura, forzar la resincronización y reiniciar los Pods de forma progresiva.
+            next: recuperacion
+            effects: &a19
+              diagnostico: 2
+              fiabilidad: 2
+            feedback: Corriges la causa raíz y el Secret vuelve a estar gestionado.
+          - text: Crear el Secret a mano para recuperar el servicio y abrir un ticket para el permiso.
+            next: secreto_manual
+            effects: &a20
+              fiabilidad: 1
+            feedback: Mitigas rápido, pero dejas un Secret fuera de la gestión habitual.
+          - text: Escalar al equipo de seguridad y esperar su respuesta sin mitigar.
+            next: recuperacion
+            effects: &a21
+              fiabilidad: -2
+            feedback: Seguridad responde dos horas después; todo ese tiempo, la API no acepta reservas.
+      secreto_manual:
+        text: Con el Secret editado a mano, los Pods arrancan y la API vuelve. El permiso caducado sigue sin renovar. ¿Qué haces antes de cerrar la noche?
         choices:
-          - text: 'Que la liveness compruebe solo el propio proceso y que la readiness refleje si puede atender peticiones, para que una caída de la base de datos no reinicie todos los Pods.'
-            next: final_ideal
-            effects: { fiabilidad: 2 }
-          - text: 'Dejarla así: si no hay base de datos, mejor reiniciar.'
+          - text: Renovar el permiso, comprobar que el ExternalSecret se sincroniza y documentar el cambio manual en el incidente.
+            next: recuperacion
+            effects: &a22
+              fiabilidad: 2
+              diagnostico: 1
+            feedback: El Secret vuelve a estar gestionado y queda constancia de lo que hiciste.
+          - text: Dejar el Secret manual y que el lunes lo revise otra persona.
+            next: recuperacion
+            effects: &a23
+              fiabilidad: -1
+            feedback: La próxima rotación volverá a fallar igual si nadie renueva el permiso.
+          - text: Pegar la contraseña en el canal del incidente para que el equipo la tenga a mano.
             next: final_fragil
-            effects: { fiabilidad: -1 }
+            effects: &a24
+              fiabilidad: -3
+            feedback: Una credencial de producción en un chat obliga a otra rotación y abre un incidente de seguridad.
+      recuperacion:
+        text: "La API de reservas funciona. Mientras cierras, otro equipo avisa: su servicio de informes, en Node.js con límite de 512 MiB, se reinicia con `OOMKilled` cada 3–4 horas. Alguien propone subir el límite a 4 GiB. ¿Qué haces?"
+        choices:
+          - text: Revisar la evolución de la memoria y tomar un perfil antes de tocar el límite.
+            next: memoria
+            effects: &a25
+              recursos: 2
+              diagnostico: 1
+            feedback: Una subida lenta y constante suele indicar una fuga o un runtime sin ajustar.
+          - text: Subir el límite a 4 GiB con requests iguales.
+            next: memoria_inflada
+            effects: &a26
+              recursos: -2
+            feedback: Reservas 4 GiB por Pod sin saber si la fuga simplemente tardará más en llegar.
+          - text: Quitar el límite de memoria.
+            next: memoria_inflada
+            effects: &a27
+              recursos: -3
+              fiabilidad: -1
+            feedback: Sin límite, la fuga puede agotar la memoria del nodo y afectar a otros servicios.
+      memoria_inflada:
+        text: Con el cambio, dos Pods de otros servicios quedan en `Pending` por falta de memoria en los nodos, y la memoria del servicio de informes sigue subiendo. ¿Qué haces?
+        choices:
+          - text: Revertir el cambio y analizar la memoria con un perfil.
+            next: memoria
+            effects: &a28
+              recursos: 2
+            feedback: Rectificas y vuelves a buscar la causa con datos.
+          - text: Pedir nodos más grandes para que quepa todo.
+            next: cierre
+            effects: &a29
+              recursos: -2
+            feedback: Pagas más infraestructura para alimentar una fuga.
+          - text: "Dejarlo así: los Pods `Pending` se resolverán solos."
+            next: final_fragil
+            effects: &a30
+              recursos: -2
+              fiabilidad: -2
+            feedback: Los Pods pendientes no arrancan hasta que haya memoria libre, y nadie la va a liberar.
+      memoria:
+        text: Las métricas muestran que la memoria sube de 300 a 512 MiB en unas cuatro horas. El perfil revela una caché sin tamaño máximo, y el heap de V8 no está limitado. ¿Qué cambias?
+        choices:
+          - text: Limitar la caché a 5000 entradas, fijar `--max-old-space-size=384` y ajustar requests a 512Mi y límite a 640Mi según el uso medido.
+            next: cierre
+            effects: &a31
+              recursos: 3
+              diagnostico: 1
+            feedback: Corriges la fuga y alineas el runtime con el límite del contenedor.
+          - text: Fijar requests y límite en 640Mi sin tocar la caché.
+            next: cierre
+            effects: &a32
+              recursos: 1
+            feedback: Ganas margen y una clase Guaranteed, pero la fuga sigue ahí.
+          - text: Crear un CronJob que reinicie el servicio cada noche.
+            next: cierre
+            effects: &a33
+              recursos: -1
+              fiabilidad: -1
+            feedback: Ocultas el síntoma y añades reinicios programados a un servicio que no los necesita.
+      cierre:
+        text: Lunes, 10:00. Los dos servicios están estables. ¿Cómo cierras la guardia?
+        choices:
+          - text: "Postmortem con acciones con responsable: alerta sobre el estado de sincronización de los ExternalSecrets, ensayo de rotación en preproducción y runbook de diagnóstico."
+            next: final_ideal
+            effects: &a34
+              diagnostico: 2
+              fiabilidad: 1
+            feedback: La próxima rotación fallida avisará antes de que caiga ningún Pod.
+          - text: Un resumen breve del incidente en el canal del equipo.
+            next: final_bueno
+            effects: &a35
+              diagnostico: 1
+            feedback: El equipo se entera, pero sin acciones nada impide que se repita.
+          - text: "Nada: el servicio funciona y el lunes hay otras prioridades."
+            next: final_fragil
+            effects: &a36
+              diagnostico: -2
+            feedback: El permiso volverá a caducar y la alerta seguirá sin existir.
       final_ideal:
         text: Fin de la guardia.
         ending:
-          title: Incidente resuelto y aprendido
-          text: 'Diagnosticaste con datos, restauraste con una vuelta atrás, protegiste el nodo frente a la fuga y corregiste las sondas para que el próximo fallo de una dependencia no se convierta en una cascada de reinicios.'
+          title: Guardia ejemplar
+          text: Diagnosticaste con evidencia, corregiste la causa raíz de ambos incidentes, mantuviste los secretos bajo gestión y dejaste alertas que adelantarán el próximo fallo.
           score: 1
+      final_bueno:
+        text: Fin de la guardia.
+        ending:
+          title: Servicio recuperado, aprendizaje a medias
+          text: Los servicios funcionan y entiendes qué pasó, pero sin acciones preventivas la próxima rotación o fuga puede repetir el incidente.
+          score: 0.7
       final_fragil:
         text: Fin de la guardia.
         ending:
-          title: Resuelto, pero frágil
-          text: 'El servicio volvió, pero la liveness ligada a la base de datos provocará reinicios en cascada en la próxima caída de PostgreSQL.'
-          score: 0.6
-      final_caos:
+          title: Recuperación frágil
+          text: El servicio volvió, pero quedaron secretos expuestos, recursos mal dimensionados o causas sin corregir. El próximo fallo encontrará los mismos huecos.
+          score: 0.4
+      final_desastre:
         text: Fin de la guardia.
         ending:
-          title: Más ruido, misma causa
-          text: 'Reiniciar nodos afectó a todos los servicios del clúster y no tocó la causa: un Secret mal referenciado. Diagnosticar primero habría resuelto el incidente en minutos.'
-          score: 0.1
+          title: Fin de semana sin reservas
+          text: La API de reservas siguió caída durante horas mientras se probaban cambios sin evidencia. Restaurantes y clientes perdieron reservas en pleno fin de semana.
+          score: 0.15
   en:
     title: Friday on-call
-    intro: 'You are on call. It is 9 p.m. on Friday and the alert says: "the booking API is returning 503 errors". You have kubectl access to the production namespace.'
+    intro: 'You are on call. It is 9 p.m. on Friday and the alert says: "the booking API is returning 503 errors". An hour ago, the cloud provider ran node maintenance and the Pods were rescheduled. You have kubectl access to the production namespace.'
     competencies:
-      - { id: diagnostico, label: Diagnosis }
-      - { id: fiabilidad, label: Reliability }
+      - id: diagnostico
+        label: Diagnosis
+      - id: fiabilidad
+        label: Reliability
+      - id: recursos
+        label: Resource sizing
     start: inicio
     nodes:
       inicio:
-        text: '`kubectl get pods` shows the API''s 3 Pods in `CrashLoopBackOff`, with 14 restarts. What do you do first?'
+        text: "`kubectl get pods` shows all 3 API Pods in `CrashLoopBackOff`, with 14 restarts. What do you do first?"
         choices:
-          - text: 'Run `kubectl describe pod` and `kubectl logs <pod> --previous` to see why the process exits.'
+          - text: Run `kubectl describe pod` and `kubectl logs <pod> --previous` to see why the process exits.
             next: causa
-            effects: { diagnostico: 2 }
+            effects: *a1
             feedback: The logs of the container that just died usually state the exact cause.
-          - text: 'Delete the Pods so they get recreated.'
+          - text: Delete the Pods so they get recreated.
             next: borrar
-            effects: { diagnostico: -1 }
-          - text: 'Scale to 10 replicas.'
-            next: borrar
-            effects: { diagnostico: -2 }
+            effects: *a2
+            feedback: The new Pods inherit the same problem, and you lose the evidence from the old ones.
+          - text: Run `kubectl rollout undo` in case the latest version is to blame.
+            next: rollback
+            effects: *a3
+            feedback: Rolling back helps when a deployment caused the failure, but there has been none today.
       borrar:
-        text: 'The new Pods go back to `CrashLoopBackOff` within a minute. You still do not know why.'
+        text: The new Pods enter `CrashLoopBackOff` in under a minute. What do you do now?
         choices:
-          - text: 'Check `describe` and `logs --previous`.'
+          - text: Check `logs --previous` and the events of one of the new Pods.
             next: causa
-            effects: { diagnostico: 1 }
-          - text: 'Restart the cluster nodes.'
-            next: final_caos
-            effects: { diagnostico: -2, fiabilidad: -2 }
+            effects: *a4
+            feedback: "You return to the method: evidence before action."
+          - text: Scale up to 6 replicas to have more Pods available.
+            next: escalar_ciego
+            effects: *a5
+            feedback: Six Pods failing for the same reason serve no more traffic than three.
+          - text: Restart the cluster nodes.
+            next: escalar_ciego
+            effects: *a6
+            feedback: You affect every service in the cluster without knowing yet what is failing.
+      rollback:
+        text: The `rollout undo` finishes, but the previous revision's Pods also enter `CrashLoopBackOff`. What do you do?
+        choices:
+          - text: "Stop trying versions and read `logs --previous`: the problem is not in the code."
+            next: causa
+            effects: *a7
+            feedback: If two versions fail the same way, the cause lies in the environment.
+          - text: Roll back to an even older revision.
+            next: borrar
+            effects: *a8
+            feedback: You repeat the same hypothesis with no new data.
+          - text: Increase the liveness `initialDelaySeconds` in case probes kill the Pods too early.
+            next: sondas_parche
+            effects: *a9
+            feedback: Without checking the exit code, you do not know whether probes are involved at all.
+      escalar_ciego:
+        text: Now more Pods are failing and the events repeat `Back-off restarting failed container`. The product team asks when service will return. What do you do?
+        choices:
+          - text: Return to the original replica count and read `logs --previous` from one Pod.
+            next: causa
+            effects: *a10
+            feedback: You undo what was not helping and look for the cause.
+          - text: Relax the probes so Kubernetes stops restarting the Pods.
+            next: sondas_parche
+            effects: *a11
+            feedback: Probes do not cause a process that exits on its own.
+          - text: Leave the API down until the development team looks at it on Monday.
+            next: final_desastre
+            effects: *a12
+            feedback: A weekend without bookings is a much bigger incident than the original one.
+      sondas_parche:
+        text: "You change the probes, but `describe` still shows `Exit Code: 1`: the process exits on its own, without liveness killing it. What do you do?"
+        choices:
+          - text: Revert the probe change and read `logs --previous`.
+            next: causa
+            effects: *a13
+            feedback: The exit code shows the application fails on startup.
+          - text: Remove the probes entirely and then read the logs.
+            next: causa
+            effects: *a14
+            feedback: "You reach the logs, but leave the Pods without probes: you will have to restore them."
+          - text: Wait for the back-off to settle on its own.
+            next: final_desastre
+            effects: *a15
+            feedback: Back-off only lengthens the wait between restarts; the service stays down all night.
       causa:
-        text: 'The logs say "Error: STRIPE_API_KEY is not defined". The 8:45 p.m. deployment renamed the Secret and the Deployment points to the old name. What do you do?'
+        text: 'The logs say: `password authentication failed for user "api"`. The security team rotated the database password at 20:30 in the secrets manager, and the Pods read it as an environment variable from the `db-credentials` Secret. What do you do?'
         choices:
-          - text: 'Run `kubectl rollout undo` to restore service now and, afterwards, fix the Secret reference calmly in a reviewed deployment.'
-            next: oom
-            effects: { fiabilidad: 2, diagnostico: 1 }
-            feedback: Restore first, fix second. Bringing the service back is the priority.
-          - text: 'Edit the Deployment live with `kubectl edit` and paste the real key as an environment variable.'
-            next: oom
-            effects: { fiabilidad: -1 }
-            feedback: It works, but the key ends up in plain text in the manifest and the change is not in Git.
-      oom:
-        text: 'Service restored. On Monday you notice a Pod restarting every few hours with `OOMKilled`. Its memory limit is 512Mi and usage grows steadily from startup.'
+          - text: Check the status of the ExternalSecret that syncs `db-credentials` from the manager.
+            next: secreto
+            effects: *a16
+            feedback: You check whether the cluster Secret really holds the new password.
+          - text: Edit the Secret by hand with the new password copied from the manager.
+            next: secreto_manual
+            effects: *a17
+            feedback: It may restore service quickly, but you do not know why the sync failed.
+          - text: Ask for the previous password to be restored in the database.
+            next: recuperacion
+            effects: *a18
+            feedback: Service returns, but you undo a security rotation without understanding the failure.
+      secreto:
+        text: "The ExternalSecret shows `SecretSyncedError`: the cluster's permission to read the secrets manager expired yesterday. The Secret still holds the old password and, when rescheduled after maintenance, the Pods started with it. What do you do?"
         choices:
-          - text: 'Raise the limit temporarily for some headroom, open an issue to investigate the leak with memory profiles and add an alert on restarts.'
-            next: sondas
-            effects: { fiabilidad: 2, diagnostico: 1 }
-          - text: 'Remove the container''s memory limit.'
-            next: sondas
-            effects: { fiabilidad: -2 }
-            feedback: Without a limit, the leak can exhaust the node's memory and affect other services.
-      sondas:
-        text: 'For the postmortem you review the probes: the `livenessProbe` checks the PostgreSQL connection. What do you propose?'
+          - text: Renew the permission in the infrastructure repository, force a resync and restart the Pods progressively.
+            next: recuperacion
+            effects: *a19
+            feedback: You fix the root cause, and the Secret is managed again.
+          - text: Create the Secret by hand to restore service and open a ticket for the permission.
+            next: secreto_manual
+            effects: *a20
+            feedback: You mitigate fast, but leave a Secret outside normal management.
+          - text: Escalate to the security team and wait for an answer without mitigating.
+            next: recuperacion
+            effects: *a21
+            feedback: Security answers two hours later; all that time, the API accepts no bookings.
+      secreto_manual:
+        text: With the hand-edited Secret, the Pods start and the API is back. The expired permission is still not renewed. What do you do before calling it a night?
         choices:
-          - text: 'Have liveness check only the process itself and readiness reflect whether it can serve requests, so a database outage does not restart every Pod.'
-            next: final_ideal
-            effects: { fiabilidad: 2 }
-          - text: 'Leave it: without a database, restarting is better.'
+          - text: Renew the permission, check that the ExternalSecret syncs, and document the manual change in the incident.
+            next: recuperacion
+            effects: *a22
+            feedback: The Secret is managed again, and there is a record of what you did.
+          - text: Leave the manual Secret and let someone else review it on Monday.
+            next: recuperacion
+            effects: *a23
+            feedback: The next rotation will fail the same way if nobody renews the permission.
+          - text: Paste the password in the incident channel so the team has it handy.
             next: final_fragil
-            effects: { fiabilidad: -1 }
+            effects: *a24
+            feedback: A production credential in a chat forces another rotation and opens a security incident.
+      recuperacion:
+        text: The booking API works. As you wrap up, another team reports that their reporting service, Node.js with a 512 MiB limit, restarts with `OOMKilled` every 3–4 hours. Someone suggests raising the limit to 4 GiB. What do you do?
+        choices:
+          - text: Review how memory evolves and take a profile before touching the limit.
+            next: memoria
+            effects: *a25
+            feedback: A slow, steady climb usually points to a leak or an untuned runtime.
+          - text: Raise the limit to 4 GiB with equal requests.
+            next: memoria_inflada
+            effects: *a26
+            feedback: You reserve 4 GiB per Pod without knowing whether the leak will just take longer to hit.
+          - text: Remove the memory limit.
+            next: memoria_inflada
+            effects: *a27
+            feedback: With no limit, the leak can exhaust the node's memory and affect other services.
+      memoria_inflada:
+        text: After the change, two Pods from other services are `Pending` for lack of node memory, and the reporting service's memory keeps climbing. What do you do?
+        choices:
+          - text: Revert the change and analyze memory with a profile.
+            next: memoria
+            effects: *a28
+            feedback: You correct course and go back to finding the cause with data.
+          - text: Ask for bigger nodes so everything fits.
+            next: cierre
+            effects: *a29
+            feedback: You pay for more infrastructure to feed a leak.
+          - text: "Leave it as is: the `Pending` Pods will sort themselves out."
+            next: final_fragil
+            effects: *a30
+            feedback: Pending Pods will not start until memory frees up, and nothing is going to free it.
+      memoria:
+        text: Metrics show memory climbing from 300 to 512 MiB in about four hours. The profile reveals a cache with no maximum size, and the V8 heap is not capped. What do you change?
+        choices:
+          - text: Cap the cache at 5,000 entries, set `--max-old-space-size=384`, and tune requests to 512Mi and the limit to 640Mi based on measured usage.
+            next: cierre
+            effects: *a31
+            feedback: You fix the leak and align the runtime with the container limit.
+          - text: Set requests and limit to 640Mi without touching the cache.
+            next: cierre
+            effects: *a32
+            feedback: You gain headroom and a Guaranteed class, but the leak is still there.
+          - text: Create a CronJob that restarts the service every night.
+            next: cierre
+            effects: *a33
+            feedback: You hide the symptom and add scheduled restarts to a service that does not need them.
+      cierre:
+        text: Monday, 10:00. Both services are stable. How do you close the on-call shift?
+        choices:
+          - text: "A postmortem with owned actions: an alert on ExternalSecret sync status, a rotation rehearsal in staging, and a diagnosis runbook."
+            next: final_ideal
+            effects: *a34
+            feedback: The next failed rotation will alert before any Pod goes down.
+          - text: A brief incident summary in the team channel.
+            next: final_bueno
+            effects: *a35
+            feedback: The team finds out, but without actions nothing stops it from happening again.
+          - text: "Nothing: the service works, and Monday has other priorities."
+            next: final_fragil
+            effects: *a36
+            feedback: The permission will expire again, and the alert still will not exist.
       final_ideal:
-        text: End of the shift.
+        text: End of the on-call shift.
         ending:
-          title: Incident solved and learned from
-          text: 'You diagnosed with data, restored with a rollback, protected the node from the leak and fixed the probes so the next dependency failure does not become a cascade of restarts.'
+          title: Exemplary on-call
+          text: You diagnosed with evidence, fixed the root cause of both incidents, kept secrets under management, and left alerts that will catch the next failure early.
           score: 1
+      final_bueno:
+        text: End of the on-call shift.
+        ending:
+          title: Service restored, learning half done
+          text: The services work and you understand what happened, but without preventive actions the next rotation or leak may repeat the incident.
+          score: 0.7
       final_fragil:
-        text: End of the shift.
+        text: End of the on-call shift.
         ending:
-          title: Solved, but fragile
-          text: 'The service came back, but the liveness probe tied to the database will cause cascading restarts at the next PostgreSQL outage.'
-          score: 0.6
-      final_caos:
-        text: End of the shift.
+          title: Fragile recovery
+          text: Service came back, but secrets were exposed, resources were missized, or causes went unfixed. The next failure will find the same gaps.
+          score: 0.4
+      final_desastre:
+        text: End of the on-call shift.
         ending:
-          title: More noise, same cause
-          text: 'Restarting nodes affected every service in the cluster and did not touch the cause: a misreferenced Secret. Diagnosing first would have solved the incident in minutes.'
-          score: 0.1
+          title: A weekend without bookings
+          text: The booking API stayed down for hours while changes were tried without evidence. Restaurants and customers lost bookings in the middle of the weekend.
+          score: 0.15

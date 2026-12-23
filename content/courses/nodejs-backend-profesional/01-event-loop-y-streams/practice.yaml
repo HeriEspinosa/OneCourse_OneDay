@@ -1,39 +1,34 @@
 type: QUIZ
 settings:
-  minTimeSec: 35
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Diagnóstico del event loop, streams y soporte LTS
-    intro: Evalúa decisiones clave de concurrencia, memoria y ciclo de soporte en servicios Node.js en producción.
-    itemsPerAttempt: 5
+    intro: Un informe en CSV congela la API de seguimiento de envíos cada vez que alguien lo descarga. Responde 10 preguntas al azar sobre el event loop, el thread pool, la contrapresión y las líneas LTS de Node.js; los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
-      - id: lts-selection
-        kind: single
-        prompt: 'En diciembre de 2026 vas a crear un microservicio nuevo en Node.js con soporte mínimo hasta 2029. ¿Qué línea eliges?'
-        options:
-          - { text: 'Node.js 26 (Active LTS, soportado hasta abril de 2029)', correct: true }
-          - { text: 'Node.js 25 (Current) para tener las últimas funciones experimentales' }
-          - { text: 'Node.js 20 porque fue LTS durante mucho tiempo y es estable' }
-          - { text: 'Node.js 22 porque no vence hasta 2029' }
-        explanation: En diciembre de 2026, Node.js 26 (Lithium) es Active LTS hasta abril de 2029. Node.js 24 llega hasta abril de 2028, Node.js 22 hasta abril de 2027 y Node.js 20 alcanzó EOL en abril de 2026.
       - id: cpu-blocking
         kind: single
-        prompt: 'Cuando un cliente solicita un reporte grande, el endpoint `GET /healthz` de la misma instancia tarda 8 segundos en responder. El código usa `async function` pero llama a `zlib.gzipSync` y `JSON.stringify` sobre 120 MB. ¿Qué ocurre?'
+        prompt: Cuando un cliente solicita un reporte grande, el endpoint `GET /healthz` de la misma instancia tarda 8 segundos en responder. El código usa `async function` pero llama a `zlib.gzipSync` y `JSON.stringify` sobre 120 MB. ¿Qué ocurre?
         options:
-          - { text: 'El trabajo síncrono bloquea el hilo único del event loop y retrasa todas las demás peticiones', correct: true }
-          - { text: 'El thread pool de libuv se quedó sin hilos para atender `GET /healthz`' }
-          - { text: 'Las funciones `async` siempre mueven su cuerpo automáticamente a otro hilo' }
-          - { text: 'El recolector de basura desactiva las rutas GET durante compresión' }
+          - text: El trabajo síncrono bloquea el hilo único del event loop y retrasa todas las demás peticiones
+            correct: true
+          - text: El thread pool de libuv se quedó sin hilos para atender `GET /healthz`
+          - text: Las funciones `async` siempre mueven su cuerpo automáticamente a otro hilo
+          - text: El recolector de basura desactiva las rutas GET durante compresión
         explanation: Declarar una función como `async` no saca código síncrono del hilo principal. Mientras se ejecuta `gzipSync`, el event loop no puede atender ninguna otra petición ni healthcheck.
       - id: pipeline-helper
         kind: fill
-        prompt: 'Para encadenar streams en Node.js propagando contrapresión, errores y cierre de recursos automáticamente, usa la función ________ de `node:stream/promises`.'
-        accept: [pipeline, stream.pipeline]
+        prompt: Para encadenar streams en Node.js propagando contrapresión, errores y cierre de recursos automáticamente, usa la función ________ de `node:stream/promises`.
+        accept:
+          - pipeline
+          - stream.pipeline
         caseSensitive: false
-        explanation: '`pipeline()` de `node:stream/promises` gestiona contrapresión entre streams y destruye limpiamente toda la cadena si algún tramo falla.'
+        explanation: "`pipeline()` de `node:stream/promises` gestiona contrapresión entre streams y destruye limpiamente toda la cadena si algún tramo falla."
       - id: backpressure-order
         kind: order
-        prompt: 'Ordena la secuencia correcta para manejar contrapresión manualmente al copiar datos de un stream legible a uno escribible:'
+        prompt: "Ordena la secuencia correcta para manejar contrapresión manualmente al copiar datos de un stream legible a uno escribible:"
         steps:
           - Llamar a `writable.write(chunk)` y comprobar el booleano devuelto.
           - Si devuelve `false`, pausar el origen con `readable.pause()`.
@@ -42,61 +37,175 @@ content:
         explanation: Ignorar el valor `false` de `write()` acumula fragmentos en memoria sin límite; pausar hasta `drain` mantiene estable el consumo de RAM.
       - id: threadpool-ops
         kind: multiple
-        prompt: '¿Cuáles de estas operaciones asíncronas en Node.js usan el thread pool de libuv (en lugar de notificaciones de socket del SO o ejecución directa en el hilo JS)?'
+        prompt: ¿Cuáles de estas operaciones asíncronas en Node.js usan el thread pool de libuv (en lugar de notificaciones de socket del SO o ejecución directa en el hilo JS)?
         options:
-          - { text: '`fs.promises.readFile()` sobre archivos en disco', correct: true }
-          - { text: '`crypto.scrypt()` para derivación de claves', correct: true }
-          - { text: '`dns.lookup()` usando el resolvedor del sistema', correct: true }
-          - { text: 'Peticiones HTTP salientes por socket TCP asíncrono' }
-          - { text: 'Un bucle `for` en JavaScript que transforma un array en memoria' }
+          - text: "`fs.promises.readFile()` sobre archivos en disco"
+            correct: true
+          - text: "`crypto.scrypt()` para derivación de claves"
+            correct: true
+          - text: "`dns.lookup()` usando el resolvedor del sistema"
+            correct: true
+          - text: Peticiones HTTP salientes por socket TCP asíncrono
+          - text: Un bucle `for` en JavaScript que transforma un array en memoria
         explanation: libuv usa su thread pool para I/O de archivos, criptografía/compresión pesada y `dns.lookup`. Los sockets TCP/HTTP se gestionan con epoll/kqueue/IOCP del SO, y el bucle `for` corre en el hilo principal.
       - id: node20-eol
         kind: truefalse
-        prompt: 'A diciembre de 2026, Node.js 20 continúa en Maintenance LTS recibiendo parches de seguridad.'
+        prompt: A diciembre de 2026, Node.js 20 continúa en Maintenance LTS recibiendo parches de seguridad.
         answer: false
         explanation: Falso. Node.js 20 llegó a End of Life (EOL) en abril de 2026 y ya no recibe actualizaciones de seguridad; las líneas soportadas son 22, 24 y 26.
       - id: blocking-queue
         kind: numeric
-        prompt: 'Un handler bloquea el event loop durante {block} ms por petición. Si llegan {reqs} peticiones simultáneas en ráfaga a una sola instancia de Node.js, ¿cuántos milisegundos tarda en completarse la última petición de la ráfaga?'
+        prompt: Un handler bloquea el event loop durante {block} ms por petición. Si llegan {reqs} peticiones simultáneas en ráfaga a una sola instancia de Node.js, ¿cuántos milisegundos tarda en completarse la última petición de la ráfaga?
         vars:
-          block: { min: 20, max: 60, step: 5 }
-          reqs: { min: 4, max: 10, step: 1 }
-        answer: 'block * reqs'
+          block:
+            min: 20
+            max: 60
+            step: 5
+          reqs:
+            min: 4
+            max: 10
+            step: 1
+        answer: block * reqs
         tolerance: 0.01
         unit: ms
         explanation: Al ser un solo hilo principal, las tareas síncronas se serializan una tras otra; la última petición espera a todas las anteriores, acumulando `block * reqs` ms.
+      - id: lts-new-service
+        kind: single
+        prompt: En diciembre de 2026 vas a crear un microservicio que debe tener soporte hasta 2029. ¿Qué línea eliges?
+        options:
+          - text: Node.js 26, Active LTS hasta abril de 2029
+            correct: true
+          - text: Node.js 25, por tener las funciones más recientes
+          - text: Node.js 22, porque es la más probada
+          - text: Node.js 27, porque será la primera del calendario anual
+        explanation: Node.js 25 ya no tiene soporte, Node.js 22 termina en abril de 2027 y Node.js 27 sigue en alpha hasta abril de 2027.
+      - id: release-model
+        kind: single
+        prompt: ¿Qué cambia en el calendario de Node.js a partir de la versión 27?
+        options:
+          - text: Una versión mayor al año que pasa a LTS en octubre y recibe 36 meses de soporte
+            correct: true
+          - text: Desaparecen las versiones LTS
+          - text: Solo las versiones impares serán LTS
+          - text: Cada versión recibe 12 meses de soporte
+        explanation: "El proyecto elimina la distinción entre pares e impares: todas las mayores llegan a LTS."
+      - id: nexttick-starvation
+        kind: single
+        prompt: Un módulo programa `process.nextTick` de forma recursiva para procesar una cola. ¿Qué efecto tiene?
+        options:
+          - text: El bucle nunca llega a la fase poll y deja de atender I/O
+            correct: true
+          - text: Las tareas se reparten entre los hilos del thread pool
+          - text: El bucle prioriza automáticamente las peticiones HTTP
+          - text: "No tiene efecto: `nextTick` es asíncrono"
+        explanation: La cola de `nextTick` se vacía por completo antes de avanzar de fase, así que una recursión infinita bloquea el I/O.
+      - id: threadpool-saturation
+        kind: single
+        prompt: Un endpoint de registro lanza 50 `crypto.scrypt` simultáneos y, a la vez, las lecturas de `fs` de otras rutas se vuelven lentas aunque la CPU no esté al máximo. ¿Qué ocurre?
+        options:
+          - text: El thread pool de libuv, de 4 hilos por defecto, está saturado
+            correct: true
+          - text: El event loop está bloqueado por `JSON.parse`
+          - text: El sistema operativo limita los sockets TCP
+          - text: El recolector de basura está pausando el proceso
+        explanation: "`scrypt` y `fs` comparten el thread pool; conviene limitar la concurrencia de las operaciones costosas."
+      - id: pipeline-cancel
+        kind: single
+        prompt: Un cliente cancela a la mitad la descarga de un informe servido con `pipeline(cursor, gzip, res)`. ¿Qué hace `pipeline`?
+        options:
+          - text: Destruye toda la cadena y libera el cursor y la conexión
+            correct: true
+          - text: Sigue leyendo el cursor hasta el final
+          - text: Reintenta el envío al cliente
+          - text: Lanza un error que reinicia el proceso
+        explanation: Esa limpieza automática es una de las razones para preferir `pipeline` a `.pipe()`.
+      - id: node26-streams
+        kind: single
+        prompt: Al migrar a Node.js 26, una dependencia antigua falla al hacer `require('_stream_readable')`. ¿Por qué?
+        options:
+          - text: Node.js 26 eliminó los módulos internos `_stream_*`; hay que usar `node:stream`
+            correct: true
+          - text: Node.js 26 eliminó los streams legibles
+          - text: El módulo exige el flag `--experimental-streams`
+          - text: Es un fallo del lockfile
+        explanation: Las rupturas documentadas de cada versión se revisan antes de migrar.
+      - id: lag-signals
+        kind: multiple
+        prompt: ¿Qué señales indican que el event loop se está bloqueando?
+        options:
+          - text: Lag p99 del event loop sostenido por encima de 100 ms
+            correct: true
+          - text: Fallos del liveness probe solo bajo carga
+            correct: true
+          - text: Un núcleo de CPU al 100 % mientras el resto está libre
+            correct: true
+          - text: Memoria estable y latencia baja en todas las rutas
+          - text: Más conexiones abiertas en la base de datos sin aumento de latencia
+        explanation: El lag, los probes fallidos y un único núcleo saturado apuntan a trabajo síncrono en el hilo principal.
+      - id: diagnose-blocking
+        kind: order
+        prompt: Ordena el diagnóstico de una API que se congela al descargar un informe.
+        steps:
+          - Medir el lag del event loop con `monitorEventLoopDelay`
+          - Tomar un perfil de CPU durante el pico
+          - Localizar la función síncrona que consume el tiempo
+          - Sustituirla por streams o por un worker
+          - Verificar el lag y la memoria tras el despliegue
+        explanation: Medir, localizar, corregir y verificar.
+      - id: threadpool-env
+        kind: fill
+        prompt: La variable de entorno que cambia el tamaño del thread pool de libuv es `________`.
+        accept:
+          - UV_THREADPOOL_SIZE
+        explanation: Debe fijarse antes de que el proceso empiece a usar el pool.
+      - id: drain-event
+        kind: fill
+        prompt: Cuando `writable.write(chunk)` devuelve `false`, el productor espera el evento `________` antes de seguir escribiendo.
+        accept:
+          - drain
+        explanation: Ese evento indica que el búfer bajó del `highWaterMark`.
+      - id: readfile-memory
+        kind: numeric
+        prompt: Un endpoint carga con `fs.promises.readFile()` un archivo de **{mb}** MB por petición. Si llegan **{n}** peticiones simultáneas, ¿cuántos MB de memoria ocupan solo esos archivos?
+        vars:
+          mb:
+            min: 50
+            max: 500
+            step: 50
+          n:
+            min: 2
+            max: 20
+            step: 1
+        answer: mb * n
+        tolerance: 0
+        unit: MB
+        explanation: Cada petición mantiene su copia completa en memoria; con streams el consumo depende del `highWaterMark`, no del tamaño del archivo.
   en:
     title: Event loop, streams, and LTS diagnostics
-    intro: Evaluate core concurrency, memory, and release-lifecycle decisions for production Node.js services.
-    itemsPerAttempt: 5
+    intro: A CSV report freezes the shipment tracking API every time someone downloads it. Answer 10 random questions on the event loop, the thread pool, backpressure and Node.js LTS lines; the numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
-      - id: lts-selection
-        kind: single
-        prompt: 'In December 2026 you are starting a new Node.js microservice that needs support through 2029. Which line do you choose?'
-        options:
-          - { text: 'Node.js 26 (Active LTS, supported until April 2029)', correct: true }
-          - { text: 'Node.js 25 (Current) to get the latest experimental features' }
-          - { text: 'Node.js 20 because it was LTS for a long time and is battle-tested' }
-          - { text: 'Node.js 22 because its support runs until 2029' }
-        explanation: In December 2026, Node.js 26 (Lithium) is Active LTS until April 2029. Node.js 24 runs until April 2028, Node.js 22 until April 2027, and Node.js 20 reached EOL in April 2026.
       - id: cpu-blocking
         kind: single
-        prompt: 'Whenever a client requests a large report, `GET /healthz` on the same instance takes 8 seconds to reply. The handler is an `async function` that calls `zlib.gzipSync` and `JSON.stringify` on 120 MB. Why does this happen?'
+        prompt: Whenever a client requests a large report, `GET /healthz` on the same instance takes 8 seconds to reply. The handler is an `async function` that calls `zlib.gzipSync` and `JSON.stringify` on 120 MB. Why does this happen?
         options:
-          - { text: 'The synchronous work blocks the single event loop thread and stalls every other request', correct: true }
-          - { text: 'The libuv thread pool ran out of threads for `GET /healthz`' }
-          - { text: '`async` functions always move their body onto a background thread automatically' }
-          - { text: 'The garbage collector pauses GET routes during compression' }
+          - text: The synchronous work blocks the single event loop thread and stalls every other request
+            correct: true
+          - text: The libuv thread pool ran out of threads for `GET /healthz`
+          - text: "`async` functions always move their body onto a background thread automatically"
+          - text: The garbage collector pauses GET routes during compression
         explanation: Marking a function `async` does not offload synchronous execution from the main thread. While `gzipSync` runs, the event loop cannot process any other request or health probe.
       - id: pipeline-helper
         kind: fill
-        prompt: 'To chain Node.js streams with automatic backpressure, error propagation, and resource cleanup, use the ________ function from `node:stream/promises`.'
-        accept: [pipeline, stream.pipeline]
+        prompt: To chain Node.js streams with automatic backpressure, error propagation, and resource cleanup, use the ________ function from `node:stream/promises`.
+        accept:
+          - pipeline
+          - stream.pipeline
         caseSensitive: false
-        explanation: '`pipeline()` from `node:stream/promises` handles backpressure across stages and destroys the entire chain cleanly if any stage fails.'
+        explanation: "`pipeline()` from `node:stream/promises` handles backpressure across stages and destroys the entire chain cleanly if any stage fails."
       - id: backpressure-order
         kind: order
-        prompt: 'Order the steps to handle backpressure manually when piping data from a readable stream into a writable stream:'
+        prompt: "Order the steps to handle backpressure manually when piping data from a readable stream into a writable stream:"
         steps:
           - Call `writable.write(chunk)` and inspect the returned boolean.
           - If it returns `false`, pause the source with `readable.pause()`.
@@ -105,26 +214,146 @@ content:
         explanation: Ignoring a `false` return from `write()` buffers chunks in memory without bound; pausing until `drain` keeps RAM usage bounded.
       - id: threadpool-ops
         kind: multiple
-        prompt: 'Which of these async operations in Node.js use the libuv thread pool (rather than OS socket notifications or direct execution on the JS thread)?'
+        prompt: Which of these async operations in Node.js use the libuv thread pool (rather than OS socket notifications or direct execution on the JS thread)?
         options:
-          - { text: '`fs.promises.readFile()` on disk files', correct: true }
-          - { text: '`crypto.scrypt()` for key derivation', correct: true }
-          - { text: '`dns.lookup()` via the OS resolver', correct: true }
-          - { text: 'Outbound HTTP requests over an async TCP socket' }
-          - { text: 'A JavaScript `for` loop transforming an in-memory array' }
+          - text: "`fs.promises.readFile()` on disk files"
+            correct: true
+          - text: "`crypto.scrypt()` for key derivation"
+            correct: true
+          - text: "`dns.lookup()` via the OS resolver"
+            correct: true
+          - text: Outbound HTTP requests over an async TCP socket
+          - text: A JavaScript `for` loop transforming an in-memory array
         explanation: libuv uses its thread pool for filesystem I/O, heavy crypto/compression, and `dns.lookup`. TCP/HTTP sockets rely on OS epoll/kqueue/IOCP, and the `for` loop runs on the main JS thread.
       - id: node20-eol
         kind: truefalse
-        prompt: 'As of December 2026, Node.js 20 is still in Maintenance LTS receiving security patches.'
+        prompt: As of December 2026, Node.js 20 is still in Maintenance LTS receiving security patches.
         answer: false
         explanation: False. Node.js 20 reached End of Life (EOL) in April 2026 and no longer receives security fixes; supported LTS lines are 22, 24, and 26.
       - id: blocking-queue
         kind: numeric
-        prompt: 'A handler blocks the event loop for {block} ms per request. If {reqs} requests arrive in a simultaneous burst on a single Node.js instance, how many milliseconds does the last request in the burst take to finish?'
+        prompt: A handler blocks the event loop for {block} ms per request. If {reqs} requests arrive in a simultaneous burst on a single Node.js instance, how many milliseconds does the last request in the burst take to finish?
         vars:
-          block: { min: 20, max: 60, step: 5 }
-          reqs: { min: 4, max: 10, step: 1 }
-        answer: 'block * reqs'
+          block:
+            min: 20
+            max: 60
+            step: 5
+          reqs:
+            min: 4
+            max: 10
+            step: 1
+        answer: block * reqs
         tolerance: 0.01
         unit: ms
         explanation: Because the main thread is single-threaded, synchronous handlers serialize back to back; the last request waits behind all previous ones for a total of `block * reqs` ms.
+      - id: lts-new-service
+        kind: single
+        prompt: In December 2026 you are creating a microservice that needs support through 2029. Which line do you choose?
+        options:
+          - text: Node.js 26, Active LTS until April 2029
+            correct: true
+          - text: Node.js 25, for the newest features
+          - text: Node.js 22, because it is the most proven
+          - text: Node.js 27, because it will be the first on the yearly schedule
+        explanation: Node.js 25 is no longer supported, Node.js 22 ends in April 2027, and Node.js 27 stays in alpha until April 2027.
+      - id: release-model
+        kind: single
+        prompt: What changes in the Node.js schedule starting with version 27?
+        options:
+          - text: One major release per year that becomes LTS in October and gets 36 months of support
+            correct: true
+          - text: LTS releases disappear
+          - text: Only odd versions will be LTS
+          - text: Each release gets 12 months of support
+        explanation: "The project drops the even/odd distinction: every major line reaches LTS."
+      - id: nexttick-starvation
+        kind: single
+        prompt: A module schedules `process.nextTick` recursively to process a queue. What is the effect?
+        options:
+          - text: The loop never reaches the poll phase and stops serving I/O
+            correct: true
+          - text: Tasks are spread across thread pool threads
+          - text: The loop automatically prioritizes HTTP requests
+          - text: "None: `nextTick` is asynchronous"
+        explanation: The `nextTick` queue drains completely before moving on, so infinite recursion blocks I/O.
+      - id: threadpool-saturation
+        kind: single
+        prompt: A sign-up endpoint fires 50 simultaneous `crypto.scrypt` calls and, at the same time, `fs` reads on other routes slow down even though CPU is not maxed out. What is happening?
+        options:
+          - text: The libuv thread pool, 4 threads by default, is saturated
+            correct: true
+          - text: The event loop is blocked by `JSON.parse`
+          - text: The operating system limits TCP sockets
+          - text: The garbage collector is pausing the process
+        explanation: "`scrypt` and `fs` share the thread pool; cap the concurrency of expensive operations."
+      - id: pipeline-cancel
+        kind: single
+        prompt: A client cancels halfway through a report download served with `pipeline(cursor, gzip, res)`. What does `pipeline` do?
+        options:
+          - text: It destroys the whole chain and releases the cursor and connection
+            correct: true
+          - text: It keeps reading the cursor to the end
+          - text: It retries sending to the client
+          - text: It throws an error that restarts the process
+        explanation: That automatic cleanup is one reason to prefer `pipeline` over `.pipe()`.
+      - id: node26-streams
+        kind: single
+        prompt: When migrating to Node.js 26, an old dependency fails on `require('_stream_readable')`. Why?
+        options:
+          - text: Node.js 26 removed the internal `_stream_*` modules; use `node:stream` instead
+            correct: true
+          - text: Node.js 26 removed readable streams
+          - text: The module requires the `--experimental-streams` flag
+          - text: It is a lockfile bug
+        explanation: Review each release's documented breaking changes before migrating.
+      - id: lag-signals
+        kind: multiple
+        prompt: Which signals show that the event loop is blocking?
+        options:
+          - text: Sustained event loop p99 lag above 100 ms
+            correct: true
+          - text: Liveness probe failures only under load
+            correct: true
+          - text: One CPU core at 100% while the rest are idle
+            correct: true
+          - text: Stable memory and low latency on every route
+          - text: More open database connections with no latency increase
+        explanation: Lag, failing probes and a single saturated core point to synchronous work on the main thread.
+      - id: diagnose-blocking
+        kind: order
+        prompt: Put the diagnosis of an API that freezes when a report is downloaded in order.
+        steps:
+          - Measure event loop lag with `monitorEventLoopDelay`
+          - Take a CPU profile during the spike
+          - Locate the synchronous function consuming the time
+          - Replace it with streams or a worker
+          - Verify lag and memory after the deployment
+        explanation: Measure, locate, fix and verify.
+      - id: threadpool-env
+        kind: fill
+        prompt: The environment variable that changes the libuv thread pool size is `________`.
+        accept:
+          - UV_THREADPOOL_SIZE
+        explanation: It must be set before the process starts using the pool.
+      - id: drain-event
+        kind: fill
+        prompt: When `writable.write(chunk)` returns `false`, the producer waits for the `________` event before writing again.
+        accept:
+          - drain
+        explanation: That event means the buffer dropped below the `highWaterMark`.
+      - id: readfile-memory
+        kind: numeric
+        prompt: An endpoint loads a **{mb}** MB file per request with `fs.promises.readFile()`. If **{n}** requests arrive at once, how many MB of memory do those files alone take?
+        vars:
+          mb:
+            min: 50
+            max: 500
+            step: 50
+          n:
+            min: 2
+            max: 20
+            step: 1
+        answer: mb * n
+        tolerance: 0
+        unit: MB
+        explanation: Each request keeps its full copy in memory; with streams, usage depends on the `highWaterMark`, not on file size.

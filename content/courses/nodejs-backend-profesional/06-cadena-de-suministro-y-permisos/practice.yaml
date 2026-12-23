@@ -1,0 +1,331 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Dependencias seguras y permisos en Node.js
+    intro: Una dependencia transitiva publicó una versión con un `postinstall` que roba credenciales. Responde 10 preguntas al azar sobre lockfiles, cuarentenas de versiones, publicación confiable y el modelo de permisos de Node.js.
+    itemsPerAttempt: 10
+    items:
+      - id: frozen-install
+        kind: single
+        prompt: ¿Qué comando de instalación debe usar CI en un proyecto con pnpm?
+        options:
+          - text: "`pnpm install --frozen-lockfile`"
+            correct: true
+          - text: "`pnpm install --force`"
+          - text: "`pnpm update --latest`"
+          - text: "`pnpm add` de cada paquete"
+        explanation: La instalación congelada falla si el lockfile no coincide, en lugar de resolver versiones nuevas.
+      - id: cooldown-units
+        kind: single
+        prompt: En pnpm, ¿en qué unidad se expresa `minimumReleaseAge`?
+        options:
+          - text: En minutos
+            correct: true
+          - text: En días
+          - text: En horas
+          - text: En número de versiones
+        explanation: Por eso 7 días se escriben como 10080; el `min-release-age` de npm, en cambio, se expresa en días.
+      - id: lifecycle-scripts
+        kind: single
+        prompt: Desde pnpm 10, ¿qué ocurre con el `postinstall` de una dependencia que no autorizaste?
+        options:
+          - text: No se ejecuta
+            correct: true
+          - text: Se ejecuta con una advertencia
+          - text: Se ejecuta solo en CI
+          - text: Se ejecuta dentro de un sandbox
+        explanation: Solo las dependencias de una lista explícita pueden ejecutar scripts de ciclo de vida.
+      - id: trusted-publishing
+        kind: single
+        prompt: ¿Qué práctica elimina el riesgo de que roben un token de publicación de larga duración?
+        options:
+          - text: Publicar con *trusted publishing* mediante OIDC desde CI
+            correct: true
+          - text: Guardar el token en un archivo `.npmrc` del repositorio
+          - text: Rotar el token una vez al año
+          - text: Compartir un único token entre todo el equipo
+        explanation: Con OIDC, CI obtiene una credencial efímera ligada al workflow y no hay token que robar.
+      - id: permission-boundary
+        kind: single
+        prompt: Según la documentación de Node.js, ¿qué es el modelo de permisos?
+        options:
+          - text: Una capa de defensa en profundidad, no una frontera frente a código malicioso
+            correct: true
+          - text: Un sandbox que aísla por completo el código de terceros
+          - text: Un sustituto de los contenedores
+          - text: Un antivirus integrado
+        explanation: Reduce el daño de errores y dependencias comprometidas, pero no reemplaza otras capas.
+      - id: allow-net
+        kind: single
+        prompt: Con `--permission` activo, ¿qué flag concede acceso de red a hosts concretos desde Node.js 25?
+        options:
+          - text: "`--allow-net`"
+            correct: true
+          - text: "`--allow-fs-read`"
+          - text: "`--allow-http`"
+          - text: "`--no-sandbox`"
+        explanation: Se usa junto a `--permission`, por ejemplo `--allow-net=api.payments.internal`.
+      - id: access-denied
+        kind: single
+        prompt: Un proceso con `--permission` intenta leer un archivo no autorizado. ¿Qué error recibe?
+        options:
+          - text: "`ERR_ACCESS_DENIED`"
+            correct: true
+          - text: "`EACCES` del sistema operativo"
+          - text: "`ERR_MODULE_NOT_FOUND`"
+          - text: "Ninguno: la lectura devuelve vacío"
+        explanation: Conviene convertir ese error en una alerta de seguridad.
+      - id: secrets-install
+        kind: single
+        prompt: ¿Cuándo deben estar disponibles los secretos de producción?
+        options:
+          - text: Solo en tiempo de ejecución, nunca durante la instalación de dependencias
+            correct: true
+          - text: Durante `install`, para que los paquetes se configuren
+          - text: En el lockfile, cifrados
+          - text: En la imagen de contenedor
+        explanation: Cualquier script de instalación puede leer el entorno en el que corre.
+      - id: damage-layers
+        kind: multiple
+        prompt: ¿Qué controles reducen el daño de una dependencia comprometida?
+        options:
+          - text: Instalación congelada con lockfile
+            correct: true
+          - text: Cuarentena de versiones nuevas
+            correct: true
+          - text: Bloquear scripts de instalación no autorizados
+            correct: true
+          - text: Ejecutar con permisos mínimos
+            correct: true
+          - text: Actualizar siempre a la última versión publicada
+          - text: Dar acceso a todos los secretos durante `install`
+        explanation: Las capas combinadas limitan qué entra, qué se ejecuta y qué puede tocar el código.
+      - id: native-apis
+        kind: multiple
+        prompt: ¿Qué APIs nativas de Node.js permiten prescindir de dependencias externas?
+        options:
+          - text: "`fetch` para peticiones HTTP"
+            correct: true
+          - text: "`node:test` para pruebas"
+            correct: true
+          - text: "`util.parseArgs` para argumentos de línea de comandos"
+            correct: true
+          - text: "`request`, que forma parte del núcleo"
+          - text: "`Temporal`, que exige un flag en Node.js 26"
+        explanation: "`request` es un paquete externo abandonado y Temporal está activo por defecto en Node.js 26."
+      - id: incident-response
+        kind: order
+        prompt: Ordena la respuesta ante una versión maliciosa en tu árbol de dependencias.
+        steps:
+          - Buscar la versión afectada en todos los lockfiles
+          - Determinar si se instaló y si su script llegó a ejecutarse
+          - Rotar los secretos que pudieron quedar expuestos
+          - Fijar una versión segura en el lockfile
+          - Añadir controles preventivos como cuarentena y bloqueo de scripts
+        explanation: Inventario, alcance, contención, corrección y prevención.
+      - id: safe-publish
+        kind: order
+        prompt: Ordena el flujo de publicación segura de un paquete propio.
+        steps:
+          - Se crea la etiqueta de versión en el repositorio
+          - El workflow de CI se autentica con OIDC
+          - El registro verifica la identidad y genera la procedencia
+          - Un mantenedor aprueba la publicación escalonada con 2FA
+          - La versión queda disponible para instalar
+        explanation: Ningún paso depende de un token de larga duración.
+      - id: permission-flag
+        kind: fill
+        prompt: El flag que activa el modelo de permisos al arrancar es `node --________`.
+        accept:
+          - permission
+          - --permission
+        explanation: A partir de ahí, cada acceso necesita un `--allow-*` explícito.
+      - id: sbom-command
+        kind: fill
+        prompt: El comando de npm que genera un SBOM del proyecto es `npm ________`.
+        accept:
+          - sbom
+        explanation: Admite formatos CycloneDX y SPDX.
+      - id: cooldown-minutes
+        kind: numeric
+        prompt: Quieres una cuarentena de **{d}** días en pnpm. ¿Qué valor pones en `minimumReleaseAge`?
+        vars:
+          d:
+            min: 1
+            max: 14
+            step: 1
+        answer: d * 1440
+        tolerance: 0
+        unit: minutos
+        explanation: Un día tiene 1440 minutos.
+      - id: cooldown-urgent
+        kind: truefalse
+        prompt: Una cuarentena de versiones impide para siempre instalar un parche de seguridad urgente.
+        answer: false
+        explanation: Falso. El parche se excluye de la cuarentena de forma explícita y documentada.
+  en:
+    title: Secure dependencies and permissions in Node.js
+    intro: A transitive dependency published a version with a credential-stealing `postinstall`. Answer 10 random questions on lockfiles, release cooldowns, trusted publishing and the Node.js permission model.
+    itemsPerAttempt: 10
+    items:
+      - id: frozen-install
+        kind: single
+        prompt: Which install command should CI use in a pnpm project?
+        options:
+          - text: "`pnpm install --frozen-lockfile`"
+            correct: true
+          - text: "`pnpm install --force`"
+          - text: "`pnpm update --latest`"
+          - text: "`pnpm add` for each package"
+        explanation: A frozen install fails when the lockfile does not match, instead of resolving new versions.
+      - id: cooldown-units
+        kind: single
+        prompt: In pnpm, which unit does `minimumReleaseAge` use?
+        options:
+          - text: Minutes
+            correct: true
+          - text: Days
+          - text: Hours
+          - text: Number of versions
+        explanation: That is why 7 days is written as 10080; npm's `min-release-age`, in contrast, uses days.
+      - id: lifecycle-scripts
+        kind: single
+        prompt: Since pnpm 10, what happens to the `postinstall` of a dependency you did not authorize?
+        options:
+          - text: It does not run
+            correct: true
+          - text: It runs with a warning
+          - text: It runs only in CI
+          - text: It runs inside a sandbox
+        explanation: Only dependencies on an explicit list can run lifecycle scripts.
+      - id: trusted-publishing
+        kind: single
+        prompt: Which practice removes the risk of a long-lived publishing token being stolen?
+        options:
+          - text: Publishing through OIDC *trusted publishing* from CI
+            correct: true
+          - text: Storing the token in a committed `.npmrc` file
+          - text: Rotating the token once a year
+          - text: Sharing one token across the whole team
+        explanation: With OIDC, CI gets a short-lived credential tied to the workflow, so there is no token to steal.
+      - id: permission-boundary
+        kind: single
+        prompt: According to the Node.js documentation, what is the permission model?
+        options:
+          - text: A defense-in-depth layer, not a boundary against malicious code
+            correct: true
+          - text: A sandbox that fully isolates third-party code
+          - text: A replacement for containers
+          - text: A built-in antivirus
+        explanation: It reduces the damage from mistakes and compromised dependencies but does not replace other layers.
+      - id: allow-net
+        kind: single
+        prompt: With `--permission` enabled, which flag grants network access to specific hosts since Node.js 25?
+        options:
+          - text: "`--allow-net`"
+            correct: true
+          - text: "`--allow-fs-read`"
+          - text: "`--allow-http`"
+          - text: "`--no-sandbox`"
+        explanation: It is used with `--permission`, for example `--allow-net=api.payments.internal`.
+      - id: access-denied
+        kind: single
+        prompt: A process running with `--permission` tries to read an unauthorized file. Which error does it get?
+        options:
+          - text: "`ERR_ACCESS_DENIED`"
+            correct: true
+          - text: The operating system's `EACCES`
+          - text: "`ERR_MODULE_NOT_FOUND`"
+          - text: "None: the read returns empty"
+        explanation: Turn that error into a security alert.
+      - id: secrets-install
+        kind: single
+        prompt: When should production secrets be available?
+        options:
+          - text: Only at runtime, never while installing dependencies
+            correct: true
+          - text: During `install`, so packages can configure themselves
+          - text: In the lockfile, encrypted
+          - text: Baked into the container image
+        explanation: Any install script can read the environment it runs in.
+      - id: damage-layers
+        kind: multiple
+        prompt: Which controls reduce the damage from a compromised dependency?
+        options:
+          - text: Frozen installs with a lockfile
+            correct: true
+          - text: A cooldown for new releases
+            correct: true
+          - text: Blocking unauthorized install scripts
+            correct: true
+          - text: Running with minimal permissions
+            correct: true
+          - text: Always upgrading to the latest published version
+          - text: Exposing every secret during `install`
+        explanation: Combined layers limit what gets in, what runs and what the code can touch.
+      - id: native-apis
+        kind: multiple
+        prompt: Which native Node.js APIs let you drop external dependencies?
+        options:
+          - text: "`fetch` for HTTP requests"
+            correct: true
+          - text: "`node:test` for testing"
+            correct: true
+          - text: "`util.parseArgs` for command-line arguments"
+            correct: true
+          - text: "`request`, which is part of the core"
+          - text: "`Temporal`, which requires a flag in Node.js 26"
+        explanation: "`request` is an abandoned external package, and Temporal is enabled by default in Node.js 26."
+      - id: incident-response
+        kind: order
+        prompt: Put the response to a malicious version in your dependency tree in order.
+        steps:
+          - Search every lockfile for the affected version
+          - Determine whether it was installed and whether its script ran
+          - Rotate any secrets that may have been exposed
+          - Pin a safe version in the lockfile
+          - Add preventive controls such as cooldowns and script blocking
+        explanation: Inventory, scope, containment, fix and prevention.
+      - id: safe-publish
+        kind: order
+        prompt: Put the secure publishing flow for your own package in order.
+        steps:
+          - The version tag is created in the repository
+          - The CI workflow authenticates with OIDC
+          - The registry verifies the identity and generates provenance
+          - A maintainer approves the staged publish with 2FA
+          - The version becomes available to install
+        explanation: No step depends on a long-lived token.
+      - id: permission-flag
+        kind: fill
+        prompt: The flag that enables the permission model at startup is `node --________`.
+        accept:
+          - permission
+          - --permission
+        explanation: From then on, every access needs an explicit `--allow-*`.
+      - id: sbom-command
+        kind: fill
+        prompt: The npm command that generates an SBOM for the project is `npm ________`.
+        accept:
+          - sbom
+        explanation: It supports the CycloneDX and SPDX formats.
+      - id: cooldown-minutes
+        kind: numeric
+        prompt: You want a **{d}**-day cooldown in pnpm. What value do you set for `minimumReleaseAge`?
+        vars:
+          d:
+            min: 1
+            max: 14
+            step: 1
+        answer: d * 1440
+        tolerance: 0
+        unit: minutes
+        explanation: A day has 1440 minutes.
+      - id: cooldown-urgent
+        kind: truefalse
+        prompt: A release cooldown prevents you from ever installing an urgent security patch.
+        answer: false
+        explanation: False. The patch is exempted from the cooldown explicitly and with documentation.

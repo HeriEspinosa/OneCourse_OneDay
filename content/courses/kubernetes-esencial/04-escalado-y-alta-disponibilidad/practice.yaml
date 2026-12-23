@@ -1,0 +1,116 @@
+type: CODE
+shared:
+  language: javascript
+  entry: hpaDesiredReplicas
+  visibleTests:
+    - name: Ticket sale opens and the HPA scales up
+      args:
+        - { currentReplicas: 4, podUsageMillicores: [450, 450, 450, 450], requestMillicores: 500, targetUtilization: 60, minReplicas: 2, maxReplicas: 20 }
+      expected: { desired: 6, utilization: 90, reason: scale_up }
+    - name: Small deviation stays within the 10% tolerance
+      args:
+        - { currentReplicas: 4, podUsageMillicores: [300, 330, 310, 320], requestMillicores: 500, targetUtilization: 60, minReplicas: 2, maxReplicas: 20 }
+      expected: { desired: 4, utilization: 63, reason: within_tolerance }
+    - name: Quiet night is clamped to minReplicas
+      args:
+        - { currentReplicas: 6, podUsageMillicores: [50, 60, 40, 50, 50, 50], requestMillicores: 500, targetUtilization: 60, minReplicas: 2, maxReplicas: 20 }
+      expected: { desired: 2, utilization: 10, reason: min_replicas }
+    - name: Saturated pods are clamped to maxReplicas
+      args:
+        - { currentReplicas: 10, podUsageMillicores: [500, 500, 500, 500, 500, 500, 500, 500, 500, 500], requestMillicores: 500, targetUtilization: 50, minReplicas: 2, maxReplicas: 12 }
+      expected: { desired: 12, utilization: 100, reason: max_replicas }
+    - name: Inconsistent bounds are rejected
+      args:
+        - { currentReplicas: 4, podUsageMillicores: [100], requestMillicores: 500, targetUtilization: 60, minReplicas: 6, maxReplicas: 3 }
+      expected: { error: invalid_config }
+  hidden:
+    count: 12
+    args:
+      - type: object
+        fields:
+          currentReplicas: { type: pick, values: [1, 2, 3, 4, 6] }
+          podUsageMillicores:
+            type: array
+            minLength: 0
+            maxLength: 6
+            of: { type: pick, values: [0, 50, 125, 250, 312, 313, 450, 500, 800] }
+          requestMillicores: { type: pick, values: [250, 500, 1000, 0] }
+          targetUtilization: { type: pick, values: [50, 60, 70, 80] }
+          minReplicas: { type: pick, values: [1, 2] }
+          maxReplicas: { type: pick, values: [6, 12, 20] }
+    edgeCases:
+      - args: [{ currentReplicas: 3, podUsageMillicores: [], requestMillicores: 500, targetUtilization: 60, minReplicas: 1, maxReplicas: 10 }]
+      - args: [{ currentReplicas: 2, podUsageMillicores: [312, 313], requestMillicores: 500, targetUtilization: 70, minReplicas: 1, maxReplicas: 10 }]
+      - args: [{ currentReplicas: 1, podUsageMillicores: [425], requestMillicores: 500, targetUtilization: 100, minReplicas: 1, maxReplicas: 10 }]
+      - args: [{ currentReplicas: 4, podUsageMillicores: [100, 100], requestMillicores: 0, targetUtilization: 60, minReplicas: 1, maxReplicas: 10 }]
+    reference: |
+      function hpaDesiredReplicas(state) {
+        const { currentReplicas, podUsageMillicores, requestMillicores, targetUtilization, minReplicas, maxReplicas } = state;
+        const valid =
+          requestMillicores > 0 &&
+          targetUtilization > 0 &&
+          minReplicas >= 1 &&
+          maxReplicas >= minReplicas &&
+          currentReplicas >= minReplicas &&
+          currentReplicas <= maxReplicas;
+        if (!valid) return { error: 'invalid_config' };
+        const n = podUsageMillicores.length;
+        if (n === 0) return { desired: currentReplicas, utilization: null, reason: 'no_metrics' };
+        const sum = podUsageMillicores.reduce((acc, value) => acc + value, 0);
+        const utilization = Math.round((sum * 100) / (n * requestMillicores));
+        if (Math.abs(utilization - targetUtilization) * 10 <= targetUtilization) {
+          return { desired: currentReplicas, utilization, reason: 'within_tolerance' };
+        }
+        const raw = Math.ceil((currentReplicas * utilization) / targetUtilization);
+        if (raw > maxReplicas) return { desired: maxReplicas, utilization, reason: 'max_replicas' };
+        if (raw < minReplicas) return { desired: minReplicas, utilization, reason: 'min_replicas' };
+        const reason = raw > currentReplicas ? 'scale_up' : raw < currentReplicas ? 'scale_down' : 'no_change';
+        return { desired: raw, utilization, reason };
+      }
+content:
+  es:
+    title: Calculadora del HorizontalPodAutoscaler
+    instructions: |
+      **Contexto:** en la empresa de venta de entradas, el equipo de plataforma quiere entender por qué el HPA escala como escala antes de la próxima gran venta. Vas a reproducir su cálculo con la misma fórmula, tolerancia y límites, usando aritmética entera para que el resultado sea exacto.
+
+      Implementa `hpaDesiredReplicas(state)`, donde `state` es `{ currentReplicas, podUsageMillicores, requestMillicores, targetUtilization, minReplicas, maxReplicas }`:
+
+      1. **Validación:** devuelve `{ error: 'invalid_config' }` si `requestMillicores <= 0`, `targetUtilization <= 0`, `minReplicas < 1`, `maxReplicas < minReplicas` o `currentReplicas` está fuera de `[minReplicas, maxReplicas]`.
+      2. **Sin métricas:** si `podUsageMillicores` está vacío, devuelve `{ desired: currentReplicas, utilization: null, reason: 'no_metrics' }`.
+      3. **Utilización:** con `n` = número de valores y `sum` = su suma, `utilization = Math.round((sum * 100) / (n * requestMillicores))`.
+      4. **Tolerancia:** si `Math.abs(utilization - targetUtilization) * 10 <= targetUtilization`, devuelve `{ desired: currentReplicas, utilization, reason: 'within_tolerance' }`.
+      5. **Escalado:** `raw = Math.ceil((currentReplicas * utilization) / targetUtilization)`.
+         - Si `raw > maxReplicas`: `{ desired: maxReplicas, utilization, reason: 'max_replicas' }`.
+         - Si `raw < minReplicas`: `{ desired: minReplicas, utilization, reason: 'min_replicas' }`.
+         - En otro caso: `{ desired: raw, utilization, reason }` con `reason` igual a `'scale_up'`, `'scale_down'` o `'no_change'` según compares `raw` con `currentReplicas`.
+    starter: |
+      function hpaDesiredReplicas(state) {
+        // 1. Valida la configuración y los límites
+        // 2. Sin métricas, mantén las réplicas actuales
+        // 3. Calcula la utilización entera respecto a las requests
+        // 4. Aplica la tolerancia del 10 % y después la fórmula con techo
+        // 5. Limita el resultado a minReplicas y maxReplicas
+      }
+  en:
+    title: HorizontalPodAutoscaler calculator
+    instructions: |
+      **Context:** at the ticketing company, the platform team wants to understand why the HPA scales the way it does before the next big sale. You will reproduce its calculation with the same formula, tolerance and bounds, using integer arithmetic so the result is exact.
+
+      Implement `hpaDesiredReplicas(state)`, where `state` is `{ currentReplicas, podUsageMillicores, requestMillicores, targetUtilization, minReplicas, maxReplicas }`:
+
+      1. **Validation:** return `{ error: 'invalid_config' }` if `requestMillicores <= 0`, `targetUtilization <= 0`, `minReplicas < 1`, `maxReplicas < minReplicas`, or `currentReplicas` is outside `[minReplicas, maxReplicas]`.
+      2. **No metrics:** if `podUsageMillicores` is empty, return `{ desired: currentReplicas, utilization: null, reason: 'no_metrics' }`.
+      3. **Utilization:** with `n` = number of values and `sum` = their sum, `utilization = Math.round((sum * 100) / (n * requestMillicores))`.
+      4. **Tolerance:** if `Math.abs(utilization - targetUtilization) * 10 <= targetUtilization`, return `{ desired: currentReplicas, utilization, reason: 'within_tolerance' }`.
+      5. **Scaling:** `raw = Math.ceil((currentReplicas * utilization) / targetUtilization)`.
+         - If `raw > maxReplicas`: `{ desired: maxReplicas, utilization, reason: 'max_replicas' }`.
+         - If `raw < minReplicas`: `{ desired: minReplicas, utilization, reason: 'min_replicas' }`.
+         - Otherwise: `{ desired: raw, utilization, reason }` with `reason` set to `'scale_up'`, `'scale_down'` or `'no_change'` by comparing `raw` with `currentReplicas`.
+    starter: |
+      function hpaDesiredReplicas(state) {
+        // 1. Validate the configuration and bounds
+        // 2. With no metrics, keep the current replicas
+        // 3. Compute integer utilization relative to requests
+        // 4. Apply the 10% tolerance, then the ceiling formula
+        // 5. Clamp the result to minReplicas and maxReplicas
+      }

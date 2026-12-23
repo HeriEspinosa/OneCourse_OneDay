@@ -2,15 +2,38 @@
 title: Fail-fast configuration, health probes and graceful shutdown
 slug: fail-fast-config-and-graceful-shutdown
 objective: Validate startup configuration, separate health probes, and implement graceful shutdown on SIGTERM.
-minutes: 45
+minutes: 50
 ---
 
-## Fail-fast configuration at process startup
+## The real-world situation
 
-A production backend must never boot with missing or malformed environment variables only to crash minutes later on live traffic. The **fail-fast** pattern validates `process.env` before binding the HTTP port: it coerces types (`PORT`, `SHUTDOWN_TIMEOUT_MS`), enforces required URLs and secrets, and exits with status `1` if anything is wrong.
+Valeria leads the backend of a medical appointments platform that deploys several times a day on Kubernetes. Three symptoms have been repeating for weeks. Every *rolling* deployment logs between 40 and 80 `502 Bad Gateway` errors. One Friday, the database has a 20-second outage during maintenance and, instead of degrading, the whole API goes down for 6 minutes because Kubernetes keeps restarting the pods. And last week a replica started with a misspelled `DATABASE_URL`, passed its probes, and failed only when the first patient tried to book.
 
-- `✗` Reading `process.env.DATABASE_URL` lazily inside a route handler or dumping the full `process.env` object to error logs.
-- `✓` Parsing the entire configuration in one startup module (for example with Zod 4) and reporting only the **names** of invalid variables, never their values.
+All three causes share the same root: the service does not know how to start, how to report its state, or how to shut down. This lesson makes the process lifecycle explicit: validate before listening, answer the right question in each probe, and drain traffic before exiting.
+
+## The concept
+
+**Fail-fast configuration.** A process must never open its HTTP port with missing or malformed environment variables. All configuration is validated in a single startup module: types are converted (`PORT`, `SHUTDOWN_TIMEOUT_MS`), URLs and secrets are required, documented defaults are applied and, if anything fails, the process exits with code `1` reporting only the **names** of the invalid variables, never their values. The rest of the code receives a typed configuration object and never reads `process.env` again.
+
+**Probes with different questions.** Orchestrators call endpoints with opposite purposes, and mixing them up turns a degradation into an outage:
+
+| Probe | Question | What it checks | Effect of a failure |
+|---|---|---|---|
+| **Startup** | Has it finished starting? | Configuration loaded and server listening | Kubernetes waits before enabling the other probes |
+| **Liveness** (`/healthz`) | Is the process still alive? | Internal health only: the event loop answers | The orchestrator **restarts the container** |
+| **Readiness** (`/readyz`) | Can it take traffic right now? | Critical dependencies and a state other than `draining` | The load balancer **stops sending it new traffic** |
+
+**Graceful shutdown on SIGTERM.** During a deployment or a scale-down, the orchestrator sends `SIGTERM` and grants a grace window (30 s by default through `terminationGracePeriodSeconds`) before `SIGKILL`. Shutdown is an idempotent state machine:
+
+1. **`ready`**: the server handles traffic.
+2. **`SIGTERM` or `SIGINT`**: with no requests in flight, resources are closed and the process moves to `stopped` with code `0`. With active work, it transitions **only once** to `draining`; a second `SIGTERM` does not restart the timer.
+3. **`draining`**: `/readyz` answers `503`, `server.close()` stops accepting new connections, new requests receive `503` with `Connection: close`, and active ones finish.
+4. **End of draining**: with `inFlight` at `0`, pools, queues and telemetry exporters are closed and the process exits with `0`.
+5. **Safety timer**: if `SHUTDOWN_TIMEOUT_MS` runs out with hung requests, the incident is logged and the exit is forced with code `1`, always before `SIGKILL` arrives.
+
+## Worked example
+
+Valeria starts with startup. Scattered reads of `process.env` are replaced by a single schema:
 
 ```ts
 import { z } from 'zod';
@@ -18,32 +41,51 @@ import { z } from 'zod';
 const envSchema = z.object({
   PORT: z.coerce.number().int().min(1024).max(65535),
   DATABASE_URL: z.url().refine((u) => u.startsWith('postgres')),
-  SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(30_000),
+  SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(20_000),
 });
+
+const parsed = envSchema.safeParse(process.env);
+if (!parsed.success) {
+  const names = parsed.error.issues.map((i) => i.path.join('.'));
+  logger.fatal({ invalidVars: names }, 'invalid configuration');
+  process.exit(1);
+}
+export const config = parsed.data;
 ```
 
-## Separating liveness and readiness probes
+The replica with the misspelled `DATABASE_URL` now dies at startup, the deployment halts, and nobody sees an error in production.
 
-Orchestrators such as Kubernetes poll two endpoints with opposite purposes. Mixing them turns a brief downstream hiccup into a cluster-wide outage.
+Next come the probes. Liveness no longer runs `SELECT 1`: it answers `200` as long as the event loop responds. Readiness checks the process state plus a database pool indicator updated in the background. During the next 20-second outage, pods stop receiving new traffic but none restarts; when the database returns, the service recovers on its own within 3 seconds.
 
-| Probe | Question it answers | What to check | Effect of returning `503` |
-|---|---|---|---|
-| **Liveness** (`/healthz`) | Is the process alive and its event loop responsive? | Internal process health only | The orchestrator **restarts the container** |
-| **Readiness** (`/readyz`) | Can this replica accept new traffic right now? | Ready dependencies and state `!== draining` | The load balancer **stops routing new traffic** |
+Finally, the shutdown timings are tuned. The load balancer has a 60 s idle timeout, so `server.keepAliveTimeout` is set to 65 s so the server is never the first to close a reusable connection. A 5 s `preStop` hook lets the load balancer remove the pod before draining starts, and `SHUTDOWN_TIMEOUT_MS` stays at 20 s, so 5 + 20 = 25 s fits under the 30 s grace window. Over the next ten deployments, `502` errors go from an average of 60 to zero.
 
-- `✗` Running `SELECT 1` against PostgreSQL inside the **liveness** probe: a 15-second database blip puts every pod into a *crash loop* simultaneously.
-- `✓` Keeping **liveness** at `200` even while `draining`, while flipping **readiness** to `503` as soon as shutdown starts.
+## Common mistakes and anti-patterns
 
-## Graceful shutdown state machine on SIGTERM
+| Anti-pattern | Consequence | Professional alternative |
+|---|---|---|
+| Reading `process.env` inside controllers | The failure appears minutes later, in front of a real user | Configuration module validated at startup |
+| Printing the whole `process.env` in an error log | Leaks secrets to the logging platform | Report only the names of invalid variables |
+| Querying the database in the liveness probe | A database outage restarts every pod (*crash loop*) | Dependencies only in readiness |
+| Calling `process.exit(0)` on `SIGTERM` | Cuts in-flight requests and produces `502` | Drain with `server.close()` and exit at zero |
+| `SHUTDOWN_TIMEOUT_MS` longer than the grace window | `SIGKILL` arrives before pools and telemetry close | Timeout + `preStop` below `terminationGracePeriodSeconds` |
+| `keepAliveTimeout` shorter than the load balancer's | The server closes connections the balancer reuses | `keepAliveTimeout` a few seconds higher |
 
-During a rolling deployment or scale-down, the orchestrator sends `SIGTERM` and grants a grace period (commonly 30 seconds) before terminating the container with `SIGKILL`. A clean shutdown follows a strict, idempotent state machine:
+## Professional judgment
 
-1. **`starting` → `ready`**: validate configuration, initialize pools, and start listening.
-2. **Receiving `SIGTERM` or `SIGINT`**: if no requests are active (`inFlight === 0`), close resources and move to `stopped` (`exitCode = 0`). If work is in progress, transition once into **`draining`** (a duplicate `SIGTERM` is ignored so the deadline never resets).
-3. **While `draining`**: `/readyz` returns `503`, `server.close()` stops accepting new connections, and any late request gets `503` with `Connection: close` while in-flight requests complete.
-4. **Drain completed**: once `inFlight` hits `0`, close database pools, queues, and telemetry exporters → **`stopped`** (`exitCode = 0`).
-5. **Safety timer**: if `SHUTDOWN_TIMEOUT_MS` expires with hung requests, log the incident and force exit **`forced`** (`exitCode = 1`).
+Think of the lifecycle as part of the feature, not as infrastructure. A service that cannot shut down breaks the promise of zero-downtime deployments, and one that starts with invalid configuration moves the error to the worst possible moment. The rule is simple: fail early and loudly at startup, and fail slowly and orderly at shutdown.
 
-:::callout[Load balancer propagation and keep-alive]{type="info"}
-In Kubernetes, pod termination and endpoint removal happen asynchronously: traffic can still arrive over reused `keep-alive` connections for a few seconds. Flipping `/readyz` to `503`, rejecting late requests with `Connection: close`, and setting `server.keepAliveTimeout` slightly above the load balancer's idle timeout eliminates `502 Bad Gateway` spikes during rollouts.
+Each probe answers a single question. If an external dependency can go down without your process being broken, that dependency never belongs in liveness. Review the timings as a budget: `preStop` plus draining plus resource cleanup must fit with margin inside the grace window, and the server keep-alive must exceed the load balancer's.
+
+Finally, test shutdown automatically. A test that sends `SIGTERM` with requests in flight and checks that they complete successfully catches regressions you would otherwise only see during the next deployment under real traffic.
+
+## Checklist
+
+- [ ] Configuration is validated in a single module before the port opens.
+- [ ] Configuration errors show variable names, never values.
+- [ ] Liveness does not depend on external services; readiness reflects draining.
+- [ ] `SIGTERM` starts an idempotent drain with a safety timer.
+- [ ] Shutdown timings fit inside the orchestrator's grace window.
+
+:::callout[Key idea]{type="key"}
+A professional service fails early at startup and shuts down slowly: validate configuration before listening, let each probe answer only its own question, and drain in-flight requests before exiting.
 :::

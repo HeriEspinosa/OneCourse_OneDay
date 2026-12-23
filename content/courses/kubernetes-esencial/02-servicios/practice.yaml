@@ -1,124 +1,357 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Conecta la aplicación
-    intro: La API de reservas ya corre en el clúster. Ahora hay que conectarla con el frontend y con internet.
-    itemsPerAttempt: 5
+    intro: Seis microservicios, una entrada que depende de Ingress NGINX y una contraseña en un ConfigMap. Responde 10 preguntas al azar sobre Services, Gateway API, ConfigMaps y Secrets; los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: stable
         kind: single
         prompt: El frontend debe llamar a la API aunque sus Pods se reemplacen constantemente. ¿Qué usas?
         options:
-          - { text: 'Un Service con selector `app: api`', correct: true }
-          - { text: 'La IP del Pod más antiguo' }
-          - { text: 'Un ConfigMap con la lista de IP' }
-          - { text: 'Un Deployment adicional' }
+          - text: "Un Service con selector `app: api`"
+            correct: true
+          - text: La IP del Pod más antiguo
+          - text: Un ConfigMap con la lista de IP
+          - text: Un Deployment adicional
         explanation: El Service ofrece una dirección y un nombre DNS estables y reparte el tráfico entre los Pods.
       - id: clusterip
         kind: single
-        prompt: 'La base de datos solo debe ser accesible desde dentro del clúster. ¿Qué tipo de Service?'
+        prompt: La base de datos solo debe ser accesible desde dentro del clúster. ¿Qué tipo de Service?
         options:
-          - { text: '`ClusterIP`', correct: true }
-          - { text: '`LoadBalancer`' }
-          - { text: '`NodePort`' }
-          - { text: 'Ninguno: se expone con una IP pública' }
+          - text: "`ClusterIP`"
+            correct: true
+          - text: "`LoadBalancer`"
+          - text: "`NodePort`"
+          - text: "Ninguno: se expone con una IP pública"
         explanation: ClusterIP, el tipo por defecto, no es accesible desde fuera del clúster.
       - id: ingress-nginx
         kind: truefalse
-        prompt: 'En un clúster nuevo en diciembre de 2026, instalar el controlador comunitario ingress-nginx es la opción recomendada.'
+        prompt: En un clúster nuevo en diciembre de 2026, instalar el controlador comunitario ingress-nginx es la opción recomendada.
         answer: false
         explanation: Se retiró en marzo de 2026 y ya no recibe parches de seguridad; la recomendación es Gateway API u otro controlador mantenido.
       - id: route
         kind: fill
-        prompt: 'En Gateway API, el recurso que asocia un dominio y una ruta HTTP a un Service se llama `_________`.'
-        accept: [HTTPRoute]
+        prompt: En Gateway API, el recurso que asocia un dominio y una ruta HTTP a un Service se llama `_________`.
+        accept:
+          - HTTPRoute
         explanation: El Gateway lo gestiona el equipo de plataforma; cada equipo define sus HTTPRoute.
       - id: secret
         kind: single
-        prompt: '¿Qué afirmación sobre los Secrets de Kubernetes es correcta?'
+        prompt: ¿Qué afirmación sobre los Secrets de Kubernetes es correcta?
         options:
-          - { text: 'Por defecto se guardan en base64, que no es cifrado: hay que activar el cifrado en reposo y limitar el acceso con RBAC', correct: true }
-          - { text: 'Están cifrados con AES por defecto en todos los clústeres' }
-          - { text: 'Se pueden publicar en el repositorio porque están en base64' }
-          - { text: 'Solo los puede leer el Pod que los usa, sin configurar nada' }
+          - text: "Por defecto se guardan en base64, que no es cifrado: hay que activar el cifrado en reposo y limitar el acceso con RBAC"
+            correct: true
+          - text: Están cifrados con AES por defecto en todos los clústeres
+          - text: Se pueden publicar en el repositorio porque están en base64
+          - text: Solo los puede leer el Pod que los usa, sin configurar nada
         explanation: base64 es una codificación reversible; la protección viene del cifrado en reposo, RBAC o un gestor externo.
       - id: config
         kind: multiple
-        prompt: '¿Qué va en un ConfigMap y no en la imagen?'
+        prompt: ¿Qué va en un ConfigMap y no en la imagen?
         options:
-          - { text: 'La URL del servicio de pagos de cada entorno', correct: true }
-          - { text: 'El nivel de log', correct: true }
-          - { text: 'La contraseña de la base de datos' }
-          - { text: 'El código fuente de la aplicación' }
+          - text: La URL del servicio de pagos de cada entorno
+            correct: true
+          - text: El nivel de log
+            correct: true
+          - text: La contraseña de la base de datos
+          - text: El código fuente de la aplicación
         explanation: La configuración no sensible va en ConfigMaps; las credenciales en Secrets y el código en la imagen.
       - id: dns
         kind: single
-        prompt: 'Un Service `api` en el namespace `reservas`. ¿Qué URL usa otro Pod del mismo namespace?'
+        prompt: Un Service `api` en el namespace `reservas`. ¿Qué URL usa otro Pod del mismo namespace?
         options:
-          - { text: '`http://api`', correct: true }
-          - { text: '`http://localhost:3000`' }
-          - { text: '`http://reservas`' }
-          - { text: '`http://pod-api-0`' }
+          - text: "`http://api`"
+            correct: true
+          - text: "`http://localhost:3000`"
+          - text: "`http://reservas`"
+          - text: "`http://pod-api-0`"
         explanation: Dentro del mismo namespace basta el nombre del Service; desde otro, `api.reservas.svc.cluster.local`.
+      - id: endpointslice
+        kind: single
+        prompt: Un Pod de la API tiene la readinessProbe en rojo. ¿Qué hace el Service?
+        options:
+          - text: Lo saca de sus EndpointSlices y deja de enviarle tráfico
+            correct: true
+          - text: Lo reinicia
+          - text: Le sigue enviando tráfico con menor peso
+          - text: Borra el Deployment
+        explanation: La readiness decide qué Pods reciben tráfico; la liveness, cuáles se reinician.
+      - id: dns-crossns
+        kind: single
+        prompt: Desde el namespace `pagos` quieres llamar al Service `api` del namespace `reservas`. ¿Qué nombre usas?
+        options:
+          - text: "`api.reservas` (o `api.reservas.svc.cluster.local`)"
+            correct: true
+          - text: "`api` a secas"
+          - text: La IP del Pod de la API
+          - text: "`reservas/api`"
+        explanation: El nombre corto solo resuelve dentro del mismo namespace.
+      - id: gateway-roles
+        kind: single
+        prompt: En Gateway API, ¿quién gestiona normalmente cada objeto?
+        options:
+          - text: Plataforma el Gateway (puertos y certificados); cada equipo sus HTTPRoute
+            correct: true
+          - text: Cada equipo su propio Gateway y su balanceador
+          - text: Plataforma todas las rutas de todos los equipos
+          - text: "Nadie: se generan solos a partir de los Services"
+        explanation: La separación de roles es una de las mejoras frente a Ingress.
+      - id: env-restart
+        kind: single
+        prompt: Cambias un valor de un ConfigMap que la aplicación recibe como variable de entorno. ¿Cuándo lo ve?
+        options:
+          - text: Cuando el Pod se reinicia, por ejemplo con `kubectl rollout restart`
+            correct: true
+          - text: Al instante, sin hacer nada
+          - text: "Nunca: hay que reconstruir la imagen"
+          - text: Al cabo de 24 horas
+        explanation: Montado como archivo se actualiza en caliente; como variable de entorno, solo al reiniciar.
+      - id: headless
+        kind: single
+        prompt: Una base de datos en un StatefulSet necesita que cada réplica tenga su propio nombre DNS. ¿Qué tipo de Service usas?
+        options:
+          - text: "Un Service headless (`clusterIP: None`)"
+            correct: true
+          - text: Un `NodePort`
+          - text: Un `LoadBalancer` por réplica
+          - text: Un `ClusterIP` normal
+        explanation: El Service headless devuelve las IPs de los Pods en lugar de una IP virtual.
+      - id: secret-hardening
+        kind: multiple
+        prompt: ¿Qué medidas protegen de verdad los Secrets de un clúster?
+        options:
+          - text: Activar el cifrado en reposo
+            correct: true
+          - text: Restringir con RBAC quién puede leerlos
+            correct: true
+          - text: Sincronizarlos desde un gestor externo de secretos
+            correct: true
+          - text: Codificarlos dos veces en base64
+          - text: Guardarlos en anotaciones de un ConfigMap
+        explanation: Base64 no es cifrado; la protección real es cifrado, acceso mínimo y gestión externa.
+      - id: ingress-migration
+        kind: order
+        prompt: Ordena la migración de Ingress NGINX a Gateway API sin cortes.
+        steps:
+          - Instalar una implementación mantenida de Gateway API
+          - Crear el Gateway con los certificados
+          - Traducir las reglas de Ingress a HTTPRoute
+          - Mantener ambos controladores y cambiar el DNS de forma gradual
+          - Retirar Ingress NGINX
+        explanation: Convivencia temporal y cambio gradual del DNS, nunca un corte brusco.
+      - id: config-change
+        kind: order
+        prompt: Ordena el cambio de la URL del proveedor de pagos que la API lee como variable de entorno.
+        steps:
+          - Modificar el ConfigMap en el repositorio
+          - Revisar y fusionar el cambio
+          - Aplicar el ConfigMap en el clúster
+          - Reiniciar los Pods de forma progresiva
+          - Verificar los pagos en producción
+        explanation: La configuración vive en Git y el reinicio progresivo evita cortes.
+      - id: httproute-fill
+        kind: fill
+        prompt: En Gateway API, las rutas HTTP de cada equipo se declaran con el recurso `________`.
+        accept:
+          - HTTPRoute
+        explanation: Se asocia a un Gateway mediante `parentRefs`.
+      - id: canary-share
+        kind: numeric
+        prompt: Una HTTPRoute reparte el tráfico con pesos **{a}** (estable) y **{b}** (canario). Si llegan **{n}** peticiones por hora, ¿cuántas recibe el canario aproximadamente?
+        vars:
+          a:
+            min: 80
+            max: 99
+            step: 1
+          b:
+            min: 1
+            max: 20
+            step: 1
+          n:
+            min: 1000
+            max: 50000
+            step: 1000
+        answer: n * b / (a + b)
+        tolerance: 1
+        unit: peticiones
+        explanation: Cada destino recibe su peso dividido entre la suma de pesos.
   en:
     title: Connect the application
-    intro: The booking API already runs in the cluster. Now it has to be connected to the frontend and to the internet.
-    itemsPerAttempt: 5
+    intro: Six microservices, ingress that depends on Ingress NGINX and a password in a ConfigMap. Answer 10 random questions on Services, Gateway API, ConfigMaps and Secrets; the numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
       - id: stable
         kind: single
         prompt: The frontend must call the API even though its Pods are constantly replaced. What do you use?
         options:
-          - { text: 'A Service with selector `app: api`', correct: true }
-          - { text: 'The IP of the oldest Pod' }
-          - { text: 'A ConfigMap with the list of IPs' }
-          - { text: 'An additional Deployment' }
+          - text: "A Service with selector `app: api`"
+            correct: true
+          - text: The IP of the oldest Pod
+          - text: A ConfigMap with the list of IPs
+          - text: An additional Deployment
         explanation: The Service offers a stable address and DNS name and spreads traffic across the Pods.
       - id: clusterip
         kind: single
-        prompt: 'The database must only be reachable from inside the cluster. Which Service type?'
+        prompt: The database must only be reachable from inside the cluster. Which Service type?
         options:
-          - { text: '`ClusterIP`', correct: true }
-          - { text: '`LoadBalancer`' }
-          - { text: '`NodePort`' }
-          - { text: 'None: expose it with a public IP' }
+          - text: "`ClusterIP`"
+            correct: true
+          - text: "`LoadBalancer`"
+          - text: "`NodePort`"
+          - text: "None: expose it with a public IP"
         explanation: ClusterIP, the default type, is not reachable from outside the cluster.
       - id: ingress-nginx
         kind: truefalse
-        prompt: 'On a new cluster in December 2026, installing the community ingress-nginx controller is the recommended option.'
+        prompt: On a new cluster in December 2026, installing the community ingress-nginx controller is the recommended option.
         answer: false
         explanation: It was retired in March 2026 and no longer gets security patches; the recommendation is Gateway API or another maintained controller.
       - id: route
         kind: fill
-        prompt: 'In Gateway API, the resource that maps a domain and an HTTP path to a Service is called `_________`.'
-        accept: [HTTPRoute]
+        prompt: In Gateway API, the resource that maps a domain and an HTTP path to a Service is called `_________`.
+        accept:
+          - HTTPRoute
         explanation: The platform team manages the Gateway; each team defines its HTTPRoutes.
       - id: secret
         kind: single
-        prompt: 'Which statement about Kubernetes Secrets is correct?'
+        prompt: Which statement about Kubernetes Secrets is correct?
         options:
-          - { text: 'By default they are stored in base64, which is not encryption: enable encryption at rest and limit access with RBAC', correct: true }
-          - { text: 'They are AES-encrypted by default on every cluster' }
-          - { text: 'They can be committed to the repository because they are base64' }
-          - { text: 'Only the Pod using them can read them, with no configuration' }
+          - text: "By default they are stored in base64, which is not encryption: enable encryption at rest and limit access with RBAC"
+            correct: true
+          - text: They are AES-encrypted by default on every cluster
+          - text: They can be committed to the repository because they are base64
+          - text: Only the Pod using them can read them, with no configuration
         explanation: base64 is a reversible encoding; protection comes from encryption at rest, RBAC or an external manager.
       - id: config
         kind: multiple
-        prompt: 'What goes in a ConfigMap rather than in the image?'
+        prompt: What goes in a ConfigMap rather than in the image?
         options:
-          - { text: 'Each environment''s payment service URL', correct: true }
-          - { text: 'The log level', correct: true }
-          - { text: 'The database password' }
-          - { text: 'The application source code' }
+          - text: Each environment's payment service URL
+            correct: true
+          - text: The log level
+            correct: true
+          - text: The database password
+          - text: The application source code
         explanation: Non-sensitive configuration goes in ConfigMaps; credentials in Secrets and code in the image.
       - id: dns
         kind: single
-        prompt: 'A Service `api` in the `bookings` namespace. Which URL does another Pod in the same namespace use?'
+        prompt: A Service `api` in the `bookings` namespace. Which URL does another Pod in the same namespace use?
         options:
-          - { text: '`http://api`', correct: true }
-          - { text: '`http://localhost:3000`' }
-          - { text: '`http://bookings`' }
-          - { text: '`http://pod-api-0`' }
+          - text: "`http://api`"
+            correct: true
+          - text: "`http://localhost:3000`"
+          - text: "`http://bookings`"
+          - text: "`http://pod-api-0`"
         explanation: Within the same namespace the Service name is enough; from another one, `api.bookings.svc.cluster.local`.
+      - id: endpointslice
+        kind: single
+        prompt: An API Pod has a red readinessProbe. What does the Service do?
+        options:
+          - text: It removes the Pod from its EndpointSlices and stops sending it traffic
+            correct: true
+          - text: It restarts the Pod
+          - text: It keeps sending traffic with a lower weight
+          - text: It deletes the Deployment
+        explanation: Readiness decides which Pods get traffic; liveness decides which ones restart.
+      - id: dns-crossns
+        kind: single
+        prompt: From the `pagos` namespace you want to call the `api` Service in the `reservas` namespace. Which name do you use?
+        options:
+          - text: "`api.reservas` (or `api.reservas.svc.cluster.local`)"
+            correct: true
+          - text: Just `api`
+          - text: The API Pod's IP
+          - text: "`reservas/api`"
+        explanation: The short name only resolves within the same namespace.
+      - id: gateway-roles
+        kind: single
+        prompt: In Gateway API, who usually manages each object?
+        options:
+          - text: Platform owns the Gateway (ports and certificates); each team owns its HTTPRoutes
+            correct: true
+          - text: Each team owns its own Gateway and load balancer
+          - text: Platform owns every route of every team
+          - text: "Nobody: they are generated from Services"
+        explanation: Role separation is one of the improvements over Ingress.
+      - id: env-restart
+        kind: single
+        prompt: You change a ConfigMap value that the application receives as an environment variable. When does it see the change?
+        options:
+          - text: When the Pod restarts, for example with `kubectl rollout restart`
+            correct: true
+          - text: Instantly, without doing anything
+          - text: "Never: the image must be rebuilt"
+          - text: After 24 hours
+        explanation: Mounted as a file it updates live; as an environment variable, only on restart.
+      - id: headless
+        kind: single
+        prompt: A database in a StatefulSet needs each replica to have its own DNS name. Which Service type do you use?
+        options:
+          - text: "A headless Service (`clusterIP: None`)"
+            correct: true
+          - text: A `NodePort`
+          - text: One `LoadBalancer` per replica
+          - text: A regular `ClusterIP`
+        explanation: A headless Service returns the Pod IPs instead of a virtual IP.
+      - id: secret-hardening
+        kind: multiple
+        prompt: Which measures truly protect a cluster's Secrets?
+        options:
+          - text: Enabling encryption at rest
+            correct: true
+          - text: Restricting with RBAC who can read them
+            correct: true
+          - text: Syncing them from an external secrets manager
+            correct: true
+          - text: Encoding them twice in base64
+          - text: Storing them in ConfigMap annotations
+        explanation: Base64 is not encryption; real protection is encryption, minimal access and external management.
+      - id: ingress-migration
+        kind: order
+        prompt: Put the migration from Ingress NGINX to Gateway API without downtime in order.
+        steps:
+          - Install a maintained Gateway API implementation
+          - Create the Gateway with the certificates
+          - Translate the Ingress rules into HTTPRoutes
+          - Run both controllers and switch DNS gradually
+          - Retire Ingress NGINX
+        explanation: Temporary coexistence and a gradual DNS switch, never a hard cutover.
+      - id: config-change
+        kind: order
+        prompt: Put the change of the payment provider URL, which the API reads as an environment variable, in order.
+        steps:
+          - Edit the ConfigMap in the repository
+          - Review and merge the change
+          - Apply the ConfigMap to the cluster
+          - Restart the Pods progressively
+          - Verify payments in production
+        explanation: Configuration lives in Git, and the progressive restart avoids downtime.
+      - id: httproute-fill
+        kind: fill
+        prompt: In Gateway API, each team's HTTP routes are declared with the `________` resource.
+        accept:
+          - HTTPRoute
+        explanation: It attaches to a Gateway through `parentRefs`.
+      - id: canary-share
+        kind: numeric
+        prompt: An HTTPRoute splits traffic with weights **{a}** (stable) and **{b}** (canary). If **{n}** requests arrive per hour, roughly how many reach the canary?
+        vars:
+          a:
+            min: 80
+            max: 99
+            step: 1
+          b:
+            min: 1
+            max: 20
+            step: 1
+          n:
+            min: 1000
+            max: 50000
+            step: 1000
+        answer: n * b / (a + b)
+        tolerance: 1
+        unit: requests
+        explanation: Each destination gets its weight divided by the sum of weights.

@@ -1,226 +1,494 @@
 type: SIMULATION
 content:
   es:
-    title: 'Incidente en viernes: la API de facturación se cae bajo carga'
-    intro: 'Viernes, 18:10. La API de facturación en Node.js 26 dispara su latencia p99 de 80 ms a 14 s, Kubernetes reinicia pods por timeout en `/healthz` y cada reinicio devuelve ráfagas de `502 Bad Gateway`. Estás de guardia.'
+    title: "Incidente en viernes: la API de facturación se cae bajo carga"
+    intro: Viernes, 18:10. La API de facturación electrónica en Node.js 26 dispara su latencia p99 de 80 ms a 14 s, Kubernetes reinicia pods porque falla `/healthz` y cada reinicio trae ráfagas de `502 Bad Gateway`. El gateway corta las peticiones a los 15 s. Estás de guardia y miles de facturas deben timbrarse antes del cierre de mes.
     competencies:
-      - { id: diagnostico, label: Diagnóstico de causa raíz }
-      - { id: arquitectura, label: Arquitectura resiliente }
-      - { id: estabilidad, label: Estabilidad operativa }
+      - id: diagnostico
+        label: Diagnóstico de causa raíz
+      - id: arquitectura
+        label: Arquitectura resiliente
+      - id: estabilidad
+        label: Estabilidad operativa
     start: alerta
     nodes:
       alerta:
-        text: 'Las gráficas muestran CPU al 100 % en un núcleo por pod, `event_loop_lag_p99` por encima de 9 s y fallos del liveness probe `/healthz`. ¿Cuál es tu primer movimiento?'
+        text: Las gráficas muestran un núcleo de CPU al 100 % en cada pod, `event_loop_lag_p99` por encima de 9 s y fallos del liveness probe. ¿Cuál es tu primer movimiento?
         choices:
-          - text: Revisar perfil de CPU (flamegraph), métricas de lag del event loop y correlacionar con las rutas recientes en logs estructurados antes de tocar la infraestructura.
+          - text: Tomar un perfil de CPU de un pod afectado y correlacionar el lag con las rutas de los logs estructurados antes de tocar la infraestructura.
             next: bloqueo_cpu
-            effects: { diagnostico: 2, estabilidad: 1 }
-            feedback: Aislar la causa con datos te señala en dos minutos el endpoint culpable sin enmascarar el problema.
-          - text: Duplicar las réplicas de inmediato para repartir tráfico mientras analizas los logs y el perfil de CPU.
-            next: bloqueo_cpu
-            effects: { estabilidad: 1, diagnostico: 0 }
-            feedback: Escalar da un respiro temporal, pero cada pod nuevo también se bloquea cuando recibe la ruta problemática.
-          - text: Subir el timeout del liveness probe `/healthz` a 60 segundos y silenciar la alerta para frenar los reinicios.
+            effects: &a1
+              diagnostico: 2
+              estabilidad: 1
+            feedback: Con datos, en pocos minutos localizas qué está consumiendo el hilo principal.
+          - text: Duplicar las réplicas de inmediato para repartir el tráfico mientras investigas.
+            next: escalado
+            effects: &a2
+              estabilidad: 1
+              diagnostico: -1
+            feedback: Ganas un respiro, pero no sabes todavía qué estás escalando.
+          - text: Subir el timeout del liveness probe a 60 s y silenciar la alerta para frenar los reinicios.
             next: parche_liveness
-            effects: { diagnostico: -2, estabilidad: -1 }
-            feedback: Ocultar un fallo de liveness no desbloquea el event loop; los clientes siguen sufriendo timeouts de 14 segundos.
+            effects: &a3
+              diagnostico: -2
+              estabilidad: -1
+            feedback: Ocultar el síntoma no desbloquea el event loop; los clientes siguen esperando.
+      escalado:
+        text: Los pods nuevos también se bloquean en cuanto reciben tráfico, y las conexiones a PostgreSQL suben de 200 a 460 sobre un máximo de 500. ¿Qué haces?
+        choices:
+          - text: Detener el escalado, volver al número anterior de réplicas y perfilar un pod.
+            next: bloqueo_cpu
+            effects: &a4
+              diagnostico: 2
+              estabilidad: 1
+            feedback: "Cada réplica abre su propio pool: escalar a ciegas acerca la base de datos a su límite."
+          - text: Seguir escalando hasta que la latencia baje.
+            next: saturacion_bd
+            effects: &a5
+              estabilidad: -2
+              arquitectura: -1
+            feedback: El cuello de botella no es el número de pods y la base de datos lo va a notar.
+          - text: Reiniciar todos los pods a la vez para empezar de cero.
+            next: saturacion_bd
+            effects: &a6
+              estabilidad: -2
+            feedback: Todos los pods reconectan al mismo tiempo y la base de datos recibe una avalancha de conexiones.
       parche_liveness:
-        text: 'Los reinicios cesan unos minutos, pero la cola de peticiones crece sin control y los pagos empiezan a fallar con `504 Gateway Timeout`. ¿Cómo reconduces el incidente?'
+        text: Los reinicios cesan, pero la cola de peticiones crece sin control y los clientes reciben `504 Gateway Timeout`. ¿Cómo reconduces el incidente?
         choices:
-          - text: Revertir el parche del probe, tomar un perfil de CPU y revisar trazas de llamadas salientes para diagnosticar ambas causas raíz.
-            next: timeout_degradado
-            effects: { diagnostico: 1, estabilidad: 1 }
-            feedback: Tardaste más en ver el origen, pero encuentras tanto el bloqueo síncrono en exportación como el `fetch()` sin timeout hacia el proveedor fiscal.
-          - text: Reiniciar manualmente todos los pods a la vez para liberar memoria y sockets colgados.
-            next: final_caida
-            effects: { estabilidad: -3, diagnostico: -2 }
-            feedback: Matar todas las réplicas simultáneamente corta todo el tráfico activo y provoca caída total.
+          - text: Revertir el cambio del probe, tomar un perfil de CPU y revisar las trazas de las llamadas salientes.
+            next: bloqueo_cpu
+            effects: &a7
+              diagnostico: 2
+            feedback: Rectificas pronto y vuelves a buscar la causa con datos.
+          - text: Subir también el timeout del gateway a 60 s.
+            next: saturacion_bd
+            effects: &a8
+              estabilidad: -2
+              arquitectura: -1
+            feedback: Más espera significa más peticiones retenidas y más conexiones ocupadas.
+          - text: Reiniciar todos los pods a la vez.
+            next: saturacion_bd
+            effects: &a9
+              estabilidad: -2
+            feedback: El arranque simultáneo satura la base de datos y no resuelve nada.
+      saturacion_bd:
+        text: "PostgreSQL rechaza conexiones nuevas: `too many connections`. Ahora fallan también las rutas de consulta de clientes. ¿Qué haces?"
+        choices:
+          - text: Reducir réplicas y tamaño de pool para volver por debajo del límite, y perfilar un pod para encontrar la causa.
+            next: bloqueo_cpu
+            effects: &a10
+              estabilidad: 1
+              diagnostico: 1
+            feedback: Primero contienes el daño y después buscas la causa raíz.
+          - text: Subir `max_connections` de PostgreSQL a 2000 en caliente.
+            next: bloqueo_cpu
+            effects: &a11
+              estabilidad: -1
+              arquitectura: -1
+            feedback: Cada conexión consume memoria del servidor de base de datos; desplazas el problema.
+          - text: Forzar un failover a la réplica de base de datos.
+            next: bloqueo_cpu
+            effects: &a12
+              estabilidad: -2
+            feedback: La réplica recibe el mismo exceso de conexiones y el failover añade minutos de caída.
       bloqueo_cpu:
-        text: 'El flamegraph señala el culpable principal: el nuevo endpoint `POST /invoices/export` ejecuta `JSON.stringify` y `zlib.gzipSync` sobre 150 MB dentro del hilo principal. ¿Qué solución aplicas?'
+        text: El perfil muestra que `JSON.stringify` y `zlib.gzipSync` en `GET /invoices/export` consumen el 90 % de la CPU. Las trazas revelan además que el proveedor fiscal tarda 30 s en timbrar y que esa llamada no tiene timeout. ¿Por dónde empiezas?
         choices:
-          - text: Migrar la exportación a streams con `stream.pipeline()` y `zlib.createGzip()` (o delegarla a un worker/cola asíncrona con límite de payload).
-            next: timeout_externo
-            effects: { arquitectura: 2, estabilidad: 2 }
-            feedback: El event loop recupera un lag inferior a 10 ms y la memoria deja de dispararse gracias a la contrapresión.
-          - text: Mantener `gzipSync`, pero añadir un semáforo en memoria para permitir solo una exportación simultánea por pod.
-            next: timeout_degradado
-            effects: { arquitectura: -1, estabilidad: 0 }
-            feedback: Aunque solo corra una exportación a la vez, cada ejecución sigue congelando todo el pod durante segundos.
-          - text: Envolver `gzipSync` dentro de una función `async` con `await Promise.resolve()` para volverlo no bloqueante.
-            next: timeout_degradado
-            effects: { arquitectura: -2, diagnostico: -2 }
-            feedback: '`async/await` no mueve trabajo síncrono fuera del hilo principal: el bloqueo persiste exactamente igual.'
-      timeout_externo:
-        text: 'Con el event loop despejado aparece el segundo problema: el proveedor de sellado fiscal tarda hoy 45 s en responder, y el servicio lo llama con `fetch()` sin timeout; el pool de sockets y conexiones se agota rápido. ¿Cómo lo proteges?'
+          - text: Desactivar la exportación con un feature flag y limitar su uso, para liberar el event loop ahora y atacar después el proveedor.
+            next: timeout_proveedor
+            effects: &a13
+              estabilidad: 2
+              diagnostico: 1
+            feedback: Una mitigación reversible y sin código nuevo devuelve el lag a niveles normales en minutos.
+          - text: Escribir ahora un hotfix que mueva la exportación a un pool de `worker_threads` y desplegarlo esta misma noche.
+            next: hotfix_worker
+            effects: &a14
+              arquitectura: 1
+              estabilidad: -1
+            feedback: Es la solución correcta a medio plazo, pero código nuevo un viernes por la noche añade riesgo.
+          - text: Ignorar la exportación porque la usan pocos clientes y centrarte solo en el proveedor.
+            next: timeout_proveedor
+            effects: &a15
+              diagnostico: -1
+              estabilidad: -2
+            feedback: Cada descarga sigue congelando el pod entero, la use quien la use.
+      hotfix_worker:
+        text: El hotfix está listo, pero solo pasa la mitad de las pruebas de integración porque el pool necesita configurar la serialización de mensajes. ¿Qué haces?
         choices:
-          - text: Configurar `AbortSignal.timeout(4000)` enlazado con la señal del cliente, aplicar backoff exponencial con jitter solo en errores transitorios idempotentes y activar un circuit breaker que responda `503` (RFC 9457).
+          - text: Aparcar el hotfix, desactivar la exportación con un feature flag y terminar el worker el lunes con pruebas completas.
+            next: timeout_proveedor
+            effects: &a16
+              estabilidad: 2
+              diagnostico: 1
+            feedback: Separas la mitigación urgente de la solución definitiva.
+          - text: Desplegarlo como canario al 5 % del tráfico y vigilar el lag y los errores.
+            next: timeout_proveedor
+            effects: &a17
+              arquitectura: 1
+            feedback: Limitas el riesgo, aunque sigues con código a medio probar en producción.
+          - text: "Desplegarlo al 100 % directamente: la situación ya no puede empeorar."
+            next: timeout_proveedor
+            effects: &a18
+              estabilidad: -2
+              arquitectura: -1
+            feedback: "Sí puede empeorar: ahora las exportaciones fallan con errores de serialización en todos los pods."
+      timeout_proveedor:
+        text: El event loop ya respira, pero el timbrado sigue reteniendo sockets 30 s y el cliente HTTP reintenta tres veces sin espera. ¿Qué cambias?
+        choices:
+          - text: Timeout de 4 s con `AbortSignal.timeout`, un reintento con backoff y jitter, circuit breaker y facturas pendientes en una cola.
+            next: cola_pendientes
+            effects: &a19
+              arquitectura: 2
+              estabilidad: 2
+            feedback: El peor caso, 4 + 0,4 + 4 = 8,4 s, cabe en los 15 s del gateway.
+          - text: Poner un timeout de 25 s para dar margen al proveedor.
+            next: presupuesto_roto
+            effects: &a20
+              arquitectura: -1
+            feedback: "El timeout supera el del gateway: el cliente se va antes de que termines."
+          - text: Desactivar el timbrado y devolver `500` cuando falle.
+            next: errores_cliente
+            effects: &a21
+              arquitectura: -1
+              estabilidad: 1
+            feedback: Liberas recursos, pero los clientes reciben un error genérico sin saber qué hacer.
+      presupuesto_roto:
+        text: El gateway sigue cortando a los 15 s, pero tu servicio continúa esperando al proveedor hasta 25 s más los reintentos. Las conexiones se agotan de nuevo. ¿Qué haces?
+        choices:
+          - text: "Recalcular el presupuesto: 4 s por intento, un reintento con jitter, circuit breaker y cola de pendientes."
+            next: cola_pendientes
+            effects: &a22
+              arquitectura: 2
+              diagnostico: 1
+            feedback: Ahora la suma de timeouts y reintentos cabe en el presupuesto del gateway.
+          - text: Subir el timeout del gateway a 60 s.
+            next: cola_pendientes
+            effects: &a23
+              estabilidad: -1
+              arquitectura: -1
+            feedback: Los usuarios esperan un minuto y las conexiones siguen ocupadas mientras tanto.
+          - text: Añadir dos reintentos más para aumentar la probabilidad de éxito.
+            next: cola_pendientes
+            effects: &a24
+              estabilidad: -2
+              arquitectura: -2
+            feedback: "Multiplicas la carga sobre un proveedor ya saturado: una tormenta de reintentos."
+      errores_cliente:
+        text: El equipo móvil informa de que las respuestas `500` incluyen la traza completa del error y que la app no sabe si debe reintentar. ¿Qué haces?
+        choices:
+          - text: Responder `503` en formato RFC 9457 con `Retry-After`, sin trazas, y guardar la factura como pendiente de timbrar.
+            next: cola_pendientes
+            effects: &a25
+              arquitectura: 2
+              estabilidad: 1
+            feedback: El cliente sabe cuándo volver y la factura no se pierde.
+          - text: Mantener el `500`, pero quitar solo la traza.
+            next: cola_pendientes
+            effects: &a26
+              arquitectura: -1
+            feedback: Cierras la fuga de información, pero el cliente sigue sin saber si puede reintentar.
+          - text: "Responder `200` con `{ ok: false }` para que la app no muestre errores."
+            next: cola_pendientes
+            effects: &a27
+              arquitectura: -2
+              diagnostico: -1
+            feedback: El monitoreo deja de ver los fallos y las facturas sin timbrar quedan ocultas.
+      cola_pendientes:
+        text: A las 21:30 el proveedor se recupera. Hay 1800 facturas en estado `pending_stamp`. ¿Cómo las procesas?
+        choices:
+          - text: Un worker con concurrencia limitada a 10 y una `Idempotency-Key` por factura.
             next: despliegue_shutdown
-            effects: { arquitectura: 2, estabilidad: 2 }
-            feedback: El servicio falla rápido cuando el proveedor cae, conserva su pool sano y entrega respuestas estándar a los clientes.
-          - text: Añadir timeout de 4 segundos y reintentar 5 veces seguidas de forma inmediata ante cualquier error HTTP.
-            next: timeout_degradado
-            effects: { arquitectura: -1, estabilidad: -1 }
-            feedback: Reintentar sin pausa ni jitter genera una tormenta de reintentos y excede el presupuesto de tiempo del gateway.
-          - text: Ampliar el pool de conexiones a 500 y subir el timeout del gateway a 120 segundos para esperar al proveedor.
-            next: final_degradado
-            effects: { arquitectura: -2, estabilidad: -2 }
-            feedback: Retener cientos de sockets abiertos 2 minutos agota memoria y tumba también la base de datos bajo picos de tráfico.
-      timeout_degradado:
-        text: 'Aún queda deuda técnica pendiente en la mitigación, pero debes desplegar el parche sin repetir la ráfaga de `502 Bad Gateway` del rollout anterior (cuando `SIGTERM` mataba conexiones activas). ¿Cómo gestionas el cierre?'
-        choices:
-          - text: 'Implementar cierre limpio en `SIGTERM`: `/readyz` a `503`, `/healthz` en `200`, `server.close()`, drenaje acotado y `keepAliveTimeout` superior al balanceador.'
-            next: final_parcial
-            effects: { arquitectura: 2, estabilidad: 1 }
-            feedback: El despliegue sale sin errores `502`, aunque las debilidades previas requerirán seguimiento inmediato tras el incidente.
-          - text: Dejar que Kubernetes mate los pods con `SIGKILL` tras 30 s sin manejar `SIGTERM`.
-            next: final_degradado
-            effects: { arquitectura: -2, estabilidad: -2 }
-            feedback: Las peticiones en vuelo se cortan abruptamente y los clientes reciben errores `502` durante todo el despliegue.
+            effects: &a28
+              arquitectura: 2
+              estabilidad: 1
+            feedback: Las facturas se timbran en 11 minutos sin duplicados y sin volver a saturar al proveedor.
+          - text: Reprocesarlas manualmente el lunes por la mañana.
+            next: despliegue_shutdown
+            effects: &a29
+              estabilidad: -1
+            feedback: Es seguro, pero los clientes no pueden cerrar el mes durante todo el fin de semana.
+          - text: Lanzarlas todas a la vez con `Promise.all` para terminar cuanto antes.
+            next: final_fragil
+            effects: &a30
+              arquitectura: -2
+              estabilidad: -2
+            feedback: 1800 peticiones simultáneas tumban de nuevo al proveedor y los reintentos sin clave de idempotencia duplican timbres.
       despliegue_shutdown:
-        text: 'El código ya aísla CPU y acota dependencias externas. Antes de desplegar el fix, quieres eliminar las ráfagas de `502 Bad Gateway` de despliegues pasados y evitar arranques con variables rotas. ¿Qué implementas?'
+        text: "Toca desplegar los cambios. En los últimos despliegues hubo ráfagas de `502`: el servidor tiene `keepAliveTimeout` de 5 s frente a los 60 s del balanceador y no gestiona `SIGTERM`. ¿Cómo despliegas?"
         choices:
-          - text: Validación fail-fast de `process.env` al arrancar; al recibir `SIGTERM`, pasar `/readyz` a `503` manteniendo `/healthz` en `200`, drenar tráfico con `server.close()` y temporizador límite, y ajustar `keepAliveTimeout` por encima del balanceador.
-            next: final_resiliente
-            effects: { arquitectura: 2, estabilidad: 2 }
-          - text: Capturar `SIGTERM`, esperar un `setTimeout` fijo de 5 segundos y llamar a `process.exit(0)` sin actualizar `/readyz` ni comprobar peticiones activas.
-            next: final_parcial
-            effects: { arquitectura: 0, estabilidad: 0 }
-          - text: Ignorar `SIGTERM` y confiar en que Kubernetes termine el contenedor con `SIGKILL` al expirar el periodo de gracia.
-            next: final_degradado
-            effects: { arquitectura: -2, estabilidad: -1 }
-      final_resiliente:
+          - text: Añadir drenaje ante `SIGTERM`, readiness en `503` durante el apagado, `keepAliveTimeout` de 65 s y un `preStop` de 5 s; desplegar de forma progresiva.
+            next: postmortem
+            effects: &a31
+              estabilidad: 2
+              arquitectura: 1
+            feedback: El despliegue termina sin un solo `502`.
+          - text: Desplegar tal cual y aceptar unos cuantos `502`.
+            next: postmortem
+            effects: &a32
+              estabilidad: -1
+            feedback: Funciona, pero cada cliente que recibió un `502` repetirá la operación o abrirá un ticket.
+          - text: Borrar todos los pods a la vez para que el despliegue sea instantáneo.
+            next: final_desastre
+            effects: &a33
+              estabilidad: -3
+            feedback: La API queda sin réplicas, las peticiones en vuelo se cortan y parte de los timbrados queda en estado desconocido.
+      postmortem:
+        text: Lunes, 10:00. El servicio está estable. ¿Cómo cierras el incidente?
+        choices:
+          - text: "Postmortem sin culpables con acciones con responsable y fecha: alertas de lag, presupuesto de timeouts documentado, exportación en workers y pruebas de carga."
+            next: final_ideal
+            effects: &a34
+              diagnostico: 2
+              arquitectura: 1
+            feedback: Conviertes el incidente en mejoras verificables.
+          - text: Escribir un resumen técnico con las causas y compartirlo, sin asignar acciones.
+            next: final_estable
+            effects: &a35
+              diagnostico: 1
+            feedback: El equipo aprende, pero nada garantiza que las mejoras lleguen a hacerse.
+          - text: Cerrar el incidente atribuyéndolo al proveedor fiscal.
+            next: final_fragil
+            effects: &a36
+              diagnostico: -2
+            feedback: El proveedor fue el detonante, pero los timeouts ausentes y el bloqueo del event loop eran tuyos.
+      final_ideal:
         text: Fin del incidente.
         ending:
-          title: API recuperada y blindada para producción
-          text: Diagnosticaste la causa raíz con datos, liberaste el event loop con streams y contrapresión, acotaste las llamadas externas con timeouts y circuit breaker, y desplegaste con cierre limpio sin un solo 502.
+          title: Incidente resuelto y aprendido
+          text: Mitigaste sin código arriesgado, pusiste límites a cada dependencia, timbraste las pendientes sin duplicados, desplegaste sin `502` y convertiste el incidente en acciones verificables.
           score: 1
-      final_parcial:
+      final_estable:
         text: Fin del incidente.
         ending:
-          title: Incidente contenido con deuda de resiliencia
-          text: La API vuelve a responder, pero persisten riesgos ante picos de carga o despliegues lentos. Documenta un postmortem con acciones concretas para cerrar las brechas restantes.
-          score: 0.6
-      final_degradado:
+          title: Servicio estable, mejoras en el aire
+          text: La API funciona y entiendes las causas, pero sin acciones asignadas el próximo cierre de mes puede repetir parte del problema.
+          score: 0.7
+      final_fragil:
         text: Fin del incidente.
         ending:
-          title: Servicio frágil ante picos y despliegues
-          text: Sin aislamiento de dependencias ni drenaje ordenado ante SIGTERM, el siguiente pico de latencia o despliegue volverá a tumbar la API con cascadas de 502 y 504.
-          score: 0.35
-      final_caida:
+          title: Recuperación frágil
+          text: El servicio volvió, pero con facturas duplicadas o causas sin corregir. El próximo pico de carga encontrará los mismos puntos débiles.
+          score: 0.4
+      final_desastre:
         text: Fin del incidente.
         ending:
-          title: Caída prolongada por mitigación a ciegas
-          text: Ocultar alertas y reiniciar todos los pods a la vez empeoró la disponibilidad. En producción, primero mide causa raíz y nunca cortes tráfico activo sin drenaje.
+          title: Caída prolongada
+          text: La API se quedó sin réplicas en pleno cierre de mes y parte de los timbrados quedó en estado desconocido. Toca conciliar facturas a mano con los clientes.
           score: 0.15
   en:
-    title: 'Friday outage: the billing API collapses under load'
-    intro: 'Friday, 18:10. Your Node.js 26 billing API p99 latency spikes from 80 ms to 14 s, Kubernetes keeps restarting pods on `/healthz` timeouts, and every restart emits bursts of `502 Bad Gateway`. You are on call.'
+    title: "Friday incident: the invoicing API collapses under load"
+    intro: Friday, 18:10. The electronic invoicing API on Node.js 26 sees p99 latency jump from 80 ms to 14 s, Kubernetes restarts pods because `/healthz` fails, and every restart brings bursts of `502 Bad Gateway`. The gateway cuts requests at 15 s. You are on call, and thousands of invoices must be stamped before month-end close.
     competencies:
-      - { id: diagnostico, label: Root-cause diagnosis }
-      - { id: arquitectura, label: Resilient architecture }
-      - { id: estabilidad, label: Operational stability }
+      - id: diagnostico
+        label: Root cause diagnosis
+      - id: arquitectura
+        label: Resilient architecture
+      - id: estabilidad
+        label: Operational stability
     start: alerta
     nodes:
       alerta:
-        text: 'Dashboards show 100% CPU on one core per pod, `event_loop_lag_p99` above 9 s, and `/healthz` liveness probe timeouts. What is your first move?'
+        text: Dashboards show one CPU core at 100% on every pod, `event_loop_lag_p99` above 9 s and liveness probe failures. What is your first move?
         choices:
-          - text: Inspect the CPU flamegraph, event loop lag metrics, and recent routes in structured logs before changing infrastructure.
+          - text: Take a CPU profile of an affected pod and correlate the lag with routes in the structured logs before touching infrastructure.
             next: bloqueo_cpu
-            effects: { diagnostico: 2, estabilidad: 1 }
-            feedback: Evidence-driven triage pinpoints the offending endpoint within two minutes without masking symptoms.
-          - text: Double the replica count right away to spread traffic while reviewing logs and CPU profiles.
-            next: bloqueo_cpu
-            effects: { estabilidad: 1, diagnostico: 0 }
-            feedback: Scaling buys brief breathing room, yet every new pod stalls as soon as it receives the heavy route.
-          - text: Raise the `/healthz` liveness timeout to 60 seconds and mute the alert to stop pod restarts.
+            effects: *a1
+            feedback: With data, within minutes you find what is consuming the main thread.
+          - text: Double the replicas right away to spread traffic while you investigate.
+            next: escalado
+            effects: *a2
+            feedback: You buy some breathing room, but you still do not know what you are scaling.
+          - text: Raise the liveness probe timeout to 60 s and silence the alert to stop the restarts.
             next: parche_liveness
-            effects: { diagnostico: -2, estabilidad: -1 }
-            feedback: Hiding a liveness failure does not unblock the event loop; callers keep hitting 14-second timeouts.
+            effects: *a3
+            feedback: Hiding the symptom does not unblock the event loop; clients keep waiting.
+      escalado:
+        text: New pods also block as soon as they get traffic, and PostgreSQL connections climb from 200 to 460 out of a 500 maximum. What do you do?
+        choices:
+          - text: Stop scaling, return to the previous replica count and profile a pod.
+            next: bloqueo_cpu
+            effects: *a4
+            feedback: "Each replica opens its own pool: scaling blindly pushes the database toward its limit."
+          - text: Keep scaling until latency drops.
+            next: saturacion_bd
+            effects: *a5
+            feedback: The bottleneck is not the pod count, and the database is about to feel it.
+          - text: Restart every pod at once to start fresh.
+            next: saturacion_bd
+            effects: *a6
+            feedback: Every pod reconnects at the same time and the database gets a flood of connections.
       parche_liveness:
-        text: 'Restarts pause for a few minutes, but the request queue grows unbounded and checkouts fail with `504 Gateway Timeout`. How do you recover?'
+        text: Restarts stop, but the request queue grows out of control and clients get `504 Gateway Timeout`. How do you steer the incident back?
         choices:
-          - text: Revert the probe workaround, capture a CPU profile, and trace outbound calls to find both root causes.
-            next: timeout_degradado
-            effects: { diagnostico: 1, estabilidad: 1 }
-            feedback: Recovery takes longer, but you uncover both the synchronous export handler and an unbounded `fetch()` call to the tax provider.
-          - text: Manually restart all pods at once to clear memory and hung sockets.
-            next: final_caida
-            effects: { estabilidad: -3, diagnostico: -2 }
-            feedback: Killing every replica simultaneously drops all active traffic and causes a full outage.
+          - text: Revert the probe change, take a CPU profile and review traces of outbound calls.
+            next: bloqueo_cpu
+            effects: *a7
+            feedback: You correct course early and go back to finding the cause with data.
+          - text: Raise the gateway timeout to 60 s as well.
+            next: saturacion_bd
+            effects: *a8
+            feedback: More waiting means more held requests and more busy connections.
+          - text: Restart every pod at once.
+            next: saturacion_bd
+            effects: *a9
+            feedback: The simultaneous startup saturates the database and solves nothing.
+      saturacion_bd:
+        text: "PostgreSQL rejects new connections: `too many connections`. Customer lookup routes are now failing too. What do you do?"
+        choices:
+          - text: Reduce replicas and pool size to get back under the limit, and profile a pod to find the cause.
+            next: bloqueo_cpu
+            effects: *a10
+            feedback: First you contain the damage, then you look for the root cause.
+          - text: Raise PostgreSQL `max_connections` to 2000 on the fly.
+            next: bloqueo_cpu
+            effects: *a11
+            feedback: Each connection consumes database server memory; you only move the problem.
+          - text: Force a failover to the database replica.
+            next: bloqueo_cpu
+            effects: *a12
+            feedback: The replica receives the same flood of connections, and the failover adds minutes of downtime.
       bloqueo_cpu:
-        text: 'The flamegraph exposes the main culprit: the new `POST /invoices/export` endpoint runs `JSON.stringify` and `zlib.gzipSync` over 150 MB on the main thread. Which fix do you ship?'
+        text: The profile shows `JSON.stringify` and `zlib.gzipSync` in `GET /invoices/export` consuming 90% of CPU. Traces also reveal that the tax provider takes 30 s to stamp, and that call has no timeout. Where do you start?
         choices:
-          - text: Switch exports to streams using `stream.pipeline()` and `zlib.createGzip()` (or offload to a bounded worker/async queue with a payload limit).
-            next: timeout_externo
-            effects: { arquitectura: 2, estabilidad: 2 }
-            feedback: Event loop lag drops below 10 ms and memory stays flat thanks to backpressure.
-          - text: Keep `gzipSync` but guard it with an in-memory semaphore allowing only one export at a time per pod.
-            next: timeout_degradado
-            effects: { arquitectura: -1, estabilidad: 0 }
-            feedback: Even one export at a time still freezes the entire pod for seconds per run.
-          - text: Wrap `gzipSync` inside an `async` function with `await Promise.resolve()` to make it non-blocking.
-            next: timeout_degradado
-            effects: { arquitectura: -2, diagnostico: -2 }
-            feedback: '`async/await` never moves synchronous code off the main thread; the freeze remains unchanged.'
-      timeout_externo:
-        text: 'With the event loop clear, a second fault emerges: the tax stamping vendor takes 45 s today, and your service calls `fetch()` with no timeout, exhausting sockets and connection pools. How do you harden it?'
+          - text: Disable the export with a feature flag and rate-limit it, to free the event loop now and tackle the provider next.
+            next: timeout_proveedor
+            effects: *a13
+            feedback: A reversible mitigation with no new code brings lag back to normal within minutes.
+          - text: Write a hotfix now that moves the export to a `worker_threads` pool and deploy it tonight.
+            next: hotfix_worker
+            effects: *a14
+            feedback: It is the right medium-term fix, but new code on a Friday night adds risk.
+          - text: Ignore the export because few customers use it and focus only on the provider.
+            next: timeout_proveedor
+            effects: *a15
+            feedback: Every download still freezes the whole pod, no matter who uses it.
+      hotfix_worker:
+        text: The hotfix is ready, but it passes only half of the integration tests because the pool needs message serialization configured. What do you do?
         choices:
-          - text: Add `AbortSignal.timeout(4000)` combined with the client abort signal, retry only idempotent transient faults with exponential backoff + jitter, and add a circuit breaker returning `503` (RFC 9457).
+          - text: Park the hotfix, disable the export with a feature flag and finish the worker on Monday with full tests.
+            next: timeout_proveedor
+            effects: *a16
+            feedback: You separate the urgent mitigation from the definitive fix.
+          - text: Deploy it as a canary to 5% of traffic and watch lag and errors.
+            next: timeout_proveedor
+            effects: *a17
+            feedback: You limit the risk, though half-tested code is still in production.
+          - text: "Deploy it to 100% directly: things cannot get any worse."
+            next: timeout_proveedor
+            effects: *a18
+            feedback: "It can get worse: exports now fail with serialization errors on every pod."
+      timeout_proveedor:
+        text: The event loop is breathing again, but stamping still holds sockets for 30 s and the HTTP client retries three times with no delay. What do you change?
+        choices:
+          - text: A 4 s timeout with `AbortSignal.timeout`, one retry with jittered backoff, a circuit breaker and pending invoices in a queue.
+            next: cola_pendientes
+            effects: *a19
+            feedback: The worst case, 4 + 0.4 + 4 = 8.4 s, fits within the gateway's 15 s.
+          - text: Set a 25 s timeout to give the provider some margin.
+            next: presupuesto_roto
+            effects: *a20
+            feedback: "The timeout exceeds the gateway's: the client leaves before you finish."
+          - text: Disable stamping and return `500` when it fails.
+            next: errores_cliente
+            effects: *a21
+            feedback: You free resources, but clients get a generic error with no idea what to do.
+      presupuesto_roto:
+        text: The gateway still cuts at 15 s, but your service keeps waiting on the provider for up to 25 s plus retries. Connections run out again. What do you do?
+        choices:
+          - text: "Recompute the budget: 4 s per attempt, one jittered retry, a circuit breaker and a pending queue."
+            next: cola_pendientes
+            effects: *a22
+            feedback: Now the sum of timeouts and retries fits inside the gateway budget.
+          - text: Raise the gateway timeout to 60 s.
+            next: cola_pendientes
+            effects: *a23
+            feedback: Users wait a minute, and connections stay busy in the meantime.
+          - text: Add two more retries to raise the chance of success.
+            next: cola_pendientes
+            effects: *a24
+            feedback: "You multiply load on an already saturated provider: a retry storm."
+      errores_cliente:
+        text: The mobile team reports that the `500` responses include the full error trace and that the app cannot tell whether to retry. What do you do?
+        choices:
+          - text: Answer `503` in RFC 9457 format with `Retry-After`, without traces, and store the invoice as pending stamping.
+            next: cola_pendientes
+            effects: *a25
+            feedback: The client knows when to come back, and the invoice is not lost.
+          - text: Keep the `500` but remove just the trace.
+            next: cola_pendientes
+            effects: *a26
+            feedback: You close the information leak, but the client still cannot tell whether to retry.
+          - text: "Answer `200` with `{ ok: false }` so the app shows no errors."
+            next: cola_pendientes
+            effects: *a27
+            feedback: Monitoring stops seeing the failures, and unstamped invoices stay hidden.
+      cola_pendientes:
+        text: At 21:30 the provider recovers. There are 1,800 invoices in `pending_stamp` status. How do you process them?
+        choices:
+          - text: A worker with concurrency capped at 10 and one `Idempotency-Key` per invoice.
             next: despliegue_shutdown
-            effects: { arquitectura: 2, estabilidad: 2 }
-            feedback: The API fails fast when the vendor degrades, preserves healthy pools, and returns standard error contracts.
-          - text: Set a 4-second timeout and retry 5 times immediately in a tight loop on any HTTP error.
-            next: timeout_degradado
-            effects: { arquitectura: -1, estabilidad: -1 }
-            feedback: Immediate retries without jitter create a retry storm and exceed the gateway latency budget.
-          - text: Raise the connection pool to 500 and push the gateway timeout to 120 seconds to wait out the vendor.
-            next: final_degradado
-            effects: { arquitectura: -2, estabilidad: -2 }
-            feedback: Holding hundreds of open sockets for two minutes exhausts RAM and drags down the database under load.
-      timeout_degradado:
-        text: 'Some resilience debt remains from earlier steps, and now you must roll out the hotfix without repeating the previous deployment''s `502 Bad Gateway` spike (when `SIGTERM` severed live requests). How do you handle shutdown?'
-        choices:
-          - text: 'Implement graceful shutdown on `SIGTERM`: flip `/readyz` to `503`, keep `/healthz` at `200`, drain active connections via `server.close()` with a deadline, and set `keepAliveTimeout` above the load balancer.'
-            next: final_parcial
-            effects: { arquitectura: 2, estabilidad: 1 }
-            feedback: The rollout completes with zero `502` errors, though earlier gaps still require immediate post-incident follow-up.
-          - text: Ignore `SIGTERM` and let Kubernetes kill pods with `SIGKILL` after 30 s.
-            next: final_degradado
-            effects: { arquitectura: -2, estabilidad: -2 }
-            feedback: Active requests get severed mid-flight, flooding callers with `502` errors across the rollout.
+            effects: *a28
+            feedback: The invoices stamp within 11 minutes, with no duplicates and without saturating the provider again.
+          - text: Reprocess them manually on Monday morning.
+            next: despliegue_shutdown
+            effects: *a29
+            feedback: It is safe, but customers cannot close the month for the whole weekend.
+          - text: Fire them all at once with `Promise.all` to finish as soon as possible.
+            next: final_fragil
+            effects: *a30
+            feedback: 1,800 simultaneous requests knock the provider over again, and retries without an idempotency key duplicate stamps.
       despliegue_shutdown:
-        text: 'CPU isolation and outbound budgets are in place. Before shipping, you want to eliminate deployment `502 Bad Gateway` spikes and prevent starting with broken config. What do you implement?'
+        text: "Time to deploy the changes. Recent deployments caused bursts of `502`: the server has a 5 s `keepAliveTimeout` against the load balancer's 60 s and does not handle `SIGTERM`. How do you deploy?"
         choices:
-          - text: Fail-fast `process.env` validation on boot; on `SIGTERM`, flip `/readyz` to `503` while keeping `/healthz` at `200`, drain in-flight traffic via `server.close()` with a timeout, and keep `keepAliveTimeout` above the load balancer.
-            next: final_resiliente
-            effects: { arquitectura: 2, estabilidad: 2 }
-          - text: Catch `SIGTERM`, wait a hardcoded 5-second `setTimeout`, and call `process.exit(0)` without updating `/readyz` or tracking in-flight requests.
-            next: final_parcial
-            effects: { arquitectura: 0, estabilidad: 0 }
-          - text: Ignore `SIGTERM` and rely on Kubernetes sending `SIGKILL` when the grace period expires.
-            next: final_degradado
-            effects: { arquitectura: -2, estabilidad: -1 }
-      final_resiliente:
-        text: End of incident.
+          - text: Add draining on `SIGTERM`, readiness at `503` during shutdown, a 65 s `keepAliveTimeout` and a 5 s `preStop`; deploy progressively.
+            next: postmortem
+            effects: *a31
+            feedback: The deployment finishes without a single `502`.
+          - text: Deploy as is and accept a few `502`s.
+            next: postmortem
+            effects: *a32
+            feedback: It works, but every customer who got a `502` will retry the operation or open a ticket.
+          - text: Delete every pod at once so the rollout is instant.
+            next: final_desastre
+            effects: *a33
+            feedback: The API is left with no replicas, in-flight requests are cut, and some stampings end up in an unknown state.
+      postmortem:
+        text: Monday, 10:00. The service is stable. How do you close the incident?
+        choices:
+          - text: "A blameless postmortem with actions that have owners and dates: lag alerts, a documented timeout budget, the export on workers and load tests."
+            next: final_ideal
+            effects: *a34
+            feedback: You turn the incident into verifiable improvements.
+          - text: Write a technical summary of the causes and share it, without assigning actions.
+            next: final_estable
+            effects: *a35
+            feedback: The team learns, but nothing guarantees the improvements get done.
+          - text: Close the incident by blaming the tax provider.
+            next: final_fragil
+            effects: *a36
+            feedback: The provider was the trigger, but the missing timeouts and the blocked event loop were yours.
+      final_ideal:
+        text: End of the incident.
         ending:
-          title: API recovered and production-hardened
-          text: You diagnosed root causes from telemetry, unblocked the event loop with backpressure streams, bounded external calls with timeouts and a circuit breaker, and shipped cleanly with zero 502s.
+          title: Incident resolved and learned from
+          text: You mitigated without risky code, put limits on every dependency, stamped the pending invoices without duplicates, deployed without `502`s and turned the incident into verifiable actions.
           score: 1
-      final_parcial:
-        text: End of incident.
+      final_estable:
+        text: End of the incident.
         ending:
-          title: Incident contained with remaining resilience debt
-          text: The API is serving again, but vulnerabilities remain under load spikes or slow rollouts. Follow up with a blameless postmortem and concrete action items to close every gap.
-          score: 0.6
-      final_degradado:
-        text: End of incident.
+          title: Stable service, improvements up in the air
+          text: The API works and you understand the causes, but with no assigned actions the next month-end close may repeat part of the problem.
+          score: 0.7
+      final_fragil:
+        text: End of the incident.
         ending:
-          title: Service remains fragile under spikes and rollouts
-          text: Without upstream isolation and orderly SIGTERM draining, the next traffic spike or deployment will trigger another cascade of 502 and 504 failures.
-          score: 0.35
-      final_caida:
-        text: End of incident.
+          title: Fragile recovery
+          text: The service came back, but with duplicated invoices or uncorrected causes. The next load spike will find the same weak spots.
+          score: 0.4
+      final_desastre:
+        text: End of the incident.
         ending:
-          title: Extended outage from blind mitigation
-          text: Silencing alerts and restarting all pods simultaneously worsened availability. Always measure root cause first and never drop live traffic without draining.
+          title: Prolonged outage
+          text: The API was left without replicas in the middle of month-end close, and some stampings are in an unknown state. Invoices now have to be reconciled by hand with customers.
           score: 0.15

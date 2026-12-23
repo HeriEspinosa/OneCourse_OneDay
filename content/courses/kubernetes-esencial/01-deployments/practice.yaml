@@ -1,20 +1,22 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Tu primer despliegue
-    intro: Vas a desplegar la API de una aplicación de reservas en el clúster de la empresa.
-    itemsPerAttempt: 5
+    intro: La API de reservas pasa de una máquina virtual con `docker compose` a Kubernetes. Responde 10 preguntas al azar sobre estado deseado, Deployments, rolling updates y vuelta atrás; los números cambian en cada intento.
+    itemsPerAttempt: 10
     items:
       - id: object
         kind: single
         prompt: Quieres 3 réplicas de la API que se reinicien solas y se actualicen sin cortes. ¿Qué objeto creas?
         options:
-          - { text: 'Un Deployment', correct: true }
-          - { text: 'Tres Pods creados a mano' }
-          - { text: 'Un Namespace' }
-          - { text: 'Un Service' }
+          - text: Un Deployment
+            correct: true
+          - text: Tres Pods creados a mano
+          - text: Un Namespace
+          - text: Un Service
         explanation: El Deployment gestiona ReplicaSets, mantiene las réplicas y orquesta las actualizaciones.
       - id: pod-dies
         kind: truefalse
@@ -23,35 +25,41 @@ content:
         explanation: Los Pods son efímeros; solo un controlador (ReplicaSet, Deployment) crea reemplazos.
       - id: labels
         kind: single
-        prompt: '¿Cómo encuentra un Deployment los Pods que le pertenecen?'
+        prompt: ¿Cómo encuentra un Deployment los Pods que le pertenecen?
         options:
-          - { text: 'Por las etiquetas que coinciden con su `selector`', correct: true }
-          - { text: 'Por el nombre del contenedor' }
-          - { text: 'Por la IP de cada Pod' }
-          - { text: 'Por el orden de creación' }
+          - text: Por las etiquetas que coinciden con su `selector`
+            correct: true
+          - text: Por el nombre del contenedor
+          - text: Por la IP de cada Pod
+          - text: Por el orden de creación
         explanation: Las etiquetas y los selectores son el pegamento de Kubernetes, también para los Services.
       - id: apply
         kind: fill
-        prompt: 'Para crear o actualizar recursos a partir de un manifiesto se usa `kubectl _____ -f deployment.yaml`.'
-        accept: [apply]
-        explanation: '`apply` es declarativo: lleva el clúster hacia lo que describe el archivo.'
+        prompt: Para crear o actualizar recursos a partir de un manifiesto se usa `kubectl _____ -f deployment.yaml`.
+        accept:
+          - apply
+        explanation: "`apply` es declarativo: lleva el clúster hacia lo que describe el archivo."
       - id: rollback
         kind: single
-        prompt: 'La versión 1.4.3 empieza a dar errores 500 justo después de desplegarla. ¿Cuál es la vuelta atrás más rápida?'
+        prompt: La versión 1.4.3 empieza a dar errores 500 justo después de desplegarla. ¿Cuál es la vuelta atrás más rápida?
         options:
-          - { text: '`kubectl rollout undo deployment/api`', correct: true }
-          - { text: 'Borrar el Deployment y crearlo de nuevo' }
-          - { text: 'Reiniciar todos los nodos' }
-          - { text: 'Escalar a 0 réplicas' }
+          - text: "`kubectl rollout undo deployment/api`"
+            correct: true
+          - text: Borrar el Deployment y crearlo de nuevo
+          - text: Reiniciar todos los nodos
+          - text: Escalar a 0 réplicas
         explanation: El Deployment conserva el historial de ReplicaSets y vuelve al anterior de forma progresiva.
       - id: latest
         kind: multiple
-        prompt: '¿Por qué es mala práctica `image: api:latest` en producción?'
+        prompt: "¿Por qué es mala práctica `image: api:latest` en producción?"
         options:
-          - { text: 'No sabes qué versión exacta corre en cada Pod', correct: true }
-          - { text: 'Un reinicio puede traer código distinto sin despliegue', correct: true }
-          - { text: 'Hace imposible una vuelta atrás fiable', correct: true }
-          - { text: 'Kubernetes no permite esa etiqueta' }
+          - text: No sabes qué versión exacta corre en cada Pod
+            correct: true
+          - text: Un reinicio puede traer código distinto sin despliegue
+            correct: true
+          - text: Hace imposible una vuelta atrás fiable
+            correct: true
+          - text: Kubernetes no permite esa etiqueta
         explanation: Kubernetes la acepta, pero rompe la trazabilidad; usa versiones inmutables o digest.
       - id: rolling
         kind: order
@@ -62,19 +70,131 @@ content:
           - El Pod nuevo pasa a estar listo y recibe tráfico
           - Se retira un Pod de la versión anterior
         explanation: Se repite hasta reemplazar todos los Pods, respetando maxSurge y maxUnavailable.
+      - id: reconcile
+        kind: single
+        prompt: ¿Qué hace un controlador de Kubernetes como el de Deployments?
+        options:
+          - text: Compara sin parar el estado deseado con el real y corrige las diferencias
+            correct: true
+          - text: Ejecuta los manifiestos una sola vez al aplicarlos
+          - text: Reinicia los nodos cuando fallan
+          - text: Compila las imágenes de contenedor
+        explanation: Ese ciclo de reconciliación es lo que permite la recuperación automática.
+      - id: surge-capacity
+        kind: single
+        prompt: "Un Deployment tiene `replicas: 4`, `maxSurge: 1` y `maxUnavailable: 0`. ¿Qué ocurre durante un rolling update?"
+        options:
+          - text: Nunca hay menos de 4 Pods disponibles y como mucho hay 5
+            correct: true
+          - text: Puede haber 3 Pods disponibles y 4 en total
+          - text: Se borran los 4 Pods y se crean 4 nuevos
+          - text: Siempre hay 8 Pods mientras dura la actualización
+        explanation: "`maxUnavailable: 0` impide perder capacidad y `maxSurge: 1` permite un Pod extra."
+      - id: no-readiness
+        kind: single
+        prompt: Despliegas una versión sin readinessProbe que tarda 30 s en conectar con la base de datos. ¿Qué pasa en el rolling update?
+        options:
+          - text: Kubernetes la considera disponible al arrancar el contenedor y le envía tráfico antes de tiempo
+            correct: true
+          - text: Kubernetes espera automáticamente 30 s
+          - text: El rollout se detiene hasta que añadas la sonda
+          - text: El Service ignora los Pods nuevos
+        explanation: Sin readiness, Kubernetes no sabe cuándo la aplicación está lista de verdad.
+      - id: kubectl-edit
+        kind: single
+        prompt: Arreglas un problema en producción con `kubectl edit` y no tocas Git. ¿Qué es lo más probable?
+        options:
+          - text: El siguiente despliegue desde Git deshace el arreglo
+            correct: true
+          - text: El cambio se sincroniza solo con el repositorio
+          - text: Kubernetes bloquea los próximos `apply`
+          - text: "Nada: el clúster y Git siguen iguales"
+        explanation: "Es deriva: el clúster deja de coincidir con la fuente de verdad."
+      - id: native-sidecar
+        kind: single
+        prompt: ¿Cómo se declara un contenedor sidecar nativo en Kubernetes actual?
+        options:
+          - text: "Como `initContainers` con `restartPolicy: Always`"
+            correct: true
+          - text: Como un segundo Deployment con la misma etiqueta
+          - text: "Con la anotación `sidecar: true`"
+          - text: Como un DaemonSet en el mismo nodo
+        explanation: "Los sidecars nativos son estables desde la 1.33: arrancan antes que la aplicación y paran después."
+      - id: deployment-design
+        kind: multiple
+        prompt: ¿Qué prácticas hacen más robusto un Deployment de producción?
+        options:
+          - text: Al menos 2–3 réplicas repartidas entre nodos
+            correct: true
+          - text: Etiquetas de imagen inmutables o digest
+            correct: true
+          - text: Manifiestos versionados en Git
+            correct: true
+          - text: Guardar el estado de la aplicación en el disco local del contenedor
+          - text: "Usar `image: latest` para estar siempre al día"
+        explanation: Réplicas, imágenes inmutables y Git permiten recuperarse y reproducir cada despliegue.
+      - id: migrate-vm
+        kind: order
+        prompt: Ordena la migración de una API desde una máquina virtual a Kubernetes.
+        steps:
+          - Construir una imagen con etiqueta inmutable
+          - Escribir el manifiesto del Deployment
+          - Añadir readinessProbe y recursos
+          - Aplicar el manifiesto desde la CI
+          - Probar el drenaje de un nodo y la vuelta atrás
+        explanation: Imagen, manifiesto, sondas, despliegue automatizado y pruebas de resiliencia.
+      - id: rollout-undo
+        kind: fill
+        prompt: Para volver a la revisión anterior de un Deployment se usa `kubectl rollout ____ deployment/api`.
+        accept:
+          - undo
+        explanation: El Deployment conserva revisiones según `revisionHistoryLimit`.
+      - id: rollout-time
+        kind: numeric
+        prompt: "Un Deployment tiene **{n}** réplicas con `maxSurge: 1` y `maxUnavailable: 0`. Cada Pod nuevo tarda **{t}** s en estar listo. ¿Cuántos segundos dura aproximadamente el rollout?"
+        vars:
+          n:
+            min: 2
+            max: 12
+            step: 1
+          t:
+            min: 10
+            max: 60
+            step: 5
+        answer: n * t
+        tolerance: 0
+        unit: s
+        explanation: "Con un Pod extra cada vez, los Pods se sustituyen de uno en uno: réplicas × tiempo de arranque."
+      - id: max-pods
+        kind: numeric
+        prompt: "Un Deployment tiene `replicas: {r}` y `maxSurge: {s}`. ¿Cuántos Pods puede haber como máximo durante un rolling update?"
+        vars:
+          r:
+            min: 2
+            max: 20
+            step: 1
+          s:
+            min: 1
+            max: 4
+            step: 1
+        answer: r + s
+        tolerance: 0
+        unit: Pods
+        explanation: "`maxSurge` indica cuántos Pods puede haber por encima de `replicas`."
   en:
     title: Your first deployment
-    intro: You are about to deploy a booking application's API to the company cluster.
-    itemsPerAttempt: 5
+    intro: The booking API moves from a virtual machine with `docker compose` to Kubernetes. Answer 10 random questions on desired state, Deployments, rolling updates and rollbacks; the numbers change on every attempt.
+    itemsPerAttempt: 10
     items:
       - id: object
         kind: single
         prompt: You want 3 replicas of the API that restart on their own and update with zero downtime. Which object do you create?
         options:
-          - { text: 'A Deployment', correct: true }
-          - { text: 'Three hand-made Pods' }
-          - { text: 'A Namespace' }
-          - { text: 'A Service' }
+          - text: A Deployment
+            correct: true
+          - text: Three hand-made Pods
+          - text: A Namespace
+          - text: A Service
         explanation: The Deployment manages ReplicaSets, keeps the replicas and orchestrates updates.
       - id: pod-dies
         kind: truefalse
@@ -83,35 +203,41 @@ content:
         explanation: Pods are ephemeral; only a controller (ReplicaSet, Deployment) creates replacements.
       - id: labels
         kind: single
-        prompt: 'How does a Deployment find the Pods that belong to it?'
+        prompt: How does a Deployment find the Pods that belong to it?
         options:
-          - { text: 'Through labels matching its `selector`', correct: true }
-          - { text: 'Through the container name' }
-          - { text: 'Through each Pod''s IP' }
-          - { text: 'Through creation order' }
+          - text: Through labels matching its `selector`
+            correct: true
+          - text: Through the container name
+          - text: Through each Pod's IP
+          - text: Through creation order
         explanation: Labels and selectors are Kubernetes' glue, for Services too.
       - id: apply
         kind: fill
-        prompt: 'To create or update resources from a manifest you use `kubectl _____ -f deployment.yaml`.'
-        accept: [apply]
-        explanation: '`apply` is declarative: it moves the cluster toward what the file describes.'
+        prompt: To create or update resources from a manifest you use `kubectl _____ -f deployment.yaml`.
+        accept:
+          - apply
+        explanation: "`apply` is declarative: it moves the cluster toward what the file describes."
       - id: rollback
         kind: single
-        prompt: 'Version 1.4.3 starts returning 500 errors right after deploying it. What is the fastest rollback?'
+        prompt: Version 1.4.3 starts returning 500 errors right after deploying it. What is the fastest rollback?
         options:
-          - { text: '`kubectl rollout undo deployment/api`', correct: true }
-          - { text: 'Delete the Deployment and create it again' }
-          - { text: 'Restart every node' }
-          - { text: 'Scale to 0 replicas' }
+          - text: "`kubectl rollout undo deployment/api`"
+            correct: true
+          - text: Delete the Deployment and create it again
+          - text: Restart every node
+          - text: Scale to 0 replicas
         explanation: The Deployment keeps the ReplicaSet history and goes back to the previous one progressively.
       - id: latest
         kind: multiple
-        prompt: 'Why is `image: api:latest` bad practice in production?'
+        prompt: "Why is `image: api:latest` bad practice in production?"
         options:
-          - { text: 'You do not know exactly which version each Pod runs', correct: true }
-          - { text: 'A restart can bring different code without a deployment', correct: true }
-          - { text: 'It makes a reliable rollback impossible', correct: true }
-          - { text: 'Kubernetes does not allow that tag' }
+          - text: You do not know exactly which version each Pod runs
+            correct: true
+          - text: A restart can bring different code without a deployment
+            correct: true
+          - text: It makes a reliable rollback impossible
+            correct: true
+          - text: Kubernetes does not allow that tag
         explanation: Kubernetes accepts it, but it breaks traceability; use immutable versions or digests.
       - id: rolling
         kind: order
@@ -122,3 +248,114 @@ content:
           - The new Pod becomes ready and receives traffic
           - A Pod of the previous version is removed
         explanation: It repeats until every Pod is replaced, respecting maxSurge and maxUnavailable.
+      - id: reconcile
+        kind: single
+        prompt: What does a Kubernetes controller such as the Deployment controller do?
+        options:
+          - text: It constantly compares desired state with actual state and corrects the differences
+            correct: true
+          - text: It runs the manifests once when they are applied
+          - text: It restarts nodes when they fail
+          - text: It builds container images
+        explanation: That reconciliation loop is what enables automatic recovery.
+      - id: surge-capacity
+        kind: single
+        prompt: "A Deployment has `replicas: 4`, `maxSurge: 1` and `maxUnavailable: 0`. What happens during a rolling update?"
+        options:
+          - text: There are never fewer than 4 available Pods and at most 5 in total
+            correct: true
+          - text: There may be 3 available Pods and 4 in total
+          - text: All 4 Pods are deleted and 4 new ones are created
+          - text: There are always 8 Pods while the update lasts
+        explanation: "`maxUnavailable: 0` prevents losing capacity, and `maxSurge: 1` allows one extra Pod."
+      - id: no-readiness
+        kind: single
+        prompt: You deploy a version without a readinessProbe that takes 30 s to connect to the database. What happens in the rolling update?
+        options:
+          - text: Kubernetes treats it as available as soon as the container starts and sends it traffic too early
+            correct: true
+          - text: Kubernetes automatically waits 30 s
+          - text: The rollout stops until you add the probe
+          - text: The Service ignores the new Pods
+        explanation: Without readiness, Kubernetes cannot know when the application is truly ready.
+      - id: kubectl-edit
+        kind: single
+        prompt: You fix a production problem with `kubectl edit` and leave Git untouched. What is most likely?
+        options:
+          - text: The next deployment from Git undoes the fix
+            correct: true
+          - text: The change syncs to the repository on its own
+          - text: Kubernetes blocks future `apply` commands
+          - text: "Nothing: the cluster and Git stay identical"
+        explanation: "That is drift: the cluster no longer matches the source of truth."
+      - id: native-sidecar
+        kind: single
+        prompt: How do you declare a native sidecar container in current Kubernetes?
+        options:
+          - text: "As `initContainers` with `restartPolicy: Always`"
+            correct: true
+          - text: As a second Deployment with the same label
+          - text: "With the `sidecar: true` annotation"
+          - text: As a DaemonSet on the same node
+        explanation: "Native sidecars are stable since 1.33: they start before the application and stop after it."
+      - id: deployment-design
+        kind: multiple
+        prompt: Which practices make a production Deployment more robust?
+        options:
+          - text: At least 2–3 replicas spread across nodes
+            correct: true
+          - text: Immutable image tags or digests
+            correct: true
+          - text: Manifests versioned in Git
+            correct: true
+          - text: Storing application state on the container's local disk
+          - text: "Using `image: latest` to always be up to date"
+        explanation: Replicas, immutable images and Git let you recover and reproduce every deployment.
+      - id: migrate-vm
+        kind: order
+        prompt: Put the migration of an API from a virtual machine to Kubernetes in order.
+        steps:
+          - Build an image with an immutable tag
+          - Write the Deployment manifest
+          - Add a readinessProbe and resources
+          - Apply the manifest from CI
+          - Test a node drain and a rollback
+        explanation: Image, manifest, probes, automated deployment and resilience tests.
+      - id: rollout-undo
+        kind: fill
+        prompt: To return to a Deployment's previous revision you use `kubectl rollout ____ deployment/api`.
+        accept:
+          - undo
+        explanation: The Deployment keeps revisions according to `revisionHistoryLimit`.
+      - id: rollout-time
+        kind: numeric
+        prompt: "A Deployment has **{n}** replicas with `maxSurge: 1` and `maxUnavailable: 0`. Each new Pod takes **{t}** s to become ready. Roughly how many seconds does the rollout take?"
+        vars:
+          n:
+            min: 2
+            max: 12
+            step: 1
+          t:
+            min: 10
+            max: 60
+            step: 5
+        answer: n * t
+        tolerance: 0
+        unit: s
+        explanation: "With one extra Pod at a time, Pods are replaced one by one: replicas × startup time."
+      - id: max-pods
+        kind: numeric
+        prompt: "A Deployment has `replicas: {r}` and `maxSurge: {s}`. What is the maximum number of Pods during a rolling update?"
+        vars:
+          r:
+            min: 2
+            max: 20
+            step: 1
+          s:
+            min: 1
+            max: 4
+            step: 1
+        answer: r + s
+        tolerance: 0
+        unit: Pods
+        explanation: "`maxSurge` states how many Pods may exist above `replicas`."

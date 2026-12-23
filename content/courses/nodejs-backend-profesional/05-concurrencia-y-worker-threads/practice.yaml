@@ -1,0 +1,137 @@
+type: CODE
+shared:
+  language: javascript
+  entry: scheduleTasks
+  visibleTests:
+    - name: Two lanes reuse the first free slot
+      args:
+        - - { id: a, durationMs: 100 }
+          - { id: b, durationMs: 50 }
+          - { id: c, durationMs: 30 }
+          - { id: d, durationMs: 80 }
+        - 2
+        - null
+      expected:
+        makespan: 160
+        timedOut: 0
+        schedule:
+          - { id: a, start: 0, end: 100, status: ok }
+          - { id: b, start: 0, end: 50, status: ok }
+          - { id: c, start: 50, end: 80, status: ok }
+          - { id: d, start: 80, end: 160, status: ok }
+    - name: Sequential lane cuts slow tasks at the timeout
+      args:
+        - - { id: 1, durationMs: 200 }
+          - { id: 2, durationMs: 500 }
+          - { id: 3, durationMs: 100 }
+        - 1
+        - 300
+      expected:
+        makespan: 600
+        timedOut: 1
+        schedule:
+          - { id: 1, start: 0, end: 200, status: ok }
+          - { id: 2, start: 200, end: 500, status: timeout }
+          - { id: 3, start: 500, end: 600, status: ok }
+    - name: Invalid limit is rejected
+      args:
+        - - { id: a, durationMs: 10 }
+        - 0
+        - null
+      expected:
+        error: invalid_limit
+    - name: Empty batch finishes instantly
+      args:
+        - []
+        - 3
+        - 250
+      expected:
+        makespan: 0
+        timedOut: 0
+        schedule: []
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 8
+        of:
+          type: object
+          fields:
+            id: { type: index, offset: 1 }
+            durationMs: { type: pick, values: [0, 40, 100, 250, 400, 1000] }
+      - type: pick
+        values: [1, 2, 3, 4, 8, 0, -1, 2.5]
+      - type: pick
+        values: [null, 250, 400]
+    edgeCases:
+      - args: [[{ id: a, durationMs: 10 }], 2.5, null]
+      - args: [[{ id: a, durationMs: 40 }, { id: b, durationMs: 40 }], 10, null]
+      - args: [[{ id: a, durationMs: 40 }, { id: b, durationMs: 40 }, { id: c, durationMs: 40 }, { id: d, durationMs: 40 }, { id: e, durationMs: 40 }], 2, null]
+      - args: [[{ id: a, durationMs: 250 }, { id: b, durationMs: 251 }], 1, 250]
+    reference: |
+      function scheduleTasks(tasks, limit, timeoutMs) {
+        if (!Number.isInteger(limit) || limit < 1) return { error: 'invalid_limit' };
+        const freeAt = new Array(limit).fill(0);
+        const hasTimeout = timeoutMs !== null && timeoutMs !== undefined;
+        const schedule = [];
+        let timedOut = 0;
+        let makespan = 0;
+        for (const task of tasks) {
+          let lane = 0;
+          for (let i = 1; i < limit; i++) {
+            if (freeAt[i] < freeAt[lane]) lane = i;
+          }
+          const start = freeAt[lane];
+          const isTimeout = hasTimeout && task.durationMs > timeoutMs;
+          const end = start + (isTimeout ? timeoutMs : task.durationMs);
+          freeAt[lane] = end;
+          if (isTimeout) timedOut++;
+          if (end > makespan) makespan = end;
+          schedule.push({ id: task.id, start, end, status: isTimeout ? 'timeout' : 'ok' });
+        }
+        return { makespan, timedOut, schedule };
+      }
+content:
+  es:
+    title: Planificador con límite de concurrencia y timeout
+    instructions: |
+      **Contexto:** la importación masiva de alumnos de la plataforma de formación lanzaba miles de consultas a la vez con `Promise.all` y agotaba el pool de conexiones. Antes de cambiar el código en producción, el equipo quiere un simulador determinista que calcule cuándo empieza y termina cada tarea con un límite de concurrencia y un timeout por tarea, para elegir el límite con datos.
+
+      Implementa `scheduleTasks(tasks, limit, timeoutMs)`:
+
+      1. **Validación:** si `limit` no es un entero o es menor que `1`, devuelve `{ error: 'invalid_limit' }`.
+      2. **Carriles:** hay `limit` carriles, todos libres en el instante `0`. Recorre `tasks` en orden; cada tarea `{ id, durationMs }` empieza en el carril que quede libre antes (si hay empate, el de menor índice) y en el instante en que ese carril queda libre.
+      3. **Timeout:** si `timeoutMs` no es `null` y `durationMs > timeoutMs`, la tarea se corta: dura `timeoutMs` y su estado es `'timeout'`. En otro caso dura `durationMs` y su estado es `'ok'`. Una tarea que dura exactamente `timeoutMs` es `'ok'`.
+      4. **Resultado:** devuelve `{ makespan, timedOut, schedule }`, donde:
+         - `schedule` contiene `{ id, start, end, status }` para cada tarea, en el mismo orden de entrada.
+         - `makespan` es el mayor `end` (o `0` si no hay tareas).
+         - `timedOut` es el número de tareas cortadas por timeout.
+    starter: |
+      function scheduleTasks(tasks, limit, timeoutMs) {
+        // 1. Valida que limit sea un entero mayor o igual que 1
+        // 2. Lleva en un array el instante en que queda libre cada carril
+        // 3. Asigna cada tarea al carril libre más pronto y aplica el timeout
+        // 4. Devuelve makespan, timedOut y schedule en el orden de entrada
+      }
+  en:
+    title: Concurrency-limited scheduler with timeouts
+    instructions: |
+      **Context:** the training platform's bulk learner import fired thousands of queries at once with `Promise.all` and exhausted the connection pool. Before changing production code, the team wants a deterministic simulator that computes when each task starts and ends under a concurrency limit and a per-task timeout, so the limit can be chosen with data.
+
+      Implement `scheduleTasks(tasks, limit, timeoutMs)`:
+
+      1. **Validation:** if `limit` is not an integer or is less than `1`, return `{ error: 'invalid_limit' }`.
+      2. **Lanes:** there are `limit` lanes, all free at time `0`. Walk `tasks` in order; each task `{ id, durationMs }` starts on the lane that becomes free earliest (on a tie, the lowest index) at the moment that lane becomes free.
+      3. **Timeout:** if `timeoutMs` is not `null` and `durationMs > timeoutMs`, the task is cut: it lasts `timeoutMs` and its status is `'timeout'`. Otherwise it lasts `durationMs` and its status is `'ok'`. A task lasting exactly `timeoutMs` is `'ok'`.
+      4. **Result:** return `{ makespan, timedOut, schedule }`, where:
+         - `schedule` holds `{ id, start, end, status }` for each task, in input order.
+         - `makespan` is the largest `end` (or `0` when there are no tasks).
+         - `timedOut` is the number of tasks cut by the timeout.
+    starter: |
+      function scheduleTasks(tasks, limit, timeoutMs) {
+        // 1. Check that limit is an integer greater than or equal to 1
+        // 2. Keep an array with the time each lane becomes free
+        // 3. Assign each task to the earliest free lane and apply the timeout
+        // 4. Return makespan, timedOut and schedule in input order
+      }

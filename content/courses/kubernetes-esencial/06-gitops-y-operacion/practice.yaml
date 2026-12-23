@@ -1,0 +1,456 @@
+type: SIMULATION
+content:
+  es:
+    title: Tres clústeres sin dueño
+    intro: "Acabas de asumir la plataforma de una aseguradora: tres clústeres (desarrollo, preproducción y producción) en Kubernetes 1.34, ya sin parches de seguridad, con la entrada en Ingress NGINX, retirado en marzo de 2026. Cuatro personas despliegan con `kubectl apply` desde sus portátiles. Tienes dos meses para dejarlo en orden sin interrumpir la contratación de pólizas."
+    competencies:
+      - id: gobierno
+        label: Gobierno de cambios
+      - id: continuidad
+        label: Continuidad del servicio
+      - id: seguridad
+        label: Seguridad de la plataforma
+    start: inicio
+    nodes:
+      inicio:
+        text: ¿Por dónde empiezas?
+        choices:
+          - text: Llevar todos los manifiestos a Git e instalar Argo CD en modo solo detección para saber qué corre de verdad.
+            next: deriva
+            effects: &a1
+              gobierno: 2
+              continuidad: 1
+            feedback: Antes de cambiar nada, consigues una fuente de verdad y visibilidad.
+          - text: Actualizar este mismo fin de semana los tres clústeres directamente a 1.37.
+            next: salto_directo
+            effects: &a2
+              continuidad: -1
+              gobierno: -1
+            feedback: Kubernetes no admite saltar varias versiones menores de una vez.
+          - text: Migrar la entrada a Gateway API cambiando el DNS de golpe el viernes.
+            next: ingress_prisa
+            effects: &a3
+              continuidad: -1
+            feedback: La urgencia es real, pero un cambio brusco en la puerta de entrada es arriesgado.
+      ingress_prisa:
+        text: "Tras el cambio de DNS, tres rutas devuelven `404`: usaban anotaciones de reescritura de Ingress NGINX que nadie tradujo a HTTPRoute. ¿Qué haces?"
+        choices:
+          - text: Revertir el DNS, traducir las reescrituras a filtros de HTTPRoute y planificar un cambio gradual; después, llevar todo a Git.
+            next: deriva
+            effects: &a4
+              continuidad: 2
+              gobierno: 1
+            feedback: Recuperas el servicio y conviertes la migración en un proceso controlado.
+          - text: Arreglar las rutas en caliente con `kubectl edit` y seguir.
+            next: deriva
+            effects: &a5
+              continuidad: 1
+              gobierno: -2
+            feedback: Las rutas funcionan, pero el arreglo no está en ningún repositorio.
+          - text: Dejar los `404` hasta el lunes, que es cuando se usan esas rutas.
+            next: deriva
+            effects: &a6
+              continuidad: -2
+            feedback: "Una de las rutas era la de renovaciones automáticas: fallan todo el fin de semana."
+      salto_directo:
+        text: El proveedor solo permite subir una versión menor cada vez, y un análisis rápido encuentra manifiestos con APIs retiradas en 1.35. ¿Qué haces?
+        choices:
+          - text: Parar, poner primero los manifiestos en Git y preparar un plan salto a salto.
+            next: deriva
+            effects: &a7
+              gobierno: 2
+            feedback: Rectificas antes de causar daño.
+          - text: Subir producción a 1.35 esta noche y arreglar los manifiestos después.
+            next: apis_rotas
+            effects: &a8
+              continuidad: -2
+            feedback: Los recursos con APIs retiradas dejarán de poder aplicarse.
+          - text: Pedir al proveedor que fuerce la actualización de todos los clústeres a la vez.
+            next: apis_rotas
+            effects: &a9
+              continuidad: -2
+              gobierno: -1
+            feedback: Sin preproducción como red de seguridad, cualquier fallo llega directo a producción.
+      apis_rotas:
+        text: Producción ya está en 1.35. Los despliegues de dos servicios fallan porque usan versiones de API retiradas y un CronJob de cobros dejó de ejecutarse. El plano de control no se puede bajar de versión. ¿Qué haces?
+        choices:
+          - text: Migrar esos manifiestos a las APIs vigentes, aplicarlos y relanzar el CronJob de cobros; después, llevar todo a Git.
+            next: deriva
+            effects: &a10
+              continuidad: 1
+              gobierno: 1
+            feedback: Recuperas los cobros en horas, aunque el susto era evitable.
+          - text: Congelar todos los despliegues una semana mientras se investiga.
+            next: deriva
+            effects: &a11
+              continuidad: -2
+            feedback: Los cobros pendientes se acumulan y ningún equipo puede publicar correcciones.
+          - text: Restaurar el clúster entero desde una copia de seguridad de la semana pasada.
+            next: final_desastre
+            effects: &a12
+              continuidad: -3
+            feedback: La restauración pierde una semana de cambios y deja producción caída durante horas.
+      deriva:
+        text: "Argo CD, en modo solo detección, marca 11 recursos de producción como derivados: cambios hechos en caliente que no están en Git. ¿Qué haces?"
+        choices:
+          - text: Revisar cada uno, llevar a Git los correctos y después activar la sincronización automática.
+            next: secretos
+            effects: &a13
+              gobierno: 2
+              continuidad: 1
+            feedback: Conservas los arreglos legítimos y eliminas el resto de forma consciente.
+          - text: Activar ya la sincronización automática para que Git mande.
+            next: deriva_revertida
+            effects: &a14
+              gobierno: 1
+              continuidad: -2
+            feedback: La reconciliación revertirá también los arreglos manuales que eran necesarios.
+          - text: "Ignorar la deriva: lo importante es que funciona."
+            next: secretos
+            effects: &a15
+              gobierno: -2
+            feedback: Git deja de reflejar la realidad y el siguiente despliegue puede deshacer cualquier cosa.
+      deriva_revertida:
+        text: La sincronización revierte un aumento de memoria que alguien había hecho a mano en el servicio de pagos, que empieza a reiniciarse con `OOMKilled`. ¿Qué haces?
+        choices:
+          - text: Llevar ese ajuste a Git con una PR urgente y revisar el resto de recursos derivados antes de continuar.
+            next: secretos
+            effects: &a16
+              continuidad: 1
+              gobierno: 1
+            feedback: Recuperas pagos en minutos y aprendes a revisar la deriva antes de sincronizar.
+          - text: Desinstalar Argo CD y volver a desplegar desde los portátiles.
+            next: secretos
+            effects: &a17
+              gobierno: -3
+            feedback: Resuelves el síntoma volviendo al problema original.
+          - text: Volver a subir la memoria con `kubectl edit`.
+            next: secretos
+            effects: &a18
+              gobierno: -2
+              continuidad: 1
+            feedback: Argo CD lo revertirá de nuevo en la siguiente reconciliación.
+      secretos:
+        text: Al revisar el repositorio, encuentras cuatro Secrets en claro en el historial de Git, incluida la contraseña de la base de datos de pólizas. ¿Qué haces?
+        choices:
+          - text: Rotar las cuatro credenciales, moverlas a un gestor externo sincronizado con External Secrets y limpiar el historial.
+            next: plan_upgrade
+            effects: &a19
+              seguridad: 3
+            feedback: "Una credencial expuesta en Git se considera comprometida: hay que rotarla."
+          - text: Borrar los archivos del repositorio en un nuevo commit.
+            next: plan_upgrade
+            effects: &a20
+              seguridad: -1
+            feedback: Las contraseñas siguen en el historial y siguen siendo válidas.
+          - text: Cifrarlas con SOPS a partir de ahora, sin rotarlas.
+            next: plan_upgrade
+            effects: &a21
+              seguridad: 1
+              gobierno: 1
+            feedback: El cifrado es correcto hacia adelante, pero los valores antiguos siguen expuestos.
+      plan_upgrade:
+        text: Toca llevar los clústeres de 1.34 a 1.37. ¿Cómo planificas la actualización?
+        choices:
+          - text: "Salto a salto: revisar APIs retiradas y complementos, preproducción primero con una semana de observación, y en producción plano de control antes que grupos de nodos con surge."
+            next: nodos
+            effects: &a22
+              continuidad: 2
+              gobierno: 2
+            feedback: Un guion repetible reduce cada salto a un trámite.
+          - text: Hacer cada salto en preproducción y producción el mismo día.
+            next: nodos
+            effects: &a23
+              continuidad: -1
+            feedback: Preproducción no tiene tiempo de revelar los problemas que solo aparecen con uso real.
+          - text: "Saltarse la revisión de APIs: el proveedor avisará si hay algo mal."
+            next: nodos
+            effects: &a24
+              continuidad: -2
+              gobierno: -1
+            feedback: Tras el primer salto, dos CronJobs dejan de aplicarse y hay que arreglarlos con prisa.
+      nodos:
+        text: "Durante la actualización de nodos de producción, el drenaje se bloquea: el PodDisruptionBudget del servicio de pagos tiene `minAvailable: 3` con 3 réplicas. ¿Qué haces?"
+        choices:
+          - text: "Cambiar el PDB a `maxUnavailable: 1` mediante una PR y continuar el drenaje."
+            next: ingress
+            effects: &a25
+              continuidad: 2
+              gobierno: 1
+            feedback: El presupuesto protege el servicio y permite drenar de uno en uno.
+          - text: Forzar el drenaje saltándose el PDB.
+            next: ingress
+            effects: &a26
+              continuidad: -2
+            feedback: Las tres réplicas de pagos se expulsan a la vez y el servicio cae dos minutos.
+          - text: Pausar la actualización indefinidamente hasta que alguien revise los PDB.
+            next: ingress
+            effects: &a27
+              continuidad: -1
+              seguridad: -1
+            feedback: Producción queda a medias, con nodos en versiones distintas y sin parches.
+      ingress:
+        text: Los clústeres ya están en 1.37. Queda retirar Ingress NGINX de los tres entornos. ¿Cómo lo haces?
+        choices:
+          - text: Convivencia de ambos controladores, rutas traducidas y revisadas en Git, cambio gradual del DNS y retirada final.
+            next: cierre
+            effects: &a28
+              continuidad: 2
+              seguridad: 2
+            feedback: La puerta de entrada vuelve a tener parches sin un solo corte.
+          - text: Cambiar el DNS de golpe en los tres entornos el mismo día.
+            next: cierre
+            effects: &a29
+              continuidad: -1
+              seguridad: 1
+            feedback: Retiras el riesgo de seguridad, pero cualquier ruta mal traducida falla en producción.
+          - text: Dejar Ingress NGINX, que sigue funcionando.
+            next: cierre
+            effects: &a30
+              seguridad: -3
+            feedback: Funciona, pero cualquier vulnerabilidad nueva en la puerta de entrada quedará sin parche.
+      cierre:
+        text: La plataforma está en orden. ¿Cómo evitas volver a esta situación?
+        choices:
+          - text: Calendario trimestral de actualizaciones, alertas de deriva en Argo CD, runbook de actualización y revisión anual de componentes retirados.
+            next: final_ideal
+            effects: &a31
+              gobierno: 2
+              seguridad: 1
+            feedback: Las actualizaciones pasan a ser rutina en lugar de proyecto.
+          - text: Documentar lo hecho, sin calendario fijo.
+            next: final_bueno
+            effects: &a32
+              gobierno: 1
+            feedback: El conocimiento queda, pero sin calendario la próxima actualización volverá a llegar tarde.
+          - text: "Nada más: la próxima actualización será dentro de dos años."
+            next: final_fragil
+            effects: &a33
+              gobierno: -2
+              seguridad: -1
+            feedback: En dos años habrá seis versiones nuevas y los clústeres volverán a estar sin soporte.
+      final_ideal:
+        text: Fin del plan de plataforma.
+        ending:
+          title: Plataforma bajo control
+          text: Todo lo desplegado está en Git y se reconcilia solo, los secretos están rotados y gestionados, los clústeres tienen soporte y la entrada usa tecnología mantenida, sin ninguna interrupción para los clientes.
+          score: 1
+      final_bueno:
+        text: Fin del plan de plataforma.
+        ending:
+          title: Plataforma en orden, futuro incierto
+          text: El estado actual es sólido, pero sin un proceso continuo de actualización la deuda volverá a acumularse.
+          score: 0.7
+      final_fragil:
+        text: Fin del plan de plataforma.
+        ending:
+          title: Orden a medias
+          text: Se avanzó, pero quedaron credenciales expuestas, deriva sin controlar, cortes evitables o componentes sin parches.
+          score: 0.4
+      final_desastre:
+        text: Fin del plan de plataforma.
+        ending:
+          title: Producción perdida
+          text: La restauración desde copia de seguridad perdió una semana de cambios y dejó la contratación de pólizas caída durante horas.
+          score: 0.15
+  en:
+    title: Three clusters with no owner
+    intro: "You have just taken over an insurer's platform: three clusters (development, staging and production) on Kubernetes 1.34, which no longer gets security patches, with ingress on Ingress NGINX, retired in March 2026. Four people deploy with `kubectl apply` from their laptops. You have two months to put it in order without interrupting policy sales."
+    competencies:
+      - id: gobierno
+        label: Change governance
+      - id: continuidad
+        label: Service continuity
+      - id: seguridad
+        label: Platform security
+    start: inicio
+    nodes:
+      inicio:
+        text: Where do you start?
+        choices:
+          - text: Bring every manifest into Git and install Argo CD in detection-only mode to learn what really runs.
+            next: deriva
+            effects: *a1
+            feedback: Before changing anything, you get a source of truth and visibility.
+          - text: Upgrade all three clusters straight to 1.37 this very weekend.
+            next: salto_directo
+            effects: *a2
+            feedback: Kubernetes does not support skipping several minor versions at once.
+          - text: Move ingress to Gateway API by switching DNS all at once on Friday.
+            next: ingress_prisa
+            effects: *a3
+            feedback: The urgency is real, but an abrupt change at the front door is risky.
+      ingress_prisa:
+        text: "After the DNS switch, three routes return `404`: they used Ingress NGINX rewrite annotations that nobody translated to HTTPRoute. What do you do?"
+        choices:
+          - text: Revert DNS, translate the rewrites into HTTPRoute filters, and plan a gradual switch; then bring everything into Git.
+            next: deriva
+            effects: *a4
+            feedback: You restore service and turn the migration into a controlled process.
+          - text: Fix the routes live with `kubectl edit` and move on.
+            next: deriva
+            effects: *a5
+            feedback: The routes work, but the fix is not in any repository.
+          - text: Leave the `404`s until Monday, which is when those routes are used.
+            next: deriva
+            effects: *a6
+            feedback: "One of the routes handled automatic renewals: they fail all weekend."
+      salto_directo:
+        text: The provider only allows upgrading one minor version at a time, and a quick scan finds manifests with APIs removed in 1.35. What do you do?
+        choices:
+          - text: Stop, put the manifests in Git first, and prepare a hop-by-hop plan.
+            next: deriva
+            effects: *a7
+            feedback: You correct course before causing damage.
+          - text: Upgrade production to 1.35 tonight and fix the manifests afterward.
+            next: apis_rotas
+            effects: *a8
+            feedback: Resources using removed APIs will no longer be applicable.
+          - text: Ask the provider to force the upgrade on every cluster at once.
+            next: apis_rotas
+            effects: *a9
+            feedback: Without staging as a safety net, any failure goes straight to production.
+      apis_rotas:
+        text: Production is now on 1.35. Deployments for two services fail because they use removed API versions, and a billing CronJob stopped running. The control plane cannot be downgraded. What do you do?
+        choices:
+          - text: Migrate those manifests to current APIs, apply them and rerun the billing CronJob; then bring everything into Git.
+            next: deriva
+            effects: *a10
+            feedback: You recover billing within hours, although the scare was avoidable.
+          - text: Freeze all deployments for a week while investigating.
+            next: deriva
+            effects: *a11
+            feedback: Pending billing piles up and no team can ship fixes.
+          - text: Restore the whole cluster from last week's backup.
+            next: final_desastre
+            effects: *a12
+            feedback: The restore loses a week of changes and leaves production down for hours.
+      deriva:
+        text: "Argo CD, in detection-only mode, flags 11 production resources as drifted: live changes that are not in Git. What do you do?"
+        choices:
+          - text: Review each one, bring the correct ones into Git, and then enable automatic sync.
+            next: secretos
+            effects: *a13
+            feedback: You keep the legitimate fixes and remove the rest deliberately.
+          - text: Enable automatic sync right away so Git rules.
+            next: deriva_revertida
+            effects: *a14
+            feedback: Reconciliation will also revert the manual fixes that were necessary.
+          - text: "Ignore the drift: what matters is that it works."
+            next: secretos
+            effects: *a15
+            feedback: Git no longer reflects reality, and the next deployment can undo anything.
+      deriva_revertida:
+        text: Sync reverts a memory increase someone had made by hand on the payments service, which starts restarting with `OOMKilled`. What do you do?
+        choices:
+          - text: Bring that setting into Git with an urgent PR and review the remaining drifted resources before continuing.
+            next: secretos
+            effects: *a16
+            feedback: You recover payments within minutes and learn to review drift before syncing.
+          - text: Uninstall Argo CD and go back to deploying from laptops.
+            next: secretos
+            effects: *a17
+            feedback: You fix the symptom by returning to the original problem.
+          - text: Raise the memory again with `kubectl edit`.
+            next: secretos
+            effects: *a18
+            feedback: Argo CD will revert it again on the next reconciliation.
+      secretos:
+        text: Reviewing the repository, you find four Secrets in plain text in the Git history, including the policy database password. What do you do?
+        choices:
+          - text: Rotate all four credentials, move them to an external manager synced with External Secrets, and clean the history.
+            next: plan_upgrade
+            effects: *a19
+            feedback: "A credential exposed in Git is considered compromised: it must be rotated."
+          - text: Delete the files from the repository in a new commit.
+            next: plan_upgrade
+            effects: *a20
+            feedback: The passwords remain in the history and are still valid.
+          - text: Encrypt them with SOPS from now on, without rotating them.
+            next: plan_upgrade
+            effects: *a21
+            feedback: Encryption is right going forward, but the old values remain exposed.
+      plan_upgrade:
+        text: Time to take the clusters from 1.34 to 1.37. How do you plan the upgrade?
+        choices:
+          - text: "Hop by hop: check removed APIs and add-ons, staging first with a week of observation, and in production the control plane before node groups with surge."
+            next: nodos
+            effects: *a22
+            feedback: A repeatable script turns each hop into routine.
+          - text: Run each hop in staging and production on the same day.
+            next: nodos
+            effects: *a23
+            feedback: Staging has no time to reveal problems that only show up under real use.
+          - text: "Skip the API review: the provider will warn if something is wrong."
+            next: nodos
+            effects: *a24
+            feedback: After the first hop, two CronJobs can no longer be applied and must be fixed in a hurry.
+      nodos:
+        text: "During the production node upgrade, the drain gets stuck: the payments service PodDisruptionBudget has `minAvailable: 3` with 3 replicas. What do you do?"
+        choices:
+          - text: "Change the PDB to `maxUnavailable: 1` through a PR and resume the drain."
+            next: ingress
+            effects: *a25
+            feedback: The budget protects the service and allows draining one at a time.
+          - text: Force the drain, bypassing the PDB.
+            next: ingress
+            effects: *a26
+            feedback: All three payments replicas are evicted at once and the service goes down for two minutes.
+          - text: Pause the upgrade indefinitely until someone reviews the PDBs.
+            next: ingress
+            effects: *a27
+            feedback: Production is left halfway, with nodes on mixed versions and no patches.
+      ingress:
+        text: The clusters are now on 1.37. Ingress NGINX still has to be retired from all three environments. How do you do it?
+        choices:
+          - text: Run both controllers side by side, with routes translated and reviewed in Git, a gradual DNS switch and a final retirement.
+            next: cierre
+            effects: *a28
+            feedback: The front door gets security patches again without a single outage.
+          - text: Switch DNS all at once in all three environments on the same day.
+            next: cierre
+            effects: *a29
+            feedback: You remove the security risk, but any mistranslated route fails in production.
+          - text: Keep Ingress NGINX, since it still works.
+            next: cierre
+            effects: *a30
+            feedback: It works, but any new vulnerability at the front door will go unpatched.
+      cierre:
+        text: The platform is in order. How do you avoid ending up here again?
+        choices:
+          - text: A quarterly upgrade calendar, drift alerts in Argo CD, an upgrade runbook and a yearly review of retired components.
+            next: final_ideal
+            effects: *a31
+            feedback: Upgrades become routine instead of a project.
+          - text: Document what was done, with no fixed calendar.
+            next: final_bueno
+            effects: *a32
+            feedback: The knowledge stays, but without a calendar the next upgrade will be late again.
+          - text: "Nothing more: the next upgrade will be in two years."
+            next: final_fragil
+            effects: *a33
+            feedback: In two years there will be six new versions and the clusters will be unsupported again.
+      final_ideal:
+        text: End of the platform plan.
+        ending:
+          title: A platform under control
+          text: Everything deployed is in Git and reconciles itself, secrets are rotated and managed, the clusters are supported, and ingress uses maintained technology, with no interruption for customers.
+          score: 1
+      final_bueno:
+        text: End of the platform plan.
+        ending:
+          title: A platform in order, an uncertain future
+          text: The current state is solid, but without a continuous upgrade process the debt will build up again.
+          score: 0.7
+      final_fragil:
+        text: End of the platform plan.
+        ending:
+          title: Half-finished order
+          text: Progress was made, but exposed credentials, uncontrolled drift, avoidable outages or unpatched components remain.
+          score: 0.4
+      final_desastre:
+        text: End of the platform plan.
+        ending:
+          title: Production lost
+          text: The restore from backup lost a week of changes and left policy sales down for hours.
+          score: 0.15

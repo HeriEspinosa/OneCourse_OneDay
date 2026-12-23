@@ -1,0 +1,329 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Seguridad del clúster en la práctica
+    intro: Todos los desarrolladores son `cluster-admin`, los Pods corren como root y no hay políticas de red. Responde 10 preguntas al azar sobre RBAC, ServiceAccounts, Pod Security y NetworkPolicies.
+    itemsPerAttempt: 10
+    items:
+      - id: list-secrets
+        kind: single
+        prompt: Un rol concede `list` sobre Secrets «solo para ver los nombres». ¿Qué problema hay?
+        options:
+          - text: "`list` devuelve también el contenido de los Secrets"
+            correct: true
+          - text: "Ninguno: `list` solo muestra nombres"
+          - text: "`list` no funciona sobre Secrets"
+          - text: Borra los Secrets al listarlos
+        explanation: Por eso los Secrets deben quedar fuera de los roles que no los necesitan.
+      - id: can-i
+        kind: single
+        prompt: ¿Qué comando muestra qué puede hacer realmente una identidad en el clúster?
+        options:
+          - text: "`kubectl auth can-i --list --as=<identidad>`"
+            correct: true
+          - text: "`kubectl get roles`"
+          - text: "`kubectl describe nodes`"
+          - text: "`kubectl logs --previous`"
+        explanation: Revisarlo de forma periódica detecta permisos excesivos.
+      - id: edit-namespace
+        kind: single
+        prompt: Quieres que un equipo pueda editar recursos solo en su namespace. ¿Qué haces?
+        options:
+          - text: Un RoleBinding en su namespace que referencia el ClusterRole `edit`
+            correct: true
+          - text: Un ClusterRoleBinding con `cluster-admin`
+          - text: Darles el kubeconfig del administrador
+          - text: Un ClusterRoleBinding con `edit`
+        explanation: El RoleBinding limita al namespace los permisos de un ClusterRole reutilizable.
+      - id: automount
+        kind: single
+        prompt: Un Pod no llama nunca a la API de Kubernetes. ¿Qué configuras?
+        options:
+          - text: "`automountServiceAccountToken: false`"
+            correct: true
+          - text: "`privileged: true`"
+          - text: Un ClusterRole vacío
+          - text: "`hostNetwork: true`"
+        explanation: Sin token montado, un atacante en el Pod no puede usar la API del clúster.
+      - id: psa-restricted
+        kind: single
+        prompt: ¿Qué nivel de Pod Security Standards exige las buenas prácticas de endurecimiento actuales?
+        options:
+          - text: "`restricted`"
+            correct: true
+          - text: "`baseline`"
+          - text: "`privileged`"
+          - text: "`hardened`"
+        explanation: "`baseline` bloquea escaladas conocidas; `restricted` exige además endurecimiento."
+      - id: psa-rollout
+        kind: single
+        prompt: ¿Cómo introduces el nivel `restricted` en namespaces con 60 Deployments sin romper producción?
+        options:
+          - text: Primero en modos `warn` y `audit`, corrigiendo antes de pasar a `enforce`
+            correct: true
+          - text: Directamente en `enforce` un viernes
+          - text: Desactivando la admisión durante los despliegues
+          - text: Solo en el namespace `kube-system`
+        explanation: Medir antes de bloquear evita despliegues rechazados por sorpresa.
+      - id: default-deny
+        kind: single
+        prompt: ¿Qué hace una NetworkPolicy que selecciona todos los Pods de un namespace y no tiene reglas de entrada?
+        options:
+          - text: Deniega todo el tráfico entrante a esos Pods
+            correct: true
+          - text: Permite todo el tráfico
+          - text: Borra los Services del namespace
+          - text: Solo afecta al tráfico saliente
+        explanation: Es la base de la denegación por defecto; después se permiten los flujos necesarios.
+      - id: netpol-cni
+        kind: single
+        prompt: Creas NetworkPolicies, pero los Pods siguen hablando entre sí sin restricción. ¿Causa más probable?
+        options:
+          - text: El plugin de red del clúster no aplica NetworkPolicies
+            correct: true
+          - text: Las NetworkPolicies tardan 24 horas en activarse
+          - text: Faltan permisos de RBAC en los Pods
+          - text: Los Pods corren como root
+        explanation: Las NetworkPolicies solo funcionan con un plugin de red que las implemente.
+      - id: vap
+        kind: single
+        prompt: ¿Qué recurso nativo permite exigir reglas propias con expresiones CEL sin desplegar webhooks?
+        options:
+          - text: ValidatingAdmissionPolicy
+            correct: true
+          - text: PodDisruptionBudget
+          - text: HorizontalPodAutoscaler
+          - text: EndpointSlice
+        explanation: Es estable desde 1.30, y su equivalente mutante desde 1.36.
+      - id: supported-versions
+        kind: single
+        prompt: ¿Cuántas versiones menores de Kubernetes reciben parches de seguridad a la vez?
+        options:
+          - text: Las tres más recientes
+            correct: true
+          - text: Solo la última
+          - text: Las cinco más recientes
+          - text: Todas desde la 1.0
+        explanation: Un clúster fuera de ese rango no recibe correcciones de vulnerabilidades.
+      - id: securitycontext
+        kind: multiple
+        prompt: ¿Qué campos forman parte de un `securityContext` endurecido?
+        options:
+          - text: "`runAsNonRoot: true`"
+            correct: true
+          - text: "`allowPrivilegeEscalation: false`"
+            correct: true
+          - text: '`capabilities: { drop: ["ALL"] }`'
+            correct: true
+          - text: "`privileged: true`"
+          - text: "`hostNetwork: true`"
+        explanation: Los campos incorrectos amplían el acceso del contenedor al nodo.
+      - id: lateral
+        kind: multiple
+        prompt: Un atacante consigue una shell en un Pod. ¿Qué medidas limitan lo que puede hacer después?
+        options:
+          - text: Denegación de red por defecto en el namespace
+            correct: true
+          - text: Que el Pod no monte el token de ServiceAccount
+            correct: true
+          - text: Que el Pod cumpla el nivel `restricted`
+            correct: true
+          - text: Dar al Pod `cluster-admin` para que se repare solo
+          - text: Desactivar los logs de auditoría para ahorrar costes
+        explanation: Cada capa reduce el movimiento lateral o la escalada.
+      - id: harden-order
+        kind: order
+        prompt: Ordena el plan para endurecer un clúster sin paralizar a los equipos.
+        steps:
+          - Inventariar permisos con `kubectl auth can-i --list`
+          - Reducir `cluster-admin` y crear roles por namespace
+          - Activar Pod Security en modos `warn` y `audit`
+          - Corregir los Deployments que incumplen
+          - "Pasar a `enforce: restricted`"
+        explanation: Identidades primero, luego medir, corregir y bloquear.
+      - id: netpol-order
+        kind: order
+        prompt: Ordena la implantación de políticas de red en el namespace `clinica`.
+        steps:
+          - Aplicar una política de denegación por defecto
+          - Permitir el tráfico del gateway a la API
+          - Permitir el tráfico de la API a PostgreSQL
+          - Verificar con pruebas de conexión que el resto está bloqueado
+        explanation: Denegar todo y abrir solo los flujos documentados.
+      - id: psa-label
+        kind: fill
+        prompt: "La etiqueta de namespace que bloquea los Pods que incumplen el nivel es `pod-security.kubernetes.io/________: restricted`."
+        accept:
+          - enforce
+        explanation: Los modos `warn` y `audit` solo avisan o registran.
+      - id: drop-all
+        kind: fill
+        prompt: 'Para eliminar todas las capacidades de Linux de un contenedor se usa `capabilities: { drop: ["____"] }`.'
+        accept:
+          - ALL
+        explanation: Después se añaden solo las capacidades imprescindibles, si hace falta alguna.
+  en:
+    title: Cluster security in practice
+    intro: Every developer is `cluster-admin`, Pods run as root and there are no network policies. Answer 10 random questions on RBAC, ServiceAccounts, Pod Security and NetworkPolicies.
+    itemsPerAttempt: 10
+    items:
+      - id: list-secrets
+        kind: single
+        prompt: A role grants `list` on Secrets "just to see the names". What is the problem?
+        options:
+          - text: "`list` also returns the contents of the Secrets"
+            correct: true
+          - text: "None: `list` only shows names"
+          - text: "`list` does not work on Secrets"
+          - text: Listing deletes the Secrets
+        explanation: That is why Secrets must be left out of roles that do not need them.
+      - id: can-i
+        kind: single
+        prompt: Which command shows what an identity can actually do in the cluster?
+        options:
+          - text: "`kubectl auth can-i --list --as=<identity>`"
+            correct: true
+          - text: "`kubectl get roles`"
+          - text: "`kubectl describe nodes`"
+          - text: "`kubectl logs --previous`"
+        explanation: Reviewing it regularly catches excessive permissions.
+      - id: edit-namespace
+        kind: single
+        prompt: You want a team to edit resources only in its own namespace. What do you do?
+        options:
+          - text: A RoleBinding in their namespace referencing the `edit` ClusterRole
+            correct: true
+          - text: A ClusterRoleBinding with `cluster-admin`
+          - text: Give them the administrator kubeconfig
+          - text: A ClusterRoleBinding with `edit`
+        explanation: The RoleBinding limits a reusable ClusterRole's permissions to the namespace.
+      - id: automount
+        kind: single
+        prompt: A Pod never calls the Kubernetes API. What do you configure?
+        options:
+          - text: "`automountServiceAccountToken: false`"
+            correct: true
+          - text: "`privileged: true`"
+          - text: An empty ClusterRole
+          - text: "`hostNetwork: true`"
+        explanation: With no mounted token, an attacker in the Pod cannot use the cluster API.
+      - id: psa-restricted
+        kind: single
+        prompt: Which Pod Security Standards level enforces current hardening best practices?
+        options:
+          - text: "`restricted`"
+            correct: true
+          - text: "`baseline`"
+          - text: "`privileged`"
+          - text: "`hardened`"
+        explanation: "`baseline` blocks known escalations; `restricted` also enforces hardening."
+      - id: psa-rollout
+        kind: single
+        prompt: How do you introduce the `restricted` level in namespaces with 60 Deployments without breaking production?
+        options:
+          - text: First in `warn` and `audit` modes, fixing issues before switching to `enforce`
+            correct: true
+          - text: Straight to `enforce` on a Friday
+          - text: Disabling admission during deployments
+          - text: Only in the `kube-system` namespace
+        explanation: Measuring before blocking avoids surprise rejected deployments.
+      - id: default-deny
+        kind: single
+        prompt: What does a NetworkPolicy that selects every Pod in a namespace and has no ingress rules do?
+        options:
+          - text: It denies all incoming traffic to those Pods
+            correct: true
+          - text: It allows all traffic
+          - text: It deletes the namespace's Services
+          - text: It only affects outgoing traffic
+        explanation: It is the basis of default deny; the required flows are then allowed.
+      - id: netpol-cni
+        kind: single
+        prompt: You create NetworkPolicies, but Pods still talk to each other freely. What is the most likely cause?
+        options:
+          - text: The cluster's network plugin does not enforce NetworkPolicies
+            correct: true
+          - text: NetworkPolicies take 24 hours to activate
+          - text: The Pods lack RBAC permissions
+          - text: The Pods run as root
+        explanation: NetworkPolicies only work with a network plugin that implements them.
+      - id: vap
+        kind: single
+        prompt: Which native resource lets you enforce your own rules with CEL expressions without deploying webhooks?
+        options:
+          - text: ValidatingAdmissionPolicy
+            correct: true
+          - text: PodDisruptionBudget
+          - text: HorizontalPodAutoscaler
+          - text: EndpointSlice
+        explanation: It is stable since 1.30, and its mutating counterpart since 1.36.
+      - id: supported-versions
+        kind: single
+        prompt: How many Kubernetes minor versions receive security patches at the same time?
+        options:
+          - text: The three most recent
+            correct: true
+          - text: Only the latest
+          - text: The five most recent
+          - text: Every version since 1.0
+        explanation: A cluster outside that range gets no vulnerability fixes.
+      - id: securitycontext
+        kind: multiple
+        prompt: Which fields belong in a hardened `securityContext`?
+        options:
+          - text: "`runAsNonRoot: true`"
+            correct: true
+          - text: "`allowPrivilegeEscalation: false`"
+            correct: true
+          - text: '`capabilities: { drop: ["ALL"] }`'
+            correct: true
+          - text: "`privileged: true`"
+          - text: "`hostNetwork: true`"
+        explanation: The wrong fields widen the container's access to the node.
+      - id: lateral
+        kind: multiple
+        prompt: An attacker gets a shell in a Pod. Which measures limit what can be done next?
+        options:
+          - text: A default network deny in the namespace
+            correct: true
+          - text: The Pod not mounting the ServiceAccount token
+            correct: true
+          - text: The Pod meeting the `restricted` level
+            correct: true
+          - text: Giving the Pod `cluster-admin` so it can heal itself
+          - text: Disabling audit logs to save costs
+        explanation: Each layer reduces lateral movement or escalation.
+      - id: harden-order
+        kind: order
+        prompt: Put the plan to harden a cluster without paralyzing teams in order.
+        steps:
+          - Inventory permissions with `kubectl auth can-i --list`
+          - Reduce `cluster-admin` and create per-namespace roles
+          - Enable Pod Security in `warn` and `audit` modes
+          - Fix the Deployments that do not comply
+          - "Switch to `enforce: restricted`"
+        explanation: Identities first, then measure, fix and block.
+      - id: netpol-order
+        kind: order
+        prompt: Put the rollout of network policies in the `clinica` namespace in order.
+        steps:
+          - Apply a default-deny policy
+          - Allow traffic from the gateway to the API
+          - Allow traffic from the API to PostgreSQL
+          - Verify with connection tests that everything else is blocked
+        explanation: Deny everything and open only the documented flows.
+      - id: psa-label
+        kind: fill
+        prompt: "The namespace label that blocks Pods breaking the level is `pod-security.kubernetes.io/________: restricted`."
+        accept:
+          - enforce
+        explanation: The `warn` and `audit` modes only warn or log.
+      - id: drop-all
+        kind: fill
+        prompt: 'To drop every Linux capability from a container you use `capabilities: { drop: ["____"] }`.'
+        accept:
+          - ALL
+        explanation: Then add back only the essential capabilities, if any are needed.
