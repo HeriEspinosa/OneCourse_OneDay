@@ -156,19 +156,20 @@ course.yaml                 nivel, términos de taxonomía, relaciones y textos 
 
 Reglas que el ONE Check aplica o que conviene respetar:
 
-| Regla                | Detalle                                                                                                                                                                                                 |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Conceptos y duración | 3–8 conceptos, ≤ 60 min por concepto, ≤ 360 min por curso                                                                                                                                               |
-| Objetivo             | ≤ 160 caracteres y empieza por un verbo de acción (en inglés, de la lista `EN_ACTION_VERBS` de `objective.ts`)                                                                                          |
-| Noción               | ≥ 40 palabras; con menos de 200 (sin contar código) hay aviso SEO                                                                                                                                       |
-| SEO                  | Título 15–60 caracteres; resumen 70–160 caracteres                                                                                                                                                      |
-| Relaciones           | `PREREQUISITE` se declara en el curso que **es** prerrequisito (`from` habilita a `to`); también `NEXT` y `RELATED`                                                                                     |
-| Quiz numérico        | Las expresiones se validan con todas las variables en 1,5: protege las restas en divisores con `max(…, 1)`                                                                                              |
-| Simulación           | La nota es la del **final** alcanzado (aprueba con 0,7): las malas decisiones deben llevar a finales con nota baja                                                                                      |
-| YAML                 | Los textos con `: ` van entre comillas                                                                                                                                                                  |
-| Finales de línea     | LF (`.gitattributes` con `eol=lf`)                                                                                                                                                                      |
-| Claves               | Las `key` de cursos, rutas y especializaciones no se renombran: los certificados las referencian                                                                                                        |
-| Datasets SQL         | Las tablas se insertan según las claves foráneas del `schema` (primero las referenciadas), no según el orden del YAML: la práctica se guarda como `jsonb` y Postgres reordena las claves de los objetos |
+| Regla                | Detalle                                                                                                                                                                                                                                                               |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Conceptos y duración | 3–8 conceptos, ≤ 60 min por concepto, ≤ 360 min por curso                                                                                                                                                                                                             |
+| Objetivo             | ≤ 160 caracteres y empieza por un verbo de acción (en inglés, de la lista `EN_ACTION_VERBS` de `objective.ts`)                                                                                                                                                        |
+| Noción               | ≥ 40 palabras; con menos de 200 (sin contar código) hay aviso SEO                                                                                                                                                                                                     |
+| SEO                  | Título 15–60 caracteres; resumen 70–160 caracteres                                                                                                                                                                                                                    |
+| Relaciones           | `PREREQUISITE` se declara en el curso que **es** prerrequisito (`from` habilita a `to`); también `NEXT` y `RELATED`                                                                                                                                                   |
+| Quiz numérico        | Las expresiones se validan con todas las variables en 1,5: protege las restas en divisores con `max(…, 1)`                                                                                                                                                            |
+| Simulación           | La nota es la del **final** alcanzado (aprueba con 0,7): las malas decisiones deben llevar a finales con nota baja                                                                                                                                                    |
+| YAML                 | Los textos con `: ` van entre comillas                                                                                                                                                                                                                                |
+| Finales de línea     | LF (`.gitattributes` con `eol=lf`)                                                                                                                                                                                                                                    |
+| Claves               | Las `key` de cursos, rutas y especializaciones no se renombran: los certificados las referencian                                                                                                                                                                      |
+| Datasets SQL         | Las tablas se insertan según las claves foráneas del `schema` (primero las referenciadas), no según el orden del YAML: la práctica se guarda como `jsonb` y Postgres reordena las claves de los objetos                                                               |
+| Orden de claves      | El resultado de un ejercicio de código no puede depender del orden de las claves de un objeto: `jsonb` las reordena (por longitud y luego por bytes, así `dark` queda antes que `light`). Ordena en la solución de referencia y dilo en el enunciado, o usa una lista |
 
 ### Importación y rendimiento
 
@@ -191,15 +192,16 @@ Las relaciones entre cursos se comparan aparte: si solo cambian ellas, se reescr
 
 ## 5. Calidad
 
-| Comprobación                                                    | Comando                                                                                        |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Tipos                                                           | `pnpm typecheck`                                                                               |
-| Lint                                                            | `pnpm lint`                                                                                    |
-| Pruebas unitarias e integración (requieren la base local)       | `pnpm test`                                                                                    |
-| Auditoría de dependencias                                       | `pnpm audit --audit-level=high` (obligatoria en CI; overrides en `pnpm-workspace.yaml`)        |
-| Pruebas unitarias web                                           | `pnpm --filter @one/web test` (Vitest en `apps/web/src`, incluida en CI)                       |
-| e2e (Playwright desktop y móvil contra `pnpm dev`, con Mailpit) | `pnpm test:e2e`                                                                                |
-| Formato                                                         | `pnpm format:check` (activo en CI; excluye `content/` y activos binarios en `.prettierignore`) |
+| Comprobación                                                    | Comando                                                                                                                                                         |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tipos                                                           | `pnpm typecheck`                                                                                                                                                |
+| Lint                                                            | `pnpm lint`                                                                                                                                                     |
+| Pruebas unitarias e integración (requieren la base local)       | `pnpm test`                                                                                                                                                     |
+| Auditoría de dependencias                                       | `pnpm audit --audit-level=high` (obligatoria en CI; overrides en `pnpm-workspace.yaml`)                                                                         |
+| Pruebas unitarias web                                           | `pnpm --filter @one/web test` (Vitest en `apps/web/src`, incluida en CI)                                                                                        |
+| Prácticas de código de `content/`                               | `pnpm --filter @one/web test content-practices` (sin base de datos; aplica el orden de claves de `jsonb` y ejecuta cada solución de referencia; incluida en CI) |
+| e2e (Playwright desktop y móvil contra `pnpm dev`, con Mailpit) | `pnpm test:e2e`                                                                                                                                                 |
+| Formato                                                         | `pnpm format:check` (activo en CI; excluye `content/` y activos binarios en `.prettierignore`)                                                                  |
 
 > **Atención:** `packages/db/vitest.config.ts`, el CLI y `apps/web/next.config.ts` cargan el `.env` de la raíz. Las pruebas de `@one/db` están protegidas: `packages/db/src/test-database-guard.ts` detiene la corrida completa, antes de abrir ninguna conexión, si `DATABASE_URL` no apunta a `localhost`, `127.0.0.1`, `::1` o un socket Unix (también revisa el parámetro `?host=`). No hay variable para saltarse la guarda. Sin `DATABASE_URL`, las pruebas de integración se omiten. El CLI y la web **no** tienen esta guarda. Antes de ejecutar `pnpm --filter @one/db test` (o el CLI) en local, fija la base local en la propia terminal, que tiene prioridad sobre el archivo: `DATABASE_URL="postgresql://one:one@localhost:5440/onecourse" NEXT_PUBLIC_SITE_URL="" REVALIDATE_SECRET="" pnpm --filter @one/db test`.
 
