@@ -134,21 +134,32 @@ function parseConcurrency(): number {
   return Math.min(value, writeConcurrency());
 }
 
-/** Pide a la web que invalide su caché (si está levantada). No falla si no responde. */
+/** Máximo de etiquetas por petición que acepta `/api/revalidate` (si se supera, responde 400). */
+const REVALIDATE_BATCH = 50;
+
+/**
+ * Pide a la web que invalide su caché (si está levantada). No falla si no responde.
+ * Hay una etiqueta por curso publicado, así que una importación grande se envía en varios lotes.
+ */
 async function notifySite(tags: Set<string>) {
   const site = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, '');
   const secret = process.env.REVALIDATE_SECRET?.trim();
   if (!site || !secret) return;
+  const pending = [...tags];
   try {
-    const res = await fetch(`${site}/api/revalidate`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tags: [...tags] }),
-      signal: AbortSignal.timeout(5000),
-    });
-    console.log(
-      `  ${res.ok ? color.green('✓') : color.yellow('!')} caché del sitio ${res.ok ? 'invalidada' : `no invalidada (${res.status})`}`,
-    );
+    for (let i = 0; i < pending.length; i += REVALIDATE_BATCH) {
+      const res = await fetch(`${site}/api/revalidate`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tags: pending.slice(i, i + REVALIDATE_BATCH) }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) {
+        console.log(`  ${color.yellow('!')} caché del sitio no invalidada (${res.status})`);
+        return;
+      }
+    }
+    console.log(`  ${color.green('✓')} caché del sitio invalidada`);
   } catch {
     console.log(`  ${color.dim('· el sitio no está levantado: la caché se renovará al iniciar')}`);
   }
