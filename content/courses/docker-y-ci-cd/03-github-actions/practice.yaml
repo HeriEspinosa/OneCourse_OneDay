@@ -2,171 +2,364 @@ type: SIMULATION
 content:
   es:
     title: Endurece el pipeline
-    intro: 'Te encargan el pipeline de un proyecto de código abierto de una fintech: recibe PRs de desconocidos y despliega a producción desde `main`.'
+    intro: "Te encargan el pipeline de un proyecto de código abierto de una fintech: recibe Pull Requests de desconocidos, publica una imagen Docker y despliega a producción desde `main`. Cada decisión cambia lo que pasa después."
     competencies:
-      - { id: seguridad, label: Seguridad de la cadena de suministro }
-      - { id: entrega, label: Entrega continua }
+      - id: seguridad
+        label: Seguridad de la cadena de suministro
+      - id: entrega
+        label: Entrega continua
     start: inicio
     nodes:
       inicio:
-        text: 'El workflow usa `uses: acme/setup-cloud@v3`, una acción de terceros. ¿Cómo la referencias?'
+        text: "El workflow usa `uses: acme/setup-cloud@v3`, una acción de terceros. ¿Cómo la referencias?"
         choices:
-          - text: 'Fijarla por el SHA completo del commit, con un comentario `# v3.2.1`, y activar Dependabot para github-actions.'
+          - text: Fijarla por el SHA completo del commit, con un comentario `# v3.2.1`, y activar Dependabot para github-actions.
             next: permisos
-            effects: { seguridad: 2 }
-            feedback: El SHA es inmutable y Dependabot te avisa de las versiones nuevas.
-          - text: 'Dejar `@v3`: es la versión estable.'
+            effects: &a1
+              seguridad: 2
+            feedback: El SHA es inmutable y Dependabot propone las versiones nuevas para revisarlas.
+          - text: "Dejar `@v3`: es la versión estable."
             next: incidente
-            effects: { seguridad: -1 }
-          - text: 'Usar `@main` para tener siempre lo último.'
+            effects: &a2
+              seguridad: -1
+            feedback: Una etiqueta se puede mover a otro commit sin que te enteres.
+          - text: Usar `@main` para tener siempre lo último.
             next: final_cadena
-            effects: { seguridad: -2 }
+            effects: &a3
+              seguridad: -2
+            feedback: Ejecutas en cada build lo que alguien haya subido a esa rama, revisado o no.
       incidente:
-        text: 'Un mes después se descubre que la etiqueta `v3` de esa acción fue repuntada a un commit que envía variables de entorno a un servidor externo. Tu pipeline la ejecutó dos veces.'
+        text: Un mes después se descubre que la etiqueta `v3` de esa acción fue repuntada a un commit que envía las variables de entorno a un servidor externo. Tu pipeline la ejecutó dos veces.
         choices:
-          - text: 'Rotar de inmediato todos los secretos expuestos, revisar los logs, fijar la acción por un SHA verificado y activar Dependabot.'
+          - text: Rotar de inmediato todos los secretos expuestos, revisar los registros, fijar la acción por un SHA verificado y activar Dependabot.
             next: permisos
-            effects: { seguridad: 1 }
-            feedback: Respuesta correcta a un incidente de cadena de suministro; tarde, pero completa.
-          - text: 'Cambiar a `@v3.0.1` y seguir.'
+            effects: &a4
+              seguridad: 1
+            feedback: "Respuesta correcta a un incidente de cadena de suministro: tarde, pero completa."
+          - text: Cambiar a `@v3.0.1` y seguir.
             next: final_cadena
-            effects: { seguridad: -2 }
+            effects: &a5
+              seguridad: -2
+            feedback: Otra etiqueta mutable, y los secretos robados siguen siendo válidos.
+          - text: Borrar los registros de las ejecuciones afectadas para que no se vean los secretos.
+            next: final_cadena
+            effects: &a6
+              seguridad: -2
+            feedback: "Los secretos ya salieron: borrar registros elimina pruebas, no el riesgo."
       permisos:
-        text: 'El workflow no declara `permissions`. Un job publica un release y necesita escribir en el repositorio; el resto solo lee.'
+        text: El workflow no declara `permissions`. Un job publica un release y necesita escribir en el repositorio; el resto solo lee.
         choices:
-          - text: 'Declarar `permissions: contents: read` en el workflow y `contents: write` solo en el job de release.'
+          - text: "Declarar `permissions: contents: read` en el workflow y `contents: write` solo en el job de release."
+            next: bloqueo
+            effects: &a7
+              seguridad: 2
+            feedback: "Mínimo privilegio: un paso comprometido en otro job no puede escribir."
+          - text: "Poner `permissions: write-all` para que nada falle."
+            next: final_token
+            effects: &a8
+              seguridad: -2
+            feedback: Cualquier paso podría modificar código, releases o configuración.
+          - text: "No declarar nada: la configuración por defecto bastará."
+            next: final_token
+            effects: &a9
+              seguridad: -1
+            feedback: Dependes de una configuración que puede dar más permisos de los necesarios.
+      bloqueo:
+        text: Ya fijas por SHA las acciones directas, pero algunas son acciones compuestas que llaman a otras por etiqueta. Con 40 workflows, mantenerlo a mano es inviable.
+        choices:
+          - text: Adoptar el lockfile de dependencias `.github/workflows/actions.lock`, generado con `gh actions-lock`, verificado en CI y actualizado por Dependabot.
             next: forks
-            effects: { seguridad: 2 }
-          - text: 'Poner `permissions: write-all` para que nada falle.'
-            next: final_token
-            effects: { seguridad: -2 }
-          - text: 'No declarar nada: la configuración por defecto bastará.'
-            next: final_token
-            effects: { seguridad: -1 }
+            effects: &a10
+              seguridad: 2
+              entrega: 1
+            feedback: El lockfile fija también las dependencias transitivas; revisas cada cambio cuando se actualiza.
+          - text: "Quedarse con el SHA de las acciones directas: las transitivas son problema de sus autores."
+            next: forks
+            effects: &a11
+              seguridad: 0
+            feedback: Mejor que nada, pero una dependencia transitiva por etiqueta sigue siendo mutable.
+          - text: Desactivar Dependabot para evitar el ruido de tantos Pull Requests.
+            next: final_obsoleto
+            effects: &a12
+              seguridad: -1
+            feedback: Fijar sin actualizar congela también las vulnerabilidades conocidas.
       forks:
-        text: 'Los PRs de forks deben pasar las pruebas. Alguien propone `on: pull_request_target` con checkout del código del PR para que las pruebas de integración tengan acceso a los secretos.'
+        text: "Los Pull Requests de forks deben pasar las pruebas. Alguien propone `on: pull_request_target` con checkout del código del PR para que las pruebas de integración tengan acceso a los secretos."
         choices:
-          - text: 'Usar `pull_request` para pruebas (sin secretos en forks) y desplegar solo en push a `main` con el environment `production`, revisores obligatorios y OIDC.'
-            next: final_ideal
-            effects: { seguridad: 2, entrega: 2 }
-          - text: 'Aceptar `pull_request_target` con checkout del PR.'
+          - text: Usar `pull_request` para las pruebas, que en forks no recibe secretos, y usar servicios simulados en lugar de credenciales reales.
+            next: secretos_nube
+            effects: &a13
+              seguridad: 2
+              entrega: 1
+            feedback: El código externo se prueba sin acceso a nada valioso.
+          - text: Aceptar `pull_request_target` con checkout del PR.
             next: final_pwn
-            effects: { seguridad: -2 }
-          - text: 'Desactivar la CI para PRs de forks.'
+            effects: &a14
+              seguridad: -2
+            feedback: Un desconocido ejecutaría su código con tus secretos.
+          - text: Desactivar la CI para los PRs de forks.
             next: final_lento
-            effects: { entrega: -2 }
+            effects: &a15
+              entrega: -2
+            feedback: Seguro, pero los errores llegan a la revisión humana o a main.
+      secretos_nube:
+        text: El job de despliegue necesita credenciales de la nube. Hoy hay una clave de acceso de larga duración guardada como secreto del repositorio.
+        choices:
+          - text: "Usar OIDC (`id-token: write`) con un rol limitado a este repositorio, a `main` y al environment `production`."
+            next: entorno
+            effects: &a16
+              seguridad: 2
+            feedback: "Credenciales de corta duración que solo sirven en ese contexto: no hay nada permanente que robar."
+          - text: Mantener la clave y rotarla cada año.
+            next: final_claves
+            effects: &a17
+              seguridad: -1
+            feedback: Una clave filtrada daría acceso durante meses.
+          - text: Usar el token personal de la persona administradora, que tiene acceso a todo.
+            next: final_token
+            effects: &a18
+              seguridad: -2
+            feedback: Un token amplio y ligado a una persona multiplica el impacto de cualquier fuga.
+      entorno:
+        text: "Último punto: cómo llega la imagen a producción."
+        choices:
+          - text: Desplegar solo desde `main` a través del environment `production` con revisores obligatorios, y generar una atestación de procedencia de la imagen.
+            next: final_ideal
+            effects: &a19
+              seguridad: 2
+              entrega: 2
+            feedback: Cada despliegue es trazable hasta su commit y necesita una aprobación humana.
+          - text: Desplegar automáticamente con cada push a cualquier rama, para ir más rápido.
+            next: final_rama
+            effects: &a20
+              entrega: 1
+              seguridad: -1
+            feedback: Rápido, pero cualquier rama sin revisar puede llegar a producción.
+          - text: Desplegar a mano desde el portátil de quien esté de guardia.
+            next: final_manual
+            effects: &a21
+              entrega: -2
+            feedback: Sin trazabilidad ni repetibilidad, y con credenciales de producción en portátiles.
       final_ideal:
         text: Fin del diseño.
         ending:
           title: Pipeline robusto
-          text: 'Acciones fijadas e inmutables, token con mínimo privilegio, código externo sin acceso a secretos y despliegue con aprobación y credenciales de corta duración. Así trabajan los equipos que cuidan su cadena de suministro.'
+          text: Acciones y dependencias fijadas e inmutables, token con mínimo privilegio, código externo sin secretos, OIDC y despliegue aprobado y trazable. Así trabajan los equipos que cuidan su cadena de suministro.
           score: 1
+      final_rama:
+        text: Fin del diseño.
+        ending:
+          title: Seguro, pero cualquier rama llega a producción
+          text: La cadena de suministro está protegida, pero sin un environment con aprobación cualquier rama sin revisar se despliega.
+          score: 0.7
       final_lento:
         text: Fin del diseño.
         ending:
           title: Seguro, pero sin integración continua
-          text: 'Sin CI para contribuciones externas, los errores llegan a la revisión humana o a main. pull_request ejecuta las pruebas de los forks sin exponer secretos.'
+          text: Sin CI para contribuciones externas, los errores llegan a la revisión humana o a main. `pull_request` ejecuta las pruebas de los forks sin exponer secretos.
           score: 0.5
+      final_obsoleto:
+        text: Fin del diseño.
+        ending:
+          title: Fijado, pero congelado
+          text: Sin actualizaciones automáticas, las acciones fijadas acumulan vulnerabilidades conocidas. Fijar y actualizar van juntos.
+          score: 0.4
+      final_claves:
+        text: Fin del diseño.
+        ending:
+          title: Claves de larga duración en riesgo
+          text: El pipeline es razonable, pero una clave permanente filtrada daría acceso a la nube durante meses. OIDC elimina ese riesgo.
+          score: 0.4
+      final_manual:
+        text: Fin del diseño.
+        ending:
+          title: Despliegues artesanales
+          text: "Todo el trabajo de seguridad se pierde en el último paso: despliegues manuales, sin registro y con credenciales en portátiles."
+          score: 0.4
       final_token:
         text: Fin del diseño.
         ending:
           title: Token con demasiado poder
-          text: 'Cualquier paso comprometido puede escribir en el repositorio, crear releases o modificar código. Declara permisos mínimos y amplíalos solo por job.'
+          text: Cualquier paso comprometido puede escribir en el repositorio, crear releases o tocar la nube. Declara permisos mínimos y amplíalos solo por job.
           score: 0.3
       final_pwn:
         text: Fin del diseño.
         ending:
           title: Pwn request
-          text: 'Un fork modificó el script de pruebas y exfiltró los secretos de producción. pull_request_target con checkout del código del PR ejecuta código ajeno con tus credenciales.'
+          text: Un fork modificó el script de pruebas y exfiltró los secretos de producción. `pull_request_target` con checkout del código del PR ejecuta código ajeno con tus credenciales.
           score: 0.1
       final_cadena:
         text: Fin del diseño.
         ending:
           title: Cadena de suministro comprometida
-          text: 'Una referencia mutable (rama o etiqueta) permitió ejecutar código malicioso en tu pipeline. Solo un SHA completo garantiza que ejecutas lo que revisaste.'
+          text: Una referencia mutable (rama o etiqueta) permitió ejecutar código malicioso en tu pipeline. Solo un SHA completo garantiza que ejecutas lo que revisaste.
           score: 0.1
   en:
     title: Harden the pipeline
-    intro: 'You are in charge of the pipeline of a fintech''s open source project: it receives PRs from strangers and deploys to production from `main`.'
+    intro: "You are in charge of the pipeline of a fintech's open source project: it receives Pull Requests from strangers, publishes a Docker image and deploys to production from `main`. Every decision changes what happens next."
     competencies:
-      - { id: seguridad, label: Supply chain security }
-      - { id: entrega, label: Continuous delivery }
+      - id: seguridad
+        label: Supply chain security
+      - id: entrega
+        label: Continuous delivery
     start: inicio
     nodes:
       inicio:
-        text: 'The workflow uses `uses: acme/setup-cloud@v3`, a third-party action. How do you reference it?'
+        text: "The workflow uses `uses: acme/setup-cloud@v3`, a third-party action. How do you reference it?"
         choices:
-          - text: 'Pin it by the full commit SHA, with a `# v3.2.1` comment, and enable Dependabot for github-actions.'
+          - text: Pin it by the full commit SHA, with a `# v3.2.1` comment, and enable Dependabot for github-actions.
             next: permisos
-            effects: { seguridad: 2 }
-            feedback: A SHA is immutable and Dependabot tells you about new versions.
-          - text: 'Keep `@v3`: it is the stable version.'
+            effects: *a1
+            feedback: The SHA is immutable, and Dependabot proposes new versions for review.
+          - text: "Keep `@v3`: it is the stable version."
             next: incidente
-            effects: { seguridad: -1 }
-          - text: 'Use `@main` to always get the latest.'
+            effects: *a2
+            feedback: A tag can be moved to another commit without you noticing.
+          - text: Use `@main` to always have the latest.
             next: final_cadena
-            effects: { seguridad: -2 }
+            effects: *a3
+            feedback: Every build runs whatever someone pushed to that branch, reviewed or not.
       incidente:
-        text: 'A month later it turns out that the action''s `v3` tag was repointed to a commit that sends environment variables to an external server. Your pipeline ran it twice.'
+        text: A month later it turns out that the action's `v3` tag was repointed to a commit that sends environment variables to an external server. Your pipeline ran it twice.
         choices:
-          - text: 'Immediately rotate every exposed secret, review the logs, pin the action to a verified SHA and enable Dependabot.'
+          - text: Immediately rotate every exposed secret, review the logs, pin the action to a verified SHA and enable Dependabot.
             next: permisos
-            effects: { seguridad: 1 }
-            feedback: The right response to a supply chain incident; late, but complete.
-          - text: 'Switch to `@v3.0.1` and move on.'
+            effects: *a4
+            feedback: "The right response to a supply chain incident: late, but complete."
+          - text: Switch to `@v3.0.1` and move on.
             next: final_cadena
-            effects: { seguridad: -2 }
+            effects: *a5
+            feedback: Another mutable tag, and the stolen secrets are still valid.
+          - text: Delete the logs of the affected runs so the secrets cannot be seen.
+            next: final_cadena
+            effects: *a6
+            feedback: "The secrets are already out: deleting logs removes evidence, not risk."
       permisos:
-        text: 'The workflow declares no `permissions`. One job publishes a release and needs to write to the repository; the rest only read.'
+        text: The workflow does not declare `permissions`. One job publishes a release and needs to write to the repository; the rest only read.
         choices:
-          - text: 'Declare `permissions: contents: read` on the workflow and `contents: write` only on the release job.'
+          - text: "Declare `permissions: contents: read` on the workflow and `contents: write` only on the release job."
+            next: bloqueo
+            effects: *a7
+            feedback: "Least privilege: a compromised step in another job cannot write."
+          - text: "Set `permissions: write-all` so nothing fails."
+            next: final_token
+            effects: *a8
+            feedback: Any step could modify code, releases or settings.
+          - text: "Declare nothing: the defaults will do."
+            next: final_token
+            effects: *a9
+            feedback: You rely on a setting that may grant more permissions than needed.
+      bloqueo:
+        text: You already pin direct actions by SHA, but some are composite actions that call others by tag. With 40 workflows, doing it by hand is unmanageable.
+        choices:
+          - text: Adopt the `.github/workflows/actions.lock` dependency lockfile, generated with `gh actions-lock`, verified in CI and updated by Dependabot.
             next: forks
-            effects: { seguridad: 2 }
-          - text: 'Set `permissions: write-all` so nothing fails.'
-            next: final_token
-            effects: { seguridad: -2 }
-          - text: 'Declare nothing: the default configuration will do.'
-            next: final_token
-            effects: { seguridad: -1 }
+            effects: *a10
+            feedback: The lockfile also pins transitive dependencies; you review each change when it is updated.
+          - text: "Stick with SHAs for direct actions: transitive ones are their authors' problem."
+            next: forks
+            effects: *a11
+            feedback: Better than nothing, but a transitive dependency referenced by tag is still mutable.
+          - text: Turn off Dependabot to avoid the noise of so many Pull Requests.
+            next: final_obsoleto
+            effects: *a12
+            feedback: Pinning without updating also freezes known vulnerabilities in place.
       forks:
-        text: 'PRs from forks must pass the tests. Someone proposes `on: pull_request_target` with a checkout of the PR code so integration tests can access the secrets.'
+        text: "Pull Requests from forks must pass the tests. Someone proposes `on: pull_request_target` with a checkout of the PR code so integration tests can access the secrets."
         choices:
-          - text: 'Use `pull_request` for tests (no secrets on forks) and deploy only on push to `main` with the `production` environment, required reviewers and OIDC.'
-            next: final_ideal
-            effects: { seguridad: 2, entrega: 2 }
-          - text: 'Accept `pull_request_target` with a checkout of the PR.'
+          - text: Use `pull_request` for tests, which gets no secrets on forks, and use mocked services instead of real credentials.
+            next: secretos_nube
+            effects: *a13
+            feedback: External code gets tested without access to anything valuable.
+          - text: Accept `pull_request_target` with a checkout of the PR.
             next: final_pwn
-            effects: { seguridad: -2 }
-          - text: 'Disable CI for PRs from forks.'
+            effects: *a14
+            feedback: A stranger would run their code with your secrets.
+          - text: Disable CI for fork PRs.
             next: final_lento
-            effects: { entrega: -2 }
+            effects: *a15
+            feedback: Safe, but errors reach human review or main.
+      secretos_nube:
+        text: The deployment job needs cloud credentials. Today there is a long-lived access key stored as a repository secret.
+        choices:
+          - text: "Use OIDC (`id-token: write`) with a role limited to this repository, `main` and the `production` environment."
+            next: entorno
+            effects: *a16
+            feedback: "Short-lived credentials that only work in that context: there is nothing permanent to steal."
+          - text: Keep the key and rotate it every year.
+            next: final_claves
+            effects: *a17
+            feedback: A leaked key would grant access for months.
+          - text: Use the administrator's personal token, which has access to everything.
+            next: final_token
+            effects: *a18
+            feedback: A broad token tied to one person multiplies the impact of any leak.
+      entorno:
+        text: "Last point: how the image reaches production."
+        choices:
+          - text: Deploy only from `main` through the `production` environment with required reviewers, and generate a provenance attestation for the image.
+            next: final_ideal
+            effects: *a19
+            feedback: Every deployment is traceable to its commit and needs human approval.
+          - text: Deploy automatically on every push to any branch, to move faster.
+            next: final_rama
+            effects: *a20
+            feedback: Fast, but any unreviewed branch can reach production.
+          - text: Deploy by hand from the on-call person's laptop.
+            next: final_manual
+            effects: *a21
+            feedback: No traceability or repeatability, and production credentials on laptops.
       final_ideal:
         text: End of the design.
         ending:
-          title: A robust pipeline
-          text: 'Pinned, immutable actions, a least-privilege token, external code without access to secrets and deployment with approval and short-lived credentials. That is how teams that care for their supply chain work.'
+          title: Robust pipeline
+          text: Actions and dependencies pinned and immutable, a least-privilege token, external code without secrets, OIDC and an approved, traceable deployment. That is how teams that care about their supply chain work.
           score: 1
+      final_rama:
+        text: End of the design.
+        ending:
+          title: Secure, but any branch reaches production
+          text: The supply chain is protected, but without an environment with approval, any unreviewed branch gets deployed.
+          score: 0.7
       final_lento:
         text: End of the design.
         ending:
           title: Secure, but without continuous integration
-          text: 'Without CI for external contributions, bugs reach human review or main. pull_request runs fork tests without exposing secrets.'
+          text: Without CI for external contributions, errors reach human review or main. `pull_request` runs fork tests without exposing secrets.
           score: 0.5
+      final_obsoleto:
+        text: End of the design.
+        ending:
+          title: Pinned, but frozen
+          text: Without automatic updates, the pinned actions pile up known vulnerabilities. Pinning and updating go together.
+          score: 0.4
+      final_claves:
+        text: End of the design.
+        ending:
+          title: Long-lived keys at risk
+          text: The pipeline is reasonable, but a leaked permanent key would grant cloud access for months. OIDC removes that risk.
+          score: 0.4
+      final_manual:
+        text: End of the design.
+        ending:
+          title: Hand-made deployments
+          text: "All the security work is lost at the last step: manual deployments, unrecorded and with credentials on laptops."
+          score: 0.4
       final_token:
         text: End of the design.
         ending:
-          title: A token with too much power
-          text: 'Any compromised step can write to the repository, create releases or modify code. Declare minimal permissions and widen them only per job.'
+          title: Token with too much power
+          text: Any compromised step can write to the repository, create releases or touch the cloud. Declare least privilege and widen it only per job.
           score: 0.3
       final_pwn:
         text: End of the design.
         ending:
           title: Pwn request
-          text: 'A fork modified the test script and exfiltrated the production secrets. pull_request_target with a checkout of the PR code runs someone else''s code with your credentials.'
+          text: A fork modified the test script and exfiltrated the production secrets. `pull_request_target` with a checkout of the PR code runs someone else's code with your credentials.
           score: 0.1
       final_cadena:
         text: End of the design.
         ending:
           title: Compromised supply chain
-          text: 'A mutable reference (branch or tag) let malicious code run in your pipeline. Only a full SHA guarantees you run what you reviewed.'
+          text: A mutable reference (branch or tag) let malicious code run in your pipeline. Only a full SHA guarantees you run what you reviewed.
           score: 0.1

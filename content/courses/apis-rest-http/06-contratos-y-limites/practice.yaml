@@ -1,0 +1,349 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Treinta socios y un contrato
+    items:
+      - id: contract-first
+        kind: single
+        prompt: ¿Qué significa diseñar la API «contrato primero»?
+        options:
+          - text: Escribir y revisar el documento OpenAPI antes del código y usarlo como fuente de la documentación, los clientes y la validación
+            correct: true
+          - text: Programar primero y documentar al final
+          - text: Firmar un contrato legal con cada socio
+          - text: Evitar la documentación
+        explanation: El contrato se acuerda antes de implementarlo y todos trabajan contra él.
+      - id: openapi-version
+        kind: single
+        prompt: ¿Qué versión de la especificación OpenAPI se publicó en septiembre de 2025?
+        options:
+          - text: "3.2"
+            correct: true
+          - text: "2.0"
+          - text: "3.0"
+          - text: "4.0"
+        explanation: OpenAPI 3.2 es compatible con 3.1 y añade, entre otras cosas, respuestas en streaming y etiquetas jerárquicas.
+      - id: breaking-ci
+        kind: single
+        prompt: ¿Cómo evitas publicar sin querer un cambio incompatible?
+        options:
+          - text: Comparar en CI el documento OpenAPI nuevo con el publicado y bloquear los cambios incompatibles
+            correct: true
+          - text: Pedir a los socios que avisen si algo falla
+          - text: Revisar el código a ojo
+          - text: Publicar los viernes
+        explanation: Herramientas de comparación de contratos detectan campos eliminados o tipos cambiados.
+      - id: "429"
+        kind: single
+        prompt: Un socio supera su cuota de peticiones. ¿Qué responde la API?
+        options:
+          - text: "`429 Too Many Requests` con `Retry-After`"
+            correct: true
+          - text: "`500`"
+          - text: "`403` sin explicación"
+          - text: "`200` con datos vacíos"
+        explanation: El cliente sabe que debe esperar y cuánto.
+      - id: token-bucket
+        kind: single
+        prompt: ¿Qué ventaja tiene el algoritmo de cubo de fichas (token bucket) para limitar peticiones?
+        options:
+          - text: Permite ráfagas cortas sin superar la media permitida
+            correct: true
+          - text: Bloquea todas las ráfagas
+          - text: No necesita guardar estado
+          - text: Solo funciona con un servidor
+        explanation: Las fichas se reponen a ritmo constante y se acumulan hasta un máximo.
+      - id: backoff
+        kind: single
+        prompt: Un cliente recibe errores 503. ¿Cómo debe reintentar?
+        options:
+          - text: Con espera exponencial y aleatoriedad (jitter), respetando Retry-After si viene
+            correct: true
+          - text: Inmediatamente y sin límite
+          - text: Cada segundo exacto
+          - text: Nunca
+        explanation: Sin jitter, miles de clientes reintentan a la vez y empeoran la caída.
+      - id: webhook-signature
+        kind: single
+        prompt: ¿Cómo verifica el receptor que un webhook viene de verdad del emisor?
+        options:
+          - text: Calculando una firma HMAC del cuerpo original con el secreto compartido y comparándola en tiempo constante
+            correct: true
+          - text: Comprobando la IP de origen únicamente
+          - text: Mirando el campo sender del JSON
+          - text: Confiando en que la URL es secreta
+        explanation: La firma prueba el origen y que el cuerpo no se alteró.
+      - id: webhook-replay
+        kind: single
+        prompt: Alguien captura un webhook válido y lo reenvía días después. ¿Qué lo impide?
+        options:
+          - text: Firmar también una marca de tiempo y rechazar eventos antiguos, además de guardar los identificadores procesados
+            correct: true
+          - text: Usar JSON en lugar de XML
+          - text: Responder más rápido
+          - text: "Nada: la firma sigue siendo válida"
+        explanation: La marca de tiempo limita la ventana de reenvío y el identificador evita duplicados.
+      - id: webhook-fast
+        kind: single
+        prompt: El emisor reintenta los webhooks que tardan más de 10 segundos y el receptor tarda 30. ¿Qué haces?
+        options:
+          - text: Responder 2xx en cuanto se verifica y encola el evento, y procesarlo después en segundo plano
+            correct: true
+          - text: Aumentar el tiempo de proceso
+          - text: Desactivar los reintentos
+          - text: Procesar dos veces para asegurarse
+        explanation: Responder rápido evita reintentos innecesarios.
+      - id: docs
+        kind: single
+        prompt: ¿Qué hace que la documentación de una API sea útil para los socios?
+        options:
+          - text: Generarla del contrato OpenAPI, con ejemplos, errores posibles y un entorno de pruebas
+            correct: true
+          - text: Un PDF que se actualiza una vez al año
+          - text: Solo la lista de URLs
+          - text: Comentarios en el código
+        explanation: Si sale del contrato, no se desincroniza del comportamiento real.
+      - id: breaking
+        kind: multiple
+        prompt: ¿Qué cambios son incompatibles para los clientes existentes?
+        options:
+          - text: Eliminar un campo de la respuesta
+            correct: true
+          - text: Cambiar el tipo de un campo
+            correct: true
+          - text: Hacer obligatorio un parámetro que era opcional
+            correct: true
+          - text: Añadir un campo opcional
+          - text: Añadir un endpoint nuevo
+        explanation: Los contratos públicos evolucionan añadiendo, no modificando ni quitando.
+      - id: good-429
+        kind: multiple
+        prompt: ¿Qué debe incluir una buena respuesta cuando se supera el límite?
+        options:
+          - text: El código 429
+            correct: true
+          - text: La cabecera Retry-After
+            correct: true
+          - text: Un cuerpo de error con detalle, como problem+json
+            correct: true
+          - text: Un código 500
+          - text: Cerrar la conexión sin respuesta
+        explanation: El cliente necesita saber qué pasó y cuándo puede volver a intentarlo.
+      - id: webhook-flow
+        kind: order
+        prompt: Ordena la recepción correcta de un webhook.
+        steps:
+          - Recibir el POST
+          - Verificar la firma y la marca de tiempo
+          - Comprobar que el identificador del evento no se procesó antes
+          - Encolar el evento y responder 200
+          - Procesarlo en segundo plano
+        explanation: Verificar primero, responder rápido y procesar de forma idempotente.
+      - id: deprecation
+        kind: order
+        prompt: Ordena la retirada de un campo de la API.
+        steps:
+          - Marcarlo como obsoleto en el contrato OpenAPI
+          - Enviar las cabeceras Deprecation y Sunset con la fecha
+          - Avisar a los socios y medir quién lo sigue usando
+          - Retirarlo tras la fecha en una versión mayor
+        explanation: Los socios deben tener tiempo y datos para migrar.
+      - id: retry-fill
+        kind: fill
+        prompt: La cabecera que indica cuánto esperar antes de reintentar es ____.
+        accept:
+          - Retry-After
+        explanation: Puede llevar segundos o una fecha.
+      - id: sunset-fill
+        kind: fill
+        prompt: La cabecera que anuncia la fecha en que un recurso dejará de estar disponible es ____.
+        accept:
+          - Sunset
+        explanation: Está definida en la RFC 8594.
+      - id: optional-breaking
+        kind: truefalse
+        prompt: Añadir un campo opcional nuevo a una respuesta es un cambio incompatible.
+        answer: false
+        explanation: Los clientes deben ignorar los campos que no conocen; añadir es compatible.
+      - id: webhook-once
+        kind: truefalse
+        prompt: Un receptor de webhooks debe procesar cada evento una sola vez aunque el emisor lo reenvíe.
+        answer: true
+        explanation: Los emisores reintentan; el receptor se protege con el identificador del evento.
+    intro: La API de pedidos ya tiene 30 socios. Responde 10 preguntas al azar sobre contratos OpenAPI, cambios incompatibles, límites de uso y webhooks.
+    itemsPerAttempt: 10
+  en:
+    title: Thirty partners and one contract
+    items:
+      - id: contract-first
+        kind: single
+        prompt: What does designing the API "contract first" mean?
+        options:
+          - text: Writing and reviewing the OpenAPI document before the code and using it as the source for docs, clients and validation
+            correct: true
+          - text: Coding first and documenting at the end
+          - text: Signing a legal contract with each partner
+          - text: Avoiding documentation
+        explanation: The contract is agreed before it is implemented, and everyone works against it.
+      - id: openapi-version
+        kind: single
+        prompt: Which version of the OpenAPI Specification was published in September 2025?
+        options:
+          - text: "3.2"
+            correct: true
+          - text: "2.0"
+          - text: "3.0"
+          - text: "4.0"
+        explanation: OpenAPI 3.2 is compatible with 3.1 and adds, among other things, streaming responses and hierarchical tags.
+      - id: breaking-ci
+        kind: single
+        prompt: How do you avoid accidentally publishing a breaking change?
+        options:
+          - text: Compare the new OpenAPI document with the published one in CI and block breaking changes
+            correct: true
+          - text: Ask partners to report if something fails
+          - text: Eyeball the code
+          - text: Publish on Fridays
+        explanation: Contract diff tools detect removed fields or changed types.
+      - id: "429"
+        kind: single
+        prompt: A partner exceeds its request quota. What does the API respond?
+        options:
+          - text: "`429 Too Many Requests` with `Retry-After`"
+            correct: true
+          - text: "`500`"
+          - text: "`403` with no explanation"
+          - text: "`200` with empty data"
+        explanation: The client knows it must wait, and for how long.
+      - id: token-bucket
+        kind: single
+        prompt: What advantage does the token bucket algorithm have for rate limiting?
+        options:
+          - text: It allows short bursts without exceeding the allowed average
+            correct: true
+          - text: It blocks every burst
+          - text: It needs no state
+          - text: It only works with one server
+        explanation: Tokens refill at a constant rate and accumulate up to a maximum.
+      - id: backoff
+        kind: single
+        prompt: A client receives 503 errors. How should it retry?
+        options:
+          - text: With exponential backoff and randomness (jitter), honoring Retry-After if present
+            correct: true
+          - text: Immediately and without limit
+          - text: Every second exactly
+          - text: Never
+        explanation: Without jitter, thousands of clients retry at once and make the outage worse.
+      - id: webhook-signature
+        kind: single
+        prompt: How does the receiver verify that a webhook really comes from the sender?
+        options:
+          - text: By computing an HMAC signature of the raw body with the shared secret and comparing it in constant time
+            correct: true
+          - text: By checking only the source IP
+          - text: By looking at the JSON sender field
+          - text: By trusting that the URL is secret
+        explanation: The signature proves the origin and that the body was not altered.
+      - id: webhook-replay
+        kind: single
+        prompt: Someone captures a valid webhook and resends it days later. What prevents it?
+        options:
+          - text: Signing a timestamp too and rejecting old events, plus storing the processed ids
+            correct: true
+          - text: Using JSON instead of XML
+          - text: Responding faster
+          - text: "Nothing: the signature is still valid"
+        explanation: The timestamp limits the replay window, and the id prevents duplicates.
+      - id: webhook-fast
+        kind: single
+        prompt: The sender retries webhooks that take longer than 10 seconds, and the receiver takes 30. What do you do?
+        options:
+          - text: Respond 2xx as soon as the event is verified and queued, and process it later in the background
+            correct: true
+          - text: Increase the processing time
+          - text: Turn off retries
+          - text: Process twice to be sure
+        explanation: Responding quickly avoids unnecessary retries.
+      - id: docs
+        kind: single
+        prompt: What makes API documentation useful for partners?
+        options:
+          - text: Generating it from the OpenAPI contract, with examples, possible errors and a sandbox
+            correct: true
+          - text: A PDF updated once a year
+          - text: Just the list of URLs
+          - text: Comments in the code
+        explanation: If it comes from the contract, it does not drift from the real behavior.
+      - id: breaking
+        kind: multiple
+        prompt: Which changes break existing clients?
+        options:
+          - text: Removing a field from the response
+            correct: true
+          - text: Changing a field's type
+            correct: true
+          - text: Making an optional parameter required
+            correct: true
+          - text: Adding an optional field
+          - text: Adding a new endpoint
+        explanation: Public contracts evolve by adding, not by modifying or removing.
+      - id: good-429
+        kind: multiple
+        prompt: What should a good response include when the limit is exceeded?
+        options:
+          - text: The 429 code
+            correct: true
+          - text: The Retry-After header
+            correct: true
+          - text: An error body with details, such as problem+json
+            correct: true
+          - text: A 500 code
+          - text: Closing the connection with no response
+        explanation: The client needs to know what happened and when it can try again.
+      - id: webhook-flow
+        kind: order
+        prompt: Put the correct handling of an incoming webhook in order.
+        steps:
+          - Receive the POST
+          - Verify the signature and the timestamp
+          - Check that the event id has not been processed before
+          - Queue the event and respond 200
+          - Process it in the background
+        explanation: Verify first, respond quickly and process idempotently.
+      - id: deprecation
+        kind: order
+        prompt: Put the retirement of an API field in order.
+        steps:
+          - Mark it as deprecated in the OpenAPI contract
+          - Send the Deprecation and Sunset headers with the date
+          - Notify partners and measure who still uses it
+          - Remove it after the date in a major version
+        explanation: Partners need time and data to migrate.
+      - id: retry-fill
+        kind: fill
+        prompt: The header that says how long to wait before retrying is ____.
+        accept:
+          - Retry-After
+        explanation: It can carry seconds or a date.
+      - id: sunset-fill
+        kind: fill
+        prompt: The header that announces the date a resource will stop being available is ____.
+        accept:
+          - Sunset
+        explanation: It is defined in RFC 8594.
+      - id: optional-breaking
+        kind: truefalse
+        prompt: Adding a new optional field to a response is a breaking change.
+        answer: false
+        explanation: Clients should ignore fields they do not know; adding is compatible.
+      - id: webhook-once
+        kind: truefalse
+        prompt: A webhook receiver must process each event only once even if the sender resends it.
+        answer: true
+        explanation: Senders retry; the receiver protects itself with the event id.
+    intro: The orders API now has 30 partners. Answer 10 random questions on OpenAPI contracts, breaking changes, rate limits and webhooks.
+    itemsPerAttempt: 10

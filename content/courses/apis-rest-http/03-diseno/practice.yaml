@@ -2,159 +2,366 @@ type: SIMULATION
 content:
   es:
     title: La revisión de diseño de la API de pedidos
-    intro: Mañana tres socios empiezan a integrar la API de pedidos. Eres quien aprueba el diseño.
+    intro: Mañana tres socios empiezan a integrar la API de pedidos de una tienda. Eres quien aprueba el diseño, y cada decisión tendrá consecuencias cuando la API crezca.
     competencies:
-      - { id: contrato, label: Calidad del contrato }
-      - { id: evolucion, label: Capacidad de evolucionar }
+      - id: contrato
+        label: Calidad del contrato
+      - id: evolucion
+        label: Capacidad de evolucionar
     start: inicio
     nodes:
       inicio:
-        text: 'El borrador tiene estas rutas: `POST /createOrder`, `GET /getOrders`, `GET /deleteOrder?id=`. ¿Qué propones?'
+        text: "El borrador tiene estas rutas: `POST /createOrder`, `GET /getOrders` y `GET /deleteOrder?id=`. ¿Qué propones?"
         choices:
-          - text: Recursos con métodos HTTP — `POST /orders`, `GET /orders`, `GET /orders/{id}`, `DELETE /orders/{id}`.
+          - text: "Recursos con métodos HTTP: `POST /orders`, `GET /orders`, `GET /orders/{id}` y `DELETE /orders/{id}`."
             next: errores
-            effects: { contrato: 2 }
-            feedback: URLs con sustantivos y el verbo en el método. Predecible para cualquier desarrollador.
-          - text: Dejarlas así; funcionan y cambiarlas retrasa la entrega.
+            effects: &a1
+              contrato: 2
+            feedback: "URLs con sustantivos y el verbo en el método: predecible para cualquier desarrollador."
+          - text: Usar POST para todo (`POST /orders/list`, `POST /orders/delete`) para simplificar.
             next: errores
-            effects: { contrato: -2 }
-            feedback: 'Y un GET que borra datos es un riesgo real: cualquier rastreador puede dispararlo.'
+            effects: &a2
+              contrato: -1
+            feedback: Funciona, pero pierdes la caché de GET, la idempotencia de DELETE y la semántica que entienden las herramientas.
+          - text: "Dejarlas así: funcionan y cambiarlas retrasa la entrega."
+            next: final_get
+            effects: &a3
+              contrato: -2
+            feedback: Un GET que borra datos lo puede disparar cualquier rastreador o vista previa de enlaces.
       errores:
         text: 'Hoy, cuando algo falla, la API responde `200` con `{ "ok": false, "msg": "error" }`. ¿Qué haces?'
         choices:
           - text: Usar el código de estado correcto y un cuerpo `application/problem+json` (RFC 9457) con type, title, status y detail.
-            next: paginacion
-            effects: { contrato: 2 }
-            feedback: Los clientes, proxies y alertas ya pueden reaccionar al código, y el detalle explica el problema.
+            next: validacion
+            effects: &a4
+              contrato: 2
+            feedback: Los clientes, proxies y alertas reaccionan al código, y el detalle explica el problema.
+          - text: Mantener el `200` con mensajes más claros.
+            next: validacion
+            effects: &a5
+              contrato: -1
+            feedback: Mejor texto, pero los reintentos y la monitorización siguen ciegos.
           - text: Devolver `500` con la traza completa de la excepción para que los socios depuren rápido.
-            next: paginacion
-            effects: { contrato: -1 }
+            next: final_fuga
+            effects: &a6
+              contrato: -2
             feedback: Las trazas exponen detalles internos útiles para un atacante, y no todo error es del servidor.
-          - text: Mantener el `200` pero con mensajes más claros.
-            next: paginacion
-            effects: { contrato: -1 }
-            feedback: Mejor texto, pero los reintentos y el monitoreo siguen ciegos.
-      paginacion:
-        text: '`GET /orders` devuelve todos los pedidos: hoy son 3 000, en un año serán millones. ¿Qué diseño eliges?'
+      validacion:
+        text: Un socio envía un pedido con cantidad negativa y sin dirección. ¿Qué responde la API?
         choices:
-          - text: Paginación por cursor con un límite por defecto y máximo (`?limit=50&after=…`), devolviendo el cursor de la siguiente página.
-            next: cambio
-            effects: { contrato: 1, evolucion: 2 }
+          - text: "`422` con problem+json y una lista de errores por campo (`quantity`, `address`)."
+            next: paginacion
+            effects: &a7
+              contrato: 2
+            feedback: El socio sabe exactamente qué corregir sin escribir a soporte.
+          - text: "`400` con el texto «Bad request»."
+            next: paginacion
+            effects: &a8
+              contrato: 0
+            feedback: El código es aceptable, pero sin detalle el socio tiene que adivinar.
+          - text: "Aceptar el pedido y corregir los datos en silencio: cantidad 1 y la dirección de la cuenta."
+            next: final_datos
+            effects: &a9
+              contrato: -2
+            feedback: Corregir en silencio crea pedidos que nadie pidió.
+      paginacion:
+        text: "`GET /orders` devuelve todos los pedidos: hoy son 3 000; en un año serán millones. ¿Qué diseño eliges?"
+        choices:
+          - text: Paginación por cursor con un límite por defecto y un máximo (`?limit=50&after=…`), devolviendo el cursor de la siguiente página.
+            next: idempotencia
+            effects: &a10
+              contrato: 1
+              evolucion: 2
             feedback: Estable y eficiente aunque la tabla crezca o se inserten pedidos entre páginas.
           - text: Paginación por offset (`?limit=50&offset=…`), con límite máximo.
-            next: cambio
-            effects: { contrato: 1, evolucion: 1 }
+            next: idempotencia
+            effects: &a11
+              contrato: 1
+              evolucion: 1
             feedback: Correcta para volúmenes moderados; con offsets enormes se vuelve lenta y puede repetir filas.
-          - text: Sin paginación; ya se optimizará cuando sea un problema.
-            next: cambio
-            effects: { evolucion: -2 }
+          - text: "Sin paginación: ya se optimizará cuando sea un problema."
+            next: final_lento
+            effects: &a12
+              evolucion: -2
             feedback: Añadir paginación después obliga a todos los socios a cambiar su integración.
-      cambio:
-        text: 'Seis meses después, negocio quiere renombrar el campo `total` a `amount` y convertirlo de número a objeto `{ value, currency }`. Los socios ya usan `total`.'
+      idempotencia:
+        text: Cuando la red falla, los socios reintentan `POST /orders` y aparecen pedidos duplicados. ¿Qué propones?
         choices:
-          - text: Añadir `amount` como campo nuevo, mantener `total` marcado como obsoleto y anunciar su retirada con fecha (cabecera `Sunset`) en una versión futura.
+          - text: Aceptar una cabecera `Idempotency-Key` y guardar 24 horas la respuesta asociada a cada clave.
+            next: limites
+            effects: &a13
+              contrato: 2
+            feedback: Los reintentos se vuelven seguros sin depender de la buena fe del cliente.
+          - text: Pedir a los socios que consulten con `GET` si el pedido existe antes de reintentar.
+            next: limites
+            effects: &a14
+              contrato: 0
+            feedback: Reduce duplicados, pero deja carreras entre la consulta y el reintento.
+          - text: Pedir a los socios que no reintenten nunca.
+            next: final_duplicados
+            effects: &a15
+              contrato: -2
+            feedback: "Las redes fallan: sin reintentos se pierden pedidos, y con ellos se duplican."
+      limites:
+        text: Un socio lanza 2 000 peticiones por segundo en sus sincronizaciones nocturnas y la API se degrada para los demás. ¿Qué haces?
+        choices:
+          - text: Límites por cliente documentados, respuesta `429` con `Retry-After` y un endpoint de exportación por lotes para las sincronizaciones.
+            next: cambio
+            effects: &a16
+              contrato: 1
+              evolucion: 2
+            feedback: Proteges a todos y das al socio una forma eficiente de conseguir lo que necesita.
+          - text: Multiplicar por diez los servidores sin poner límites.
+            next: cambio
+            effects: &a17
+              evolucion: -1
+            feedback: Sube el coste y el siguiente pico volverá a degradar el servicio.
+          - text: Bloquear la IP del socio sin avisar.
+            next: final_socio
+            effects: &a18
+              contrato: -2
+            feedback: Resuelve la carga, pero rompe una integración de pago y la relación con el socio.
+      cambio:
+        text: Seis meses después, negocio quiere renombrar el campo `total` a `amount` y convertirlo de número a objeto `{ value, currency }`. Los socios ya usan `total`.
+        choices:
+          - text: Añadir `amount` como campo nuevo, marcar `total` como obsoleto con las cabeceras `Deprecation` y `Sunset` y retirarlo en la siguiente versión mayor.
             next: final_ideal
-            effects: { evolucion: 2, contrato: 1 }
-          - text: Publicar el cambio en `/v2/orders` y mantener `/v1` durante un año con aviso a los socios.
+            effects: &a19
+              evolucion: 2
+              contrato: 1
+            feedback: Los socios migran a su ritmo y nadie se rompe.
+          - text: Publicar el cambio en `/v2/orders` y mantener `/v1` durante un año, con aviso a los socios.
             next: final_bueno
-            effects: { evolucion: 1, contrato: 1 }
-          - text: Cambiarlo directamente; los socios se adaptarán al ver los errores.
+            effects: &a20
+              evolucion: 1
+              contrato: 1
+            feedback: Correcto, pero mantener dos versiones completas cuesta más que añadir un campo.
+          - text: "Cambiarlo directamente: los socios se adaptarán al ver los errores."
             next: final_roto
-            effects: { evolucion: -3, contrato: -1 }
+            effects: &a21
+              evolucion: -3
+              contrato: -1
+            feedback: Un cambio incompatible sin aviso rompe integraciones en producción.
       final_ideal:
         text: Fin de la revisión.
         ending:
           title: Una API lista para crecer
-          text: Recursos predecibles, errores estándar, paginación estable y evolución compatible. Los socios integran una vez y no vuelven a sufrir.
+          text: Recursos predecibles, errores estándar y detallados, paginación estable, reintentos seguros, límites justos y evolución compatible. Los socios integran una vez y no vuelven a sufrir.
           score: 1
       final_bueno:
         text: Fin de la revisión.
         ending:
           title: Buen diseño, evolución más costosa
-          text: Versionar es correcto para cambios incompatibles, pero aquí un campo nuevo habría evitado mantener dos versiones.
-          score: 0.8
+          text: Versionar es correcto para cambios incompatibles, pero aquí un campo nuevo habría evitado mantener dos versiones durante un año.
+          score: 0.7
+      final_lento:
+        text: Fin de la revisión.
+        ending:
+          title: La API que no aguantó el crecimiento
+          text: Sin paginación, cada consulta de pedidos tarda más cada mes, y añadirla después obliga a todos los socios a cambiar su integración.
+          score: 0.4
+      final_duplicados:
+        text: Fin de la revisión.
+        ending:
+          title: Pedidos duplicados
+          text: "Prohibir los reintentos no evita los fallos de red: cada semana hay pedidos perdidos o duplicados que soporte corrige a mano."
+          score: 0.4
+      final_socio:
+        text: Fin de la revisión.
+        ending:
+          title: Un socio perdido
+          text: La API se estabilizó, pero bloquear sin aviso rompió la integración de un socio que pagaba. Los límites se documentan y se comunican.
+          score: 0.4
+      final_datos:
+        text: Fin de la revisión.
+        ending:
+          title: Pedidos que nadie pidió
+          text: Corregir datos en silencio generó envíos erróneos y devoluciones. Una API valida y explica; no adivina.
+          score: 0.3
+      final_fuga:
+        text: Fin de la revisión.
+        ending:
+          title: Detalles internos expuestos
+          text: Las trazas revelaron rutas, versiones y consultas internas. Los errores se explican con problem+json y los detalles se quedan en los registros.
+          score: 0.2
+      final_get:
+        text: Fin de la revisión.
+        ending:
+          title: Un rastreador borró pedidos
+          text: La vista previa de enlaces de una aplicación de mensajería siguió un `GET /deleteOrder` y borró pedidos reales. Los métodos con efectos nunca son GET.
+          score: 0.1
       final_roto:
         text: Fin de la revisión.
         ending:
           title: Socios rotos en producción
-          text: Un cambio incompatible sin aviso rompe integraciones y la confianza. Los contratos públicos se evolucionan añadiendo, no modificando.
-          score: 0.2
+          text: Un cambio incompatible sin aviso rompió integraciones y la confianza. Los contratos públicos evolucionan añadiendo, no modificando.
+          score: 0.1
   en:
     title: The orders API design review
-    intro: Tomorrow three partners start integrating the orders API. You are the one who approves the design.
+    intro: Tomorrow three partners start integrating a store's orders API. You are the one who approves the design, and every decision will have consequences as the API grows.
     competencies:
-      - { id: contrato, label: Contract quality }
-      - { id: evolucion, label: Ability to evolve }
+      - id: contrato
+        label: Contract quality
+      - id: evolucion
+        label: Ability to evolve
     start: inicio
     nodes:
       inicio:
-        text: 'The draft has these routes: `POST /createOrder`, `GET /getOrders`, `GET /deleteOrder?id=`. What do you propose?'
+        text: "The draft has these routes: `POST /createOrder`, `GET /getOrders` and `GET /deleteOrder?id=`. What do you propose?"
         choices:
-          - text: Resources with HTTP methods — `POST /orders`, `GET /orders`, `GET /orders/{id}`, `DELETE /orders/{id}`.
+          - text: "Resources with HTTP methods: `POST /orders`, `GET /orders`, `GET /orders/{id}` and `DELETE /orders/{id}`."
             next: errores
-            effects: { contrato: 2 }
-            feedback: Noun URLs with the verb in the method. Predictable for any developer.
-          - text: Leave them; they work and changing them delays delivery.
+            effects: *a1
+            feedback: "Noun URLs with the verb in the method: predictable for any developer."
+          - text: Use POST for everything (`POST /orders/list`, `POST /orders/delete`) to keep it simple.
             next: errores
-            effects: { contrato: -2 }
-            feedback: 'And a GET that deletes data is a real risk: any crawler can trigger it.'
+            effects: *a2
+            feedback: It works, but you lose GET caching, DELETE idempotency and the semantics tools understand.
+          - text: "Leave them as they are: they work, and changing them delays delivery."
+            next: final_get
+            effects: *a3
+            feedback: A GET that deletes data can be triggered by any crawler or link preview.
       errores:
-        text: 'Today, when something fails, the API answers `200` with `{ "ok": false, "msg": "error" }`. What do you do?'
+        text: 'Today, when something fails, the API responds `200` with `{ "ok": false, "msg": "error" }`. What do you do?'
         choices:
           - text: Use the right status code and an `application/problem+json` body (RFC 9457) with type, title, status and detail.
-            next: paginacion
-            effects: { contrato: 2 }
-            feedback: Clients, proxies and alerts can now react to the code, and the detail explains the problem.
-          - text: Return `500` with the full exception stack trace so partners can debug quickly.
-            next: paginacion
-            effects: { contrato: -1 }
-            feedback: Stack traces expose internal details useful to an attacker, and not every error is the server's.
-          - text: Keep the `200` but with clearer messages.
-            next: paginacion
-            effects: { contrato: -1 }
+            next: validacion
+            effects: *a4
+            feedback: Clients, proxies and alerts react to the code, and the detail explains the problem.
+          - text: Keep the `200` with clearer messages.
+            next: validacion
+            effects: *a5
             feedback: Better text, but retries and monitoring are still blind.
-      paginacion:
-        text: '`GET /orders` returns every order: 3,000 today, millions in a year. Which design do you choose?'
+          - text: Return `500` with the full exception stack trace so partners can debug quickly.
+            next: final_fuga
+            effects: *a6
+            feedback: Stack traces expose internal details useful to an attacker, and not every error is the server's fault.
+      validacion:
+        text: A partner sends an order with a negative quantity and no address. What does the API respond?
         choices:
-          - text: Cursor pagination with a default and maximum limit (`?limit=50&after=…`), returning the next page cursor.
-            next: cambio
-            effects: { contrato: 1, evolucion: 2 }
+          - text: "`422` with problem+json and a list of per-field errors (`quantity`, `address`)."
+            next: paginacion
+            effects: *a7
+            feedback: The partner knows exactly what to fix without contacting support.
+          - text: '`400` with the text "Bad request".'
+            next: paginacion
+            effects: *a8
+            feedback: The code is acceptable, but without details the partner has to guess.
+          - text: "Accept the order and silently fix the data: quantity 1 and the account's address."
+            next: final_datos
+            effects: *a9
+            feedback: Silently fixing data creates orders nobody asked for.
+      paginacion:
+        text: "`GET /orders` returns every order: today there are 3,000; in a year there will be millions. Which design do you choose?"
+        choices:
+          - text: Cursor pagination with a default and a maximum limit (`?limit=50&after=…`), returning the next page's cursor.
+            next: idempotencia
+            effects: *a10
             feedback: Stable and efficient even as the table grows or orders are inserted between pages.
           - text: Offset pagination (`?limit=50&offset=…`), with a maximum limit.
-            next: cambio
-            effects: { contrato: 1, evolucion: 1 }
-            feedback: Fine for moderate volumes; with huge offsets it gets slow and may repeat rows.
-          - text: No pagination; we will optimize when it becomes a problem.
-            next: cambio
-            effects: { evolucion: -2 }
+            next: idempotencia
+            effects: *a11
+            feedback: Fine for moderate volumes; with huge offsets it gets slow and can repeat rows.
+          - text: "No pagination: it will be optimized when it becomes a problem."
+            next: final_lento
+            effects: *a12
             feedback: Adding pagination later forces every partner to change their integration.
-      cambio:
-        text: 'Six months later, the business wants to rename the `total` field to `amount` and turn it from a number into a `{ value, currency }` object. Partners already use `total`.'
+      idempotencia:
+        text: When the network fails, partners retry `POST /orders`, and duplicate orders appear. What do you propose?
         choices:
-          - text: Add `amount` as a new field, keep `total` marked as deprecated and announce its retirement with a date (`Sunset` header) in a future version.
+          - text: Accept an `Idempotency-Key` header and keep the response associated with each key for 24 hours.
+            next: limites
+            effects: *a13
+            feedback: Retries become safe without relying on the client's good faith.
+          - text: Ask partners to check with `GET` whether the order exists before retrying.
+            next: limites
+            effects: *a14
+            feedback: It reduces duplicates, but leaves races between the check and the retry.
+          - text: Ask partners never to retry.
+            next: final_duplicados
+            effects: *a15
+            feedback: "Networks fail: without retries orders are lost, and with them they are duplicated."
+      limites:
+        text: One partner fires 2,000 requests per second during its nightly syncs, and the API degrades for everyone else. What do you do?
+        choices:
+          - text: Documented per-client limits, a `429` response with `Retry-After` and a batch export endpoint for syncs.
+            next: cambio
+            effects: *a16
+            feedback: You protect everyone and give the partner an efficient way to get what it needs.
+          - text: Multiply the servers by ten without setting limits.
+            next: cambio
+            effects: *a17
+            feedback: Costs go up, and the next spike will degrade the service again.
+          - text: Block the partner's IP without warning.
+            next: final_socio
+            effects: *a18
+            feedback: It solves the load, but breaks a paying integration and the relationship with the partner.
+      cambio:
+        text: Six months later, the business wants to rename the `total` field to `amount` and turn it from a number into an object `{ value, currency }`. Partners already use `total`.
+        choices:
+          - text: Add `amount` as a new field, mark `total` as deprecated with the `Deprecation` and `Sunset` headers and remove it in the next major version.
             next: final_ideal
-            effects: { evolucion: 2, contrato: 1 }
-          - text: Ship the change under `/v2/orders` and keep `/v1` for a year with notice to partners.
+            effects: *a19
+            feedback: Partners migrate at their own pace, and nobody breaks.
+          - text: Publish the change in `/v2/orders` and keep `/v1` for a year, with notice to partners.
             next: final_bueno
-            effects: { evolucion: 1, contrato: 1 }
-          - text: Change it directly; partners will adapt when they see the errors.
+            effects: *a20
+            feedback: Correct, but maintaining two full versions costs more than adding a field.
+          - text: "Change it directly: partners will adapt when they see the errors."
             next: final_roto
-            effects: { evolucion: -3, contrato: -1 }
+            effects: *a21
+            feedback: A breaking change without notice breaks integrations in production.
       final_ideal:
         text: End of the review.
         ending:
           title: An API ready to grow
-          text: Predictable resources, standard errors, stable pagination and compatible evolution. Partners integrate once and never suffer again.
+          text: Predictable resources, standard detailed errors, stable pagination, safe retries, fair limits and compatible evolution. Partners integrate once and never suffer again.
           score: 1
       final_bueno:
         text: End of the review.
         ending:
           title: Good design, costlier evolution
-          text: Versioning is right for incompatible changes, but here a new field would have avoided maintaining two versions.
-          score: 0.8
+          text: Versioning is right for breaking changes, but here a new field would have avoided maintaining two versions for a year.
+          score: 0.7
+      final_lento:
+        text: End of the review.
+        ending:
+          title: The API that could not handle growth
+          text: Without pagination, every orders query gets slower each month, and adding it later forces every partner to change their integration.
+          score: 0.4
+      final_duplicados:
+        text: End of the review.
+        ending:
+          title: Duplicate orders
+          text: "Forbidding retries does not prevent network failures: every week there are lost or duplicate orders that support fixes by hand."
+          score: 0.4
+      final_socio:
+        text: End of the review.
+        ending:
+          title: A lost partner
+          text: The API stabilized, but blocking without warning broke a paying partner's integration. Limits are documented and communicated.
+          score: 0.4
+      final_datos:
+        text: End of the review.
+        ending:
+          title: Orders nobody placed
+          text: Silently fixing data produced wrong shipments and returns. An API validates and explains; it does not guess.
+          score: 0.3
+      final_fuga:
+        text: End of the review.
+        ending:
+          title: Internal details exposed
+          text: The stack traces revealed internal paths, versions and queries. Errors are explained with problem+json, and the details stay in the logs.
+          score: 0.2
+      final_get:
+        text: End of the review.
+        ending:
+          title: A crawler deleted orders
+          text: A messaging app's link preview followed a `GET /deleteOrder` and deleted real orders. Methods with side effects are never GET.
+          score: 0.1
       final_roto:
         text: End of the review.
         ending:
           title: Partners broken in production
-          text: An incompatible change without notice breaks integrations and trust. Public contracts evolve by adding, not modifying.
-          score: 0.2
+          text: A breaking change without notice broke integrations and trust. Public contracts evolve by adding, not by modifying.
+          score: 0.1

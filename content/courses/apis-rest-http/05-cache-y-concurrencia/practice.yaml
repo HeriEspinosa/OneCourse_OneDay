@@ -1,0 +1,101 @@
+type: CODE
+shared:
+  language: javascript
+  entry: evaluatePreconditions
+  visibleTests:
+    - name: GET con la misma versión → 304
+      args: [GET, { if-none-match: '"v3"' }, '"v3"']
+      expected: 304
+    - name: GET con versiones antiguas → 200
+      args: [GET, { if-none-match: '"v2", "v1"' }, '"v3"']
+      expected: 200
+    - name: PUT con una versión desactualizada → 412
+      args: [PUT, { if-match: '"v2"' }, '"v3"']
+      expected: 412
+    - name: PATCH sin If-Match → 428
+      args: [PATCH, {}, '"v3"']
+      expected: 428
+    - name: DELETE con If-Match * → 204
+      args: [DELETE, { if-match: '*' }, '"v3"']
+      expected: 204
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values: [GET, HEAD, PUT, PATCH, DELETE, POST]
+      - type: pick
+        values:
+          - {}
+          - { if-none-match: '"v3"' }
+          - { if-none-match: 'W/"v3"' }
+          - { if-none-match: '"v1", "v2"' }
+          - { if-none-match: '*' }
+          - { if-match: '"v3"' }
+          - { if-match: '"v2"' }
+          - { if-match: 'W/"v3"' }
+          - { if-match: '*' }
+          - { if-match: '"v1", "v3"' }
+      - type: pick
+        values: ['"v3"', 'W/"v3"', '"v1"', null]
+    edgeCases:
+      - args: [GET, {}, null]
+      - args: [DELETE, { if-match: '*' }, null]
+      - args: [PUT, { if-match: 'W/"v3"' }, 'W/"v3"']
+      - args: [GET, { if-none-match: ' , "v3" ' }, 'W/"v3"']
+    reference: |
+      function evaluatePreconditions(method, headers, currentEtag) {
+        const list = (value) => value.split(',').map((tag) => tag.trim()).filter((tag) => tag !== '');
+        const weak = (tag) => (tag.startsWith('W/') ? tag.slice(2) : tag);
+        if (['GET', 'HEAD'].includes(method)) {
+          if (currentEtag === null) return 404;
+          const header = headers['if-none-match'];
+          if (header === undefined) return 200;
+          if (header.trim() === '*') return 304;
+          return list(header).some((tag) => weak(tag) === weak(currentEtag)) ? 304 : 200;
+        }
+        if (!['PUT', 'PATCH', 'DELETE'].includes(method)) return 405;
+        const header = headers['if-match'];
+        if (header === undefined) return 428;
+        if (currentEtag === null) return 412;
+        const matches = header.trim() === '*' ||
+          list(header).some((tag) => !tag.startsWith('W/') && !currentEtag.startsWith('W/') && tag === currentEtag);
+        if (!matches) return 412;
+        return method === 'DELETE' ? 204 : 200;
+      }
+content:
+  es:
+    title: La edición que borraba cambios ajenos
+    instructions: |
+      **Contexto:** dos personas del equipo de catálogo editan a la vez el mismo producto desde el panel. La segunda en guardar sobrescribe sin saberlo los cambios de la primera, y además las apps móviles descargan el catálogo completo en cada apertura aunque no haya cambiado. El equipo decide usar ETags y peticiones condicionales.
+
+      Implementa `evaluatePreconditions(method, headers, currentEtag)`, que devuelve el **código de estado** (un número). `headers` tiene las claves en minúsculas y `currentEtag` es el ETag actual del recurso, como `'"v3"'` o `'W/"v3"'`, o `null` si el recurso no existe. Una cabecera con varias etiquetas las separa por comas; ignora los espacios y los elementos vacíos.
+
+      **Reglas:**
+
+      1. **GET y HEAD:** si el recurso no existe, `404`. Si no hay `if-none-match`, `200`. Si vale `*`, `304`. Si alguna etiqueta coincide en **comparación débil** (quitando el prefijo `W/` de ambas), `304`; si no, `200`.
+      2. Cualquier método que no sea GET, HEAD, PUT, PATCH o DELETE: `405`.
+      3. **PUT, PATCH y DELETE:** sin `if-match`, `428` (se exige la precondición). Si el recurso no existe, `412`. Si vale `*` o alguna etiqueta coincide en **comparación fuerte** (iguales y ninguna de las dos empieza por `W/`), la operación sigue: `204` para DELETE y `200` para PUT y PATCH. Si no, `412`.
+    starter: |
+      function evaluatePreconditions(method, headers, currentEtag) {
+        // Separa las etiquetas por comas, compara de forma débil en GET/HEAD
+        // y de forma fuerte en PUT/PATCH/DELETE, y devuelve el código.
+        return 200;
+      }
+  en:
+    title: The edit that wiped out other people's changes
+    instructions: |
+      **Context:** two people on the catalog team edit the same product from the dashboard at the same time. The second one to save unknowingly overwrites the first one's changes, and the mobile apps download the full catalog every time they open even when it has not changed. The team decides to use ETags and conditional requests.
+
+      Implement `evaluatePreconditions(method, headers, currentEtag)`, which returns the **status code** (a number). `headers` has lowercase keys, and `currentEtag` is the resource's current ETag, such as `'"v3"'` or `'W/"v3"'`, or `null` if the resource does not exist. A header with several tags separates them with commas; ignore spaces and empty items.
+
+      **Rules:**
+
+      1. **GET and HEAD:** if the resource does not exist, `404`. If there is no `if-none-match`, `200`. If it is `*`, `304`. If any tag matches under **weak comparison** (removing the `W/` prefix from both), `304`; otherwise `200`.
+      2. Any method other than GET, HEAD, PUT, PATCH or DELETE: `405`.
+      3. **PUT, PATCH and DELETE:** without `if-match`, `428` (the precondition is required). If the resource does not exist, `412`. If it is `*` or any tag matches under **strong comparison** (equal, and neither starts with `W/`), the operation proceeds: `204` for DELETE and `200` for PUT and PATCH. Otherwise, `412`.
+    starter: |
+      function evaluatePreconditions(method, headers, currentEtag) {
+        // Split the tags on commas, compare weakly for GET/HEAD
+        // and strongly for PUT/PATCH/DELETE, and return the status code.
+        return 200;
+      }

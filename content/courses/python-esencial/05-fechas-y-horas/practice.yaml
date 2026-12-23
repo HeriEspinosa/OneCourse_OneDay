@@ -1,0 +1,142 @@
+type: CODE
+shared:
+  language: python
+  entry: delivery_report
+  visibleTests:
+    - name: Un retraso, una entrega a tiempo y un pendiente
+      args:
+        - - { id: A1, created: '2026-03-01T10:00:00+00:00', delivered: '2026-03-02T09:00:00+00:00' }
+          - { id: A2, created: '2026-03-01T10:00:00+00:00', delivered: '2026-03-03T10:00:00+00:00' }
+          - { id: A3, created: '2026-03-01T12:00:00+00:00', delivered: null }
+        - 24
+      expected: { late: [A2], pending: 1, invalid: 0, avg_hours: 35.5 }
+    - name: Zonas horarias distintas
+      args:
+        - - { id: B1, created: '2026-03-01T08:00:00-05:00', delivered: '2026-03-02T15:00:00+01:00' }
+          - { id: B2, created: '2026-03-01T10:00:00Z', delivered: '2026-03-01T22:30:00Z' }
+        - 24
+      expected: { late: [B1], pending: 0, invalid: 0, avg_hours: 18.75 }
+    - name: Sin zona, formato no ISO y entrega antes de crear
+      args:
+        - - { id: C1, created: '2026-03-01 10:00', delivered: '2026-03-02T10:00:00Z' }
+          - { id: C2, created: '01/03/2026', delivered: '' }
+          - { id: C3, created: '2026-03-02T10:00:00Z', delivered: '2026-03-01T10:00:00Z' }
+        - 48
+      expected: { late: [], pending: 0, invalid: 3, avg_hours: null }
+    - name: Sin pedidos
+      args: [[], 24]
+      expected: { late: [], pending: 0, invalid: 0, avg_hours: null }
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 10
+        of:
+          type: object
+          fields:
+            id: { type: pick, values: [P1, P2, P3, P4, P5, P6] }
+            created: { type: pick, values: ['2026-03-01T10:00:00+00:00', '2026-03-01T08:00:00-05:00', '2026-03-02T09:30:00Z', '2026-03-01T23:15:00+01:00', '2026-03-01 10:00', '01/03/2026'] }
+            delivered: { type: pick, values: ['2026-03-02T10:00:00+00:00', '2026-03-03T18:00:00+01:00', '2026-03-01T20:00:00Z', '2026-03-02T07:45:00-05:00', null, '', 'mañana'] }
+      - type: pick
+        values: [24, 36, 48]
+    edgeCases:
+      - args:
+          - - { id: D1, created: '2026-03-01T10:00:00Z', delivered: '2026-03-03T10:00:00Z' }
+            - { id: D2, created: '2026-03-01T10:00:00Z', delivered: '2026-03-03T10:00:01Z' }
+          - 48
+      - args:
+          - - { id: E1, created: '2026-03-01T10:00:00Z', delivered: 'mañana' }
+            - { id: E2, created: null, delivered: null }
+          - 24
+      - args:
+          - - { id: F2, created: '2026-03-01T10:00:00Z', delivered: '2026-03-05T10:00:00Z' }
+            - { id: F1, created: '2026-03-01T10:00:00Z', delivered: '2026-03-04T10:00:00Z' }
+          - 24
+    reference: |
+      from datetime import datetime
+
+      def _parse(text):
+          if not text:
+              return None
+          try:
+              moment = datetime.fromisoformat(text)
+          except (TypeError, ValueError):
+              return None
+          if moment.tzinfo is None:
+              return None
+          return moment
+
+      def delivery_report(orders, sla_hours):
+          late = []
+          pending = 0
+          invalid = 0
+          durations = []
+          for order in orders:
+              created = _parse(order.get("created"))
+              if created is None:
+                  invalid += 1
+                  continue
+              if not order.get("delivered"):
+                  pending += 1
+                  continue
+              delivered = _parse(order.get("delivered"))
+              if delivered is None:
+                  invalid += 1
+                  continue
+              hours = (delivered - created).total_seconds() / 3600
+              if hours < 0:
+                  invalid += 1
+                  continue
+              durations.append(hours)
+              if hours > sla_hours:
+                  late.append(order["id"])
+          average = round(sum(durations) / len(durations), 2) if durations else None
+          return {"late": sorted(late), "pending": pending, "invalid": invalid, "avg_hours": average}
+content:
+  es:
+    title: El informe de entregas a tiempo
+    instructions: |
+      **Contexto:** la paquetería promete entregar en menos de 24 horas en tres países. El informe interno resta horas locales sin zona horaria e ignora en silencio las fechas mal escritas, así que nadie sabe el cumplimiento real.
+
+      Implementa `delivery_report(orders, sla_hours)`. Cada pedido es un diccionario con `id`, `created` y `delivered`; las fechas son textos ISO 8601 con desfase (`+01:00` o `Z`).
+
+      **Requisitos, en este orden para cada pedido:**
+
+      1. Si `created` no se puede leer con `datetime.fromisoformat` o no tiene zona horaria, el pedido es **inválido**.
+      2. Si `delivered` es `None` o un texto vacío, el pedido está **pendiente**.
+      3. Si `delivered` no se puede leer o no tiene zona horaria, es **inválido**.
+      4. Calcula las horas entre ambas fechas. Si son negativas, es **inválido**.
+      5. Si las horas superan `sla_hours`, el pedido llega **tarde**.
+
+      Devuelve `{"late": [...], "pending": n, "invalid": n, "avg_hours": x}`, donde `late` son los `id` de los pedidos tarde **ordenados**, y `avg_hours` es la media de horas de los pedidos entregados válidos, con **2 decimales**, o `None` si no hay ninguno.
+    starter: |
+      from datetime import datetime
+
+      def delivery_report(orders, sla_hours):
+          # Lee las fechas con zona horaria, separa inválidos y pendientes,
+          # calcula las horas de entrega y detecta los retrasos.
+          pass
+  en:
+    title: The on-time delivery report
+    instructions: |
+      **Context:** the parcel company promises delivery in under 24 hours in three countries. The internal report subtracts local hours without time zones and silently ignores badly written dates, so nobody knows the real on-time rate.
+
+      Implement `delivery_report(orders, sla_hours)`. Each order is a dictionary with `id`, `created`, and `delivered`; dates are ISO 8601 strings with an offset (`+01:00` or `Z`).
+
+      **Requirements, in this order for each order:**
+
+      1. If `created` cannot be read with `datetime.fromisoformat` or has no time zone, the order is **invalid**.
+      2. If `delivered` is `None` or an empty string, the order is **pending**.
+      3. If `delivered` cannot be read or has no time zone, it is **invalid**.
+      4. Compute the hours between both dates. If they are negative, it is **invalid**.
+      5. If the hours exceed `sla_hours`, the order is **late**.
+
+      Return `{"late": [...], "pending": n, "invalid": n, "avg_hours": x}`, where `late` holds the `id`s of late orders **sorted**, and `avg_hours` is the average hours of valid delivered orders, with **2 decimals**, or `None` if there are none.
+    starter: |
+      from datetime import datetime
+
+      def delivery_report(orders, sla_hours):
+          # Read dates with time zones, separate invalid and pending orders,
+          # compute delivery hours, and detect late ones.
+          pass

@@ -1,0 +1,353 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: La auditoría anual
+    items:
+      - id: lockfile
+        kind: single
+        prompt: En CI se instalan versiones distintas de las que probaste en local. ¿Qué lo evita?
+        options:
+          - text: Versionar el lockfile e instalar con `pnpm install --frozen-lockfile` o `npm ci`
+            correct: true
+          - text: Instalar siempre la última versión
+          - text: Borrar el lockfile
+          - text: Instalar las dependencias a mano
+        explanation: El lockfile fija la versión exacta, y su hash, de cada dependencia directa y transitiva.
+      - id: typosquat
+        kind: single
+        prompt: Alguien propone instalar `reqeusts-http`, un paquete con nombre parecido a otro muy popular. ¿Qué compruebas?
+        options:
+          - text: El nombre exacto, quién lo publica, su repositorio y su historial antes de añadirlo
+            correct: true
+          - text: Solo que se instale sin errores
+          - text: Que tenga un logo
+          - text: "Nada: todos los paquetes del registro son seguros"
+        explanation: El typosquatting publica paquetes maliciosos con nombres casi iguales a los legítimos.
+      - id: install-scripts
+        kind: single
+        prompt: ¿Qué cambió en pnpm 10 respecto a los scripts de instalación de las dependencias?
+        options:
+          - text: Ya no se ejecutan por defecto; hay que permitir explícitamente las dependencias que los necesitan
+            correct: true
+          - text: Se ejecutan siempre como administrador
+          - text: Se ejecutan dos veces
+          - text: Se eliminaron del ecosistema
+        explanation: Los scripts postinstall han sido una vía habitual para ejecutar código malicioso al instalar.
+      - id: sri
+        kind: single
+        prompt: Cargas una librería desde una CDN externa. ¿Cómo garantizas que no la alteraron?
+        options:
+          - text: Con el atributo `integrity` (Subresource Integrity) y el hash del archivo esperado
+            correct: true
+          - text: Con el atributo `async`
+          - text: Cargándola con HTTP en lugar de HTTPS
+          - text: Copiando la URL de otra web
+        explanation: Si el archivo cambia, el hash no coincide y el navegador no lo ejecuta (A08).
+      - id: misconfig
+        kind: single
+        prompt: En producción, un error muestra la traza completa con rutas internas y la versión del framework. ¿Qué categoría es?
+        options:
+          - text: "A02 Configuración insegura: el modo depuración o los errores detallados no deben llegar a producción"
+            correct: true
+          - text: A05 Inyección
+          - text: A07 Fallos de autenticación
+          - text: No es un problema
+        explanation: La información interna facilita al atacante elegir su siguiente paso.
+      - id: fail-closed
+        kind: single
+        prompt: El servicio de permisos no responde y la API debe decidir si deja pasar una operación. ¿Qué hace?
+        options:
+          - text: "Denegar la operación: ante la duda, falla de forma cerrada"
+            correct: true
+          - text: Permitirla para no molestar al usuario
+          - text: Permitirla solo a usuarios antiguos
+          - text: Reintentar indefinidamente
+        explanation: A10 cubre los errores que dejan el sistema en un estado inseguro, como permitir por defecto.
+      - id: error-message
+        kind: single
+        prompt: Ante una excepción inesperada, ¿qué recibe el usuario?
+        options:
+          - text: Un mensaje genérico con un identificador de correlación, mientras los detalles se registran en el servidor
+            correct: true
+          - text: La traza completa para que pueda informar
+          - text: El mensaje original de la base de datos
+          - text: Una página en blanco
+        explanation: Con el identificador, soporte encuentra el error en los registros sin exponer detalles.
+      - id: what-to-log
+        kind: single
+        prompt: ¿Qué eventos debe registrar siempre la API?
+        options:
+          - text: Inicios de sesión fallidos, accesos denegados y cambios de permisos o de configuración
+            correct: true
+          - text: Solo los errores 500
+          - text: Nada, para ahorrar espacio
+          - text: El contenido completo de cada petición
+        explanation: Sin esos eventos no se puede detectar ni investigar un ataque (A09).
+      - id: alerting
+        kind: single
+        prompt: Un usuario recibe 900 respuestas 403 en cinco minutos y nadie se entera hasta el mes siguiente. ¿Qué falta?
+        options:
+          - text: Alertas sobre patrones sospechosos, no solo registros
+            correct: true
+          - text: Más espacio en disco
+          - text: Registros más largos
+          - text: Un panel con más colores
+        explanation: "La categoría A09 de 2025 incluye las alertas: registrar sin avisar no detecta nada."
+      - id: transaction
+        kind: single
+        prompt: Una excepción ocurre a mitad de una transferencia, después de restar el saldo y antes de sumarlo en la otra cuenta. ¿Qué debe pasar?
+        options:
+          - text: Revertir la transacción completa para no dejar los datos en un estado intermedio
+            correct: true
+          - text: Ignorar la excepción y continuar
+          - text: Reintentar solo la suma
+          - text: Registrar el error y dar la operación por buena
+        explanation: Las operaciones que deben ser atómicas se ejecutan dentro de una transacción.
+      - id: never-log
+        kind: multiple
+        prompt: ¿Qué datos no deben aparecer nunca en los registros?
+        options:
+          - text: Contraseñas
+            correct: true
+          - text: Tokens de sesión o de API
+            correct: true
+          - text: Números de tarjeta completos
+            correct: true
+          - text: El identificador interno del usuario
+          - text: El identificador de correlación de la petición
+        explanation: Los registros los leen muchas personas y sistemas; los secretos no deben llegar ahí.
+      - id: exceptions-good
+        kind: multiple
+        prompt: ¿Qué prácticas son correctas al manejar excepciones?
+        options:
+          - text: Liberar recursos en un bloque finally
+            correct: true
+          - text: Revertir las transacciones incompletas
+            correct: true
+          - text: Registrar el error con su contexto
+            correct: true
+          - text: Un catch vacío que ignora el error
+          - text: Devolver éxito parcial sin avisar
+        explanation: Tragarse una excepción oculta fallos que acaban en datos corruptos o accesos indebidos.
+      - id: dep-incident
+        kind: order
+        prompt: Se publica que una versión de una dependencia que usáis está comprometida. Ordena la respuesta.
+        steps:
+          - Identificar las aplicaciones y versiones afectadas con el lockfile o el SBOM
+          - Fijar una versión segura y reconstruir
+          - Rotar los secretos que pudo leer en CI o en producción
+          - Revisar los registros en busca de indicadores del ataque
+          - Documentar el incidente y las mejoras
+        explanation: Primero se acota el alcance; después se corrige, se rotan secretos y se investiga.
+      - id: error-flow
+        kind: order
+        prompt: Ordena el manejo de un error inesperado en la API.
+        steps:
+          - Capturar la excepción en el límite de la petición
+          - Registrarla con el identificador de correlación y el contexto, sin secretos
+          - Responder con un mensaje genérico y ese identificador
+          - Alertar si la frecuencia de errores supera el umbral
+        explanation: Cada error queda trazado y el usuario no ve detalles internos.
+      - id: integrity-fill
+        kind: fill
+        prompt: El atributo HTML que verifica el hash de un script cargado desde una CDN es ____.
+        accept:
+          - integrity
+        explanation: Forma parte de Subresource Integrity.
+      - id: closed-fill
+        kind: fill
+        prompt: Si la comprobación de permisos falla por un error, el sistema debe fallar de forma ____, denegando el acceso.
+        accept:
+          - cerrada
+          - segura
+          - closed
+        explanation: Fallar de forma abierta convierte cualquier error en un acceso indebido.
+      - id: empty-catch
+        kind: truefalse
+        prompt: Un try/catch vacío que ignora la excepción es aceptable si la aplicación sigue funcionando.
+        answer: false
+        explanation: Oculta errores que pueden dejar datos inconsistentes o permisos mal evaluados.
+      - id: pnpm-scripts
+        kind: truefalse
+        prompt: pnpm 10 no ejecuta por defecto los scripts de instalación de las dependencias.
+        answer: true
+        explanation: Hay que permitir de forma explícita las dependencias que necesitan compilar algo al instalarse.
+    intro: La auditoría anual revisa las dependencias, la configuración, el manejo de errores y los registros de la API. Responde 10 preguntas al azar sobre A02, A03, A08, A09 y A10 del OWASP Top 10:2025.
+    itemsPerAttempt: 10
+  en:
+    title: The annual audit
+    items:
+      - id: lockfile
+        kind: single
+        prompt: CI installs different versions from the ones you tested locally. What prevents it?
+        options:
+          - text: Committing the lockfile and installing with `pnpm install --frozen-lockfile` or `npm ci`
+            correct: true
+          - text: Always installing the latest version
+          - text: Deleting the lockfile
+          - text: Installing dependencies by hand
+        explanation: The lockfile pins the exact version, and hash, of every direct and transitive dependency.
+      - id: typosquat
+        kind: single
+        prompt: Someone proposes installing `reqeusts-http`, a package whose name resembles a very popular one. What do you check?
+        options:
+          - text: The exact name, who publishes it, its repository and its history before adding it
+            correct: true
+          - text: Only that it installs without errors
+          - text: That it has a logo
+          - text: "Nothing: every package in the registry is safe"
+        explanation: Typosquatting publishes malicious packages with names almost identical to legitimate ones.
+      - id: install-scripts
+        kind: single
+        prompt: What changed in pnpm 10 regarding dependencies' install scripts?
+        options:
+          - text: They no longer run by default; you must explicitly allow the dependencies that need them
+            correct: true
+          - text: They always run as administrator
+          - text: They run twice
+          - text: They were removed from the ecosystem
+        explanation: Postinstall scripts have been a common way to run malicious code at install time.
+      - id: sri
+        kind: single
+        prompt: You load a library from an external CDN. How do you make sure it was not tampered with?
+        options:
+          - text: With the `integrity` attribute (Subresource Integrity) and the hash of the expected file
+            correct: true
+          - text: With the `async` attribute
+          - text: By loading it over HTTP instead of HTTPS
+          - text: By copying the URL from another site
+        explanation: If the file changes, the hash does not match, and the browser does not run it (A08).
+      - id: misconfig
+        kind: single
+        prompt: In production, an error shows the full stack trace with internal paths and the framework version. Which category is it?
+        options:
+          - text: "A02 Security Misconfiguration: debug mode or detailed errors must not reach production"
+            correct: true
+          - text: A05 Injection
+          - text: A07 Authentication Failures
+          - text: It is not a problem
+        explanation: Internal information helps the attacker choose their next step.
+      - id: fail-closed
+        kind: single
+        prompt: The permissions service is not responding, and the API must decide whether to allow an operation. What does it do?
+        options:
+          - text: "Deny the operation: when in doubt, fail closed"
+            correct: true
+          - text: Allow it so as not to bother the user
+          - text: Allow it only for long-standing users
+          - text: Retry indefinitely
+        explanation: A10 covers errors that leave the system in an insecure state, such as allowing by default.
+      - id: error-message
+        kind: single
+        prompt: When an unexpected exception happens, what does the user get?
+        options:
+          - text: A generic message with a correlation id, while the details are logged on the server
+            correct: true
+          - text: The full stack trace so they can report it
+          - text: The original database message
+          - text: A blank page
+        explanation: With the id, support finds the error in the logs without exposing details.
+      - id: what-to-log
+        kind: single
+        prompt: Which events must the API always log?
+        options:
+          - text: Failed sign-ins, denied access and changes to permissions or configuration
+            correct: true
+          - text: Only 500 errors
+          - text: Nothing, to save space
+          - text: The full content of every request
+        explanation: Without those events you cannot detect or investigate an attack (A09).
+      - id: alerting
+        kind: single
+        prompt: A user gets 900 403 responses in five minutes, and nobody notices until the next month. What is missing?
+        options:
+          - text: Alerts on suspicious patterns, not just logs
+            correct: true
+          - text: More disk space
+          - text: Longer logs
+          - text: A more colorful dashboard
+        explanation: "The 2025 A09 category includes alerting: logging without alerting detects nothing."
+      - id: transaction
+        kind: single
+        prompt: An exception happens halfway through a transfer, after debiting the balance and before crediting the other account. What should happen?
+        options:
+          - text: Roll back the whole transaction so the data is not left in an intermediate state
+            correct: true
+          - text: Ignore the exception and carry on
+          - text: Retry only the credit
+          - text: Log the error and treat the operation as successful
+        explanation: Operations that must be atomic run inside a transaction.
+      - id: never-log
+        kind: multiple
+        prompt: Which data must never appear in logs?
+        options:
+          - text: Passwords
+            correct: true
+          - text: Session or API tokens
+            correct: true
+          - text: Full card numbers
+            correct: true
+          - text: The user's internal id
+          - text: The request correlation id
+        explanation: Logs are read by many people and systems; secrets must not end up there.
+      - id: exceptions-good
+        kind: multiple
+        prompt: Which practices are correct when handling exceptions?
+        options:
+          - text: Releasing resources in a finally block
+            correct: true
+          - text: Rolling back incomplete transactions
+            correct: true
+          - text: Logging the error with its context
+            correct: true
+          - text: An empty catch that ignores the error
+          - text: Returning partial success without saying so
+        explanation: Swallowing an exception hides failures that end up as corrupt data or improper access.
+      - id: dep-incident
+        kind: order
+        prompt: News breaks that a version of a dependency you use is compromised. Put the response in order.
+        steps:
+          - Identify the affected applications and versions with the lockfile or the SBOM
+          - Pin a safe version and rebuild
+          - Rotate the secrets it may have read in CI or production
+          - Review the logs for indicators of the attack
+          - Document the incident and the improvements
+        explanation: First you scope it; then you fix it, rotate secrets and investigate.
+      - id: error-flow
+        kind: order
+        prompt: Put the handling of an unexpected API error in order.
+        steps:
+          - Catch the exception at the request boundary
+          - Log it with the correlation id and context, without secrets
+          - Respond with a generic message and that id
+          - Alert if the error rate exceeds the threshold
+        explanation: Every error is traced, and the user sees no internal details.
+      - id: integrity-fill
+        kind: fill
+        prompt: The HTML attribute that verifies the hash of a script loaded from a CDN is ____.
+        accept:
+          - integrity
+        explanation: It is part of Subresource Integrity.
+      - id: closed-fill
+        kind: fill
+        prompt: If the permissions check fails because of an error, the system must fail ____, denying access.
+        accept:
+          - closed
+          - secure
+          - securely
+        explanation: Failing open turns any error into improper access.
+      - id: empty-catch
+        kind: truefalse
+        prompt: An empty try/catch that ignores the exception is acceptable if the application keeps running.
+        answer: false
+        explanation: It hides errors that can leave inconsistent data or badly evaluated permissions.
+      - id: pnpm-scripts
+        kind: truefalse
+        prompt: pnpm 10 does not run dependencies' install scripts by default.
+        answer: true
+        explanation: You must explicitly allow the dependencies that need to build something when installed.
+    intro: The annual audit reviews the API's dependencies, configuration, error handling and logs. Answer 10 random questions on A02, A03, A08, A09 and A10 of the OWASP Top 10:2025.
+    itemsPerAttempt: 10

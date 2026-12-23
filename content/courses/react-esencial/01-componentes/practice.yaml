@@ -1,11 +1,12 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Piensa en componentes
-    intro: Decide como lo haría un equipo que sigue la documentación oficial de React.
-    itemsPerAttempt: 5
+    intro: Responde 10 preguntas al azar sobre componentes, props, estado mínimo, pureza y listas con claves.
+    itemsPerAttempt: 10
     items:
       - id: props-readonly
         kind: truefalse
@@ -16,52 +17,171 @@ content:
         kind: single
         prompt: Renderizas una lista de tareas que el usuario puede reordenar y borrar. ¿Qué usas como `key`?
         options:
-          - { text: 'El `id` de cada tarea', correct: true }
-          - { text: 'El índice del array' }
-          - { text: '`Math.random()`' }
-          - { text: 'No hace falta `key` si la lista es corta' }
+          - text: El `id` de cada tarea
+            correct: true
+          - text: El índice del array
+          - text: "`Math.random()`"
+          - text: No hace falta `key` si la lista es corta
         explanation: Con índices, al reordenar o borrar, React asocia el estado a la fila equivocada.
       - id: impure
         kind: multiple
         prompt: ¿Qué hace que un componente deje de ser puro durante el renderizado?
         options:
-          - { text: 'Hacer `fetch` directamente en el cuerpo del componente', correct: true }
-          - { text: 'Incrementar una variable global en cada render', correct: true }
-          - { text: 'Calcular un total a partir de las props' }
-          - { text: 'Devolver JSX distinto según una prop' }
+          - text: Hacer `fetch` directamente en el cuerpo del componente
+            correct: true
+          - text: Incrementar una variable global en cada render
+            correct: true
+          - text: Calcular un total a partir de las props
+          - text: Devolver JSX distinto según una prop
         explanation: Calcular a partir de props y estado es puro; las peticiones y las mutaciones externas son efectos secundarios.
       - id: capital
         kind: fill
-        prompt: 'Para que JSX trate `<card />` como componente propio y no como etiqueta HTML, su nombre debe empezar en ________.'
-        accept: [mayúscula, mayuscula, mayúsculas, mayusculas]
+        prompt: Para que JSX trate `<card />` como componente propio y no como etiqueta HTML, su nombre debe empezar en ________.
+        accept:
+          - mayúscula
+          - mayuscula
+          - mayúsculas
+          - mayusculas
         explanation: React distingue componentes propios (Card) de etiquetas nativas (div) por la mayúscula inicial.
       - id: state-or-prop
         kind: single
         prompt: Un buscador filtra productos según lo que escribe el usuario. ¿Qué dato es estado?
         options:
-          - { text: 'El texto que escribe el usuario', correct: true }
-          - { text: 'La lista filtrada' }
-          - { text: 'El número de resultados' }
-          - { text: 'El título fijo del buscador' }
+          - text: El texto que escribe el usuario
+            correct: true
+          - text: La lista filtrada
+          - text: El número de resultados
+          - text: El título fijo del buscador
         explanation: La lista filtrada y el número de resultados se calculan del texto y de los productos; guardarlos como estado duplica datos.
       - id: children
         kind: single
         prompt: Quieres un componente `Card` que envuelva cualquier contenido. ¿Cuál es la forma idiomática?
         options:
-          - { text: 'Recibir `children` y pintarlo dentro del marco', correct: true }
-          - { text: 'Crear `CardWithImage`, `CardWithText`, `CardWithForm`…' }
-          - { text: 'Heredar de una clase `BaseCard`' }
-          - { text: 'Pasar el HTML como string y usar `dangerouslySetInnerHTML`' }
+          - text: Recibir `children` y pintarlo dentro del marco
+            correct: true
+          - text: Crear `CardWithImage`, `CardWithText`, `CardWithForm`…
+          - text: Heredar de una clase `BaseCard`
+          - text: Pasar el HTML como string y usar `dangerouslySetInnerHTML`
         explanation: La composición con children evita multiplicar variantes y no abre la puerta a XSS.
       - id: compiler
         kind: truefalse
         prompt: El React Compiler puede memorizar componentes automáticamente porque asume que el renderizado es puro.
         answer: true
         explanation: Por eso respetar la pureza no es estética, es lo que permite estas optimizaciones.
+      - id: lift-state
+        kind: single
+        prompt: El buscador y la lista de resultados, que son hermanos, necesitan el texto de búsqueda. ¿Dónde vive ese estado?
+        options:
+          - text: En su componente padre común, que lo pasa a ambos como prop
+            correct: true
+          - text: Duplicado en cada uno de los dos componentes
+          - text: En una variable global del módulo
+          - text: En el DOM, leyendo el input con querySelector
+        explanation: "Se eleva al ancestro común más cercano: una sola fuente de verdad."
+      - id: key-scope
+        kind: single
+        prompt: ¿Dónde tiene que ser única una `key`?
+        options:
+          - text: Entre los hermanos de la misma lista
+            correct: true
+          - text: En toda la aplicación
+          - text: En todo el archivo
+          - text: En todas las listas de la página
+        explanation: Dos listas distintas pueden usar los mismos ids sin problema.
+      - id: strict-mode
+        kind: single
+        prompt: En desarrollo, tus componentes se renderizan dos veces. ¿Por qué?
+        options:
+          - text: StrictMode lo hace a propósito para detectar renderizados impuros
+            correct: true
+          - text: Es un error de la configuración del proyecto
+          - text: React duplica el DOM para mayor velocidad
+          - text: Porque falta la prop key
+        explanation: Si un componente da resultados distintos al renderizarse dos veces, tiene efectos secundarios en el render.
+      - id: fragment
+        kind: single
+        prompt: Un componente debe devolver un título y un párrafo sin añadir un `div` extra. ¿Qué usas?
+        options:
+          - text: "Un fragmento: `<>…</>`"
+            correct: true
+          - text: Un array sin claves
+          - text: Dos `return` seguidos
+          - text: Un `span` vacío
+        explanation: Los fragmentos agrupan elementos sin añadir nodos al DOM.
+      - id: conditional-zero
+        kind: single
+        prompt: Escribes `{items.length && <Badge />}` y, con la lista vacía, aparece un 0 en pantalla. ¿Cómo lo corriges?
+        options:
+          - text: "`{items.length > 0 && <Badge />}`"
+            correct: true
+          - text: "`{items.length || <Badge />}`"
+          - text: Quitar la condición
+          - text: Usar `key={0}`
+        explanation: Con `&&`, React pinta el 0 porque es un valor renderizable; una comparación devuelve un booleano.
+      - id: jsx-expression
+        kind: single
+        prompt: ¿Cómo muestras el valor de una variable de JavaScript dentro de JSX?
+        options:
+          - text: "Entre llaves: `{total}`"
+            correct: true
+          - text: 'Entre comillas: `"total"`'
+          - text: Con `${total}` fuera de una plantilla
+          - text: Con `document.write(total)`
+        explanation: Las llaves abren una expresión de JavaScript dentro de JSX.
+      - id: default-props
+        kind: single
+        prompt: ¿Cuál es la forma moderna de dar un valor por defecto a una prop?
+        options:
+          - text: 'Con un valor por defecto al desestructurar: `function Tag({ currency = "EUR" })`'
+            correct: true
+          - text: Modificando la prop dentro del componente
+          - text: Con una variable global
+          - text: No se puede dar un valor por defecto
+        explanation: Los valores por defecto en la desestructuración son JavaScript estándar y claros de leer.
+      - id: derived-data
+        kind: multiple
+        prompt: En una tienda con buscador, ¿qué datos NO deberían guardarse como estado porque se pueden calcular?
+        options:
+          - text: La lista de productos filtrada
+            correct: true
+          - text: El número de resultados
+            correct: true
+          - text: El total del carrito
+            correct: true
+          - text: El texto que escribe la persona en el buscador
+        explanation: Lo que se calcula a partir de props y estado se deriva durante el render.
+      - id: ui-plan
+        kind: order
+        prompt: Ordena el método para construir una interfaz en React.
+        steps:
+          - Dividir la interfaz en una jerarquía de componentes
+          - Construir una versión estática con props
+          - Identificar el estado mínimo
+          - Decidir en qué componente vive cada estado
+          - Añadir los eventos que actualizan el estado
+        explanation: "Es el método de *Thinking in React*: primero la estructura, después el estado y por último la interacción."
+      - id: render-cycle
+        kind: order
+        prompt: Ordena lo que ocurre cuando cambias el estado.
+        steps:
+          - Se llama al setter del estado
+          - React vuelve a llamar al componente (render)
+          - React compara el resultado con el anterior
+          - React aplica al DOM solo los cambios (commit)
+          - El navegador pinta la pantalla
+        explanation: "Renderizar no es pintar: React calcula, compara y aplica solo lo necesario."
+      - id: compose-fill
+        kind: fill
+        prompt: "En React los componentes no se heredan: se ____."
+        accept:
+          - componen
+          - compone
+          - componer
+        explanation: La composición con children y props sustituye a la herencia.
   en:
     title: Think in components
-    intro: Decide as a team following the official React documentation would.
-    itemsPerAttempt: 5
+    intro: Answer 10 random questions on components, props, minimal state, purity, and lists with keys.
+    itemsPerAttempt: 10
     items:
       - id: props-readonly
         kind: truefalse
@@ -72,45 +192,162 @@ content:
         kind: single
         prompt: You render a list of tasks the user can reorder and delete. What do you use as the `key`?
         options:
-          - { text: 'Each task''s `id`', correct: true }
-          - { text: 'The array index' }
-          - { text: '`Math.random()`' }
-          - { text: 'No `key` is needed if the list is short' }
+          - text: Each task's `id`
+            correct: true
+          - text: The array index
+          - text: "`Math.random()`"
+          - text: No `key` is needed if the list is short
         explanation: With indexes, after reordering or deleting, React attaches state to the wrong row.
       - id: impure
         kind: multiple
         prompt: What makes a component stop being pure during rendering?
         options:
-          - { text: 'Calling `fetch` directly in the component body', correct: true }
-          - { text: 'Incrementing a global variable on every render', correct: true }
-          - { text: 'Computing a total from props' }
-          - { text: 'Returning different JSX depending on a prop' }
+          - text: Calling `fetch` directly in the component body
+            correct: true
+          - text: Incrementing a global variable on every render
+            correct: true
+          - text: Computing a total from props
+          - text: Returning different JSX depending on a prop
         explanation: Computing from props and state is pure; requests and outside mutations are side effects.
       - id: capital
         kind: fill
-        prompt: 'For JSX to treat `<card />` as your own component instead of an HTML tag, its name must start with a ________ letter.'
-        accept: [capital, uppercase, upper-case, upper case]
+        prompt: For JSX to treat `<card />` as your own component instead of an HTML tag, its name must start with a ________ letter.
+        accept:
+          - capital
+          - uppercase
+          - upper-case
+          - upper case
         explanation: React tells custom components (Card) from native tags (div) by the initial capital letter.
       - id: state-or-prop
         kind: single
         prompt: A search box filters products by what the user types. Which piece of data is state?
         options:
-          - { text: 'The text the user types', correct: true }
-          - { text: 'The filtered list' }
-          - { text: 'The number of results' }
-          - { text: 'The search box''s fixed title' }
+          - text: The text the user types
+            correct: true
+          - text: The filtered list
+          - text: The number of results
+          - text: The search box's fixed title
         explanation: The filtered list and the count are derived from the text and the products; storing them as state duplicates data.
       - id: children
         kind: single
         prompt: You want a `Card` component that wraps any content. What is the idiomatic way?
         options:
-          - { text: 'Receive `children` and render it inside the frame', correct: true }
-          - { text: 'Create `CardWithImage`, `CardWithText`, `CardWithForm`…' }
-          - { text: 'Inherit from a `BaseCard` class' }
-          - { text: 'Pass the HTML as a string and use `dangerouslySetInnerHTML`' }
+          - text: Receive `children` and render it inside the frame
+            correct: true
+          - text: Create `CardWithImage`, `CardWithText`, `CardWithForm`…
+          - text: Inherit from a `BaseCard` class
+          - text: Pass the HTML as a string and use `dangerouslySetInnerHTML`
         explanation: Composing with children avoids multiplying variants and does not open the door to XSS.
       - id: compiler
         kind: truefalse
         prompt: The React Compiler can memoize components automatically because it assumes rendering is pure.
         answer: true
         explanation: That is why purity is not about style; it is what enables these optimizations.
+      - id: lift-state
+        kind: single
+        prompt: The search box and the results list, which are siblings, both need the search text. Where does that state live?
+        options:
+          - text: In their common parent, which passes it to both as a prop
+            correct: true
+          - text: Duplicated in each of the two components
+          - text: In a module-level global variable
+          - text: In the DOM, reading the input with querySelector
+        explanation: "It is lifted to the closest common ancestor: a single source of truth."
+      - id: key-scope
+        kind: single
+        prompt: Where must a `key` be unique?
+        options:
+          - text: Among the siblings of the same list
+            correct: true
+          - text: Across the whole application
+          - text: Across the whole file
+          - text: Across every list on the page
+        explanation: Two different lists can use the same ids without any problem.
+      - id: strict-mode
+        kind: single
+        prompt: In development, your components render twice. Why?
+        options:
+          - text: StrictMode does it on purpose to detect impure renders
+            correct: true
+          - text: It is a project configuration error
+          - text: React duplicates the DOM for speed
+          - text: Because the key prop is missing
+        explanation: If a component gives different results when rendered twice, it has side effects in render.
+      - id: fragment
+        kind: single
+        prompt: A component must return a heading and a paragraph without adding an extra `div`. What do you use?
+        options:
+          - text: "A fragment: `<>…</>`"
+            correct: true
+          - text: An array without keys
+          - text: Two consecutive `return` statements
+          - text: An empty `span`
+        explanation: Fragments group elements without adding nodes to the DOM.
+      - id: conditional-zero
+        kind: single
+        prompt: You write `{items.length && <Badge />}` and, with an empty list, a 0 appears on screen. How do you fix it?
+        options:
+          - text: "`{items.length > 0 && <Badge />}`"
+            correct: true
+          - text: "`{items.length || <Badge />}`"
+          - text: Remove the condition
+          - text: Use `key={0}`
+        explanation: With `&&`, React renders the 0 because it is a renderable value; a comparison returns a boolean.
+      - id: jsx-expression
+        kind: single
+        prompt: How do you show a JavaScript variable's value inside JSX?
+        options:
+          - text: "In curly braces: `{total}`"
+            correct: true
+          - text: 'In quotes: `"total"`'
+          - text: With `${total}` outside a template
+          - text: With `document.write(total)`
+        explanation: Curly braces open a JavaScript expression inside JSX.
+      - id: default-props
+        kind: single
+        prompt: What is the modern way to give a prop a default value?
+        options:
+          - text: 'With a default value when destructuring: `function Tag({ currency = "EUR" })`'
+            correct: true
+          - text: By modifying the prop inside the component
+          - text: With a global variable
+          - text: Props cannot have default values
+        explanation: Destructuring defaults are standard JavaScript and easy to read.
+      - id: derived-data
+        kind: multiple
+        prompt: In a store with a search box, which data should NOT be stored as state because it can be computed?
+        options:
+          - text: The filtered product list
+            correct: true
+          - text: The number of results
+            correct: true
+          - text: The cart total
+            correct: true
+          - text: The text the person types in the search box
+        explanation: Whatever is computed from props and state is derived during render.
+      - id: ui-plan
+        kind: order
+        prompt: Put the method for building an interface in React in order.
+        steps:
+          - Break the interface into a component hierarchy
+          - Build a static version with props
+          - Identify the minimal state
+          - Decide which component owns each piece of state
+          - Add the events that update the state
+        explanation: "This is the *Thinking in React* method: structure first, then state, and finally interaction."
+      - id: render-cycle
+        kind: order
+        prompt: Put in order what happens when you change state.
+        steps:
+          - The state setter is called
+          - React calls the component again (render)
+          - React compares the result with the previous one
+          - React applies only the changes to the DOM (commit)
+          - The browser paints the screen
+        explanation: "Rendering is not painting: React computes, compares, and applies only what is needed."
+      - id: compose-fill
+        kind: fill
+        prompt: "In React, components are not inherited: they are ____."
+        accept:
+          - composed
+        explanation: Composition with children and props replaces inheritance.

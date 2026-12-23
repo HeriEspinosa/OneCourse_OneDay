@@ -1,11 +1,12 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Cachea con intención
-    intro: Tu tienda usa Next.js 16 con Cache Components activado.
-    itemsPerAttempt: 5
+    intro: Tu tienda usa Next.js 16 con Cache Components activado. Responde 10 preguntas al azar sobre use cache, cacheLife, cacheTag y revalidación.
+    itemsPerAttempt: 10
     items:
       - id: default-off
         kind: truefalse
@@ -16,56 +17,170 @@ content:
         kind: single
         prompt: Un usuario edita el nombre de su tienda con una Server Action y vuelve a la página. Debe ver el cambio ya. ¿Qué usas?
         options:
-          - { text: '`updateTag(''store'')`', correct: true }
-          - { text: '`revalidateTag(''store'', ''max'')`' }
-          - { text: '`cacheLife(''max'')`' }
-          - { text: 'Esperar a que expire la caché' }
+          - text: "`updateTag('store')`"
+            correct: true
+          - text: "`revalidateTag('store', 'max')`"
+          - text: "`cacheLife('max')`"
+          - text: Esperar a que expire la caché
         explanation: updateTag expira al instante para leer tus propias escrituras; revalidateTag serviría primero el valor viejo.
       - id: catalog
         kind: single
         prompt: Un webhook del ERP avisa (en un Route Handler) que cambiaron precios del catálogo. Unos segundos de datos viejos son aceptables. ¿Qué usas?
         options:
-          - { text: '`revalidateTag(''products'', ''max'')`', correct: true }
-          - { text: '`updateTag(''products'')`' }
-          - { text: 'Desactivar la caché de toda la app' }
-          - { text: 'Reiniciar el servidor' }
+          - text: "`revalidateTag('products', 'max')`"
+            correct: true
+          - text: "`updateTag('products')`"
+          - text: Desactivar la caché de toda la app
+          - text: Reiniciar el servidor
         explanation: updateTag solo funciona en Server Actions; revalidateTag con stale-while-revalidate es ideal aquí.
       - id: cache-key
         kind: truefalse
-        prompt: '`getProducts(''mate'')` y `getProducts(''yerba'')`, ambas con `''use cache''`, comparten la misma entrada de caché.'
+        prompt: "`getProducts('mate')` y `getProducts('yerba')`, ambas con `'use cache'`, comparten la misma entrada de caché."
         answer: false
         explanation: Los argumentos serializados forman parte de la clave; cada categoría tiene su propia entrada.
       - id: cookies
         kind: single
-        prompt: 'Una función cacheada necesita el idioma que guarda una cookie. ¿Cuál es el patrón recomendado?'
+        prompt: Una función cacheada necesita el idioma que guarda una cookie. ¿Cuál es el patrón recomendado?
         options:
-          - { text: 'Leer la cookie fuera y pasar el idioma como argumento', correct: true }
-          - { text: 'Llamar a `cookies()` dentro del ámbito `''use cache''`' }
-          - { text: 'Guardar el idioma en una variable global' }
-          - { text: 'Cachear con `cacheLife(''max'')` para todos' }
+          - text: Leer la cookie fuera y pasar el idioma como argumento
+            correct: true
+          - text: Llamar a `cookies()` dentro del ámbito `'use cache'`
+          - text: Guardar el idioma en una variable global
+          - text: Cachear con `cacheLife('max')` para todos
         explanation: Los datos de la petición se leen fuera de la caché y entran como argumento, así forman parte de la clave.
       - id: suspense
         kind: single
         prompt: Un componente lee `cookies()` para mostrar las preferencias del usuario. ¿Qué hace falta para no bloquear la página?
         options:
-          - { text: 'Envolverlo en `<Suspense>` con un fallback', correct: true }
-          - { text: 'Marcar toda la página con `''use client''`' }
-          - { text: 'Añadir `cacheTag` al componente' }
-          - { text: 'Nada; Next.js lo resuelve solo' }
+          - text: Envolverlo en `<Suspense>` con un fallback
+            correct: true
+          - text: Marcar toda la página con `'use client'`
+          - text: Añadir `cacheTag` al componente
+          - text: Nada; Next.js lo resuelve solo
         explanation: El fallback se incluye en el HTML prerenderizado y la parte dinámica llega en streaming.
       - id: profiles
         kind: multiple
         prompt: ¿Cuáles son perfiles incluidos de `cacheLife`?
         options:
-          - { text: '`hours`', correct: true }
-          - { text: '`days`', correct: true }
-          - { text: '`max`', correct: true }
-          - { text: '`forever`' }
-        explanation: 'Perfiles incluidos: default, seconds, minutes, hours, days, weeks y max.'
+          - text: "`hours`"
+            correct: true
+          - text: "`days`"
+            correct: true
+          - text: "`max`"
+            correct: true
+          - text: "`forever`"
+        explanation: "Perfiles incluidos: default, seconds, minutes, hours, days, weeks y max."
+      - id: enable
+        kind: single
+        prompt: ¿Cómo se activa el modelo de Cache Components?
+        options:
+          - text: "Con `cacheComponents: true` en next.config.ts"
+            correct: true
+          - text: Instalando un paquete aparte
+          - text: Con una variable de entorno NEXT_CACHE
+          - text: Viene activo en todas las versiones antiguas
+        explanation: Con esa opción, nada se cachea salvo lo marcado con use cache.
+      - id: default-profile
+        kind: single
+        prompt: Una función tiene `use cache` pero ningún `cacheLife`. ¿Qué perfil se aplica?
+        options:
+          - text: El perfil default
+            correct: true
+          - text: "max: nunca caduca"
+          - text: "Ninguno: no se cachea"
+          - text: seconds
+        explanation: La documentación recomienda declarar siempre el cacheLife para que la duración sea explícita.
+      - id: revalidate-path
+        kind: single
+        prompt: ¿Qué hace `revalidatePath('/products')`?
+        options:
+          - text: Invalida la caché asociada a esa ruta
+            correct: true
+          - text: Borra la ruta del sitio
+          - text: Redirige a /products
+          - text: Cachea la ruta para siempre
+        explanation: Invalida por ruta; cacheTag permite invalidar por datos en cualquier ruta que los use.
+      - id: tag-design
+        kind: single
+        prompt: La ficha del producto 42 y el listado usan los mismos datos. ¿Qué etiquetas pones?
+        options:
+          - text: "`products` en el listado y `product:42` más `products` en la ficha"
+            correct: true
+          - text: Una etiqueta distinta aleatoria en cada render
+          - text: "Ninguna: basta con cacheLife"
+          - text: Una sola etiqueta global para todo el sitio
+        explanation: Etiquetas por colección y por entidad permiten invalidar con precisión.
+      - id: user-data
+        kind: single
+        prompt: Una función cacheada lee la sesión por su cuenta y devuelve los pedidos del usuario. ¿Qué riesgo hay?
+        options:
+          - text: Que usuarios distintos compartan la misma entrada de caché
+            correct: true
+          - text: Ninguno, la sesión se incluye sola en la clave
+          - text: Que la página cargue más rápido
+          - text: Que falle el build siempre
+        explanation: El identificador del usuario debe entrar como argumento para formar parte de la clave.
+      - id: stale-while
+        kind: single
+        prompt: ¿Qué significa stale-while-revalidate?
+        options:
+          - text: Servir el dato viejo mientras se regenera uno nuevo en segundo plano
+            correct: true
+          - text: Esperar siempre a datos frescos
+          - text: Borrar la caché en cada petición
+          - text: Cachear solo en el navegador
+        explanation: "Es el comportamiento de revalidateTag con un perfil: rápido para el usuario, con datos un poco atrasados."
+      - id: dynamic-apis
+        kind: multiple
+        prompt: ¿Qué APIs dependen de cada petición y no deben leerse dentro de use cache?
+        options:
+          - text: cookies()
+            correct: true
+          - text: headers()
+            correct: true
+          - text: searchParams
+            correct: true
+          - text: Una constante importada de un archivo
+        explanation: Se leen fuera de la caché y se pasan como argumento.
+      - id: mutation-flow
+        kind: order
+        prompt: Ordena el flujo tras guardar un cambio con una Server Action.
+        steps:
+          - Validar y autorizar la petición
+          - Escribir en la base de datos
+          - Invalidar la etiqueta afectada con updateTag
+          - Redirigir o devolver el estado de éxito
+          - La siguiente lectura obtiene datos frescos
+        explanation: Invalidar antes de responder garantiza que el usuario vea su cambio.
+      - id: cache-design
+        kind: order
+        prompt: Ordena el diseño de la caché de una página.
+        steps:
+          - Identificar qué datos son iguales para todos los visitantes
+          - Marcar esas funciones con use cache
+          - Asignar cacheLife según cuánto pueden envejecer
+          - Etiquetar con cacheTag
+          - Envolver en Suspense las partes que dependen de la petición
+        explanation: Primero se decide qué es compartible y después cuánto dura y cómo se invalida.
+      - id: directive-cache-fill
+        kind: fill
+        prompt: La directiva que marca una función o componente como cacheable en Next.js 16 es ____.
+        accept:
+          - use cache
+          - "'use cache'"
+          - '"use cache"'
+        explanation: Sin ella, el acceso a datos es dinámico por defecto con Cache Components.
+      - id: tag-fill
+        kind: fill
+        prompt: La función que asigna una etiqueta a una entrada de caché para invalidarla después es ____.
+        accept:
+          - cacheTag
+          - cacheTag()
+        explanation: Después se invalida con updateTag o revalidateTag.
   en:
     title: Cache on purpose
-    intro: Your store runs Next.js 16 with Cache Components enabled.
-    itemsPerAttempt: 5
+    intro: Your store uses Next.js 16 with Cache Components enabled. Answer 10 random questions on use cache, cacheLife, cacheTag, and revalidation.
+    itemsPerAttempt: 10
     items:
       - id: default-off
         kind: truefalse
@@ -76,49 +191,163 @@ content:
         kind: single
         prompt: A user edits their store name with a Server Action and returns to the page. They must see the change right away. What do you use?
         options:
-          - { text: '`updateTag(''store'')`', correct: true }
-          - { text: '`revalidateTag(''store'', ''max'')`' }
-          - { text: '`cacheLife(''max'')`' }
-          - { text: 'Wait for the cache to expire' }
+          - text: "`updateTag('store')`"
+            correct: true
+          - text: "`revalidateTag('store', 'max')`"
+          - text: "`cacheLife('max')`"
+          - text: Wait for the cache to expire
         explanation: updateTag expires instantly for read-your-own-writes; revalidateTag would serve the old value first.
       - id: catalog
         kind: single
         prompt: An ERP webhook (in a Route Handler) reports that catalog prices changed. A few seconds of stale data are acceptable. What do you use?
         options:
-          - { text: '`revalidateTag(''products'', ''max'')`', correct: true }
-          - { text: '`updateTag(''products'')`' }
-          - { text: 'Disable caching for the whole app' }
-          - { text: 'Restart the server' }
+          - text: "`revalidateTag('products', 'max')`"
+            correct: true
+          - text: "`updateTag('products')`"
+          - text: Disable caching for the whole app
+          - text: Restart the server
         explanation: updateTag only works in Server Actions; revalidateTag with stale-while-revalidate fits here.
       - id: cache-key
         kind: truefalse
-        prompt: '`getProducts(''mate'')` and `getProducts(''tea'')`, both with `''use cache''`, share the same cache entry.'
+        prompt: "`getProducts('mate')` and `getProducts('tea')`, both with `'use cache'`, share the same cache entry."
         answer: false
         explanation: Serialized arguments are part of the key; each category gets its own entry.
       - id: cookies
         kind: single
-        prompt: 'A cached function needs the language stored in a cookie. What is the recommended pattern?'
+        prompt: A cached function needs the language stored in a cookie. What is the recommended pattern?
         options:
-          - { text: 'Read the cookie outside and pass the language as an argument', correct: true }
-          - { text: 'Call `cookies()` inside the `''use cache''` scope' }
-          - { text: 'Store the language in a global variable' }
-          - { text: 'Cache with `cacheLife(''max'')` for everyone' }
+          - text: Read the cookie outside and pass the language as an argument
+            correct: true
+          - text: Call `cookies()` inside the `'use cache'` scope
+          - text: Store the language in a global variable
+          - text: Cache with `cacheLife('max')` for everyone
         explanation: Request data is read outside the cache and passed in as an argument, so it becomes part of the key.
       - id: suspense
         kind: single
         prompt: A component reads `cookies()` to show the user's preferences. What is needed so it does not block the page?
         options:
-          - { text: 'Wrap it in `<Suspense>` with a fallback', correct: true }
-          - { text: 'Mark the whole page with `''use client''`' }
-          - { text: 'Add `cacheTag` to the component' }
-          - { text: 'Nothing; Next.js handles it' }
+          - text: Wrap it in `<Suspense>` with a fallback
+            correct: true
+          - text: Mark the whole page with `'use client'`
+          - text: Add `cacheTag` to the component
+          - text: Nothing; Next.js handles it
         explanation: The fallback ships in the prerendered HTML and the dynamic part streams in.
       - id: profiles
         kind: multiple
         prompt: Which are built-in `cacheLife` profiles?
         options:
-          - { text: '`hours`', correct: true }
-          - { text: '`days`', correct: true }
-          - { text: '`max`', correct: true }
-          - { text: '`forever`' }
-        explanation: 'Built-in profiles: default, seconds, minutes, hours, days, weeks and max.'
+          - text: "`hours`"
+            correct: true
+          - text: "`days`"
+            correct: true
+          - text: "`max`"
+            correct: true
+          - text: "`forever`"
+        explanation: "Built-in profiles: default, seconds, minutes, hours, days, weeks and max."
+      - id: enable
+        kind: single
+        prompt: How is the Cache Components model enabled?
+        options:
+          - text: "With `cacheComponents: true` in next.config.ts"
+            correct: true
+          - text: By installing a separate package
+          - text: With a NEXT_CACHE environment variable
+          - text: It is on in every old version
+        explanation: With that option, nothing is cached except what is marked with use cache.
+      - id: default-profile
+        kind: single
+        prompt: A function has `use cache` but no `cacheLife`. Which profile applies?
+        options:
+          - text: The default profile
+            correct: true
+          - text: "max: it never expires"
+          - text: "None: it is not cached"
+          - text: seconds
+        explanation: The documentation recommends always declaring cacheLife so the duration is explicit.
+      - id: revalidate-path
+        kind: single
+        prompt: What does `revalidatePath('/products')` do?
+        options:
+          - text: It invalidates the cache associated with that route
+            correct: true
+          - text: It deletes the route from the site
+          - text: It redirects to /products
+          - text: It caches the route forever
+        explanation: It invalidates by route; cacheTag lets you invalidate by data on any route that uses it.
+      - id: tag-design
+        kind: single
+        prompt: Product 42's page and the listing use the same data. Which tags do you add?
+        options:
+          - text: "`products` on the listing, and `product:42` plus `products` on the product page"
+            correct: true
+          - text: A different random tag on every render
+          - text: "None: cacheLife is enough"
+          - text: A single global tag for the whole site
+        explanation: Per-collection and per-entity tags allow precise invalidation.
+      - id: user-data
+        kind: single
+        prompt: A cached function reads the session by itself and returns the user's orders. What is the risk?
+        options:
+          - text: Different users sharing the same cache entry
+            correct: true
+          - text: None; the session is added to the key automatically
+          - text: The page loading faster
+          - text: The build always failing
+        explanation: The user identifier must come in as an argument to be part of the key.
+      - id: stale-while
+        kind: single
+        prompt: What does stale-while-revalidate mean?
+        options:
+          - text: Serving the old value while a new one is regenerated in the background
+            correct: true
+          - text: Always waiting for fresh data
+          - text: Clearing the cache on every request
+          - text: Caching only in the browser
+        explanation: "It is revalidateTag's behavior with a profile: fast for the user, with slightly older data."
+      - id: dynamic-apis
+        kind: multiple
+        prompt: Which APIs depend on each request and must not be read inside use cache?
+        options:
+          - text: cookies()
+            correct: true
+          - text: headers()
+            correct: true
+          - text: searchParams
+            correct: true
+          - text: A constant imported from a file
+        explanation: They are read outside the cache and passed as arguments.
+      - id: mutation-flow
+        kind: order
+        prompt: Put in order the flow after saving a change with a Server Action.
+        steps:
+          - Validate and authorize the request
+          - Write to the database
+          - Invalidate the affected tag with updateTag
+          - Redirect or return the success state
+          - The next read gets fresh data
+        explanation: Invalidating before responding guarantees the user sees their change.
+      - id: cache-design
+        kind: order
+        prompt: Put in order the design of a page's cache.
+        steps:
+          - Identify which data is the same for every visitor
+          - Mark those functions with use cache
+          - Set cacheLife based on how stale they may get
+          - Tag them with cacheTag
+          - Wrap request-dependent parts in Suspense
+        explanation: First decide what is shareable, then how long it lasts and how it is invalidated.
+      - id: directive-cache-fill
+        kind: fill
+        prompt: The directive that marks a function or component as cacheable in Next.js 16 is ____.
+        accept:
+          - use cache
+          - "'use cache'"
+          - '"use cache"'
+        explanation: Without it, data access is dynamic by default with Cache Components.
+      - id: tag-fill
+        kind: fill
+        prompt: The function that assigns a tag to a cache entry so it can be invalidated later is ____.
+        accept:
+          - cacheTag
+          - cacheTag()
+        explanation: It is then invalidated with updateTag or revalidateTag.

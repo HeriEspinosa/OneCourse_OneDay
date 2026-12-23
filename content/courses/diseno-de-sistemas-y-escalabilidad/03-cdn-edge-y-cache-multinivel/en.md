@@ -2,48 +2,88 @@
 title: L4/L7 load balancers, CDN and multi-tier caching
 slug: l4-l7-load-balancers-cdn-and-multi-tier-caching
 objective: Design L4/L7 load balancing, edge CDN caching, invalidation, stale-while-revalidate and origin shield to protect origins.
-minutes: 45
+minutes: 50
 ---
 
-## L4 versus L7 load balancers
+## The real-world situation
 
-Incoming traffic passes through load balancers operating at distinct layers of the OSI stack:
+A digital newspaper gets 3,000 requests per second on a normal day and 50,000 when big news breaks. Last time, when the home page expired on the CDN, hundreds of points of presence queried the origin at once, the database saturated, and the site went down for 12 minutes right at peak audience. You are asked for a delivery architecture that absorbs those spikes without the origin noticing the difference.
 
-| Dimension | L4 load balancer (transport) | L7 load balancer (application) |
+## The concept
+
+**L4 versus L7 load balancers.** All traffic enters through load balancers that operate at different layers:
+
+| Dimension | L4 (transport) | L7 (application) |
 |---|---|---|
-| **Protocol** | TCP / UDP (IP + port) | HTTP/1.1, HTTP/2, HTTP/3 (QUIC) |
-| **TLS handling** | Pass-through (no decryption) | Terminates TLS and inspects headers |
-| **Routing criteria** | IP/port tuple hash | URL path (`/api/v2`), host, cookies, JWT |
-| **Strength** | Minimal latency, DDoS absorption and millions of sockets | Canary splits, WAF, rate limiting, HTTP pooling |
+| Protocol | TCP / UDP | HTTP/1.1, HTTP/2, HTTP/3 (QUIC) |
+| TLS | Passes it through without decrypting | Terminates it and inspects headers |
+| Routing | IP and port | Path, host, cookies, tokens |
+| Strength | Minimal latency, DDoS absorption | Canaries, WAF, rate limits, health checks |
 
-Large-scale architectures pair both: an **Anycast L4** tier absorbs raw network floods at the edge and forwards streams to **L7** load balancers enforcing HTTP routing and security rules.
+Large systems chain them: an L4 with **Anycast**, the same IP announced from many points, absorbs traffic at the edge and spreads it to L7 load balancers, which remove sick instances thanks to health checks. **HTTP/3**, over QUIC, speeds up mobile connections and avoids head-of-line blocking.
 
-## Multi-tier caching and Origin Shield
+**Multi-tier caching and Origin Shield.** The fastest request is the one that never reaches the database:
 
-The fastest request is the one that never reaches your database. A multi-tier cache filters traffic across four progressive layers:
+1. **Browser cache:** `Cache-Control: public, max-age=300` serves in 0 ms from the device.
+2. **CDN points of presence:** they serve static assets and cacheable responses in under 20 ms. `s-maxage` sets the TTL for shared caches without changing the browser's.
+3. **Origin Shield:** an intermediate layer in front of the origin. With **request collapsing**, concurrent requests from 200 points of presence for the same object merge into **a single** origin request.
+4. **Application cache:** in-process memory (L1) in front of a shared cluster (L2) on **Valkey** or **Redis**, with the cache-aside pattern: look in the cache and, on a miss, read the database and store the result. On update, write to the database and then **delete** the key.
 
-1. **Browser cache:** responses carrying `Cache-Control: public, max-age=300` serve in 0 ms from local memory or disk.
-2. **CDN Edge PoPs:** hundreds of global points of presence serve static assets and cacheable API payloads under 20 ms. The `s-maxage` directive sets a dedicated TTL for shared caches without altering browser `max-age`.
-3. **Origin Shield:** a consolidated mid-tier cache sitting directly in front of your origin. Without it, when a homepage expires across 200 PoPs, all 200 edge nodes query your origin simultaneously. With an Origin Shield and **request collapsing**, those 200 concurrent misses merge into **one single origin fetch**, slashing both origin CPU and cloud egress spend.
-4. **Application cache (L1 + L2):** in-process memory (L1) fronting a distributed store (L2) on **Valkey** (permissive BSD 3-Clause license under the Linux Foundation) or **Redis 8** (tri-license AGPLv3/RSALv2/SSPLv1), shielding PostgreSQL from repetitive dynamic reads.
+Only misses reach the origin: with 100,000 requests per minute, a 90% hit ratio lets 10,000 through; a 99% one, only 1,000.
 
-## Invalidation and stale-while-revalidate
-
-Poor invalidation causes either stale data or origin-crushing cache stampedes. Combine three patterns based on resource volatility:
+**Invalidation without stampedes:**
 
 ```http
 Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=600, stale-if-error=3600
-Surrogate-Key: product-42 category-audio
-ETag: "v9-8f3a2c"
+Surrogate-Key: article-42 section-economy
 ```
 
-- **Content-hashed immutable assets** (`/app.8f3a2c.js` + `max-age=31536000, immutable`): require zero purging because every release changes the filename.
-- **Surrogate keys (cache tags):** tag HTML pages and JSON endpoints by entity (`product-42`) so price updates purge only affected objects without flushing the entire CDN.
-- **`stale-while-revalidate` (RFC 5861) and `stale-if-error`:** once `s-maxage` expires, the edge serves the cached copy immediately during the `stale-while-revalidate` window while refreshing one copy asynchronously in the background. Expiration P99 spikes disappear and brief origin outages stay invisible to users.
+- **Immutable hashed assets** (`/app.8f3a2c.js` with `max-age=31536000, immutable`): they never need purging.
+- **Surrogate keys:** tag responses by entity to purge only what is affected when a story changes.
+- **`stale-while-revalidate` and `stale-if-error`** (RFC 5861): on expiry, the edge serves the previous copy while regenerating a single one in the background, and it survives brief origin outages.
+- **Jittered TTLs and a single regeneration per key** keep many hot keys from expiring at once.
 
-:::callout[Watch Vary and private responses on a CDN]{type="warning"}
-Always mark authenticated endpoints `Cache-Control: private, no-store` to prevent cross-user data leaks. On public routes, avoid `Vary: Cookie` or `Vary: User-Agent`: their huge cardinality fragments cache keys and crashes hit ratios toward 0%.
+**Never cache private data in a shared cache.** Authenticated endpoints carry `private, no-store`, and public routes avoid `Vary: Cookie`, which fragments the cache until the hit ratio collapses. Personal content is loaded separately, from the client or with an edge function.
+
+## Worked example
+
+**Step 1. Assets.** JavaScript, CSS, and images carry a hash in their names and a one-year cache.
+
+**Step 2. Home page and articles.** `s-maxage=60` with `stale-while-revalidate=600`: the home page refreshes every minute without anyone waiting for regeneration.
+
+**Step 3. Origin Shield.** It is enabled with request collapsing. When the home page expires, the origin gets one request instead of 200.
+
+**Step 4. Precise purges.** When a story is corrected, its surrogate key is purged; the rest of the CDN stays intact.
+
+**Step 5. Result.** During the next big story, at 50,000 requests per second, the hit ratio is 99.2%, and the origin receives about 400 requests per second.
+
+## Common mistakes and anti-patterns
+
+| Mistake | How to spot it | How to fix it |
+|---|---|---|
+| Origin exposed to every PoP | Spikes when popular objects expire | Origin Shield with request collapsing |
+| Identical TTLs | Many keys expire at once | Random jitter and stale-while-revalidate |
+| Purging the whole CDN on every deploy | A storm against the origin | Hashed assets and surrogate keys |
+| Private data on the CDN | Users seeing other people's data | `private, no-store` |
+| `Vary: Cookie` on public routes | A hit ratio close to zero | Separate the personal parts |
+| Writing to the cache before the database | Stale data after a race | Write to the database and delete the key |
+
+## Professional judgment
+
+- **Each layer filters for the next.** The goal is for the database to see a tiny fraction of the traffic.
+- **Invalidation is part of the design.** Decide how and when each type of content is purged.
+- **A slightly old copy beats none.** stale-while-revalidate turns outages into delays of seconds.
+- **Measure the hit ratio per layer.** It is the indicator that says the most about delivery health.
+
+## Checklist
+
+- [ ] Static assets carry a hash and a long, immutable cache.
+- [ ] Public responses use `s-maxage` and `stale-while-revalidate`.
+- [ ] Origin Shield is active with request collapsing.
+- [ ] Purges use surrogate keys, not full flushes.
+- [ ] Private data is never cached in shared layers.
+- [ ] The application cache avoids stampedes with jitter and a single regeneration.
+
+:::callout[Key idea]{type="key"}
+A good delivery architecture filters traffic layer by layer: browser, CDN, Origin Shield, and application cache. With immutable assets, precise purges, stale-while-revalidate, and request collapsing, a spike of 50,000 requests per second reaches the origin as a few hundred.
 :::
-
-- `✗` Exposing your origin directly to 200 CDN PoPs without an Origin Shield or `stale-while-revalidate`.
-- `✓` Combining immutable hashed assets, `s-maxage` + `stale-while-revalidate`, surrogate-key purging and an Origin Shield with request collapsing.

@@ -1,0 +1,97 @@
+type: CODE
+shared:
+  language: javascript
+  entry: matchRoute
+  visibleTests:
+    - name: Segmentos dinámicos
+      args: ['/shop/[category]/[id]', '/shop/mate/42']
+      expected: { category: mate, id: '42' }
+    - name: Catch-all con varios segmentos
+      args: ['/docs/[...slug]', '/docs/guides/cache/tags']
+      expected: { slug: [guides, cache, tags] }
+    - name: Catch-all opcional sin segmentos
+      args: ['/blog/[[...slug]]', '/blog']
+      expected: {}
+    - name: Sobra un segmento y no coincide
+      args: ['/shop/[id]', '/shop/42/reviews']
+      expected: null
+    - name: Segmento estático distinto
+      args: ['/about', '/contact']
+      expected: null
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values: ['/shop/[category]/[id]', '/shop/[id]', '/docs/[...slug]', '/blog/[[...slug]]', '/about', '/shop/sale']
+      - type: pick
+        values: ['/shop/mate/42', '/shop/sale', '/shop/7', '/docs/intro', '/docs/a/b/c', '/blog', '/blog/2026/12/', '/about', '/shop', '/docs']
+    edgeCases:
+      - args: ['/', '/']
+      - args: ['/docs/[...slug]', '/docs']
+      - args: ['/shop/[id]', '/shop/42/']
+      - args: ['/shop/[category]/[id]', '/shop/mate']
+    reference: |
+      function matchRoute(pattern, path) {
+        const split = (value) => value.split('/').filter((part) => part !== '');
+        const parts = split(pattern);
+        const segments = split(path);
+        const params = {};
+        for (let i = 0; i < parts.length; i++) {
+          const part = parts[i];
+          const optional = part.startsWith('[[...') && part.endsWith(']]');
+          if (optional || (part.startsWith('[...') && part.endsWith(']'))) {
+            const name = optional ? part.slice(5, -2) : part.slice(4, -1);
+            const rest = segments.slice(i);
+            if (rest.length === 0 && !optional) return null;
+            if (rest.length > 0) params[name] = rest;
+            return params;
+          }
+          if (i >= segments.length) return null;
+          if (part.startsWith('[') && part.endsWith(']')) params[part.slice(1, -1)] = segments[i];
+          else if (part !== segments[i]) return null;
+        }
+        return segments.length === parts.length ? params : null;
+      }
+content:
+  es:
+    title: El enrutador de la carpeta app
+    instructions: |
+      **Contexto:** el equipo de plataforma está migrando una tienda a Next.js y necesita un script que compruebe, antes del despliegue, a qué ruta del App Router corresponde cada URL antigua del sitio. Para eso hace falta reproducir cómo Next.js empareja los segmentos dinámicos.
+
+      Implementa `matchRoute(pattern, path)`, donde `pattern` es la ruta de una carpeta de `app` (por ejemplo `/shop/[category]/[id]`) y `path` es una URL (por ejemplo `/shop/mate/42`).
+
+      **Requisitos:**
+
+      1. Divide ambos por `/` e **ignora los segmentos vacíos**, de modo que `/shop/42/` equivale a `/shop/42` y `/` no tiene segmentos.
+      2. Un segmento estático, como `shop`, debe coincidir exactamente.
+      3. `[nombre]` coincide con **un** segmento y lo guarda como texto en `params.nombre`.
+      4. `[...nombre]` (catch-all) solo aparece al final y coincide con **uno o más** segmentos restantes, que se guardan como array.
+      5. `[[...nombre]]` (catch-all opcional) coincide con **cero o más** segmentos. Si no queda ninguno, **no incluyas** la clave.
+      6. Si la URL tiene segmentos de más o de menos, devuelve `null`. Si coincide, devuelve el objeto `params`, que puede estar vacío.
+    starter: |
+      function matchRoute(pattern, path) {
+        // Divide pattern y path en segmentos sin vacíos,
+        // recórrelos en paralelo y construye params.
+        // Devuelve null si no coinciden.
+      }
+  en:
+    title: The app folder router
+    instructions: |
+      **Context:** the platform team is migrating a store to Next.js and needs a script that checks, before deployment, which App Router route each of the site's old URLs maps to. That requires reproducing how Next.js matches dynamic segments.
+
+      Implement `matchRoute(pattern, path)`, where `pattern` is the path of an `app` folder (for example `/shop/[category]/[id]`) and `path` is a URL (for example `/shop/mate/42`).
+
+      **Requirements:**
+
+      1. Split both by `/` and **ignore empty segments**, so `/shop/42/` is the same as `/shop/42` and `/` has no segments.
+      2. A static segment, such as `shop`, must match exactly.
+      3. `[name]` matches **one** segment and stores it as text in `params.name`.
+      4. `[...name]` (catch-all) only appears at the end and matches **one or more** remaining segments, stored as an array.
+      5. `[[...name]]` (optional catch-all) matches **zero or more** segments. If none remain, **do not include** the key.
+      6. If the URL has too many or too few segments, return `null`. If it matches, return the `params` object, which may be empty.
+    starter: |
+      function matchRoute(pattern, path) {
+        // Split pattern and path into non-empty segments,
+        // walk them in parallel and build params.
+        // Return null if they do not match.
+      }

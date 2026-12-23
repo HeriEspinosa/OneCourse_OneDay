@@ -1,47 +1,55 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: El verbo correcto
-    intro: Elige como lo haría un equipo que respeta RFC 9110.
-    itemsPerAttempt: 5
+    intro: Diseñas la API de pedidos de una tienda que usarán una app móvil y tres socios. Responde 10 preguntas al azar sobre métodos HTTP, seguridad, idempotencia y reintentos según RFC 9110.
+    itemsPerAttempt: 10
     items:
       - id: create
         kind: single
         prompt: Quieres crear un pedido nuevo y que el servidor le asigne el id. ¿Qué petición usas?
         options:
-          - { text: '`POST /orders`', correct: true }
-          - { text: '`PUT /orders`' }
-          - { text: '`GET /orders/create`' }
-          - { text: '`POST /createOrder`' }
+          - text: "`POST /orders`"
+            correct: true
+          - text: "`PUT /orders`"
+          - text: "`GET /orders/create`"
+          - text: "`POST /createOrder`"
         explanation: POST crea un recurso dentro de la colección y el servidor decide su id.
       - id: replace
         kind: single
         prompt: Quieres reemplazar por completo la dirección del cliente 7 con la que envías. ¿Qué método usas sobre `/customers/7/address`?
         options:
-          - { text: '`PUT`', correct: true }
-          - { text: '`POST`' }
-          - { text: '`GET`' }
-          - { text: '`PATCH`, porque cambia todo' }
+          - text: "`PUT`"
+            correct: true
+          - text: "`POST`"
+          - text: "`GET`"
+          - text: "`PATCH`, porque cambia todo"
         explanation: PUT reemplaza el recurso completo en esa URL y es idempotente.
       - id: idempotent
         kind: multiple
         prompt: Según RFC 9110, ¿qué métodos son idempotentes?
         options:
-          - { text: '`GET`', correct: true }
-          - { text: '`PUT`', correct: true }
-          - { text: '`DELETE`', correct: true }
-          - { text: '`POST`' }
+          - text: "`GET`"
+            correct: true
+          - text: "`PUT`"
+            correct: true
+          - text: "`DELETE`"
+            correct: true
+          - text: "`POST`"
         explanation: GET, HEAD, PUT, DELETE, OPTIONS y TRACE son idempotentes; POST no, y PATCH no está garantizado.
       - id: safe
         kind: multiple
         prompt: ¿Qué métodos son «seguros» (no pretenden modificar el servidor)?
         options:
-          - { text: '`GET`', correct: true }
-          - { text: '`HEAD`', correct: true }
-          - { text: '`DELETE`' }
-          - { text: '`PATCH`' }
+          - text: "`GET`"
+            correct: true
+          - text: "`HEAD`"
+            correct: true
+          - text: "`DELETE`"
+          - text: "`PATCH`"
         explanation: Los métodos seguros son GET, HEAD, OPTIONS y TRACE.
       - id: delete-twice
         kind: truefalse
@@ -50,12 +58,13 @@ content:
         explanation: La idempotencia se refiere al estado del servidor, no a que la respuesta sea idéntica.
       - id: retry
         kind: single
-        prompt: 'Un `POST /payments` se queda sin respuesta por un corte de red. ¿Cuál es la forma profesional de reintentar sin cobrar dos veces?'
+        prompt: Un `POST /payments` se queda sin respuesta por un corte de red. ¿Cuál es la forma profesional de reintentar sin cobrar dos veces?
         options:
-          - { text: 'Reenviar con la misma cabecera `Idempotency-Key` para que el servidor detecte el duplicado', correct: true }
-          - { text: 'Cambiar a GET, que es idempotente' }
-          - { text: 'Reintentar hasta tres veces sin más' }
-          - { text: 'No reintentar nunca un pago' }
+          - text: Reenviar con la misma cabecera `Idempotency-Key` para que el servidor detecte el duplicado
+            correct: true
+          - text: Cambiar a GET, que es idempotente
+          - text: Reintentar hasta tres veces sin más
+          - text: No reintentar nunca un pago
         explanation: La clave de idempotencia permite reintentar con seguridad operaciones no idempotentes.
       - id: get-link
         kind: truefalse
@@ -66,51 +75,153 @@ content:
         kind: single
         prompt: Solo quieres cambiar el campo `status` de un pedido, sin enviar el resto. ¿Qué método encaja?
         options:
-          - { text: '`PATCH /orders/42`', correct: true }
-          - { text: '`PUT /orders/42` con solo el campo status' }
-          - { text: '`GET /orders/42?status=paid`' }
-          - { text: '`DELETE /orders/42/status`' }
+          - text: "`PATCH /orders/42`"
+            correct: true
+          - text: "`PUT /orders/42` con solo el campo status"
+          - text: "`GET /orders/42?status=paid`"
+          - text: "`DELETE /orders/42/status`"
         explanation: PATCH aplica una modificación parcial; un PUT con datos incompletos borraría los demás campos.
+      - id: head
+        kind: single
+        prompt: La app quiere saber si un catálogo de 40 MB cambió sin descargarlo. ¿Qué método usa?
+        options:
+          - text: "`HEAD`, que devuelve solo las cabeceras, como el ETag o la fecha de modificación"
+            correct: true
+          - text: "`GET` con el cuerpo completo"
+          - text: "`POST` a /catalog/check"
+          - text: "`OPTIONS`"
+        explanation: HEAD es seguro e idempotente y evita transferir el cuerpo.
+      - id: options
+        kind: single
+        prompt: Antes de un `PUT` desde otro dominio, el navegador envía una petición automática. ¿Con qué método?
+        options:
+          - text: "`OPTIONS`, la petición previa (preflight) de CORS"
+            correct: true
+          - text: "`HEAD`"
+          - text: "`GET`"
+          - text: "`TRACE`"
+        explanation: El servidor responde qué métodos y cabeceras permite a ese origen.
+      - id: merge-patch
+        kind: single
+        prompt: 'Con JSON Merge Patch (`application/merge-patch+json`), ¿qué hace enviar `{ "phone": null }`?'
+        options:
+          - text: Elimina el campo phone del recurso
+            correct: true
+          - text: Guarda el texto «null» en phone
+          - text: No cambia nada
+          - text: Borra el recurso completo
+        explanation: En Merge Patch (RFC 7396), null significa eliminar el campo; los campos ausentes no se tocan.
+      - id: put-missing
+        kind: single
+        prompt: Un `PUT /users/7` llega sin el campo `phone`. Con la semántica de reemplazo completo de PUT, ¿qué pasa con el teléfono?
+        options:
+          - text: Desaparece o vuelve a su valor por defecto, porque PUT sustituye el recurso entero
+            correct: true
+          - text: Se conserva el valor anterior
+          - text: El servidor debe responder 500
+          - text: Se duplica el usuario
+        explanation: Para modificar solo algunos campos se usa PATCH.
+      - id: cancel
+        kind: single
+        prompt: ¿Cómo modelas «cancelar un pedido» en una API REST?
+        options:
+          - text: "`PATCH /orders/42` con el nuevo estado, o un `POST` a un subrecurso de acción como `/orders/42/cancellation`"
+            correct: true
+          - text: "`GET /orders/42/cancel`"
+          - text: "`DELETE /orders` con el id en el cuerpo"
+          - text: "`POST /cancelOrder?id=42`"
+        explanation: Cancelar cambia el estado, así que nunca usa GET; la URL sigue nombrando recursos.
+      - id: cacheable
+        kind: single
+        prompt: ¿Qué respuestas pueden guardar por defecto las cachés del navegador y de los CDN?
+        options:
+          - text: Las de `GET` y `HEAD`, según sus cabeceras de caché
+            correct: true
+          - text: Las de `POST` siempre
+          - text: Las de `DELETE`
+          - text: Ninguna
+        explanation: Los métodos seguros son los candidatos naturales a la caché.
+      - id: request-flow
+        kind: order
+        prompt: Ordena lo que ocurre en una petición HTTPS.
+        steps:
+          - Resolver el nombre del servidor con DNS
+          - Abrir la conexión y negociar TLS
+          - Enviar el método, la URL, las cabeceras y el cuerpo
+          - El servidor procesa la petición
+          - Recibir el código de estado, las cabeceras y el cuerpo
+        explanation: Con HTTP/2 y HTTP/3 la conexión se reutiliza para muchas peticiones.
+      - id: idempotency-key
+        kind: order
+        prompt: Ordena cómo un `Idempotency-Key` evita cobrar dos veces.
+        steps:
+          - El cliente genera una clave única para la operación
+          - Envía el POST con la cabecera Idempotency-Key
+          - El servidor comprueba si ya vio esa clave
+          - Si es nueva, procesa el cobro y guarda la respuesta con la clave
+          - Ante un reintento, devuelve la respuesta guardada sin volver a cobrar
+        explanation: La clave convierte un POST en una operación segura de reintentar.
+      - id: idem-fill
+        kind: fill
+        prompt: La cabecera que envían muchas APIs de pago para que un POST se pueda reintentar sin duplicar el cobro es ____.
+        accept:
+          - Idempotency-Key
+        explanation: El servidor guarda la respuesta asociada a cada clave durante un tiempo.
+      - id: rfc-fill
+        kind: fill
+        prompt: El número del RFC que define la semántica actual de HTTP es ____.
+        accept:
+          - "9110"
+          - RFC 9110
+          - rfc9110
+        explanation: Publicado en 2022, reúne métodos, códigos de estado y cabeceras.
   en:
     title: The right verb
-    intro: Choose as a team that respects RFC 9110 would.
-    itemsPerAttempt: 5
+    intro: You are designing a store's orders API that a mobile app and three partners will use. Answer 10 random questions on HTTP methods, safety, idempotency and retries per RFC 9110.
+    itemsPerAttempt: 10
     items:
       - id: create
         kind: single
         prompt: You want to create a new order and have the server assign its id. Which request do you use?
         options:
-          - { text: '`POST /orders`', correct: true }
-          - { text: '`PUT /orders`' }
-          - { text: '`GET /orders/create`' }
-          - { text: '`POST /createOrder`' }
+          - text: "`POST /orders`"
+            correct: true
+          - text: "`PUT /orders`"
+          - text: "`GET /orders/create`"
+          - text: "`POST /createOrder`"
         explanation: POST creates a resource inside the collection and the server decides its id.
       - id: replace
         kind: single
         prompt: You want to fully replace customer 7's address with the one you send. Which method do you use on `/customers/7/address`?
         options:
-          - { text: '`PUT`', correct: true }
-          - { text: '`POST`' }
-          - { text: '`GET`' }
-          - { text: '`PATCH`, because everything changes' }
+          - text: "`PUT`"
+            correct: true
+          - text: "`POST`"
+          - text: "`GET`"
+          - text: "`PATCH`, because everything changes"
         explanation: PUT replaces the whole resource at that URL and is idempotent.
       - id: idempotent
         kind: multiple
         prompt: According to RFC 9110, which methods are idempotent?
         options:
-          - { text: '`GET`', correct: true }
-          - { text: '`PUT`', correct: true }
-          - { text: '`DELETE`', correct: true }
-          - { text: '`POST`' }
+          - text: "`GET`"
+            correct: true
+          - text: "`PUT`"
+            correct: true
+          - text: "`DELETE`"
+            correct: true
+          - text: "`POST`"
         explanation: GET, HEAD, PUT, DELETE, OPTIONS and TRACE are idempotent; POST is not, and PATCH is not guaranteed.
       - id: safe
         kind: multiple
         prompt: Which methods are "safe" (not meant to modify the server)?
         options:
-          - { text: '`GET`', correct: true }
-          - { text: '`HEAD`', correct: true }
-          - { text: '`DELETE`' }
-          - { text: '`PATCH`' }
+          - text: "`GET`"
+            correct: true
+          - text: "`HEAD`"
+            correct: true
+          - text: "`DELETE`"
+          - text: "`PATCH`"
         explanation: The safe methods are GET, HEAD, OPTIONS and TRACE.
       - id: delete-twice
         kind: truefalse
@@ -119,12 +230,13 @@ content:
         explanation: Idempotency is about the server state, not about getting an identical response.
       - id: retry
         kind: single
-        prompt: 'A `POST /payments` gets no response because of a network cut. What is the professional way to retry without charging twice?'
+        prompt: A `POST /payments` gets no response because of a network cut. What is the professional way to retry without charging twice?
         options:
-          - { text: 'Resend with the same `Idempotency-Key` header so the server detects the duplicate', correct: true }
-          - { text: 'Switch to GET, which is idempotent' }
-          - { text: 'Just retry up to three times' }
-          - { text: 'Never retry a payment' }
+          - text: Resend with the same `Idempotency-Key` header so the server detects the duplicate
+            correct: true
+          - text: Switch to GET, which is idempotent
+          - text: Just retry up to three times
+          - text: Never retry a payment
         explanation: An idempotency key makes it safe to retry non-idempotent operations.
       - id: get-link
         kind: truefalse
@@ -135,8 +247,103 @@ content:
         kind: single
         prompt: You only want to change an order's `status` field without sending the rest. Which method fits?
         options:
-          - { text: '`PATCH /orders/42`', correct: true }
-          - { text: '`PUT /orders/42` with only the status field' }
-          - { text: '`GET /orders/42?status=paid`' }
-          - { text: '`DELETE /orders/42/status`' }
+          - text: "`PATCH /orders/42`"
+            correct: true
+          - text: "`PUT /orders/42` with only the status field"
+          - text: "`GET /orders/42?status=paid`"
+          - text: "`DELETE /orders/42/status`"
         explanation: PATCH applies a partial modification; a PUT with incomplete data would wipe the other fields.
+      - id: head
+        kind: single
+        prompt: The app wants to know whether a 40 MB catalog changed without downloading it. Which method does it use?
+        options:
+          - text: "`HEAD`, which returns only the headers, such as the ETag or the last-modified date"
+            correct: true
+          - text: "`GET` with the full body"
+          - text: "`POST` to /catalog/check"
+          - text: "`OPTIONS`"
+        explanation: HEAD is safe and idempotent and avoids transferring the body.
+      - id: options
+        kind: single
+        prompt: Before a `PUT` from another domain, the browser sends an automatic request. With which method?
+        options:
+          - text: "`OPTIONS`, the CORS preflight request"
+            correct: true
+          - text: "`HEAD`"
+          - text: "`GET`"
+          - text: "`TRACE`"
+        explanation: The server answers which methods and headers it allows for that origin.
+      - id: merge-patch
+        kind: single
+        prompt: 'With JSON Merge Patch (`application/merge-patch+json`), what does sending `{ "phone": null }` do?'
+        options:
+          - text: It removes the phone field from the resource
+            correct: true
+          - text: It stores the text "null" in phone
+          - text: It changes nothing
+          - text: It deletes the whole resource
+        explanation: In Merge Patch (RFC 7396), null means remove the field; missing fields are left alone.
+      - id: put-missing
+        kind: single
+        prompt: A `PUT /users/7` arrives without the `phone` field. With PUT's full-replacement semantics, what happens to the phone?
+        options:
+          - text: It disappears or goes back to its default, because PUT replaces the whole resource
+            correct: true
+          - text: The previous value is kept
+          - text: The server must respond 500
+          - text: The user is duplicated
+        explanation: To modify only some fields, use PATCH.
+      - id: cancel
+        kind: single
+        prompt: How do you model "cancel an order" in a REST API?
+        options:
+          - text: "`PATCH /orders/42` with the new status, or a `POST` to an action subresource such as `/orders/42/cancellation`"
+            correct: true
+          - text: "`GET /orders/42/cancel`"
+          - text: "`DELETE /orders` with the id in the body"
+          - text: "`POST /cancelOrder?id=42`"
+        explanation: Cancelling changes state, so it never uses GET; the URL still names resources.
+      - id: cacheable
+        kind: single
+        prompt: Which responses can browser and CDN caches store by default?
+        options:
+          - text: Those of `GET` and `HEAD`, according to their cache headers
+            correct: true
+          - text: Those of `POST`, always
+          - text: Those of `DELETE`
+          - text: None
+        explanation: Safe methods are the natural candidates for caching.
+      - id: request-flow
+        kind: order
+        prompt: Put what happens during an HTTPS request in order.
+        steps:
+          - Resolve the server name with DNS
+          - Open the connection and negotiate TLS
+          - Send the method, URL, headers and body
+          - The server processes the request
+          - Receive the status code, headers and body
+        explanation: With HTTP/2 and HTTP/3, the connection is reused for many requests.
+      - id: idempotency-key
+        kind: order
+        prompt: Put in order how an `Idempotency-Key` prevents charging twice.
+        steps:
+          - The client generates a unique key for the operation
+          - It sends the POST with the Idempotency-Key header
+          - The server checks whether it has seen that key
+          - If it is new, it processes the charge and stores the response with the key
+          - On a retry, it returns the stored response without charging again
+        explanation: The key turns a POST into an operation that is safe to retry.
+      - id: idem-fill
+        kind: fill
+        prompt: The header many payment APIs use so a POST can be retried without duplicating the charge is ____.
+        accept:
+          - Idempotency-Key
+        explanation: The server keeps the response associated with each key for a while.
+      - id: rfc-fill
+        kind: fill
+        prompt: The number of the RFC that defines current HTTP semantics is ____.
+        accept:
+          - "9110"
+          - RFC 9110
+          - rfc9110
+        explanation: Published in 2022, it brings together methods, status codes and headers.

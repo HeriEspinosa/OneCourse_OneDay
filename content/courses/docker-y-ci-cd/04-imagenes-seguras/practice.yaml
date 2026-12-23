@@ -1,0 +1,154 @@
+type: CODE
+shared:
+  language: python
+  entry: lint_dockerfile
+  visibleTests:
+    - name: Un Dockerfile multietapa correcto no tiene avisos
+      args:
+        - - FROM node:24-alpine AS build
+          - WORKDIR /app
+          - COPY package.json pnpm-lock.yaml ./
+          - RUN pnpm install --frozen-lockfile
+          - COPY . .
+          - RUN pnpm build
+          - FROM node:24-alpine
+          - COPY --from=build /app/dist ./dist
+          - USER node
+          - 'CMD ["node", "dist/server.js"]'
+      expected: []
+    - name: Imagen sin versión, caché rota, secreto y root
+      args:
+        - - FROM node
+          - WORKDIR /app
+          - COPY . .
+          - RUN npm install
+          - ENV API_KEY=abc123
+          - 'CMD ["node", "server.js"]'
+      expected: ['1:LATEST', '1:ROOT', '3:CACHE', '5:SECRET']
+    - name: latest, ARG sensible, ADD y USER root
+      args:
+        - - FROM python:latest
+          - ARG PIP_TOKEN
+          - ADD . /app
+          - USER root
+      expected: ['1:LATEST', '1:ROOT', '2:SECRET', '3:ADD']
+    - name: Digest, registro con puerto, comentarios y líneas vacías
+      args:
+        - - '# imagen fijada por digest'
+          - FROM registry.example.com:5000/base@sha256:abc
+          - ''
+          - USER 1000:1000
+      expected: []
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 3
+        maxLength: 7
+        of:
+          type: pick
+          values:
+            - FROM node:24-alpine
+            - FROM node
+            - FROM node:latest AS build
+            - FROM build
+            - FROM registry.example.com:5000/app
+            - COPY . .
+            - COPY package.json ./
+            - RUN npm ci
+            - RUN npm install
+            - ENV NODE_ENV=production
+            - ENV API_KEY=abc
+            - ARG NPM_TOKEN
+            - ADD app.tar.gz /app
+            - USER node
+            - USER root
+            - '# comentario'
+            - ''
+    edgeCases:
+      - args: [[]]
+      - args: [[FROM scratch]]
+      - args: [[FROM golang:1.25 AS build, FROM build, USER app]]
+      - args: [[FROM registry.example.com:5000/base, ENV NODE_ENV=production DB_PASSWORD=x, USER 0]]
+      - args: [[from node:24-slim, copy . /srv, run npm ci --omit=dev, run npm install sharp, user node]]
+    reference: |
+      SENSITIVE = ("PASSWORD", "SECRET", "TOKEN", "KEY")
+
+
+      def lint_dockerfile(lines):
+          findings = []
+          stages = set()
+          final_from = None
+          final_user = None
+          copy_all_line = None
+          for number, raw in enumerate(lines, start=1):
+              text = raw.strip()
+              if not text or text.startswith("#"):
+                  continue
+              instruction, *args = text.split()
+              instruction = instruction.upper()
+              if instruction == "FROM":
+                  words = [w for w in args if not w.startswith("--")]
+                  image = words[0] if words else ""
+                  last_part = image.split("/")[-1]
+                  pinned = "@" in image or image == "scratch" or image in stages
+                  if not pinned and (":" not in last_part or last_part.endswith(":latest")):
+                      findings.append((number, "LATEST"))
+                  if len(words) >= 3 and words[1].upper() == "AS":
+                      stages.add(words[2])
+                  final_from, final_user, copy_all_line = number, None, None
+              elif instruction in ("ENV", "ARG"):
+                  names = [a.split("=")[0].upper() for a in args]
+                  if any(s in name for name in names for s in SENSITIVE):
+                      findings.append((number, "SECRET"))
+              elif instruction == "ADD":
+                  findings.append((number, "ADD"))
+              elif instruction == "USER":
+                  final_user = args[0].split(":")[0] if args else "root"
+              elif instruction == "COPY" and len(args) == 2 and args[0] == ".":
+                  copy_all_line = number
+              elif instruction == "RUN" and "install" in text and copy_all_line is not None:
+                  findings.append((copy_all_line, "CACHE"))
+                  copy_all_line = None
+          if final_from is not None and final_user in (None, "root", "0"):
+              findings.append((final_from, "ROOT"))
+          return [f"{line}:{rule}" for line, rule in sorted(findings)]
+content:
+  es:
+    title: El revisor automático de Dockerfiles
+    instructions: |
+      **Contexto:** en la última auditoría, tres equipos tenían imágenes con secretos y procesos corriendo como root. La plataforma quiere un paso de CI que revise cada Dockerfile antes de construirlo y bloquee el merge si encuentra problemas.
+
+      Implementa `lint_dockerfile(lines)`, que recibe las líneas de un Dockerfile (una instrucción por línea) y devuelve una lista de avisos con el formato `"línea:REGLA"`, ordenada por número de línea y, a igualdad, por regla. Las líneas se numeran desde 1. Ignora las líneas vacías y las que empiezan por `#`. Las instrucciones no distinguen mayúsculas.
+
+      **Reglas:**
+
+      1. **`LATEST`** en un `FROM` cuya imagen (el primer argumento que no empieza por `--`) no tiene etiqueta o tiene `:latest`. La etiqueta se busca en la última parte tras `/`, para no confundirla con el puerto de un registro. No se avisa si la imagen lleva digest (`@`), si es `scratch` o si es el nombre de una etapa anterior (`FROM ... AS nombre`).
+      2. **`SECRET`** en un `ENV` o `ARG` en el que algún nombre de variable (el texto antes de `=` en cada argumento) contiene `PASSWORD`, `SECRET`, `TOKEN` o `KEY`, sin distinguir mayúsculas. Un solo aviso por línea.
+      3. **`ADD`** en cada instrucción `ADD`: se prefiere `COPY`.
+      4. **`CACHE`** en un `COPY` con exactamente dos argumentos cuyo origen es `.`, si después, en la misma etapa, hay un `RUN` que contiene `install`. Se avisa una vez, en la línea del `COPY`.
+      5. **`ROOT`** en la línea del último `FROM` si la etapa final no tiene `USER` o su último `USER` es `root` o `0` (ignora el grupo tras `:`).
+    starter: |
+      def lint_dockerfile(lines):
+          # Recorre las líneas con su número, separa instrucción y argumentos,
+          # aplica las cinco reglas y devuelve los avisos "línea:REGLA" ordenados.
+          return []
+  en:
+    title: The automated Dockerfile reviewer
+    instructions: |
+      **Context:** in the last audit, three teams had images with secrets and processes running as root. The platform team wants a CI step that reviews every Dockerfile before building it and blocks the merge if it finds problems.
+
+      Implement `lint_dockerfile(lines)`, which receives the lines of a Dockerfile (one instruction per line) and returns a list of warnings in the format `"line:RULE"`, sorted by line number and, for ties, by rule. Lines are numbered from 1. Ignore empty lines and those starting with `#`. Instructions are case-insensitive.
+
+      **Rules:**
+
+      1. **`LATEST`** on a `FROM` whose image (the first argument not starting with `--`) has no tag or has `:latest`. Look for the tag in the last part after `/`, so it is not confused with a registry port. Do not warn if the image has a digest (`@`), is `scratch`, or is the name of an earlier stage (`FROM ... AS name`).
+      2. **`SECRET`** on an `ENV` or `ARG` where some variable name (the text before `=` in each argument) contains `PASSWORD`, `SECRET`, `TOKEN` or `KEY`, case-insensitive. One warning per line.
+      3. **`ADD`** on every `ADD` instruction: `COPY` is preferred.
+      4. **`CACHE`** on a `COPY` with exactly two arguments whose source is `.`, if later, in the same stage, there is a `RUN` containing `install`. Warn once, on the `COPY` line.
+      5. **`ROOT`** on the line of the last `FROM` if the final stage has no `USER` or its last `USER` is `root` or `0` (ignore the group after `:`).
+    starter: |
+      def lint_dockerfile(lines):
+          # Walk the lines with their number, split instruction and arguments,
+          # apply the five rules and return the sorted "line:RULE" warnings.
+          return []

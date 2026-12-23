@@ -1,20 +1,22 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: La política de contraseñas
-    intro: Decide como lo haría un equipo que sigue NIST SP 800-63B-4 y OWASP.
-    itemsPerAttempt: 5
+    intro: Defines la política de acceso de una aplicación financiera. Responde 10 preguntas al azar sobre contraseñas, almacenamiento, recuperación de cuentas y passkeys según NIST SP 800-63B-4 y OWASP.
+    itemsPerAttempt: 10
     items:
       - id: min-length
         kind: single
         prompt: Según NIST SP 800-63B-4, ¿cuál es la longitud mínima de una contraseña que se usa como **único** factor de autenticación?
         options:
-          - { text: '15 caracteres', correct: true }
-          - { text: '8 caracteres' }
-          - { text: '12 caracteres' }
-          - { text: '6 caracteres' }
+          - text: 15 caracteres
+            correct: true
+          - text: 8 caracteres
+          - text: 12 caracteres
+          - text: 6 caracteres
         explanation: 15 como único factor; 8 cuando forma parte de una autenticación multifactor.
       - id: rotation
         kind: truefalse
@@ -25,39 +27,44 @@ content:
         kind: multiple
         prompt: ¿Qué medidas forman parte de una política alineada con NIST SP 800-63B-4?
         options:
-          - { text: 'Rechazar contraseñas que aparecen en listas de filtraciones', correct: true }
-          - { text: 'Aceptar al menos 64 caracteres, con espacios', correct: true }
-          - { text: 'Permitir pegar la contraseña y usar gestores', correct: true }
-          - { text: 'Exigir al menos un símbolo y una mayúscula' }
+          - text: Rechazar contraseñas que aparecen en listas de filtraciones
+            correct: true
+          - text: Aceptar al menos 64 caracteres, con espacios
+            correct: true
+          - text: Permitir pegar la contraseña y usar gestores
+            correct: true
+          - text: Exigir al menos un símbolo y una mayúscula
         explanation: Las reglas de composición están desaconsejadas; la longitud y la lista de bloqueo protegen más.
       - id: storage
         kind: single
         prompt: ¿Cómo deberías guardar las contraseñas en un sistema nuevo según OWASP?
         options:
-          - { text: 'Hash con Argon2id y una sal por usuario', correct: true }
-          - { text: 'SHA-256 de la contraseña' }
-          - { text: 'Cifrado AES para poder recuperarlas' }
-          - { text: 'En claro, en una tabla con acceso restringido' }
+          - text: Hash con Argon2id y una sal por usuario
+            correct: true
+          - text: SHA-256 de la contraseña
+          - text: Cifrado AES para poder recuperarlas
+          - text: En claro, en una tabla con acceso restringido
         explanation: Argon2id es lento, usa memoria y lleva sal; los hashes rápidos o el cifrado reversible no son adecuados.
-      - id: salt
-        kind: truefalse
-        prompt: La sal debe ser la misma para todos los usuarios para poder verificar más rápido.
-        answer: false
-        explanation: La sal es aleatoria y distinta por usuario; así dos contraseñas iguales producen hashes distintos.
       - id: pin-space
         kind: numeric
-        prompt: 'Un PIN tiene **{n} dígitos** (del 0 al 9). ¿Cuántas combinaciones posibles hay?'
+        prompt: Un PIN tiene **{n} dígitos** (del 0 al 9). ¿Cuántas combinaciones posibles hay?
         vars:
-          n: { min: 4, max: 8 }
+          n:
+            min: 4
+            max: 8
         answer: pow(10, n)
         tolerance: 0
         explanation: Cada posición tiene 10 opciones, así que hay 10 elevado a la longitud.
       - id: length-vs-charset
         kind: numeric
-        prompt: 'Una contraseña de **{n} letras minúsculas** (26 posibles por posición). ¿Cuántas veces más combinaciones tiene que una de {m} letras? (responde el número de veces)'
+        prompt: Una contraseña de **{n} letras minúsculas** (26 posibles por posición). ¿Cuántas veces más combinaciones tiene que una de {m} letras? (responde el número de veces)
         vars:
-          n: { min: 9, max: 12 }
-          m: { min: 6, max: 8 }
+          n:
+            min: 9
+            max: 12
+          m:
+            min: 6
+            max: 8
         answer: pow(26, n - m)
         tolerance: 0
         explanation: 26ⁿ ÷ 26ᵐ = 26 elevado a (n − m). Cada carácter extra multiplica por 26.
@@ -65,29 +72,130 @@ content:
         kind: single
         prompt: ¿Qué segundo factor es resistente al phishing?
         options:
-          - { text: 'Una passkey (FIDO2/WebAuthn)', correct: true }
-          - { text: 'Un código enviado por SMS' }
-          - { text: 'Una pregunta de seguridad' }
-          - { text: 'Un código enviado por correo' }
+          - text: Una passkey (FIDO2/WebAuthn)
+            correct: true
+          - text: Un código enviado por SMS
+          - text: Una pregunta de seguridad
+          - text: Un código enviado por correo
         explanation: La passkey está ligada criptográficamente al dominio real, así que una web falsa no puede usarla.
       - id: generic-error
         kind: truefalse
         prompt: Responder «Esa cuenta no existe» cuando el correo no está registrado es una buena práctica de seguridad.
         answer: false
         explanation: Revela qué correos tienen cuenta. Usa un mensaje genérico como «correo o contraseña incorrectos».
+      - id: salt-why
+        kind: single
+        prompt: ¿Para qué sirve la sal al guardar contraseñas?
+        options:
+          - text: Es un valor aleatorio distinto por usuario que impide usar tablas precalculadas y hace distintos los hashes de contraseñas iguales
+            correct: true
+          - text: Acelera la verificación del login
+          - text: Permite descifrar la contraseña si el usuario la olvida
+          - text: Sustituye a la función de hash
+        explanation: La sal se guarda junto al hash; no es secreta, pero sí única por usuario.
+      - id: stuffing
+        kind: single
+        prompt: Un atacante prueba millones de pares correo-contraseña filtrados de otros servicios. ¿Qué combinación lo frena mejor?
+        options:
+          - text: Limitar intentos por cuenta y por IP, rechazar contraseñas filtradas y ofrecer MFA o passkeys
+            correct: true
+          - text: Exigir un símbolo en la contraseña
+          - text: Cambiar el texto del botón de login
+          - text: Obligar a cambiar la contraseña cada mes
+        explanation: El relleno de credenciales aprovecha la reutilización; hay que limitar, detectar y añadir un segundo factor.
+      - id: reset-token
+        kind: single
+        prompt: ¿Cómo debe ser el enlace de recuperación de contraseña?
+        options:
+          - text: Con un token aleatorio de un solo uso, que caduca pronto y se guarda como hash
+            correct: true
+          - text: Con el id del usuario en la URL
+          - text: Con la contraseña actual en el correo
+          - text: Con un token que nunca caduca para mayor comodidad
+        explanation: Un token predecible o permanente permite tomar cuentas ajenas.
+      - id: session-fixation
+        kind: single
+        prompt: Tras un login correcto, ¿qué haces con la sesión?
+        options:
+          - text: Generar un identificador de sesión nuevo y enviarlo en una cookie HttpOnly, Secure y SameSite
+            correct: true
+          - text: Reutilizar el identificador que tenía antes del login
+          - text: Guardar la sesión en localStorage
+          - text: Enviar el identificador en la URL
+        explanation: Regenerar la sesión evita la fijación de sesión; los atributos de la cookie limitan su robo.
+      - id: rehash
+        kind: single
+        prompt: El sistema usa bcrypt y queréis pasar a Argon2id sin pedir a nadie que cambie su contraseña. ¿Cómo?
+        options:
+          - text: Volver a calcular el hash con Argon2id la próxima vez que cada usuario inicie sesión correctamente
+            correct: true
+          - text: Descifrar los hashes de bcrypt y volver a cifrarlos
+          - text: Borrar todas las contraseñas
+          - text: Mantener bcrypt para siempre
+        explanation: Solo en el login tienes la contraseña en claro para calcular el hash nuevo.
+      - id: passkeys
+        kind: multiple
+        prompt: ¿Qué ventajas tienen las passkeys?
+        options:
+          - text: Resisten el phishing porque están ligadas al dominio real
+            correct: true
+          - text: El servidor solo guarda una clave pública, no un secreto compartido
+            correct: true
+          - text: Dependen de recibir un SMS
+          - text: El servidor guarda la clave privada del usuario
+          - text: Funcionan igual en cualquier dominio
+        explanation: Aunque roben la base de datos, una clave pública no permite iniciar sesión.
+      - id: login-flow
+        kind: order
+        prompt: Ordena la verificación de un inicio de sesión.
+        steps:
+          - Recibir el correo y la contraseña por HTTPS
+          - Buscar el usuario
+          - Verificar la contraseña con la función de hash y su sal
+          - Comprobar el segundo factor
+          - Generar una sesión nueva
+          - Registrar el evento de acceso
+        explanation: El segundo factor se comprueba antes de crear la sesión, nunca después.
+      - id: reset-flow
+        kind: order
+        prompt: Ordena el flujo de recuperación de contraseña.
+        steps:
+          - La persona pide recuperar su cuenta
+          - Se genera un token aleatorio y se guarda su hash con caducidad
+          - Se envía el enlace al correo registrado
+          - La persona elige una contraseña nueva, que se compara con listas de filtraciones
+          - Se invalida el token y se cierran las demás sesiones
+        explanation: Cerrar las demás sesiones expulsa a quien hubiera tomado la cuenta.
+      - id: argon-fill
+        kind: fill
+        prompt: El algoritmo que OWASP recomienda en primer lugar para guardar contraseñas es ____.
+        accept:
+          - Argon2id
+          - argon2id
+          - Argon2
+        explanation: Es resistente a ataques con tarjetas gráficas porque consume memoria.
+      - id: webauthn-fill
+        kind: fill
+        prompt: La API web estándar que usan las passkeys en el navegador se llama ____.
+        accept:
+          - WebAuthn
+          - Web Authentication
+          - FIDO2
+        explanation: Forma parte de los estándares FIDO2 de la FIDO Alliance y el W3C.
   en:
     title: The password policy
-    intro: Decide as a team following NIST SP 800-63B-4 and OWASP would.
-    itemsPerAttempt: 5
+    intro: You are defining the access policy for a financial application. Answer 10 random questions on passwords, storage, account recovery and passkeys per NIST SP 800-63B-4 and OWASP.
+    itemsPerAttempt: 10
     items:
       - id: min-length
         kind: single
         prompt: Under NIST SP 800-63B-4, what is the minimum length of a password used as the **only** authentication factor?
         options:
-          - { text: '15 characters', correct: true }
-          - { text: '8 characters' }
-          - { text: '12 characters' }
-          - { text: '6 characters' }
+          - text: 15 characters
+            correct: true
+          - text: 8 characters
+          - text: 12 characters
+          - text: 6 characters
         explanation: 15 as the only factor; 8 when it is part of multi-factor authentication.
       - id: rotation
         kind: truefalse
@@ -98,39 +206,44 @@ content:
         kind: multiple
         prompt: Which measures are part of a policy aligned with NIST SP 800-63B-4?
         options:
-          - { text: 'Reject passwords that appear in breach lists', correct: true }
-          - { text: 'Accept at least 64 characters, including spaces', correct: true }
-          - { text: 'Allow pasting the password and using managers', correct: true }
-          - { text: 'Require at least one symbol and one uppercase letter' }
+          - text: Reject passwords that appear in breach lists
+            correct: true
+          - text: Accept at least 64 characters, including spaces
+            correct: true
+          - text: Allow pasting the password and using managers
+            correct: true
+          - text: Require at least one symbol and one uppercase letter
         explanation: Composition rules are discouraged; length and blocklists protect more.
       - id: storage
         kind: single
         prompt: How should a new system store passwords according to OWASP?
         options:
-          - { text: 'Hash with Argon2id and a per-user salt', correct: true }
-          - { text: 'SHA-256 of the password' }
-          - { text: 'AES encryption so they can be recovered' }
-          - { text: 'Plain text, in a table with restricted access' }
+          - text: Hash with Argon2id and a per-user salt
+            correct: true
+          - text: SHA-256 of the password
+          - text: AES encryption so they can be recovered
+          - text: Plain text, in a table with restricted access
         explanation: Argon2id is slow, memory-hard and salted; fast hashes or reversible encryption are not suitable.
-      - id: salt
-        kind: truefalse
-        prompt: The salt should be the same for every user so verification is faster.
-        answer: false
-        explanation: The salt is random and unique per user; that way two identical passwords produce different hashes.
       - id: pin-space
         kind: numeric
-        prompt: 'A PIN has **{n} digits** (0 to 9). How many possible combinations are there?'
+        prompt: A PIN has **{n} digits** (0 to 9). How many possible combinations are there?
         vars:
-          n: { min: 4, max: 8 }
+          n:
+            min: 4
+            max: 8
         answer: pow(10, n)
         tolerance: 0
         explanation: Each position has 10 options, so there are 10 to the power of the length.
       - id: length-vs-charset
         kind: numeric
-        prompt: 'A password of **{n} lowercase letters** (26 options per position). How many times more combinations does it have than one of {m} letters? (answer the number of times)'
+        prompt: A password of **{n} lowercase letters** (26 options per position). How many times more combinations does it have than one of {m} letters? (answer the number of times)
         vars:
-          n: { min: 9, max: 12 }
-          m: { min: 6, max: 8 }
+          n:
+            min: 9
+            max: 12
+          m:
+            min: 6
+            max: 8
         answer: pow(26, n - m)
         tolerance: 0
         explanation: 26ⁿ ÷ 26ᵐ = 26 to the power of (n − m). Each extra character multiplies by 26.
@@ -138,13 +251,113 @@ content:
         kind: single
         prompt: Which second factor is phishing-resistant?
         options:
-          - { text: 'A passkey (FIDO2/WebAuthn)', correct: true }
-          - { text: 'A code sent by SMS' }
-          - { text: 'A security question' }
-          - { text: 'A code sent by email' }
+          - text: A passkey (FIDO2/WebAuthn)
+            correct: true
+          - text: A code sent by SMS
+          - text: A security question
+          - text: A code sent by email
         explanation: The passkey is cryptographically bound to the real domain, so a fake site cannot use it.
       - id: generic-error
         kind: truefalse
         prompt: Answering "That account does not exist" when the email is not registered is a good security practice.
         answer: false
         explanation: It reveals which emails have accounts. Use a generic message such as "incorrect email or password".
+      - id: salt-why
+        kind: single
+        prompt: What is the salt for when storing passwords?
+        options:
+          - text: It is a random value, different per user, that defeats precomputed tables and makes hashes of identical passwords differ
+            correct: true
+          - text: It speeds up login verification
+          - text: It lets you decrypt the password if the user forgets it
+          - text: It replaces the hash function
+        explanation: The salt is stored next to the hash; it is not secret, but it is unique per user.
+      - id: stuffing
+        kind: single
+        prompt: An attacker tries millions of email-password pairs leaked from other services. Which combination stops it best?
+        options:
+          - text: Rate limiting per account and per IP, rejecting breached passwords and offering MFA or passkeys
+            correct: true
+          - text: Requiring a symbol in the password
+          - text: Changing the login button text
+          - text: Forcing a password change every month
+        explanation: Credential stuffing exploits reuse; you need to limit, detect and add a second factor.
+      - id: reset-token
+        kind: single
+        prompt: What should the password recovery link look like?
+        options:
+          - text: A random, single-use token that expires soon and is stored as a hash
+            correct: true
+          - text: The user id in the URL
+          - text: The current password in the email
+          - text: A token that never expires, for convenience
+        explanation: A predictable or permanent token lets attackers take over accounts.
+      - id: session-fixation
+        kind: single
+        prompt: After a successful login, what do you do with the session?
+        options:
+          - text: Generate a new session id and send it in an HttpOnly, Secure, SameSite cookie
+            correct: true
+          - text: Reuse the id it had before login
+          - text: Store the session in localStorage
+          - text: Send the id in the URL
+        explanation: Regenerating the session prevents session fixation; the cookie attributes limit theft.
+      - id: rehash
+        kind: single
+        prompt: The system uses bcrypt, and you want to move to Argon2id without asking anyone to change their password. How?
+        options:
+          - text: Recompute the hash with Argon2id the next time each user signs in successfully
+            correct: true
+          - text: Decrypt the bcrypt hashes and re-encrypt them
+          - text: Delete every password
+          - text: Keep bcrypt forever
+        explanation: Only at login do you have the plain password to compute the new hash.
+      - id: passkeys
+        kind: multiple
+        prompt: What are the advantages of passkeys?
+        options:
+          - text: They resist phishing because they are bound to the real domain
+            correct: true
+          - text: The server only stores a public key, not a shared secret
+            correct: true
+          - text: They depend on receiving an SMS
+          - text: The server stores the user's private key
+          - text: They work the same on any domain
+        explanation: Even if the database is stolen, a public key does not let anyone sign in.
+      - id: login-flow
+        kind: order
+        prompt: Put the verification of a sign-in in order.
+        steps:
+          - Receive the email and password over HTTPS
+          - Look up the user
+          - Verify the password with the hash function and its salt
+          - Check the second factor
+          - Generate a new session
+          - Log the access event
+        explanation: The second factor is checked before creating the session, never after.
+      - id: reset-flow
+        kind: order
+        prompt: Put the password recovery flow in order.
+        steps:
+          - The person asks to recover their account
+          - A random token is generated and its hash is stored with an expiry
+          - The link is sent to the registered email
+          - The person picks a new password, which is checked against breach lists
+          - The token is invalidated and the other sessions are closed
+        explanation: Closing the other sessions kicks out whoever may have taken over the account.
+      - id: argon-fill
+        kind: fill
+        prompt: The algorithm OWASP recommends first for storing passwords is ____.
+        accept:
+          - Argon2id
+          - argon2id
+          - Argon2
+        explanation: It resists GPU attacks because it uses memory.
+      - id: webauthn-fill
+        kind: fill
+        prompt: The standard web API that passkeys use in the browser is called ____.
+        accept:
+          - WebAuthn
+          - Web Authentication
+          - FIDO2
+        explanation: It is part of the FIDO2 standards from the FIDO Alliance and the W3C.

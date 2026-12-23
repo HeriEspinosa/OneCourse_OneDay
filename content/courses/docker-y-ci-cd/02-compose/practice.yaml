@@ -1,116 +1,347 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Levanta el entorno del equipo
-    intro: Preparas el `compose.yaml` de una API con PostgreSQL para todo el equipo.
-    itemsPerAttempt: 5
+    intro: Preparas el `compose.yaml` de una API con PostgreSQL para todo el equipo. Responde 10 preguntas al azar sobre servicios, redes, volúmenes y arranque ordenado.
+    itemsPerAttempt: 10
     items:
       - id: ports
         kind: single
         prompt: 'Con `ports: ["8080:3000"]`, ¿qué URL abres en tu navegador?'
         options:
-          - { text: '`http://localhost:8080`', correct: true }
-          - { text: '`http://localhost:3000`' }
-          - { text: '`http://api:3000`' }
-          - { text: '`http://localhost:80`' }
+          - text: "`http://localhost:8080`"
+            correct: true
+          - text: "`http://localhost:3000`"
+          - text: "`http://api:3000`"
+          - text: "`http://localhost:80`"
         explanation: El formato es anfitrión:contenedor; tu máquina escucha en 8080.
       - id: hostname
         kind: single
-        prompt: 'La API no conecta con `postgres://app:...@localhost:5432/app`. ¿Cuál es el host correcto?'
+        prompt: La API no conecta con `postgres://app:...@localhost:5432/app`. ¿Cuál es el host correcto?
         options:
-          - { text: '`db`, el nombre del servicio', correct: true }
-          - { text: '`127.0.0.1`' }
-          - { text: '`host.docker.internal` siempre' }
-          - { text: 'La IP pública del servidor' }
+          - text: "`db`, el nombre del servicio"
+            correct: true
+          - text: "`127.0.0.1`"
+          - text: "`host.docker.internal` siempre"
+          - text: La IP pública del servidor
         explanation: Dentro de la red de Compose cada servicio se resuelve por su nombre; localhost es el propio contenedor.
       - id: healthy
         kind: single
         prompt: La API arranca antes de que PostgreSQL acepte conexiones y falla. ¿Cuál es la solución correcta?
         options:
-          - { text: '`depends_on` con `condition: service_healthy` y un `healthcheck` en `db`', correct: true }
-          - { text: 'Un `sleep 30` antes de arrancar la API' }
-          - { text: '`depends_on: [db]` sin condición' }
-          - { text: '`restart: always` en la base de datos' }
+          - text: "`depends_on` con `condition: service_healthy` y un `healthcheck` en `db`"
+            correct: true
+          - text: Un `sleep 30` antes de arrancar la API
+          - text: "`depends_on: [db]` sin condición"
+          - text: "`restart: always` en la base de datos"
         explanation: Sin condición, depends_on solo espera a que el contenedor arranque, no a que el servicio esté listo.
       - id: volume
         kind: truefalse
-        prompt: 'Con un volumen con nombre para `/var/lib/postgresql`, los datos sobreviven a `docker compose down`.'
+        prompt: Con un volumen con nombre para `/var/lib/postgresql`, los datos sobreviven a `docker compose down`.
         answer: true
         explanation: down elimina contenedores y red, pero conserva los volúmenes con nombre.
       - id: down-v
         kind: fill
-        prompt: 'El comando que además de parar todo **borra los volúmenes** es `docker compose down __`.'
-        accept: ['-v', '--volumes']
+        prompt: El comando que además de parar todo **borra los volúmenes** es `docker compose down __`.
+        accept:
+          - -v
+          - --volumes
         explanation: Úsalo solo cuando quieras perder los datos locales a propósito.
       - id: secrets
         kind: multiple
-        prompt: '¿Qué prácticas son correctas con la contraseña de la base de datos?'
+        prompt: ¿Qué prácticas son correctas con la contraseña de la base de datos?
         options:
-          - { text: 'Leerla como `${DB_PASSWORD}` desde un `.env` local', correct: true }
-          - { text: 'Versionar un `.env.example` sin valores reales', correct: true }
-          - { text: 'Escribirla directamente en el `compose.yaml` del repositorio' }
-          - { text: 'Subir el `.env` al repositorio para que todos la tengan' }
+          - text: Leerla como `${DB_PASSWORD}` desde un `.env` local
+            correct: true
+          - text: Versionar un `.env.example` sin valores reales
+            correct: true
+          - text: Escribirla directamente en el `compose.yaml` del repositorio
+          - text: Subir el `.env` al repositorio para que todos la tengan
         explanation: El repositorio solo lleva la plantilla; los valores reales viven fuera de él.
       - id: version
         kind: truefalse
         prompt: 'Un `compose.yaml` moderno debe empezar con `version: "3.9"`.'
         answer: false
         explanation: La clave version está obsoleta; Compose v2 la ignora y muestra un aviso.
+      - id: watch
+        kind: single
+        prompt: En desarrollo, el equipo reconstruye la imagen con cada cambio de código. ¿Qué función de Compose lo evita?
+        options:
+          - text: "`docker compose watch` con una sección `develop.watch` que sincroniza los archivos o reconstruye solo cuando cambian las dependencias"
+            correct: true
+          - text: "`docker compose down -v` antes de cada cambio"
+          - text: Usar la etiqueta latest
+          - text: Borrar el .dockerignore
+        explanation: Watch sincroniza el código en el contenedor y reserva la reconstrucción para cambios que la necesitan.
+      - id: profiles
+        kind: single
+        prompt: Un servidor de correo de pruebas solo hace falta a veces. ¿Cómo evitas que arranque siempre?
+        options:
+          - text: Asignarle un `profiles` y activarlo con `--profile` cuando se necesite
+            correct: true
+          - text: Comentar el servicio en el archivo
+          - text: Crear un segundo repositorio
+          - text: "Ponerle `restart: no`"
+        explanation: Los perfiles mantienen un solo archivo con servicios opcionales.
+      - id: override
+        kind: single
+        prompt: ¿Para qué sirve un `compose.override.yaml` junto al `compose.yaml`?
+        options:
+          - text: Compose lo combina automáticamente y permite ajustes locales, como montar el código, sin tocar el archivo base
+            correct: true
+          - text: Sustituye por completo al archivo base
+          - text: Solo se usa en producción
+          - text: Define las imágenes de Docker Hub
+        explanation: El archivo base describe lo común y el override, las diferencias del entorno.
+      - id: config
+        kind: single
+        prompt: Una variable `${DB_PASSWORD}` llega vacía al contenedor. ¿Qué comando muestra la configuración ya resuelta?
+        options:
+          - text: "`docker compose config`"
+            correct: true
+          - text: "`docker compose rm`"
+          - text: "`docker system prune`"
+          - text: "`docker compose pause`"
+        explanation: Muestra el archivo final con las variables sustituidas, ideal para depurar.
+      - id: db-ports
+        kind: single
+        prompt: En un servidor, la base de datos publica `5432:5432` y aparece en un escaneo desde internet. ¿Qué haces?
+        options:
+          - text: "Quitar la publicación del puerto: la API la alcanza por la red interna de Compose"
+            correct: true
+          - text: Cambiar el puerto a 5433
+          - text: Poner una contraseña más larga y dejarlo igual
+          - text: Desactivar el firewall
+        explanation: Solo se publican los servicios que deben recibir tráfico de fuera.
+      - id: bind-vs-volume
+        kind: single
+        prompt: ¿Qué tipo de montaje usas para el código en desarrollo y cuál para los datos de PostgreSQL?
+        options:
+          - text: Un bind mount para el código y un volumen con nombre para los datos
+            correct: true
+          - text: Volumen con nombre para ambos
+          - text: Bind mount para ambos
+          - text: "Ninguno: se copian a mano"
+        explanation: El bind mount refleja tus archivos al instante; el volumen con nombre lo gestiona Docker y persiste.
+      - id: compose-secrets
+        kind: single
+        prompt: ¿Cómo entrega Compose un secreto como archivo en lugar de variable de entorno?
+        options:
+          - text: Con la sección `secrets`, que lo monta en `/run/secrets/<nombre>` dentro del contenedor
+            correct: true
+          - text: Con `ports`
+          - text: Escribiéndolo en el Dockerfile
+          - text: Con `labels`
+        explanation: Las variables de entorno aparecen en inspecciones y registros; un archivo montado se expone menos.
+      - id: down-removes
+        kind: multiple
+        prompt: ¿Qué elimina `docker compose down` sin opciones adicionales?
+        options:
+          - text: Los contenedores del proyecto
+            correct: true
+          - text: La red por defecto del proyecto
+            correct: true
+          - text: Los volúmenes con nombre
+          - text: Las imágenes construidas
+          - text: El archivo compose.yaml
+        explanation: Los volúmenes solo se borran con -v y las imágenes con --rmi.
+      - id: debug
+        kind: order
+        prompt: La API no responde. Ordena cómo investigarlo.
+        steps:
+          - "`docker compose ps` para ver el estado de los servicios"
+          - "`docker compose logs api` para leer el error"
+          - "`docker compose exec api sh` para revisar variables y conectividad"
+          - Corregir la configuración
+          - "`docker compose up -d --build api` para aplicar el cambio"
+        explanation: Primero el estado, luego los registros y, si hace falta, el interior del contenedor.
+      - id: startup
+        kind: order
+        prompt: Ordena el arranque con `depends_on` y `service_healthy`.
+        steps:
+          - Arranca el contenedor de la base de datos
+          - El healthcheck ejecuta `pg_isready`
+          - La base de datos pasa a estado healthy
+          - Arranca el contenedor de la API
+          - La API se conecta a `db:5432`
+        explanation: La API espera a que la base de datos responda, no solo a que su contenedor exista.
+      - id: healthcheck-fill
+        kind: fill
+        prompt: La clave de un servicio que define cómo comprobar que está listo es ____.
+        accept:
+          - healthcheck
+        explanation: "Sin ella, `condition: service_healthy` no puede funcionar."
   en:
     title: Spin up the team's environment
-    intro: You are preparing the `compose.yaml` of an API with PostgreSQL for the whole team.
-    itemsPerAttempt: 5
+    intro: You are preparing the `compose.yaml` for an API with PostgreSQL for the whole team. Answer 10 random questions on services, networks, volumes and ordered startup.
+    itemsPerAttempt: 10
     items:
       - id: ports
         kind: single
         prompt: 'With `ports: ["8080:3000"]`, which URL do you open in your browser?'
         options:
-          - { text: '`http://localhost:8080`', correct: true }
-          - { text: '`http://localhost:3000`' }
-          - { text: '`http://api:3000`' }
-          - { text: '`http://localhost:80`' }
+          - text: "`http://localhost:8080`"
+            correct: true
+          - text: "`http://localhost:3000`"
+          - text: "`http://api:3000`"
+          - text: "`http://localhost:80`"
         explanation: The format is host:container; your machine listens on 8080.
       - id: hostname
         kind: single
-        prompt: 'The API cannot connect with `postgres://app:...@localhost:5432/app`. What is the right host?'
+        prompt: The API cannot connect with `postgres://app:...@localhost:5432/app`. What is the right host?
         options:
-          - { text: '`db`, the service name', correct: true }
-          - { text: '`127.0.0.1`' }
-          - { text: '`host.docker.internal` always' }
-          - { text: 'The server''s public IP' }
+          - text: "`db`, the service name"
+            correct: true
+          - text: "`127.0.0.1`"
+          - text: "`host.docker.internal` always"
+          - text: The server's public IP
         explanation: Inside the Compose network each service resolves by name; localhost is the container itself.
       - id: healthy
         kind: single
         prompt: The API starts before PostgreSQL accepts connections and fails. What is the right fix?
         options:
-          - { text: '`depends_on` with `condition: service_healthy` and a `healthcheck` on `db`', correct: true }
-          - { text: 'A `sleep 30` before starting the API' }
-          - { text: '`depends_on: [db]` with no condition' }
-          - { text: '`restart: always` on the database' }
+          - text: "`depends_on` with `condition: service_healthy` and a `healthcheck` on `db`"
+            correct: true
+          - text: A `sleep 30` before starting the API
+          - text: "`depends_on: [db]` with no condition"
+          - text: "`restart: always` on the database"
         explanation: Without a condition, depends_on only waits for the container to start, not for the service to be ready.
       - id: volume
         kind: truefalse
-        prompt: 'With a named volume for `/var/lib/postgresql`, the data survives `docker compose down`.'
+        prompt: With a named volume for `/var/lib/postgresql`, the data survives `docker compose down`.
         answer: true
         explanation: down removes containers and network but keeps named volumes.
       - id: down-v
         kind: fill
-        prompt: 'The command that, besides stopping everything, **deletes the volumes** is `docker compose down __`.'
-        accept: ['-v', '--volumes']
+        prompt: The command that, besides stopping everything, **deletes the volumes** is `docker compose down __`.
+        accept:
+          - -v
+          - --volumes
         explanation: Use it only when you deliberately want to lose local data.
       - id: secrets
         kind: multiple
-        prompt: 'Which practices are right for the database password?'
+        prompt: Which practices are right for the database password?
         options:
-          - { text: 'Read it as `${DB_PASSWORD}` from a local `.env`', correct: true }
-          - { text: 'Commit a `.env.example` without real values', correct: true }
-          - { text: 'Write it directly in the repository''s `compose.yaml`' }
-          - { text: 'Commit the `.env` so everyone has it' }
+          - text: Read it as `${DB_PASSWORD}` from a local `.env`
+            correct: true
+          - text: Commit a `.env.example` without real values
+            correct: true
+          - text: Write it directly in the repository's `compose.yaml`
+          - text: Commit the `.env` so everyone has it
         explanation: The repository only carries the template; real values live outside it.
       - id: version
         kind: truefalse
         prompt: 'A modern `compose.yaml` must start with `version: "3.9"`.'
         answer: false
         explanation: The version key is obsolete; Compose v2 ignores it and prints a warning.
+      - id: watch
+        kind: single
+        prompt: In development, the team rebuilds the image on every code change. Which Compose feature avoids that?
+        options:
+          - text: "`docker compose watch` with a `develop.watch` section that syncs files or rebuilds only when dependencies change"
+            correct: true
+          - text: "`docker compose down -v` before every change"
+          - text: Using the latest tag
+          - text: Deleting the .dockerignore
+        explanation: Watch syncs the code into the container and saves rebuilds for changes that need them.
+      - id: profiles
+        kind: single
+        prompt: A test mail server is only needed sometimes. How do you keep it from always starting?
+        options:
+          - text: Assign it a `profiles` entry and enable it with `--profile` when needed
+            correct: true
+          - text: Comment the service out of the file
+          - text: Create a second repository
+          - text: "Set `restart: no`"
+        explanation: Profiles keep a single file with optional services.
+      - id: override
+        kind: single
+        prompt: What is a `compose.override.yaml` next to `compose.yaml` for?
+        options:
+          - text: Compose merges it automatically and allows local tweaks, such as mounting the code, without touching the base file
+            correct: true
+          - text: It completely replaces the base file
+          - text: It is only used in production
+          - text: It defines the Docker Hub images
+        explanation: The base file describes what is common, and the override the environment's differences.
+      - id: config
+        kind: single
+        prompt: A `${DB_PASSWORD}` variable arrives empty in the container. Which command shows the resolved configuration?
+        options:
+          - text: "`docker compose config`"
+            correct: true
+          - text: "`docker compose rm`"
+          - text: "`docker system prune`"
+          - text: "`docker compose pause`"
+        explanation: It shows the final file with the variables substituted, ideal for debugging.
+      - id: db-ports
+        kind: single
+        prompt: On a server, the database publishes `5432:5432` and shows up in an internet scan. What do you do?
+        options:
+          - text: "Remove the port publication: the API reaches it over the Compose internal network"
+            correct: true
+          - text: Change the port to 5433
+          - text: Use a longer password and leave it as is
+          - text: Disable the firewall
+        explanation: Only services that must receive outside traffic are published.
+      - id: bind-vs-volume
+        kind: single
+        prompt: Which kind of mount do you use for the code in development, and which for PostgreSQL data?
+        options:
+          - text: A bind mount for the code and a named volume for the data
+            correct: true
+          - text: A named volume for both
+          - text: A bind mount for both
+          - text: "Neither: they are copied by hand"
+        explanation: A bind mount reflects your files instantly; a named volume is managed by Docker and persists.
+      - id: compose-secrets
+        kind: single
+        prompt: How does Compose deliver a secret as a file instead of an environment variable?
+        options:
+          - text: With the `secrets` section, which mounts it at `/run/secrets/<name>` inside the container
+            correct: true
+          - text: With `ports`
+          - text: By writing it in the Dockerfile
+          - text: With `labels`
+        explanation: Environment variables show up in inspections and logs; a mounted file is less exposed.
+      - id: down-removes
+        kind: multiple
+        prompt: What does `docker compose down` remove with no extra options?
+        options:
+          - text: The project's containers
+            correct: true
+          - text: The project's default network
+            correct: true
+          - text: Named volumes
+          - text: Built images
+          - text: The compose.yaml file
+        explanation: Volumes are only removed with -v and images with --rmi.
+      - id: debug
+        kind: order
+        prompt: The API is not responding. Put the investigation in order.
+        steps:
+          - "`docker compose ps` to see the services' status"
+          - "`docker compose logs api` to read the error"
+          - "`docker compose exec api sh` to check variables and connectivity"
+          - Fix the configuration
+          - "`docker compose up -d --build api` to apply the change"
+        explanation: First the status, then the logs and, if needed, the inside of the container.
+      - id: startup
+        kind: order
+        prompt: Put startup with `depends_on` and `service_healthy` in order.
+        steps:
+          - The database container starts
+          - The healthcheck runs `pg_isready`
+          - The database becomes healthy
+          - The API container starts
+          - The API connects to `db:5432`
+        explanation: The API waits for the database to respond, not just for its container to exist.
+      - id: healthcheck-fill
+        kind: fill
+        prompt: The service key that defines how to check it is ready is ____.
+        accept:
+          - healthcheck
+        explanation: "Without it, `condition: service_healthy` cannot work."

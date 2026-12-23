@@ -1,0 +1,417 @@
+type: SIMULATION
+content:
+  es:
+    title: "Guardia del viernes: la tienda devuelve 502"
+    intro: Viernes, 18:40. La tienda online devuelve errores 502 en plena campaña y estás de guardia. Solo tienes la terminal y acceso al servidor Ubuntu 26.04 LTS donde corren nginx y la aplicación (servicio `tienda`). Cada minuto caído son pedidos perdidos, pero un mal paso puede empeorarlo todo.
+    competencies:
+      - id: seguridad
+        label: Acceso seguro
+      - id: diagnostico
+        label: Diagnóstico con evidencias
+      - id: operacion
+        label: Operación y cambios seguros
+    start: acceso
+    nodes:
+      acceso:
+        text: Para ganar tiempo, un compañero te pega en el chat la contraseña de root del servidor. ¿Cómo entras?
+        choices:
+          - text: Con tu usuario personal y tu clave ed25519 (`ssh -i ~/.ssh/id_ed25519 tu_usuario@servidor`), usando `sudo` cuando haga falta, y pides que se cambie la contraseña que se ha compartido.
+            next: diagnostico_inicial
+            effects: &a1
+              seguridad: 2
+            feedback: Cada acción queda asociada a tu usuario y la contraseña expuesta deja de ser válida.
+          - text: Entrar como root con la contraseña del chat; ya habrá tiempo de hacerlo bien.
+            next: diagnostico_inicial
+            effects: &a2
+              seguridad: -2
+            feedback: Una contraseña de root compartida por chat queda en el historial y nadie sabrá quién hizo cada cambio.
+          - text: Activar `PasswordAuthentication yes` y abrir el puerto 22 a todo internet para que el equipo entero pueda ayudar.
+            next: acceso_expuesto
+            effects: &a3
+              seguridad: -2
+              operacion: -1
+            feedback: Abrir SSH con contraseña a internet invita a ataques de fuerza bruta en minutos.
+      acceso_expuesto:
+        text: A los 10 minutos, `journalctl -u ssh` muestra miles de intentos de acceso fallidos desde cientos de IP. ¿Qué haces?
+        choices:
+          - text: Sin cerrar tu sesión actual, volver a `PasswordAuthentication no` y `PermitRootLogin no`, restringir el puerto a la VPN, validar con `sudo sshd -t` y recargar el servicio.
+            next: diagnostico_inicial
+            effects: &a4
+              seguridad: 2
+              operacion: 1
+            feedback: Corriges el error validando antes de recargar y manteniendo una sesión abierta por si algo falla.
+          - text: "Ignorarlo: lo cerrarás el lunes, ahora lo urgente es la tienda."
+            next: diagnostico_inicial
+            effects: &a5
+              seguridad: -2
+            feedback: Dejar un servidor expuesto todo el fin de semana convierte un incidente de disponibilidad en uno de seguridad.
+          - text: Editar `sshd_config` a toda prisa y reiniciar SSH sin validar la sintaxis.
+            next: bloqueo
+            effects: &a6
+              operacion: -2
+            feedback: Un error de sintaxis en `sshd_config` puede impedir que el servicio arranque y dejarte fuera.
+      bloqueo:
+        text: SSH no arranca por un error de sintaxis y ya no puedes conectarte. La tienda sigue caída. ¿Qué haces?
+        choices:
+          - text: Entrar por la consola de emergencia del proveedor, restaurar `sshd_config` desde la copia, validar con `sshd -t` y volver a arrancar SSH.
+            next: diagnostico_inicial
+            effects: &a7
+              operacion: 1
+              diagnostico: 1
+            feedback: Recuperas el acceso de forma controlada, aunque has perdido 20 minutos.
+          - text: Reiniciar la máquina desde el panel varias veces, esperando que se arregle sola.
+            next: final_caida
+            effects: &a8
+              operacion: -2
+            feedback: "Reiniciar no corrige un archivo de configuración roto: el error vuelve en cada arranque."
+          - text: Restaurar la instantánea del servidor de hace 24 horas.
+            next: final_fragil
+            effects: &a9
+              operacion: -1
+              diagnostico: -1
+            feedback: Recuperas el acceso, pero pierdes los pedidos del día y la causa del 502 sigue sin investigar.
+      diagnostico_inicial:
+        text: Ya estás dentro. nginx responde, pero devuelve 502 porque la aplicación no contesta. ¿Cuál es tu primer paso?
+        choices:
+          - text: 'Reunir evidencias: `systemctl status tienda`, `journalctl -u tienda --since "30 min ago"`, `uptime` y `df -h`.'
+            next: disco_lleno
+            effects: &a10
+              diagnostico: 2
+            feedback: "Estado, logs, carga y disco en un minuto: suficiente para dejar de adivinar."
+          - text: "`sudo reboot` de inmediato: reiniciar suele arreglarlo todo."
+            next: reinicio_ciego
+            effects: &a11
+              diagnostico: -2
+            feedback: Reiniciar sin mirar borra pistas y no ataca la causa.
+          - text: Lanzar `sudo apt full-upgrade` por si es un fallo de alguna dependencia.
+            next: reinicio_ciego
+            effects: &a12
+              operacion: -2
+              diagnostico: -1
+            feedback: Actualizar en caliente durante un incidente añade cambios y reinicios de servicios sin saber qué falla.
+      reinicio_ciego:
+        text: El servidor vuelve, la tienda funciona 6 minutos y vuelve a dar 502. El jefe de producto pregunta qué está pasando. ¿Qué haces ahora?
+        choices:
+          - text: "Parar y diagnosticar: `systemctl status`, `journalctl -u tienda` y `df -h`, y avisar de que estás investigando la causa."
+            next: disco_lleno
+            effects: &a13
+              diagnostico: 1
+              operacion: 1
+            feedback: Has perdido tiempo, pero ahora buscas la causa con datos.
+          - text: Reiniciar otra vez y programar un reinicio cada hora durante el fin de semana.
+            next: final_caida
+            effects: &a14
+              operacion: -2
+              diagnostico: -1
+            feedback: Convertir los reinicios en un parche deja la tienda cayéndose cada hora y la causa intacta.
+          - text: Abrir un ticket al proveedor de nube diciendo que su máquina falla, sin aportar datos.
+            next: final_caida
+            effects: &a15
+              diagnostico: -2
+            feedback: Sin evidencias, el proveedor no puede ayudarte y el problema es tuyo.
+      disco_lleno:
+        text: "El log dice «No space left on device» y `df -h` muestra `/` al 100 %. Con `sudo du -sh /var/log/* | sort -h` descubres que `/var/log/tienda/debug.log` ocupa 38 GB: alguien dejó el nivel DEBUG activado. ¿Cómo liberas espacio?"
+        choices:
+          - text: Vaciar el archivo con `sudo truncate -s 0 /var/log/tienda/debug.log`, comprobar con `df -h` que se libera, bajar el nivel a INFO y reiniciar ordenadamente el servicio.
+            next: rotacion
+            effects: &a16
+              diagnostico: 2
+              operacion: 1
+            feedback: Vaciar el archivo libera el espacio aunque el proceso lo tenga abierto, y quitas la causa.
+          - text: "`sudo rm /var/log/tienda/debug.log`."
+            next: espacio_fantasma
+            effects: &a17
+              diagnostico: -1
+            feedback: Borrar un archivo que un proceso tiene abierto no libera el espacio hasta que el proceso lo cierra.
+          - text: "`sudo rm -rf /var/log/*` para liberar todo el espacio posible de golpe."
+            next: espacio_fantasma
+            effects: &a18
+              seguridad: -2
+              operacion: -1
+            feedback: Borras también los registros de autenticación y auditoría, justo cuando más los necesitas.
+      espacio_fantasma:
+        text: Has borrado, pero `df -h` sigue mostrando el disco al 100 %. ¿Qué haces?
+        choices:
+          - text: Ejecutar `sudo lsof +L1`, que muestra que el proceso de la tienda mantiene abierto el archivo borrado, y reiniciar el servicio con `systemctl restart tienda` para que lo libere.
+            next: rotacion
+            effects: &a19
+              diagnostico: 2
+            feedback: Entiendes por qué el espacio no se libera y lo resuelves con un reinicio controlado.
+          - text: Borrar más cosas al azar en `/usr` y `/opt` hasta que haya espacio.
+            next: final_caida
+            effects: &a20
+              operacion: -2
+              seguridad: -1
+            feedback: Borrar binarios del sistema a ciegas puede dejar el servidor inservible.
+          - text: Ampliar el disco desde el panel del proveedor y esperar los 40 minutos que tarda.
+            next: rotacion
+            effects: &a21
+              operacion: -1
+            feedback: Funciona, pero tarda mucho más que entender el problema y no evita que el log vuelva a crecer.
+      rotacion:
+        text: Hay espacio y la tienda vuelve a responder. ¿Cómo evitas que pase de nuevo?
+        choices:
+          - text: Configurar logrotate para los logs de la tienda (diario, 7 copias, comprimidas), limitar el journal con `SystemMaxUse`, fijar el nivel INFO en producción y crear una alerta de disco al 80 %.
+            next: permisos
+            effects: &a22
+              operacion: 2
+            feedback: Rotación, límites y alertas convierten un incidente en un aviso con tiempo de reacción.
+          - text: Un cron que ejecute `rm -rf /var/log/tienda/*` cada noche.
+            next: permisos
+            effects: &a23
+              operacion: -1
+              seguridad: -1
+            feedback: Pierdes todo el historial para investigar y el problema del archivo abierto se repetirá.
+          - text: "Nada: ya funciona y es viernes."
+            next: permisos
+            effects: &a24
+              operacion: -2
+            feedback: Sin rotación ni alertas, el disco volverá a llenarse en unas semanas.
+      permisos:
+        text: Al revisar la carpeta de la aplicación ves que `.env`, con las claves de la base de datos y de la pasarela de pago, aparece como `-rwxrwxrwx root root`. La aplicación corre con el usuario `tienda`. ¿Qué haces?
+        choices:
+          - text: "`sudo chown tienda:tienda .env` y `sudo chmod 600 .env`, reiniciar el servicio y comprobar con `systemctl status` que arranca; anotar que conviene rotar las claves."
+            next: cierre
+            effects: &a25
+              seguridad: 2
+              operacion: 1
+            feedback: "Mínimo privilegio: solo el usuario del servicio puede leer los secretos."
+          - text: "Dejarlo así: funciona y no es el problema de hoy."
+            next: cierre
+            effects: &a26
+              seguridad: -2
+            feedback: Cualquier usuario o proceso del servidor puede leer y modificar las claves de pago.
+          - text: "`sudo chmod 000 .env` para que nadie pueda leerlo."
+            next: cierre
+            effects: &a27
+              operacion: -1
+            feedback: La aplicación tampoco puede leerlo y vuelve a caer al reiniciar; tienes que corregirlo de nuevo.
+      cierre:
+        text: "El incidente está resuelto: 35 minutos de caída. ¿Cómo lo cierras?"
+        choices:
+          - text: "Escribir un postmortem sin culpables: cronología, causa raíz (log DEBUG sin rotación), comandos usados y acciones con responsable y fecha (alertas de disco, logrotate en la imagen base, revisión de permisos y rotación de claves)."
+            next: final_ejemplar
+            effects: &a28
+              operacion: 2
+              diagnostico: 1
+            feedback: El equipo aprende del incidente y las acciones evitan que se repita en otros servidores.
+          - text: Escribir «arreglado» en el chat y desconectarte.
+            next: final_parcial
+            effects: &a29
+              operacion: -1
+            feedback: La tienda funciona, pero nadie sabrá qué pasó ni qué cambiaste.
+          - text: Señalar en el canal general a la persona que dejó el nivel DEBUG activado.
+            next: final_fragil
+            effects: &a30
+              operacion: -2
+            feedback: Buscar culpables hace que la gente oculte errores; el fallo real era la falta de rotación y alertas.
+      final_ejemplar:
+        text: Fin de la simulación.
+        ending:
+          title: Guardia ejemplar
+          text: Acceso seguro con tu clave, diagnóstico con evidencias, espacio liberado sin perder registros, rotación y alertas, secretos protegidos y un postmortem que mejora a todo el equipo.
+          score: 1
+      final_parcial:
+        text: Fin de la simulación.
+        ending:
+          title: Resuelto, pero sin aprendizaje
+          text: La tienda funciona y la causa está corregida, pero sin documentación el siguiente servidor fallará igual.
+          score: 0.7
+      final_fragil:
+        text: Fin de la simulación.
+        ending:
+          title: Servicio frágil
+          text: "Has recuperado el servicio a un coste alto: pedidos perdidos, riesgos de seguridad abiertos o un equipo que dejará de reportar errores."
+          score: 0.4
+      final_caida:
+        text: Fin de la simulación.
+        ending:
+          title: Fin de semana caído
+          text: Sin diagnóstico, los reinicios y borrados a ciegas mantienen la tienda caída y añaden daños nuevos.
+          score: 0.15
+  en:
+    title: "Friday on-call: the store returns 502"
+    intro: Friday, 18:40. The online store returns 502 errors in the middle of a campaign, and you are on call. You only have the terminal and access to the Ubuntu 26.04 LTS server running nginx and the application (the `tienda` service). Every minute down means lost orders, but one wrong move can make everything worse.
+    competencies:
+      - id: seguridad
+        label: Secure access
+      - id: diagnostico
+        label: Evidence-based diagnosis
+      - id: operacion
+        label: Safe operations and changes
+    start: acceso
+    nodes:
+      acceso:
+        text: To save time, a colleague pastes the server's root password into the chat. How do you get in?
+        choices:
+          - text: With your personal user and your ed25519 key (`ssh -i ~/.ssh/id_ed25519 your_user@server`), using `sudo` when needed, and you ask for the shared password to be changed.
+            next: diagnostico_inicial
+            effects: *a1
+            feedback: Every action is tied to your user, and the exposed password stops being valid.
+          - text: Log in as root with the password from the chat; there will be time to do it right later.
+            next: diagnostico_inicial
+            effects: *a2
+            feedback: A root password shared over chat stays in the history, and nobody will know who made each change.
+          - text: Enable `PasswordAuthentication yes` and open port 22 to the whole internet so the entire team can help.
+            next: acceso_expuesto
+            effects: *a3
+            feedback: Opening password SSH to the internet invites brute-force attacks within minutes.
+      acceso_expuesto:
+        text: After 10 minutes, `journalctl -u ssh` shows thousands of failed login attempts from hundreds of IPs. What do you do?
+        choices:
+          - text: Without closing your current session, revert to `PasswordAuthentication no` and `PermitRootLogin no`, restrict the port to the VPN, validate with `sudo sshd -t` and reload the service.
+            next: diagnostico_inicial
+            effects: *a4
+            feedback: You fix the mistake by validating before reloading and keeping a session open in case something fails.
+          - text: "Ignore it: you will close it on Monday; the store is what is urgent now."
+            next: diagnostico_inicial
+            effects: *a5
+            feedback: Leaving a server exposed all weekend turns an availability incident into a security one.
+          - text: Edit `sshd_config` in a hurry and restart SSH without validating the syntax.
+            next: bloqueo
+            effects: *a6
+            feedback: A syntax error in `sshd_config` can stop the service from starting and lock you out.
+      bloqueo:
+        text: SSH will not start because of a syntax error, and you can no longer connect. The store is still down. What do you do?
+        choices:
+          - text: Use the provider's emergency console, restore `sshd_config` from the backup, validate with `sshd -t` and start SSH again.
+            next: diagnostico_inicial
+            effects: *a7
+            feedback: You regain access in a controlled way, although you have lost 20 minutes.
+          - text: Reboot the machine from the panel several times, hoping it fixes itself.
+            next: final_caida
+            effects: *a8
+            feedback: "Rebooting does not fix a broken configuration file: the error comes back on every boot."
+          - text: Restore the server snapshot from 24 hours ago.
+            next: final_fragil
+            effects: *a9
+            feedback: You regain access, but you lose the day's orders, and the cause of the 502 remains uninvestigated.
+      diagnostico_inicial:
+        text: You are in. nginx responds, but it returns 502 because the application does not answer. What is your first step?
+        choices:
+          - text: 'Gather evidence: `systemctl status tienda`, `journalctl -u tienda --since "30 min ago"`, `uptime` and `df -h`.'
+            next: disco_lleno
+            effects: *a10
+            feedback: "Status, logs, load and disk in one minute: enough to stop guessing."
+          - text: "`sudo reboot` immediately: rebooting usually fixes everything."
+            next: reinicio_ciego
+            effects: *a11
+            feedback: Rebooting without looking erases clues and does not address the cause.
+          - text: Run `sudo apt full-upgrade` in case it is a dependency bug.
+            next: reinicio_ciego
+            effects: *a12
+            feedback: Upgrading live during an incident adds changes and service restarts without knowing what is wrong.
+      reinicio_ciego:
+        text: The server comes back, the store works for 6 minutes and then returns 502 again. The product lead asks what is going on. What do you do now?
+        choices:
+          - text: "Stop and diagnose: `systemctl status`, `journalctl -u tienda` and `df -h`, and announce that you are investigating the cause."
+            next: disco_lleno
+            effects: *a13
+            feedback: You have lost time, but now you are looking for the cause with data.
+          - text: Reboot again and schedule a reboot every hour over the weekend.
+            next: final_caida
+            effects: *a14
+            feedback: Turning reboots into a patch leaves the store crashing every hour and the cause untouched.
+          - text: Open a ticket with the cloud provider saying their machine is failing, without providing data.
+            next: final_caida
+            effects: *a15
+            feedback: Without evidence, the provider cannot help you, and the problem is yours.
+      disco_lleno:
+        text: 'The log says "No space left on device", and `df -h` shows `/` at 100%. With `sudo du -sh /var/log/* | sort -h` you find that `/var/log/tienda/debug.log` takes 38 GB: someone left the DEBUG level on. How do you free up space?'
+        choices:
+          - text: Empty the file with `sudo truncate -s 0 /var/log/tienda/debug.log`, check with `df -h` that space is freed, lower the level to INFO and restart the service cleanly.
+            next: rotacion
+            effects: *a16
+            feedback: Emptying the file frees space even though the process keeps it open, and you remove the cause.
+          - text: "`sudo rm /var/log/tienda/debug.log`."
+            next: espacio_fantasma
+            effects: *a17
+            feedback: Deleting a file that a process holds open does not free the space until the process closes it.
+          - text: "`sudo rm -rf /var/log/*` to free as much space as possible at once."
+            next: espacio_fantasma
+            effects: *a18
+            feedback: You also delete the authentication and audit logs, just when you need them most.
+      espacio_fantasma:
+        text: You deleted it, but `df -h` still shows the disk at 100%. What do you do?
+        choices:
+          - text: Run `sudo lsof +L1`, which shows that the store process still holds the deleted file open, and restart the service with `systemctl restart tienda` so it releases it.
+            next: rotacion
+            effects: *a19
+            feedback: You understand why the space is not freed, and you solve it with a controlled restart.
+          - text: Delete more things at random in `/usr` and `/opt` until there is space.
+            next: final_caida
+            effects: *a20
+            feedback: Deleting system binaries blindly can leave the server unusable.
+          - text: Enlarge the disk from the provider's panel and wait the 40 minutes it takes.
+            next: rotacion
+            effects: *a21
+            feedback: It works, but it takes far longer than understanding the problem, and it does not stop the log from growing again.
+      rotacion:
+        text: There is space, and the store responds again. How do you prevent it from happening again?
+        choices:
+          - text: Configure logrotate for the store's logs (daily, 7 copies, compressed), cap the journal with `SystemMaxUse`, set the INFO level in production and create a disk alert at 80%.
+            next: permisos
+            effects: *a22
+            feedback: Rotation, limits and alerts turn an incident into a warning with time to react.
+          - text: A cron job that runs `rm -rf /var/log/tienda/*` every night.
+            next: permisos
+            effects: *a23
+            feedback: You lose all history for investigations, and the open-file problem will happen again.
+          - text: "Nothing: it works now, and it is Friday."
+            next: permisos
+            effects: *a24
+            feedback: Without rotation or alerts, the disk will fill up again in a few weeks.
+      permisos:
+        text: While reviewing the application folder, you see that `.env`, with the database and payment gateway keys, shows as `-rwxrwxrwx root root`. The application runs as the `tienda` user. What do you do?
+        choices:
+          - text: "`sudo chown tienda:tienda .env` and `sudo chmod 600 .env`, restart the service and check with `systemctl status` that it starts; note that the keys should be rotated."
+            next: cierre
+            effects: *a25
+            feedback: "Least privilege: only the service user can read the secrets."
+          - text: "Leave it: it works, and it is not today's problem."
+            next: cierre
+            effects: *a26
+            feedback: Any user or process on the server can read and modify the payment keys.
+          - text: "`sudo chmod 000 .env` so nobody can read it."
+            next: cierre
+            effects: *a27
+            feedback: The application cannot read it either and crashes again on restart; you have to fix it again.
+      cierre:
+        text: "The incident is resolved: 35 minutes of downtime. How do you close it?"
+        choices:
+          - text: "Write a blameless postmortem: timeline, root cause (DEBUG log with no rotation), commands used and actions with owner and date (disk alerts, logrotate in the base image, permission review and key rotation)."
+            next: final_ejemplar
+            effects: *a28
+            feedback: The team learns from the incident, and the actions prevent it from recurring on other servers.
+          - text: Write "fixed" in the chat and log off.
+            next: final_parcial
+            effects: *a29
+            feedback: The store works, but nobody will know what happened or what you changed.
+          - text: Call out the person who left the DEBUG level on in the general channel.
+            next: final_fragil
+            effects: *a30
+            feedback: Blaming people makes them hide mistakes; the real failure was the lack of rotation and alerts.
+      final_ejemplar:
+        text: End of the simulation.
+        ending:
+          title: Exemplary on-call
+          text: Secure access with your key, evidence-based diagnosis, space freed without losing logs, rotation and alerts, protected secrets and a postmortem that improves the whole team.
+          score: 1
+      final_parcial:
+        text: End of the simulation.
+        ending:
+          title: Resolved, but nothing learned
+          text: The store works and the cause is fixed, but without documentation the next server will fail the same way.
+          score: 0.7
+      final_fragil:
+        text: End of the simulation.
+        ending:
+          title: Fragile service
+          text: "You recovered the service at a high cost: lost orders, open security risks or a team that will stop reporting mistakes."
+          score: 0.4
+      final_caida:
+        text: End of the simulation.
+        ending:
+          title: A weekend of downtime
+          text: Without diagnosis, blind reboots and deletions keep the store down and add new damage.
+          score: 0.15

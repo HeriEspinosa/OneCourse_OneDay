@@ -1,0 +1,359 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: El despliegue que no se podía deshacer
+    items:
+      - id: rolling
+        kind: single
+        prompt: ¿Qué hace un despliegue rolling?
+        options:
+          - text: Sustituye las instancias de la versión vieja por la nueva poco a poco, sin cortar el servicio
+            correct: true
+          - text: Apaga todo y arranca la versión nueva
+          - text: Mantiene dos entornos completos y cambia el tráfico de golpe
+          - text: Envía la versión nueva solo al equipo interno
+        explanation: Durante un tiempo conviven ambas versiones, así que deben ser compatibles.
+      - id: blue-green
+        kind: single
+        prompt: ¿Cuál es la ventaja principal de blue-green?
+        options:
+          - text: "La vuelta atrás es inmediata: basta con devolver el tráfico al entorno anterior, que sigue en marcha"
+            correct: true
+          - text: No necesita infraestructura adicional
+          - text: Evita tener que escribir pruebas
+          - text: Hace innecesarias las migraciones
+        explanation: El coste es mantener dos entornos completos durante el cambio.
+      - id: canary
+        kind: single
+        prompt: ¿En qué consiste un despliegue canario?
+        options:
+          - text: Enviar un porcentaje pequeño del tráfico a la versión nueva, comparar métricas y ampliarlo si todo va bien
+            correct: true
+          - text: Desplegar solo de noche
+          - text: Desplegar en todas las regiones a la vez
+          - text: Probar la versión nueva solo en local
+        explanation: Si las métricas empeoran, el daño queda limitado a una fracción de usuarios.
+      - id: flags
+        kind: single
+        prompt: ¿Qué separan las feature flags?
+        options:
+          - text: El despliegue del código de la activación de la funcionalidad para los usuarios
+            correct: true
+          - text: El frontend del backend
+          - text: Las pruebas de la integración continua
+          - text: Los secretos de las variables de entorno
+        explanation: Puedes desplegar código inactivo y activarlo de forma gradual o desactivarlo sin redeplegar.
+      - id: migration-rollback
+        kind: single
+        prompt: Una versión borró una columna en su migración y falla. ¿Por qué el rollback del código no lo arregla?
+        options:
+          - text: "La versión anterior espera la columna que ya no existe: la base de datos no vuelve atrás con el código"
+            correct: true
+          - text: Porque Docker no permite volver a imágenes antiguas
+          - text: Porque el rollback siempre tarda horas
+          - text: Porque las columnas se restauran solas
+        explanation: Las migraciones destructivas se separan en pasos compatibles hacia atrás.
+      - id: readiness
+        kind: single
+        prompt: Durante un despliegue, una instancia recibe tráfico antes de cargar su configuración. ¿Qué comprobación faltaba?
+        options:
+          - text: Una sonda de disponibilidad (readiness) que indique cuándo puede recibir tráfico
+            correct: true
+          - text: Una sonda de vida (liveness) más frecuente
+          - text: Más réplicas
+          - text: Un log más detallado
+        explanation: Liveness decide si reiniciar; readiness decide si enviar tráfico.
+      - id: graceful
+        kind: single
+        prompt: Al desplegar, algunas peticiones en curso fallan con error 502. ¿Qué falta en la aplicación?
+        options:
+          - text: "Atender SIGTERM: dejar de aceptar peticiones nuevas, terminar las que están en curso y luego salir"
+            correct: true
+          - text: Más memoria
+          - text: Un reinicio programado cada noche
+          - text: Desactivar las sondas
+        explanation: Un cierre ordenado evita cortar peticiones a mitad.
+      - id: build-once
+        kind: single
+        prompt: ¿Qué significa «construir una vez, desplegar muchas»?
+        options:
+          - text: La misma imagen, identificada por su digest, se promueve de staging a producción sin reconstruirla
+            correct: true
+          - text: Reconstruir la imagen en cada entorno con sus variables
+          - text: Desplegar una vez al año
+          - text: Usar una sola máquina para todo
+        explanation: Lo que llega a producción es exactamente lo que se probó; solo cambia la configuración.
+      - id: dora
+        kind: single
+        prompt: ¿Qué miden las métricas DORA?
+        options:
+          - text: La frecuencia de despliegue, el tiempo de entrega de cambios, la tasa de fallos de cambios y el tiempo de recuperación
+            correct: true
+          - text: Las líneas de código por persona
+          - text: El número de commits diarios
+          - text: La cobertura de pruebas
+        explanation: Equilibran velocidad y estabilidad del proceso de entrega.
+      - id: stateful
+        kind: single
+        prompt: Un rolling deployment deja a la mitad de usuarios con sesiones rotas porque cada instancia guarda las sesiones en memoria. ¿Solución?
+        options:
+          - text: Guardar las sesiones en un almacén compartido, como Redis o la base de datos
+            correct: true
+          - text: Desplegar con menos frecuencia
+          - text: Usar más memoria por instancia
+          - text: Pedir a los usuarios que vuelvan a entrar
+        explanation: Las instancias sin estado se pueden sustituir en cualquier momento.
+      - id: canary-signals
+        kind: multiple
+        prompt: ¿Qué señales deben detener y revertir un canario de forma automática?
+        options:
+          - text: Aumento de la tasa de errores
+            correct: true
+          - text: Aumento de la latencia p95
+            correct: true
+          - text: Caída de la tasa de pagos completados
+            correct: true
+          - text: El número de commits del release
+          - text: Las líneas de código cambiadas
+        explanation: Se comparan métricas técnicas y de negocio con la versión estable.
+      - id: fast-rollback
+        kind: multiple
+        prompt: ¿Qué hace que un rollback sea rápido y seguro?
+        options:
+          - text: Imágenes inmutables identificadas por digest
+            correct: true
+          - text: Migraciones compatibles con la versión anterior
+            correct: true
+          - text: Mantener disponible la versión previa
+            correct: true
+          - text: Reconstruir la versión vieja desde el código durante el incidente
+          - text: Corregir a mano en el servidor por SSH
+        explanation: Volver atrás debe ser una operación ensayada, no una improvisación.
+      - id: expand-contract
+        kind: order
+        prompt: Ordena una migración expand/contract para renombrar una columna.
+        steps:
+          - Añadir la columna nueva, opcional
+          - Desplegar código que escribe en ambas columnas
+          - Copiar los datos antiguos a la columna nueva
+          - Desplegar código que solo lee la nueva
+          - Eliminar la columna vieja
+        explanation: En cada paso, la versión anterior del código sigue funcionando.
+      - id: canary-steps
+        kind: order
+        prompt: Ordena un despliegue canario.
+        steps:
+          - Desplegar la versión nueva al 5 % del tráfico
+          - Comparar sus métricas con la versión estable
+          - Ampliar al 25 % y al 50 %
+          - Pasar al 100 %
+          - Retirar la versión anterior
+        explanation: Cada ampliación depende de que las métricas sigan sanas.
+      - id: bg-fill
+        kind: fill
+        prompt: La estrategia con dos entornos idénticos entre los que se cambia el tráfico se llama ____.
+        accept:
+          - blue-green
+          - blue/green
+          - blue green
+          - azul-verde
+        explanation: Uno sirve tráfico y el otro recibe la versión nueva.
+      - id: sigterm-fill
+        kind: fill
+        prompt: La señal que recibe un contenedor para pararse de forma ordenada es ____.
+        accept:
+          - SIGTERM
+          - TERM
+        explanation: Si no termina en el plazo de gracia, recibe SIGKILL.
+      - id: canary-all
+        kind: truefalse
+        prompt: Un despliegue canario envía primero todo el tráfico a la versión nueva.
+        answer: false
+        explanation: Empieza con una fracción pequeña y amplía según las métricas.
+      - id: flags-deploy
+        kind: truefalse
+        prompt: Con feature flags se puede desplegar código a producción sin activarlo para los usuarios.
+        answer: true
+        explanation: Es la base de los lanzamientos graduales y de las desactivaciones de emergencia.
+    intro: La plataforma de pagos despliega varias veces al día y cada fallo cuesta dinero. Responde 10 preguntas al azar sobre estrategias de despliegue, migraciones y rollback.
+    itemsPerAttempt: 10
+  en:
+    title: The deployment that could not be undone
+    items:
+      - id: rolling
+        kind: single
+        prompt: What does a rolling deployment do?
+        options:
+          - text: It replaces old-version instances with the new one gradually, without interrupting service
+            correct: true
+          - text: It shuts everything down and starts the new version
+          - text: It keeps two full environments and switches traffic at once
+          - text: It sends the new version only to the internal team
+        explanation: Both versions coexist for a while, so they must be compatible.
+      - id: blue-green
+        kind: single
+        prompt: What is the main advantage of blue-green?
+        options:
+          - text: "Rolling back is instant: just send traffic back to the previous environment, which is still running"
+            correct: true
+          - text: It needs no extra infrastructure
+          - text: It avoids writing tests
+          - text: It makes migrations unnecessary
+        explanation: The cost is running two full environments during the switch.
+      - id: canary
+        kind: single
+        prompt: What is a canary deployment?
+        options:
+          - text: Sending a small percentage of traffic to the new version, comparing metrics and expanding if all goes well
+            correct: true
+          - text: Deploying only at night
+          - text: Deploying to every region at once
+          - text: Testing the new version only locally
+        explanation: If the metrics get worse, the damage is limited to a fraction of users.
+      - id: flags
+        kind: single
+        prompt: What do feature flags separate?
+        options:
+          - text: Deploying the code from enabling the feature for users
+            correct: true
+          - text: The frontend from the backend
+          - text: Tests from continuous integration
+          - text: Secrets from environment variables
+        explanation: You can deploy inactive code and enable it gradually, or turn it off without redeploying.
+      - id: migration-rollback
+        kind: single
+        prompt: A version dropped a column in its migration and is failing. Why does rolling back the code not fix it?
+        options:
+          - text: "The previous version expects the column that no longer exists: the database does not roll back with the code"
+            correct: true
+          - text: Because Docker does not allow going back to old images
+          - text: Because a rollback always takes hours
+          - text: Because columns restore themselves
+        explanation: Destructive migrations are split into backward-compatible steps.
+      - id: readiness
+        kind: single
+        prompt: During a deployment, an instance receives traffic before loading its configuration. Which check was missing?
+        options:
+          - text: A readiness probe stating when it can receive traffic
+            correct: true
+          - text: A more frequent liveness probe
+          - text: More replicas
+          - text: A more detailed log
+        explanation: Liveness decides whether to restart; readiness decides whether to send traffic.
+      - id: graceful
+        kind: single
+        prompt: During deployments, some in-flight requests fail with a 502 error. What is the application missing?
+        options:
+          - text: "Handling SIGTERM: stop accepting new requests, finish the ones in progress, then exit"
+            correct: true
+          - text: More memory
+          - text: A scheduled nightly restart
+          - text: Disabling the probes
+        explanation: A graceful shutdown avoids cutting requests off halfway.
+      - id: build-once
+        kind: single
+        prompt: What does "build once, deploy many" mean?
+        options:
+          - text: The same image, identified by its digest, is promoted from staging to production without rebuilding it
+            correct: true
+          - text: Rebuilding the image in each environment with its variables
+          - text: Deploying once a year
+          - text: Using a single machine for everything
+        explanation: What reaches production is exactly what was tested; only the configuration changes.
+      - id: dora
+        kind: single
+        prompt: What do the DORA metrics measure?
+        options:
+          - text: Deployment frequency, lead time for changes, change failure rate and time to recover
+            correct: true
+          - text: Lines of code per person
+          - text: The number of daily commits
+          - text: Test coverage
+        explanation: They balance the speed and stability of the delivery process.
+      - id: stateful
+        kind: single
+        prompt: A rolling deployment leaves half the users with broken sessions because each instance keeps sessions in memory. Fix?
+        options:
+          - text: Store sessions in a shared store, such as Redis or the database
+            correct: true
+          - text: Deploy less often
+          - text: Use more memory per instance
+          - text: Ask users to sign in again
+        explanation: Stateless instances can be replaced at any moment.
+      - id: canary-signals
+        kind: multiple
+        prompt: Which signals should automatically stop and roll back a canary?
+        options:
+          - text: A rising error rate
+            correct: true
+          - text: Rising p95 latency
+            correct: true
+          - text: A drop in completed payments
+            correct: true
+          - text: The number of commits in the release
+          - text: The lines of code changed
+        explanation: Technical and business metrics are compared against the stable version.
+      - id: fast-rollback
+        kind: multiple
+        prompt: What makes a rollback fast and safe?
+        options:
+          - text: Immutable images identified by digest
+            correct: true
+          - text: Migrations compatible with the previous version
+            correct: true
+          - text: Keeping the previous version available
+            correct: true
+          - text: Rebuilding the old version from source during the incident
+          - text: Fixing things by hand on the server over SSH
+        explanation: Rolling back should be a rehearsed operation, not improvisation.
+      - id: expand-contract
+        kind: order
+        prompt: Put an expand/contract migration to rename a column in order.
+        steps:
+          - Add the new column, nullable
+          - Deploy code that writes to both columns
+          - Copy the old data into the new column
+          - Deploy code that reads only the new one
+          - Drop the old column
+        explanation: At every step, the previous version of the code keeps working.
+      - id: canary-steps
+        kind: order
+        prompt: Put a canary deployment in order.
+        steps:
+          - Deploy the new version to 5% of traffic
+          - Compare its metrics with the stable version
+          - Expand to 25% and 50%
+          - Go to 100%
+          - Retire the previous version
+        explanation: Each expansion depends on the metrics staying healthy.
+      - id: bg-fill
+        kind: fill
+        prompt: The strategy with two identical environments between which traffic is switched is called ____.
+        accept:
+          - blue-green
+          - blue/green
+          - blue green
+          - azul-verde
+        explanation: One serves traffic, and the other receives the new version.
+      - id: sigterm-fill
+        kind: fill
+        prompt: The signal a container receives to stop gracefully is ____.
+        accept:
+          - SIGTERM
+          - TERM
+        explanation: If it does not finish within the grace period, it receives SIGKILL.
+      - id: canary-all
+        kind: truefalse
+        prompt: A canary deployment first sends all traffic to the new version.
+        answer: false
+        explanation: It starts with a small fraction and expands based on the metrics.
+      - id: flags-deploy
+        kind: truefalse
+        prompt: With feature flags you can deploy code to production without enabling it for users.
+        answer: true
+        explanation: It is the basis of gradual rollouts and emergency kill switches.
+    intro: The payments platform deploys several times a day, and every failure costs money. Answer 10 random questions on deployment strategies, migrations and rollback.
+    itemsPerAttempt: 10

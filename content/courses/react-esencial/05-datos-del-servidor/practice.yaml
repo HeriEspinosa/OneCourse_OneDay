@@ -1,0 +1,302 @@
+type: SIMULATION
+content:
+  es:
+    title: El panel que mostraba precios antiguos
+    intro: 'Eres la persona responsable del frontend del panel de administración de una tienda. Cada componente pide sus datos con useEffect y fetch, y los errores se acumulan. Cada decisión cambia lo que pasa después.'
+    competencies:
+      - { id: rigor, label: Rigor técnico }
+      - { id: experiencia, label: Experiencia de usuario }
+      - { id: stakeholders, label: Comunicación con stakeholders }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'Lunes. Soporte reporta tres problemas: el buscador muestra resultados de búsquedas anteriores, la misma petición de productos se lanza cuatro veces al abrir el panel y los datos no se actualizan tras editar. ¿Qué propones?'
+        choices:
+          - text: 'Tratar los datos del servidor como caché: Server Components para la carga inicial y una librería de datos como TanStack Query para filtros y mutaciones.'
+            next: diseno_claves
+            effects: { rigor: 2, stakeholders: 1 }
+            feedback: 'Atacas la causa común: el estado del servidor gestionado a mano en cada componente.'
+          - text: 'Añadir banderas de protección en cada efecto y un objeto global hecho a mano como caché.'
+            next: cache_casera
+            effects: { rigor: -1 }
+            feedback: 'Arreglas síntomas reinventando una caché, con sus propios errores por venir.'
+          - text: 'Retrasar dos segundos cada búsqueda para que no se crucen las respuestas.'
+            next: final_parche
+            effects: { rigor: -2, experiencia: -2 }
+            feedback: 'Un retraso no elimina las carreras y hace la aplicación más lenta para todos.'
+      cache_casera:
+        text: 'Dos semanas después, la caché casera nunca se invalida: tras cambiar un precio, el panel muestra el antiguo durante horas. Un encargado vendió con el precio equivocado.'
+        choices:
+          - text: 'Sustituirla por una librería de datos con invalidación tras cada mutación.'
+            next: diseno_claves
+            effects: { rigor: 1, stakeholders: 1 }
+            feedback: 'Corriges el rumbo antes de acumular más lógica casera.'
+          - text: 'Vaciar toda la caché cada cinco segundos.'
+            next: final_lento
+            effects: { rigor: -1, experiencia: -1 }
+            feedback: 'Los datos se refrescan, pero a costa de una avalancha de peticiones innecesarias.'
+          - text: 'Pedir a los encargados que recarguen la página antes de vender.'
+            next: final_inconsistente
+            effects: { experiencia: -2, stakeholders: -1 }
+            feedback: 'Trasladas a las personas un problema que debe resolver el sistema.'
+      diseno_claves:
+        text: 'El listado de productos tiene filtros de categoría, búsqueda y página. ¿Qué clave de caché usas para la consulta?'
+        choices:
+          - text: '`["products", { category, search, page }]`, con todos los parámetros de la consulta.'
+            next: carga_inicial
+            effects: { rigor: 2 }
+            feedback: 'Cada combinación de filtros tiene su entrada y volver a una búsqueda anterior es instantáneo.'
+          - text: '`["products"]` para todo, y filtrar después en el componente.'
+            next: final_inconsistente
+            effects: { rigor: -2 }
+            feedback: 'Al cambiar de filtro se mezclan resultados de consultas distintas bajo la misma clave.'
+          - text: 'Una clave aleatoria en cada render para tener siempre datos frescos.'
+            next: final_lento
+            effects: { rigor: -1, experiencia: -1 }
+            feedback: 'Anulas la caché: cada render lanza una petición nueva.'
+      carga_inicial:
+        text: 'Al abrir el panel aparecen cuatro indicadores de carga uno tras otro: usuario, tienda, productos y recomendaciones, cada uno esperando al anterior. Tarda 4,5 segundos.'
+        choices:
+          - text: 'Pedir en el servidor los datos independientes en paralelo y mostrar las recomendaciones, que son lentas, dentro de su propio límite de Suspense.'
+            next: mutacion
+            effects: { experiencia: 2, rigor: 1 }
+            feedback: 'La página aparece en 1,2 segundos y las recomendaciones llegan después sin bloquear nada.'
+          - text: 'Mantener las peticiones en cadena, pero con esqueletos de carga más bonitos.'
+            next: final_lento
+            effects: { experiencia: -1 }
+            feedback: 'Mejora la estética, pero se sigue esperando la suma de todos los tiempos.'
+          - text: 'Un único endpoint que devuelve todo y bloquea la página hasta tenerlo.'
+            next: final_lento
+            effects: { experiencia: -1, rigor: -1 }
+            feedback: 'La página espera siempre a la parte más lenta, las recomendaciones.'
+      mutacion:
+        text: 'Un encargado edita el precio de un producto en la tabla. La edición se guarda, pero el listado y la ficha siguen mostrando el precio antiguo.'
+        choices:
+          - text: 'Usar useMutation e invalidar la clave `["products"]` al terminar con éxito, o revalidar en el servidor.'
+            next: optimista
+            effects: { rigor: 2 }
+            feedback: 'Todas las vistas que dependen de productos se refrescan solas.'
+          - text: 'Actualizar a mano el estado local de la tabla.'
+            next: final_inconsistente
+            effects: { rigor: -2 }
+            feedback: 'La tabla cambia, pero la ficha y el resto de vistas siguen con el dato antiguo.'
+          - text: 'Volver a pedir todas las consultas de la aplicación tras cada guardado.'
+            next: final_lento
+            effects: { rigor: -1 }
+            feedback: 'Es correcto, pero desperdicia peticiones en datos que no cambiaron.'
+      optimista:
+        text: 'Producto quiere que marcar un producto como favorito se sienta instantáneo, aunque la API tarda unos 800 ms.'
+        choices:
+          - text: 'Actualización optimista: rellenar el corazón al instante, revertirlo y avisar si el servidor falla, e invalidar al terminar.'
+            next: errores
+            effects: { experiencia: 2, rigor: 1 }
+            feedback: 'La respuesta es inmediata y la interfaz nunca se queda mintiendo.'
+          - text: 'Esperar a la respuesta del servidor con un pequeño indicador en el botón.'
+            next: final_bueno
+            effects: { experiencia: -1 }
+            feedback: 'Es correcto y seguro, pero se siente lento en una acción tan frecuente.'
+          - text: 'Rellenar el corazón al instante sin manejar el posible fallo.'
+            next: final_inconsistente
+            effects: { rigor: -2 }
+            feedback: 'Si el servidor falla, la interfaz muestra un favorito que no existe.'
+      errores:
+        text: 'En horas punta, la API de recomendaciones falla un 3 % de las veces. ¿Cómo lo gestionas?'
+        choices:
+          - text: 'Un límite de error por sección con mensaje y botón de reintento, reintentos automáticos con espera creciente y los datos en caché visibles.'
+            next: final_ideal
+            effects: { experiencia: 2, stakeholders: 1 }
+            feedback: 'Un fallo parcial se queda en su sección y se recupera solo la mayoría de las veces.'
+          - text: 'Un manejador global que muestra una pantalla de error para toda la página.'
+            next: final_fragil
+            effects: { experiencia: -2 }
+            feedback: 'Un fallo en recomendaciones tumba también productos y pedidos, que funcionaban.'
+          - text: 'Reintentar inmediatamente y sin límite hasta que responda.'
+            next: final_fragil
+            effects: { rigor: -2 }
+            feedback: 'Bombardear una API saturada empeora la caída para todos.'
+      final_ideal:
+        text: Fin del proyecto.
+        ending:
+          title: Datos fiables y una interfaz rápida
+          text: 'La carga inicial llega desde el servidor en paralelo, la caché usa claves completas, cada mutación invalida lo que afecta, los favoritos son instantáneos y los fallos se quedan en su sección. Las quejas de soporte desaparecen.'
+          score: 1
+      final_bueno:
+        text: Fin del proyecto.
+        ending:
+          title: Correcto, pero se siente lento
+          text: 'Los datos son siempre correctos y la arquitectura es sólida, pero las acciones frecuentes esperan al servidor. Una actualización optimista con reversión mejoraría mucho la experiencia.'
+          score: 0.7
+      final_lento:
+        text: Fin del proyecto.
+        ending:
+          title: Funciona, pero lento y caro
+          text: 'Los datos acaban siendo correctos, pero a costa de cascadas de carga o peticiones innecesarias. La página tarda en aparecer y la factura del servidor sube.'
+          score: 0.4
+      final_fragil:
+        text: Fin del proyecto.
+        ending:
+          title: Funciona hasta que algo falla
+          text: 'En condiciones normales todo va bien, pero un fallo parcial deja la página entera inutilizable o agrava la caída del servicio.'
+          score: 0.4
+      final_inconsistente:
+        text: Fin del proyecto.
+        ending:
+          title: Datos que no se pueden creer
+          text: 'Distintas vistas muestran valores distintos del mismo producto. Los encargados dejan de fiarse del panel y vuelven a consultar los datos a mano.'
+          score: 0.2
+      final_parche:
+        text: Fin del proyecto.
+        ending:
+          title: Un parche que lo empeora todo
+          text: 'El retraso no elimina las carreras, que siguen apareciendo, y la aplicación es más lenta para todos. Los problemas de fondo siguen intactos.'
+          score: 0.1
+  en:
+    title: The panel that showed old prices
+    intro: 'You are the frontend lead for a store''s admin panel. Every component fetches its data with useEffect and fetch, and the bugs are piling up. Every decision changes what happens next.'
+    competencies:
+      - { id: rigor, label: Technical rigor }
+      - { id: experiencia, label: User experience }
+      - { id: stakeholders, label: Stakeholder communication }
+    start: inicio
+    nodes:
+      inicio:
+        text: 'Monday. Support reports three problems: the search box shows results from earlier searches, the same products request fires four times when the panel opens, and data does not update after editing. What do you propose?'
+        choices:
+          - text: 'Treat server data as a cache: Server Components for the initial load and a data library such as TanStack Query for filters and mutations.'
+            next: diseno_claves
+            effects: { rigor: 2, stakeholders: 1 }
+            feedback: 'You tackle the common cause: server state managed by hand in every component.'
+          - text: 'Add guard flags to every effect and a handmade global object as a cache.'
+            next: cache_casera
+            effects: { rigor: -1 }
+            feedback: 'You fix symptoms by reinventing a cache, with its own bugs still to come.'
+          - text: 'Delay every search by two seconds so responses do not cross.'
+            next: final_parche
+            effects: { rigor: -2, experiencia: -2 }
+            feedback: 'A delay does not remove races, and it makes the app slower for everyone.'
+      cache_casera:
+        text: 'Two weeks later, the homemade cache is never invalidated: after a price change, the panel shows the old one for hours. A manager sold at the wrong price.'
+        choices:
+          - text: 'Replace it with a data library that invalidates after every mutation.'
+            next: diseno_claves
+            effects: { rigor: 1, stakeholders: 1 }
+            feedback: 'You correct course before piling up more homemade logic.'
+          - text: 'Clear the whole cache every five seconds.'
+            next: final_lento
+            effects: { rigor: -1, experiencia: -1 }
+            feedback: 'Data refreshes, but at the cost of a flood of unnecessary requests.'
+          - text: 'Ask managers to reload the page before selling.'
+            next: final_inconsistente
+            effects: { experiencia: -2, stakeholders: -1 }
+            feedback: 'You push onto people a problem the system should solve.'
+      diseno_claves:
+        text: 'The product list has category, search, and page filters. Which cache key do you use for the query?'
+        choices:
+          - text: '`["products", { category, search, page }]`, with every query parameter.'
+            next: carga_inicial
+            effects: { rigor: 2 }
+            feedback: 'Each filter combination has its own entry, and returning to an earlier search is instant.'
+          - text: '`["products"]` for everything, then filter in the component.'
+            next: final_inconsistente
+            effects: { rigor: -2 }
+            feedback: 'When the filter changes, results from different queries get mixed under the same key.'
+          - text: 'A random key on every render to always have fresh data.'
+            next: final_lento
+            effects: { rigor: -1, experiencia: -1 }
+            feedback: 'You disable the cache: every render fires a new request.'
+      carga_inicial:
+        text: 'When the panel opens, four loading indicators appear one after another: user, store, products, and recommendations, each waiting for the previous one. It takes 4.5 seconds.'
+        choices:
+          - text: 'Fetch the independent data in parallel on the server and show the slow recommendations inside their own Suspense boundary.'
+            next: mutacion
+            effects: { experiencia: 2, rigor: 1 }
+            feedback: 'The page appears in 1.2 seconds, and recommendations arrive later without blocking anything.'
+          - text: 'Keep the chained requests, but with nicer loading skeletons.'
+            next: final_lento
+            effects: { experiencia: -1 }
+            feedback: 'It looks better, but you still wait for the sum of all the times.'
+          - text: 'A single endpoint that returns everything and blocks the page until it has it all.'
+            next: final_lento
+            effects: { experiencia: -1, rigor: -1 }
+            feedback: 'The page always waits for the slowest part, the recommendations.'
+      mutacion:
+        text: 'A manager edits a product''s price in the table. The edit is saved, but the list and the product page still show the old price.'
+        choices:
+          - text: 'Use useMutation and invalidate the `["products"]` key on success, or revalidate on the server.'
+            next: optimista
+            effects: { rigor: 2 }
+            feedback: 'Every view that depends on products refreshes by itself.'
+          - text: 'Update the table''s local state by hand.'
+            next: final_inconsistente
+            effects: { rigor: -2 }
+            feedback: 'The table changes, but the product page and other views keep the old value.'
+          - text: 'Refetch every query in the application after each save.'
+            next: final_lento
+            effects: { rigor: -1 }
+            feedback: 'It is correct, but it wastes requests on data that did not change.'
+      optimista:
+        text: 'Product wants marking a product as a favorite to feel instant, even though the API takes about 800 ms.'
+        choices:
+          - text: 'An optimistic update: fill the heart instantly, revert it and notify if the server fails, and invalidate at the end.'
+            next: errores
+            effects: { experiencia: 2, rigor: 1 }
+            feedback: 'The response is immediate, and the interface never ends up lying.'
+          - text: 'Wait for the server''s response with a small indicator on the button.'
+            next: final_bueno
+            effects: { experiencia: -1 }
+            feedback: 'It is correct and safe, but it feels slow for such a frequent action.'
+          - text: 'Fill the heart instantly without handling a possible failure.'
+            next: final_inconsistente
+            effects: { rigor: -2 }
+            feedback: 'If the server fails, the interface shows a favorite that does not exist.'
+      errores:
+        text: 'At peak hours, the recommendations API fails 3% of the time. How do you handle it?'
+        choices:
+          - text: 'A per-section error boundary with a message and retry button, automatic retries with growing waits, and cached data kept visible.'
+            next: final_ideal
+            effects: { experiencia: 2, stakeholders: 1 }
+            feedback: 'A partial failure stays in its section and recovers by itself most of the time.'
+          - text: 'A global handler that shows an error screen for the whole page.'
+            next: final_fragil
+            effects: { experiencia: -2 }
+            feedback: 'A failure in recommendations also takes down products and orders, which were working.'
+          - text: 'Retry immediately and without limit until it responds.'
+            next: final_fragil
+            effects: { rigor: -2 }
+            feedback: 'Hammering an overloaded API makes the outage worse for everyone.'
+      final_ideal:
+        text: End of the project.
+        ending:
+          title: Reliable data and a fast interface
+          text: 'The initial load arrives from the server in parallel, the cache uses complete keys, every mutation invalidates what it affects, favorites are instant, and failures stay in their section. Support complaints disappear.'
+          score: 1
+      final_bueno:
+        text: End of the project.
+        ending:
+          title: Correct, but it feels slow
+          text: 'The data is always correct and the architecture is solid, but frequent actions wait for the server. An optimistic update with rollback would greatly improve the experience.'
+          score: 0.7
+      final_lento:
+        text: End of the project.
+        ending:
+          title: It works, but slowly and expensively
+          text: 'The data ends up correct, but at the cost of loading waterfalls or unnecessary requests. The page is slow to appear, and the server bill goes up.'
+          score: 0.4
+      final_fragil:
+        text: End of the project.
+        ending:
+          title: It works until something fails
+          text: 'Under normal conditions everything is fine, but a partial failure leaves the whole page unusable or worsens the service outage.'
+          score: 0.4
+      final_inconsistente:
+        text: End of the project.
+        ending:
+          title: Data nobody can trust
+          text: 'Different views show different values for the same product. Managers stop trusting the panel and go back to checking data by hand.'
+          score: 0.2
+      final_parche:
+        text: End of the project.
+        ending:
+          title: A patch that makes everything worse
+          text: 'The delay does not remove the races, which keep appearing, and the app is slower for everyone. The underlying problems remain untouched.'
+          score: 0.1

@@ -1,0 +1,349 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Abrir la API a socios y apps
+    items:
+      - id: pkce
+        kind: single
+        prompt: La app móvil debe actuar en nombre de cada usuario. ¿Qué flujo de OAuth usa?
+        options:
+          - text: Authorization Code con PKCE
+            correct: true
+          - text: El flujo implícito
+          - text: Pedir la contraseña del usuario y enviarla a la API
+          - text: Client Credentials con un secreto dentro de la app
+        explanation: Las buenas prácticas actuales (RFC 9700) desaconsejan el flujo implícito y exigen PKCE.
+      - id: client-credentials
+        kind: single
+        prompt: Un socio integra su servidor con el tuyo, sin usuarios de por medio. ¿Qué mecanismo encaja?
+        options:
+          - text: Client Credentials de OAuth, o una clave de API por socio con permisos limitados
+            correct: true
+          - text: Authorization Code con PKCE
+          - text: El usuario y la contraseña de un empleado
+          - text: Ninguna autenticación, porque es un socio de confianza
+        explanation: Cada socio tiene su propia credencial, revocable y con alcance limitado.
+      - id: spa-storage
+        kind: single
+        prompt: ¿Dónde conviene que una web guarde los tokens de acceso?
+        options:
+          - text: Detrás de un backend propio (patrón BFF), que los guarda y usa cookies HttpOnly con el navegador
+            correct: true
+          - text: En localStorage
+          - text: En la URL
+          - text: En una variable global de JavaScript compartida con scripts de terceros
+        explanation: Lo que está en localStorage lo puede leer cualquier XSS.
+      - id: jwt-verify
+        kind: single
+        prompt: Tu API recibe un JWT. ¿Qué debe comprobar antes de confiar en él?
+        options:
+          - text: La firma con un algoritmo esperado y las claims de emisor, audiencia y caducidad
+            correct: true
+          - text: Solo que se pueda decodificar
+          - text: Que el payload contenga el nombre del usuario
+          - text: Que el token sea largo
+        explanation: "Un JWT decodificable no es un JWT válido: la firma y las claims son la garantía."
+      - id: alg
+        kind: single
+        prompt: 'Un atacante envía un JWT con `"alg": "none"`. ¿Qué evita que lo aceptes?'
+        options:
+          - text: Aceptar solo una lista fija de algoritmos esperados, sin leerlo del propio token
+            correct: true
+          - text: Comprobar que el token tiene tres partes
+          - text: Rechazar tokens de más de 1 KB
+          - text: Usar HTTPS
+        explanation: El algoritmo lo decide el servidor, no el token.
+      - id: revocation
+        kind: single
+        prompt: Un JWT no se puede revocar antes de que caduque. ¿Cómo se limita el riesgo?
+        options:
+          - text: Tokens de acceso de vida corta, de minutos, y tokens de refresco que se pueden revocar
+            correct: true
+          - text: Tokens de acceso que duran un año
+          - text: Guardar el JWT en la URL
+          - text: No usar caducidad
+        explanation: Si un token de acceso se filtra, solo sirve unos minutos.
+      - id: refresh-reuse
+        kind: single
+        prompt: Un token de refresco ya usado vuelve a llegar al servidor. ¿Qué indica y qué haces?
+        options:
+          - text: "Probable robo: se revoca toda la familia de tokens de esa sesión"
+            correct: true
+          - text: "Es normal: se acepta"
+          - text: Se emite un token de acceso que no caduca
+          - text: Se ignora la petición
+        explanation: La rotación de tokens de refresco permite detectar su reutilización.
+      - id: scopes
+        kind: single
+        prompt: Una integración de informes solo necesita leer pedidos. ¿Qué permisos le das?
+        options:
+          - text: Un alcance mínimo, como `orders:read`
+            correct: true
+          - text: Permisos de administración para no tener problemas
+          - text: Los mismos que la app principal
+          - text: Acceso de escritura por si acaso
+        explanation: El mínimo privilegio limita el daño si la credencial se filtra.
+      - id: www-auth
+        kind: single
+        prompt: Una petición llega sin token. ¿Qué responde la API?
+        options:
+          - text: "`401` con la cabecera `WWW-Authenticate` indicando el esquema, como Bearer"
+            correct: true
+          - text: "`403` sin cabecera"
+          - text: "`200` con un mensaje de error"
+          - text: "`404`"
+        explanation: 401 significa no autenticado; 403, autenticado pero sin permiso.
+      - id: api-key-storage
+        kind: single
+        prompt: ¿Cómo se gestionan bien las claves de API de los socios?
+        options:
+          - text: Se muestran una sola vez, se guardan como hash, llevan un prefijo identificable y se pueden rotar
+            correct: true
+          - text: Se guardan en claro para poder reenviarlas
+          - text: Se envían por correo cada mes
+          - text: Una misma clave para todos los socios
+        explanation: Igual que las contraseñas, el servidor no necesita conocer la clave en claro.
+      - id: jwt-claims
+        kind: multiple
+        prompt: ¿Qué claims del JWT debe verificar la API?
+        options:
+          - text: "`exp`, la caducidad"
+            correct: true
+          - text: "`aud`, la audiencia"
+            correct: true
+          - text: "`iss`, el emisor"
+            correct: true
+          - text: Que exista el campo `name`
+          - text: Que el token se pueda decodificar en base64
+        explanation: Un token emitido para otra API o por otro emisor no debe aceptarse.
+      - id: token-places
+        kind: multiple
+        prompt: ¿Dónde no debe viajar ni guardarse un token de acceso?
+        options:
+          - text: En la URL, como parámetro de consulta
+            correct: true
+          - text: En los registros de la aplicación
+            correct: true
+          - text: En la cabecera Authorization
+          - text: En una cookie HttpOnly y Secure
+        explanation: Las URLs se guardan en historiales, registros y cabeceras Referer.
+      - id: pkce-flow
+        kind: order
+        prompt: Ordena el flujo Authorization Code con PKCE.
+        steps:
+          - La app genera un code_verifier y su code_challenge
+          - Redirige al servidor de autorización con el code_challenge
+          - El usuario se autentica y da su consentimiento
+          - El servidor redirige de vuelta con un código
+          - La app canjea el código y el code_verifier por los tokens
+          - La app llama a la API con el token de acceso
+        explanation: PKCE impide que alguien que intercepte el código pueda canjearlo.
+      - id: jwt-order
+        kind: order
+        prompt: Ordena la validación de un JWT en la API.
+        steps:
+          - Comprobar que el algoritmo está en la lista permitida
+          - Verificar la firma con la clave correspondiente
+          - Comprobar la caducidad
+          - Comprobar el emisor y la audiencia
+          - Comprobar que los alcances permiten la operación
+        explanation: La autorización, con los alcances, solo se evalúa sobre un token ya válido.
+      - id: authorization-fill
+        kind: fill
+        prompt: La cabecera HTTP en la que se envía `Bearer <token>` es ____.
+        accept:
+          - Authorization
+        explanation: Es el lugar estándar para enviar credenciales en cada petición.
+      - id: pkce-fill
+        kind: fill
+        prompt: La extensión de OAuth que protege el canje del código de autorización con un verificador se llama ____.
+        accept:
+          - PKCE
+        explanation: Proof Key for Code Exchange; hoy se recomienda para todos los clientes.
+      - id: jwt-encrypted
+        kind: truefalse
+        prompt: El contenido de un JWT firmado está cifrado y nadie puede leerlo sin la clave.
+        answer: false
+        explanation: "Solo está codificado en base64url: cualquiera puede leerlo. No metas datos sensibles."
+      - id: implicit
+        kind: truefalse
+        prompt: Las buenas prácticas de seguridad de OAuth 2.0 desaconsejan el flujo implícito.
+        answer: true
+        explanation: La RFC 9700, de enero de 2025, recomienda Authorization Code con PKCE en su lugar.
+    intro: La API de pedidos se abre a una app móvil, una web y socios externos. Responde 10 preguntas al azar sobre claves de API, OAuth 2.0, PKCE, JWT y tokens.
+    itemsPerAttempt: 10
+  en:
+    title: Opening the API to partners and apps
+    items:
+      - id: pkce
+        kind: single
+        prompt: The mobile app must act on behalf of each user. Which OAuth flow does it use?
+        options:
+          - text: Authorization Code with PKCE
+            correct: true
+          - text: The implicit flow
+          - text: Asking for the user's password and sending it to the API
+          - text: Client Credentials with a secret inside the app
+        explanation: Current best practice (RFC 9700) discourages the implicit flow and requires PKCE.
+      - id: client-credentials
+        kind: single
+        prompt: A partner integrates its server with yours, with no users involved. Which mechanism fits?
+        options:
+          - text: OAuth Client Credentials, or one API key per partner with limited permissions
+            correct: true
+          - text: Authorization Code with PKCE
+          - text: An employee's username and password
+          - text: No authentication, since it is a trusted partner
+        explanation: Each partner has its own credential, revocable and with limited scope.
+      - id: spa-storage
+        kind: single
+        prompt: Where should a website keep access tokens?
+        options:
+          - text: Behind its own backend (the BFF pattern), which stores them and uses HttpOnly cookies with the browser
+            correct: true
+          - text: In localStorage
+          - text: In the URL
+          - text: In a global JavaScript variable shared with third-party scripts
+        explanation: Anything in localStorage can be read by any XSS.
+      - id: jwt-verify
+        kind: single
+        prompt: Your API receives a JWT. What must it check before trusting it?
+        options:
+          - text: The signature with an expected algorithm, and the issuer, audience and expiry claims
+            correct: true
+          - text: Only that it can be decoded
+          - text: That the payload contains the user's name
+          - text: That the token is long
+        explanation: "A decodable JWT is not a valid JWT: the signature and the claims are the guarantee."
+      - id: alg
+        kind: single
+        prompt: 'An attacker sends a JWT with `"alg": "none"`. What stops you from accepting it?'
+        options:
+          - text: Accepting only a fixed list of expected algorithms, without reading it from the token itself
+            correct: true
+          - text: Checking that the token has three parts
+          - text: Rejecting tokens over 1 KB
+          - text: Using HTTPS
+        explanation: The server decides the algorithm, not the token.
+      - id: revocation
+        kind: single
+        prompt: A JWT cannot be revoked before it expires. How do you limit the risk?
+        options:
+          - text: Short-lived access tokens, lasting minutes, and refresh tokens that can be revoked
+            correct: true
+          - text: Access tokens that last a year
+          - text: Keeping the JWT in the URL
+          - text: No expiry
+        explanation: If an access token leaks, it is only useful for a few minutes.
+      - id: refresh-reuse
+        kind: single
+        prompt: An already-used refresh token reaches the server again. What does it indicate, and what do you do?
+        options:
+          - text: "Likely theft: revoke the whole token family for that session"
+            correct: true
+          - text: "It is normal: accept it"
+          - text: Issue an access token that never expires
+          - text: Ignore the request
+        explanation: Refresh token rotation makes it possible to detect reuse.
+      - id: scopes
+        kind: single
+        prompt: A reporting integration only needs to read orders. Which permissions do you give it?
+        options:
+          - text: A minimal scope, such as `orders:read`
+            correct: true
+          - text: Admin permissions to avoid trouble
+          - text: The same as the main app
+          - text: Write access just in case
+        explanation: Least privilege limits the damage if the credential leaks.
+      - id: www-auth
+        kind: single
+        prompt: A request arrives without a token. What does the API respond?
+        options:
+          - text: "`401` with the `WWW-Authenticate` header stating the scheme, such as Bearer"
+            correct: true
+          - text: "`403` with no header"
+          - text: "`200` with an error message"
+          - text: "`404`"
+        explanation: 401 means unauthenticated; 403, authenticated but without permission.
+      - id: api-key-storage
+        kind: single
+        prompt: How are partners' API keys managed well?
+        options:
+          - text: They are shown only once, stored as a hash, carry an identifiable prefix and can be rotated
+            correct: true
+          - text: They are stored in plain text so they can be resent
+          - text: They are emailed every month
+          - text: One key shared by every partner
+        explanation: As with passwords, the server does not need to know the key in plain text.
+      - id: jwt-claims
+        kind: multiple
+        prompt: Which JWT claims must the API verify?
+        options:
+          - text: "`exp`, the expiry"
+            correct: true
+          - text: "`aud`, the audience"
+            correct: true
+          - text: "`iss`, the issuer"
+            correct: true
+          - text: That a `name` field exists
+          - text: That the token can be base64-decoded
+        explanation: A token issued for another API or by another issuer must not be accepted.
+      - id: token-places
+        kind: multiple
+        prompt: Where must an access token never travel or be stored?
+        options:
+          - text: In the URL, as a query parameter
+            correct: true
+          - text: In the application logs
+            correct: true
+          - text: In the Authorization header
+          - text: In an HttpOnly, Secure cookie
+        explanation: URLs end up in histories, logs and Referer headers.
+      - id: pkce-flow
+        kind: order
+        prompt: Put the Authorization Code with PKCE flow in order.
+        steps:
+          - The app generates a code_verifier and its code_challenge
+          - It redirects to the authorization server with the code_challenge
+          - The user authenticates and gives consent
+          - The server redirects back with a code
+          - The app exchanges the code and the code_verifier for the tokens
+          - The app calls the API with the access token
+        explanation: PKCE stops anyone who intercepts the code from exchanging it.
+      - id: jwt-order
+        kind: order
+        prompt: Put the validation of a JWT in the API in order.
+        steps:
+          - Check that the algorithm is on the allowlist
+          - Verify the signature with the matching key
+          - Check the expiry
+          - Check the issuer and audience
+          - Check that the scopes allow the operation
+        explanation: Authorization, with the scopes, is only evaluated on an already valid token.
+      - id: authorization-fill
+        kind: fill
+        prompt: The HTTP header in which `Bearer <token>` is sent is ____.
+        accept:
+          - Authorization
+        explanation: It is the standard place to send credentials on each request.
+      - id: pkce-fill
+        kind: fill
+        prompt: The OAuth extension that protects the authorization code exchange with a verifier is called ____.
+        accept:
+          - PKCE
+        explanation: Proof Key for Code Exchange; today it is recommended for every client.
+      - id: jwt-encrypted
+        kind: truefalse
+        prompt: The content of a signed JWT is encrypted, and nobody can read it without the key.
+        answer: false
+        explanation: "It is only base64url-encoded: anyone can read it. Do not put sensitive data in it."
+      - id: implicit
+        kind: truefalse
+        prompt: OAuth 2.0 security best practices discourage the implicit flow.
+        answer: true
+        explanation: RFC 9700, from January 2025, recommends Authorization Code with PKCE instead.
+    intro: The orders API is opening up to a mobile app, a website and external partners. Answer 10 random questions on API keys, OAuth 2.0, PKCE, JWTs and tokens.
+    itemsPerAttempt: 10

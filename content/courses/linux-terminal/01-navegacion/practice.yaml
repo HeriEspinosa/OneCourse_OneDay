@@ -1,116 +1,347 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Tu primer día en el servidor
-    intro: Te conectas por SSH a un servidor Ubuntu. Elige o escribe el comando exacto.
-    itemsPerAttempt: 5
+    intro: Acabas de conectarte por primera vez al servidor de la empresa y solo tienes la terminal. Responde 10 preguntas al azar sobre rutas, archivos y operaciones seguras.
+    itemsPerAttempt: 10
     items:
       - id: where
         kind: fill
-        prompt: 'Para saber en qué carpeta estás escribes `___`.'
-        accept: [pwd]
-        explanation: '`pwd` (print working directory) muestra la ruta absoluta actual.'
+        prompt: Para saber en qué carpeta estás escribes `___`.
+        accept:
+          - pwd
+        explanation: "`pwd` (print working directory) muestra la ruta absoluta actual."
       - id: hidden
         kind: single
         prompt: Necesitas ver el archivo `.env.example` de la carpeta, que no aparece con `ls`. ¿Qué usas?
         options:
-          - { text: '`ls -la`', correct: true }
-          - { text: '`ls -r`' }
-          - { text: '`cat .`' }
-          - { text: '`cd .env.example`' }
+          - text: "`ls -la`"
+            correct: true
+          - text: "`ls -r`"
+          - text: "`cat .`"
+          - text: "`cd .env.example`"
         explanation: Los archivos que empiezan por punto están ocultos; `-a` los muestra y `-l` añade permisos y tamaños.
       - id: mkdir
         kind: fill
-        prompt: 'Para crear `app/logs/2026` aunque `app` y `logs` no existan, usas `mkdir __ app/logs/2026`.'
-        accept: ['-p']
-        explanation: '`-p` crea las carpetas intermedias y no falla si ya existen.'
+        prompt: Para crear `app/logs/2026` aunque `app` y `logs` no existan, usas `mkdir __ app/logs/2026`.
+        accept:
+          - -p
+        explanation: "`-p` crea las carpetas intermedias y no falla si ya existen."
       - id: follow
         kind: single
         prompt: Quieres ver en vivo las nuevas líneas que se escriben en `/var/log/nginx/error.log`. ¿Qué comando usas?
         options:
-          - { text: '`tail -f /var/log/nginx/error.log`', correct: true }
-          - { text: '`head -n 10 /var/log/nginx/error.log`' }
-          - { text: '`cat /var/log/nginx/error.log` cada minuto' }
-          - { text: '`ls -la /var/log/nginx`' }
-        explanation: '`tail -f` sigue el archivo y muestra cada línea nueva al instante.'
+          - text: "`tail -f /var/log/nginx/error.log`"
+            correct: true
+          - text: "`head -n 10 /var/log/nginx/error.log`"
+          - text: "`cat /var/log/nginx/error.log` cada minuto"
+          - text: "`ls -la /var/log/nginx`"
+        explanation: "`tail -f` sigue el archivo y muestra cada línea nueva al instante."
       - id: rename
         kind: single
-        prompt: '¿Cómo renombras `config.old` a `config.yaml` en la misma carpeta?'
+        prompt: ¿Cómo renombras `config.old` a `config.yaml` en la misma carpeta?
         options:
-          - { text: '`mv config.old config.yaml`', correct: true }
-          - { text: '`cp config.old config.yaml`' }
-          - { text: '`rename config.yaml`' }
-          - { text: '`cd config.old config.yaml`' }
+          - text: "`mv config.old config.yaml`"
+            correct: true
+          - text: "`cp config.old config.yaml`"
+          - text: "`rename config.yaml`"
+          - text: "`cd config.old config.yaml`"
         explanation: En Linux renombrar es mover a un nombre nuevo; `cp` dejaría dos copias.
       - id: relative
         kind: truefalse
-        prompt: 'Estando en `/home/ana/proyectos/api`, el comando `cd ../..` te lleva a `/home/ana`.'
+        prompt: Estando en `/home/ana/proyectos/api`, el comando `cd ../..` te lleva a `/home/ana`.
         answer: true
-        explanation: 'Cada `..` sube un nivel: de api a proyectos y de proyectos a ana.'
+        explanation: "Cada `..` sube un nivel: de api a proyectos y de proyectos a ana."
       - id: rm-safe
         kind: multiple
         prompt: Vas a borrar una carpeta con `rm -r`. ¿Qué prácticas reducen el riesgo?
         options:
-          - { text: 'Comprobar con `pwd` dónde estás', correct: true }
-          - { text: 'Listar antes con `ls` la misma ruta', correct: true }
-          - { text: 'Usar `rm -ri` para confirmar uno a uno', correct: true }
-          - { text: 'Ejecutarlo con `sudo` para que no falle' }
+          - text: Comprobar con `pwd` dónde estás
+            correct: true
+          - text: Listar antes con `ls` la misma ruta
+            correct: true
+          - text: Usar `rm -ri` para confirmar uno a uno
+            correct: true
+          - text: Ejecutarlo con `sudo` para que no falle
         explanation: Con sudo el error es más grave, no menos; verifica la ruta y lo que contiene antes de borrar.
+      - id: absolute
+        kind: single
+        prompt: ¿Qué diferencia hay entre `/var/log` y `var/log`?
+        options:
+          - text: La primera es absoluta (desde la raíz); la segunda es relativa a la carpeta actual
+            correct: true
+          - text: Ninguna
+          - text: La segunda solo funciona como root
+          - text: La primera es un archivo y la segunda una carpeta
+        explanation: Una ruta que empieza por `/` parte de la raíz; sin barra, parte de donde estás (`pwd`).
+      - id: fhs
+        kind: single
+        prompt: Buscas el archivo de configuración de nginx en un servidor Linux. ¿Dónde miras primero?
+        options:
+          - text: En `/etc/nginx/`
+            correct: true
+          - text: En `/home/nginx/`
+          - text: En `/tmp/`
+          - text: En `/bin/`
+        explanation: "`/etc` guarda la configuración del sistema, `/var/log` los logs, `/home` los datos de cada persona y `/tmp` lo temporal."
+      - id: ls-lah
+        kind: single
+        prompt: ¿Qué muestra `ls -lah`?
+        options:
+          - text: Lista detallada, incluidos los archivos ocultos, con tamaños legibles (K, M, G)
+            correct: true
+          - text: Solo los archivos ocultos
+          - text: Los archivos ordenados por fecha
+          - text: El contenido de cada archivo
+        explanation: "`-l` da el formato largo con permisos y dueño, `-a` incluye los que empiezan por punto y `-h` hace los tamaños legibles."
+      - id: less
+        kind: single
+        prompt: Necesitas leer un log de 2 GB sin cargarlo entero en el editor. ¿Qué usas?
+        options:
+          - text: "`less archivo.log`, que pagina y permite buscar con `/`"
+            correct: true
+          - text: "`cat archivo.log`"
+          - text: Abrirlo con un editor gráfico
+          - text: "`cp archivo.log /tmp`"
+        explanation: "`less` lee por partes; `cat` vuelca todo en la pantalla y un editor puede quedarse sin memoria."
+      - id: find-old
+        kind: single
+        prompt: ¿Qué comando lista los archivos `.log` de más de 30 días bajo `/var/app`?
+        options:
+          - text: '`find /var/app -name "*.log" -mtime +30`'
+            correct: true
+          - text: "`ls /var/app/*.log -30`"
+          - text: "`grep -r 30 /var/app`"
+          - text: "`du -sh /var/app`"
+        explanation: "`find` filtra por nombre, tipo, tamaño o fecha; `-mtime +30` significa modificado hace más de 30 días."
+      - id: glob
+        kind: single
+        prompt: Estás en una carpeta con `a.log`, `b.log` y `notas.txt`. ¿Qué hace `cp *.log copia/`?
+        options:
+          - text: El shell expande `*.log` a `a.log b.log` y copia ambos
+            correct: true
+          - text: Copia un archivo llamado `*.log`
+          - text: Copia los tres archivos
+          - text: Da error porque `*` no se admite
+        explanation: Los comodines los expande el shell antes de ejecutar el comando; conviene probarlos antes con `ls *.log`.
+      - id: cp-r
+        kind: single
+        prompt: ¿Cómo copias la carpeta `config/` completa a `config.bak/`?
+        options:
+          - text: "`cp -r config config.bak`"
+            correct: true
+          - text: "`cp config config.bak`"
+          - text: "`mv config config.bak`"
+          - text: "`mkdir config.bak config`"
+        explanation: Sin `-r` (recursivo), `cp` se niega a copiar directorios; `cp -a` además conserva permisos y fechas.
+      - id: help
+        kind: multiple
+        prompt: ¿Qué formas tienes de aprender a usar un comando desconocido desde la terminal?
+        options:
+          - text: "`man comando`"
+            correct: true
+          - text: "`comando --help`"
+            correct: true
+          - text: "`tldr comando`, si está instalado, para ver ejemplos"
+            correct: true
+          - text: "`sudo comando` para ver qué hace"
+          - text: Ejecutarlo con `rm` delante
+        explanation: La documentación local está siempre disponible, también en servidores sin acceso a internet.
+      - id: backup-edit
+        kind: order
+        prompt: Ordena los pasos para editar con seguridad la configuración de nginx.
+        steps:
+          - "`cd /etc/nginx`"
+          - "`sudo cp -a nginx.conf nginx.conf.bak`"
+          - Editar `nginx.conf`
+          - "`sudo nginx -t` para validar la sintaxis"
+          - "`sudo systemctl reload nginx`"
+        explanation: "Copia de seguridad, edición, validación y solo después recarga: si algo falla, el servicio sigue funcionando con la configuración anterior."
+      - id: safe-delete
+        kind: order
+        prompt: Ordena los pasos para borrar logs antiguos sin sorpresas.
+        steps:
+          - Comprobar dónde estás con `pwd`
+          - Listar lo que se borrará con `find . -name "*.log" -mtime +30`
+          - Revisar que la lista es la esperada
+          - Repetir el mismo `find` añadiendo `-delete`
+        explanation: Ver primero exactamente qué se va a borrar evita el clásico desastre de un comodín en la carpeta equivocada.
+      - id: trash
+        kind: truefalse
+        prompt: En la terminal, `rm` mueve los archivos a la papelera, así que se pueden recuperar.
+        answer: false
+        explanation: "`rm` borra directamente, sin papelera; por eso conviene revisar antes y tener copias de seguridad."
   en:
     title: Your first day on the server
-    intro: You connect over SSH to an Ubuntu server. Choose or type the exact command.
-    itemsPerAttempt: 5
+    intro: You have just connected to the company server for the first time, and you only have the terminal. Answer 10 random questions on paths, files and safe operations.
+    itemsPerAttempt: 10
     items:
       - id: where
         kind: fill
-        prompt: 'To find out which folder you are in, you type `___`.'
-        accept: [pwd]
-        explanation: '`pwd` (print working directory) prints the current absolute path.'
+        prompt: To find out which folder you are in, you type `___`.
+        accept:
+          - pwd
+        explanation: "`pwd` (print working directory) prints the current absolute path."
       - id: hidden
         kind: single
         prompt: You need to see the folder's `.env.example` file, which does not show up with `ls`. What do you use?
         options:
-          - { text: '`ls -la`', correct: true }
-          - { text: '`ls -r`' }
-          - { text: '`cat .`' }
-          - { text: '`cd .env.example`' }
+          - text: "`ls -la`"
+            correct: true
+          - text: "`ls -r`"
+          - text: "`cat .`"
+          - text: "`cd .env.example`"
         explanation: Files starting with a dot are hidden; `-a` shows them and `-l` adds permissions and sizes.
       - id: mkdir
         kind: fill
-        prompt: 'To create `app/logs/2026` even if `app` and `logs` do not exist, you use `mkdir __ app/logs/2026`.'
-        accept: ['-p']
-        explanation: '`-p` creates the intermediate folders and does not fail if they already exist.'
+        prompt: To create `app/logs/2026` even if `app` and `logs` do not exist, you use `mkdir __ app/logs/2026`.
+        accept:
+          - -p
+        explanation: "`-p` creates the intermediate folders and does not fail if they already exist."
       - id: follow
         kind: single
         prompt: You want to watch, live, the new lines written to `/var/log/nginx/error.log`. Which command do you use?
         options:
-          - { text: '`tail -f /var/log/nginx/error.log`', correct: true }
-          - { text: '`head -n 10 /var/log/nginx/error.log`' }
-          - { text: '`cat /var/log/nginx/error.log` every minute' }
-          - { text: '`ls -la /var/log/nginx`' }
-        explanation: '`tail -f` follows the file and prints each new line instantly.'
+          - text: "`tail -f /var/log/nginx/error.log`"
+            correct: true
+          - text: "`head -n 10 /var/log/nginx/error.log`"
+          - text: "`cat /var/log/nginx/error.log` every minute"
+          - text: "`ls -la /var/log/nginx`"
+        explanation: "`tail -f` follows the file and prints each new line instantly."
       - id: rename
         kind: single
-        prompt: 'How do you rename `config.old` to `config.yaml` in the same folder?'
+        prompt: How do you rename `config.old` to `config.yaml` in the same folder?
         options:
-          - { text: '`mv config.old config.yaml`', correct: true }
-          - { text: '`cp config.old config.yaml`' }
-          - { text: '`rename config.yaml`' }
-          - { text: '`cd config.old config.yaml`' }
+          - text: "`mv config.old config.yaml`"
+            correct: true
+          - text: "`cp config.old config.yaml`"
+          - text: "`rename config.yaml`"
+          - text: "`cd config.old config.yaml`"
         explanation: In Linux renaming is moving to a new name; `cp` would leave two copies.
       - id: relative
         kind: truefalse
-        prompt: 'From `/home/ana/projects/api`, the command `cd ../..` takes you to `/home/ana`.'
+        prompt: From `/home/ana/projects/api`, the command `cd ../..` takes you to `/home/ana`.
         answer: true
-        explanation: 'Each `..` goes up one level: from api to projects and from projects to ana.'
+        explanation: "Each `..` goes up one level: from api to projects and from projects to ana."
       - id: rm-safe
         kind: multiple
         prompt: You are about to delete a folder with `rm -r`. Which practices reduce the risk?
         options:
-          - { text: 'Check where you are with `pwd`', correct: true }
-          - { text: 'List the same path with `ls` first', correct: true }
-          - { text: 'Use `rm -ri` to confirm one by one', correct: true }
-          - { text: 'Run it with `sudo` so it does not fail' }
+          - text: Check where you are with `pwd`
+            correct: true
+          - text: List the same path with `ls` first
+            correct: true
+          - text: Use `rm -ri` to confirm one by one
+            correct: true
+          - text: Run it with `sudo` so it does not fail
         explanation: With sudo a mistake is worse, not better; check the path and its contents before deleting.
+      - id: absolute
+        kind: single
+        prompt: What is the difference between `/var/log` and `var/log`?
+        options:
+          - text: The first is absolute (from the root); the second is relative to the current folder
+            correct: true
+          - text: None
+          - text: The second only works as root
+          - text: The first is a file and the second a folder
+        explanation: A path starting with `/` begins at the root; without the slash, it begins where you are (`pwd`).
+      - id: fhs
+        kind: single
+        prompt: You are looking for nginx's configuration file on a Linux server. Where do you look first?
+        options:
+          - text: In `/etc/nginx/`
+            correct: true
+          - text: In `/home/nginx/`
+          - text: In `/tmp/`
+          - text: In `/bin/`
+        explanation: "`/etc` holds system configuration, `/var/log` the logs, `/home` each person's data and `/tmp` temporary files."
+      - id: ls-lah
+        kind: single
+        prompt: What does `ls -lah` show?
+        options:
+          - text: A detailed list, hidden files included, with readable sizes (K, M, G)
+            correct: true
+          - text: Only hidden files
+          - text: Files sorted by date
+          - text: The content of each file
+        explanation: "`-l` gives the long format with permissions and owner, `-a` includes names starting with a dot and `-h` makes sizes readable."
+      - id: less
+        kind: single
+        prompt: You need to read a 2 GB log without loading it all into the editor. What do you use?
+        options:
+          - text: "`less file.log`, which pages through it and lets you search with `/`"
+            correct: true
+          - text: "`cat file.log`"
+          - text: Open it in a graphical editor
+          - text: "`cp file.log /tmp`"
+        explanation: "`less` reads in chunks; `cat` dumps everything to the screen, and an editor may run out of memory."
+      - id: find-old
+        kind: single
+        prompt: Which command lists `.log` files older than 30 days under `/var/app`?
+        options:
+          - text: '`find /var/app -name "*.log" -mtime +30`'
+            correct: true
+          - text: "`ls /var/app/*.log -30`"
+          - text: "`grep -r 30 /var/app`"
+          - text: "`du -sh /var/app`"
+        explanation: "`find` filters by name, type, size or date; `-mtime +30` means modified more than 30 days ago."
+      - id: glob
+        kind: single
+        prompt: You are in a folder with `a.log`, `b.log` and `notes.txt`. What does `cp *.log copy/` do?
+        options:
+          - text: The shell expands `*.log` to `a.log b.log` and copies both
+            correct: true
+          - text: It copies a file named `*.log`
+          - text: It copies all three files
+          - text: It fails because `*` is not supported
+        explanation: Wildcards are expanded by the shell before the command runs; test them first with `ls *.log`.
+      - id: cp-r
+        kind: single
+        prompt: How do you copy the whole `config/` folder to `config.bak/`?
+        options:
+          - text: "`cp -r config config.bak`"
+            correct: true
+          - text: "`cp config config.bak`"
+          - text: "`mv config config.bak`"
+          - text: "`mkdir config.bak config`"
+        explanation: Without `-r` (recursive), `cp` refuses to copy directories; `cp -a` also preserves permissions and dates.
+      - id: help
+        kind: multiple
+        prompt: How can you learn to use an unfamiliar command from the terminal?
+        options:
+          - text: "`man command`"
+            correct: true
+          - text: "`command --help`"
+            correct: true
+          - text: "`tldr command`, if installed, to see examples"
+            correct: true
+          - text: "`sudo command` to see what it does"
+          - text: Run it with `rm` in front
+        explanation: Local documentation is always available, even on servers without internet access.
+      - id: backup-edit
+        kind: order
+        prompt: Put the steps for safely editing nginx's configuration in order.
+        steps:
+          - "`cd /etc/nginx`"
+          - "`sudo cp -a nginx.conf nginx.conf.bak`"
+          - Edit `nginx.conf`
+          - "`sudo nginx -t` to validate the syntax"
+          - "`sudo systemctl reload nginx`"
+        explanation: "Backup, edit, validate and only then reload: if something fails, the service keeps running with the previous configuration."
+      - id: safe-delete
+        kind: order
+        prompt: Put the steps for deleting old logs without surprises in order.
+        steps:
+          - Check where you are with `pwd`
+          - List what will be deleted with `find . -name "*.log" -mtime +30`
+          - Check that the list is what you expect
+          - Repeat the same `find` adding `-delete`
+        explanation: Seeing exactly what will be deleted first prevents the classic disaster of a wildcard in the wrong folder.
+      - id: trash
+        kind: truefalse
+        prompt: In the terminal, `rm` moves files to the trash, so they can be recovered.
+        answer: false
+        explanation: "`rm` deletes directly, with no trash; that is why you should check first and keep backups."

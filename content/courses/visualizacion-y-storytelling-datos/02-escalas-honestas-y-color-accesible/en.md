@@ -2,42 +2,72 @@
 title: Honest scales, accessible color and direct labeling
 slug: honest-scales-accessible-color-direct-labels
 objective: Detect distortions from truncated or dual axes and design charts with colorblind-safe palettes, WCAG contrast and direct labels.
-minutes: 45
+minutes: 50
 ---
 
-## When truncating the Y-axis distorts the data
+## The real-world situation
 
-Whether a Y-axis must start at zero depends on how the chart encodes magnitude:
+The annual report reaches the board in a week. On the retention page, the Premium plan's bar is twice as tall as the Basic plan's, even though the real difference is two points. On the marketing page, a dual axis makes ad spend and sales "cross" exactly in the campaign month. The KPI traffic lights use red and green with no text, and a board member with color blindness already warned last year that she cannot tell them apart. You are asked to audit the charts before someone makes a decision based on an optical illusion.
 
-- **Bar and stacked area charts:** values are decoded from **length or area starting at the baseline**. Truncating the Y-axis breaks visual proportionality. If Plan A retains 96% and Plan B retains 98%, starting the axis at 94% makes Bar B appear twice as tall as Bar A—a +100% visual jump for a real difference of just +2.1%. Edward Tufte quantifies this distortion as the **Lie Factor** (visual % change ÷ actual % change).
-- **Line charts:** values are encoded through **position and slope**, not filled bar area. Starting a line chart's Y-axis above zero is legitimate when small shifts around a high baseline carry operational meaning—such as SLA uptime between 99.0% and 100.0%, body temperature between 36 °C and 40 °C, or monthly inflation—provided the axis bounds are unmistakable and do not dramatize statistical noise.
+## The concept
 
-## The dual Y-axis trap
+**Whether the baseline is zero depends on the encoding.** Bars and areas encode the value with **length or surface from the baseline**: if the axis starts at 94%, a 98% bar is twice as tall as a 96% bar, even though the real difference is 2%. Tufte calls the ratio between the effect shown and the real effect the **lie factor**: (visual change %) ÷ (change in the data %). A factor close to 1 is honest; above 1.05 or below 0.95, the chart distorts. **Lines**, on the other hand, encode with position and slope: starting above zero is legitimate when small variations on a high base are what matters (availability between 99% and 100%, body temperature), as long as the range is visible.
 
-Plotting two series with unrelated units on left and right Y-axes lets the author rescale either side freely, manufacturing fake intersections and spurious visual correlations. When two lines cross on separate axes, the intersection has no mathematical meaning—it is purely an artifact of the chosen bounds.
+**A dual axis manufactures relationships.** With two independent scales, the designer picks the limits and, with them, where the lines cross and how much they seem to move together. The honest alternatives are **small multiples** sharing the same X axis, or converting both series to a **base-100 index** to compare them on a single scale.
 
-| Common pitfall | Why it misleads readers | Honest, accessible alternative |
+**Percentage points versus percent.** If conversion goes from 2% to 6%, it has risen **4 percentage points**, which is a **200%** relative increase. Both figures are true, but they tell different stories: always say which one you use.
+
+**Logarithmic scales and areas.** When series grow multiplicatively (from a thousand to a million), a log scale shows the same percentage growth with the same slope, but it must be flagged on the axis. In bubble charts, the value must scale the **area**, not the radius: doubling the radius quadruples the surface.
+
+**Color with intent.** The data type decides the palette:
+
+- **Categorical** for groups with no order: Okabe-Ito, 8 hues distinguishable with color blindness.
+- **Sequential** for ordered magnitudes: one hue from light to dark, perceptually uniform, such as viridis or cividis.
+- **Diverging** when there is a meaningful midpoint (0, the target): two opposing hues with a neutral center, for example blue-orange.
+
+The rainbow palette (*jet*) creates false boundaries and fails in grayscale. About **8% of men** and **0.5% of women** of European descent have some color vision deficiency, almost always red-green. WCAG 2.2 criteria apply directly to charts: **1.4.1** (information must not depend on color alone), **1.4.3** (text contrast of 4.5:1, or 3:1 if large) and **1.4.11** (graphical marks needed to understand the chart, at 3:1 against the background).
+
+**Direct labeling.** Placing the series name and its last value next to the end of each line avoids jumping between chart and legend, works in black and white and reinforces information beyond color.
+
+## Worked example
+
+The retention bars: Basic 96%, Premium 98%, axis from 94%. Visually, Premium measures 4 units against 2: a 100% visual change. In the data, (98 − 96) ÷ 96 = 2.08%. Lie factor: 100 ÷ 2.08 ≈ **48**. The fix: a zero baseline, or a dot plot with the 90–100% range clearly labeled, and the headline "Premium retains 2 points more than Basic."
+
+The marketing dual axis is replaced by two aligned panels sharing the same month axis, one for spend and one for sales, with an annotation in the campaign month. If the goal is to compare pace, both series are indexed to base 100 in January.
+
+The red-green traffic light becomes icon plus text ("On target", "At risk"), in blue and orange with different lightness. The 3:1 contrast of each color against the background is checked, and the report is reviewed with a deuteranopia simulator.
+
+## Common mistakes and anti-patterns
+
+| Mistake | Why it misleads | Honest alternative |
 |---|---|---|
-| Truncated Y-axis on a bar chart | Exaggerates minor differences visually | Always start at 0; switch to a dot plot if values sit close together |
-| Dual Y-axis with different units | Produces artificial crossings and fake correlations | Stacked **small multiples** sharing the X-axis, or a **Base 100 index** |
-| Red-green traffic-light encoding alone | Fails for red-green color vision deficiency | **Okabe-Ito** or blue-orange palette paired with labels or shapes |
-| Rainbow / jet color scale | Introduces false visual bands and breaks in grayscale | Perceptually uniform sequential scale (**Viridis** or **Cividis**) |
-| Detached corner legend | Forces constant eye ping-pong between lines and box | **Direct labeling** right next to the end of each line or bar |
+| Bars with a truncated axis | Multiplies small differences | Zero baseline or a dot plot |
+| Dual axis with tuned scales | Creates fake crossings and correlations | Small multiples or a base-100 index |
+| Confusing points and percent | Exaggerates or downplays the change | Give both with their correct name |
+| Bubble radius proportional to value | The area exaggerates the difference | Scale the area |
+| Rainbow on a continuous scale | False boundaries, unreadable in gray | Viridis or cividis |
+| Red-green with no text or shape | Unreadable for 1 in 12 men | Blue-orange, icons and labels |
+| Legend far from the data | Forces readers to memorize colors | Direct labeling |
 
-## Accessible color and WCAG 2.2 AA contrast
+## Professional judgment
 
-Roughly **1 in 12 men (8%)** and **1 in 200 women (0.5%)** experience some form of color vision deficiency, most commonly red-green (deuteranopia and protanopia). Apply four concrete safeguards to every chart:
+Ask yourself what conclusion someone would draw after looking at the chart for five seconds without reading the numbers. If that conclusion does not match the data, the chart lies, even if every figure is correct.
 
-1. **Tested palettes:** use **Okabe-Ito** for categorical series (8 hues distinct across CVD types), **Viridis** or **Cividis** for sequential gradients, and **blue–orange** for diverging scales.
-2. **Never color alone (WCAG 2.2 criterion 1.4.1):** pair hue with direct text labels, line styles (solid vs dashed), or distinct marker shapes.
-3. **Text contrast (criterion 1.4.3 AA):** at least **4.5:1** for normal axis ticks, titles, and callouts, and **3:1** for large text (≥ 24 px or ≥ 18.66 px bold).
-4. **Non-text contrast (criterion 1.4.11 AA):** at least **3:1** between bars, lines, or data markers and the chart background.
+Scale decisions are documented on the chart itself: "axis from 90%", "log scale", "index base 100 = January". Transparency protects your credibility when someone reviews the analysis.
 
-## Direct labeling versus legends
+Accessibility is not an extra: a report for a twelve-person board has a good chance of reaching someone with color blindness, and public reports in the European Union are subject to accessibility requirements. Designing with proven palettes and redundancy beyond color costs little and avoids redoing the work.
 
-- ✗ **Detached legend:** five colored lines paired with a top legend box forces readers to memorize hues and collapses when printed in black and white.
-- ✓ **Direct labeling:** place each series name and latest value right beside the end of its line in matching accessible ink. Reserve legends for dense charts where direct labels would inevitably collide.
+## Checklist
 
-:::callout[The grayscale test]{type="warning"}
-Before sharing a chart, convert it to grayscale or run a deuteranopia simulator. If two series blend together, separate their lightness, vary line patterns, or add direct labels.
+- Bars and areas start at zero; cropped line axes are labeled.
+- The lie factor of the main differences is close to 1.
+- There is no dual axis: aligned panels or base-100 indexes are used.
+- Changes are expressed in percentage points or percent, with the correct name.
+- The palette matches the data type: categorical, sequential or diverging.
+- No information depends on color alone.
+- Marks have 3:1 contrast against the background, and text 4.5:1.
+- The chart has been reviewed in grayscale or with a color blindness simulator.
+
+:::callout[Key idea]{type="key"}
+An honest chart shows differences at the size they have in the data and can be understood without relying on color. Zero baseline for bars, no dual axes, palettes chosen by data type and direct labels.
 :::

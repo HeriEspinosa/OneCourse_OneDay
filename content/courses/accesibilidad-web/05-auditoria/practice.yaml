@@ -1,0 +1,298 @@
+type: SIMULATION
+content:
+  es:
+    title: La reclamación de accesibilidad
+    intro: "Una tienda online que vende en toda la Unión Europea recibe una reclamación formal: una clienta ciega no puede completar una compra con su lector de pantalla. La Ley Europea de Accesibilidad se aplica desde junio de 2025 y tienes seis semanas para responder. Diriges la auditoría."
+    competencies:
+      - id: rigor
+        label: Rigor de la evaluación
+      - id: impacto
+        label: Impacto para las personas usuarias
+    start: inicio
+    nodes:
+      inicio:
+        text: ¿Cómo empiezas la auditoría?
+        choices:
+          - text: Definir los recorridos críticos (búsqueda, ficha, carrito, pago y cuenta) y evaluarlos con herramientas automáticas, teclado y lector de pantalla según WCAG 2.2 AA.
+            next: hallazgos
+            effects: &a1
+              rigor: 2
+            feedback: Combinas lo que detectan las máquinas con lo que solo detecta una persona.
+          - text: Pasar una herramienta automática por todo el sitio y corregir lo que marque.
+            next: automatico
+            effects: &a2
+              rigor: 0
+            feedback: Es un buen primer paso, pero las herramientas automáticas solo detectan una parte de los problemas.
+          - text: Instalar un widget de accesibilidad que promete hacer el sitio accesible con una línea de código.
+            next: final_overlay
+            effects: &a3
+              rigor: -2
+              impacto: -2
+            feedback: Estas superposiciones no corrigen el código y a menudo interfieren con las tecnologías de apoyo.
+      automatico:
+        text: "Tras corregir lo que marcó la herramienta, el informe sale limpio. La clienta vuelve a escribir: sigue sin poder pagar."
+        choices:
+          - text: Añadir pruebas manuales con teclado y lector de pantalla y una sesión con personas usuarias de tecnologías de apoyo.
+            next: hallazgos
+            effects: &a4
+              rigor: 1
+              impacto: 1
+            feedback: "Descubres que el selector de método de pago es un `div` sin teclado: algo que ninguna herramienta marcó."
+          - text: Responder que el sitio cumple porque la herramienta no encuentra errores.
+            next: final_falsa
+            effects: &a5
+              rigor: -2
+            feedback: Un informe automático limpio no demuestra conformidad.
+          - text: Recomendar a la clienta que pruebe con otro navegador.
+            next: final_falsa
+            effects: &a6
+              impacto: -2
+            feedback: Trasladas el problema a quien lo sufre.
+      hallazgos:
+        text: La auditoría encuentra 140 incumplimientos. El equipo puede corregir unos 40 por semana. ¿Cómo priorizas?
+        choices:
+          - text: Primero lo que bloquea los recorridos críticos, como el pago, y después por gravedad y número de personas afectadas.
+            next: sistema
+            effects: &a7
+              impacto: 2
+            feedback: En una semana, cualquier persona puede volver a comprar.
+          - text: Seguir el orden del informe, criterio por criterio.
+            next: sistema
+            effects: &a8
+              impacto: 0
+            feedback: Se avanza, pero el bloqueo del pago tarda tres semanas en resolverse.
+          - text: Empezar por lo más fácil para mostrar avances rápidos en el panel.
+            next: sistema
+            effects: &a9
+              impacto: -1
+            feedback: El número baja rápido, pero las personas siguen sin poder comprar.
+      sistema:
+        text: "El análisis muestra que el 60 % de los fallos viene de cinco componentes del sistema de diseño: botón, campo de formulario, modal, menú y pestañas."
+        choices:
+          - text: Corregir esos componentes una vez, documentar su uso accesible y añadir pruebas automáticas de accesibilidad en CI.
+            next: contenido
+            effects: &a10
+              rigor: 2
+              impacto: 1
+            feedback: Cada corrección se propaga a todas las páginas y la CI evita que vuelvan.
+          - text: Corregir página por página, donde aparezca cada fallo.
+            next: final_parches
+            effects: &a11
+              rigor: -1
+            feedback: Cada página nueva vuelve a nacer con los mismos fallos.
+          - text: Pedir a cada equipo que corrija sus pantallas cuando tenga tiempo.
+            next: final_parches
+            effects: &a12
+              rigor: -1
+              impacto: -1
+            feedback: Sin un responsable ni un plazo, los arreglos se dispersan y se olvidan.
+      contenido:
+        text: El equipo editorial sube cada semana cientos de fotos de producto sin texto alternativo y fichas técnicas en PDF que no se pueden leer.
+        choices:
+          - text: Formar al equipo, hacer que el gestor de contenidos pida el texto alternativo o marcar la imagen como decorativa, y publicar las fichas en HTML.
+            next: declaracion
+            effects: &a13
+              impacto: 2
+              rigor: 1
+            feedback: La accesibilidad pasa a ser parte del proceso editorial, no una limpieza periódica.
+          - text: Generar los textos alternativos con IA y publicarlos sin revisión.
+            next: declaracion
+            effects: &a14
+              rigor: -1
+            feedback: Ayuda como borrador, pero sin revisión aparecen descripciones erróneas, como un tamaño o un color equivocados.
+          - text: "Dejar el contenido para más adelante: el código es lo importante."
+            next: final_contenido
+            effects: &a15
+              impacto: -2
+            feedback: Las personas que usan lector de pantalla siguen sin saber qué producto compran.
+      declaracion:
+        text: Antes de responder a la reclamación hay que informar públicamente del estado de accesibilidad del servicio.
+        choices:
+          - text: Publicar una declaración con el nivel de cumplimiento, los problemas conocidos, un plan con fechas y un canal de contacto, y responder a la clienta con lo corregido.
+            next: final_ideal
+            effects: &a16
+              impacto: 2
+              rigor: 1
+            feedback: Transparencia y un canal para que las personas usuarias sigan informando de problemas.
+          - text: Publicar que el sitio es «100 % accesible».
+            next: final_falsa
+            effects: &a17
+              rigor: -2
+            feedback: Es falso, y una afirmación así expone a la empresa ante las autoridades.
+          - text: No publicar nada y responder solo a la clienta.
+            next: final_bueno
+            effects: &a18
+              rigor: 0
+            feedback: La clienta recibe respuesta, pero el resto de personas no sabe qué esperar ni dónde informar.
+      final_ideal:
+        text: Fin de la auditoría.
+        ending:
+          title: Accesibilidad como parte del producto
+          text: Evaluaste con rigor, priorizaste los bloqueos, corregiste en el sistema de diseño, integraste la accesibilidad en el proceso editorial y lo comunicaste con transparencia.
+          score: 1
+      final_bueno:
+        text: Fin de la auditoría.
+        ending:
+          title: Bien resuelto, mal comunicado
+          text: La tienda es mucho más accesible, pero sin una declaración pública ni un canal de contacto el resto de personas no puede saberlo ni informar de problemas.
+          score: 0.7
+      final_contenido:
+        text: Fin de la auditoría.
+        ending:
+          title: Código accesible, contenido no
+          text: Los componentes funcionan, pero cientos de imágenes sin descripción y PDFs ilegibles siguen excluyendo a muchas personas.
+          score: 0.5
+      final_parches:
+        text: Fin de la auditoría.
+        ending:
+          title: Corregir sin fin
+          text: Cada lanzamiento reintroduce los mismos fallos porque la causa está en componentes compartidos que nadie corrigió.
+          score: 0.4
+      final_falsa:
+        text: Fin de la auditoría.
+        ending:
+          title: Cumplimiento solo en apariencia
+          text: Afirmar que el sitio cumple sin haberlo comprobado con personas reales deja a la clienta sin solución y a la empresa expuesta a sanciones.
+          score: 0.2
+      final_overlay:
+        text: Fin de la auditoría.
+        ending:
+          title: La solución mágica que no existe
+          text: El widget no corrigió el código del pago y además interfirió con el lector de pantalla de la clienta. Autoridades como la FTC de EE. UU. han sancionado afirmaciones engañosas de este tipo de productos.
+          score: 0.1
+  en:
+    title: The accessibility complaint
+    intro: "An online store that sells across the European Union receives a formal complaint: a blind customer cannot complete a purchase with her screen reader. The European Accessibility Act has applied since June 2025, and you have six weeks to respond. You are leading the audit."
+    competencies:
+      - id: rigor
+        label: Assessment rigor
+      - id: impacto
+        label: Impact on users
+    start: inicio
+    nodes:
+      inicio:
+        text: How do you start the audit?
+        choices:
+          - text: Define the critical journeys (search, product page, cart, checkout and account) and evaluate them with automated tools, keyboard and screen reader against WCAG 2.2 AA.
+            next: hallazgos
+            effects: *a1
+            feedback: You combine what machines detect with what only a person can detect.
+          - text: Run an automated tool across the whole site and fix whatever it flags.
+            next: automatico
+            effects: *a2
+            feedback: It is a good first step, but automated tools only catch part of the problems.
+          - text: Install an accessibility widget that promises to make the site accessible with one line of code.
+            next: final_overlay
+            effects: *a3
+            feedback: These overlays do not fix the code and often interfere with assistive technologies.
+      automatico:
+        text: "After fixing what the tool flagged, the report comes back clean. The customer writes again: she still cannot pay."
+        choices:
+          - text: Add manual testing with keyboard and screen reader and a session with people who use assistive technologies.
+            next: hallazgos
+            effects: *a4
+            feedback: "You discover that the payment method selector is a `div` with no keyboard support: something no tool flagged."
+          - text: Reply that the site complies because the tool finds no errors.
+            next: final_falsa
+            effects: *a5
+            feedback: A clean automated report does not prove conformance.
+          - text: Recommend that the customer try another browser.
+            next: final_falsa
+            effects: *a6
+            feedback: You shift the problem onto the person who suffers it.
+      hallazgos:
+        text: The audit finds 140 failures. The team can fix about 40 a week. How do you prioritize?
+        choices:
+          - text: First whatever blocks the critical journeys, such as checkout, then by severity and number of people affected.
+            next: sistema
+            effects: *a7
+            feedback: Within a week, anyone can buy again.
+          - text: Follow the report's order, criterion by criterion.
+            next: sistema
+            effects: *a8
+            feedback: Progress happens, but the checkout blocker takes three weeks to fix.
+          - text: Start with the easiest items to show quick progress on the dashboard.
+            next: sistema
+            effects: *a9
+            feedback: The number drops fast, but people still cannot buy.
+      sistema:
+        text: "The analysis shows that 60% of the failures come from five design system components: button, form field, modal, menu and tabs."
+        choices:
+          - text: Fix those components once, document their accessible use and add automated accessibility tests to CI.
+            next: contenido
+            effects: *a10
+            feedback: Each fix spreads to every page, and CI keeps them from coming back.
+          - text: Fix page by page, wherever each failure appears.
+            next: final_parches
+            effects: *a11
+            feedback: Every new page is born with the same failures again.
+          - text: Ask each team to fix its screens when it has time.
+            next: final_parches
+            effects: *a12
+            feedback: Without an owner or deadline, fixes get scattered and forgotten.
+      contenido:
+        text: The editorial team uploads hundreds of product photos each week without alt text, plus technical sheets as PDFs that cannot be read.
+        choices:
+          - text: Train the team, make the CMS require alt text or a decorative flag, and publish the technical sheets as HTML.
+            next: declaracion
+            effects: *a13
+            feedback: Accessibility becomes part of the editorial process, not a periodic cleanup.
+          - text: Generate the alt texts with AI and publish them without review.
+            next: declaracion
+            effects: *a14
+            feedback: It helps as a draft, but without review wrong descriptions appear, such as an incorrect size or color.
+          - text: "Leave the content for later: the code is what matters."
+            next: final_contenido
+            effects: *a15
+            feedback: Screen reader users still do not know what product they are buying.
+      declaracion:
+        text: Before replying to the complaint, the store has to publicly report the accessibility status of the service.
+        choices:
+          - text: Publish a statement with the conformance level, known issues, a dated plan and a contact channel, and reply to the customer with what was fixed.
+            next: final_ideal
+            effects: *a16
+            feedback: Transparency and a channel for users to keep reporting problems.
+          - text: Publish that the site is "100% accessible".
+            next: final_falsa
+            effects: *a17
+            feedback: It is false, and a claim like that exposes the company to the authorities.
+          - text: Publish nothing and reply only to the customer.
+            next: final_bueno
+            effects: *a18
+            feedback: The customer gets an answer, but everyone else does not know what to expect or where to report.
+      final_ideal:
+        text: End of the audit.
+        ending:
+          title: Accessibility as part of the product
+          text: You evaluated rigorously, prioritized blockers, fixed things in the design system, built accessibility into the editorial process and communicated it transparently.
+          score: 1
+      final_bueno:
+        text: End of the audit.
+        ending:
+          title: Well fixed, poorly communicated
+          text: The store is far more accessible, but without a public statement or contact channel, nobody else can know it or report problems.
+          score: 0.7
+      final_contenido:
+        text: End of the audit.
+        ending:
+          title: Accessible code, inaccessible content
+          text: The components work, but hundreds of undescribed images and unreadable PDFs still exclude many people.
+          score: 0.5
+      final_parches:
+        text: End of the audit.
+        ending:
+          title: Endless fixing
+          text: Every release reintroduces the same failures because the cause lies in shared components that nobody fixed.
+          score: 0.4
+      final_falsa:
+        text: End of the audit.
+        ending:
+          title: Compliance in appearance only
+          text: Claiming the site complies without checking it with real people leaves the customer without a solution and the company exposed to penalties.
+          score: 0.2
+      final_overlay:
+        text: End of the audit.
+        ending:
+          title: The magic fix that does not exist
+          text: The widget did not fix the checkout code and also interfered with the customer's screen reader. Authorities such as the US FTC have penalized misleading claims by this kind of product.
+          score: 0.1

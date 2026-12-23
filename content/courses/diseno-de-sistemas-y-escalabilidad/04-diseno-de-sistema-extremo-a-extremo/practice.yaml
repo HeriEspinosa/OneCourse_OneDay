@@ -2,209 +2,363 @@ type: SIMULATION
 content:
   es:
     title: Arquitectura de flash sale para ArenaPass
-    intro: Lideras la arquitectura de ArenaPass. En 72 horas salen a la venta 40 000 entradas de estadio con 1,2 millones de fans preinscritos (pico esperado de 180 000 req/s a las 10:00). El lanzamiento anterior tumbó PostgreSQL en 40 segundos y sobrevendió 312 asientos.
+    intro: Lideras la arquitectura de ArenaPass. En 72 horas salen a la venta 40 000 entradas de estadio con 1,2 millones de fans preinscritos (pico esperado de 180 000 peticiones por segundo a las 10:00). El lanzamiento anterior tumbó PostgreSQL en 40 segundos y sobrevendió 312 asientos.
     competencies:
-      - { id: escala, label: Control de tráfico y escala }
-      - { id: integridad, label: Integridad y cero sobreventa }
-      - { id: resiliencia, label: Resiliencia y degradación }
+      - id: escala
+        label: Control de tráfico y escala
+      - id: integridad
+        label: Integridad y cero sobreventa
+      - id: resiliencia
+        label: Resiliencia y degradación
     start: absorcion_pico
     nodes:
       absorcion_pico:
-        text: 'Faltan 72 horas. A las 10:00:00, 1,2 millones de usuarios abrirán la ficha del concierto e intentarán entrar al checkout a la vez. ¿Cómo proteges el origen y dosificas el pico?'
+        text: Faltan 72 horas. A las 10:00:00, 1,2 millones de personas abrirán la ficha del concierto e intentarán entrar al checkout a la vez. ¿Cómo proteges el origen y dosificas el pico?
         choices:
-          - text: 'Servir la ficha, precios y mapa 2D desde CDN con Origin Shield (`s-maxage` + `stale-while-revalidate`) y poner una cola virtual en el borde respaldada por Valkey que emita tokens firmados a 2 000 compradores/min.'
-            next: modelo_reserva
-            effects: { escala: 2, resiliencia: 1 }
-            feedback: Excelente base. Absorbes >99 % del tráfico en el borde y conviertes un pico impredecible en un caudal constante que tu checkout procesa sin colapsar.
-          - text: 'Desactivar la caché de la CDN para mostrar disponibilidad «en tiempo real» y preescalar 200 pods de API apuntando directo al checkout.'
+          - text: Servir la ficha, los precios y el mapa 2D desde la CDN con Origin Shield (`s-maxage` + `stale-while-revalidate`) y poner una cola virtual en el borde, respaldada por Valkey, que emita tokens firmados a 2 000 compradores por minuto.
+            next: bots
+            effects: &a1
+              escala: 2
+              resiliencia: 1
+            feedback: Absorbes más del 99 % del tráfico en el borde y conviertes un pico impredecible en un caudal constante.
+          - text: Desactivar la caché de la CDN para mostrar disponibilidad «en tiempo real» y preescalar 200 pods de API apuntando directamente al checkout.
             next: tormenta_origen
-            effects: { escala: -2, resiliencia: -1 }
-            feedback: Escalar 200 pods de API sin CDN ni cola virtual solo acelera el momento en que 180 000 req/s saturan el pool de PostgreSQL.
-          - text: 'Mantener el checkout abierto sin cola virtual y duplicar verticalmente el tamaño de la instancia PostgreSQL.'
+            effects: &a2
+              escala: -2
+              resiliencia: -1
+            feedback: Más pods sin CDN ni cola solo aceleran el momento en que 180 000 peticiones por segundo agotan el pool de PostgreSQL.
+          - text: Mantener el checkout abierto sin cola virtual y duplicar el tamaño de la instancia de PostgreSQL.
             next: tormenta_origen
-            effects: { escala: -2, integridad: -1 }
-            feedback: El escalado vertical ayuda en operación normal, pero ningún nodo único absorbe 1,2 millones de usuarios concurrentes peleando por 40 000 filas sin contención extrema.
+            effects: &a3
+              escala: -2
+              integridad: -1
+            feedback: Ningún nodo único absorbe 1,2 millones de personas peleando por 40 000 filas sin contención extrema.
       tormenta_origen:
-        text: 'La prueba de carga 24 horas antes del lanzamiento confirma el desastre: con apenas 45 000 usuarios virtuales, PostgreSQL alcanza 100 % de CPU y el 78 % de las peticiones acaba en timeout. ¿Cómo corriges el diseño antes del viernes?'
+        text: "La prueba de carga 24 horas antes confirma el desastre: con 45 000 usuarios virtuales, PostgreSQL llega al 100 % de CPU y el 78 % de las peticiones acaba en timeout. ¿Cómo corriges el diseño?"
         choices:
-          - text: 'Activar CDN + Origin Shield para todo el contenido de lectura y desplegar la cola virtual en el borde con tokens firmados de admisión calibrados a la capacidad real de PostgreSQL.'
+          - text: Activar CDN y Origin Shield para toda la lectura y desplegar la cola virtual en el borde con tokens de admisión calibrados a la capacidad real de PostgreSQL.
+            next: bots
+            effects: &a4
+              escala: 2
+              resiliencia: 1
+            feedback: "Rectificación a tiempo: aislar la lectura y dosificar la entrada estabiliza la CPU y el P99."
+          - text: Subir `max_connections` de 300 a 5 000 y alargar el timeout del balanceador a 60 segundos.
+            next: final_colapso
+            effects: &a5
+              escala: -3
+              resiliencia: -3
+            feedback: Más conexiones simultáneas aumentan la contención y la memoria usada; el colapso llega antes.
+          - text: Limitar las peticiones por IP en el balanceador y dejar el checkout abierto.
+            next: final_bots
+            effects: &a6
+              escala: -1
+            feedback: Frena a algunos usuarios legítimos detrás de una misma IP, pero las redes de bots reparten la carga entre miles de direcciones.
+      bots:
+        text: Seguridad detecta 300 000 cuentas creadas en dos días desde redes de bots para acaparar entradas y revenderlas. ¿Qué haces?
+        choices:
+          - text: Vincular el token de la cola a una cuenta verificada, aplicar un desafío anti-bots en la entrada, limitar las entradas por cuenta y asignar la posición inicial de forma aleatoria entre quienes llegan antes de la apertura.
             next: modelo_reserva
-            effects: { escala: 2, resiliencia: 1 }
-            feedback: Rectificación salvadora. Aislar lectura en CDN y dosificar la entrada al checkout estabiliza CPU y latencia P99 bajo carga.
-          - text: 'Mantener el checkout abierto, subir `max_connections` de PostgreSQL de 300 a 5 000 y alargar el timeout del balanceador a 60 segundos.'
-            next: final_colapso
-            effects: { escala: -3, resiliencia: -3 }
+            effects: &a7
+              escala: 1
+              integridad: 2
+            feedback: Los fans reales compiten en igualdad y los bots pierden su ventaja de velocidad.
+          - text: Bloquear las IP de los centros de datos más conocidos.
+            next: final_bots
+            effects: &a8
+              integridad: -1
+            feedback: "Los bots usan proxies residenciales: el bloqueo apenas los frena."
+          - text: "Ignorarlo: cualquier venta cuenta."
+            next: final_bots
+            effects: &a9
+              integridad: -2
+            feedback: Las entradas acaban en la reventa a precios inflados y los fans culpan a la marca.
       modelo_reserva:
-        text: 'Con el tráfico dosificado, diseñas la reserva temporal de 8 minutos mientras el fan introduce su tarjeta. El año pasado las carreras de concurrencia sobrevendieron 312 asientos. ¿Qué mecanismo garantiza cero sobreventa sin agotar conexiones?'
+        text: Con el tráfico dosificado, diseñas la reserva temporal de 8 minutos mientras el fan introduce su tarjeta. ¿Qué mecanismo garantiza cero sobreventa sin agotar conexiones?
         choices:
-          - text: 'Mantener PostgreSQL como fuente de verdad con un `UPDATE seats ... WHERE status = ''AVAILABLE'' OR (status = ''HELD'' AND held_until < now()) RETURNING` atómico más restricción `UNIQUE` en ventas confirmadas, usando Valkey solo para cola y mapa de lectura.'
+          - text: PostgreSQL como fuente de verdad con un `UPDATE seats ... WHERE status = 'AVAILABLE' OR (status = 'HELD' AND held_until < now()) RETURNING` atómico y una restricción `UNIQUE` en las ventas confirmadas; Valkey solo para la cola y el mapa de lectura.
             next: pago_idempotencia
-            effects: { integridad: 3, escala: 1 }
-            feedback: Diseño impecable. El cambio de estado es atómico, libera la conexión en milisegundos y garantiza unicidad incluso si la caché falla.
-          - text: 'Guardar los bloqueos de asiento únicamente en Valkey/Redis con `SET NX EX 480` y escribir en PostgreSQL de forma asíncrona tras el pago sin restricción única.'
+            effects: &a10
+              integridad: 3
+              escala: 1
+            feedback: El cambio de estado es atómico, libera la conexión en milisegundos y garantiza la unicidad aunque falle la caché.
+          - text: Guardar los bloqueos solo en Valkey/Redis con `SET NX EX 480` y escribir en PostgreSQL de forma asíncrona tras el pago, sin restricción única.
             next: auditoria_sobreventa
-            effects: { integridad: -2, escala: 1 }
-            feedback: 'Alerta seria: confiar la unicidad solo a una caché en memoria expone el inventario a sobreventa ante cualquier failover o expulsión de claves.'
-          - text: 'Abrir una transacción `SERIALIZABLE` con `SELECT ... FOR UPDATE` al elegir asiento y mantenerla abierta durante los 8 minutos hasta que el usuario confirme la tarjeta.'
+            effects: &a11
+              integridad: -2
+              escala: 1
+            feedback: Confiar la unicidad solo a una caché en memoria expone el inventario a sobreventa ante cualquier failover.
+          - text: Abrir una transacción `SERIALIZABLE` con `SELECT ... FOR UPDATE` al elegir asiento y mantenerla abierta los 8 minutos.
             next: final_colapso
-            effects: { escala: -3, integridad: -1 }
+            effects: &a12
+              escala: -3
+              integridad: -1
+            feedback: "Cada fan retiene una conexión durante minutos: el pool se agota en segundos."
       auditoria_sobreventa:
-        text: 'Durante una prueba de caos, fuerzas un failover del nodo primario de caché bajo carga: se pierden claves en vuelo y aparecen 47 asientos reservados por dos personas a la vez. ¿Qué decides?'
+        text: "En una prueba de caos fuerzas un failover del nodo primario de caché: se pierden claves en vuelo y aparecen 47 asientos reservados por dos personas a la vez. ¿Qué decides?"
         choices:
-          - text: 'Mover el estado de reserva (`HELD` + `held_until`) a PostgreSQL con `UPDATE ... RETURNING` atómico y restricción `UNIQUE` en ventas confirmadas, dejando Valkey solo para la cola virtual y cachés de lectura.'
+          - text: Mover el estado de reserva (`HELD` + `held_until`) a PostgreSQL con `UPDATE ... RETURNING` atómico y restricción `UNIQUE`, dejando Valkey para la cola y la caché de lectura.
             next: pago_idempotencia
-            effects: { integridad: 2, resiliencia: 1 }
-            feedback: Buena corrección a tiempo. La durabilidad y las invariantes de inventario pertenecen a la base de datos transaccional, nunca solo a la caché.
-          - text: 'Mantener los bloqueos solo en caché porque un failover «es poco probable» y preparar un proceso manual para cancelar entradas duplicadas por correo.'
+            effects: &a13
+              integridad: 2
+              resiliencia: 1
+            feedback: Las invariantes de inventario pertenecen a la base de datos transaccional.
+          - text: Mantener los bloqueos en caché y añadir un algoritmo de bloqueo distribuido entre varios nodos de caché.
             next: final_sobreventa
-            effects: { integridad: -3 }
+            effects: &a14
+              integridad: -2
+            feedback: Los bloqueos distribuidos en caché siguen sin dar garantías de durabilidad frente a pausas, relojes y failovers.
+          - text: Mantener los bloqueos solo en caché porque un failover «es poco probable» y cancelar los duplicados por correo.
+            next: final_sobreventa
+            effects: &a15
+              integridad: -3
+            feedback: Lo improbable ocurre justo bajo la carga máxima.
       pago_idempotencia:
-        text: 'El sistema entra en fase de pagos. Un fan envía el pago en el minuto 7:58; el webhook de la pasarela llega duplicado por un reintento de red, y otro cobro llega 12 segundos después de expirar el TTL cuando el asiento ya fue asignado a otro comprador. ¿Cómo lo maneja tu backend?'
+        text: Llegan los pagos. Un webhook de la pasarela llega duplicado por un reintento de red, y otro cobro llega 12 segundos después de expirar la reserva, cuando el asiento ya es de otra persona. ¿Cómo lo manejas?
         choices:
-          - text: 'Exigir `idempotency_key` única por pago, confirmar el asiento solo si `hold_token` y `held_until` siguen vigentes dentro de la transacción, emitir la entrada vía Transactional Outbox y disparar reembolso automático si el hold expiró.'
-            next: incidente_vivo
-            effects: { integridad: 2, resiliencia: 2 }
-            feedback: Correcto. Los webhooks duplicados resultan inofensivos y los cobros tardíos nunca sobreescriben un asiento ya reasignado.
-          - text: 'Aceptar todos los webhooks de pago aprobados y sobrescribir el comprador del asiento aunque el TTL haya expirado para evitar gestionar reembolsos.'
+          - text: Exigir una `idempotency_key` única por pago, confirmar el asiento solo si `hold_token` y `held_until` siguen vigentes, emitir la entrada con Transactional Outbox y reembolsar automáticamente si la reserva expiró.
+            next: ensayo
+            effects: &a16
+              integridad: 2
+              resiliencia: 2
+            feedback: Los webhooks duplicados son inofensivos y los cobros tardíos nunca pisan un asiento reasignado.
+          - text: Aceptar todos los webhooks aprobados y sobrescribir el dueño del asiento aunque la reserva haya expirado.
             next: final_sobreventa
-            effects: { integridad: -3 }
-      incidente_vivo:
-        text: '¡Día del lanzamiento, 10:04 AM! 950 000 fans esperan ordenadamente en la cola virtual y vendes 1 900 entradas/min con PostgreSQL al 42 % de CPU. De pronto, el microservicio externo de vista 3D del estadio y recomendaciones salta a 4,8 s en P99 y empieza a bloquear hilos del checkout. ¿Cómo actúas?'
+            effects: &a17
+              integridad: -3
+            feedback: Dos personas acaban con la misma entrada.
+          - text: Procesar los webhooks en orden de llegada sin clave de idempotencia, confiando en que la pasarela no duplica.
+            next: final_sobreventa
+            effects: &a18
+              integridad: -2
+            feedback: "Las pasarelas reintentan por diseño: sin idempotencia se emiten entradas dobles."
+      ensayo:
+        text: Quedan 36 horas. ¿Cómo validas que todo aguanta antes de abrir?
         choices:
-          - text: 'Abrir los circuit breakers y activar la degradación elegante vía feature flags: deshabilitar vista 3D y recomendaciones, servir el mapa 2D estático desde CDN y mantener timeouts estrictos para blindar el checkout.'
-            next: final_exito
-            effects: { resiliencia: 3, escala: 1 }
-          - text: 'Bajar la admisión de la cola virtual a 100 compradores/min y seguir esperando síncronamente al proveedor de vista 3D hasta que estabilice su latencia.'
-            next: final_parcial
-            effects: { resiliencia: -1, escala: -1 }
-          - text: 'Subir el timeout del checkout a 30 segundos y añadir 3 reintentos automáticos hacia el servicio 3D para que todos los fans vean la vista previa.'
+          - text: Prueba de carga a 1,5 veces el pico esperado, un ensayo de caos con caída de dependencias, paneles de SLO y un runbook con los interruptores de degradación preparados.
+            next: incidente_vivo
+            effects: &a19
+              resiliencia: 2
+            feedback: El día del lanzamiento, el equipo ya sabe qué mirar y qué apagar.
+          - text: Probar solo el camino feliz con 1 000 usuarios para no gastar presupuesto.
+            next: incidente_vivo
+            effects: &a20
+              resiliencia: -1
+            feedback: Lo que falla con 180 000 peticiones por segundo no aparece con 1 000 usuarios.
+          - text: "No hacer pruebas: el diseño es sólido sobre el papel."
             next: final_colapso
-            effects: { resiliencia: -3, escala: -2 }
+            effects: &a21
+              resiliencia: -3
+            feedback: Un límite de conexiones mal configurado, que una prueba habría revelado, tumba la venta a los 90 segundos.
+      incidente_vivo:
+        text: Día del lanzamiento, 10:04. 950 000 fans esperan en la cola y se venden 1 900 entradas por minuto con PostgreSQL al 42 % de CPU. De pronto, el servicio externo de vista 3D y recomendaciones sube a 4,8 s de P99 y empieza a bloquear hilos del checkout. ¿Cómo actúas?
+        choices:
+          - text: "Abrir los circuit breakers y degradar con feature flags: desactivar la vista 3D y las recomendaciones, servir el mapa 2D estático desde la CDN y mantener timeouts estrictos."
+            next: final_exito
+            effects: &a22
+              resiliencia: 3
+              escala: 1
+            feedback: Proteges lo esencial, el pago, sacrificando lo accesorio.
+          - text: Bajar la admisión de la cola a 100 compradores por minuto y seguir esperando al proveedor 3D.
+            next: final_parcial
+            effects: &a23
+              resiliencia: -1
+              escala: -1
+            feedback: Evitas la caída, pero frenas la venta por una función que no es crítica.
+          - text: Subir el timeout del checkout a 30 segundos y añadir 3 reintentos hacia el servicio 3D.
+            next: final_colapso
+            effects: &a24
+              resiliencia: -3
+              escala: -2
+            feedback: Los reintentos multiplican la carga sobre una dependencia lenta y bloquean aún más hilos.
       final_exito:
         text: Fin de la simulación.
         ending:
           title: Sold-out impecable sin sobreventa ni caídas
-          text: Absorbiste 1,2 millones de fans con CDN, Origin Shield y cola virtual, protegiste la unicidad en PostgreSQL con reservas atómicas e idempotencia, y degradaste funciones secundarias a tiempo para vender las 40 000 entradas en 22 minutos con cero sobreventa.
+          text: "Absorbiste 1,2 millones de fans con CDN, Origin Shield y cola virtual, frenaste a los bots, protegiste la unicidad en PostgreSQL con reservas atómicas e idempotencia, ensayaste el lanzamiento y degradaste a tiempo: 40 000 entradas vendidas en 22 minutos."
           score: 1
       final_parcial:
         text: Fin de la simulación.
         ending:
-          title: Venta segura pero con pérdida evitable de rendimiento
-          text: Evitaste caídas y sobreventas, pero frenar la cola virtual por una dependencia no crítica alargó la venta durante horas y frustró a los fans. Una degradación elegante habría aislado la vista 3D sin tocar el ritmo del checkout.
+          title: Venta segura con pérdida evitable de rendimiento
+          text: Evitaste caídas y sobreventas, pero frenar la cola por una dependencia no crítica alargó la venta durante horas. La degradación elegante habría aislado la vista 3D sin tocar el ritmo del checkout.
           score: 0.65
+      final_bots:
+        text: Fin de la simulación.
+        ending:
+          title: Las entradas se las quedaron los bots
+          text: El sistema aguantó, pero las redes de bots se quedaron con el 30 % de las entradas y la reventa disparó los precios. El control de admisión debe distinguir personas de bots.
+          score: 0.4
       final_sobreventa:
         text: Fin de la simulación.
         ending:
-          title: Sobreventa de inventario por falta de invariantes
-          text: Confiar la exclusividad únicamente a la caché o aceptar webhooks tras expirar el TTL provocó entradas duplicadas, devoluciones manuales y daño reputacional. Las invariantes críticas siempre se refuerzan en la base de datos con idempotencia.
+          title: Sobreventa por falta de invariantes
+          text: Confiar la exclusividad a la caché o aceptar webhooks tras expirar la reserva provocó entradas duplicadas, reembolsos manuales y daño a la marca. Las invariantes críticas viven en la base de datos, con idempotencia.
           score: 0.35
       final_colapso:
         text: Fin de la simulación.
         ending:
-          title: Colapso en cascada bajo carga de flash sale
-          text: Sin control de admisión, con transacciones abiertas durante minutos o amplificando reintentos hacia dependencias lentas, el pool de conexiones colapsó y el lanzamiento cayó. Un flash sale se diseña para rechazar y degradar antes de saturar el núcleo.
+          title: Colapso en cascada
+          text: Sin control de admisión, con transacciones abiertas durante minutos, sin ensayo o amplificando reintentos hacia dependencias lentas, el pool de conexiones colapsó. Un flash sale se diseña para rechazar y degradar antes de saturar el núcleo.
           score: 0.15
   en:
     title: Flash-sale system design for ArenaPass
-    intro: You lead architecture at ArenaPass. In 72 hours, 40,000 stadium tickets drop with 1.2 million pre-registered fans (expected 180,000 req/s burst at 10:00 AM). The previous launch crashed PostgreSQL in 40 seconds and oversold 312 seats.
+    intro: You lead architecture at ArenaPass. In 72 hours, 40,000 stadium tickets go on sale with 1.2 million pre-registered fans (expected peak of 180,000 requests per second at 10:00). The previous launch crashed PostgreSQL in 40 seconds and oversold 312 seats.
     competencies:
-      - { id: escala, label: Traffic & scale control }
-      - { id: integridad, label: Integrity & zero oversell }
-      - { id: resiliencia, label: Resilience & degradation }
+      - id: escala
+        label: Traffic and scale control
+      - id: integridad
+        label: Integrity and zero oversell
+      - id: resiliencia
+        label: Resilience and degradation
     start: absorcion_pico
     nodes:
       absorcion_pico:
-        text: '72 hours to launch. At 10:00:00 AM, 1.2 million fans will load the event page and rush checkout at once. How do you shield the origin and pace the surge?'
+        text: 72 hours to go. At 10:00:00, 1.2 million people will open the concert page and try to reach checkout at the same time. How do you shield the origin and pace the spike?
         choices:
-          - text: 'Serve event details, pricing and the 2D map from CDN + Origin Shield (`s-maxage` + `stale-while-revalidate`) and run an edge virtual queue backed by Valkey dripping signed tokens at 2,000 buyers/min.'
-            next: modelo_reserva
-            effects: { escala: 2, resiliencia: 1 }
-            feedback: Strong foundation. You absorb >99% of traffic at the edge and reshape a violent spike into steady throughput your checkout handles comfortably.
-          - text: 'Disable CDN caching for "real-time accuracy" and pre-scale 200 API pods pointing directly at checkout.'
+          - text: Serve the event page, prices and 2D map from the CDN with Origin Shield (`s-maxage` + `stale-while-revalidate`) and put an edge virtual queue, backed by Valkey, that issues signed tokens at 2,000 buyers per minute.
+            next: bots
+            effects: *a1
+            feedback: You absorb more than 99% of traffic at the edge and turn an unpredictable spike into a steady flow.
+          - text: Disable CDN caching to show "real-time" availability and pre-scale 200 API pods pointing straight at checkout.
             next: tormenta_origen
-            effects: { escala: -2, resiliencia: -1 }
-            feedback: Scaling 200 API pods without CDN caching or a virtual queue only accelerates how fast 180,000 req/s exhaust PostgreSQL connections.
-          - text: 'Keep checkout open with no virtual queue and vertically double the PostgreSQL instance size.'
+            effects: *a2
+            feedback: More pods without a CDN or queue only speed up the moment 180,000 requests per second exhaust the PostgreSQL pool.
+          - text: Keep checkout open with no virtual queue and double the size of the PostgreSQL instance.
             next: tormenta_origen
-            effects: { escala: -2, integridad: -1 }
-            feedback: Vertical scaling helps baseline growth, yet no single node withstands 1.2 million concurrent users contending for 40,000 rows without severe lock storms.
+            effects: *a3
+            feedback: No single node absorbs 1.2 million people fighting over 40,000 rows without extreme contention.
       tormenta_origen:
-        text: 'Your load test 24 hours before launch confirms disaster: at just 45,000 virtual users, PostgreSQL pins at 100% CPU and 78% of requests time out. How do you recover before Friday?'
+        text: "The load test 24 hours before confirms the disaster: at 45,000 virtual users, PostgreSQL hits 100% CPU and 78% of requests time out. How do you fix the design?"
         choices:
-          - text: 'Turn on CDN + Origin Shield for all read traffic and deploy the edge virtual waiting room dripping signed tokens matched to sustainable PostgreSQL capacity.'
+          - text: Turn on CDN and Origin Shield for all reads and deploy the edge virtual queue with admission tokens calibrated to PostgreSQL's real capacity.
+            next: bots
+            effects: *a4
+            feedback: "A timely correction: isolating reads and pacing entry stabilizes CPU and P99."
+          - text: Raise `max_connections` from 300 to 5,000 and extend the load balancer timeout to 60 seconds.
+            next: final_colapso
+            effects: *a5
+            feedback: More simultaneous connections increase contention and memory use; the collapse comes sooner.
+          - text: Rate limit per IP at the load balancer and leave checkout open.
+            next: final_bots
+            effects: *a6
+            feedback: It slows down some legitimate users behind a shared IP, but bot networks spread the load across thousands of addresses.
+      bots:
+        text: Security detects 300,000 accounts created in two days from bot networks to hoard tickets and resell them. What do you do?
+        choices:
+          - text: Bind the queue token to a verified account, apply an anti-bot challenge at entry, limit tickets per account and randomize the initial position among those who arrive before opening.
             next: modelo_reserva
-            effects: { escala: 2, resiliencia: 1 }
-            feedback: Timely recovery. Offloading reads to the CDN and pacing checkout entry stabilizes CPU and P99 latency under peak load.
-          - text: 'Keep checkout open, raise PostgreSQL `max_connections` from 300 to 5,000 and bump the load balancer timeout to 60 seconds.'
-            next: final_colapso
-            effects: { escala: -3, resiliencia: -3 }
+            effects: *a7
+            feedback: Real fans compete on equal terms, and bots lose their speed advantage.
+          - text: Block the IPs of the best-known data centers.
+            next: final_bots
+            effects: *a8
+            feedback: "The bots use residential proxies: the block barely slows them down."
+          - text: "Ignore it: every sale counts."
+            next: final_bots
+            effects: *a9
+            feedback: The tickets end up resold at inflated prices, and fans blame the brand.
       modelo_reserva:
-        text: 'With traffic paced, you design the 8-minute seat hold while fans enter card details. Last year race conditions oversold 312 seats. Which mechanism guarantees zero overselling without draining DB connections?'
+        text: With traffic paced, you design the 8-minute seat hold while the fan enters their card. Which mechanism guarantees zero oversell without exhausting connections?
         choices:
-          - text: 'Keep PostgreSQL as source of truth via an atomic `UPDATE seats ... WHERE status = ''AVAILABLE'' OR (status = ''HELD'' AND held_until < now()) RETURNING` plus a `UNIQUE` confirmed-seat constraint, using Valkey only for the queue and read map.'
+          - text: PostgreSQL as the source of truth with an atomic `UPDATE seats ... WHERE status = 'AVAILABLE' OR (status = 'HELD' AND held_until < now()) RETURNING` and a `UNIQUE` constraint on confirmed sales; Valkey only for the queue and the read map.
             next: pago_idempotencia
-            effects: { integridad: 3, escala: 1 }
-            feedback: Rock-solid design. Claiming a seat is atomic, frees the database connection in milliseconds and preserves uniqueness even if cache nodes fail.
-          - text: 'Store seat locks solely in Valkey/Redis using `SET NX EX 480` and write to PostgreSQL asynchronously after payment with no unique constraint.'
+            effects: *a10
+            feedback: The state change is atomic, frees the connection in milliseconds and guarantees uniqueness even if the cache fails.
+          - text: Keep the locks only in Valkey/Redis with `SET NX EX 480` and write to PostgreSQL asynchronously after payment, with no unique constraint.
             next: auditoria_sobreventa
-            effects: { integridad: -2, escala: 1 }
-            feedback: 'Red flag: relying exclusively on an in-memory cache for uniqueness exposes seats to overselling on any failover or key eviction.'
-          - text: 'Open a `SERIALIZABLE` transaction with `SELECT ... FOR UPDATE` when a fan picks seats and keep it open across the full 8 minutes until payment finishes.'
+            effects: *a11
+            feedback: Trusting uniqueness to an in-memory cache alone exposes the inventory to oversell on any failover.
+          - text: Open a `SERIALIZABLE` transaction with `SELECT ... FOR UPDATE` when the seat is chosen and keep it open for the full 8 minutes.
             next: final_colapso
-            effects: { escala: -3, integridad: -1 }
+            effects: *a12
+            feedback: "Every fan holds a connection for minutes: the pool runs out within seconds."
       auditoria_sobreventa:
-        text: 'During a chaos drill, you trigger a cache primary failover under load: in-flight keys vanish and 47 seats get held by two buyers at once. What do you decide?'
+        text: "In a chaos test you force a failover of the cache primary: in-flight keys are lost, and 47 seats end up held by two people at once. What do you decide?"
         choices:
-          - text: 'Move seat-hold state (`HELD` + `held_until`) into PostgreSQL with an atomic `UPDATE ... RETURNING` and a `UNIQUE` confirmed constraint, keeping Valkey for the virtual queue and read caching.'
+          - text: Move the hold state (`HELD` + `held_until`) into PostgreSQL with an atomic `UPDATE ... RETURNING` and a `UNIQUE` constraint, keeping Valkey for the queue and read caching.
             next: pago_idempotencia
-            effects: { integridad: 2, resiliencia: 1 }
-            feedback: Right call before go-live. Durability and inventory invariants belong in the transactional database, never solely in cache.
-          - text: 'Keep cache-only locks because a failover is "unlikely" and prepare a manual email workflow to cancel duplicate tickets later.'
+            effects: *a13
+            feedback: Inventory invariants belong in the transactional database.
+          - text: Keep the locks in cache and add a distributed locking algorithm across several cache nodes.
             next: final_sobreventa
-            effects: { integridad: -3 }
+            effects: *a14
+            feedback: Distributed cache locks still give no durability guarantees against pauses, clocks and failovers.
+          - text: Keep the locks in cache only, since a failover "is unlikely", and cancel duplicates by email.
+            next: final_sobreventa
+            effects: *a15
+            feedback: The unlikely happens precisely under peak load.
       pago_idempotencia:
-        text: 'Checkout reaches payments. One fan submits payment at minute 7:58 and the gateway retries its webhook twice; another payment clears 12 seconds after TTL expiry when the seat has already been reassigned. How does your backend handle both?'
+        text: Payments arrive. A gateway webhook arrives twice because of a network retry, and another charge arrives 12 seconds after the hold expired, when the seat already belongs to someone else. How do you handle it?
         choices:
-          - text: 'Enforce a unique `idempotency_key` per payment, confirm the seat inside a transaction only while `hold_token` and `held_until` remain valid, issue tickets via Transactional Outbox and trigger an automated refund if the hold expired.'
-            next: incidente_vivo
-            effects: { integridad: 2, resiliencia: 2 }
-            feedback: Spot on. Duplicate webhooks become harmless no-ops and late captures never overwrite a reassigned seat.
-          - text: 'Accept every approved payment webhook and overwrite the seat owner even if the hold expired to avoid issuing refunds.'
+          - text: Require a unique `idempotency_key` per payment, confirm the seat only if `hold_token` and `held_until` are still valid, issue the ticket via Transactional Outbox and refund automatically if the hold expired.
+            next: ensayo
+            effects: *a16
+            feedback: Duplicate webhooks are harmless, and late charges never overwrite a reassigned seat.
+          - text: Accept every approved webhook and overwrite the seat owner even if the hold expired.
             next: final_sobreventa
-            effects: { integridad: -3 }
-      incidente_vivo:
-        text: 'Launch day, 10:04 AM! 950,000 fans queue smoothly and checkout clears 1,900 tickets/min with PostgreSQL at 42% CPU. Suddenly, the third-party 3D seat-preview and recommendations service spikes to 4.8 s P99 and starts stalling checkout threads. What do you do?'
+            effects: *a17
+            feedback: Two people end up with the same ticket.
+          - text: Process webhooks in arrival order with no idempotency key, trusting the gateway not to duplicate.
+            next: final_sobreventa
+            effects: *a18
+            feedback: "Gateways retry by design: without idempotency, duplicate tickets get issued."
+      ensayo:
+        text: 36 hours left. How do you validate that everything holds before opening?
         choices:
-          - text: 'Trip circuit breakers and enable graceful degradation via feature flags: disable 3D previews and recommendations, serve the static 2D venue SVG from CDN and keep strict timeouts to protect checkout.'
-            next: final_exito
-            effects: { resiliencia: 3, escala: 1 }
-          - text: 'Throttle the virtual queue down to 100 buyers/min and keep waiting synchronously on the 3D vendor until their latency recovers.'
-            next: final_parcial
-            effects: { resiliencia: -1, escala: -1 }
-          - text: 'Raise checkout timeouts to 30 seconds and add 3 automatic retries toward the 3D service so every fan gets the preview.'
+          - text: A load test at 1.5 times the expected peak, a chaos drill with failing dependencies, SLO dashboards and a runbook with the degradation switches ready.
+            next: incidente_vivo
+            effects: *a19
+            feedback: On launch day, the team already knows what to watch and what to switch off.
+          - text: Test only the happy path with 1,000 users to save budget.
+            next: incidente_vivo
+            effects: *a20
+            feedback: What fails at 180,000 requests per second does not show up with 1,000 users.
+          - text: "Skip testing: the design is solid on paper."
             next: final_colapso
-            effects: { resiliencia: -3, escala: -2 }
+            effects: *a21
+            feedback: A misconfigured connection limit, which a test would have revealed, takes the sale down after 90 seconds.
+      incidente_vivo:
+        text: Launch day, 10:04. 950,000 fans wait in the queue, and 1,900 tickets are sold per minute with PostgreSQL at 42% CPU. Suddenly, the external 3D preview and recommendations service jumps to 4.8 s P99 and starts blocking checkout threads. What do you do?
+        choices:
+          - text: "Trip the circuit breakers and degrade with feature flags: turn off the 3D preview and recommendations, serve the static 2D map from the CDN and keep strict timeouts."
+            next: final_exito
+            effects: *a22
+            feedback: You protect what is essential, payment, by sacrificing what is accessory.
+          - text: Lower queue admission to 100 buyers per minute and keep waiting on the 3D vendor.
+            next: final_parcial
+            effects: *a23
+            feedback: You avoid the outage, but slow the sale down for a non-critical feature.
+          - text: Raise the checkout timeout to 30 seconds and add 3 retries toward the 3D service.
+            next: final_colapso
+            effects: *a24
+            feedback: Retries multiply the load on a slow dependency and block even more threads.
       final_exito:
         text: End of the simulation.
         ending:
-          title: Flawless sell-out with zero oversell or downtime
-          text: You absorbed 1.2 million fans with CDN, Origin Shield and a virtual queue, enforced seat uniqueness in PostgreSQL with atomic holds and idempotency, and shed non-critical features in time to sell all 40,000 tickets in 22 minutes without a single double booking.
+          title: A flawless sell-out with no oversell or outages
+          text: "You absorbed 1.2 million fans with a CDN, Origin Shield and a virtual queue, stopped the bots, protected uniqueness in PostgreSQL with atomic holds and idempotency, rehearsed the launch and degraded in time: 40,000 tickets sold in 22 minutes."
           score: 1
       final_parcial:
         text: End of the simulation.
         ending:
-          title: Safe sell-out with avoidable throughput loss
-          text: You prevented outages and overselling, but throttling the virtual queue for a non-critical dependency stretched the sale for hours and frustrated fans. Graceful degradation would have isolated 3D previews while preserving full checkout throughput.
+          title: A safe sale with avoidable throughput loss
+          text: You avoided outages and oversell, but throttling the queue because of a non-critical dependency stretched the sale out for hours. Graceful degradation would have isolated the 3D preview without slowing checkout.
           score: 0.65
+      final_bots:
+        text: End of the simulation.
+        ending:
+          title: The bots got the tickets
+          text: The system held up, but bot networks took 30% of the tickets and resale prices soared. Admission control must tell people from bots.
+          score: 0.4
       final_sobreventa:
         text: End of the simulation.
         ending:
-          title: Inventory oversell from missing database invariants
-          text: Relying exclusively on cache locks or accepting webhooks after hold expiration created duplicate tickets, manual refunds and brand damage. Critical inventory invariants must live in the transactional database with idempotent confirmation.
+          title: Oversell from missing invariants
+          text: Trusting exclusivity to the cache or accepting webhooks after the hold expired caused duplicate tickets, manual refunds and brand damage. Critical invariants live in the database, with idempotency.
           score: 0.35
       final_colapso:
         text: End of the simulation.
         ending:
-          title: Cascading collapse under flash-sale load
-          text: Without admission control, with long-running transactions across user think-time or retry storms against slow dependencies, connection pools collapsed and took the drop offline. Flash-sale systems must shed and degrade before the core saturates.
+          title: Cascading collapse
+          text: Without admission control, with transactions held open for minutes, without a rehearsal or by amplifying retries toward slow dependencies, the connection pool collapsed. A flash sale is designed to reject and degrade before the core saturates.
           score: 0.15

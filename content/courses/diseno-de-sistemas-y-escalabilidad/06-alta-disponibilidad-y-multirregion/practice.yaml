@@ -1,0 +1,385 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Sobrevivir a la caída de una región
+    items:
+      - id: downtime
+        kind: numeric
+        prompt: Un servicio promete **{n} nueves** de disponibilidad (por ejemplo, 3 nueves = 99,9 %). ¿Cuántos **minutos** de caída permite al año? Usa 525 600 minutos por año. (redondea a 1 decimal)
+        vars:
+          n:
+            min: 2
+            max: 5
+            step: 1
+        answer: round(525600 / (10 ^ n), 1)
+        tolerance: 0.1
+        unit: minutos
+        explanation: Caída permitida = 525 600 × (1 − disponibilidad). Con 3 nueves son 525,6 minutos, unas 8,8 horas al año.
+      - id: serial
+        kind: numeric
+        prompt: Una petición atraviesa **{k}** componentes en serie, cada uno con una disponibilidad del 99,9 %. ¿Cuál es la disponibilidad total en porcentaje? (redondea a 3 decimales)
+        vars:
+          k:
+            min: 2
+            max: 6
+            step: 1
+        answer: round((0.999 ^ k) * 100, 3)
+        tolerance: 0.01
+        unit: "%"
+        explanation: "En serie, las disponibilidades se multiplican: 0,999^k. Cada dependencia síncrona resta disponibilidad."
+      - id: parallel
+        kind: numeric
+        prompt: Dos réplicas independientes tienen cada una una disponibilidad del **{a} %**, y basta con que funcione una. ¿Cuál es la disponibilidad conjunta en porcentaje? (redondea a 2 decimales)
+        vars:
+          a:
+            min: 90
+            max: 99
+            step: 1
+        answer: round((1 - ((1 - a / 100) ^ 2)) * 100, 2)
+        tolerance: 0.01
+        unit: "%"
+        explanation: "En paralelo falla solo si fallan ambas: 1 − (1 − a)². Por eso la redundancia sube tanto la disponibilidad."
+      - id: rpo-rto
+        kind: single
+        prompt: ¿Qué diferencia hay entre RPO y RTO?
+        options:
+          - text: RPO es la pérdida de datos máxima aceptable; RTO, el tiempo máximo para recuperar el servicio
+            correct: true
+          - text: Son sinónimos
+          - text: RPO mide la latencia y RTO el ancho de banda
+          - text: RPO es para lecturas y RTO para escrituras
+        explanation: Un RPO de 5 minutos admite perder como mucho los últimos 5 minutos de datos.
+      - id: active-active
+        kind: single
+        prompt: ¿Qué caracteriza una arquitectura activa-activa entre regiones?
+        options:
+          - text: Ambas regiones sirven tráfico a la vez, lo que exige resolver conflictos o particionar los datos
+            correct: true
+          - text: Una región está apagada hasta que falla la otra
+          - text: Solo hay copias de seguridad
+          - text: Usa un solo servidor
+        explanation: Da el menor RTO, pero es la opción más compleja en consistencia de datos.
+      - id: multi-az
+        kind: single
+        prompt: ¿Por qué se suele replicar de forma síncrona entre zonas de la misma región y asíncrona entre regiones?
+        options:
+          - text: Porque entre zonas la latencia es de 1–2 ms y entre regiones de decenas de milisegundos
+            correct: true
+          - text: Porque entre regiones no se puede replicar
+          - text: Porque es más barato
+          - text: Por compatibilidad con HTTP
+        explanation: Con replicación asíncrona entre regiones, el RPO es mayor que cero.
+      - id: pacelc
+        kind: single
+        prompt: Según PACELC, ¿qué hay que elegir en un sistema distribuido?
+        options:
+          - text: Ante una partición de red, consistencia o disponibilidad; y en funcionamiento normal, latencia o consistencia
+            correct: true
+          - text: Solo el lenguaje de programación
+          - text: Entre SQL y NoSQL
+          - text: Entre CPU y memoria
+        explanation: Amplía CAP con lo que ocurre cuando no hay partición, que es la mayor parte del tiempo.
+      - id: split-brain
+        kind: single
+        prompt: Tras un corte de red, dos nodos creen ser el primario y ambos aceptan escrituras. ¿Qué lo evita?
+        options:
+          - text: Quórum por mayoría y aislamiento (fencing) del primario antiguo
+            correct: true
+          - text: Reiniciar ambos
+          - text: Más memoria
+          - text: Un TTL de DNS más largo
+        explanation: Sin quórum ni fencing, los datos divergen y conciliarlos es muy costoso.
+      - id: backups
+        kind: single
+        prompt: ¿Qué hace válida una estrategia de copias de seguridad?
+        options:
+          - text: Que se restaure periódicamente en pruebas y se mida el tiempo real de recuperación
+            correct: true
+          - text: Que se haga cada día, aunque nunca se pruebe
+          - text: Que esté en el mismo servidor
+          - text: Que la gestione una sola persona
+        explanation: Una copia que nunca se ha restaurado es una esperanza, no una copia de seguridad.
+      - id: dns-ttl
+        kind: single
+        prompt: El failover entre regiones cambia el DNS, pero los clientes tardan una hora en seguirlo. ¿Por qué?
+        options:
+          - text: El TTL del registro DNS era de una hora y los clientes conservaron la respuesta antigua
+            correct: true
+          - text: Porque el DNS no admite failover
+          - text: Por falta de CPU
+          - text: Porque HTTP/3 lo impide
+        explanation: Para failover por DNS se usan TTL cortos o enrutamiento global con Anycast.
+      - id: provider-sla
+        kind: single
+        prompt: Tu servicio depende de forma síncrona de un proveedor con un SLA del 99,5 %. ¿Puedes prometer un 99,9 %?
+        options:
+          - text: No, salvo que reduzcas esa dependencia con caché, colas o un proveedor alternativo
+            correct: true
+          - text: Sí, siempre
+          - text: Sí, si añades más servidores
+          - text: Solo los fines de semana
+        explanation: Una dependencia síncrona limita tu disponibilidad máxima a la suya.
+      - id: slo-sla
+        kind: single
+        prompt: ¿Qué diferencia hay entre un SLO y un SLA?
+        options:
+          - text: El SLO es el objetivo interno; el SLA es el compromiso contractual con penalizaciones, normalmente menos exigente
+            correct: true
+          - text: Son lo mismo
+          - text: El SLA es interno y el SLO contractual
+          - text: El SLO solo mide la latencia
+        explanation: El SLO más estricto da margen antes de incumplir el contrato.
+      - id: rto-down
+        kind: multiple
+        prompt: ¿Qué reduce el RTO?
+        options:
+          - text: Failover automatizado
+            correct: true
+          - text: Infraestructura como código
+            correct: true
+          - text: Runbooks ensayados
+            correct: true
+          - text: Restaurar a mano desde cintas
+          - text: Tenerlo todo en una sola región
+        explanation: Recuperar rápido exige automatización y práctica previa.
+      - id: backup-good
+        kind: multiple
+        prompt: ¿Qué rasgos tiene una buena estrategia de copias de seguridad?
+        options:
+          - text: Copias cifradas
+            correct: true
+          - text: Copias inmutables o en otra cuenta o región
+            correct: true
+          - text: Pruebas periódicas de restauración
+            correct: true
+          - text: Copias solo en la misma cuenta que producción
+          - text: Copias que nunca se han restaurado
+        explanation: Un ransomware que llega a producción no debe alcanzar también las copias.
+      - id: failover-steps
+        kind: order
+        prompt: Ordena un failover de base de datos.
+        steps:
+          - Detectar la caída con comprobaciones de salud
+          - Confirmar el fallo para evitar falsos positivos
+          - Aislar el primario antiguo
+          - Promover una réplica a primario
+          - Redirigir el tráfico
+          - Verificar y comunicar
+        explanation: Aislar antes de promover evita tener dos primarios.
+      - id: dr-plan
+        kind: order
+        prompt: Ordena la preparación de un plan de recuperación ante desastres.
+        steps:
+          - Definir RPO y RTO por servicio
+          - "Elegir la estrategia: copias, piloto, espera en caliente o activo-activo"
+          - Implementar replicación y automatización
+          - Ensayar con regularidad
+          - Revisar los resultados y mejorar
+        explanation: La estrategia se elige por el RPO y RTO que cada servicio necesita, no por moda.
+      - id: rpo-fill
+        kind: fill
+        prompt: La métrica que fija la pérdida máxima aceptable de datos se llama ____.
+        accept:
+          - RPO
+        explanation: Recovery Point Objective.
+      - id: rto-fill
+        kind: fill
+        prompt: La métrica que fija el tiempo máximo para recuperar el servicio se llama ____.
+        accept:
+          - RTO
+        explanation: Recovery Time Objective.
+    intro: Una plataforma de pagos debe sobrevivir a la caída de una zona e incluso de una región entera. Responde 10 preguntas al azar sobre disponibilidad, RPO, RTO y arquitecturas multirregión; los valores numéricos cambian en cada intento.
+    itemsPerAttempt: 10
+  en:
+    title: Surviving the loss of a region
+    items:
+      - id: downtime
+        kind: numeric
+        prompt: A service promises **{n} nines** of availability (for example, 3 nines = 99.9%). How many **minutes** of downtime does it allow per year? Use 525,600 minutes per year. (round to 1 decimal)
+        vars:
+          n:
+            min: 2
+            max: 5
+            step: 1
+        answer: round(525600 / (10 ^ n), 1)
+        tolerance: 0.1
+        unit: minutes
+        explanation: Allowed downtime = 525,600 × (1 − availability). With 3 nines it is 525.6 minutes, about 8.8 hours a year.
+      - id: serial
+        kind: numeric
+        prompt: A request goes through **{k}** components in series, each with 99.9% availability. What is the total availability as a percentage? (round to 3 decimals)
+        vars:
+          k:
+            min: 2
+            max: 6
+            step: 1
+        answer: round((0.999 ^ k) * 100, 3)
+        tolerance: 0.01
+        unit: "%"
+        explanation: "In series, availabilities multiply: 0.999^k. Every synchronous dependency subtracts availability."
+      - id: parallel
+        kind: numeric
+        prompt: Two independent replicas each have **{a}%** availability, and only one needs to work. What is the combined availability as a percentage? (round to 2 decimals)
+        vars:
+          a:
+            min: 90
+            max: 99
+            step: 1
+        answer: round((1 - ((1 - a / 100) ^ 2)) * 100, 2)
+        tolerance: 0.01
+        unit: "%"
+        explanation: "In parallel it fails only if both fail: 1 − (1 − a)². That is why redundancy raises availability so much."
+      - id: rpo-rto
+        kind: single
+        prompt: What is the difference between RPO and RTO?
+        options:
+          - text: RPO is the maximum acceptable data loss; RTO, the maximum time to restore service
+            correct: true
+          - text: They are synonyms
+          - text: RPO measures latency and RTO bandwidth
+          - text: RPO is for reads and RTO for writes
+        explanation: An RPO of 5 minutes accepts losing at most the last 5 minutes of data.
+      - id: active-active
+        kind: single
+        prompt: What characterizes an active-active architecture across regions?
+        options:
+          - text: Both regions serve traffic at once, which requires resolving conflicts or partitioning the data
+            correct: true
+          - text: One region is off until the other fails
+          - text: There are only backups
+          - text: It uses a single server
+        explanation: It gives the lowest RTO, but it is the most complex option for data consistency.
+      - id: multi-az
+        kind: single
+        prompt: Why is replication usually synchronous between zones in the same region and asynchronous between regions?
+        options:
+          - text: Because between zones latency is 1–2 ms and between regions tens of milliseconds
+            correct: true
+          - text: Because replication across regions is impossible
+          - text: Because it is cheaper
+          - text: For HTTP compatibility
+        explanation: With asynchronous replication across regions, RPO is greater than zero.
+      - id: pacelc
+        kind: single
+        prompt: According to PACELC, what must be chosen in a distributed system?
+        options:
+          - text: During a network partition, consistency or availability; and in normal operation, latency or consistency
+            correct: true
+          - text: Only the programming language
+          - text: Between SQL and NoSQL
+          - text: Between CPU and memory
+        explanation: It extends CAP with what happens when there is no partition, which is most of the time.
+      - id: split-brain
+        kind: single
+        prompt: After a network cut, two nodes both believe they are primary and both accept writes. What prevents it?
+        options:
+          - text: Majority quorum and fencing of the old primary
+            correct: true
+          - text: Restarting both
+          - text: More memory
+          - text: A longer DNS TTL
+        explanation: Without quorum or fencing, the data diverges, and reconciling it is very costly.
+      - id: backups
+        kind: single
+        prompt: What makes a backup strategy valid?
+        options:
+          - text: Restoring it periodically in tests and measuring the real recovery time
+            correct: true
+          - text: Running it daily, even if it is never tested
+          - text: Keeping it on the same server
+          - text: Having a single person manage it
+        explanation: A backup that has never been restored is a hope, not a backup.
+      - id: dns-ttl
+        kind: single
+        prompt: The cross-region failover changes DNS, but clients take an hour to follow. Why?
+        options:
+          - text: The DNS record's TTL was one hour, and clients kept the old answer
+            correct: true
+          - text: Because DNS does not support failover
+          - text: Lack of CPU
+          - text: Because HTTP/3 prevents it
+        explanation: For DNS failover, use short TTLs or global routing with Anycast.
+      - id: provider-sla
+        kind: single
+        prompt: Your service depends synchronously on a provider with a 99.5% SLA. Can you promise 99.9%?
+        options:
+          - text: No, unless you reduce that dependency with caching, queues or an alternative provider
+            correct: true
+          - text: Yes, always
+          - text: Yes, if you add more servers
+          - text: Only on weekends
+        explanation: A synchronous dependency caps your maximum availability at its own.
+      - id: slo-sla
+        kind: single
+        prompt: What is the difference between an SLO and an SLA?
+        options:
+          - text: The SLO is the internal target; the SLA is the contractual commitment with penalties, usually less demanding
+            correct: true
+          - text: They are the same
+          - text: The SLA is internal and the SLO contractual
+          - text: The SLO only measures latency
+        explanation: A stricter SLO gives you margin before breaching the contract.
+      - id: rto-down
+        kind: multiple
+        prompt: What reduces RTO?
+        options:
+          - text: Automated failover
+            correct: true
+          - text: Infrastructure as code
+            correct: true
+          - text: Rehearsed runbooks
+            correct: true
+          - text: Restoring by hand from tapes
+          - text: Having everything in a single region
+        explanation: Recovering quickly requires automation and prior practice.
+      - id: backup-good
+        kind: multiple
+        prompt: What traits does a good backup strategy have?
+        options:
+          - text: Encrypted backups
+            correct: true
+          - text: Immutable backups or copies in another account or region
+            correct: true
+          - text: Periodic restore tests
+            correct: true
+          - text: Backups only in the same account as production
+          - text: Backups that have never been restored
+        explanation: Ransomware that reaches production must not also reach the backups.
+      - id: failover-steps
+        kind: order
+        prompt: Put a database failover in order.
+        steps:
+          - Detect the outage with health checks
+          - Confirm the failure to avoid false positives
+          - Fence the old primary
+          - Promote a replica to primary
+          - Redirect traffic
+          - Verify and communicate
+        explanation: Fencing before promoting prevents having two primaries.
+      - id: dr-plan
+        kind: order
+        prompt: Put the preparation of a disaster recovery plan in order.
+        steps:
+          - Define RPO and RTO per service
+          - "Choose the strategy: backups, pilot light, warm standby or active-active"
+          - Implement replication and automation
+          - Rehearse regularly
+          - Review the results and improve
+        explanation: The strategy is chosen by the RPO and RTO each service needs, not by fashion.
+      - id: rpo-fill
+        kind: fill
+        prompt: The metric that sets the maximum acceptable data loss is called ____.
+        accept:
+          - RPO
+        explanation: Recovery Point Objective.
+      - id: rto-fill
+        kind: fill
+        prompt: The metric that sets the maximum time to restore service is called ____.
+        accept:
+          - RTO
+        explanation: Recovery Time Objective.
+    intro: A payments platform must survive the loss of a zone and even an entire region. Answer 10 random questions on availability, RPO, RTO and multi-region architectures; numeric values change on every attempt.
+    itemsPerAttempt: 10

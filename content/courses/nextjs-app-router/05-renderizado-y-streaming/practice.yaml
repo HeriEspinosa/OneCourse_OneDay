@@ -1,0 +1,361 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: La ficha de producto que tardaba en aparecer
+    items:
+      - id: shell
+        kind: single
+        prompt: Con Cache Components activado, ¿qué recibe primero el navegador al pedir una página con partes dinámicas?
+        options:
+          - text: Un HTML prerenderizado con la parte estática y los fallbacks de Suspense; lo dinámico llega después en streaming
+            correct: true
+          - text: Una página en blanco hasta que terminan todas las consultas
+          - text: Solo el JavaScript, que después pide los datos
+          - text: Un error, porque no se pueden mezclar partes estáticas y dinámicas
+        explanation: El esqueleto estático se sirve al instante y cada parte dinámica sustituye a su fallback cuando está lista.
+      - id: outside-suspense
+        kind: single
+        prompt: Un componente lee `cookies()` fuera de `<Suspense>` y sin `use cache`. ¿Qué ocurre con Cache Components?
+        options:
+          - text: Next.js avisa en el build de que hay datos de la petición fuera de un límite de Suspense
+            correct: true
+          - text: Funciona igual y la página se cachea para todos
+          - text: Las cookies se ignoran
+          - text: Se convierte automáticamente en Client Component
+        explanation: "El framework obliga a decidir: envolver esa parte en Suspense o sacarla del componente."
+      - id: gsp
+        kind: single
+        prompt: ¿Para qué sirve `generateStaticParams` en `app/shop/[id]/page.tsx`?
+        options:
+          - text: Para indicar qué valores de `id` se prerenderizan durante el build
+            correct: true
+          - text: Para validar el id que llega en la URL
+          - text: Para generar los enlaces del menú
+          - text: Para crear la tabla de productos en la base de datos
+        explanation: Las rutas listadas se generan en el build; el resto puede generarse en la primera visita.
+      - id: gsp-many
+        kind: single
+        prompt: Hay 40 000 productos y el build tarda 50 minutos prerenderizándolos todos. ¿Qué haces?
+        options:
+          - text: Prerenderizar solo los más vendidos y dejar que el resto se genere en la primera visita
+            correct: true
+          - text: Quitar el prerenderizado de todo el sitio
+          - text: Dividir la tienda en 40 aplicaciones
+          - text: Aumentar el tiempo máximo del build
+        explanation: Prerenderizas lo que más tráfico recibe y el resto se genera bajo demanda.
+      - id: metadata
+        kind: single
+        prompt: Cada ficha necesita un título y una descripción con el nombre y el precio del producto. ¿Qué usas?
+        options:
+          - text: "`generateMetadata`, que recibe `params` y puede consultar el producto"
+            correct: true
+          - text: Un `<title>` dentro de un Client Component con useEffect
+          - text: El mismo `metadata` estático para todas las fichas
+          - text: Un archivo robots.txt
+        explanation: Los metadatos dinámicos se generan en el servidor y llegan en el HTML inicial.
+      - id: dedupe
+        kind: single
+        prompt: "`generateMetadata` y la página llaman a `getProduct(id)`. ¿Cómo evitas la consulta doble?"
+        options:
+          - text: Envolver `getProduct` con `cache` de React o cachearla con `use cache`
+            correct: true
+          - text: Pasar el producto de generateMetadata a la página por una variable global
+          - text: Llamar solo desde la página y dejar el título vacío
+          - text: Consultar desde el cliente
+        explanation: Con `cache` de React, la misma llamada con los mismos argumentos se resuelve una vez por petición.
+      - id: sitemap
+        kind: single
+        prompt: ¿Cómo generas el mapa del sitio con las URLs de los productos?
+        options:
+          - text: Con `app/sitemap.ts`, que devuelve la lista de URLs y se sirve como /sitemap.xml
+            correct: true
+          - text: Escribiendo a mano un XML en la carpeta public cada semana
+          - text: Con un componente en el layout raíz
+          - text: "No hace falta: los buscadores adivinan las URLs"
+        explanation: Next.js genera el XML a partir de los datos y lo mantiene actualizado.
+      - id: og-image
+        kind: single
+        prompt: Al compartir una ficha en redes, la vista previa sale sin imagen. ¿Qué archivo de Next.js lo resuelve?
+        options:
+          - text: "`opengraph-image.tsx`, que genera la imagen de la vista previa"
+            correct: true
+          - text: "`loading.tsx`"
+          - text: "`not-found.tsx`"
+          - text: "`route.ts` en la raíz"
+        explanation: Los archivos de imagen Open Graph se enlazan automáticamente en los metadatos de la ruta.
+      - id: next-image
+        kind: single
+        prompt: ¿Qué aporta el componente `Image` de Next.js frente a una etiqueta `<img>`?
+        options:
+          - text: Redimensiona, sirve formatos modernos, carga en diferido por defecto y reserva el espacio para evitar saltos
+            correct: true
+          - text: Solo añade un borde redondeado
+          - text: Convierte las imágenes en Server Components interactivos
+          - text: Elimina la necesidad del texto alternativo
+        explanation: El texto alternativo sigue siendo obligatorio; el componente solo optimiza la entrega.
+      - id: lcp-image
+        kind: single
+        prompt: La foto principal de la ficha es el elemento LCP y se carga tarde. ¿Qué haces?
+        options:
+          - text: Marcarla para que se precargue con prioridad en lugar de cargarse en diferido
+            correct: true
+          - text: Convertirla en fondo CSS
+          - text: Cargarla con useEffect después del primer render
+          - text: Reducirla a 50 píxeles de ancho
+        explanation: La imagen que define el LCP no debe esperar a la carga diferida.
+      - id: dynamic-apis
+        kind: multiple
+        prompt: ¿Qué APIs hacen que un componente dependa de cada petición?
+        options:
+          - text: "`cookies()`"
+            correct: true
+          - text: "`headers()`"
+            correct: true
+          - text: "`searchParams`"
+            correct: true
+          - text: "`connection()`"
+            correct: true
+          - text: "`generateStaticParams`"
+          - text: "`cacheLife('hours')`"
+        explanation: Estas APIs leen datos del visitante o fuerzan la ejecución por petición; su contenido no se puede prerenderizar.
+      - id: seo-good
+        kind: multiple
+        prompt: ¿Qué prácticas mejoran el SEO de la tienda?
+        options:
+          - text: Un título y una descripción únicos por página
+            correct: true
+          - text: Indicar la URL canónica de cada ficha
+            correct: true
+          - text: Declarar las versiones en otros idiomas
+            correct: true
+          - text: Repetir el mismo título en todas las páginas
+          - text: Bloquear el CSS y el JavaScript en robots.txt
+        explanation: Los buscadores necesitan textos únicos, una URL principal clara y saber qué versión corresponde a cada idioma.
+      - id: stream-flow
+        kind: order
+        prompt: Ordena lo que ocurre al pedir una página con streaming.
+        steps:
+          - El servidor envía el HTML estático con los fallbacks
+          - El navegador muestra el esqueleto de la página
+          - En el servidor se resuelven los datos dinámicos
+          - El servidor envía en la misma respuesta el fragmento listo
+          - React sustituye el fallback por el contenido
+        explanation: Todo viaja en una sola respuesta HTTP, por partes, sin peticiones adicionales.
+      - id: design-steps
+        kind: order
+        prompt: Ordena cómo diseñar el renderizado de una ficha de producto.
+        steps:
+          - Separar los datos iguales para todos de los que dependen del visitante
+          - Cachear los datos compartidos con use cache
+          - Aislar en un componente lo que depende del visitante
+          - Envolver ese componente en Suspense con un esqueleto
+          - Medir el LCP y el tiempo hasta el primer byte
+        explanation: Primero se decide qué se comparte y después se mide el resultado.
+      - id: suspense-fill
+        kind: fill
+        prompt: El componente de React que muestra un fallback mientras una parte de la página carga es ____.
+        accept:
+          - Suspense
+          - <Suspense>
+          - React.Suspense
+        explanation: Cada límite de Suspense es una parte que puede llegar por separado.
+      - id: gsp-fill
+        kind: fill
+        prompt: La función que devuelve los parámetros de las rutas dinámicas a prerenderizar es ____.
+        accept:
+          - generateStaticParams
+          - generateStaticParams()
+        explanation: Se exporta desde el page o el layout de la ruta dinámica.
+      - id: loading-blocks
+        kind: truefalse
+        prompt: "`loading.tsx` hace que toda la página espere a que termine la consulta más lenta."
+        answer: false
+        explanation: "Al contrario: muestra una interfaz instantánea mientras el segmento carga en streaming."
+      - id: stream-seo
+        kind: truefalse
+        prompt: El contenido que llega en streaming con Suspense forma parte de la misma respuesta HTML y los buscadores pueden indexarlo.
+        answer: true
+        explanation: El streaming envía el HTML por partes dentro de la misma respuesta; no depende de que el cliente pida los datos.
+    intro: La ficha de producto de una tienda tarda en aparecer y no destaca en los buscadores. Responde 10 preguntas al azar sobre prerenderizado, streaming, metadatos e imágenes.
+    itemsPerAttempt: 10
+  en:
+    title: The product page that was slow to appear
+    items:
+      - id: shell
+        kind: single
+        prompt: With Cache Components enabled, what does the browser receive first when it requests a page with dynamic parts?
+        options:
+          - text: Prerendered HTML with the static part and the Suspense fallbacks; the dynamic part streams in later
+            correct: true
+          - text: A blank page until every query finishes
+          - text: Only the JavaScript, which then fetches the data
+          - text: An error, because static and dynamic parts cannot be mixed
+        explanation: The static shell is served instantly, and each dynamic part replaces its fallback when it is ready.
+      - id: outside-suspense
+        kind: single
+        prompt: A component reads `cookies()` outside `<Suspense>` and without `use cache`. What happens with Cache Components?
+        options:
+          - text: Next.js warns at build time that request data is being accessed outside a Suspense boundary
+            correct: true
+          - text: It works the same, and the page is cached for everyone
+          - text: The cookies are ignored
+          - text: It is automatically turned into a Client Component
+        explanation: "The framework forces a decision: wrap that part in Suspense or move it out of the component."
+      - id: gsp
+        kind: single
+        prompt: What is `generateStaticParams` for in `app/shop/[id]/page.tsx`?
+        options:
+          - text: To state which `id` values are prerendered during the build
+            correct: true
+          - text: To validate the id that arrives in the URL
+          - text: To generate the menu links
+          - text: To create the products table in the database
+        explanation: Listed routes are generated at build time; the rest can be generated on the first visit.
+      - id: gsp-many
+        kind: single
+        prompt: There are 40,000 products, and the build takes 50 minutes prerendering them all. What do you do?
+        options:
+          - text: Prerender only the best sellers and let the rest be generated on the first visit
+            correct: true
+          - text: Remove prerendering from the whole site
+          - text: Split the store into 40 applications
+          - text: Increase the build time limit
+        explanation: You prerender what gets the most traffic, and the rest is generated on demand.
+      - id: metadata
+        kind: single
+        prompt: Each product page needs a title and description with the product name and price. What do you use?
+        options:
+          - text: "`generateMetadata`, which receives `params` and can query the product"
+            correct: true
+          - text: A `<title>` inside a Client Component with useEffect
+          - text: The same static `metadata` for every product page
+          - text: A robots.txt file
+        explanation: Dynamic metadata is generated on the server and arrives in the initial HTML.
+      - id: dedupe
+        kind: single
+        prompt: "`generateMetadata` and the page both call `getProduct(id)`. How do you avoid the double query?"
+        options:
+          - text: Wrap `getProduct` with React's `cache` or cache it with `use cache`
+            correct: true
+          - text: Pass the product from generateMetadata to the page through a global variable
+          - text: Only call it from the page and leave the title empty
+          - text: Query from the client
+        explanation: With React's `cache`, the same call with the same arguments resolves once per request.
+      - id: sitemap
+        kind: single
+        prompt: How do you generate the site map with the product URLs?
+        options:
+          - text: With `app/sitemap.ts`, which returns the list of URLs and is served as /sitemap.xml
+            correct: true
+          - text: By hand-writing an XML file in the public folder every week
+          - text: With a component in the root layout
+          - text: "There is no need: search engines guess the URLs"
+        explanation: Next.js generates the XML from the data and keeps it up to date.
+      - id: og-image
+        kind: single
+        prompt: When a product page is shared on social networks, the preview has no image. Which Next.js file fixes it?
+        options:
+          - text: "`opengraph-image.tsx`, which generates the preview image"
+            correct: true
+          - text: "`loading.tsx`"
+          - text: "`not-found.tsx`"
+          - text: "`route.ts` at the root"
+        explanation: Open Graph image files are automatically linked in the route's metadata.
+      - id: next-image
+        kind: single
+        prompt: What does Next.js's `Image` component add compared with an `<img>` tag?
+        options:
+          - text: It resizes, serves modern formats, lazy-loads by default and reserves space to prevent layout shifts
+            correct: true
+          - text: It only adds a rounded border
+          - text: It turns images into interactive Server Components
+          - text: It removes the need for alt text
+        explanation: Alt text is still required; the component only optimizes delivery.
+      - id: lcp-image
+        kind: single
+        prompt: The product page's main photo is the LCP element and loads late. What do you do?
+        options:
+          - text: Mark it to be preloaded with priority instead of lazy-loaded
+            correct: true
+          - text: Turn it into a CSS background
+          - text: Load it with useEffect after the first render
+          - text: Shrink it to 50 pixels wide
+        explanation: The image that defines the LCP should not wait for lazy loading.
+      - id: dynamic-apis
+        kind: multiple
+        prompt: Which APIs make a component depend on each request?
+        options:
+          - text: "`cookies()`"
+            correct: true
+          - text: "`headers()`"
+            correct: true
+          - text: "`searchParams`"
+            correct: true
+          - text: "`connection()`"
+            correct: true
+          - text: "`generateStaticParams`"
+          - text: "`cacheLife('hours')`"
+        explanation: These APIs read visitor data or force per-request execution; their content cannot be prerendered.
+      - id: seo-good
+        kind: multiple
+        prompt: Which practices improve the store's SEO?
+        options:
+          - text: A unique title and description per page
+            correct: true
+          - text: Stating the canonical URL of each product page
+            correct: true
+          - text: Declaring the versions in other languages
+            correct: true
+          - text: Repeating the same title on every page
+          - text: Blocking CSS and JavaScript in robots.txt
+        explanation: Search engines need unique text, a clear main URL and to know which version belongs to each language.
+      - id: stream-flow
+        kind: order
+        prompt: Put in order what happens when a page with streaming is requested.
+        steps:
+          - The server sends the static HTML with the fallbacks
+          - The browser shows the page shell
+          - The server resolves the dynamic data
+          - The server sends the ready chunk in the same response
+          - React replaces the fallback with the content
+        explanation: Everything travels in a single HTTP response, in parts, with no extra requests.
+      - id: design-steps
+        kind: order
+        prompt: Put in order how to design the rendering of a product page.
+        steps:
+          - Separate the data that is the same for everyone from the data that depends on the visitor
+          - Cache the shared data with use cache
+          - Isolate what depends on the visitor in a component
+          - Wrap that component in Suspense with a skeleton
+          - Measure LCP and time to first byte
+        explanation: First you decide what is shared, then you measure the result.
+      - id: suspense-fill
+        kind: fill
+        prompt: The React component that shows a fallback while part of the page loads is ____.
+        accept:
+          - Suspense
+          - <Suspense>
+          - React.Suspense
+        explanation: Each Suspense boundary is a part that can arrive separately.
+      - id: gsp-fill
+        kind: fill
+        prompt: The function that returns the dynamic route parameters to prerender is ____.
+        accept:
+          - generateStaticParams
+          - generateStaticParams()
+        explanation: It is exported from the dynamic route's page or layout.
+      - id: loading-blocks
+        kind: truefalse
+        prompt: "`loading.tsx` makes the whole page wait for the slowest query to finish."
+        answer: false
+        explanation: "The opposite: it shows an instant interface while the segment streams in."
+      - id: stream-seo
+        kind: truefalse
+        prompt: Content streamed with Suspense is part of the same HTML response, and search engines can index it.
+        answer: true
+        explanation: Streaming sends the HTML in parts within the same response; it does not depend on the client fetching the data.
+    intro: A store's product page is slow to appear and does not stand out in search engines. Answer 10 random questions on prerendering, streaming, metadata and images.
+    itemsPerAttempt: 10

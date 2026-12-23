@@ -1,176 +1,358 @@
 type: SIMULATION
 content:
   es:
-    title: '«Puedo ver las facturas de otros»'
-    intro: Lunes, 9:10. Llega un correo de una clienta al equipo de soporte. Eres la persona responsable de la API.
+    title: «Puedo ver las facturas de otros»
+    intro: Lunes, 9:10. Llega un correo de una clienta al equipo de soporte de una plataforma de facturación para empresas. Eres la persona responsable de la API y cada decisión cambia cómo termina el incidente.
     competencies:
-      - { id: tecnica, label: Corrección técnica }
-      - { id: respuesta, label: Respuesta al incidente }
+      - id: tecnica
+        label: Corrección técnica
+      - id: respuesta
+        label: Respuesta al incidente
     start: inicio
     nodes:
       inicio:
-        text: 'La clienta escribe: «Cambié el número en la dirección de mi factura (/api/invoices/1041 → 1042) y vi la factura de otra empresa». ¿Qué haces primero?'
+        text: "La clienta escribe: «Cambié el número en la dirección de mi factura (/api/invoices/1041 → 1042) y vi la factura de otra empresa». ¿Qué haces primero?"
         choices:
-          - text: Reproducirlo en un entorno de pruebas con dos cuentas y, si se confirma, tratarlo como incidente de seguridad prioritario.
-            next: confirmado
-            effects: { respuesta: 2 }
+          - text: Reproducirlo en un entorno de pruebas con dos cuentas y, si se confirma, abrir un incidente de seguridad prioritario.
+            next: contencion
+            effects: &a1
+              respuesta: 2
             feedback: Confirmar con evidencia y escalar a tiempo es lo correcto.
           - text: Responder a la clienta que es imposible porque hace falta iniciar sesión.
             next: negacion
-            effects: { respuesta: -2 }
+            effects: &a2
+              respuesta: -2
             feedback: Estar autenticado no significa estar autorizado.
+          - text: Pedirle que deje de probar la aplicación y cerrar el ticket.
+            next: negacion
+            effects: &a3
+              respuesta: -2
+            feedback: "La clienta te ha hecho un favor: el fallo sigue ahí para cualquiera."
       negacion:
         text: Dos días después, otro cliente publica en redes una captura con facturas ajenas. ¿Qué haces?
         choices:
-          - text: Abrir el incidente ya, reproducirlo y corregirlo con prioridad máxima.
-            next: confirmado
-            effects: { respuesta: 1 }
+          - text: Abrir el incidente ya, reproducirlo y tratarlo con prioridad máxima.
+            next: contencion
+            effects: &a4
+              respuesta: 1
             feedback: Tarde, pero el rumbo es correcto.
           - text: Pedir que borren la publicación y esperar a que no vuelva a pasar.
             next: final_crisis
-            effects: { respuesta: -3 }
-      confirmado:
-        text: 'Confirmado: el endpoint busca la factura por `id` y solo comprueba que haya sesión. ¿Cómo lo corriges?'
+            effects: &a5
+              respuesta: -3
+            feedback: El fallo sigue abierto y ahora es público.
+          - text: Publicar un comunicado que niega cualquier fallo de seguridad.
+            next: final_crisis
+            effects: &a6
+              respuesta: -3
+            feedback: Negar un fallo con pruebas públicas destruye la confianza.
+      contencion:
+        text: "Confirmado: cualquier usuario autenticado puede leer facturas ajenas. La corrección llevará unas horas. ¿Qué haces mientras tanto?"
         choices:
-          - text: Filtrar en la consulta por `id` **y** por el cliente de la sesión, devolver 404 si no coincide y añadir un test que lo pruebe con dos cuentas.
-            next: alcance
-            effects: { tecnica: 2 }
+          - text: Desactivar temporalmente el detalle de facturas con un aviso de mantenimiento y preservar los registros de acceso.
+            next: confirmado
+            effects: &a7
+              respuesta: 2
+            feedback: Contienes la exposición sin destruir las pruebas que necesitarás.
+          - text: "Dejarlo abierto hasta tener la corrección: desactivarlo molestaría a los clientes."
+            next: confirmado
+            effects: &a8
+              respuesta: -1
+            feedback: Cada hora abierta puede exponer más datos.
+          - text: Borrar los registros de acceso para que no quede constancia del fallo.
+            next: final_crisis
+            effects: &a9
+              respuesta: -3
+            feedback: Destruir pruebas impide medir el alcance y agrava la responsabilidad legal.
+      confirmado:
+        text: El endpoint busca la factura por `id` y solo comprueba que haya sesión. ¿Cómo lo corriges?
+        choices:
+          - text: Filtrar en la consulta por `id` y por el cliente de la sesión, devolver 404 si no coincide y añadir un test con dos cuentas.
+            next: barrido
+            effects: &a10
+              tecnica: 2
             feedback: Autorización en el servidor, en la consulta, y protegida por un test de regresión.
           - text: Cambiar los ids numéricos por UUID para que no se puedan adivinar.
             next: uuid
-            effects: { tecnica: -1 }
+            effects: &a11
+              tecnica: -1
             feedback: Dificulta adivinar, pero cualquiera que obtenga un enlace sigue viendo la factura.
           - text: Ocultar en la interfaz la dirección de la API para que nadie vea el número.
             next: uuid
-            effects: { tecnica: -2 }
+            effects: &a12
+              tecnica: -2
             feedback: La interfaz no es una barrera de seguridad; la API sigue abierta.
       uuid:
-        text: Un compañero de seguridad revisa el cambio y pregunta qué impide a un usuario autenticado leer una factura ajena si conoce su identificador.
+        text: Una compañera de seguridad revisa el cambio y pregunta qué impide a un usuario autenticado leer una factura ajena si conoce su identificador.
         choices:
           - text: Añadir la comprobación de propietario en la consulta y un test con dos cuentas.
-            next: alcance
-            effects: { tecnica: 1 }
-            feedback: 'Ahora sí: el identificador ya no es lo único que protege el recurso.'
+            next: barrido
+            effects: &a13
+              tecnica: 1
+            feedback: "Ahora sí: el identificador ya no es lo único que protege el recurso."
           - text: Responder que adivinar un UUID es prácticamente imposible y cerrar el ticket.
             next: final_parche
-            effects: { tecnica: -2 }
-      alcance:
-        text: La corrección está desplegada. ¿Qué sigue?
+            effects: &a14
+              tecnica: -2
+            feedback: Los identificadores se filtran en correos, registros y capturas.
+          - text: Añadir un límite de peticiones para frenar la enumeración.
+            next: final_parche
+            effects: &a15
+              tecnica: -1
+            feedback: "Frena la enumeración masiva, pero no autoriza nada: una sola petición basta para ver una factura."
+      barrido:
+        text: La corrección está desplegada. Al revisar el código descubres que otros 37 endpoints buscan recursos solo por `id`, igual que el de facturas.
         choices:
-          - text: Revisar los registros para saber qué facturas se accedieron sin permiso, informar a la dirección y al responsable de protección de datos, y avisar a los clientes afectados según la ley aplicable.
-            next: final_ideal
-            effects: { respuesta: 2 }
-          - text: Nada más; ya está arreglado y avisar solo generaría alarma.
+          - text: Revisarlos todos con pruebas automáticas de dos cuentas y centralizar la autorización en una capa de acceso a datos que siempre filtra por cliente.
+            next: alcance
+            effects: &a16
+              tecnica: 2
+            feedback: Corriges el patrón, no solo el caso reportado, y evitas que vuelva.
+          - text: "Dejarlos como están: nadie ha reportado problemas en ellos."
+            next: final_parcial
+            effects: &a17
+              tecnica: -1
+            feedback: Que nadie lo haya reportado no significa que nadie lo haya explotado.
+          - text: Añadir una regla en el firewall de aplicaciones que bloquee ids consecutivos.
+            next: final_parche
+            effects: &a18
+              tecnica: -2
+            feedback: El firewall no conoce a quién pertenece cada recurso; la autorización va en la aplicación.
+      alcance:
+        text: Los endpoints ya autorizan correctamente. ¿Qué sigue?
+        choices:
+          - text: Analizar los registros para saber qué facturas se leyeron sin permiso, desde cuándo y por qué cuentas.
+            next: comunicacion
+            effects: &a19
+              respuesta: 2
+            feedback: Sin medir el alcance no puedes proteger a los afectados ni cumplir con la ley.
+          - text: "Nada más: ya está arreglado y avisar solo generaría alarma."
             next: final_silencio
-            effects: { respuesta: -2 }
+            effects: &a20
+              respuesta: -2
+            feedback: Arreglar el código no deshace la exposición de datos.
+          - text: Suponer que solo la clienta que avisó accedió a datos ajenos.
+            next: final_silencio
+            effects: &a21
+              respuesta: -2
+            feedback: Una suposición no es una investigación.
+      comunicacion:
+        text: Los registros muestran que tres cuentas leyeron 312 facturas de 41 empresas durante seis semanas. Incluyen nombres, direcciones y datos fiscales de personas de contacto.
+        choices:
+          - text: Informar a la dirección y al delegado de protección de datos, notificar a la autoridad de control en 72 horas, avisar a los afectados con información clara y bloquear las tres cuentas preservando las pruebas.
+            next: final_ideal
+            effects: &a22
+              respuesta: 2
+            feedback: Cumples el RGPD y tratas a los afectados con transparencia.
+          - text: Avisar en privado a las 41 empresas, sin notificar a la autoridad.
+            next: final_incompleto
+            effects: &a23
+              respuesta: 0
+            feedback: Avisar a los afectados es correcto, pero la notificación a la autoridad también es obligatoria cuando hay riesgo.
+          - text: Esperar al informe forense completo, dentro de dos meses, antes de notificar a nadie.
+            next: final_silencio
+            effects: &a24
+              respuesta: -2
+            feedback: El plazo de 72 horas cuenta desde que conoces la brecha; se puede notificar por fases.
       final_ideal:
         text: Fin del incidente.
         ending:
           title: Incidente cerrado como un profesional
-          text: Confirmaste con evidencia, corregiste la causa en el servidor con un test, mediste el alcance y cumpliste con los afectados y la ley.
+          text: Confirmaste con evidencia, contuviste la exposición, corregiste la causa y el patrón con pruebas, mediste el alcance y cumpliste con los afectados y la ley.
           score: 1
+      final_parcial:
+        text: Fin del incidente.
+        ending:
+          title: Un fallo corregido, otros 37 abiertos
+          text: El endpoint reportado es seguro, pero el mismo patrón sigue expuesto en el resto de la API. El siguiente incidente ya está en marcha.
+          score: 0.7
+      final_incompleto:
+        text: Fin del incidente.
+        ending:
+          title: Transparente, pero incompleto
+          text: La parte técnica es impecable y los afectados lo saben, pero falta la notificación obligatoria a la autoridad de control.
+          score: 0.6
       final_silencio:
         text: Fin del incidente.
         ending:
           title: Código arreglado, responsabilidad pendiente
-          text: Sin medir el alcance ni avisar, la empresa incumple sus obligaciones legales y pierde la confianza cuando se descubra.
-          score: 0.5
+          text: Sin medir el alcance ni avisar a tiempo, la empresa incumple sus obligaciones legales y pierde la confianza cuando se descubra.
+          score: 0.4
       final_parche:
         text: Fin del incidente.
         ending:
           title: Un parche que no corrige la causa
-          text: Ocultar el identificador no es autorizar. Cualquier enlace filtrado sigue exponiendo datos de otros clientes.
+          text: Ocultar identificadores, limitar peticiones o filtrar en el firewall no es autorizar. Cualquier enlace filtrado sigue exponiendo datos de otros clientes.
           score: 0.2
       final_crisis:
         text: Fin del incidente.
         ending:
           title: Crisis pública
-          text: Negar y esconder convirtió un fallo técnico en una crisis de reputación con datos expuestos durante días.
+          text: Negar, esconder o borrar pruebas convirtió un fallo técnico en una crisis de reputación y legal, con datos expuestos durante días.
           score: 0
   en:
-    title: '"I can see other people''s invoices"'
-    intro: Monday, 9:10. A customer email reaches the support team. You are the person responsible for the API.
+    title: "\"I can see other people's invoices\""
+    intro: Monday, 9:10. An email from a customer reaches the support team of a business invoicing platform. You are responsible for the API, and every decision changes how the incident ends.
     competencies:
-      - { id: tecnica, label: Technical correctness }
-      - { id: respuesta, label: Incident response }
+      - id: tecnica
+        label: Technical correctness
+      - id: respuesta
+        label: Incident response
     start: inicio
     nodes:
       inicio:
-        text: 'The customer writes: "I changed the number in my invoice address (/api/invoices/1041 → 1042) and saw another company''s invoice". What do you do first?'
+        text: "The customer writes: \"I changed the number in my invoice's address (/api/invoices/1041 → 1042) and saw another company's invoice\". What do you do first?"
         choices:
-          - text: Reproduce it in a test environment with two accounts and, if confirmed, treat it as a priority security incident.
-            next: confirmado
-            effects: { respuesta: 2 }
-            feedback: Confirming with evidence and escalating in time is right.
-          - text: Reply that it is impossible because signing in is required.
+          - text: Reproduce it in a test environment with two accounts and, if confirmed, open a priority security incident.
+            next: contencion
+            effects: *a1
+            feedback: Confirming with evidence and escalating in time is the right move.
+          - text: Tell the customer it is impossible because signing in is required.
             next: negacion
-            effects: { respuesta: -2 }
+            effects: *a2
             feedback: Being authenticated does not mean being authorized.
+          - text: Ask her to stop poking at the application and close the ticket.
+            next: negacion
+            effects: *a3
+            feedback: "The customer did you a favor: the flaw is still there for anyone."
       negacion:
-        text: Two days later, another customer posts a screenshot with other people's invoices on social media. What do you do?
+        text: Two days later, another customer posts a screenshot of other companies' invoices on social media. What do you do?
         choices:
-          - text: Open the incident now, reproduce it and fix it with top priority.
-            next: confirmado
-            effects: { respuesta: 1 }
-            feedback: Late, but the course is right.
+          - text: Open the incident now, reproduce it and treat it as top priority.
+            next: contencion
+            effects: *a4
+            feedback: Late, but the direction is right.
           - text: Ask them to delete the post and hope it does not happen again.
             next: final_crisis
-            effects: { respuesta: -3 }
-      confirmado:
-        text: 'Confirmed: the endpoint looks up the invoice by `id` and only checks that there is a session. How do you fix it?'
+            effects: *a5
+            feedback: The flaw is still open, and now it is public.
+          - text: Publish a statement denying any security flaw.
+            next: final_crisis
+            effects: *a6
+            feedback: Denying a flaw with public evidence destroys trust.
+      contencion:
+        text: "Confirmed: any authenticated user can read other companies' invoices. The fix will take a few hours. What do you do in the meantime?"
         choices:
-          - text: Filter the query by `id` **and** by the session's customer, return 404 when it does not match and add a test that tries it with two accounts.
-            next: alcance
-            effects: { tecnica: 2 }
+          - text: Temporarily disable the invoice detail with a maintenance notice and preserve the access logs.
+            next: confirmado
+            effects: *a7
+            feedback: You contain the exposure without destroying the evidence you will need.
+          - text: "Leave it open until the fix is ready: disabling it would annoy customers."
+            next: confirmado
+            effects: *a8
+            feedback: Every hour it stays open can expose more data.
+          - text: Delete the access logs so there is no record of the flaw.
+            next: final_crisis
+            effects: *a9
+            feedback: Destroying evidence prevents measuring the scope and worsens legal liability.
+      confirmado:
+        text: The endpoint looks up the invoice by `id` and only checks that there is a session. How do you fix it?
+        choices:
+          - text: Filter the query by `id` and by the session's customer, return 404 if it does not match, and add a test with two accounts.
+            next: barrido
+            effects: *a10
             feedback: Authorization on the server, in the query, protected by a regression test.
-          - text: Replace numeric ids with UUIDs so they cannot be guessed.
+          - text: Switch numeric ids to UUIDs so they cannot be guessed.
             next: uuid
-            effects: { tecnica: -1 }
+            effects: *a11
             feedback: It makes guessing harder, but anyone who gets a link still sees the invoice.
           - text: Hide the API address in the interface so nobody sees the number.
             next: uuid
-            effects: { tecnica: -2 }
+            effects: *a12
             feedback: The interface is not a security barrier; the API is still open.
       uuid:
-        text: A security colleague reviews the change and asks what stops an authenticated user from reading someone else's invoice if they know its identifier.
+        text: A security colleague reviews the change and asks what stops an authenticated user from reading another company's invoice if they know its id.
         choices:
-          - text: Add the owner check to the query and a test with two accounts.
-            next: alcance
-            effects: { tecnica: 1 }
-            feedback: 'Now it does: the identifier is no longer the only thing protecting the resource.'
+          - text: Add the ownership check to the query and a test with two accounts.
+            next: barrido
+            effects: *a13
+            feedback: "Now it is right: the id is no longer the only thing protecting the resource."
           - text: Answer that guessing a UUID is practically impossible and close the ticket.
             next: final_parche
-            effects: { tecnica: -2 }
-      alcance:
-        text: The fix is deployed. What comes next?
+            effects: *a14
+            feedback: Ids leak through emails, logs and screenshots.
+          - text: Add rate limiting to slow down enumeration.
+            next: final_parche
+            effects: *a15
+            feedback: "It slows mass enumeration, but it authorizes nothing: one request is enough to see an invoice."
+      barrido:
+        text: The fix is deployed. Reviewing the code, you discover that 37 other endpoints look up resources only by `id`, just like the invoices one.
         choices:
-          - text: Review the logs to find which invoices were accessed without permission, inform management and the data protection officer, and notify affected customers as the applicable law requires.
-            next: final_ideal
-            effects: { respuesta: 2 }
-          - text: Nothing else; it is fixed and notifying would only cause alarm.
+          - text: Review all of them with automated two-account tests and centralize authorization in a data access layer that always filters by customer.
+            next: alcance
+            effects: *a16
+            feedback: You fix the pattern, not just the reported case, and keep it from coming back.
+          - text: "Leave them as they are: nobody has reported problems with them."
+            next: final_parcial
+            effects: *a17
+            feedback: Nobody reporting it does not mean nobody has exploited it.
+          - text: Add a web application firewall rule that blocks sequential ids.
+            next: final_parche
+            effects: *a18
+            feedback: The firewall does not know who owns each resource; authorization belongs in the application.
+      alcance:
+        text: The endpoints now authorize correctly. What comes next?
+        choices:
+          - text: Analyze the logs to find out which invoices were read without permission, since when and by which accounts.
+            next: comunicacion
+            effects: *a19
+            feedback: Without measuring the scope you cannot protect those affected or comply with the law.
+          - text: "Nothing more: it is fixed, and telling anyone would only cause alarm."
             next: final_silencio
-            effects: { respuesta: -2 }
+            effects: *a20
+            feedback: Fixing the code does not undo the data exposure.
+          - text: Assume only the customer who reported it accessed other companies' data.
+            next: final_silencio
+            effects: *a21
+            feedback: An assumption is not an investigation.
+      comunicacion:
+        text: The logs show that three accounts read 312 invoices from 41 companies over six weeks. They include names, addresses and tax details of contact people.
+        choices:
+          - text: Inform management and the data protection officer, notify the supervisory authority within 72 hours, tell those affected clearly, and block the three accounts while preserving evidence.
+            next: final_ideal
+            effects: *a22
+            feedback: You comply with the GDPR and treat those affected transparently.
+          - text: Privately notify the 41 companies, without notifying the authority.
+            next: final_incompleto
+            effects: *a23
+            feedback: Telling those affected is right, but notifying the authority is also mandatory when there is a risk.
+          - text: Wait for the full forensic report, two months from now, before notifying anyone.
+            next: final_silencio
+            effects: *a24
+            feedback: The 72-hour deadline runs from when you become aware of the breach; you can notify in phases.
       final_ideal:
         text: End of the incident.
         ending:
           title: Incident closed like a professional
-          text: You confirmed with evidence, fixed the root cause on the server with a test, measured the scope and met your duties to those affected and to the law.
+          text: You confirmed with evidence, contained the exposure, fixed the cause and the pattern with tests, measured the scope and met your obligations to those affected and the law.
           score: 1
+      final_parcial:
+        text: End of the incident.
+        ending:
+          title: One flaw fixed, 37 still open
+          text: The reported endpoint is secure, but the same pattern is still exposed across the rest of the API. The next incident is already underway.
+          score: 0.7
+      final_incompleto:
+        text: End of the incident.
+        ending:
+          title: Transparent, but incomplete
+          text: The technical work is flawless, and those affected know about it, but the mandatory notification to the supervisory authority is missing.
+          score: 0.6
       final_silencio:
         text: End of the incident.
         ending:
           title: Code fixed, responsibility pending
-          text: Without measuring the scope or notifying, the company breaches its legal duties and loses trust when it comes out.
-          score: 0.5
+          text: Without measuring the scope or notifying in time, the company breaches its legal obligations and loses trust when it comes out.
+          score: 0.4
       final_parche:
         text: End of the incident.
         ending:
           title: A patch that does not fix the cause
-          text: Hiding the identifier is not authorizing. Any leaked link still exposes other customers' data.
+          text: Hiding ids, rate limiting or filtering in the firewall is not authorization. Any leaked link still exposes other customers' data.
           score: 0.2
       final_crisis:
         text: End of the incident.
         ending:
           title: Public crisis
-          text: Denying and hiding turned a technical flaw into a reputation crisis with data exposed for days.
+          text: Denying, hiding or destroying evidence turned a technical flaw into a reputational and legal crisis, with data exposed for days.
           score: 0

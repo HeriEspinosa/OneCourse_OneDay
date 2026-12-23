@@ -1,0 +1,339 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: El servidor que va lento
+    items:
+      - id: top
+        kind: single
+        prompt: ¿Qué comando muestra en tiempo real los procesos que más CPU y memoria consumen?
+        options:
+          - text: "`top` (o `htop`, si está instalado)"
+            correct: true
+          - text: "`ls -l /proc`"
+          - text: "`cat /etc/passwd`"
+          - text: "`df -h`"
+        explanation: "`top` se actualiza cada pocos segundos; con `P` ordena por CPU y con `M` por memoria."
+      - id: ps-grep
+        kind: single
+        prompt: ¿Cómo encuentras el PID del proceso de `gunicorn`?
+        options:
+          - text: "`ps aux | grep gunicorn` o `pgrep -a gunicorn`"
+            correct: true
+          - text: "`kill gunicorn`"
+          - text: "`ls gunicorn`"
+          - text: "`systemctl gunicorn`"
+        explanation: "`ps aux` lista todos los procesos con usuario, PID, CPU y memoria; `pgrep` busca directamente por nombre."
+      - id: sigterm
+        kind: single
+        prompt: ¿Qué hace `kill 4312` sin especificar señal?
+        options:
+          - text: "Envía SIGTERM (15): pide al proceso que termine y le deja cerrar ordenadamente"
+            correct: true
+          - text: Lo mata al instante sin opción a limpiar
+          - text: Lo pausa
+          - text: Reinicia el servidor
+        explanation: SIGTERM permite cerrar conexiones y guardar estado; SIGKILL (9) no se puede capturar y es el último recurso.
+      - id: kill9
+        kind: single
+        prompt: ¿Por qué no se debe empezar con `kill -9`?
+        options:
+          - text: Porque el proceso no puede cerrar archivos, conexiones ni transacciones, y puede dejar datos corruptos o bloqueos
+            correct: true
+          - text: Porque no funciona en Linux
+          - text: Porque requiere reiniciar
+          - text: Porque solo funciona con root
+        explanation: Primero SIGTERM, espera unos segundos y solo si no responde, SIGKILL.
+      - id: systemctl-status
+        kind: single
+        prompt: ¿Qué te dice `systemctl status nginx`?
+        options:
+          - text: Si el servicio está activo, desde cuándo, su PID principal y las últimas líneas de su log
+            correct: true
+          - text: La configuración de nginx
+          - text: Las IP conectadas
+          - text: El espacio en disco
+        explanation: "Es el primer comando ante un servicio caído: estado, causa de la última salida y logs recientes."
+      - id: journalctl
+        kind: single
+        prompt: ¿Cómo sigues en vivo los logs del servicio `api` desde hace 10 minutos?
+        options:
+          - text: '`journalctl -u api --since "10 min ago" -f`'
+            correct: true
+          - text: "`tail api`"
+          - text: "`systemctl logs api`"
+          - text: "`cat /var/api`"
+        explanation: "`-u` filtra por unidad, `--since` acota el tiempo y `-f` sigue los mensajes nuevos."
+      - id: port-busy
+        kind: single
+        prompt: "El servicio no arranca: «Address already in use» en el puerto 8080. ¿Cómo ves qué proceso lo ocupa?"
+        options:
+          - text: "`sudo ss -tlnp | grep :8080`"
+            correct: true
+          - text: "`ping 8080`"
+          - text: "`ls /8080`"
+          - text: "`df -h 8080`"
+        explanation: "`ss -tlnp` lista los puertos TCP en escucha con el proceso dueño; sustituye al antiguo `netstat`."
+      - id: load
+        kind: single
+        prompt: En un servidor de 4 núcleos, `uptime` muestra una carga media de 12. ¿Qué significa?
+        options:
+          - text: "Que hay unas tres veces más trabajo pendiente del que pueden atender los núcleos: el sistema está saturado"
+            correct: true
+          - text: Que usa el 12 % de la CPU
+          - text: Que hay 12 usuarios conectados
+          - text: Que está todo bien
+        explanation: La carga media cuenta procesos ejecutándose o esperando; se compara con el número de núcleos (`nproc`).
+      - id: oom
+        kind: single
+        prompt: Un proceso desaparece sin dejar error en su log. ¿Qué compruebas?
+        options:
+          - text: Si lo mató el OOM killer por falta de memoria, con `journalctl -k` o `dmesg` y `free -h`
+            correct: true
+          - text: Si alguien cambió el fondo de pantalla
+          - text: Si `ls` funciona
+          - text: Si el disco es SSD
+        explanation: Cuando la memoria se agota, el kernel mata procesos para sobrevivir y lo registra en su log.
+      - id: background
+        kind: single
+        prompt: Lanzas una migración larga por SSH y necesitas que siga aunque se corte la conexión. ¿Qué haces?
+        options:
+          - text: Ejecutarla dentro de `tmux` o `screen`, o como un servicio o tarea de systemd
+            correct: true
+          - text: Dejar la terminal abierta y esperar que no se corte
+          - text: Añadir `&` al final y cerrar la sesión sin más
+          - text: Ejecutarla con `sudo`
+        explanation: Una sesión de `tmux` sobrevive a la desconexión y puedes volver a ella; `&` solo no basta si la sesión termina.
+      - id: enable-start
+        kind: multiple
+        prompt: ¿Qué afirmaciones sobre systemd son correctas?
+        options:
+          - text: "`systemctl start` arranca el servicio ahora"
+            correct: true
+          - text: "`systemctl enable` hace que arranque al iniciar el sistema"
+            correct: true
+          - text: "`systemctl enable --now` hace ambas cosas"
+            correct: true
+          - text: "`enable` arranca el servicio inmediatamente"
+          - text: "`restart` guarda la configuración nueva en disco"
+        explanation: Arrancar y habilitar son cosas distintas; olvidar `enable` es la causa clásica de un servicio que no vuelve tras un reinicio.
+      - id: disk
+        kind: multiple
+        prompt: El disco está al 100 % y la API no puede escribir. ¿Qué comandos te ayudan a encontrar qué ocupa el espacio?
+        options:
+          - text: "`df -h` para ver qué sistema de archivos está lleno"
+            correct: true
+          - text: "`du -sh /var/* | sort -h` para ver qué carpetas pesan más"
+            correct: true
+          - text: "`journalctl --disk-usage` para medir los logs del sistema"
+            correct: true
+          - text: "`free -h`"
+          - text: "`top`"
+        explanation: "`df` mira los sistemas de archivos y `du` las carpetas; `free` y `top` hablan de memoria y CPU."
+      - id: graceful-stop
+        kind: order
+        prompt: Ordena la forma correcta de detener un proceso que no responde.
+        steps:
+          - Identificar el PID con `pgrep` o `ps`
+          - Enviar SIGTERM con `kill PID`
+          - Esperar unos segundos y comprobar si sigue vivo
+          - Solo si sigue, enviar SIGKILL con `kill -9 PID`
+        explanation: Dar la oportunidad de cerrar ordenadamente antes de forzar evita corrupciones y bloqueos.
+      - id: slow-diagnosis
+        kind: order
+        prompt: Ordena un diagnóstico básico de un servidor lento.
+        steps:
+          - "`uptime` para ver la carga media"
+          - "`top` para ver qué procesos consumen CPU y memoria"
+          - "`free -h` y `df -h` para memoria y disco"
+          - '`journalctl -u servicio --since "1 hour ago"` para ver errores'
+          - Actuar sobre la causa encontrada
+        explanation: "De lo general a lo particular: carga, procesos, recursos y logs antes de tocar nada."
+      - id: sigkill-fill
+        kind: fill
+        prompt: La señal SIGKILL, que no se puede capturar ni ignorar, tiene el número ___.
+        accept:
+          - "9"
+        explanation: "`kill -9` es el último recurso; SIGTERM es la 15 y SIGINT (Ctrl+C) la 2."
+      - id: enable-fill
+        kind: fill
+        prompt: Para que un servicio arranque automáticamente al encender el servidor usas `systemctl ___ servicio`.
+        accept:
+          - enable
+        explanation: "`enable` crea los enlaces de arranque; `disable` los elimina."
+      - id: ctrlz
+        kind: truefalse
+        prompt: Pulsar Ctrl+Z en la terminal termina el proceso en primer plano.
+        answer: false
+        explanation: Ctrl+Z lo suspende (SIGTSTP); se reanuda con `fg` o `bg`. Para interrumpirlo se usa Ctrl+C (SIGINT).
+    intro: "Son las 9:00 y el servidor de la API va lento: las peticiones tardan 8 segundos. Responde 10 preguntas al azar sobre procesos, señales, servicios, puertos y recursos para encontrar la causa sin reiniciar a ciegas."
+    itemsPerAttempt: 10
+  en:
+    title: The slow server
+    items:
+      - id: top
+        kind: single
+        prompt: Which command shows, in real time, the processes using the most CPU and memory?
+        options:
+          - text: "`top` (or `htop`, if installed)"
+            correct: true
+          - text: "`ls -l /proc`"
+          - text: "`cat /etc/passwd`"
+          - text: "`df -h`"
+        explanation: "`top` refreshes every few seconds; `P` sorts by CPU and `M` by memory."
+      - id: ps-grep
+        kind: single
+        prompt: How do you find the PID of the `gunicorn` process?
+        options:
+          - text: "`ps aux | grep gunicorn` or `pgrep -a gunicorn`"
+            correct: true
+          - text: "`kill gunicorn`"
+          - text: "`ls gunicorn`"
+          - text: "`systemctl gunicorn`"
+        explanation: "`ps aux` lists every process with user, PID, CPU and memory; `pgrep` searches by name directly."
+      - id: sigterm
+        kind: single
+        prompt: What does `kill 4312` do without a signal specified?
+        options:
+          - text: "It sends SIGTERM (15): it asks the process to exit and lets it shut down cleanly"
+            correct: true
+          - text: It kills it instantly with no chance to clean up
+          - text: It pauses it
+          - text: It reboots the server
+        explanation: SIGTERM lets the process close connections and save state; SIGKILL (9) cannot be caught and is the last resort.
+      - id: kill9
+        kind: single
+        prompt: Why should you not start with `kill -9`?
+        options:
+          - text: Because the process cannot close files, connections or transactions, and it may leave corrupt data or locks
+            correct: true
+          - text: Because it does not work on Linux
+          - text: Because it requires a reboot
+          - text: Because it only works as root
+        explanation: SIGTERM first, wait a few seconds, and only if it does not respond, SIGKILL.
+      - id: systemctl-status
+        kind: single
+        prompt: What does `systemctl status nginx` tell you?
+        options:
+          - text: Whether the service is active, since when, its main PID and the last lines of its log
+            correct: true
+          - text: nginx's configuration
+          - text: The connected IPs
+          - text: Disk space
+        explanation: "It is the first command for a failed service: state, reason for the last exit and recent logs."
+      - id: journalctl
+        kind: single
+        prompt: How do you follow the `api` service's logs live, starting 10 minutes ago?
+        options:
+          - text: '`journalctl -u api --since "10 min ago" -f`'
+            correct: true
+          - text: "`tail api`"
+          - text: "`systemctl logs api`"
+          - text: "`cat /var/api`"
+        explanation: "`-u` filters by unit, `--since` bounds the time and `-f` follows new messages."
+      - id: port-busy
+        kind: single
+        prompt: "The service will not start: 'Address already in use' on port 8080. How do you see which process holds it?"
+        options:
+          - text: "`sudo ss -tlnp | grep :8080`"
+            correct: true
+          - text: "`ping 8080`"
+          - text: "`ls /8080`"
+          - text: "`df -h 8080`"
+        explanation: "`ss -tlnp` lists listening TCP ports with the owning process; it replaces the old `netstat`."
+      - id: load
+        kind: single
+        prompt: On a 4-core server, `uptime` shows a load average of 12. What does it mean?
+        options:
+          - text: "That there is about three times more pending work than the cores can handle: the system is saturated"
+            correct: true
+          - text: That it uses 12% of the CPU
+          - text: That 12 users are logged in
+          - text: That everything is fine
+        explanation: Load average counts processes running or waiting; compare it with the number of cores (`nproc`).
+      - id: oom
+        kind: single
+        prompt: A process vanishes without leaving an error in its log. What do you check?
+        options:
+          - text: Whether the OOM killer killed it for lack of memory, with `journalctl -k` or `dmesg` and `free -h`
+            correct: true
+          - text: Whether someone changed the wallpaper
+          - text: Whether `ls` works
+          - text: Whether the disk is an SSD
+        explanation: When memory runs out, the kernel kills processes to survive and logs it.
+      - id: background
+        kind: single
+        prompt: You start a long migration over SSH and need it to continue even if the connection drops. What do you do?
+        options:
+          - text: Run it inside `tmux` or `screen`, or as a systemd service or job
+            correct: true
+          - text: Leave the terminal open and hope it does not drop
+          - text: Add `&` at the end and just close the session
+          - text: Run it with `sudo`
+        explanation: A `tmux` session survives disconnection and you can reattach; `&` alone is not enough if the session ends.
+      - id: enable-start
+        kind: multiple
+        prompt: Which statements about systemd are correct?
+        options:
+          - text: "`systemctl start` starts the service now"
+            correct: true
+          - text: "`systemctl enable` makes it start at boot"
+            correct: true
+          - text: "`systemctl enable --now` does both"
+            correct: true
+          - text: "`enable` starts the service immediately"
+          - text: "`restart` saves the new configuration to disk"
+        explanation: Starting and enabling are different things; forgetting `enable` is the classic cause of a service that does not come back after a reboot.
+      - id: disk
+        kind: multiple
+        prompt: The disk is at 100%, and the API cannot write. Which commands help you find what is using the space?
+        options:
+          - text: "`df -h` to see which file system is full"
+            correct: true
+          - text: "`du -sh /var/* | sort -h` to see which folders are largest"
+            correct: true
+          - text: "`journalctl --disk-usage` to measure system logs"
+            correct: true
+          - text: "`free -h`"
+          - text: "`top`"
+        explanation: "`df` looks at file systems and `du` at folders; `free` and `top` are about memory and CPU."
+      - id: graceful-stop
+        kind: order
+        prompt: Put the right way to stop an unresponsive process in order.
+        steps:
+          - Identify the PID with `pgrep` or `ps`
+          - Send SIGTERM with `kill PID`
+          - Wait a few seconds and check whether it is still alive
+          - Only if it is, send SIGKILL with `kill -9 PID`
+        explanation: Giving it the chance to shut down cleanly before forcing it prevents corruption and locks.
+      - id: slow-diagnosis
+        kind: order
+        prompt: Put a basic diagnosis of a slow server in order.
+        steps:
+          - "`uptime` to see the load average"
+          - "`top` to see which processes use CPU and memory"
+          - "`free -h` and `df -h` for memory and disk"
+          - '`journalctl -u service --since "1 hour ago"` to see errors'
+          - Act on the cause you found
+        explanation: "From general to specific: load, processes, resources and logs before touching anything."
+      - id: sigkill-fill
+        kind: fill
+        prompt: The SIGKILL signal, which cannot be caught or ignored, has the number ___.
+        accept:
+          - "9"
+        explanation: "`kill -9` is the last resort; SIGTERM is 15 and SIGINT (Ctrl+C) is 2."
+      - id: enable-fill
+        kind: fill
+        prompt: To make a service start automatically when the server boots, you use `systemctl ___ service`.
+        accept:
+          - enable
+        explanation: "`enable` creates the boot links; `disable` removes them."
+      - id: ctrlz
+        kind: truefalse
+        prompt: Pressing Ctrl+Z in the terminal terminates the foreground process.
+        answer: false
+        explanation: Ctrl+Z suspends it (SIGTSTP); it resumes with `fg` or `bg`. To interrupt it, use Ctrl+C (SIGINT).
+    intro: "It is 9:00, and the API server is slow: requests take 8 seconds. Answer 10 random questions on processes, signals, services, ports and resources to find the cause without blindly rebooting."
+    itemsPerAttempt: 10

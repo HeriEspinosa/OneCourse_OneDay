@@ -1,17 +1,18 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Investiga el incidente
-    intro: 'El sitio va lento desde las 10:00. Tienes `access.log` y `app.log` del servidor.'
-    itemsPerAttempt: 5
+    intro: La API devuelve errores intermitentes y solo tienes el log de acceso de nginx y la terminal. Responde 10 preguntas al azar sobre tuberías, redirecciones y filtros para encontrar la causa.
+    itemsPerAttempt: 10
     items:
       - id: top-ips
         kind: order
         prompt: Ordena las piezas de la tubería que muestra las 5 IP con más peticiones.
         steps:
-          - "cut -d' ' -f1 access.log"
+          - cut -d' ' -f1 access.log
           - sort
           - uniq -c
           - sort -nr
@@ -19,60 +20,160 @@ content:
         explanation: Extraer, ordenar para agrupar, contar, ordenar por cantidad y quedarse con las primeras.
       - id: count-errors
         kind: single
-        prompt: '¿Cuántas líneas de `app.log` contienen «timeout», sin importar mayúsculas?'
+        prompt: ¿Cuántas líneas de `app.log` contienen «timeout», sin importar mayúsculas?
         options:
-          - { text: '`grep -ic timeout app.log`', correct: true }
-          - { text: '`grep -v timeout app.log`' }
-          - { text: '`cat app.log > timeout`' }
-          - { text: '`wc -l timeout app.log`' }
-        explanation: '`-i` ignora mayúsculas y `-c` devuelve el número de líneas coincidentes.'
+          - text: "`grep -ic timeout app.log`"
+            correct: true
+          - text: "`grep -v timeout app.log`"
+          - text: "`cat app.log > timeout`"
+          - text: "`wc -l timeout app.log`"
+        explanation: "`-i` ignora mayúsculas y `-c` devuelve el número de líneas coincidentes."
       - id: append
         kind: fill
-        prompt: 'Para añadir el resultado al final de `informe.txt` sin borrar lo que tiene, usas el operador `__`.'
-        accept: ['>>']
-        explanation: '`>` sobrescribe; `>>` añade al final.'
+        prompt: Para añadir el resultado al final de `informe.txt` sin borrar lo que tiene, usas el operador `__`.
+        accept:
+          - ">>"
+        explanation: "`>` sobrescribe; `>>` añade al final."
       - id: stderr
         kind: single
-        prompt: 'Un script imprime errores que no quedan en `salida.log` al ejecutar `./backup.sh > salida.log`. ¿Cómo guardas también los errores?'
+        prompt: Un script imprime errores que no quedan en `salida.log` al ejecutar `./backup.sh > salida.log`. ¿Cómo guardas también los errores?
         options:
-          - { text: '`./backup.sh > salida.log 2>&1`', correct: true }
-          - { text: '`./backup.sh >> salida.log`' }
-          - { text: '`./backup.sh | salida.log`' }
-          - { text: '`./backup.sh 2>&1 | wc -l`' }
-        explanation: '`2>&1` envía stderr al mismo destino que stdout.'
+          - text: "`./backup.sh > salida.log 2>&1`"
+            correct: true
+          - text: "`./backup.sh >> salida.log`"
+          - text: "`./backup.sh | salida.log`"
+          - text: "`./backup.sh 2>&1 | wc -l`"
+        explanation: "`2>&1` envía stderr al mismo destino que stdout."
       - id: uniq
         kind: truefalse
-        prompt: '`uniq -c` agrupa líneas iguales aunque no estén juntas, así que no hace falta `sort` antes.'
+        prompt: "`uniq -c` agrupa líneas iguales aunque no estén juntas, así que no hace falta `sort` antes."
         answer: false
         explanation: uniq solo compara líneas consecutivas; sin ordenar antes, los conteos salen partidos.
       - id: truncate
         kind: single
-        prompt: '¿Qué pasa al ejecutar `sort nombres.txt > nombres.txt`?'
+        prompt: ¿Qué pasa al ejecutar `sort nombres.txt > nombres.txt`?
         options:
-          - { text: 'El archivo queda vacío', correct: true }
-          - { text: 'El archivo queda ordenado' }
-          - { text: 'Se crea `nombres.txt.bak`' }
-          - { text: 'La shell muestra un error y no toca nada' }
+          - text: El archivo queda vacío
+            correct: true
+          - text: El archivo queda ordenado
+          - text: Se crea `nombres.txt.bak`
+          - text: La shell muestra un error y no toca nada
         explanation: La shell trunca el archivo de destino antes de que sort lo lea.
       - id: and
         kind: single
-        prompt: 'Quieres desplegar solo si las pruebas pasan. ¿Qué escribes?'
+        prompt: Quieres desplegar solo si las pruebas pasan. ¿Qué escribes?
         options:
-          - { text: '`pnpm test && ./deploy.sh`', correct: true }
-          - { text: '`pnpm test | ./deploy.sh`' }
-          - { text: '`pnpm test; ./deploy.sh`' }
-          - { text: '`pnpm test > ./deploy.sh`' }
-        explanation: '`&&` ejecuta el segundo comando solo si el primero terminó con código 0; `;` lo ejecuta siempre.'
+          - text: "`pnpm test && ./deploy.sh`"
+            correct: true
+          - text: "`pnpm test | ./deploy.sh`"
+          - text: "`pnpm test; ./deploy.sh`"
+          - text: "`pnpm test > ./deploy.sh`"
+        explanation: "`&&` ejecuta el segundo comando solo si el primero terminó con código 0; `;` lo ejecuta siempre."
+      - id: grep-v
+        kind: single
+        prompt: ¿Cómo muestras las líneas de `app.log` que **no** contienen «DEBUG»?
+        options:
+          - text: "`grep -v DEBUG app.log`"
+            correct: true
+          - text: "`grep DEBUG app.log`"
+          - text: "`grep -c DEBUG app.log`"
+          - text: "`grep -i DEBUG app.log`"
+        explanation: "`-v` invierte la búsqueda; `-c` cuenta y `-i` ignora mayúsculas."
+      - id: grep-r
+        kind: single
+        prompt: Buscas en qué archivos de `src/` aparece `API_URL`. ¿Qué usas?
+        options:
+          - text: "`grep -rn API_URL src/`"
+            correct: true
+          - text: "`find API_URL src/`"
+          - text: "`cat src/ | grep API_URL`"
+          - text: "`ls src/ API_URL`"
+        explanation: "`-r` recorre las carpetas y `-n` muestra el número de línea de cada coincidencia."
+      - id: awk-field
+        kind: single
+        prompt: El log tiene la IP en el primer campo, separado por espacios. ¿Cómo extraes solo esa columna?
+        options:
+          - text: "`awk '{print $1}' access.log`"
+            correct: true
+          - text: "`grep 1 access.log`"
+          - text: "`head -1 access.log`"
+          - text: "`wc -w access.log`"
+        explanation: "`awk` divide cada línea en campos; `cut -d' ' -f1` es una alternativa para separadores simples."
+      - id: sort-n
+        kind: single
+        prompt: Quieres ordenar una columna de tiempos de respuesta de mayor a menor. ¿Qué opción es correcta?
+        options:
+          - text: "`sort -nr`"
+            correct: true
+          - text: "`sort`"
+          - text: "`sort -r`"
+          - text: "`uniq -c`"
+        explanation: Sin `-n`, `sort` compara como texto y «900» queda por delante de «1200».
+      - id: tee
+        kind: single
+        prompt: Quieres ver el resultado de un comando en pantalla y guardarlo a la vez en `resultado.txt`. ¿Qué usas?
+        options:
+          - text: "`comando | tee resultado.txt`"
+            correct: true
+          - text: "`comando > resultado.txt`"
+          - text: "`comando 2> resultado.txt`"
+          - text: "`comando < resultado.txt`"
+        explanation: "`tee` copia su entrada a la pantalla y a un archivo; con `-a` añade en lugar de sobrescribir."
+      - id: devnull
+        kind: single
+        prompt: ¿Qué hace `find / -name "*.conf" 2>/dev/null`?
+        options:
+          - text: Busca los `.conf` y descarta los mensajes de error, como los de permiso denegado
+            correct: true
+          - text: Borra los `.conf`
+          - text: Guarda los resultados en /dev/null
+          - text: Busca solo en /dev
+        explanation: "`2>` redirige la salida de error; `/dev/null` es un sumidero que descarta todo lo que recibe."
+      - id: pipefail
+        kind: single
+        prompt: En un script, `curl https://api | jq .` falla en `curl` pero el script continúa como si todo fuera bien. ¿Por qué?
+        options:
+          - text: El código de salida de una tubería es el del último comando; `set -o pipefail` hace que falle si falla cualquiera
+            correct: true
+          - text: Porque `jq` corrige el error
+          - text: Porque las tuberías ignoran los errores siempre
+          - text: Porque falta `sudo`
+        explanation: Sin `pipefail`, el éxito de `jq` oculta el fallo de `curl`; por eso los scripts empiezan con `set -euo pipefail`.
+      - id: sed
+        kind: single
+        prompt: ¿Cómo sustituyes `http://` por `https://` en todas las líneas de la salida?
+        options:
+          - text: "`sed 's|http://|https://|g'`"
+            correct: true
+          - text: "`grep http https`"
+          - text: "`tr http https`"
+          - text: "`awk http https`"
+        explanation: "`sed s/viejo/nuevo/g` sustituye en cada línea; se puede usar otro separador como `|` cuando el texto contiene barras."
+      - id: status-codes
+        kind: order
+        prompt: Ordena la tubería que cuenta las peticiones por código de estado (campo 9) de mayor a menor.
+        steps:
+          - "`awk '{print $9}' access.log`"
+          - "`sort`"
+          - "`uniq -c`"
+          - "`sort -nr`"
+        explanation: Extraer, ordenar para agrupar, contar los iguales consecutivos y ordenar por el recuento.
+      - id: tee-fill
+        kind: fill
+        prompt: El comando que copia su entrada estándar a la pantalla y a un archivo a la vez es `___`.
+        accept:
+          - tee
+        explanation: "Su nombre viene de la pieza de fontanería en forma de T: la salida se bifurca en dos."
   en:
     title: Investigate the incident
-    intro: 'The site has been slow since 10:00. You have the server''s `access.log` and `app.log`.'
-    itemsPerAttempt: 5
+    intro: The API returns intermittent errors, and all you have is nginx's access log and the terminal. Answer 10 random questions on pipes, redirections and filters to find the cause.
+    itemsPerAttempt: 10
     items:
       - id: top-ips
         kind: order
         prompt: Put in order the pieces of the pipeline that shows the 5 IPs with the most requests.
         steps:
-          - "cut -d' ' -f1 access.log"
+          - cut -d' ' -f1 access.log
           - sort
           - uniq -c
           - sort -nr
@@ -80,47 +181,147 @@ content:
         explanation: Extract, sort to group, count, sort by amount and keep the first ones.
       - id: count-errors
         kind: single
-        prompt: 'How many lines of `app.log` contain "timeout", regardless of case?'
+        prompt: How many lines of `app.log` contain "timeout", regardless of case?
         options:
-          - { text: '`grep -ic timeout app.log`', correct: true }
-          - { text: '`grep -v timeout app.log`' }
-          - { text: '`cat app.log > timeout`' }
-          - { text: '`wc -l timeout app.log`' }
-        explanation: '`-i` ignores case and `-c` returns the number of matching lines.'
+          - text: "`grep -ic timeout app.log`"
+            correct: true
+          - text: "`grep -v timeout app.log`"
+          - text: "`cat app.log > timeout`"
+          - text: "`wc -l timeout app.log`"
+        explanation: "`-i` ignores case and `-c` returns the number of matching lines."
       - id: append
         kind: fill
-        prompt: 'To append the result to the end of `report.txt` without erasing its contents, you use the `__` operator.'
-        accept: ['>>']
-        explanation: '`>` overwrites; `>>` appends.'
+        prompt: To append the result to the end of `report.txt` without erasing its contents, you use the `__` operator.
+        accept:
+          - ">>"
+        explanation: "`>` overwrites; `>>` appends."
       - id: stderr
         kind: single
-        prompt: 'A script prints errors that do not end up in `output.log` when you run `./backup.sh > output.log`. How do you also keep the errors?'
+        prompt: A script prints errors that do not end up in `output.log` when you run `./backup.sh > output.log`. How do you also keep the errors?
         options:
-          - { text: '`./backup.sh > output.log 2>&1`', correct: true }
-          - { text: '`./backup.sh >> output.log`' }
-          - { text: '`./backup.sh | output.log`' }
-          - { text: '`./backup.sh 2>&1 | wc -l`' }
-        explanation: '`2>&1` sends stderr to the same destination as stdout.'
+          - text: "`./backup.sh > output.log 2>&1`"
+            correct: true
+          - text: "`./backup.sh >> output.log`"
+          - text: "`./backup.sh | output.log`"
+          - text: "`./backup.sh 2>&1 | wc -l`"
+        explanation: "`2>&1` sends stderr to the same destination as stdout."
       - id: uniq
         kind: truefalse
-        prompt: '`uniq -c` groups identical lines even when they are not adjacent, so there is no need for `sort` first.'
+        prompt: "`uniq -c` groups identical lines even when they are not adjacent, so there is no need for `sort` first."
         answer: false
         explanation: uniq only compares consecutive lines; without sorting first, the counts come out split.
       - id: truncate
         kind: single
-        prompt: 'What happens when you run `sort names.txt > names.txt`?'
+        prompt: What happens when you run `sort names.txt > names.txt`?
         options:
-          - { text: 'The file ends up empty', correct: true }
-          - { text: 'The file ends up sorted' }
-          - { text: '`names.txt.bak` is created' }
-          - { text: 'The shell shows an error and touches nothing' }
+          - text: The file ends up empty
+            correct: true
+          - text: The file ends up sorted
+          - text: "`names.txt.bak` is created"
+          - text: The shell shows an error and touches nothing
         explanation: The shell truncates the target file before sort reads it.
       - id: and
         kind: single
-        prompt: 'You want to deploy only if the tests pass. What do you write?'
+        prompt: You want to deploy only if the tests pass. What do you write?
         options:
-          - { text: '`pnpm test && ./deploy.sh`', correct: true }
-          - { text: '`pnpm test | ./deploy.sh`' }
-          - { text: '`pnpm test; ./deploy.sh`' }
-          - { text: '`pnpm test > ./deploy.sh`' }
-        explanation: '`&&` runs the second command only if the first exited with code 0; `;` always runs it.'
+          - text: "`pnpm test && ./deploy.sh`"
+            correct: true
+          - text: "`pnpm test | ./deploy.sh`"
+          - text: "`pnpm test; ./deploy.sh`"
+          - text: "`pnpm test > ./deploy.sh`"
+        explanation: "`&&` runs the second command only if the first exited with code 0; `;` always runs it."
+      - id: grep-v
+        kind: single
+        prompt: How do you show the lines of `app.log` that do **not** contain 'DEBUG'?
+        options:
+          - text: "`grep -v DEBUG app.log`"
+            correct: true
+          - text: "`grep DEBUG app.log`"
+          - text: "`grep -c DEBUG app.log`"
+          - text: "`grep -i DEBUG app.log`"
+        explanation: "`-v` inverts the search; `-c` counts and `-i` ignores case."
+      - id: grep-r
+        kind: single
+        prompt: You are looking for the files in `src/` where `API_URL` appears. What do you use?
+        options:
+          - text: "`grep -rn API_URL src/`"
+            correct: true
+          - text: "`find API_URL src/`"
+          - text: "`cat src/ | grep API_URL`"
+          - text: "`ls src/ API_URL`"
+        explanation: "`-r` walks the folders and `-n` shows the line number of each match."
+      - id: awk-field
+        kind: single
+        prompt: The log has the IP in the first space-separated field. How do you extract just that column?
+        options:
+          - text: "`awk '{print $1}' access.log`"
+            correct: true
+          - text: "`grep 1 access.log`"
+          - text: "`head -1 access.log`"
+          - text: "`wc -w access.log`"
+        explanation: "`awk` splits each line into fields; `cut -d' ' -f1` is an alternative for simple separators."
+      - id: sort-n
+        kind: single
+        prompt: You want to sort a column of response times from highest to lowest. Which option is correct?
+        options:
+          - text: "`sort -nr`"
+            correct: true
+          - text: "`sort`"
+          - text: "`sort -r`"
+          - text: "`uniq -c`"
+        explanation: Without `-n`, `sort` compares as text, and '900' ends up ahead of '1200'.
+      - id: tee
+        kind: single
+        prompt: You want to see a command's output on screen and save it to `result.txt` at the same time. What do you use?
+        options:
+          - text: "`command | tee result.txt`"
+            correct: true
+          - text: "`command > result.txt`"
+          - text: "`command 2> result.txt`"
+          - text: "`command < result.txt`"
+        explanation: "`tee` copies its input to the screen and to a file; with `-a` it appends instead of overwriting."
+      - id: devnull
+        kind: single
+        prompt: What does `find / -name "*.conf" 2>/dev/null` do?
+        options:
+          - text: It looks for `.conf` files and discards error messages, such as permission denied
+            correct: true
+          - text: It deletes the `.conf` files
+          - text: It saves the results to /dev/null
+          - text: It only searches /dev
+        explanation: "`2>` redirects the error output; `/dev/null` is a sink that discards everything it receives."
+      - id: pipefail
+        kind: single
+        prompt: In a script, `curl https://api | jq .` fails in `curl`, but the script carries on as if all were fine. Why?
+        options:
+          - text: A pipeline's exit code is the last command's; `set -o pipefail` makes it fail if any command fails
+            correct: true
+          - text: Because `jq` fixes the error
+          - text: Because pipelines always ignore errors
+          - text: Because `sudo` is missing
+        explanation: Without `pipefail`, `jq`'s success hides `curl`'s failure; that is why scripts start with `set -euo pipefail`.
+      - id: sed
+        kind: single
+        prompt: How do you replace `http://` with `https://` on every line of the output?
+        options:
+          - text: "`sed 's|http://|https://|g'`"
+            correct: true
+          - text: "`grep http https`"
+          - text: "`tr http https`"
+          - text: "`awk http https`"
+        explanation: "`sed s/old/new/g` replaces on each line; you can use another separator such as `|` when the text contains slashes."
+      - id: status-codes
+        kind: order
+        prompt: Put the pipeline that counts requests per status code (field 9) from highest to lowest in order.
+        steps:
+          - "`awk '{print $9}' access.log`"
+          - "`sort`"
+          - "`uniq -c`"
+          - "`sort -nr`"
+        explanation: Extract, sort to group, count consecutive duplicates and sort by the count.
+      - id: tee-fill
+        kind: fill
+        prompt: The command that copies its standard input to the screen and to a file at the same time is `___`.
+        accept:
+          - tee
+        explanation: "Its name comes from the T-shaped plumbing fitting: the output splits in two."

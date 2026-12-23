@@ -1,0 +1,89 @@
+type: CODE
+shared:
+  language: javascript
+  entry: diffProps
+  visibleTests:
+    - name: Las mismas props primitivas no cambian
+      args:
+        - { count: 2, label: Total, active: true }
+        - { count: 2, label: Total, active: true }
+      expected: { equal: true, changed: [] }
+    - name: Un objeto creado de nuevo cuenta como cambio
+      args:
+        - { count: 2, style: { color: red } }
+        - { count: 2, style: { color: red } }
+      expected: { equal: false, changed: [style] }
+    - name: Props añadidas y eliminadas
+      args:
+        - { a: 1, b: 2 }
+        - { a: 1, c: 2 }
+      expected: { equal: false, changed: [b, c] }
+    - name: null coincide con null; la página cambia
+      args:
+        - { x: null, page: 3 }
+        - { x: null, page: 4 }
+      expected: { equal: false, changed: [page] }
+  hidden:
+    count: 12
+    args:
+      - type: object
+        fields:
+          count: { type: pick, values: [1, 2, 3] }
+          label: { type: pick, values: [Pedidos, Total] }
+          active: { type: pick, values: [true, false] }
+          style: { type: pick, values: [null, { color: red }] }
+      - type: object
+        fields:
+          count: { type: pick, values: [1, 2, 3] }
+          label: { type: pick, values: [Pedidos, Total] }
+          active: { type: pick, values: [true, false] }
+          style: { type: pick, values: [null, { color: red }] }
+    edgeCases:
+      - args: [{}, {}]
+      - args: [{ items: [1, 2] }, { items: [1, 2] }]
+      - args: [{ id: 0 }, { id: false }]
+      - args: [{ zeta: 1, alpha: 1 }, {}]
+    reference: |
+      function diffProps(prev, next) {
+        const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+        const keys = new Set([...Object.keys(prev), ...Object.keys(next)]);
+        const changed = [...keys]
+          .filter((key) => !(has(prev, key) && has(next, key) && Object.is(prev[key], next[key])))
+          .sort();
+        return { equal: changed.length === 0, changed };
+      }
+content:
+  es:
+    title: ¿Por qué se volvió a renderizar?
+    instructions: |
+      **Contexto:** la pantalla de pedidos renderiza 3 000 filas en cada tecla y `memo` no ayuda. Antes de optimizar, el equipo quiere una utilidad que explique qué props cambiaron entre dos renders, con la misma comparación que usa React.
+
+      Implementa `diffProps(prev, next)`, que recibe las props anteriores y las nuevas de un componente.
+
+      **Requisitos:**
+
+      1. Una prop **cambió** si solo existe en uno de los dos objetos, o si existe en ambos y `Object.is(prev[clave], next[clave])` es `false`.
+      2. Compara de forma **superficial**: no entres en los objetos ni en los arrays. Dos objetos distintos con el mismo contenido cuentan como cambio, igual que en React.
+      3. Devuelve `{ equal, changed }`, donde `changed` es la lista de claves que cambiaron **ordenada alfabéticamente** y `equal` es `true` solo si no cambió ninguna.
+    starter: |
+      function diffProps(prev, next) {
+        // Junta las claves de ambos objetos, compara cada una con Object.is
+        // y devuelve { equal, changed } con las claves ordenadas.
+      }
+  en:
+    title: Why did it render again?
+    instructions: |
+      **Context:** the orders screen renders 3,000 rows on every keystroke, and `memo` does not help. Before optimizing, the team wants a utility that explains which props changed between two renders, using the same comparison React uses.
+
+      Implement `diffProps(prev, next)`, which receives a component's previous and next props.
+
+      **Requirements:**
+
+      1. A prop **changed** if it exists in only one of the two objects, or if it exists in both and `Object.is(prev[key], next[key])` is `false`.
+      2. Compare **shallowly**: do not look inside objects or arrays. Two different objects with the same content count as a change, just as in React.
+      3. Return `{ equal, changed }`, where `changed` is the list of changed keys **sorted alphabetically**, and `equal` is `true` only if none changed.
+    starter: |
+      function diffProps(prev, next) {
+        // Combine the keys of both objects, compare each one with Object.is,
+        // and return { equal, changed } with the keys sorted.
+      }

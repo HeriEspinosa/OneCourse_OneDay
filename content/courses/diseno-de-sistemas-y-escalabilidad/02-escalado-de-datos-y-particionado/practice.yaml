@@ -1,134 +1,349 @@
 type: QUIZ
 settings:
-  minTimeSec: 35
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: Escala datos, particiones y shards
-    intro: Selecciona la estrategia adecuada ante lag de replicación, tablas masivas, reequilibrio con hashing consistente y hot keys.
-    itemsPerAttempt: 6
+    intro: La base de datos de un SaaS B2B crece un 15 % al mes y las escrituras se acercan al límite. Responde 10 preguntas al azar sobre réplicas, particionado, sharding y claves calientes.
+    itemsPerAttempt: 10
     items:
       - id: read-after-write
         kind: single
-        prompt: 'Un usuario actualiza su dirección de envío y, al recargar 200 ms después, ve la dirección anterior porque la lectura cayó en una réplica PostgreSQL. ¿Cuál es la causa y la solución más limpia?'
+        prompt: Un usuario actualiza su dirección de envío y, al recargar 200 ms después, ve la dirección anterior porque la lectura cayó en una réplica PostgreSQL. ¿Cuál es la causa y la solución más limpia?
         options:
-          - { text: 'Lag de replicación asíncrona; enrutar al primario las lecturas de ese usuario durante una ventana breve tras escribir (o esperar el LSN)', correct: true }
-          - { text: 'Corrupción de índices B-tree; ejecutar REINDEX CONCURRENTLY en la réplica' }
-          - { text: 'Falta de sharding horizontal; dividir la tabla de usuarios en 8 nodos' }
-          - { text: 'Exceso de vnodes en la réplica; reducir el anillo de hashing consistente' }
+          - text: Lag de replicación asíncrona; enrutar al primario las lecturas de ese usuario durante una ventana breve tras escribir (o esperar el LSN)
+            correct: true
+          - text: Corrupción de índices B-tree; ejecutar REINDEX CONCURRENTLY en la réplica
+          - text: Falta de sharding horizontal; dividir la tabla de usuarios en 8 nodos
+          - text: Exceso de vnodes en la réplica; reducir el anillo de hashing consistente
         explanation: Las réplicas asíncronas pueden ir cientos de milisegundos detrás del primario. Garantizar read-your-own-writes exige leer del primario tras mutar o verificar que la réplica alcanzó el LSN de la escritura.
       - id: partition-vs-shard
         kind: single
-        prompt: 'Una tabla `audit_events` en PostgreSQL suma 900 millones de filas, pero el servidor opera al 30 % de CPU e IOPS. El dolor real es borrar cada noche los registros de más de 90 días y mantener índices pequeños. ¿Qué eliges?'
+        prompt: Una tabla `audit_events` en PostgreSQL suma 900 millones de filas, pero el servidor opera al 30 % de CPU e IOPS. El dolor real es borrar cada noche los registros de más de 90 días y mantener índices pequeños. ¿Qué eliges?
         options:
-          - { text: 'Particionado declarativo RANGE por fecha dentro de la misma instancia PostgreSQL para hacer DROP TABLE de particiones antiguas', correct: true }
-          - { text: 'Sharding horizontal en 6 servidores independientes usando el ID de evento' }
-          - { text: 'Añadir 4 réplicas de lectura asíncronas para acelerar el DELETE nocturno' }
-          - { text: 'Desactivar autovacuum para evitar contención de disco' }
+          - text: Particionado declarativo RANGE por fecha dentro de la misma instancia PostgreSQL para hacer DROP TABLE de particiones antiguas
+            correct: true
+          - text: Sharding horizontal en 6 servidores independientes usando el ID de evento
+          - text: Añadir 4 réplicas de lectura asíncronas para acelerar el DELETE nocturno
+          - text: Desactivar autovacuum para evitar contención de disco
         explanation: El cuello de botella no es la capacidad de escritura del nodo sino la gestión del tamaño y retención de una tabla. El particionado declarativo resuelve pruning y borrado instantáneo sin complejidad distribuida.
       - id: consistent-hash-moves
         kind: numeric
-        prompt: 'Un clúster con hashing consistente equilibrado tiene **{n}** shards que almacenan en total **{keys} millones** de claves. Si añades 1 shard nuevo de igual peso (pasando a `N + 1`), ¿aproximadamente cuántos **millones de claves** deben reubicarse? (redondea a 1 decimal)'
+        prompt: Un clúster con hashing consistente equilibrado tiene **{n}** shards que almacenan en total **{keys} millones** de claves. Si añades 1 shard nuevo de igual peso (pasando a `N + 1`), ¿aproximadamente cuántos **millones de claves** deben reubicarse? (redondea a 1 decimal)
         vars:
-          n: { min: 3, max: 9, step: 2 }
-          keys: { min: 10, max: 40, step: 10 }
+          n:
+            min: 3
+            max: 9
+            step: 2
+          keys:
+            min: 10
+            max: 40
+            step: 10
         answer: round(keys / (n + 1), 1)
         tolerance: 0.2
         unit: M
-        explanation: 'Con hashing consistente equilibrado, el nuevo shard absorbe exactamente 1 ÷ (N + 1) del anillo, por lo que solo se reubican K ÷ (N + 1) claves en lugar de casi todo el conjunto como ocurre con hash(key) % N.'
+        explanation: Con hashing consistente equilibrado, el nuevo shard absorbe exactamente 1 ÷ (N + 1) del anillo, por lo que solo se reubican K ÷ (N + 1) claves en lugar de casi todo el conjunto como ocurre con hash(key) % N.
       - id: vnodes-purpose
         kind: single
-        prompt: '¿Qué problema principal resuelven los nodos virtuales (vnodes) en un anillo de hashing consistente?'
+        prompt: ¿Qué problema principal resuelven los nodos virtuales (vnodes) en un anillo de hashing consistente?
         options:
-          - { text: 'Reducen la distribución desigual de claves entre shards y evitan que un solo vecino absorba el 100 % de un nodo caído', correct: true }
-          - { text: 'Eliminan por completo las hot keys cuando una sola clave recibe 100 000 req/s' }
-          - { text: 'Permiten ejecutar transacciones ACID multi-shard sin protocolo de consenso' }
-          - { text: 'Sustituyen la replicación WAL en PostgreSQL por copias en memoria' }
+          - text: Reducen la distribución desigual de claves entre shards y evitan que un solo vecino absorba el 100 % de un nodo caído
+            correct: true
+          - text: Eliminan por completo las hot keys cuando una sola clave recibe 100 000 req/s
+          - text: Permiten ejecutar transacciones ACID multi-shard sin protocolo de consenso
+          - text: Sustituyen la replicación WAL en PostgreSQL por copias en memoria
         explanation: Sin vnodes, pocos nodos físicos en el anillo generan arcos muy desiguales y concentran la recuperación de un fallo en un único vecino. Los vnodes reparten el anillo en múltiples segmentos pequeños.
       - id: hot-key-mitigation
         kind: multiple
-        prompt: 'Un artículo viral recibe 45 000 lecturas/s y 6 000 incrementos de contador/s, saturando un único shard pese a usar hashing consistente. ¿Qué mitigaciones atacan el problema real?'
+        prompt: Un artículo viral recibe 45 000 lecturas/s y 6 000 incrementos de contador/s, saturando un único shard pese a usar hashing consistente. ¿Qué mitigaciones atacan el problema real?
         options:
-          - { text: 'Añadir caché L1 local en proceso delante de réplicas Valkey/Redis con TTL con jitter para absorber las lecturas', correct: true }
-          - { text: 'Aplicar key salting (por ejemplo `item_42#0`..`item_42#9`) en los contadores de escritura y agregar en lectura', correct: true }
-          - { text: 'Duplicar el número de shards en el anillo manteniendo exactamente la misma clave sin salting' }
-          - { text: 'Cambiar la función hash de SHA-1 a MurmurHash3 para repartir la clave viral entre varios shards' }
+          - text: Añadir caché L1 local en proceso delante de réplicas Valkey/Redis con TTL con jitter para absorber las lecturas
+            correct: true
+          - text: Aplicar key salting (por ejemplo `item_42#0`..`item_42#9`) en los contadores de escritura y agregar en lectura
+            correct: true
+          - text: Duplicar el número de shards en el anillo manteniendo exactamente la misma clave sin salting
+          - text: Cambiar la función hash de SHA-1 a MurmurHash3 para repartir la clave viral entre varios shards
         explanation: Una única clave siempre aterriza en un solo shard sin importar cuántos shards o qué función hash uses. Las lecturas se absorben con caché L1/réplicas y las escrituras se reparten con key salting.
       - id: scaling-order
         kind: order
-        prompt: 'Ordena las etapas de escalado de una base de datos relacional desde la menor complejidad operativa hasta la mayor complejidad operativa.'
+        prompt: Ordena las etapas de escalado de una base de datos relacional desde la menor complejidad operativa hasta la mayor complejidad operativa.
         steps:
-          - 'Optimizar consultas, índices y connection pooling'
-          - 'Escalado vertical y particionado declarativo de tablas'
-          - 'Réplicas de lectura con manejo de lag'
-          - 'Sharding horizontal multi-nodo'
+          - Optimizar consultas, índices y connection pooling
+          - Escalado vertical y particionado declarativo de tablas
+          - Réplicas de lectura con manejo de lag
+          - Sharding horizontal multi-nodo
         explanation: Escalar antes de tiempo añade coste y fallos distribuidos innecesarios. Se agotan primero optimización local, capacidad del nodo y réplicas antes de introducir sharding.
       - id: timestamp-shard-key
         kind: truefalse
-        prompt: 'Elegir `created_at` (marca temporal actual) como shard key por rango distribuye de forma uniforme las escrituras en tiempo real entre todos los shards.'
+        prompt: Elegir `created_at` (marca temporal actual) como shard key por rango distribuye de forma uniforme las escrituras en tiempo real entre todos los shards.
         answer: false
         explanation: Todas las escrituras nuevas tienen la fecha actual y aterrizan en el último shard, dejando ociosos a los demás y creando un cuello de botella permanente.
+      - id: pooling
+        kind: single
+        prompt: La aplicación abre 4 000 conexiones a PostgreSQL y la memoria del servidor se agota. ¿Qué haces primero?
+        options:
+          - text: Poner un pool de conexiones, como PgBouncer en modo transacción, delante de la base de datos
+            correct: true
+          - text: Shardar la base de datos
+          - text: Subir max_connections a 10 000
+          - text: Cambiar a otra base de datos
+        explanation: Cada conexión de PostgreSQL es un proceso; unos cientos bien reutilizados sirven a miles de clientes.
+      - id: index-first
+        kind: single
+        prompt: Una consulta tarda 3 segundos y satura la CPU. ¿Cuál es el primer paso?
+        options:
+          - text: Analizarla con EXPLAIN ANALYZE y añadir el índice o reescribirla antes de pensar en escalar
+            correct: true
+          - text: Añadir réplicas
+          - text: Shardar la tabla
+          - text: Comprar un servidor más grande
+        explanation: Escalar una consulta mala solo multiplica su coste.
+      - id: partition-purge
+        kind: single
+        prompt: Hay que borrar cada mes los eventos de hace más de un año, unos 500 millones de filas. ¿Cómo?
+        options:
+          - text: Particionar por rango de fecha y eliminar la partición antigua con DROP o DETACH
+            correct: true
+          - text: Un DELETE masivo cada noche
+          - text: Copiar la tabla sin esas filas
+          - text: Dejar que crezca
+        explanation: Eliminar una partición es instantáneo y no genera la carga ni el bloat de un DELETE masivo.
+      - id: cross-shard
+        kind: single
+        prompt: Dirección pide un informe que cruza datos de todos los clientes, repartidos en 16 shards. ¿Qué haces?
+        options:
+          - text: Llevar los datos con captura de cambios (CDC) a un almacén analítico y consultar allí
+            correct: true
+          - text: Consultar los 16 shards en cada carga del informe
+          - text: Volver a un único servidor
+          - text: Copiar los shards a mano cada mes
+        explanation: Las consultas que cruzan todos los shards no deben competir con el tráfico transaccional.
+      - id: global-ids
+        kind: single
+        prompt: Con varios shards, cada uno con su propia secuencia, aparecen identificadores repetidos. ¿Qué usas?
+        options:
+          - text: Identificadores globales ordenados por tiempo, como UUIDv7
+            correct: true
+          - text: Secuencias que empiezan en 1 en cada shard
+          - text: El número de fila
+          - text: Un identificador aleatorio de 4 dígitos
+        explanation: UUIDv7 es único sin coordinación y, al estar ordenado por tiempo, se comporta bien en los índices; PostgreSQL 18 incluye uuidv7().
+      - id: lag-routing
+        kind: single
+        prompt: Tras guardar su perfil, el usuario lo recarga y ve los datos antiguos porque la lectura fue a una réplica. ¿Qué haces?
+        options:
+          - text: Enviar al primario durante unos segundos las lecturas de quien acaba de escribir
+            correct: true
+          - text: Quitar todas las réplicas
+          - text: Pedir al usuario que espere
+          - text: Aumentar el TTL de la caché
+        explanation: Es el problema de leer tus propias escrituras con replicación asíncrona.
+      - id: shard-keys
+        kind: multiple
+        prompt: ¿Qué claves de sharding son buenas candidatas?
+        options:
+          - text: tenant_id en un SaaS B2B
+            correct: true
+          - text: user_id en una red social
+            correct: true
+          - text: created_at
+          - text: country
+          - text: Un campo booleano de estado
+        explanation: Una buena clave tiene mucha cardinalidad y coincide con la consulta dominante.
+      - id: resharding
+        kind: order
+        prompt: Ordena el traslado de un cliente grande a un shard nuevo sin parar el servicio.
+        steps:
+          - Preparar el shard nuevo
+          - Copiar los datos históricos
+          - Replicar los cambios en curso con CDC
+          - Verificar que ambas copias coinciden
+          - Cambiar el enrutamiento al shard nuevo
+          - Retirar la copia antigua
+        explanation: La conmutación solo se hace cuando la copia nueva está al día y verificada.
+      - id: consistent-fill
+        kind: fill
+        prompt: La técnica de hashing que, al pasar de N a N + 1 nodos, solo mueve 1/(N + 1) de las claves se llama hashing ____.
+        accept:
+          - consistente
+          - consistent
+        explanation: Los nodos virtuales reparten mejor la carga en el anillo.
+      - id: partition-fill
+        kind: fill
+        prompt: La función de PostgreSQL que divide una tabla en segmentos dentro del mismo servidor se llama ____ declarativo.
+        accept:
+          - particionado
+          - particionamiento
+        explanation: Acelera el mantenimiento y la purga sin las complejidades del sharding.
   en:
     title: Scale data, partitions and shards
-    intro: Choose the right strategy for replication lag, huge tables, consistent-hashing rebalancing and hot keys.
-    itemsPerAttempt: 6
+    intro: A B2B SaaS database grows 15% a month, and writes are nearing the limit. Answer 10 random questions on replicas, partitioning, sharding and hot keys.
+    itemsPerAttempt: 10
     items:
       - id: read-after-write
         kind: single
-        prompt: 'A user updates their shipping address and reloads 200 ms later, seeing the old address because the read hit a PostgreSQL replica. What is the root cause and cleanest fix?'
+        prompt: A user updates their shipping address and reloads 200 ms later, seeing the old address because the read hit a PostgreSQL replica. What is the root cause and cleanest fix?
         options:
-          - { text: 'Asynchronous replication lag; route that user''s reads to the primary for a short post-write window (or wait for the LSN)', correct: true }
-          - { text: 'B-tree index corruption; run REINDEX CONCURRENTLY on the replica' }
-          - { text: 'Missing horizontal sharding; split the users table across 8 nodes' }
-          - { text: 'Too many vnodes on the replica; shrink the consistent hash ring' }
+          - text: Asynchronous replication lag; route that user's reads to the primary for a short post-write window (or wait for the LSN)
+            correct: true
+          - text: B-tree index corruption; run REINDEX CONCURRENTLY on the replica
+          - text: Missing horizontal sharding; split the users table across 8 nodes
+          - text: Too many vnodes on the replica; shrink the consistent hash ring
         explanation: Asynchronous replicas can trail the primary by hundreds of milliseconds. Enforcing read-your-own-writes requires routing post-write reads to the primary or checking replica LSN progress.
       - id: partition-vs-shard
         kind: single
-        prompt: 'A PostgreSQL `audit_events` table holds 900 million rows, yet the server sits at 30% CPU and IOPS. Your real pain is nightly deletes of rows older than 90 days and bloated indexes. What should you choose?'
+        prompt: A PostgreSQL `audit_events` table holds 900 million rows, yet the server sits at 30% CPU and IOPS. Your real pain is nightly deletes of rows older than 90 days and bloated indexes. What should you choose?
         options:
-          - { text: 'Declarative RANGE partitioning by date inside the same PostgreSQL instance so old partitions drop cleanly with DROP TABLE', correct: true }
-          - { text: 'Horizontal sharding across 6 independent servers by event ID' }
-          - { text: 'Adding 4 async read replicas to speed up the nightly DELETE' }
-          - { text: 'Disabling autovacuum to eliminate disk contention' }
+          - text: Declarative RANGE partitioning by date inside the same PostgreSQL instance so old partitions drop cleanly with DROP TABLE
+            correct: true
+          - text: Horizontal sharding across 6 independent servers by event ID
+          - text: Adding 4 async read replicas to speed up the nightly DELETE
+          - text: Disabling autovacuum to eliminate disk contention
         explanation: The bottleneck is table maintenance and retention rather than single-node write throughput. Declarative partitioning gives partition pruning and instant drops without distributed overhead.
       - id: consistent-hash-moves
         kind: numeric
-        prompt: 'A balanced consistent-hashing cluster has **{n}** shards storing **{keys} million** keys in total. When you add 1 new equal-weight shard (bringing the total to `N + 1`), roughly how many **million keys** must move? (round to 1 decimal)'
+        prompt: A balanced consistent-hashing cluster has **{n}** shards storing **{keys} million** keys in total. When you add 1 new equal-weight shard (bringing the total to `N + 1`), roughly how many **million keys** must move? (round to 1 decimal)
         vars:
-          n: { min: 3, max: 9, step: 2 }
-          keys: { min: 10, max: 40, step: 10 }
+          n:
+            min: 3
+            max: 9
+            step: 2
+          keys:
+            min: 10
+            max: 40
+            step: 10
         answer: round(keys / (n + 1), 1)
         tolerance: 0.2
         unit: M
-        explanation: 'With balanced consistent hashing, the new shard claims 1 ÷ (N + 1) of the ring, relocating only K ÷ (N + 1) keys instead of remapping almost everything as hash(key) % N does.'
+        explanation: With balanced consistent hashing, the new shard claims 1 ÷ (N + 1) of the ring, relocating only K ÷ (N + 1) keys instead of remapping almost everything as hash(key) % N does.
       - id: vnodes-purpose
         kind: single
-        prompt: 'What primary problem do virtual nodes (vnodes) solve in a consistent hash ring?'
+        prompt: What primary problem do virtual nodes (vnodes) solve in a consistent hash ring?
         options:
-          - { text: 'They smooth uneven key distribution across shards and prevent one neighbor from absorbing 100% of a failed node''s traffic', correct: true }
-          - { text: 'They eliminate hot keys when a single key receives 100,000 req/s' }
-          - { text: 'They enable multi-shard ACID transactions without a consensus protocol' }
-          - { text: 'They replace PostgreSQL WAL replication with in-memory copies' }
+          - text: They smooth uneven key distribution across shards and prevent one neighbor from absorbing 100% of a failed node's traffic
+            correct: true
+          - text: They eliminate hot keys when a single key receives 100,000 req/s
+          - text: They enable multi-shard ACID transactions without a consensus protocol
+          - text: They replace PostgreSQL WAL replication with in-memory copies
         explanation: With few physical nodes on a ring, arc sizes vary wildly and one neighbor inherits all load on failure. Vnodes divide each machine across many small segments.
       - id: hot-key-mitigation
         kind: multiple
-        prompt: 'A viral item draws 45,000 reads/s and 6,000 counter increments/s, overloading a single shard despite consistent hashing. Which mitigations address the real problem?'
+        prompt: A viral item draws 45,000 reads/s and 6,000 counter increments/s, overloading a single shard despite consistent hashing. Which mitigations address the real problem?
         options:
-          - { text: 'Layer a local in-process L1 cache in front of Valkey/Redis replicas with jittered TTLs to absorb reads', correct: true }
-          - { text: 'Apply key salting (e.g., `item_42#0`..`item_42#9`) for counter writes and aggregate across buckets on read', correct: true }
-          - { text: 'Double the number of shards on the ring while keeping the exact same unsalted key' }
-          - { text: 'Switch the hash function from SHA-1 to MurmurHash3 so the viral key spreads across multiple shards' }
+          - text: Layer a local in-process L1 cache in front of Valkey/Redis replicas with jittered TTLs to absorb reads
+            correct: true
+          - text: Apply key salting (e.g., `item_42#0`..`item_42#9`) for counter writes and aggregate across buckets on read
+            correct: true
+          - text: Double the number of shards on the ring while keeping the exact same unsalted key
+          - text: Switch the hash function from SHA-1 to MurmurHash3 so the viral key spreads across multiple shards
         explanation: Any single key always hashes to one shard regardless of ring size or hash function. Reads are absorbed with L1/replica caching, while writes are fanned out via key salting.
       - id: scaling-order
         kind: order
-        prompt: 'Order the relational database scaling stages from lowest operational complexity to highest operational complexity.'
+        prompt: Order the relational database scaling stages from lowest operational complexity to highest operational complexity.
         steps:
-          - 'Optimize queries, indexes and connection pooling'
-          - 'Vertical scaling and declarative table partitioning'
-          - 'Read replicas with replication-lag handling'
-          - 'Multi-node horizontal sharding'
+          - Optimize queries, indexes and connection pooling
+          - Vertical scaling and declarative table partitioning
+          - Read replicas with replication-lag handling
+          - Multi-node horizontal sharding
         explanation: Scaling out prematurely adds distributed failure modes and cost. Exhaust query tuning, single-node capacity and read replicas before introducing sharding.
       - id: timestamp-shard-key
         kind: truefalse
-        prompt: 'Using `created_at` (current timestamp) as a range shard key distributes real-time write traffic evenly across all shards.'
+        prompt: Using `created_at` (current timestamp) as a range shard key distributes real-time write traffic evenly across all shards.
         answer: false
         explanation: All new writes share the latest timestamp and funnel into the newest shard while older shards sit idle, creating a permanent write hotspot.
+      - id: pooling
+        kind: single
+        prompt: The application opens 4,000 connections to PostgreSQL, and the server runs out of memory. What do you do first?
+        options:
+          - text: Put a connection pool, such as PgBouncer in transaction mode, in front of the database
+            correct: true
+          - text: Shard the database
+          - text: Raise max_connections to 10,000
+          - text: Switch to another database
+        explanation: Each PostgreSQL connection is a process; a few hundred well reused connections serve thousands of clients.
+      - id: index-first
+        kind: single
+        prompt: A query takes 3 seconds and saturates the CPU. What is the first step?
+        options:
+          - text: Analyze it with EXPLAIN ANALYZE and add the index or rewrite it before thinking about scaling
+            correct: true
+          - text: Add replicas
+          - text: Shard the table
+          - text: Buy a bigger server
+        explanation: Scaling a bad query only multiplies its cost.
+      - id: partition-purge
+        kind: single
+        prompt: Every month, events older than a year, about 500 million rows, must be deleted. How?
+        options:
+          - text: Partition by date range and drop the old partition with DROP or DETACH
+            correct: true
+          - text: A massive DELETE every night
+          - text: Copy the table without those rows
+          - text: Let it grow
+        explanation: Dropping a partition is instant and avoids the load and bloat of a massive DELETE.
+      - id: cross-shard
+        kind: single
+        prompt: Management wants a report that combines data from every customer, spread across 16 shards. What do you do?
+        options:
+          - text: Move the data with change data capture (CDC) to an analytical store and query it there
+            correct: true
+          - text: Query all 16 shards on every report load
+          - text: Go back to a single server
+          - text: Copy the shards by hand every month
+        explanation: Queries that span every shard should not compete with transactional traffic.
+      - id: global-ids
+        kind: single
+        prompt: With several shards, each with its own sequence, duplicate ids appear. What do you use?
+        options:
+          - text: Global time-ordered ids, such as UUIDv7
+            correct: true
+          - text: Sequences starting at 1 on each shard
+          - text: The row number
+          - text: A random 4-digit id
+        explanation: UUIDv7 is unique without coordination and, being time-ordered, behaves well in indexes; PostgreSQL 18 includes uuidv7().
+      - id: lag-routing
+        kind: single
+        prompt: After saving their profile, the user reloads and sees the old data because the read went to a replica. What do you do?
+        options:
+          - text: Send the reads of whoever just wrote to the primary for a few seconds
+            correct: true
+          - text: Remove every replica
+          - text: Ask the user to wait
+          - text: Increase the cache TTL
+        explanation: It is the read-your-own-writes problem with asynchronous replication.
+      - id: shard-keys
+        kind: multiple
+        prompt: Which sharding keys are good candidates?
+        options:
+          - text: tenant_id in a B2B SaaS
+            correct: true
+          - text: user_id in a social network
+            correct: true
+          - text: created_at
+          - text: country
+          - text: A boolean status field
+        explanation: A good key has high cardinality and matches the dominant query.
+      - id: resharding
+        kind: order
+        prompt: Put the move of a large customer to a new shard, without downtime, in order.
+        steps:
+          - Prepare the new shard
+          - Copy the historical data
+          - Replicate ongoing changes with CDC
+          - Verify that both copies match
+          - Switch routing to the new shard
+          - Retire the old copy
+        explanation: The switch only happens when the new copy is up to date and verified.
+      - id: consistent-fill
+        kind: fill
+        prompt: The hashing technique that, going from N to N + 1 nodes, only moves 1/(N + 1) of the keys is called ____ hashing.
+        accept:
+          - consistent
+        explanation: Virtual nodes spread the load better on the ring.
+      - id: partition-fill
+        kind: fill
+        prompt: The PostgreSQL feature that splits a table into segments on the same server is called declarative ____.
+        accept:
+          - partitioning
+        explanation: It speeds up maintenance and purging without the complexity of sharding.

@@ -5,45 +5,80 @@ objective: Design a flash-sale ticketing architecture with a virtual queue, TTL 
 minutes: 50
 ---
 
-## Anatomy of an extreme traffic spike (flash sale)
+## The real-world situation
 
-When `50,000` concert seats drop at 10:00:00 sharp and `1,500,000` fans hit refresh in the first 30 seconds, the system faces two opposing forces: **massive read traffic** (>200,000 QPS) and **intense write contention** on a tiny shared inventory. A naive CRUD stack collapses within seconds: PostgreSQL connection pools saturate, row locks pile up, timeouts trigger retry storms and race conditions oversell seats.
+50,000 tickets go on sale at 10:00:00, and 1,500,000 people reload the page in the first 30 seconds. Last year, a conventional CRUD architecture collapsed within seconds: the PostgreSQL connection pool ran out, locks piled up, timeouts triggered retries, and race conditions oversold seats. This time it is up to you to design the whole system, from the edge to payment confirmation.
 
-## Four coordinated layers to absorb the surge
+## The concept
 
-An end-to-end design separates traffic absorption from transactional commitment:
+**Two opposing forces.** A flash sale combines **massive read traffic**, over 200,000 requests per second, with **extreme write contention** over a small, shared inventory. The key is to separate absorbing the traffic from transactional confirmation.
 
-| Layer | Component | Core responsibility |
+**Four coordinated layers:**
+
+| Layer | Component | Responsibility |
 |---|---|---|
-| **1. Static edge** | CDN + Origin Shield | Serve event pages, 2D venue SVG and prices via `s-maxage` and `stale-while-revalidate` |
-| **2. Virtual queue** | Edge Worker + Valkey/Redis | Hold 99% of visitors in a waiting room and drip signed admission tokens (e.g., 2,000 users/min) |
-| **3. Holds & integrity** | Checkout API + PostgreSQL | Place short TTL seat holds (7–10 min) via atomic updates and idempotent payment confirmation |
-| **4. Graceful degradation** | Feature flags + Circuit breakers | Shed 3D previews, recommendations and live analytics to protect the checkout SLO |
+| 1. Static edge | CDN and Origin Shield | Serve the event page, map, and prices with `s-maxage` and `stale-while-revalidate` |
+| 2. Virtual queue | Edge function and Valkey/Redis | Hold most people in a waiting room and issue signed tokens at a controlled rate |
+| 3. Holds and integrity | Checkout API and PostgreSQL | Hold seats with a short TTL through an atomic update, with idempotent payments |
+| 4. Graceful degradation | Feature flags and circuit breakers | Switch off 3D views, recommendations, and analytics to protect payment |
 
-## TTL holds and zero overselling in PostgreSQL
+**The virtual queue also filters bots.** The admission token is bound to a verified account, entry passes an anti-bot challenge, tickets per account are limited, and the initial position is randomized among those who arrive before opening.
 
-The costliest mistake is trusting seat exclusivity solely to a cache lock (`SET NX EX 480`) and writing to the database asynchronously after payment: a cache failover or eviction triggers double bookings. **PostgreSQL must remain the source of truth** through an atomic conditional update (or `SELECT ... FOR UPDATE SKIP LOCKED` for general admission) paired with a `UNIQUE` constraint on confirmed `(event_id, seat_id)`:
+**TTL holds and zero oversell.** The most serious mistake is trusting a seat's exclusivity to a cache key alone (`SET NX EX 480`) and writing to the database after payment: a cache failover causes duplicate sales. **PostgreSQL remains the source of truth**, with an atomic conditional update and a `UNIQUE` constraint on the confirmed seat:
 
 ```sql
 UPDATE seats
-SET status = 'HELD',
-    hold_token = $1,
-    held_until = now() + interval '8 minutes'
-WHERE event_id = $2
-  AND seat_id = $3
+SET status = 'HELD', hold_token = $1, held_until = now() + interval '8 minutes'
+WHERE event_id = $2 AND seat_id = $3
   AND (status = 'AVAILABLE' OR (status = 'HELD' AND held_until < now()))
 RETURNING seat_id, held_until;
 ```
 
-This statement validates availability and claims the seat in one atomic step without holding an open database transaction while the buyer types card details. When the payment webhook arrives, enforce an `idempotency_key`, verify the `hold_token` has not expired and emit ticket generation through a **Transactional Outbox**. If a late payment clears after TTL expiry and seat reassignment, trigger an automated refund rather than overwriting the new holder.
+The check and the lock happen in a single step, without holding a transaction open while the person types their card. For general admission tickets, `SELECT ... FOR UPDATE SKIP LOCKED` hands out free rows without waiting.
 
-## Graceful degradation under real load
+**Idempotent payments.** When the gateway webhook arrives, an `idempotency_key` is validated, the `hold_token` is checked to still be valid, and the ticket is issued with the **Transactional Outbox** pattern. If the charge arrives after the hold expired and the seat already belongs to someone else, it is refunded automatically.
 
-During launch, any sluggish secondary dependency (recommendations, 3D stadium previews, reviews) can exhaust checkout threads. Enforce **circuit breakers**, strict timeouts and early **load shedding** returning HTTP `429` or `503` with `Retry-After` in `application/problem+json` (RFC 9457) before database queues back up.
+**Graceful degradation.** Any slow secondary dependency threatens checkout threads. **Circuit breakers**, strict timeouts, and early **load shedding** kick in, returning `429` or `503` with `Retry-After` before the database saturates.
 
-:::callout[Never hold SQL transactions open during user think-time]{type="warning"}
-Holding `BEGIN ... FOR UPDATE` across 8 minutes while a fan looks for their credit card exhausts PostgreSQL connections in seconds. Model short holds as row state (`HELD` + `held_until`) so every SQL statement releases its connection in milliseconds.
+## Worked example
+
+**Step 1. Edge.** The event page, 2D map, and prices are served from the CDN; the origin only sees checkout.
+
+**Step 2. Queue.** The waiting room issues 2,000 tokens per minute, the rate PostgreSQL comfortably sustains according to the load test.
+
+**Step 3. Holds.** Each seat is held with the atomic `UPDATE ... RETURNING` for 8 minutes; the connection is released within milliseconds.
+
+**Step 4. Payment.** Duplicate webhooks are ignored thanks to their idempotency key, and late charges trigger automatic refunds.
+
+**Step 5. Rehearsal and launch.** A test at 1.5 times the peak and a chaos drill prepare the runbook. On sale day, when the 3D preview service degrades, a feature flag turns it off, and checkout keeps selling 1,900 tickets per minute.
+
+## Common mistakes and anti-patterns
+
+| Mistake | How to spot it | How to fix it |
+|---|---|---|
+| Letting everyone into checkout | An exhausted connection pool | A virtual queue with tokens |
+| Exclusivity in cache only | Duplicate seats after a failover | Atomic update and `UNIQUE` in PostgreSQL |
+| Transactions held open during payment | Connections held for minutes | State-based holds with a TTL |
+| Webhooks without idempotency | Duplicate tickets | `idempotency_key` and Outbox |
+| Retries toward slow dependencies | Cascading blocked threads | Circuit breakers and degradation |
+| No bot control | Mass resale | Account-bound tokens and challenges |
+
+## Professional judgment
+
+- **Rejecting in time is part of the design.** An orderly queue is a better experience than a site that is down.
+- **Invariants live in the database.** The cache speeds things up; it does not guarantee anything.
+- **Design every step to be repeated.** Retries and duplicate webhooks are the norm, not the exception.
+- **Rehearse before D-day.** What is not tested at scale fails at scale.
+
+## Checklist
+
+- [ ] Read content is served from the CDN with Origin Shield.
+- [ ] A virtual queue paces entry and filters bots.
+- [ ] Holds are atomic, with a TTL and a unique constraint in PostgreSQL.
+- [ ] Payments are idempotent, and tickets are issued with Outbox.
+- [ ] There are circuit breakers, timeouts, and degradation feature flags.
+- [ ] A load test and a chaos drill with a runbook were done.
+
+:::callout[Key idea]{type="key"}
+A flash sale is won by separating layers: the edge absorbs reads, the virtual queue paces entry, PostgreSQL guarantees uniqueness with atomic holds and idempotency, and graceful degradation protects payment when something secondary fails.
 :::
-
-- `✗` Letting 1.5 million buyers hit checkout simultaneously and relying on in-memory or cache-only locks without PostgreSQL invariants.
-- `✓` Pacing entry via a virtual queue, enforcing atomic TTL holds in PostgreSQL, handling webhooks idempotently and shedding non-essential features.

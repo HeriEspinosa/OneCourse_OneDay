@@ -1,11 +1,12 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: ¿Servidor o cliente?
-    intro: Estás construyendo la ficha de producto de una tienda con Next.js 16.
-    itemsPerAttempt: 5
+    intro: Estás construyendo la ficha de producto de una tienda con Next.js 16. Responde 10 preguntas al azar sobre Server y Client Components.
+    itemsPerAttempt: 10
     items:
       - id: default
         kind: truefalse
@@ -16,37 +17,43 @@ content:
         kind: single
         prompt: La ficha muestra datos del producto, reseñas y un botón «Añadir a favoritos» con estado. ¿Dónde pones `'use client'`?
         options:
-          - { text: 'Solo en el archivo del botón de favoritos', correct: true }
-          - { text: 'En la página completa' }
-          - { text: 'En el layout raíz para no pensarlo más' }
-          - { text: 'En ninguna parte: los Server Components pueden usar `useState`' }
+          - text: Solo en el archivo del botón de favoritos
+            correct: true
+          - text: En la página completa
+          - text: En el layout raíz para no pensarlo más
+          - text: "En ninguna parte: los Server Components pueden usar `useState`"
         explanation: La frontera va lo más abajo posible para no enviar al navegador código que no lo necesita.
       - id: client-needs
         kind: multiple
         prompt: ¿Qué obliga a que un componente sea Client Component?
         options:
-          - { text: 'Usar `useState` o `useEffect`', correct: true }
-          - { text: 'Un manejador `onClick`', correct: true }
-          - { text: 'Leer `localStorage`', correct: true }
-          - { text: 'Consultar la base de datos con Prisma' }
+          - text: Usar `useState` o `useEffect`
+            correct: true
+          - text: Un manejador `onClick`
+            correct: true
+          - text: Leer `localStorage`
+            correct: true
+          - text: Consultar la base de datos con Prisma
         explanation: El estado, los eventos y las APIs del navegador exigen cliente; la base de datos se consulta en el servidor.
       - id: secret
         kind: single
-        prompt: '`lib/payments.ts` usa `process.env.STRIPE_SECRET_KEY`. ¿Cómo evitas que alguien lo importe por error en el cliente?'
+        prompt: "`lib/payments.ts` usa `process.env.STRIPE_SECRET_KEY`. ¿Cómo evitas que alguien lo importe por error en el cliente?"
         options:
-          - { text: 'Añadir `import ''server-only''` al principio del archivo', correct: true }
-          - { text: 'Renombrar la variable a `NEXT_PUBLIC_STRIPE_SECRET_KEY`' }
-          - { text: 'Poner un comentario de advertencia' }
-          - { text: 'Minificar el código' }
-        explanation: '`server-only` hace fallar el build si el módulo entra en el paquete del cliente; `NEXT_PUBLIC_` lo expondría.'
+          - text: Añadir `import 'server-only'` al principio del archivo
+            correct: true
+          - text: Renombrar la variable a `NEXT_PUBLIC_STRIPE_SECRET_KEY`
+          - text: Poner un comentario de advertencia
+          - text: Minificar el código
+        explanation: "`server-only` hace fallar el build si el módulo entra en el paquete del cliente; `NEXT_PUBLIC_` lo expondría."
       - id: serializable
         kind: single
-        prompt: 'Un Server Component pasa props a un Client Component. ¿Qué prop provoca un error?'
+        prompt: Un Server Component pasa props a un Client Component. ¿Qué prop provoca un error?
         options:
-          - { text: 'Una función normal `onSelect={(id) => ...}`', correct: true }
-          - { text: 'Un objeto `{ id: 1, name: ''Mate'' }`' }
-          - { text: 'Un array de strings' }
-          - { text: 'Una Server Action marcada con `''use server''`' }
+          - text: Una función normal `onSelect={(id) => ...}`
+            correct: true
+          - text: "Un objeto `{ id: 1, name: 'Mate' }`"
+          - text: Un array de strings
+          - text: Una Server Action marcada con `'use server'`
         explanation: Las props deben ser serializables; las funciones comunes no lo son, las Server Actions sí cruzan la frontera.
       - id: children
         kind: truefalse
@@ -55,13 +62,125 @@ content:
         explanation: Es el patrón de intercalado; el servidor renderiza el hijo y el cliente solo recibe el resultado.
       - id: public-prefix
         kind: fill
-        prompt: 'En Next.js solo las variables de entorno con el prefijo `__________` se incluyen en el código del navegador.'
-        accept: [NEXT_PUBLIC_, 'NEXT_PUBLIC']
+        prompt: En Next.js solo las variables de entorno con el prefijo `__________` se incluyen en el código del navegador.
+        accept:
+          - NEXT_PUBLIC_
+          - NEXT_PUBLIC
         explanation: Todo lo demás permanece en el servidor.
+      - id: rsc-payload
+        kind: single
+        prompt: ¿Qué recibe el navegador de un Server Component?
+        options:
+          - text: HTML y el RSC Payload con el árbol ya renderizado, sin el código del componente
+            correct: true
+          - text: Todo el código fuente del componente
+          - text: Solo un JSON con los datos de la base de datos
+          - text: Un archivo WebAssembly
+        explanation: "El código del Server Component nunca se envía al cliente: por eso reduce el JavaScript."
+      - id: async-component
+        kind: single
+        prompt: ¿Qué tipo de componente puede ser `async` y hacer `await` de una consulta directamente?
+        options:
+          - text: Un Server Component
+            correct: true
+          - text: Un Client Component
+          - text: "Ninguno: hay que usar useEffect"
+          - text: Solo los layouts
+        explanation: Los Server Components se ejecutan en el servidor y pueden esperar datos antes de renderizar.
+      - id: heavy-deps
+        kind: single
+        prompt: La ficha renderiza la descripción en Markdown con una librería de 200 KB. ¿Dónde lo haces?
+        options:
+          - text: "En un Server Component: la librería no llega al navegador"
+            correct: true
+          - text: En un Client Component con useEffect
+          - text: En el layout raíz con use client
+          - text: Convirtiendo el Markdown a mano en el navegador
+        explanation: Las dependencias pesadas que solo transforman datos se quedan en el servidor.
+      - id: root-layout
+        kind: single
+        prompt: Alguien pone `use client` en `app/layout.tsx` para usar un proveedor de tema. ¿Qué consecuencia tiene?
+        options:
+          - text: Todo lo que importa ese archivo pasa al paquete del cliente
+            correct: true
+          - text: Ninguna, la directiva se ignora en layouts
+          - text: Solo cambia el estilo
+          - text: Next.js lo convierte automáticamente en servidor
+        explanation: Lo correcto es crear un componente proveedor con use client y envolver children con él desde un layout de servidor.
+      - id: provider-pattern
+        kind: single
+        prompt: ¿Cómo usas un proveedor de contexto de React en el App Router sin convertir el layout en cliente?
+        options:
+          - text: Crear `Providers.tsx` con use client y usarlo para envolver children en el layout de servidor
+            correct: true
+          - text: Usar el contexto directamente en un Server Component
+          - text: Mover todo a pages/
+          - text: No se puede usar contexto en Next.js
+        explanation: El layout sigue siendo de servidor y solo el proveedor es cliente.
+      - id: hydration
+        kind: single
+        prompt: Un componente muestra `new Date().toLocaleTimeString()` y aparece un aviso de hidratación. ¿Por qué?
+        options:
+          - text: El HTML del servidor y el primer render del cliente no coinciden
+            correct: true
+          - text: Falta la prop key
+          - text: El componente es demasiado grande
+          - text: La base de datos está caída
+        explanation: Los valores que cambian entre servidor y cliente deben calcularse solo en el cliente o pasarse desde el servidor.
+      - id: server-good
+        kind: multiple
+        prompt: ¿Qué conviene hacer en un Server Component?
+        options:
+          - text: Consultar la base de datos
+            correct: true
+          - text: Usar claves secretas de API
+            correct: true
+          - text: Transformar datos con librerías pesadas
+            correct: true
+          - text: Responder a un onClick
+        explanation: El servidor es el lugar para datos, secretos y trabajo pesado; la interacción va al cliente.
+      - id: boundary-steps
+        kind: order
+        prompt: Ordena cómo decidir la frontera cliente en una página.
+        steps:
+          - Empezar con toda la página como Server Component
+          - Identificar las piezas que necesitan estado, eventos o APIs del navegador
+          - Extraer esas piezas a componentes propios
+          - Marcar solo esos archivos con use client
+          - Pasarles datos serializables desde el servidor
+        explanation: La frontera queda lo más abajo posible y el resto sigue en el servidor.
+      - id: request-flow
+        kind: order
+        prompt: Ordena lo que ocurre al pedir una página del App Router.
+        steps:
+          - El servidor ejecuta los Server Components y obtiene los datos
+          - Genera el HTML y el RSC Payload
+          - El navegador muestra el HTML
+          - Se descarga el JavaScript de los Client Components
+          - React hidrata las partes interactivas
+        explanation: La página se ve antes de que llegue el JavaScript; la interactividad llega con la hidratación.
+      - id: directive-fill
+        kind: fill
+        prompt: La directiva que marca un archivo como frontera de cliente es ____.
+        accept:
+          - use client
+          - "'use client'"
+          - '"use client"'
+        explanation: Ese archivo y todo lo que importa se incluye en el paquete del navegador.
+      - id: server-only-why
+        kind: single
+        prompt: ¿Por qué una prop que cruza de servidor a cliente debe ser serializable?
+        options:
+          - text: Porque viaja en el RSC Payload como datos, no como código
+            correct: true
+          - text: Porque React no acepta objetos
+          - text: Por rendimiento de CSS
+          - text: No es necesario
+        explanation: Fechas, objetos planos y arrays se serializan; funciones e instancias de clase no.
   en:
     title: Server or client?
-    intro: You are building a store's product page with Next.js 16.
-    itemsPerAttempt: 5
+    intro: You are building a store's product page with Next.js 16. Answer 10 random questions on Server and Client Components.
+    itemsPerAttempt: 10
     items:
       - id: default
         kind: truefalse
@@ -72,37 +191,43 @@ content:
         kind: single
         prompt: The page shows product data, reviews and a stateful "Add to favorites" button. Where do you put `'use client'`?
         options:
-          - { text: 'Only in the favorites button file', correct: true }
-          - { text: 'In the whole page' }
-          - { text: 'In the root layout so you never think about it again' }
-          - { text: 'Nowhere: Server Components can use `useState`' }
+          - text: Only in the favorites button file
+            correct: true
+          - text: In the whole page
+          - text: In the root layout so you never think about it again
+          - text: "Nowhere: Server Components can use `useState`"
         explanation: The boundary goes as low as possible so the browser does not receive code it does not need.
       - id: client-needs
         kind: multiple
         prompt: What forces a component to be a Client Component?
         options:
-          - { text: 'Using `useState` or `useEffect`', correct: true }
-          - { text: 'An `onClick` handler', correct: true }
-          - { text: 'Reading `localStorage`', correct: true }
-          - { text: 'Querying the database with Prisma' }
+          - text: Using `useState` or `useEffect`
+            correct: true
+          - text: An `onClick` handler
+            correct: true
+          - text: Reading `localStorage`
+            correct: true
+          - text: Querying the database with Prisma
         explanation: State, events and browser APIs require the client; the database is queried on the server.
       - id: secret
         kind: single
-        prompt: '`lib/payments.ts` uses `process.env.STRIPE_SECRET_KEY`. How do you stop anyone from importing it on the client by mistake?'
+        prompt: "`lib/payments.ts` uses `process.env.STRIPE_SECRET_KEY`. How do you stop anyone from importing it on the client by mistake?"
         options:
-          - { text: 'Add `import ''server-only''` at the top of the file', correct: true }
-          - { text: 'Rename the variable to `NEXT_PUBLIC_STRIPE_SECRET_KEY`' }
-          - { text: 'Add a warning comment' }
-          - { text: 'Minify the code' }
-        explanation: '`server-only` makes the build fail if the module enters the client bundle; `NEXT_PUBLIC_` would expose it.'
+          - text: Add `import 'server-only'` at the top of the file
+            correct: true
+          - text: Rename the variable to `NEXT_PUBLIC_STRIPE_SECRET_KEY`
+          - text: Add a warning comment
+          - text: Minify the code
+        explanation: "`server-only` makes the build fail if the module enters the client bundle; `NEXT_PUBLIC_` would expose it."
       - id: serializable
         kind: single
-        prompt: 'A Server Component passes props to a Client Component. Which prop causes an error?'
+        prompt: A Server Component passes props to a Client Component. Which prop causes an error?
         options:
-          - { text: 'A plain function `onSelect={(id) => ...}`', correct: true }
-          - { text: 'An object `{ id: 1, name: ''Mate'' }`' }
-          - { text: 'An array of strings' }
-          - { text: 'A Server Action marked with `''use server''`' }
+          - text: A plain function `onSelect={(id) => ...}`
+            correct: true
+          - text: "An object `{ id: 1, name: 'Mate' }`"
+          - text: An array of strings
+          - text: A Server Action marked with `'use server'`
         explanation: Props must be serializable; plain functions are not, while Server Actions can cross the boundary.
       - id: children
         kind: truefalse
@@ -111,6 +236,118 @@ content:
         explanation: That is the interleaving pattern; the server renders the child and the client only receives the result.
       - id: public-prefix
         kind: fill
-        prompt: 'In Next.js only environment variables with the `__________` prefix are included in browser code.'
-        accept: [NEXT_PUBLIC_, 'NEXT_PUBLIC']
+        prompt: In Next.js only environment variables with the `__________` prefix are included in browser code.
+        accept:
+          - NEXT_PUBLIC_
+          - NEXT_PUBLIC
         explanation: Everything else stays on the server.
+      - id: rsc-payload
+        kind: single
+        prompt: What does the browser receive from a Server Component?
+        options:
+          - text: HTML and the RSC Payload with the already rendered tree, without the component's code
+            correct: true
+          - text: All of the component's source code
+          - text: Only a JSON with the database data
+          - text: A WebAssembly file
+        explanation: "A Server Component's code is never sent to the client: that is why it reduces JavaScript."
+      - id: async-component
+        kind: single
+        prompt: Which kind of component can be `async` and `await` a query directly?
+        options:
+          - text: A Server Component
+            correct: true
+          - text: A Client Component
+          - text: "Neither: you must use useEffect"
+          - text: Only layouts
+        explanation: Server Components run on the server and can wait for data before rendering.
+      - id: heavy-deps
+        kind: single
+        prompt: The product page renders the description as Markdown with a 200 KB library. Where do you do it?
+        options:
+          - text: "In a Server Component: the library never reaches the browser"
+            correct: true
+          - text: In a Client Component with useEffect
+          - text: In the root layout with use client
+          - text: By converting the Markdown by hand in the browser
+        explanation: Heavy dependencies that only transform data stay on the server.
+      - id: root-layout
+        kind: single
+        prompt: Someone adds `use client` to `app/layout.tsx` to use a theme provider. What is the consequence?
+        options:
+          - text: Everything that file imports moves into the client bundle
+            correct: true
+          - text: None; the directive is ignored in layouts
+          - text: Only the styling changes
+          - text: Next.js automatically turns it into a server component
+        explanation: The right approach is to create a provider component with use client and wrap children with it from a server layout.
+      - id: provider-pattern
+        kind: single
+        prompt: How do you use a React context provider in the App Router without turning the layout into a client component?
+        options:
+          - text: Create `Providers.tsx` with use client and use it to wrap children in the server layout
+            correct: true
+          - text: Use the context directly in a Server Component
+          - text: Move everything to pages/
+          - text: Context cannot be used in Next.js
+        explanation: The layout stays on the server, and only the provider is a client component.
+      - id: hydration
+        kind: single
+        prompt: A component shows `new Date().toLocaleTimeString()`, and a hydration warning appears. Why?
+        options:
+          - text: The server HTML and the client's first render do not match
+            correct: true
+          - text: The key prop is missing
+          - text: The component is too large
+          - text: The database is down
+        explanation: Values that change between server and client must be computed only on the client or passed from the server.
+      - id: server-good
+        kind: multiple
+        prompt: What is best done in a Server Component?
+        options:
+          - text: Querying the database
+            correct: true
+          - text: Using secret API keys
+            correct: true
+          - text: Transforming data with heavy libraries
+            correct: true
+          - text: Responding to an onClick
+        explanation: The server is the place for data, secrets, and heavy work; interaction goes to the client.
+      - id: boundary-steps
+        kind: order
+        prompt: Put in order how to decide the client boundary on a page.
+        steps:
+          - Start with the whole page as a Server Component
+          - Identify the pieces that need state, events, or browser APIs
+          - Extract those pieces into their own components
+          - Mark only those files with use client
+          - Pass them serializable data from the server
+        explanation: The boundary ends up as low as possible, and the rest stays on the server.
+      - id: request-flow
+        kind: order
+        prompt: Put in order what happens when an App Router page is requested.
+        steps:
+          - The server runs the Server Components and fetches the data
+          - It generates the HTML and the RSC Payload
+          - The browser shows the HTML
+          - The Client Components' JavaScript is downloaded
+          - React hydrates the interactive parts
+        explanation: The page is visible before the JavaScript arrives; interactivity comes with hydration.
+      - id: directive-fill
+        kind: fill
+        prompt: The directive that marks a file as a client boundary is ____.
+        accept:
+          - use client
+          - "'use client'"
+          - '"use client"'
+        explanation: That file and everything it imports are included in the browser bundle.
+      - id: server-only-why
+        kind: single
+        prompt: Why must a prop crossing from server to client be serializable?
+        options:
+          - text: Because it travels in the RSC Payload as data, not code
+            correct: true
+          - text: Because React does not accept objects
+          - text: For CSS performance
+          - text: It is not necessary
+        explanation: Dates, plain objects, and arrays serialize; functions and class instances do not.

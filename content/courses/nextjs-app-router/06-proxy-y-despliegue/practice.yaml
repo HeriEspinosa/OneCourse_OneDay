@@ -1,0 +1,359 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: La primera semana en producción
+    items:
+      - id: proxy-what
+        kind: single
+        prompt: En Next.js 16, ¿qué archivo se ejecuta antes de cada petición para redirigir o reescribir rutas?
+        options:
+          - text: "`proxy.ts`, que sustituye a `middleware.ts`"
+            correct: true
+          - text: "`layout.tsx`"
+          - text: "`instrumentation.ts`"
+          - text: "`next.config.ts`"
+        explanation: Next.js 16 renombró el middleware a proxy para dejar claro que es una capa de red delante de la aplicación.
+      - id: proxy-auth
+        kind: single
+        prompt: "`proxy.ts` redirige al login si no existe la cookie de sesión. ¿Basta para proteger el panel?"
+        options:
+          - text: "No: es una comprobación rápida; los permisos se verifican también junto a los datos y en cada Server Action"
+            correct: true
+          - text: "Sí: nadie puede saltarse el proxy"
+          - text: Sí, si la cookie tiene un nombre difícil de adivinar
+          - text: No hace falta ninguna comprobación en el servidor
+        explanation: El proxy filtra pronto, pero la autorización real vive donde se leen y escriben los datos.
+      - id: matcher
+        kind: single
+        prompt: El proxy se ejecuta también para cada imagen y archivo estático, y añade latencia. ¿Qué haces?
+        options:
+          - text: Configurar `config.matcher` para que solo se ejecute en las rutas que lo necesitan
+            correct: true
+          - text: Mover las imágenes a otro dominio
+          - text: Eliminar el proxy
+          - text: Añadir una caché dentro del proxy
+        explanation: El matcher excluye rutas como `_next/static` o las imágenes y mantiene el proxy ligero.
+      - id: env-public
+        kind: single
+        prompt: Cambiaste `NEXT_PUBLIC_API_URL` en el panel del proveedor, pero el navegador sigue usando el valor viejo. ¿Por qué?
+        options:
+          - text: "Las variables `NEXT_PUBLIC_` se incrustan en el JavaScript durante el build: hay que volver a construir"
+            correct: true
+          - text: El navegador cachea las variables de entorno
+          - text: Las variables públicas solo se leen en el servidor
+          - text: Hay que reiniciar la base de datos
+        explanation: Las variables públicas son texto fijo en el paquete del cliente; las del servidor sí se leen en tiempo de ejecución.
+      - id: env-validate
+        kind: single
+        prompt: En producción, la app arranca pero falla horas después porque faltaba una variable. ¿Cómo lo evitas?
+        options:
+          - text: Validar las variables de entorno con un esquema Zod al arrancar y fallar de inmediato si falta alguna
+            correct: true
+          - text: Poner valores por defecto para todas
+          - text: Leer las variables con `process.env.X || ''`
+          - text: Revisar los registros cada mañana
+        explanation: Fallar al arrancar es mejor que fallar en mitad de una compra.
+      - id: headers
+        kind: single
+        prompt: ¿Dónde configuras cabeceras de seguridad como HSTS o `X-Content-Type-Options` para todas las rutas?
+        options:
+          - text: En la función `headers()` de `next.config.ts`
+            correct: true
+          - text: En cada Client Component con useEffect
+          - text: En el archivo robots.txt
+          - text: En el HTML de cada página con etiquetas meta
+        explanation: La configuración centralizada aplica las cabeceras a todas las respuestas sin repetirlas.
+      - id: csp-nonce
+        kind: single
+        prompt: Quieres una Content Security Policy con un nonce distinto en cada petición. ¿Qué implica?
+        options:
+          - text: Generar el nonce en `proxy.ts` y renderizar esas páginas por petición, porque el nonce cambia cada vez
+            correct: true
+          - text: "Nada: el nonce se puede cachear junto a la página"
+          - text: Desactivar todos los scripts de la aplicación
+          - text: Usar `unsafe-inline` para simplificar
+        explanation: Un nonce cacheado sería el mismo para todos y perdería su valor como protección.
+      - id: instrumentation
+        kind: single
+        prompt: ¿Para qué sirve `instrumentation.ts`?
+        options:
+          - text: Para iniciar la observabilidad al arrancar el servidor, por ejemplo OpenTelemetry, y reportar errores con `onRequestError`
+            correct: true
+          - text: Para definir las rutas de la aplicación
+          - text: Para escribir pruebas unitarias
+          - text: Para guardar las variables de entorno
+        explanation: Su función `register` se ejecuta una vez al iniciar cada instancia del servidor.
+      - id: standalone
+        kind: single
+        prompt: La imagen Docker de la app ocupa 1,8 GB porque incluye todo `node_modules`. ¿Qué opción de Next.js ayuda?
+        options:
+          - text: "`output: 'standalone'`, que copia solo los archivos necesarios para ejecutar el servidor"
+            correct: true
+          - text: Usar Turbopack en desarrollo
+          - text: Quitar TypeScript del proyecto
+          - text: Comprimir la carpeta .next a mano
+        explanation: El modo standalone genera un servidor mínimo con sus dependencias reales.
+      - id: after
+        kind: single
+        prompt: Quieres registrar una analítica tras cada compra sin retrasar la respuesta al usuario. ¿Qué usas?
+        options:
+          - text: "`after()` de `next/server`, que ejecuta el trabajo después de enviar la respuesta"
+            correct: true
+          - text: Un `await` antes de responder
+          - text: Un setTimeout en el Client Component
+          - text: Una consulta adicional en el layout
+        explanation: El trabajo secundario no debe sumar tiempo a la respuesta del usuario.
+      - id: secrets
+        kind: multiple
+        prompt: ¿Qué valores no deben llevar nunca el prefijo `NEXT_PUBLIC_`?
+        options:
+          - text: La URL de conexión a la base de datos
+            correct: true
+          - text: La clave secreta del proveedor de pagos
+            correct: true
+          - text: El secreto para firmar sesiones
+            correct: true
+          - text: La URL pública del sitio
+          - text: La clave publicable del proveedor de pagos
+        explanation: Todo lo que lleva `NEXT_PUBLIC_` acaba en el JavaScript que descarga cualquier visitante.
+      - id: predeploy
+        kind: multiple
+        prompt: ¿Qué comprobaciones forman parte de un despliegue profesional?
+        options:
+          - text: El build, los tipos y las pruebas pasan en integración continua
+            correct: true
+          - text: Las migraciones se aplican antes de que el código nuevo sirva tráfico
+            correct: true
+          - text: Cada entorno tiene sus propias variables configuradas
+            correct: true
+          - text: Probar contra la base de datos de producción desde el portátil
+          - text: Activar `ignoreBuildErrors` para que el build no falle
+        explanation: Cada comprobación detiene un tipo de fallo antes de que lo vean los usuarios.
+      - id: pipeline
+        kind: order
+        prompt: Ordena el flujo de despliegue de la tienda.
+        steps:
+          - Lint, comprobación de tipos y pruebas
+          - Build de producción
+          - Aplicar las migraciones de la base de datos
+          - Desplegar en un entorno de vista previa y hacer una prueba rápida
+          - Promover a producción
+          - Vigilar errores y métricas
+        explanation: Cada paso es una barrera antes de que el cambio llegue a todos los usuarios.
+      - id: request-order
+        kind: order
+        prompt: Ordena lo que ocurre con una petición a la tienda.
+        steps:
+          - Se ejecuta `proxy.ts`
+          - Se resuelve la ruta en la carpeta app
+          - Se renderizan los layouts y la página en el servidor
+          - Se envía la respuesta en streaming
+          - Se ejecutan las tareas programadas con `after()`
+        explanation: El proxy va primero y `after()` va al final, cuando la respuesta ya salió.
+      - id: proxy-fill
+        kind: fill
+        prompt: En Next.js 16, el archivo que sustituye a `middleware.ts` es ____.
+        accept:
+          - proxy.ts
+          - proxy
+          - proxy.js
+        explanation: Exporta una función `proxy` y, opcionalmente, un `config.matcher`.
+      - id: public-fill
+        kind: fill
+        prompt: El prefijo que expone una variable de entorno al navegador es ____.
+        accept:
+          - NEXT_PUBLIC_
+          - NEXT_PUBLIC
+        explanation: Úsalo solo con valores que puedan ser públicos.
+      - id: proxy-node
+        kind: truefalse
+        prompt: En Next.js 16, `proxy.ts` se ejecuta por defecto en el runtime de Node.js.
+        answer: true
+        explanation: A diferencia del middleware anterior, el proxy usa Node.js por defecto.
+      - id: ignore-errors
+        kind: truefalse
+        prompt: Activar `typescript.ignoreBuildErrors` es una buena forma de desbloquear un despliegue urgente.
+        answer: false
+        explanation: Oculta errores reales que llegarán a producción; se corrigen, no se silencian.
+    intro: La tienda en Next.js sale a producción esta semana. Responde 10 preguntas al azar sobre proxy.ts, variables de entorno, cabeceras de seguridad, observabilidad y despliegue.
+    itemsPerAttempt: 10
+  en:
+    title: The first week in production
+    items:
+      - id: proxy-what
+        kind: single
+        prompt: In Next.js 16, which file runs before each request to redirect or rewrite routes?
+        options:
+          - text: "`proxy.ts`, which replaces `middleware.ts`"
+            correct: true
+          - text: "`layout.tsx`"
+          - text: "`instrumentation.ts`"
+          - text: "`next.config.ts`"
+        explanation: Next.js 16 renamed middleware to proxy to make clear it is a network layer in front of the application.
+      - id: proxy-auth
+        kind: single
+        prompt: "`proxy.ts` redirects to login if the session cookie is missing. Is that enough to protect the dashboard?"
+        options:
+          - text: "No: it is a quick check; permissions are also verified next to the data and in every Server Action"
+            correct: true
+          - text: "Yes: nobody can bypass the proxy"
+          - text: Yes, if the cookie has a hard-to-guess name
+          - text: No server-side check is needed at all
+        explanation: The proxy filters early, but real authorization lives where the data is read and written.
+      - id: matcher
+        kind: single
+        prompt: The proxy also runs for every image and static file, adding latency. What do you do?
+        options:
+          - text: Configure `config.matcher` so it only runs on the routes that need it
+            correct: true
+          - text: Move the images to another domain
+          - text: Remove the proxy
+          - text: Add a cache inside the proxy
+        explanation: The matcher excludes paths such as `_next/static` or images and keeps the proxy light.
+      - id: env-public
+        kind: single
+        prompt: You changed `NEXT_PUBLIC_API_URL` in the provider's dashboard, but the browser still uses the old value. Why?
+        options:
+          - text: "`NEXT_PUBLIC_` variables are inlined into the JavaScript at build time: you need to rebuild"
+            correct: true
+          - text: The browser caches environment variables
+          - text: Public variables are only read on the server
+          - text: You need to restart the database
+        explanation: Public variables are fixed text in the client bundle; server variables are read at runtime.
+      - id: env-validate
+        kind: single
+        prompt: In production, the app starts but fails hours later because a variable was missing. How do you prevent it?
+        options:
+          - text: Validate environment variables with a Zod schema at startup and fail immediately if one is missing
+            correct: true
+          - text: Set default values for all of them
+          - text: Read variables with `process.env.X || ''`
+          - text: Check the logs every morning
+        explanation: Failing at startup is better than failing in the middle of a purchase.
+      - id: headers
+        kind: single
+        prompt: Where do you configure security headers such as HSTS or `X-Content-Type-Options` for every route?
+        options:
+          - text: In the `headers()` function of `next.config.ts`
+            correct: true
+          - text: In each Client Component with useEffect
+          - text: In the robots.txt file
+          - text: In each page's HTML with meta tags
+        explanation: Central configuration applies the headers to every response without repeating them.
+      - id: csp-nonce
+        kind: single
+        prompt: You want a Content Security Policy with a different nonce on each request. What does it imply?
+        options:
+          - text: Generating the nonce in `proxy.ts` and rendering those pages per request, because the nonce changes every time
+            correct: true
+          - text: "Nothing: the nonce can be cached along with the page"
+          - text: Disabling every script in the application
+          - text: Using `unsafe-inline` to keep it simple
+        explanation: A cached nonce would be the same for everyone and lose its value as protection.
+      - id: instrumentation
+        kind: single
+        prompt: What is `instrumentation.ts` for?
+        options:
+          - text: To start observability when the server boots, for example OpenTelemetry, and report errors with `onRequestError`
+            correct: true
+          - text: To define the application's routes
+          - text: To write unit tests
+          - text: To store environment variables
+        explanation: Its `register` function runs once when each server instance starts.
+      - id: standalone
+        kind: single
+        prompt: The app's Docker image is 1.8 GB because it includes all of `node_modules`. Which Next.js option helps?
+        options:
+          - text: "`output: 'standalone'`, which copies only the files needed to run the server"
+            correct: true
+          - text: Using Turbopack in development
+          - text: Removing TypeScript from the project
+          - text: Compressing the .next folder by hand
+        explanation: Standalone mode produces a minimal server with its real dependencies.
+      - id: after
+        kind: single
+        prompt: You want to log an analytics event after each purchase without delaying the user's response. What do you use?
+        options:
+          - text: "`after()` from `next/server`, which runs the work after the response is sent"
+            correct: true
+          - text: An `await` before responding
+          - text: A setTimeout in the Client Component
+          - text: An extra query in the layout
+        explanation: Secondary work should not add time to the user's response.
+      - id: secrets
+        kind: multiple
+        prompt: Which values must never carry the `NEXT_PUBLIC_` prefix?
+        options:
+          - text: The database connection URL
+            correct: true
+          - text: The payment provider's secret key
+            correct: true
+          - text: The secret used to sign sessions
+            correct: true
+          - text: The site's public URL
+          - text: The payment provider's publishable key
+        explanation: Everything prefixed with `NEXT_PUBLIC_` ends up in the JavaScript any visitor downloads.
+      - id: predeploy
+        kind: multiple
+        prompt: Which checks are part of a professional deployment?
+        options:
+          - text: The build, types and tests pass in continuous integration
+            correct: true
+          - text: Migrations are applied before the new code serves traffic
+            correct: true
+          - text: Each environment has its own variables configured
+            correct: true
+          - text: Testing against the production database from a laptop
+          - text: Turning on `ignoreBuildErrors` so the build does not fail
+        explanation: Each check stops a type of failure before users see it.
+      - id: pipeline
+        kind: order
+        prompt: Put the store's deployment flow in order.
+        steps:
+          - Lint, type checking and tests
+          - Production build
+          - Apply the database migrations
+          - Deploy to a preview environment and run a smoke test
+          - Promote to production
+          - Watch errors and metrics
+        explanation: Each step is a barrier before the change reaches every user.
+      - id: request-order
+        kind: order
+        prompt: Put in order what happens to a request to the store.
+        steps:
+          - "`proxy.ts` runs"
+          - The route is resolved in the app folder
+          - Layouts and the page render on the server
+          - The response is streamed
+          - Tasks scheduled with `after()` run
+        explanation: The proxy goes first and `after()` goes last, once the response has left.
+      - id: proxy-fill
+        kind: fill
+        prompt: In Next.js 16, the file that replaces `middleware.ts` is ____.
+        accept:
+          - proxy.ts
+          - proxy
+          - proxy.js
+        explanation: It exports a `proxy` function and, optionally, a `config.matcher`.
+      - id: public-fill
+        kind: fill
+        prompt: The prefix that exposes an environment variable to the browser is ____.
+        accept:
+          - NEXT_PUBLIC_
+          - NEXT_PUBLIC
+        explanation: Use it only with values that can be public.
+      - id: proxy-node
+        kind: truefalse
+        prompt: In Next.js 16, `proxy.ts` runs on the Node.js runtime by default.
+        answer: true
+        explanation: Unlike the old middleware, proxy uses Node.js by default.
+      - id: ignore-errors
+        kind: truefalse
+        prompt: Turning on `typescript.ignoreBuildErrors` is a good way to unblock an urgent deployment.
+        answer: false
+        explanation: It hides real errors that will reach production; they get fixed, not silenced.
+    intro: The Next.js store goes to production this week. Answer 10 random questions on proxy.ts, environment variables, security headers, observability and deployment.
+    itemsPerAttempt: 10

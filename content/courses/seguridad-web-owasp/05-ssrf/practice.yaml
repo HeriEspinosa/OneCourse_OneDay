@@ -1,0 +1,132 @@
+type: CODE
+shared:
+  language: python
+  entry: check_outbound_url
+  visibleTests:
+    - name: URL permitida
+      args: ['https://api.example.com/v1/rates', [api.example.com, files.example.com]]
+      expected: { allowed: true, reason: ok }
+    - name: Metadatos de la nube por IP
+      args: ['https://169.254.169.254/latest/meta-data', [api.example.com]]
+      expected: { allowed: false, reason: ip-literal }
+    - name: El truco de la arroba
+      args: ['https://api.example.com@evil.com/', [api.example.com]]
+      expected: { allowed: false, reason: credentials }
+    - name: Un dominio que empieza igual
+      args: ['https://api.example.com.evil.com/', [api.example.com]]
+      expected: { allowed: false, reason: host-not-allowed }
+    - name: Mayúsculas y puerto 443 explícito
+      args: ['HTTPS://API.Example.com:443/v1', [api.example.com]]
+      expected: { allowed: true, reason: ok }
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values:
+          - 'https://api.example.com/v1/rates'
+          - 'http://api.example.com/v1'
+          - 'https://files.example.com/report.pdf'
+          - 'https://2130706433/'
+          - 'https://0x7f.0.0.1/'
+          - 'https://[::1]/admin'
+          - 'https://api.example.com:8443/'
+          - 'https://api.example.com:99999/'
+          - 'file:///etc/passwd'
+          - 'https://user:pass@files.example.com/a'
+          - 'https://evil.com/'
+          - 'gopher://api.example.com/'
+      - type: pick
+        values:
+          - [api.example.com, files.example.com]
+          - [api.example.com]
+          - []
+          - [API.EXAMPLE.COM]
+    edgeCases:
+      - args: ['', [api.example.com]]
+      - args: ['https:///nohost', [api.example.com]]
+      - args: ['  https://files.example.com/report.pdf  ', [files.example.com]]
+      - args: ['https://API.example.com/', [Api.Example.com]]
+    reference: |
+      import ipaddress
+      import re
+      from urllib.parse import urlsplit
+
+      NUMERIC_LABEL = re.compile(r"^(0x[0-9a-f]*|\d+)$")
+
+
+      def _looks_like_ip(host):
+          try:
+              ipaddress.ip_address(host)
+              return True
+          except ValueError:
+              return all(NUMERIC_LABEL.match(label) for label in host.split("."))
+
+
+      def check_outbound_url(raw, allowed_hosts):
+          try:
+              parts = urlsplit(raw.strip())
+              port = parts.port
+          except ValueError:
+              return {"allowed": False, "reason": "invalid-url"}
+          if parts.scheme.lower() != "https":
+              reason = "scheme"
+          elif not parts.hostname:
+              reason = "invalid-url"
+          elif parts.username is not None or parts.password is not None:
+              reason = "credentials"
+          elif port not in (None, 443):
+              reason = "port"
+          elif _looks_like_ip(parts.hostname):
+              reason = "ip-literal"
+          elif parts.hostname not in [h.lower() for h in allowed_hosts]:
+              reason = "host-not-allowed"
+          else:
+              reason = "ok"
+          return {"allowed": reason == "ok", "reason": reason}
+content:
+  es:
+    title: El importador de imágenes por URL
+    instructions: |
+      **Contexto:** la aplicación permite importar el logo de una empresa indicando su URL, y el servidor la descarga. En una prueba de intrusión, alguien escribió `http://169.254.169.254/latest/meta-data/` y obtuvo las credenciales de la nube. Antes de cada petición saliente, el servidor debe decidir si la URL es segura.
+
+      Implementa `check_outbound_url(raw, allowed_hosts)`, que devuelve `{"allowed": bool, "reason": str}`. Usa `urllib.parse.urlsplit` sobre el texto sin espacios al principio ni al final y aplica las comprobaciones **en este orden**, devolviendo la primera que falle:
+
+      1. **`invalid-url`** si el análisis o la lectura del puerto lanzan `ValueError`, por ejemplo con un puerto fuera de rango.
+      2. **`scheme`** si el esquema, en minúsculas, no es `https`.
+      3. **`invalid-url`** si no hay nombre de host.
+      4. **`credentials`** si la URL lleva usuario o contraseña (`usuario@host`).
+      5. **`port`** si indica un puerto distinto de 443.
+      6. **`ip-literal`** si el host es una dirección IP según `ipaddress.ip_address`, o si **todas** sus partes separadas por puntos son números decimales o hexadecimales con `0x`, como `2130706433` o `0x7f.0.0.1`.
+      7. **`host-not-allowed`** si el host no coincide exactamente, sin distinguir mayúsculas, con alguno de `allowed_hosts`.
+      8. Si todo pasa, `{"allowed": True, "reason": "ok"}`.
+    starter: |
+      import ipaddress
+      import re
+      from urllib.parse import urlsplit
+
+      def check_outbound_url(raw, allowed_hosts):
+          # Analiza la URL y aplica las comprobaciones en el orden indicado.
+          return {"allowed": False, "reason": "invalid-url"}
+  en:
+    title: The image importer by URL
+    instructions: |
+      **Context:** the application lets you import a company logo by entering its URL, and the server downloads it. In a penetration test, someone entered `http://169.254.169.254/latest/meta-data/` and obtained the cloud credentials. Before every outbound request, the server must decide whether the URL is safe.
+
+      Implement `check_outbound_url(raw, allowed_hosts)`, which returns `{"allowed": bool, "reason": str}`. Use `urllib.parse.urlsplit` on the text with leading and trailing spaces removed, and apply the checks **in this order**, returning the first one that fails:
+
+      1. **`invalid-url`** if parsing or reading the port raises `ValueError`, for example with an out-of-range port.
+      2. **`scheme`** if the scheme, in lowercase, is not `https`.
+      3. **`invalid-url`** if there is no host name.
+      4. **`credentials`** if the URL has a user or password (`user@host`).
+      5. **`port`** if it states a port other than 443.
+      6. **`ip-literal`** if the host is an IP address according to `ipaddress.ip_address`, or if **all** of its dot-separated parts are decimal numbers or hexadecimal numbers with `0x`, such as `2130706433` or `0x7f.0.0.1`.
+      7. **`host-not-allowed`** if the host does not exactly match, case-insensitively, one of `allowed_hosts`.
+      8. If everything passes, `{"allowed": True, "reason": "ok"}`.
+    starter: |
+      import ipaddress
+      import re
+      from urllib.parse import urlsplit
+
+      def check_outbound_url(raw, allowed_hosts):
+          # Parse the URL and apply the checks in the stated order.
+          return {"allowed": False, "reason": "invalid-url"}

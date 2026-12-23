@@ -1,0 +1,353 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: El foro que robaba sesiones
+    items:
+      - id: stored-xss
+        kind: single
+        prompt: Un comentario con `<script>` se guarda y se ejecuta en el navegador de cada persona que abre la página. ¿Qué tipo de ataque es?
+        options:
+          - text: XSS almacenado
+            correct: true
+          - text: Inyección SQL
+          - text: CSRF
+          - text: SSRF
+        explanation: El código malicioso se guarda en el servidor y se sirve a otras personas.
+      - id: dangerous-html
+        kind: single
+        prompt: Hay que mostrar descripciones con formato escritas por usuarios mediante `dangerouslySetInnerHTML`. ¿Qué haces?
+        options:
+          - text: Sanear el HTML con una librería de lista permitida, como DOMPurify, antes de mostrarlo
+            correct: true
+          - text: Quitar la palabra script con un reemplazo de texto
+          - text: Confiar en que los usuarios no escriban código
+          - text: Mostrarlo tal cual dentro de un div
+        explanation: Las listas negras siempre olvidan algún vector; la lista permitida solo deja pasar etiquetas y atributos seguros.
+      - id: js-href
+        kind: single
+        prompt: Los usuarios pueden poner un enlace a su web en el perfil. ¿Qué riesgo hay y cómo lo evitas?
+        options:
+          - text: Un enlace `javascript:` ejecutaría código al pulsarlo; solo se aceptan URLs con esquema http o https
+            correct: true
+          - text: "Ninguno: los enlaces son seguros"
+          - text: Que el enlace sea demasiado largo
+          - text: Que la web enlazada sea lenta
+        explanation: React escapa el texto, pero no valida el esquema de los atributos href.
+      - id: csp
+        kind: single
+        prompt: ¿Qué aporta una Content Security Policy estricta?
+        options:
+          - text: Limita qué scripts puede ejecutar la página, de modo que un XSS que se cuele tenga mucho menos efecto
+            correct: true
+          - text: Cifra las cookies
+          - text: Sustituye la validación en el servidor
+          - text: Acelera la carga de la página
+        explanation: "Es una defensa en profundidad: no corrige el XSS, pero reduce su impacto."
+      - id: unsafe-inline
+        kind: single
+        prompt: ¿Por qué debilita la CSP permitir `unsafe-inline` en `script-src`?
+        options:
+          - text: Porque cualquier script inyectado en el HTML se ejecutaría igualmente
+            correct: true
+          - text: Porque bloquea los scripts propios
+          - text: Porque desactiva HTTPS
+          - text: No la debilita
+        explanation: Con nonces o hashes solo se ejecutan los scripts que el servidor autorizó.
+      - id: csrf
+        kind: single
+        prompt: Una web maliciosa envía un formulario oculto a la tienda y el navegador incluye la cookie de sesión de la víctima. ¿Qué defensa aplicas?
+        options:
+          - text: Cookies con SameSite, un token anti-CSRF en los formularios y comprobar la cabecera Origin
+            correct: true
+          - text: Ocultar el formulario de la tienda
+          - text: Usar contraseñas más largas
+          - text: Cambiar POST por GET
+        explanation: El ataque aprovecha que el navegador adjunta las cookies automáticamente.
+      - id: get-state
+        kind: single
+        prompt: Un enlace `GET /account/delete` borra la cuenta. ¿Qué problema tiene?
+        options:
+          - text: "Las peticiones GET no deben cambiar el estado: cualquier imagen o enlace en otra web podría dispararlo"
+            correct: true
+          - text: Ninguno, GET es más rápido
+          - text: Solo que la URL es larga
+          - text: Que no funciona en móviles
+        explanation: Las acciones que modifican datos usan POST, PUT, PATCH o DELETE con protección CSRF.
+      - id: clickjacking
+        kind: single
+        prompt: Otra web carga tu página de pagos dentro de un iframe invisible para engañar al usuario. ¿Qué cabecera lo impide?
+        options:
+          - text: "`Content-Security-Policy: frame-ancestors 'none'`"
+            correct: true
+          - text: "`Cache-Control: no-store`"
+          - text: "`Accept-Language`"
+          - text: "`Content-Type: text/html`"
+        explanation: frame-ancestors decide quién puede incrustar la página; X-Frame-Options es su equivalente antiguo.
+      - id: cors
+        kind: single
+        prompt: La API responde con `Access-Control-Allow-Origin` igual al Origin recibido, sea cual sea, y permite credenciales. ¿Qué ocurre?
+        options:
+          - text: Cualquier web puede leer datos de la API con la sesión del usuario; hay que usar una lista de orígenes permitidos
+            correct: true
+          - text: Nada, CORS lo bloquea igualmente
+          - text: Mejora la seguridad
+          - text: Solo afecta al rendimiento
+        explanation: Reflejar cualquier origen con credenciales anula la protección de origen del navegador.
+      - id: httponly-why
+        kind: single
+        prompt: Un XSS intenta leer `document.cookie` para robar la sesión. ¿Qué atributo de la cookie lo impide?
+        options:
+          - text: HttpOnly
+            correct: true
+          - text: Path
+          - text: Max-Age
+          - text: Domain
+        explanation: Con HttpOnly, la cookie viaja en las peticiones pero JavaScript no puede leerla.
+      - id: headers-good
+        kind: multiple
+        prompt: ¿Qué cabeceras de seguridad conviene enviar?
+        options:
+          - text: "`Strict-Transport-Security`"
+            correct: true
+          - text: "`X-Content-Type-Options: nosniff`"
+            correct: true
+          - text: "`Content-Security-Policy` con `frame-ancestors`"
+            correct: true
+          - text: "`X-Powered-By` con la versión del framework"
+          - text: "`Access-Control-Allow-Origin` reflejando cualquier origen"
+        explanation: Las cabeceras que revelan versiones solo ayudan al atacante.
+      - id: xss-defenses
+        kind: multiple
+        prompt: ¿Qué medidas protegen frente a XSS?
+        options:
+          - text: Codificar la salida según el contexto
+            correct: true
+          - text: Sanear con lista permitida el HTML de usuarios
+            correct: true
+          - text: Una CSP estricta con nonces
+            correct: true
+          - text: Bloquear la palabra script en los formularios
+          - text: Validar solo en el frontend
+        explanation: La defensa principal es la codificación de salida; las demás son capas adicionales.
+      - id: xss-attack
+        kind: order
+        prompt: Ordena cómo se desarrolla un XSS almacenado.
+        steps:
+          - El atacante publica un comentario con un script
+          - El servidor lo guarda sin sanear
+          - Otra persona abre la página
+          - El navegador ejecuta el script con el origen de la tienda
+          - El script envía datos de la sesión al atacante
+        explanation: El script se ejecuta con los permisos de tu sitio, no del atacante.
+      - id: xss-response
+        kind: order
+        prompt: Ordena la respuesta al incidente de XSS en el foro.
+        steps:
+          - Retirar el contenido malicioso
+          - Corregir la codificación o el saneamiento en el código
+          - Añadir una CSP estricta
+          - Invalidar las sesiones que pudieron robarse
+          - Añadir una prueba que reproduzca el ataque
+        explanation: Primero se contiene, después se corrige la causa y se evita que vuelva.
+      - id: httponly-fill
+        kind: fill
+        prompt: El atributo de cookie que impide que JavaScript la lea es ____.
+        accept:
+          - HttpOnly
+          - httponly
+        explanation: Se combina con Secure y SameSite en las cookies de sesión.
+      - id: frame-fill
+        kind: fill
+        prompt: La directiva de CSP que controla qué sitios pueden incrustar tu página es ____.
+        accept:
+          - frame-ancestors
+        explanation: Con el valor 'none', nadie puede cargar la página en un iframe.
+      - id: react-escape
+        kind: truefalse
+        prompt: React escapa por defecto el texto que se interpola con llaves en JSX.
+        answer: true
+        explanation: Por eso los riesgos aparecen con dangerouslySetInnerHTML, los href y las APIs del DOM.
+      - id: cors-protects
+        kind: truefalse
+        prompt: CORS protege tu servidor de las peticiones de los atacantes.
+        answer: false
+        explanation: CORS es una regla del navegador para leer respuestas de otros orígenes; un atacante con curl la ignora.
+    intro: El foro de clientes de una tienda online acaba de sufrir un robo de sesiones. Responde 10 preguntas al azar sobre XSS, CSRF, CORS y cabeceras de seguridad.
+    itemsPerAttempt: 10
+  en:
+    title: The forum that stole sessions
+    items:
+      - id: stored-xss
+        kind: single
+        prompt: A comment containing `<script>` is saved and runs in the browser of everyone who opens the page. What kind of attack is it?
+        options:
+          - text: Stored XSS
+            correct: true
+          - text: SQL injection
+          - text: CSRF
+          - text: SSRF
+        explanation: The malicious code is stored on the server and served to other people.
+      - id: dangerous-html
+        kind: single
+        prompt: You need to show user-written formatted descriptions through `dangerouslySetInnerHTML`. What do you do?
+        options:
+          - text: Sanitize the HTML with an allowlist library, such as DOMPurify, before showing it
+            correct: true
+          - text: Strip the word script with a text replacement
+          - text: Trust that users will not write code
+          - text: Show it as is inside a div
+        explanation: Blocklists always miss some vector; an allowlist only lets safe tags and attributes through.
+      - id: js-href
+        kind: single
+        prompt: Users can add a link to their website on their profile. What is the risk, and how do you avoid it?
+        options:
+          - text: A `javascript:` link would run code when clicked; only URLs with the http or https scheme are accepted
+            correct: true
+          - text: "None: links are safe"
+          - text: That the link is too long
+          - text: That the linked website is slow
+        explanation: React escapes text, but it does not validate the scheme of href attributes.
+      - id: csp
+        kind: single
+        prompt: What does a strict Content Security Policy add?
+        options:
+          - text: It limits which scripts the page can run, so an XSS that slips through has far less effect
+            correct: true
+          - text: It encrypts cookies
+          - text: It replaces server-side validation
+          - text: It speeds up page loading
+        explanation: "It is defense in depth: it does not fix the XSS, but it reduces its impact."
+      - id: unsafe-inline
+        kind: single
+        prompt: Why does allowing `unsafe-inline` in `script-src` weaken the CSP?
+        options:
+          - text: Because any script injected into the HTML would still run
+            correct: true
+          - text: Because it blocks your own scripts
+          - text: Because it disables HTTPS
+          - text: It does not weaken it
+        explanation: With nonces or hashes, only the scripts the server authorized run.
+      - id: csrf
+        kind: single
+        prompt: A malicious site submits a hidden form to the store, and the browser includes the victim's session cookie. Which defense do you apply?
+        options:
+          - text: SameSite cookies, an anti-CSRF token in forms and checking the Origin header
+            correct: true
+          - text: Hiding the store's form
+          - text: Using longer passwords
+          - text: Switching POST to GET
+        explanation: The attack exploits the browser attaching cookies automatically.
+      - id: get-state
+        kind: single
+        prompt: A `GET /account/delete` link deletes the account. What is wrong with it?
+        options:
+          - text: "GET requests must not change state: any image or link on another site could trigger it"
+            correct: true
+          - text: Nothing, GET is faster
+          - text: Only that the URL is long
+          - text: That it does not work on phones
+        explanation: Actions that modify data use POST, PUT, PATCH or DELETE with CSRF protection.
+      - id: clickjacking
+        kind: single
+        prompt: Another site loads your payment page inside an invisible iframe to trick the user. Which header prevents it?
+        options:
+          - text: "`Content-Security-Policy: frame-ancestors 'none'`"
+            correct: true
+          - text: "`Cache-Control: no-store`"
+          - text: "`Accept-Language`"
+          - text: "`Content-Type: text/html`"
+        explanation: frame-ancestors decides who can embed the page; X-Frame-Options is its older equivalent.
+      - id: cors
+        kind: single
+        prompt: The API responds with `Access-Control-Allow-Origin` equal to whatever Origin it receives and allows credentials. What happens?
+        options:
+          - text: Any website can read API data with the user's session; you need an allowlist of origins
+            correct: true
+          - text: Nothing, CORS blocks it anyway
+          - text: It improves security
+          - text: It only affects performance
+        explanation: Reflecting any origin with credentials cancels the browser's origin protection.
+      - id: httponly-why
+        kind: single
+        prompt: An XSS tries to read `document.cookie` to steal the session. Which cookie attribute prevents it?
+        options:
+          - text: HttpOnly
+            correct: true
+          - text: Path
+          - text: Max-Age
+          - text: Domain
+        explanation: With HttpOnly, the cookie travels with requests, but JavaScript cannot read it.
+      - id: headers-good
+        kind: multiple
+        prompt: Which security headers should you send?
+        options:
+          - text: "`Strict-Transport-Security`"
+            correct: true
+          - text: "`X-Content-Type-Options: nosniff`"
+            correct: true
+          - text: "`Content-Security-Policy` with `frame-ancestors`"
+            correct: true
+          - text: "`X-Powered-By` with the framework version"
+          - text: "`Access-Control-Allow-Origin` reflecting any origin"
+        explanation: Headers that reveal versions only help the attacker.
+      - id: xss-defenses
+        kind: multiple
+        prompt: Which measures protect against XSS?
+        options:
+          - text: Encoding output according to its context
+            correct: true
+          - text: Sanitizing user HTML with an allowlist
+            correct: true
+          - text: A strict CSP with nonces
+            correct: true
+          - text: Blocking the word script in forms
+          - text: Validating only on the frontend
+        explanation: The main defense is output encoding; the others are additional layers.
+      - id: xss-attack
+        kind: order
+        prompt: Put the steps of a stored XSS in order.
+        steps:
+          - The attacker posts a comment containing a script
+          - The server stores it without sanitizing
+          - Someone else opens the page
+          - The browser runs the script with the store's origin
+          - The script sends session data to the attacker
+        explanation: The script runs with your site's permissions, not the attacker's.
+      - id: xss-response
+        kind: order
+        prompt: Put the response to the forum XSS incident in order.
+        steps:
+          - Remove the malicious content
+          - Fix the encoding or sanitization in the code
+          - Add a strict CSP
+          - Invalidate the sessions that may have been stolen
+          - Add a test that reproduces the attack
+        explanation: First you contain, then you fix the cause and keep it from coming back.
+      - id: httponly-fill
+        kind: fill
+        prompt: The cookie attribute that prevents JavaScript from reading it is ____.
+        accept:
+          - HttpOnly
+          - httponly
+        explanation: It is combined with Secure and SameSite on session cookies.
+      - id: frame-fill
+        kind: fill
+        prompt: The CSP directive that controls which sites can embed your page is ____.
+        accept:
+          - frame-ancestors
+        explanation: With the value 'none', nobody can load the page in an iframe.
+      - id: react-escape
+        kind: truefalse
+        prompt: React escapes text interpolated with curly braces in JSX by default.
+        answer: true
+        explanation: That is why the risks show up with dangerouslySetInnerHTML, hrefs and DOM APIs.
+      - id: cors-protects
+        kind: truefalse
+        prompt: CORS protects your server from attackers' requests.
+        answer: false
+        explanation: CORS is a browser rule for reading responses from other origins; an attacker using curl ignores it.
+    intro: An online store's customer forum has just suffered session theft. Answer 10 random questions on XSS, CSRF, CORS and security headers.
+    itemsPerAttempt: 10

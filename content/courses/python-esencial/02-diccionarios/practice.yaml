@@ -14,8 +14,14 @@ shared:
       args:
         - - { customer: Marta, total: 40, status: pending }
       expected: {}
+    - name: Los decimales se redondean al final
+      args:
+        - - { customer: Ana, total: 0.1, status: paid }
+          - { customer: Ana, total: 0.2, status: paid }
+          - { customer: Luis, total: 10, status: pending }
+      expected: { Ana: 0.3 }
   hidden:
-    count: 10
+    count: 12
     args:
       - type: array
         minLength: 0
@@ -29,6 +35,7 @@ shared:
     edgeCases:
       - args: [[]]
       - args: [[{ customer: Ana, total: 0.1, status: paid }, { customer: Ana, total: 0.2, status: paid }]]
+      - args: [[{ customer: Diego, total: 19.99, status: paid }, { customer: Diego, total: 19.99, status: paid }, { customer: Diego, total: 19.99, status: cancelled }]]
     reference: |
       def paid_totals(orders):
           totals = {}
@@ -41,6 +48,8 @@ content:
   es:
     title: Total pagado por cliente
     instructions: |
+      **Contexto:** comercial prepara descuentos de fidelidad según lo que cada cliente pagó en el mes, pero el informe actual suma también los pedidos cancelados y pendientes y no cuadra con contabilidad.
+
       Escribe `paid_totals(orders)`. Recibe una lista de pedidos, cada uno un diccionario con `customer`, `total` y `status` (`'paid'`, `'pending'` o `'cancelled'`).
 
       Devuelve un diccionario **cliente → total pagado**, sumando solo los pedidos con estado `'paid'` y **redondeando a 2 decimales**. Los clientes sin pedidos pagados no aparecen.
@@ -54,6 +63,8 @@ content:
   en:
     title: Total paid per customer
     instructions: |
+      **Context:** sales is preparing loyalty discounts based on what each customer paid this month, but the current report also adds up canceled and pending orders and does not match accounting.
+
       Write `paid_totals(orders)`. It takes a list of orders, each a dictionary with `customer`, `total` and `status` (`'paid'`, `'pending'` or `'cancelled'`).
 
       Return a dictionary **customer → total paid**, adding only orders with status `'paid'` and **rounding to 2 decimals**. Customers with no paid orders do not appear.

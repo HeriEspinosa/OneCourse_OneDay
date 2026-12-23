@@ -1,0 +1,139 @@
+type: CODE
+shared:
+  language: python
+  entry: lint_chart
+  visibleTests:
+    - name: Gráfico de barras limpio sin hallazgos
+      args: [{ type: bar, title: Ventas por región, values: [120, 95, 80], y_min: 0, colors: ['#0072B2'], background: '#FFFFFF', text_color: '#333333' }]
+      expected: []
+    - name: Eje truncado y colores sin contraste
+      args: [{ type: bar, title: Ventas, values: [120, 95, 80], y_min: 60, colors: ['#FFD700'], background: '#FFFFFF', text_color: '#AAAAAA' }]
+      expected: [BASELINE, MARK_CONTRAST, TEXT_CONTRAST]
+    - name: Pastel en 3D con demasiados sectores
+      args: [{ type: pie, title: Cuota de mercado, values: [30, 25, 15, 10, 10, 6, 4], effects_3d: true, colors: ['#D55E00'] }]
+      expected: [3D, PIE_SLICES]
+    - name: Líneas enredadas, doble eje y título vacío
+      args: [{ type: line, title: '  ', values: [1, 2, 3], series: 8, dual_axis: true, colors: ['#0072B2'], background: '#000', text_color: '#fff' }]
+      expected: [DUAL_AXIS, SPAGHETTI, TITLE]
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values:
+          - { type: bar, title: Ventas por región, values: [120, 95, 80], y_min: 0, colors: ['#0072B2'], background: '#FFFFFF', text_color: '#333333' }
+          - { type: bar, title: Ventas, values: [120, 95, 80], y_min: 60, colors: ['#FFD700'], background: '#FFFFFF', text_color: '#AAAAAA' }
+          - { type: pie, title: Cuota, values: [30, 25, 15, 10, 10, 6, 4], effects_3d: true, colors: ['#D55E00'] }
+          - { type: pie, title: Cuota, values: [50, 30, 15], colors: ['#0072B2', '#E69F00', '#009E73'] }
+          - { type: line, title: '  ', values: [1, 2, 3], series: 8, dual_axis: true, colors: ['#0072B2'], background: '#000', text_color: '#fff' }
+          - { type: area, title: Usuarios, values: [-5, 10], y_min: -10, colors: ['#56B4E9'] }
+          - { type: line, title: Tendencia, values: [5, 6], series: 5, colors: ['#767676'], text_color: '#767676' }
+          - { type: pie, title: Mix, values: [33.3, 33.3, 33.3], colors: ['#999999'], background: '#FFFFFF' }
+          - { type: area, title: Stock, values: [40, 42], y_min: 35, colors: ['#009E73'], background: '#1A1A1A', text_color: '#F0F0F0' }
+    edgeCases:
+      - args: [{ type: scatter, title: Precio frente a demanda, values: [3, 4], y_min: 2, colors: ['#0072b2', rojo] }]
+      - args: [{ type: bar, values: [1], colors: [] }]
+      - args: [{ type: bar, title: Margen, values: [2, 3], colors: ['#0072B2'], background: '#FFFFFF', text_color: '#12345' }]
+      - args: [{ type: pie, title: Mix, values: [33.3, 33.3, 33.3], colors: ['#999999'], background: '#FFFFFF' }]
+    reference: |
+      def lint_chart(spec):
+          def parse_hex(value):
+              if not isinstance(value, str) or not value.startswith("#"):
+                  return None
+              digits = value[1:]
+              if len(digits) == 3:
+                  digits = "".join(ch * 2 for ch in digits)
+              if len(digits) != 6:
+                  return None
+              try:
+                  return [int(digits[i:i + 2], 16) for i in (0, 2, 4)]
+              except ValueError:
+                  return None
+
+          def luminance(rgb):
+              channels = []
+              for value in rgb:
+                  c = value / 255
+                  channels.append(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
+              return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+
+          def contrast(a, b):
+              high, low = sorted([luminance(a), luminance(b)], reverse=True)
+              return (high + 0.05) / (low + 0.05)
+
+          issues = set()
+          kind = spec.get("type")
+          values = spec.get("values", [])
+          if not str(spec.get("title", "")).strip():
+              issues.add("TITLE")
+          y_min = spec.get("y_min")
+          if kind in ("bar", "area") and y_min is not None and y_min > 0:
+              issues.add("BASELINE")
+          if spec.get("dual_axis"):
+              issues.add("DUAL_AXIS")
+          if spec.get("effects_3d"):
+              issues.add("3D")
+          if kind == "pie":
+              if len(values) > 5:
+                  issues.add("PIE_SLICES")
+              if abs(sum(values) - 100) > 0.5:
+                  issues.add("PIE_SUM")
+          if kind == "line" and spec.get("series", 1) > 5:
+              issues.add("SPAGHETTI")
+          background = parse_hex(spec.get("background", "#FFFFFF"))
+          text = parse_hex(spec.get("text_color", "#000000"))
+          marks = [parse_hex(color) for color in spec.get("colors", [])]
+          if background is None or text is None or None in marks:
+              issues.add("BAD_COLOR")
+          if background is not None:
+              if text is not None and contrast(text, background) < 4.5:
+                  issues.add("TEXT_CONTRAST")
+              if any(mark is not None and contrast(mark, background) < 3 for mark in marks):
+                  issues.add("MARK_CONTRAST")
+          return sorted(issues)
+content:
+  es:
+    title: El revisor automático de gráficos
+    instructions: |
+      **Contexto:** el equipo de analítica publica más de 200 gráficos al mes en informes y dashboards. En la última auditoría aparecieron barras con el eje recortado, pasteles de nueve sectores y textos grises ilegibles sobre fondo blanco. Antes de cada publicación, la herramienta de informes exporta una especificación de cada gráfico, y te piden un revisor automático que la bloquee si incumple la guía de estilo.
+
+      Implementa `lint_chart(spec)`, que recibe un diccionario y devuelve la **lista de códigos de incidencia ordenada alfabéticamente y sin repetir** (lista vacía si el gráfico está bien). Las claves posibles son `type` (`bar`, `line`, `pie`, `area` o `scatter`), `title`, `values`, `y_min`, `series`, `dual_axis`, `effects_3d`, `colors`, `background` y `text_color`; cualquiera puede faltar.
+
+      **Reglas:**
+
+      1. `TITLE`: falta el título o solo contiene espacios.
+      2. `BASELINE`: un gráfico `bar` o `area` tiene `y_min` mayor que 0 (las barras y áreas codifican longitud y deben partir de cero).
+      3. `DUAL_AXIS`: `dual_axis` es verdadero. `3D`: `effects_3d` es verdadero.
+      4. `PIE_SLICES`: un `pie` tiene más de 5 valores. `PIE_SUM`: sus valores no suman 100 con una tolerancia de ±0,5.
+      5. `SPAGHETTI`: un `line` tiene `series` mayor que 5 (si falta, cuenta como 1).
+      6. Colores en hexadecimal `#RGB` o `#RRGGBB`, sin distinguir mayúsculas. `background` vale `#FFFFFF` y `text_color` vale `#000000` si faltan. Si algún color no es válido, añade `BAD_COLOR` y no lo uses para medir contraste.
+      7. Calcula el contraste WCAG: cada canal `c = v/255` se linealiza como `c/12.92` si `c ≤ 0.04045`, o `((c+0.055)/1.055)^2.4` si no. La luminancia es `0.2126 R + 0.7152 G + 0.0722 B` y el contraste es `(L_clara + 0.05) / (L_oscura + 0.05)`.
+      8. `TEXT_CONTRAST`: el texto tiene un contraste menor que 4,5:1 con el fondo. `MARK_CONTRAST`: algún color de `colors` tiene un contraste menor que 3:1 con el fondo.
+    starter: |
+      def lint_chart(spec):
+          # Revisa cada regla de la guía de estilo, acumula los códigos
+          # en un conjunto y devuélvelos ordenados alfabéticamente.
+          issues = set()
+          return sorted(issues)
+  en:
+    title: The automatic chart reviewer
+    instructions: |
+      **Context:** the analytics team publishes more than 200 charts a month in reports and dashboards. The last audit found bars with a cropped axis, nine-slice pie charts and unreadable gray text on white backgrounds. Before each release, the reporting tool exports a specification of every chart, and you are asked for an automatic reviewer that blocks it if it breaks the style guide.
+
+      Implement `lint_chart(spec)`, which takes a dictionary and returns the **list of issue codes sorted alphabetically with no duplicates** (an empty list if the chart is fine). The possible keys are `type` (`bar`, `line`, `pie`, `area` or `scatter`), `title`, `values`, `y_min`, `series`, `dual_axis`, `effects_3d`, `colors`, `background` and `text_color`; any of them may be missing.
+
+      **Rules:**
+
+      1. `TITLE`: the title is missing or contains only spaces.
+      2. `BASELINE`: a `bar` or `area` chart has `y_min` greater than 0 (bars and areas encode length and must start at zero).
+      3. `DUAL_AXIS`: `dual_axis` is true. `3D`: `effects_3d` is true.
+      4. `PIE_SLICES`: a `pie` has more than 5 values. `PIE_SUM`: its values do not add up to 100 within a ±0.5 tolerance.
+      5. `SPAGHETTI`: a `line` has `series` greater than 5 (if missing, it counts as 1).
+      6. Colors are hexadecimal `#RGB` or `#RRGGBB`, case-insensitive. `background` defaults to `#FFFFFF` and `text_color` to `#000000` when missing. If any color is invalid, add `BAD_COLOR` and do not use it to measure contrast.
+      7. Compute WCAG contrast: each channel `c = v/255` is linearized as `c/12.92` if `c ≤ 0.04045`, or `((c+0.055)/1.055)^2.4` otherwise. Luminance is `0.2126 R + 0.7152 G + 0.0722 B`, and contrast is `(L_lighter + 0.05) / (L_darker + 0.05)`.
+      8. `TEXT_CONTRAST`: the text has a contrast below 4.5:1 against the background. `MARK_CONTRAST`: any color in `colors` has a contrast below 3:1 against the background.
+    starter: |
+      def lint_chart(spec):
+          # Check each style-guide rule, collect the codes in a set
+          # and return them sorted alphabetically.
+          issues = set()
+          return sorted(issues)

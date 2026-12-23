@@ -1,38 +1,43 @@
 type: QUIZ
 settings:
-  minTimeSec: 30
+  passThreshold: 0.8
+  minTimeSec: 90
 content:
   es:
     title: ¿Efecto, cálculo o evento?
-    intro: Cada caso viene de una revisión de código real.
-    itemsPerAttempt: 5
+    intro: Responde 10 preguntas al azar sobre cuándo usar efectos, su limpieza, sus dependencias y las alternativas.
+    itemsPerAttempt: 10
     items:
       - id: derived-total
         kind: single
-        prompt: 'Un componente guarda `items` en estado y quiere mostrar el total. ¿Qué haces?'
+        prompt: Un componente guarda `items` en estado y quiere mostrar el total. ¿Qué haces?
         options:
-          - { text: 'Calcular `items.reduce(...)` durante el render', correct: true }
-          - { text: 'Un `useEffect` que haga `setTotal` cuando cambien los items' }
-          - { text: 'Guardar el total en otra variable de estado y actualizar ambas' }
-          - { text: 'Un `setInterval` que recalcule cada segundo' }
+          - text: Calcular `items.reduce(...)` durante el render
+            correct: true
+          - text: Un `useEffect` que haga `setTotal` cuando cambien los items
+          - text: Guardar el total en otra variable de estado y actualizar ambas
+          - text: Un `setInterval` que recalcule cada segundo
         explanation: Lo que se deriva de props o estado se calcula al renderizar; un efecto añade un render extra.
       - id: submit
         kind: single
         prompt: Al pulsar «Comprar» hay que enviar el pedido a la API y mostrar un aviso. ¿Dónde va esa lógica?
         options:
-          - { text: 'En el manejador del evento `onSubmit` o en una Action', correct: true }
-          - { text: 'En un efecto que observa una variable `submitted`' }
-          - { text: 'En el cuerpo del componente' }
-          - { text: 'En la función de limpieza del efecto' }
+          - text: En el manejador del evento `onSubmit` o en una Action
+            correct: true
+          - text: En un efecto que observa una variable `submitted`
+          - text: En el cuerpo del componente
+          - text: En la función de limpieza del efecto
         explanation: Las consecuencias de una interacción concreta pertenecen al evento, no a un efecto.
       - id: real-effects
         kind: multiple
         prompt: ¿Qué casos SÍ justifican un `useEffect`?
         options:
-          - { text: 'Conectarse a un chat por WebSocket según la sala elegida', correct: true }
-          - { text: 'Suscribirse a `window.matchMedia` para el modo oscuro', correct: true }
-          - { text: 'Filtrar una lista según el texto del buscador' }
-          - { text: 'Enviar analítica cuando el usuario pulsa un botón' }
+          - text: Conectarse a un chat por WebSocket según la sala elegida
+            correct: true
+          - text: Suscribirse a `window.matchMedia` para el modo oscuro
+            correct: true
+          - text: Filtrar una lista según el texto del buscador
+          - text: Enviar analítica cuando el usuario pulsa un botón
         explanation: Los efectos sincronizan con sistemas externos; filtrar es cálculo y el clic es un evento.
       - id: cleanup
         kind: truefalse
@@ -41,58 +46,168 @@ content:
         explanation: Si la doble ejecución rompe algo, a tu efecto le falta la función de limpieza.
       - id: deps
         kind: single
-        prompt: 'Un efecto usa `roomId` y `serverUrl` (ambos props). ¿Cuál es su array de dependencias correcto?'
+        prompt: Un efecto usa `roomId` y `serverUrl` (ambos props). ¿Cuál es su array de dependencias correcto?
         options:
-          - { text: '`[roomId, serverUrl]`', correct: true }
-          - { text: '`[]`, para que solo se ejecute una vez' }
-          - { text: '`[roomId]`, el otro casi no cambia' }
-          - { text: 'Ninguno, y desactivar el linter' }
+          - text: "`[roomId, serverUrl]`"
+            correct: true
+          - text: "`[]`, para que solo se ejecute una vez"
+          - text: "`[roomId]`, el otro casi no cambia"
+          - text: Ninguno, y desactivar el linter
         explanation: Todos los valores reactivos que lee el efecto deben estar en sus dependencias.
       - id: reset-key
         kind: single
-        prompt: 'Un formulario de perfil debe reiniciar su estado cuando cambias de usuario. ¿Cuál es la forma más limpia?'
+        prompt: Un formulario de perfil debe reiniciar su estado cuando cambias de usuario. ¿Cuál es la forma más limpia?
         options:
-          - { text: 'Renderizarlo con `key={userId}`', correct: true }
-          - { text: 'Un efecto que ponga todos los campos en blanco al cambiar `userId`' }
-          - { text: 'Recargar la página' }
-          - { text: 'Guardar los campos en una variable global' }
+          - text: Renderizarlo con `key={userId}`
+            correct: true
+          - text: Un efecto que ponga todos los campos en blanco al cambiar `userId`
+          - text: Recargar la página
+          - text: Guardar los campos en una variable global
         explanation: Cambiar la key hace que React cree una instancia nueva con estado nuevo.
       - id: race
         kind: truefalse
-        prompt: 'Si un efecto hace `fetch` según `query`, una respuesta lenta de una búsqueda anterior puede sobrescribir la más reciente si no la ignoras en la limpieza.'
+        prompt: Si un efecto hace `fetch` según `query`, una respuesta lenta de una búsqueda anterior puede sobrescribir la más reciente si no la ignoras en la limpieza.
         answer: true
         explanation: El patrón `let ignore = false` con limpieza evita esa condición de carrera.
+      - id: strict-double
+        kind: single
+        prompt: En desarrollo, el chat se conecta, se desconecta y se vuelve a conectar al montar. ¿Qué significa?
+        options:
+          - text: Es StrictMode comprobando que el efecto tiene una limpieza correcta
+            correct: true
+          - text: Hay un error grave en el servidor de chat
+          - text: React está duplicando usuarios
+          - text: Hay que quitar StrictMode
+        explanation: Si con ese ciclo todo funciona, el efecto también funcionará cuando el componente se monte y desmonte de verdad.
+      - id: effect-event
+        kind: single
+        prompt: Un efecto conecta al chat según `roomId` y, al recibir un mensaje, muestra una notificación con el `theme` actual. No quieres reconectar al cambiar de tema. ¿Qué usas?
+        options:
+          - text: "`useEffectEvent` para la lógica que lee `theme`"
+            correct: true
+          - text: Quitar `theme` de las dependencias y silenciar el linter
+          - text: Un segundo efecto que copie `theme` a una variable global
+          - text: Reconectar en cada cambio de tema
+        explanation: useEffectEvent separa la lógica no reactiva sin engañar al linter.
+      - id: abort
+        kind: single
+        prompt: ¿Qué aporta `AbortController` en un efecto que pide datos?
+        options:
+          - text: Cancela la petición anterior cuando cambian las dependencias o se desmonta el componente
+            correct: true
+          - text: Acelera la respuesta del servidor
+          - text: Guarda los datos en caché
+          - text: Evita escribir la limpieza
+        explanation: Además de ignorar la respuesta antigua, libera la conexión.
+      - id: analytics
+        kind: single
+        prompt: ¿Cuál de estos casos es un uso legítimo de `useEffect`?
+        options:
+          - text: Registrar en analítica que se mostró la página de un producto
+            correct: true
+          - text: Calcular el precio con IVA a partir del precio
+          - text: Enviar un formulario cuando el usuario pulsa el botón
+          - text: Copiar una prop al estado
+        explanation: Sincronizar con un sistema externo al mostrarse es justo para lo que sirve un efecto.
+      - id: notify-parent
+        kind: single
+        prompt: Un componente hijo debe avisar al padre cuando cambia su valor interno. ¿Cómo?
+        options:
+          - text: Llamar a la función del padre en el mismo manejador del evento que cambia el valor
+            correct: true
+          - text: Un efecto que observe el valor y llame al padre
+          - text: Modificar las props del padre
+          - text: Una variable global
+        explanation: En el mismo evento ambos se actualizan juntos, sin renders intermedios.
+      - id: interval
+        kind: multiple
+        prompt: Un componente muestra un reloj con `setInterval`. ¿Qué necesita su efecto?
+        options:
+          - text: Devolver una limpieza con `clearInterval`
+            correct: true
+          - text: Declarar las dependencias que use
+            correct: true
+          - text: Guardar el intervalo en una variable global
+          - text: Ejecutarse en cada render sin dependencias
+        explanation: Sin limpieza, cada montaje añade un intervalo nuevo que sigue vivo.
+      - id: linter
+        kind: single
+        prompt: El linter avisa de que falta una dependencia y alguien propone silenciarlo con un comentario. ¿Qué haces?
+        options:
+          - text: "Revisar el diseño: añadir la dependencia, mover la lógica o usar useEffectEvent"
+            correct: true
+          - text: "Silenciarlo: el linter se equivoca a menudo"
+          - text: Quitar todas las dependencias
+          - text: Desactivar la regla en todo el proyecto
+        explanation: Silenciarlo esconde valores antiguos dentro del efecto, un error difícil de encontrar.
+      - id: effect-lifecycle
+        kind: order
+        prompt: Ordena el ciclo de un efecto cuando cambia una dependencia.
+        steps:
+          - El componente se renderiza con el nuevo valor
+          - React aplica los cambios y el navegador pinta
+          - React ejecuta la limpieza del efecto anterior
+          - React ejecuta el efecto con el nuevo valor
+        explanation: La limpieza del efecto anterior siempre va antes del nuevo efecto.
+      - id: refactor-effects
+        kind: order
+        prompt: Ordena una revisión de un componente con demasiados efectos.
+        steps:
+          - Listar los efectos y qué hace cada uno
+          - Mover los cálculos derivados al render
+          - Mover la lógica de acciones del usuario a los manejadores
+          - Sustituir los reinicios de estado por una key
+          - Dejar solo los efectos que sincronizan con sistemas externos, con limpieza
+        explanation: Lo que queda al final son efectos con una razón clara de existir.
+      - id: cleanup-fill
+        kind: fill
+        prompt: La función que devuelve un efecto para deshacer lo que hizo se llama función de ____.
+        accept:
+          - limpieza
+          - cleanup
+        explanation: Cierra conexiones, cancela temporizadores y elimina suscripciones.
+      - id: deps-fill
+        kind: fill
+        prompt: La lista de valores reactivos que usa un efecto se llama array de ____.
+        accept:
+          - dependencias
+          - dependencies
+        explanation: Cuando cambia cualquiera de ellos, el efecto se vuelve a sincronizar.
   en:
     title: Effect, computation or event?
-    intro: Each case comes from a real code review.
-    itemsPerAttempt: 5
+    intro: Answer 10 random questions on when to use effects, their cleanup, their dependencies, and the alternatives.
+    itemsPerAttempt: 10
     items:
       - id: derived-total
         kind: single
-        prompt: 'A component keeps `items` in state and wants to show the total. What do you do?'
+        prompt: A component keeps `items` in state and wants to show the total. What do you do?
         options:
-          - { text: 'Compute `items.reduce(...)` during render', correct: true }
-          - { text: 'A `useEffect` that calls `setTotal` when items change' }
-          - { text: 'Store the total in another state variable and update both' }
-          - { text: 'A `setInterval` that recomputes every second' }
+          - text: Compute `items.reduce(...)` during render
+            correct: true
+          - text: A `useEffect` that calls `setTotal` when items change
+          - text: Store the total in another state variable and update both
+          - text: A `setInterval` that recomputes every second
         explanation: Anything derived from props or state is computed while rendering; an effect adds an extra render.
       - id: submit
         kind: single
         prompt: Clicking "Buy" must send the order to the API and show a notice. Where does that logic go?
         options:
-          - { text: 'In the `onSubmit` event handler or in an Action', correct: true }
-          - { text: 'In an effect that watches a `submitted` variable' }
-          - { text: 'In the component body' }
-          - { text: 'In the effect''s cleanup function' }
+          - text: In the `onSubmit` event handler or in an Action
+            correct: true
+          - text: In an effect that watches a `submitted` variable
+          - text: In the component body
+          - text: In the effect's cleanup function
         explanation: The consequences of a specific interaction belong to the event, not to an effect.
       - id: real-effects
         kind: multiple
         prompt: Which cases DO justify a `useEffect`?
         options:
-          - { text: 'Connecting to a chat over WebSocket for the selected room', correct: true }
-          - { text: 'Subscribing to `window.matchMedia` for dark mode', correct: true }
-          - { text: 'Filtering a list by the search text' }
-          - { text: 'Sending analytics when the user clicks a button' }
+          - text: Connecting to a chat over WebSocket for the selected room
+            correct: true
+          - text: Subscribing to `window.matchMedia` for dark mode
+            correct: true
+          - text: Filtering a list by the search text
+          - text: Sending analytics when the user clicks a button
         explanation: Effects synchronize with external systems; filtering is computation and the click is an event.
       - id: cleanup
         kind: truefalse
@@ -101,24 +216,130 @@ content:
         explanation: If running twice breaks something, your effect is missing its cleanup function.
       - id: deps
         kind: single
-        prompt: 'An effect uses `roomId` and `serverUrl` (both props). What is its correct dependency array?'
+        prompt: An effect uses `roomId` and `serverUrl` (both props). What is its correct dependency array?
         options:
-          - { text: '`[roomId, serverUrl]`', correct: true }
-          - { text: '`[]`, so it only runs once' }
-          - { text: '`[roomId]`, the other one barely changes' }
-          - { text: 'None, and disable the linter' }
+          - text: "`[roomId, serverUrl]`"
+            correct: true
+          - text: "`[]`, so it only runs once"
+          - text: "`[roomId]`, the other one barely changes"
+          - text: None, and disable the linter
         explanation: Every reactive value the effect reads must be among its dependencies.
       - id: reset-key
         kind: single
-        prompt: 'A profile form must reset its state when you switch users. What is the cleanest way?'
+        prompt: A profile form must reset its state when you switch users. What is the cleanest way?
         options:
-          - { text: 'Render it with `key={userId}`', correct: true }
-          - { text: 'An effect that blanks every field when `userId` changes' }
-          - { text: 'Reload the page' }
-          - { text: 'Keep the fields in a global variable' }
+          - text: Render it with `key={userId}`
+            correct: true
+          - text: An effect that blanks every field when `userId` changes
+          - text: Reload the page
+          - text: Keep the fields in a global variable
         explanation: Changing the key makes React create a new instance with fresh state.
       - id: race
         kind: truefalse
-        prompt: 'If an effect calls `fetch` based on `query`, a slow response from an earlier search can overwrite the latest one unless you ignore it in the cleanup.'
+        prompt: If an effect calls `fetch` based on `query`, a slow response from an earlier search can overwrite the latest one unless you ignore it in the cleanup.
         answer: true
         explanation: The `let ignore = false` pattern with a cleanup avoids that race condition.
+      - id: strict-double
+        kind: single
+        prompt: In development, the chat connects, disconnects, and reconnects on mount. What does that mean?
+        options:
+          - text: It is StrictMode checking that the effect has a correct cleanup
+            correct: true
+          - text: There is a serious error in the chat server
+          - text: React is duplicating users
+          - text: StrictMode must be removed
+        explanation: If everything works through that cycle, the effect will also work when the component really mounts and unmounts.
+      - id: effect-event
+        kind: single
+        prompt: An effect connects to the chat based on `roomId` and, when a message arrives, shows a notification with the current `theme`. You do not want to reconnect when the theme changes. What do you use?
+        options:
+          - text: "`useEffectEvent` for the logic that reads `theme`"
+            correct: true
+          - text: Remove `theme` from the dependencies and silence the linter
+          - text: A second effect that copies `theme` into a global variable
+          - text: Reconnect on every theme change
+        explanation: useEffectEvent separates non-reactive logic without fooling the linter.
+      - id: abort
+        kind: single
+        prompt: What does `AbortController` add to an effect that fetches data?
+        options:
+          - text: It cancels the previous request when dependencies change or the component unmounts
+            correct: true
+          - text: It speeds up the server's response
+          - text: It caches the data
+          - text: It avoids writing the cleanup
+        explanation: Besides ignoring the old response, it frees the connection.
+      - id: analytics
+        kind: single
+        prompt: Which of these cases is a legitimate use of `useEffect`?
+        options:
+          - text: Logging to analytics that a product page was shown
+            correct: true
+          - text: Computing the price with tax from the price
+          - text: Submitting a form when the user clicks the button
+          - text: Copying a prop into state
+        explanation: Synchronizing with an external system when shown is exactly what an effect is for.
+      - id: notify-parent
+        kind: single
+        prompt: A child component must notify its parent when its internal value changes. How?
+        options:
+          - text: Call the parent's function in the same event handler that changes the value
+            correct: true
+          - text: An effect that watches the value and calls the parent
+          - text: Modify the parent's props
+          - text: A global variable
+        explanation: In the same event both update together, with no intermediate renders.
+      - id: interval
+        kind: multiple
+        prompt: A component shows a clock with `setInterval`. What does its effect need?
+        options:
+          - text: To return a cleanup with `clearInterval`
+            correct: true
+          - text: To declare the dependencies it uses
+            correct: true
+          - text: To store the interval in a global variable
+          - text: To run on every render without dependencies
+        explanation: Without cleanup, each mount adds a new interval that stays alive.
+      - id: linter
+        kind: single
+        prompt: The linter warns about a missing dependency, and someone proposes silencing it with a comment. What do you do?
+        options:
+          - text: "Review the design: add the dependency, move the logic, or use useEffectEvent"
+            correct: true
+          - text: "Silence it: the linter is often wrong"
+          - text: Remove every dependency
+          - text: Disable the rule for the whole project
+        explanation: Silencing it hides stale values inside the effect, a bug that is hard to find.
+      - id: effect-lifecycle
+        kind: order
+        prompt: Put in order an effect's cycle when a dependency changes.
+        steps:
+          - The component renders with the new value
+          - React applies the changes and the browser paints
+          - React runs the previous effect's cleanup
+          - React runs the effect with the new value
+        explanation: The previous effect's cleanup always comes before the new effect.
+      - id: refactor-effects
+        kind: order
+        prompt: Put in order a review of a component with too many effects.
+        steps:
+          - List the effects and what each one does
+          - Move derived computations into render
+          - Move user-action logic into handlers
+          - Replace state resets with a key
+          - Keep only the effects that synchronize with external systems, with cleanup
+        explanation: What remains at the end are effects with a clear reason to exist.
+      - id: cleanup-fill
+        kind: fill
+        prompt: The function an effect returns to undo what it did is called the ____ function.
+        accept:
+          - cleanup
+          - clean-up
+        explanation: It closes connections, cancels timers, and removes subscriptions.
+      - id: deps-fill
+        kind: fill
+        prompt: The list of reactive values an effect uses is called the ____ array.
+        accept:
+          - dependency
+          - dependencies
+        explanation: When any of them changes, the effect resynchronizes.

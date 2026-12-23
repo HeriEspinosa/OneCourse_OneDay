@@ -1,0 +1,97 @@
+type: CODE
+shared:
+  language: python
+  entry: token_bucket
+  visibleTests:
+    - name: Ráfaga que agota el cubo y recarga posterior
+      args: [3, 1, [0, 0, 0, 0, 1000]]
+      expected: { accepted: 4, rejected: [3], tokens_left: 0 }
+    - name: Recarga fraccionaria acumulada
+      args: [2, 2, [0, 0, 0, 250, 250, 500]]
+      expected: { accepted: 4, rejected: [2, 3], tokens_left: 0 }
+    - name: Sin recarga solo pasa la capacidad
+      args: [3, 0, [0, 0, 0, 0, 5000]]
+      expected: { accepted: 3, rejected: [3, 4], tokens_left: 0 }
+    - name: La recarga no supera la capacidad
+      args: [1, 3, [100, 100, 100, 400]]
+      expected: { accepted: 2, rejected: [1, 2], tokens_left: 0 }
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values: [1, 2, 5, 10]
+      - type: pick
+        values: [0, 1, 2, 4, 10]
+      - type: array
+        minLength: 0
+        maxLength: 12
+        of:
+          type: pick
+          values: [0, 0, 50, 100, 250, 400, 1000, 3000, -10]
+    edgeCases:
+      - args: [0, 5, [0, 1000]]
+      - args: [2, 1, [0, -5, 0, 2000]]
+      - args: [10, 1, []]
+      - args: [5, 10, [0, 0, 0, 0, 0, 0, 0]]
+    reference: |
+      def token_bucket(capacity, refill_per_sec, gaps_ms):
+          scale = 1000
+          tokens = capacity * scale
+          accepted = 0
+          rejected = []
+          for index, gap in enumerate(gaps_ms):
+              if gap < 0:
+                  rejected.append(index)
+                  continue
+              tokens = min(capacity * scale, tokens + gap * refill_per_sec)
+              if tokens >= scale:
+                  tokens -= scale
+                  accepted += 1
+              else:
+                  rejected.append(index)
+          return {"accepted": accepted, "rejected": rejected, "tokens_left": tokens // scale}
+content:
+  es:
+    title: El limitador que protege el checkout
+    instructions: |
+      **Contexto:** un socio lanza ráfagas de miles de peticiones por segundo contra la API de pedidos y degrada el servicio para el resto de clientes. El equipo de plataforma va a limitar cada cliente con un cubo de fichas (*token bucket*), que permite ráfagas cortas sin superar la tasa media. Antes de desplegarlo, quiere una simulación exacta para validar la configuración.
+
+      Implementa `token_bucket(capacity, refill_per_sec, gaps_ms)`:
+
+      - `capacity`: número máximo de fichas del cubo. Empieza **lleno**.
+      - `refill_per_sec`: fichas que se añaden por segundo.
+      - `gaps_ms`: lista de milisegundos transcurridos desde la petición anterior (la primera, desde el instante inicial).
+
+      **Requisitos:**
+
+      1. Para evitar errores de redondeo, trabaja en **milésimas de ficha**: el cubo empieza con `capacity × 1000` y cada milisegundo añade `refill_per_sec` milésimas.
+      2. En cada petición, primero recarga según su hueco sin superar `capacity × 1000`. Si quedan al menos 1000 milésimas, la petición se **acepta** y se restan 1000; si no, se **rechaza**.
+      3. Un hueco **negativo** es un dato inválido: la petición se rechaza sin recargar ni consumir.
+      4. Devuelve `{"accepted": n, "rejected": [índices rechazados en orden], "tokens_left": fichas enteras que quedan}` (milésimas restantes divididas entre 1000, sin decimales).
+    starter: |
+      def token_bucket(capacity, refill_per_sec, gaps_ms):
+          # Lleva la cuenta en milésimas de ficha, recarga en cada hueco
+          # sin pasar de la capacidad y acepta o rechaza cada petición.
+          return {"accepted": 0, "rejected": [], "tokens_left": capacity}
+  en:
+    title: The limiter that protects checkout
+    instructions: |
+      **Context:** a partner fires bursts of thousands of requests per second at the orders API and degrades service for every other customer. The platform team is going to limit each client with a token bucket, which allows short bursts without exceeding the average rate. Before deploying it, they want an exact simulation to validate the configuration.
+
+      Implement `token_bucket(capacity, refill_per_sec, gaps_ms)`:
+
+      - `capacity`: the maximum number of tokens in the bucket. It starts **full**.
+      - `refill_per_sec`: tokens added per second.
+      - `gaps_ms`: a list of milliseconds elapsed since the previous request (the first one, since the starting instant).
+
+      **Requirements:**
+
+      1. To avoid rounding errors, work in **thousandths of a token**: the bucket starts with `capacity × 1000`, and each millisecond adds `refill_per_sec` thousandths.
+      2. On each request, first refill according to its gap without exceeding `capacity × 1000`. If at least 1000 thousandths remain, the request is **accepted** and 1000 are subtracted; otherwise it is **rejected**.
+      3. A **negative** gap is invalid data: the request is rejected without refilling or consuming.
+      4. Return `{"accepted": n, "rejected": [rejected indices in order], "tokens_left": whole tokens left}` (remaining thousandths divided by 1000, with no decimals).
+    starter: |
+      def token_bucket(capacity, refill_per_sec, gaps_ms):
+          # Keep the count in thousandths of a token, refill on each gap
+          # without exceeding capacity, and accept or reject each request.
+          return {"accepted": 0, "rejected": [], "tokens_left": capacity}

@@ -1,0 +1,122 @@
+type: CODE
+shared:
+  language: python
+  entry: next_version
+  visibleTests:
+    - name: Una corrección sube el parche
+      args: ['1.4.2', ['fix(api): handle empty cart', 'docs: update readme']]
+      expected: { version: 1.4.3, bump: patch }
+    - name: Una funcionalidad nueva sube la versión menor
+      args: ['1.4.2', ['feat(cart): add coupons', 'fix: typo in total']]
+      expected: { version: 1.5.0, bump: minor }
+    - name: Un cambio incompatible con ! sube la mayor
+      args: ['1.4.2', ['feat(api)!: remove v1 endpoints', 'feat: add search']]
+      expected: { version: 2.0.0, bump: major }
+    - name: Sin commits que publiquen versión
+      args: ['2.0.0', ['chore: bump deps', 'ci: cache pnpm store', 'Update stuff']]
+      expected: { version: 2.0.0, bump: null }
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values: ['0.3.1', '1.4.2', '2.0.0', '10.9.15', '1.2', 'v1.0.0']
+      - type: array
+        minLength: 0
+        maxLength: 5
+        of:
+          type: pick
+          values:
+            - 'fix(api): handle empty cart'
+            - 'feat(cart): add coupons'
+            - 'perf(db): add index'
+            - 'docs: update readme'
+            - 'chore: bump deps'
+            - 'feat(api)!: remove v1 endpoints'
+            - "refactor: split config\n\nBREAKING CHANGE: config moved"
+            - 'Fix: capital type'
+            - 'fix:no space'
+            - 'Merge branch main'
+    edgeCases:
+      - args: ['0.9.9', ["refactor: split module\n\nBREAKING CHANGE: config moved"]]
+      - args: ['1.2', ['feat: add search']]
+      - args: ['3.1.0', []]
+      - args: ['1.0.0', ['Feat: capital type', 'fix:no space', 'perf(db): add index']]
+    reference: |
+      import re
+
+      HEADER = re.compile(r"^([a-z]+)(\([^)]*\))?(!)?: \S")
+      LEVELS = {"major": 3, "minor": 2, "patch": 1}
+
+
+      def next_version(current, commits):
+          parts = current.split(".")
+          if len(parts) != 3 or not all(p.isdigit() for p in parts):
+              return None
+          major, minor, patch = (int(p) for p in parts)
+          bump = None
+          for message in commits:
+              lines = message.split("\n")
+              match = HEADER.match(lines[0])
+              if not match:
+                  continue
+              kind, _, bang = match.groups()
+              if bang or any(line.startswith("BREAKING CHANGE:") for line in lines[1:]):
+                  level = "major"
+              elif kind == "feat":
+                  level = "minor"
+              elif kind in ("fix", "perf"):
+                  level = "patch"
+              else:
+                  continue
+              if bump is None or LEVELS[level] > LEVELS[bump]:
+                  bump = level
+          if bump == "major":
+              major, minor, patch = major + 1, 0, 0
+          elif bump == "minor":
+              minor, patch = minor + 1, 0
+          elif bump == "patch":
+              patch += 1
+          return {"version": f"{major}.{minor}.{patch}", "bump": bump}
+content:
+  es:
+    title: La próxima versión, sin discusiones
+    instructions: |
+      **Contexto:** cada release de la API se etiqueta a mano y la semana pasada se publicó como `1.5.0` un cambio que rompía a los clientes. El equipo adopta Conventional Commits y quiere que el pipeline calcule la versión de la imagen Docker a partir de los commits desde la última release.
+
+      Implementa `next_version(current, commits)`, donde `current` es la versión actual (`"1.4.2"`) y `commits` es la lista de mensajes de commit.
+
+      **Requisitos:**
+
+      1. Si `current` no tiene exactamente tres partes numéricas separadas por puntos, devuelve `None` (por ejemplo `"1.2"` o `"v1.0.0"`).
+      2. Solo cuentan los mensajes cuya **primera línea** sigue el formato `tipo(ámbito opcional)!opcional: descripción`: el tipo en minúsculas, dos puntos, un espacio y al menos un carácter visible. El resto se ignora.
+      3. Nivel de cada commit válido: **major** si lleva `!` antes de los dos puntos o alguna línea posterior empieza por `BREAKING CHANGE:`; si no, **minor** para `feat` y **patch** para `fix` o `perf`. Otros tipos no publican versión.
+      4. Se aplica el nivel más alto. major sube la primera cifra y pone las otras a 0; minor sube la segunda y pone el parche a 0; patch sube la tercera.
+      5. Devuelve `{"version": "X.Y.Z", "bump": nivel}`. Si ningún commit publica versión, devuelve la versión actual con `bump` igual a `None`.
+    starter: |
+      import re
+
+      def next_version(current, commits):
+          # Valida la versión, clasifica cada commit válido,
+          # quédate con el nivel más alto y calcula la nueva versión.
+          return None
+  en:
+    title: The next version, no arguments
+    instructions: |
+      **Context:** each API release is tagged by hand, and last week a change that broke clients was published as `1.5.0`. The team is adopting Conventional Commits and wants the pipeline to compute the Docker image version from the commits since the last release.
+
+      Implement `next_version(current, commits)`, where `current` is the current version (`"1.4.2"`) and `commits` is the list of commit messages.
+
+      **Requirements:**
+
+      1. If `current` does not have exactly three numeric parts separated by dots, return `None` (for example `"1.2"` or `"v1.0.0"`).
+      2. Only messages whose **first line** follows the format `type(optional scope)optional!: description` count: the type in lowercase, a colon, a space and at least one visible character. The rest are ignored.
+      3. Level of each valid commit: **major** if it has `!` before the colon or a later line starts with `BREAKING CHANGE:`; otherwise **minor** for `feat` and **patch** for `fix` or `perf`. Other types do not publish a version.
+      4. The highest level applies. major increments the first number and sets the others to 0; minor increments the second and sets the patch to 0; patch increments the third.
+      5. Return `{"version": "X.Y.Z", "bump": level}`. If no commit publishes a version, return the current version with `bump` set to `None`.
+    starter: |
+      import re
+
+      def next_version(current, commits):
+          # Validate the version, classify each valid commit,
+          # keep the highest level and compute the new version.
+          return None
