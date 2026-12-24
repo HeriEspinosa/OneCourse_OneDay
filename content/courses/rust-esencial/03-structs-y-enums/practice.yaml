@@ -1,0 +1,169 @@
+type: CODE
+shared:
+  language: rust
+  entry: final_status
+  signature:
+    params: ['string[]']
+    returns: string
+  visibleTests:
+    - name: Flujo completo hasta la entrega
+      args: [['pay', 'ship:MX4821', 'deliver']]
+      expected: delivered:MX4821
+    - name: Cancelar antes de pagar
+      args: [['cancel']]
+      expected: cancelled
+    - name: Cancelar un pedido pagado lo reembolsa
+      args: [['pay', 'cancel']]
+      expected: refunded
+    - name: Enviar sin pagar es una transición inválida
+      args: [['ship:MX4821', 'pay']]
+      expected: error:ship:MX4821@created
+    - name: Sin eventos, el pedido sigue creado
+      args: [[]]
+      expected: created
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 5
+        of:
+          type: pick
+          values: [pay, pay, 'ship:MX4821', 'ship:US1002', deliver, deliver, cancel, 'ship:', refund]
+    edgeCases:
+      - args: [['pay', 'ship:US1002']]
+      - args: [['pay', 'ship:US1002', 'cancel']]
+      - args: [['pay', 'ship:', 'deliver']]
+      - args: [['pay', 'pay']]
+      - args: [['cancel', 'pay']]
+      - args: [['pay', 'ship:MX4821', 'deliver', 'deliver']]
+      - args: [['refund']]
+    reference: |
+      /// Estado del pedido: los estados con envío llevan su número de seguimiento.
+      enum Status {
+          Created,
+          Paid,
+          Shipped { tracking: String },
+          Delivered { tracking: String },
+          Cancelled,
+          Refunded,
+      }
+
+      enum Event {
+          Pay,
+          Ship(String),
+          Deliver,
+          Cancel,
+      }
+
+      impl Status {
+          fn name(&self) -> &'static str {
+              match self {
+                  Status::Created => "created",
+                  Status::Paid => "paid",
+                  Status::Shipped { .. } => "shipped",
+                  Status::Delivered { .. } => "delivered",
+                  Status::Cancelled => "cancelled",
+                  Status::Refunded => "refunded",
+              }
+          }
+
+          fn render(&self) -> String {
+              match self {
+                  Status::Shipped { tracking } | Status::Delivered { tracking } => {
+                      format!("{}:{}", self.name(), tracking)
+                  }
+                  other => other.name().to_string(),
+              }
+          }
+
+          /// Devuelve el siguiente estado, o None si la transición no está permitida.
+          fn apply(&self, event: Event) -> Option<Status> {
+              match (self, event) {
+                  (Status::Created, Event::Pay) => Some(Status::Paid),
+                  (Status::Created, Event::Cancel) => Some(Status::Cancelled),
+                  (Status::Paid, Event::Ship(tracking)) => Some(Status::Shipped { tracking }),
+                  (Status::Paid, Event::Cancel) => Some(Status::Refunded),
+                  (Status::Shipped { tracking }, Event::Deliver) => Some(Status::Delivered {
+                      tracking: tracking.clone(),
+                  }),
+                  _ => None,
+              }
+          }
+      }
+
+      fn parse_event(raw: &str) -> Option<Event> {
+          match raw {
+              "pay" => Some(Event::Pay),
+              "deliver" => Some(Event::Deliver),
+              "cancel" => Some(Event::Cancel),
+              _ => raw
+                  .strip_prefix("ship:")
+                  .filter(|tracking| !tracking.is_empty())
+                  .map(|tracking| Event::Ship(tracking.to_string())),
+          }
+      }
+
+      fn final_status(events: Vec<String>) -> String {
+          let mut status = Status::Created;
+          for raw in &events {
+              match parse_event(raw).and_then(|event| status.apply(event)) {
+                  Some(next) => status = next,
+                  None => return format!("error:{}@{}", raw, status.name()),
+              }
+          }
+          status.render()
+      }
+content:
+  es:
+    title: Ciclo de vida de un pedido
+    instructions: |
+      **Contexto:** el servicio de pedidos reconstruye el estado de cada pedido a partir de su historial de eventos. La versión actual guarda el estado en un `String` y acepta transiciones imposibles, como entregar un pedido cancelado. Te piden modelarlo con tipos para que esos estados no puedan representarse.
+
+      Escribe `final_status(events: Vec<String>) -> String`. El pedido empieza en `created` y aplica los eventos en orden.
+
+      **Transiciones permitidas:**
+
+      - `created` + `pay` → `paid`
+      - `created` + `cancel` → `cancelled`
+      - `paid` + `ship:<seguimiento>` → `shipped`, con ese número de seguimiento (no vacío)
+      - `paid` + `cancel` → `refunded` (se devuelve el dinero)
+      - `shipped` + `deliver` → `delivered`, conservando el seguimiento
+      - `delivered`, `cancelled` y `refunded` son finales: no aceptan ningún evento.
+
+      **Resultado:**
+
+      1. Si todo es válido, devuelve el estado final. `shipped` y `delivered` llevan el seguimiento: `delivered:MX4821`.
+      2. Ante el primer evento desconocido o no permitido en el estado actual, deja de procesar y devuelve `error:<evento>@<estado>`, con el evento tal como llegó y el nombre del estado sin seguimiento: `error:ship:MX4821@created`.
+    starter: |
+      // Modela los estados con un enum (los de envío llevan el seguimiento)
+      // y las transiciones con match.
+      fn final_status(events: Vec<String>) -> String {
+          String::from("created")
+      }
+  en:
+    title: Order lifecycle
+    instructions: |
+      **Context:** the order service rebuilds each order's state from its event history. The current version stores the state in a `String` and accepts impossible transitions, such as delivering a canceled order. You are asked to model it with types so those states cannot be represented.
+
+      Write `final_status(events: Vec<String>) -> String`. The order starts as `created` and applies the events in order.
+
+      **Allowed transitions:**
+
+      - `created` + `pay` → `paid`
+      - `created` + `cancel` → `cancelled`
+      - `paid` + `ship:<tracking>` → `shipped`, with that tracking number (not empty)
+      - `paid` + `cancel` → `refunded` (the money is returned)
+      - `shipped` + `deliver` → `delivered`, keeping the tracking number
+      - `delivered`, `cancelled` and `refunded` are final: they accept no event.
+
+      **Result:**
+
+      1. If everything is valid, return the final state. `shipped` and `delivered` carry the tracking number: `delivered:MX4821`.
+      2. On the first unknown event, or one not allowed in the current state, stop processing and return `error:<event>@<state>`, with the event exactly as received and the state name without tracking: `error:ship:MX4821@created`.
+    starter: |
+      // Model the states with an enum (the shipping ones carry the tracking number)
+      // and the transitions with match.
+      fn final_status(events: Vec<String>) -> String {
+          String::from("created")
+      }

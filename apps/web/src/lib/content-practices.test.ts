@@ -2,9 +2,11 @@ import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   compilePractice,
+  isCompiledLanguage,
   verifyReference,
   type CodeKey,
   type CodeSpec,
+  type CompiledLanguage,
   type CompiledPractice,
 } from '@one/practice';
 import { createLocalRunner } from '@one/practice/runners/local';
@@ -62,6 +64,45 @@ async function practiceIssues(compiled: CompiledPractice): Promise<string[]> {
 
 const runner = createLocalRunner();
 
+/** Programa mínimo por lenguaje compilado: si no compila, el problema es de la máquina, no del curso. */
+const PROBES: Record<CompiledLanguage, { code: string; entry: string }> = {
+  rust: { code: 'fn one(x: i64) -> i64 { x }', entry: 'one' },
+  go: { code: 'func one(x int) int { return x }', entry: 'one' },
+  csharp: {
+    code: 'public static class Solution { public static long One(long x) => x; }',
+    entry: 'One',
+  },
+};
+const toolchains = new Map<CompiledLanguage, Promise<string | undefined>>();
+
+/**
+ * Motivo por el que la toolchain de un lenguaje compilado no funciona aquí (o undefined si funciona).
+ * En CI la toolchain está fijada (ver .github/workflows/ci.yml), así que allí estas prácticas se
+ * verifican siempre; en una máquina sin compilador, se omiten indicando el motivo.
+ */
+function toolchainProblem(language: CompiledLanguage): Promise<string | undefined> {
+  let probe = toolchains.get(language);
+  if (!probe) {
+    probe = runner
+      .run({
+        language,
+        ...PROBES[language],
+        cases: [{ args: [1] }],
+        timeoutMs: 5000,
+        signature: { params: ['int'], returns: 'int' },
+      })
+      .then((result) => result.compileError?.split('\n')[0]);
+    toolchains.set(language, probe);
+  }
+  return probe;
+}
+
+/** Lenguaje de una práctica CODE ya compilada (es el mismo en todos los idiomas). */
+function languageOf(compiled: CompiledPractice): string | undefined {
+  const [entry] = Object.values(compiled.locales);
+  return entry ? (entry.spec as CodeSpec).language : undefined;
+}
+
 const practices = globSync('*/*/practice.yaml', { cwd: coursesDir })
   .map((file) => ({
     name: path.dirname(file).replaceAll('\\', '/'),
@@ -87,12 +128,19 @@ describe('prácticas de código de content/', () => {
     expect(practices.length).toBeGreaterThan(0);
   });
 
-  // Cada práctica lanza procesos reales (node/python): en paralelo y con margen para máquinas lentas.
-  it.concurrent.each(practices.map((p) => [p.name, p.authoring] as const))(
+  // Cada práctica lanza procesos reales (node/python/compiladores): en paralelo y con margen para
+  // máquinas lentas. Con tests concurrentes hay que usar el `expect` del contexto.
+  it.concurrent.for(practices.map((p) => [p.name, p.authoring] as const))(
     '%s: la referencia pasa sus tests',
-    async (_name, authoring) => {
-      expect(await practiceIssues(compilePractice(authoring))).toEqual([]);
+    { timeout: 120_000 },
+    async ([, authoring], { expect: check, skip }) => {
+      const compiled = compilePractice(authoring);
+      const language = languageOf(compiled);
+      if (language && isCompiledLanguage(language)) {
+        const problem = await toolchainProblem(language);
+        if (problem) skip(`toolchain de ${language} no disponible en esta máquina: ${problem}`);
+      }
+      check(await practiceIssues(compiled)).toEqual([]);
     },
-    60_000,
   );
 });

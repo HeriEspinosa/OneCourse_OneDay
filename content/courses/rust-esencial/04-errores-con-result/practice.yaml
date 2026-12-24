@@ -1,0 +1,185 @@
+type: CODE
+shared:
+  language: rust
+  entry: validate_transfers
+  signature:
+    params: ['string[]']
+    returns: 'string[]'
+  visibleTests:
+    - name: Una transferencia válida se informa en céntimos
+      args: [['ES12,ES34,150.25']]
+      expected: ['ok:15025']
+    - name: Cada línea se valida por separado
+      args: [['ES12,ES34,10', 'ES12,ES34', 'ES12,ES12,5.00']]
+      expected: ['ok:1000', 'error:fields', 'error:same-account']
+    - name: Importes mal formados o fuera de límite
+      args: [['ES12,ES34,12.345', 'ES12,ES34,-5', 'ES12,ES34,50000.01', 'ES12,ES34,0.00']]
+      expected: ['error:amount', 'error:amount', 'error:limit', 'error:amount']
+    - name: Espacios alrededor de los campos y cuentas inválidas
+      args: [[' ES12 , ES34 , 7.5 ', 'ES-12,ES34,10', ',ES34,10']]
+      expected: ['ok:750', 'error:account', 'error:account']
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 6
+        of:
+          type: pick
+          values:
+            - ES12,ES34,150.25
+            - ES12,ES34,10
+            - ' ES99 , FR76 , 0.5 '
+            - FR76,ES12,49999.99
+            - FR76,ES12,50000
+            - FR76,ES12,50000.01
+            - ES12,ES34
+            - ES12,ES34,10,EUR
+            - ES12,ES12,10
+            - ES-12,ES34,10
+            - ',ES34,10'
+            - ES12,ES34,1e3
+            - ES12,ES34,10.
+            - ES12,ES34,.5
+            - ES12,ES34,007.50
+            - ES12,ES34,99999999999999999999
+            - ES12,ES34,0
+            - ''
+    edgeCases:
+      - args: [[]]
+      - args: [['']]
+      - args: [['ES12,ES34,99999999999999999999', 'ES12,ES34,007.50']]
+      - args: [['ES12,ES34,50000', 'ES12,ES34,50000.00', 'ES12,ES34,50000.01']]
+      - args: [['ES12,ES12,abc', 'ES12,,abc']]
+      - args: [['ES12,ES34,10.', 'ES12,ES34,.5', 'ES12,ES34,1e3']]
+    reference: |
+      /// Motivos de rechazo, en el orden en que se comprueban.
+      enum TransferError {
+          Fields,
+          Account,
+          SameAccount,
+          Amount,
+          Limit,
+      }
+
+      impl TransferError {
+          fn code(&self) -> &'static str {
+              match self {
+                  TransferError::Fields => "fields",
+                  TransferError::Account => "account",
+                  TransferError::SameAccount => "same-account",
+                  TransferError::Amount => "amount",
+                  TransferError::Limit => "limit",
+              }
+          }
+      }
+
+      const LIMIT_CENTS: u64 = 5_000_000;
+
+      fn parse_account(raw: &str) -> Result<&str, TransferError> {
+          let account = raw.trim();
+          if account.is_empty() || !account.chars().all(|c| c.is_ascii_alphanumeric()) {
+              return Err(TransferError::Account);
+          }
+          Ok(account)
+      }
+
+      fn is_digits(s: &str) -> bool {
+          !s.is_empty() && s.chars().all(|c| c.is_ascii_digit())
+      }
+
+      fn parse_cents(raw: &str) -> Result<u64, TransferError> {
+          let raw = raw.trim();
+          let (units, decimals) = match raw.split_once('.') {
+              Some((units, decimals)) => (units, Some(decimals)),
+              None => (raw, None),
+          };
+          if !is_digits(units) {
+              return Err(TransferError::Amount);
+          }
+          let decimals = match decimals {
+              None => "00".to_string(),
+              Some(d) if is_digits(d) && d.len() <= 2 => format!("{d:0<2}"),
+              Some(_) => return Err(TransferError::Amount),
+          };
+          // Un número bien escrito pero enorme supera el límite, no es un formato inválido.
+          let units = units.trim_start_matches('0');
+          if units.len() > 9 {
+              return Err(TransferError::Limit);
+          }
+          let units: u64 = if units.is_empty() { 0 } else { units.parse().map_err(|_| TransferError::Amount)? };
+          let cents = units * 100 + decimals.parse::<u64>().map_err(|_| TransferError::Amount)?;
+          if cents == 0 {
+              return Err(TransferError::Amount);
+          }
+          if cents > LIMIT_CENTS {
+              return Err(TransferError::Limit);
+          }
+          Ok(cents)
+      }
+
+      fn validate_line(line: &str) -> Result<u64, TransferError> {
+          let fields: Vec<&str> = line.split(',').collect();
+          let [from, to, amount] = fields.as_slice() else {
+              return Err(TransferError::Fields);
+          };
+          let from = parse_account(from)?;
+          let to = parse_account(to)?;
+          if from == to {
+              return Err(TransferError::SameAccount);
+          }
+          parse_cents(amount)
+      }
+
+      fn validate_transfers(lines: Vec<String>) -> Vec<String> {
+          lines
+              .iter()
+              .map(|line| match validate_line(line) {
+                  Ok(cents) => format!("ok:{cents}"),
+                  Err(error) => format!("error:{}", error.code()),
+              })
+              .collect()
+      }
+content:
+  es:
+    title: Validación de transferencias
+    instructions: |
+      **Contexto:** el banco recibe lotes de transferencias en texto plano desde un socio. Hoy el importador usa `unwrap()` y un solo registro mal formado tumba el lote entero a medianoche. Te piden validar línea por línea e informar el motivo exacto de cada rechazo, sin que nada entre en pánico.
+
+      Escribe `validate_transfers(lines: Vec<String>) -> Vec<String>`. Cada línea tiene el formato `ORIGEN,DESTINO,IMPORTE` y devuelves un resultado por línea, en el mismo orden.
+
+      **Comprobaciones, en este orden (informa solo la primera que falle):**
+
+      1. `error:fields`: la línea no tiene exactamente 3 campos separados por comas.
+      2. `error:account`: una cuenta está vacía o contiene algo distinto de letras y dígitos ASCII (se ignoran los espacios alrededor de cada campo).
+      3. `error:same-account`: el origen y el destino son la misma cuenta.
+      4. `error:amount`: el importe no es un número decimal positivo con hasta 2 decimales (solo dígitos y, opcionalmente, un punto con 1 o 2 dígitos detrás), o vale 0.
+      5. `error:limit`: el importe supera 50000.00.
+
+      Si la línea es válida, devuelve `ok:<céntimos>` como entero: `150.25` → `ok:15025`. Los ceros a la izquierda están permitidos (`007.50` → `ok:750`).
+    starter: |
+      // Valida cada línea con funciones que devuelvan Result y propaga con ?.
+      fn validate_transfers(lines: Vec<String>) -> Vec<String> {
+          Vec::new()
+      }
+  en:
+    title: Transfer validation
+    instructions: |
+      **Context:** the bank receives batches of transfers as plain text from a partner. Today the importer calls `unwrap()` and a single malformed record crashes the whole batch at midnight. You are asked to validate line by line and report the exact reason for each rejection, without anything panicking.
+
+      Write `validate_transfers(lines: Vec<String>) -> Vec<String>`. Each line has the format `FROM,TO,AMOUNT` and you return one result per line, in the same order.
+
+      **Checks, in this order (report only the first one that fails):**
+
+      1. `error:fields`: the line does not have exactly 3 comma-separated fields.
+      2. `error:account`: an account is empty or contains anything other than ASCII letters and digits (spaces around each field are ignored).
+      3. `error:same-account`: origin and destination are the same account.
+      4. `error:amount`: the amount is not a positive decimal number with up to 2 decimals (digits only and, optionally, a dot followed by 1 or 2 digits), or it is 0.
+      5. `error:limit`: the amount is greater than 50000.00.
+
+      If the line is valid, return `ok:<cents>` as an integer: `150.25` → `ok:15025`. Leading zeros are allowed (`007.50` → `ok:750`).
+    starter: |
+      // Validate each line with functions that return Result and propagate with ?.
+      fn validate_transfers(lines: Vec<String>) -> Vec<String> {
+          Vec::new()
+      }

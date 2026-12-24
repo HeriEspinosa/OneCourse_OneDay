@@ -1,0 +1,347 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Ownership en el servicio de ingesta
+    intro: Revisas el port a Rust del servicio que ingiere logs. Decide qué compila, qué se mueve y cómo corregirlo sin clonar de más.
+    itemsPerAttempt: 10
+    items:
+      - id: moved-vec
+        kind: single
+        prompt: 'En la revisión aparece `let a = vec![1, 2]; let b = a; println!("{:?}", a);`. ¿Qué ocurre al compilar?'
+        options:
+          - text: 'No compila: `a` se movió a `b` y usarlo después da E0382.'
+            correct: true
+          - text: 'Compila e imprime `[1, 2]`, porque `b` es una copia del vector.'
+          - text: 'Compila, pero imprime un vector vacío porque `b` se llevó los datos.'
+          - text: 'Compila y entra en pánico al ejecutar por leer memoria liberada.'
+        explanation: '`Vec<T>` no es `Copy`: `let b = a` transfiere la propiedad y el compilador invalida `a`. El error se detecta al compilar, nunca en ejecución; no hay copia implícita ni vector vacío.'
+      - id: copy-int
+        kind: single
+        prompt: 'Un compañero duda de `let status = 200; let other = status; println!("{status} {other}");`. ¿Qué pasa?'
+        options:
+          - text: 'Compila e imprime `200 200`: los enteros son `Copy`.'
+            correct: true
+          - text: 'No compila: `status` se movió a `other`.'
+          - text: 'Compila, pero `status` vale 0 tras la asignación.'
+          - text: 'Solo compila si se escribe `status.clone()`.'
+        explanation: 'Los enteros viven en la pila e implementan `Copy`: la asignación duplica el valor y ambas variables siguen siendo válidas. El movimiento solo afecta a los tipos que no son `Copy`, como `String` o `Vec`.'
+      - id: fn-takes-string
+        kind: single
+        prompt: 'Con `fn log(msg: String) {}`, el código `let m = String::from("ok"); log(m); log(m);` falla. ¿En qué punto y por qué?'
+        options:
+          - text: 'En la segunda llamada: la primera movió `m` dentro de `log`, que lo liberó al terminar.'
+            correct: true
+          - text: 'En la primera llamada: no se puede pasar un `String` a una función.'
+          - text: 'En la declaración de `m`: falta `let mut`.'
+          - text: 'No falla al compilar: falla al ejecutar con un doble free.'
+        explanation: 'Pasar un `String` por valor mueve la propiedad a la función, que lo libera al terminar. La segunda llamada usa un valor movido (E0382). Rust lo impide en compilación precisamente para que no exista el doble free.'
+      - id: fix-read-only
+        kind: single
+        prompt: '`parse(lines: Vec<String>) -> usize` solo cuenta líneas, y después se llama `archive(batch)`. El lote tiene 50 000 líneas por petición. ¿Cuál es la mejor corrección del E0382?'
+        options:
+          - text: 'Cambiar la firma a `parse(lines: &[String])` y llamar `parse(&batch)`.'
+            correct: true
+          - text: 'Llamar `parse(batch.clone())` y dejar las firmas como están.'
+          - text: 'Declarar `let mut batch` para que pueda usarse dos veces.'
+          - text: 'Envolver la llamada en un bloque `unsafe` para saltar la comprobación.'
+        explanation: '`parse` solo lee: debe recibir un préstamo. Clonar compila, pero duplica 50 000 cadenas en cada petición. `mut` no tiene que ver con la propiedad, y `unsafe` no desactiva el borrow checker.'
+      - id: which-copy
+        kind: multiple
+        prompt: 'Estás eligiendo tipos para un struct que se pasará por valor en muchas funciones. ¿Cuáles de estos tipos son `Copy`?'
+        options:
+          - text: '`u64`'
+            correct: true
+          - text: '`(i32, bool)`'
+            correct: true
+          - text: '`[f64; 4]`'
+            correct: true
+          - text: '`String`'
+          - text: '`Vec<u8>`'
+        explanation: 'Los escalares, y las tuplas y arrays formados solo por tipos `Copy`, son `Copy`. `String` y `Vec<u8>` gestionan memoria en el heap: se mueven, y duplicarlos exige `.clone()`.'
+      - id: move-in-loop
+        kind: single
+        prompt: 'Dentro de `for _ in 0..3 { send(items); }`, `send` recibe `Vec<String>`. ¿Qué dice el compilador?'
+        options:
+          - text: 'E0382: `items` se movió en la iteración anterior del bucle.'
+            correct: true
+          - text: 'Nada: el bucle envía tres veces el mismo vector.'
+          - text: 'Avisa de que el bucle se ejecutará una sola vez.'
+          - text: 'Pide anotar el tiempo de vida de `items`.'
+        explanation: 'La primera iteración mueve `items` a `send`; en la segunda ya no tiene dueño. El diagnóstico dice literalmente «value moved here, in previous iteration of loop». Se corrige prestando (`&items`) o moviendo fuera del bucle.'
+      - id: drop-order
+        kind: order
+        prompt: 'En una función se declaran `let a = Guard("a");` y después `let b = Guard("b");`, y `Guard` imprime al liberarse. Ordena lo que ocurre.'
+        steps:
+          - 'Se crea `a`'
+          - 'Se crea `b`'
+          - 'Al cerrar el ámbito se libera `b`'
+          - 'Se libera `a`'
+        explanation: 'Las variables locales se liberan en orden inverso de declaración. Por eso un guardia de bloqueo declarado al principio se suelta el último, después de todo lo que depende de él.'
+      - id: fix-process
+        kind: order
+        prompt: 'Ordena los pasos para corregir un E0382 de forma profesional.'
+        steps:
+          - 'Leer los tres puntos del diagnóstico: creación, movimiento y uso posterior'
+          - 'Decidir qué función necesita de verdad la propiedad del valor'
+          - 'Cambiar a préstamo (`&T` o `&[T]`) las funciones que solo leen'
+          - 'Recompilar y revisar que no quedan clones innecesarios'
+        explanation: 'Primero se entiende el flujo del valor; después se decide quién debe ser su dueño. Si se cambia la firma antes de saberlo, se acaba clonando o reestructurando sin motivo.'
+      - id: fill-explain
+        kind: fill
+        prompt: 'Para leer la explicación extendida del error se ejecuta `rustc ____ E0382`.'
+        accept: ['--explain', 'explain']
+        explanation: '`rustc --explain E0382` muestra la explicación completa del código de error, con ejemplos y correcciones habituales.'
+      - id: fill-copy
+        kind: fill
+        prompt: 'El trait que hace que una asignación duplique el valor en lugar de moverlo se llama `____`.'
+        accept: ['Copy', 'std::marker::Copy']
+        explanation: '`Copy` marca los tipos que se pueden duplicar bit a bit sin riesgo. Un tipo que implementa `Drop` o gestiona memoria en el heap no puede ser `Copy`.'
+      - id: clone-review
+        kind: single
+        prompt: 'En una revisión ves dos `.clone()`: uno sobre el `String` de configuración al arrancar, otro sobre un `Vec<String>` de 50 000 líneas en cada petición. ¿Qué pides cambiar?'
+        options:
+          - text: 'Solo el de cada petición: cambiar esa función para que reciba un préstamo.'
+            correct: true
+          - text: 'Los dos: `.clone()` está prohibido en código profesional.'
+          - text: 'Solo el del arranque, porque se ejecuta primero.'
+          - text: 'Ninguno: el compilador ya optimiza los clones.'
+        explanation: 'El coste de un clon depende de cuánto pesa y de cuántas veces se ejecuta. Un `String` pequeño al arrancar es irrelevante; un lote de 50 000 líneas por petición multiplica la memoria. El compilador no elimina clones explícitos.'
+      - id: returns-ownership
+        kind: single
+        prompt: 'Con `fn upper(s: String) -> String { s.to_uppercase() }`, se ejecuta `let a = String::from("ok"); let b = upper(a);`. ¿Qué es cierto después?'
+        options:
+          - text: '`a` ya no se puede usar y `b` es dueño de un `String` nuevo.'
+            correct: true
+          - text: '`a` y `b` apuntan al mismo buffer.'
+          - text: '`a` sigue disponible porque la función devolvió un valor.'
+          - text: '`b` es una referencia a `a`.'
+        explanation: '`a` se movió a la función, que lo liberó al terminar. `to_uppercase` crea un `String` nuevo cuya propiedad pasa a `b`. Devolver un valor no devuelve la propiedad del argumento.'
+      - id: partial-move
+        kind: single
+        prompt: 'Con `struct User { name: String, age: u32 }`, se escribe `let name = user.name;` y después `println!("{}", user.age);`. ¿Compila?'
+        options:
+          - text: 'Sí: es un movimiento parcial y los campos no movidos siguen disponibles.'
+            correct: true
+          - text: 'No: mover un campo invalida el struct completo.'
+          - text: 'No: no se puede mover un campo de un struct.'
+          - text: 'Sí, pero `user.age` vale 0 tras el movimiento.'
+        explanation: 'Rust sigue los movimientos campo a campo. `user.name` queda movido, pero `user.age` (un `u32`) sigue disponible. Lo que ya no compilaría es usar `user` completo, por ejemplo pasarlo a una función.'
+      - id: shared-config
+        kind: single
+        prompt: 'Ocho hilos de trabajo leen la misma configuración de 2 MB que nunca cambia. ¿Qué usas para compartirla sin copiarla en cada hilo?'
+        options:
+          - text: '`Arc<Config>`: cada hilo clona el contador, no la configuración.'
+            correct: true
+          - text: '`Rc<Config>`: es más ligero que `Arc`.'
+          - text: 'Un `.clone()` de la configuración para cada hilo.'
+          - text: '`Box<Config>` pasado por valor a cada hilo.'
+        explanation: '`Arc` comparte un dato de solo lectura entre hilos con un contador atómico. `Rc` no es seguro entre hilos (no implementa `Send`), clonar copia 2 MB por hilo y un `Box` tiene un único dueño.'
+      - id: myth-move-copies
+        kind: truefalse
+        prompt: 'Mover un `Vec` con un millón de elementos a otra variable copia el millón de elementos.'
+        answer: false
+        explanation: 'Mover solo copia el puntero, la longitud y la capacidad, tres palabras de la pila. Los elementos siguen en el mismo lugar del heap; lo que cambia es quién es responsable de liberarlos.'
+      - id: clone-independent
+        kind: single
+        prompt: 'Se ejecuta `let s = String::from("a"); let t = s.clone(); drop(s); println!("{t}");`. ¿Qué ocurre?'
+        options:
+          - text: 'Compila e imprime `a`: `t` es una copia independiente.'
+            correct: true
+          - text: 'No compila: `t` depende de `s`, que ya se liberó.'
+          - text: 'Compila, pero imprime basura porque el buffer se liberó.'
+          - text: 'No compila: no se puede llamar a `drop` a mano.'
+        explanation: '`.clone()` reserva memoria nueva, así que liberar `s` no afecta a `t`. `drop` se puede llamar explícitamente para liberar antes de que termine el ámbito.'
+      - id: take-field
+        kind: single
+        prompt: 'Un método con `&mut self` debe entregar el `Vec` de `self.buffer` y dejarlo vacío para el siguiente lote. ¿Qué escribes?'
+        options:
+          - text: '`std::mem::take(&mut self.buffer)`'
+            correct: true
+          - text: '`let out = self.buffer;` y luego `self.buffer = Vec::new();`'
+          - text: '`let out = self.buffer.clone(); self.buffer.clear();`'
+          - text: '`unsafe { std::ptr::read(&self.buffer) }`'
+        explanation: '`mem::take` intercambia el valor por su `Default` (un `Vec` vacío) y te da la propiedad del original sin copiar. Mover `self.buffer` desde un préstamo da E0507, clonar copia todo el lote y `ptr::read` crea dos dueños del mismo buffer.'
+      - id: file-closed
+        kind: single
+        prompt: 'En `main` se abre `let f = File::open("a.log")?;` y se llama `process(f);`, con `fn process(f: File)`. Después se imprime «listo». ¿Cuándo se cierra el archivo?'
+        options:
+          - text: 'Al terminar `process`, porque la función es su dueña y lo libera.'
+            correct: true
+          - text: 'Al final de `main`, donde se declaró `f`.'
+          - text: 'Nunca, hasta que se llame a un método `close()`.'
+          - text: 'Cuando el sistema operativo decida liberar el descriptor.'
+        explanation: '`process` recibe la propiedad de `f`. Al terminar su ámbito se ejecuta `drop`, que cierra el descriptor (RAII). Para mantenerlo abierto en `main`, `process` debería recibir `&File` o devolverlo.'
+  en:
+    title: Ownership in the ingestion service
+    intro: You are reviewing the Rust port of the log ingestion service. Decide what compiles, what moves and how to fix it without needless clones.
+    itemsPerAttempt: 10
+    items:
+      - id: moved-vec
+        kind: single
+        prompt: 'The review shows `let a = vec![1, 2]; let b = a; println!("{:?}", a);`. What happens at compile time?'
+        options:
+          - text: 'It does not compile: `a` moved into `b` and using it afterwards is E0382.'
+            correct: true
+          - text: 'It compiles and prints `[1, 2]`, because `b` is a copy of the vector.'
+          - text: 'It compiles, but prints an empty vector because `b` took the data.'
+          - text: 'It compiles and panics at runtime when reading freed memory.'
+        explanation: '`Vec<T>` is not `Copy`: `let b = a` transfers ownership and the compiler invalidates `a`. The error is caught at compile time, never at runtime; there is no implicit copy and no empty vector.'
+      - id: copy-int
+        kind: single
+        prompt: 'A teammate is unsure about `let status = 200; let other = status; println!("{status} {other}");`. What happens?'
+        options:
+          - text: 'It compiles and prints `200 200`: integers are `Copy`.'
+            correct: true
+          - text: 'It does not compile: `status` moved into `other`.'
+          - text: 'It compiles, but `status` is 0 after the assignment.'
+          - text: 'It only compiles if you write `status.clone()`.'
+        explanation: 'Integers live on the stack and implement `Copy`: the assignment duplicates the value and both variables stay valid. Moves only affect non-`Copy` types such as `String` or `Vec`.'
+      - id: fn-takes-string
+        kind: single
+        prompt: 'With `fn log(msg: String) {}`, the code `let m = String::from("ok"); log(m); log(m);` fails. Where, and why?'
+        options:
+          - text: 'At the second call: the first one moved `m` into `log`, which dropped it on return.'
+            correct: true
+          - text: 'At the first call: a `String` cannot be passed to a function.'
+          - text: 'At the declaration of `m`: it is missing `let mut`.'
+          - text: 'It does not fail to compile: it fails at runtime with a double free.'
+        explanation: 'Passing a `String` by value moves ownership into the function, which drops it when it returns. The second call uses a moved value (E0382). Rust rejects it at compile time precisely so that a double free cannot exist.'
+      - id: fix-read-only
+        kind: single
+        prompt: '`parse(lines: Vec<String>) -> usize` only counts lines, and `archive(batch)` is called afterwards. The batch has 50,000 lines per request. What is the best fix for the E0382?'
+        options:
+          - text: 'Change the signature to `parse(lines: &[String])` and call `parse(&batch)`.'
+            correct: true
+          - text: 'Call `parse(batch.clone())` and keep the signatures as they are.'
+          - text: 'Declare `let mut batch` so it can be used twice.'
+          - text: 'Wrap the call in an `unsafe` block to skip the check.'
+        explanation: '`parse` only reads: it should take a borrow. Cloning compiles, but duplicates 50,000 strings on every request. `mut` has nothing to do with ownership, and `unsafe` does not turn off the borrow checker.'
+      - id: which-copy
+        kind: multiple
+        prompt: 'You are choosing types for a struct that many functions will take by value. Which of these types are `Copy`?'
+        options:
+          - text: '`u64`'
+            correct: true
+          - text: '`(i32, bool)`'
+            correct: true
+          - text: '`[f64; 4]`'
+            correct: true
+          - text: '`String`'
+          - text: '`Vec<u8>`'
+        explanation: 'Scalars, and tuples and arrays made only of `Copy` types, are `Copy`. `String` and `Vec<u8>` manage heap memory: they move, and duplicating them requires `.clone()`.'
+      - id: move-in-loop
+        kind: single
+        prompt: 'Inside `for _ in 0..3 { send(items); }`, `send` takes a `Vec<String>`. What does the compiler say?'
+        options:
+          - text: 'E0382: `items` was moved in the previous iteration of the loop.'
+            correct: true
+          - text: 'Nothing: the loop sends the same vector three times.'
+          - text: 'It warns that the loop will run only once.'
+          - text: 'It asks you to annotate the lifetime of `items`.'
+        explanation: 'The first iteration moves `items` into `send`; on the second it no longer has an owner. The diagnostic literally says "value moved here, in previous iteration of loop". Fix it by borrowing (`&items`) or by moving outside the loop.'
+      - id: drop-order
+        kind: order
+        prompt: 'A function declares `let a = Guard("a");` and then `let b = Guard("b");`, and `Guard` prints when dropped. Put the events in order.'
+        steps:
+          - '`a` is created'
+          - '`b` is created'
+          - 'When the scope ends, `b` is dropped'
+          - '`a` is dropped'
+        explanation: 'Local variables are dropped in reverse declaration order. That is why a lock guard declared first is released last, after everything that depends on it.'
+      - id: fix-process
+        kind: order
+        prompt: 'Put the steps to fix an E0382 professionally in order.'
+        steps:
+          - 'Read the three spots in the diagnostic: creation, move and later use'
+          - 'Decide which function really needs ownership of the value'
+          - 'Switch read-only functions to a borrow (`&T` or `&[T]`)'
+          - 'Recompile and check that no needless clones remain'
+        explanation: 'First you understand how the value flows; then you decide who should own it. Changing signatures before knowing that ends in cloning or restructuring for no reason.'
+      - id: fill-explain
+        kind: fill
+        prompt: 'To read the extended explanation of the error you run `rustc ____ E0382`.'
+        accept: ['--explain', 'explain']
+        explanation: '`rustc --explain E0382` shows the full explanation of the error code, with examples and the usual fixes.'
+      - id: fill-copy
+        kind: fill
+        prompt: 'The trait that makes an assignment duplicate the value instead of moving it is called `____`.'
+        accept: ['Copy', 'std::marker::Copy']
+        explanation: '`Copy` marks types that can be safely duplicated bit by bit. A type that implements `Drop` or manages heap memory cannot be `Copy`.'
+      - id: clone-review
+        kind: single
+        prompt: 'In a review you see two `.clone()` calls: one on the config `String` at startup, another on a 50,000-line `Vec<String>` on every request. What do you ask to change?'
+        options:
+          - text: 'Only the per-request one: change that function to take a borrow.'
+            correct: true
+          - text: 'Both: `.clone()` is banned in professional code.'
+          - text: 'Only the startup one, because it runs first.'
+          - text: 'Neither: the compiler already optimizes clones away.'
+        explanation: 'The cost of a clone depends on its size and on how often it runs. A small `String` at startup does not matter; a 50,000-line batch per request multiplies memory. The compiler does not remove explicit clones.'
+      - id: returns-ownership
+        kind: single
+        prompt: 'With `fn upper(s: String) -> String { s.to_uppercase() }`, you run `let a = String::from("ok"); let b = upper(a);`. What is true afterwards?'
+        options:
+          - text: '`a` can no longer be used and `b` owns a new `String`.'
+            correct: true
+          - text: '`a` and `b` point to the same buffer.'
+          - text: '`a` is still available because the function returned a value.'
+          - text: '`b` is a reference to `a`.'
+        explanation: '`a` moved into the function, which dropped it on return. `to_uppercase` builds a new `String` whose ownership goes to `b`. Returning a value does not give back ownership of the argument.'
+      - id: partial-move
+        kind: single
+        prompt: 'With `struct User { name: String, age: u32 }`, you write `let name = user.name;` and then `println!("{}", user.age);`. Does it compile?'
+        options:
+          - text: 'Yes: it is a partial move and the fields that did not move stay available.'
+            correct: true
+          - text: 'No: moving one field invalidates the whole struct.'
+          - text: 'No: a field cannot be moved out of a struct.'
+          - text: 'Yes, but `user.age` is 0 after the move.'
+        explanation: 'Rust tracks moves field by field. `user.name` is moved, but `user.age` (a `u32`) is still available. What would not compile is using `user` as a whole, for example passing it to a function.'
+      - id: shared-config
+        kind: single
+        prompt: 'Eight worker threads read the same 2 MB configuration, which never changes. What do you use to share it without copying it per thread?'
+        options:
+          - text: '`Arc<Config>`: each thread clones the counter, not the configuration.'
+            correct: true
+          - text: '`Rc<Config>`: it is lighter than `Arc`.'
+          - text: 'A `.clone()` of the configuration for each thread.'
+          - text: 'A `Box<Config>` passed by value to each thread.'
+        explanation: '`Arc` shares read-only data across threads with an atomic counter. `Rc` is not thread-safe (it is not `Send`), cloning copies 2 MB per thread and a `Box` has a single owner.'
+      - id: myth-move-copies
+        kind: truefalse
+        prompt: 'Moving a `Vec` with a million elements into another variable copies the million elements.'
+        answer: false
+        explanation: 'A move only copies the pointer, length and capacity, three stack words. The elements stay in the same place on the heap; what changes is who is responsible for freeing them.'
+      - id: clone-independent
+        kind: single
+        prompt: 'You run `let s = String::from("a"); let t = s.clone(); drop(s); println!("{t}");`. What happens?'
+        options:
+          - text: 'It compiles and prints `a`: `t` is an independent copy.'
+            correct: true
+          - text: 'It does not compile: `t` depends on `s`, which was already dropped.'
+          - text: 'It compiles, but prints garbage because the buffer was freed.'
+          - text: 'It does not compile: `drop` cannot be called by hand.'
+        explanation: '`.clone()` allocates new memory, so dropping `s` does not affect `t`. `drop` can be called explicitly to free a value before its scope ends.'
+      - id: take-field
+        kind: single
+        prompt: 'A `&mut self` method must hand over the `Vec` in `self.buffer` and leave it empty for the next batch. What do you write?'
+        options:
+          - text: '`std::mem::take(&mut self.buffer)`'
+            correct: true
+          - text: '`let out = self.buffer;` and then `self.buffer = Vec::new();`'
+          - text: '`let out = self.buffer.clone(); self.buffer.clear();`'
+          - text: '`unsafe { std::ptr::read(&self.buffer) }`'
+        explanation: '`mem::take` swaps the value for its `Default` (an empty `Vec`) and gives you ownership of the original without copying. Moving `self.buffer` out of a borrow is E0507, cloning copies the whole batch and `ptr::read` creates two owners of the same buffer.'
+      - id: file-closed
+        kind: single
+        prompt: '`main` opens `let f = File::open("a.log")?;` and calls `process(f);`, with `fn process(f: File)`. Then it prints "done". When is the file closed?'
+        options:
+          - text: 'When `process` returns, because the function owns it and drops it.'
+            correct: true
+          - text: 'At the end of `main`, where `f` was declared.'
+          - text: 'Never, until a `close()` method is called.'
+          - text: 'Whenever the operating system decides to release the descriptor.'
+        explanation: '`process` takes ownership of `f`. When its scope ends, `drop` runs and closes the descriptor (RAII). To keep it open in `main`, `process` should take `&File` or return it.'

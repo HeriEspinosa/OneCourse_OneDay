@@ -1,0 +1,349 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Traits y genéricos en el servicio de notificaciones
+    intro: Diseñas la abstracción común de los canales de notificación. Elige bounds, despacho y diseño de traits como en una revisión real.
+    itemsPerAttempt: 10
+    items:
+      - id: missing-bound
+        kind: single
+        prompt: '`fn biggest<T>(a: T, b: T) -> T { if a > b { a } else { b } }` no compila. ¿Cuál es el bound mínimo que necesita?'
+        options:
+          - text: '`T: PartialOrd`, porque la única operación que exige es `>`.'
+            correct: true
+          - text: '`T: Copy`, porque `a` y `b` se devuelven por valor.'
+          - text: '`T: Ord + Clone + Debug`, para cubrir cualquier uso futuro.'
+          - text: '`T: Display`, porque hay que poder mostrar el resultado.'
+        explanation: 'El cuerpo solo compara con `>`, que viene de `PartialOrd`. `a` y `b` se mueven sin problema, así que `Copy` no hace falta. Pedir bounds de más excluye tipos sin motivo; `Display` no tiene relación con comparar.'
+      - id: dyn-mixed
+        kind: single
+        prompt: 'Cada cliente configura en el panel qué canales recibe (correo, SMS o Slack), y el servicio los carga al arrancar. ¿Qué tipo usas para guardarlos?'
+        options:
+          - text: '`Vec<Box<dyn Notifier>>`'
+            correct: true
+          - text: '`Vec<impl Notifier>`'
+          - text: '`Vec<N>` con un genérico `N: Notifier`'
+          - text: '`Vec<Notifier>`'
+        explanation: 'Mezclar tipos distintos elegidos en tiempo de ejecución exige objetos trait. Un `Vec<N>` genérico solo admite un tipo, `impl Trait` no se permite en esa posición y `Vec<Notifier>` no compila porque un trait no tiene tamaño conocido.'
+      - id: static-dispatch
+        kind: single
+        prompt: 'La alerta de guardia siempre usa el canal de correo y se llama miles de veces por minuto. ¿Qué firma eliges?'
+        options:
+          - text: '`fn alert<N: Notifier>(channel: &N, to: &str)`'
+            correct: true
+          - text: '`fn alert(channel: &Box<dyn Notifier>, to: &str)`'
+          - text: '`fn alert(channel: Vec<Box<dyn Notifier>>, to: &str)`'
+          - text: '`fn alert(channel: &dyn Any, to: &str)`'
+        explanation: 'Con un solo tipo conocido, el genérico se monomorfiza: la llamada es directa y se puede expandir en línea. `dyn` añade una indirección sin ganar nada, recibir el `Vec` por valor lo consume y `Any` obliga a hacer conversiones en tiempo de ejecución.'
+      - id: impl-trait-return
+        kind: single
+        prompt: 'Una función debe devolver los ids de las alertas críticas como una cadena de `filter` y `map`, sin reservar un `Vec` intermedio. ¿Cómo declaras el retorno?'
+        options:
+          - text: '`-> impl Iterator<Item = u32>`'
+            correct: true
+          - text: '`-> Iterator<Item = u32>`'
+          - text: '`-> Vec<u32>`'
+          - text: '`-> &dyn Iterator<Item = u32>`'
+        explanation: '`impl Iterator` devuelve el tipo concreto de la cadena sin nombrarlo y sin reservar memoria. Un trait desnudo no tiene tamaño, `Vec<u32>` reserva justo lo que se quería evitar y una referencia a un iterador local quedaría colgada.'
+      - id: dyn-compat
+        kind: single
+        prompt: 'Un trait `Codec` tiene el método `fn encode<T: Serialize>(&self, v: &T) -> Vec<u8>`. Al escribir `Box<dyn Codec>` aparece `E0038`. ¿Por qué?'
+        options:
+          - text: 'Un método genérico hace que el trait no sea *dyn compatible*: no cabe en una vtable.'
+            correct: true
+          - text: 'Falta `#[derive(Debug)]` en el trait.'
+          - text: 'Los objetos trait solo pueden usarse con `&`, nunca con `Box`.'
+          - text: 'El método devuelve `Vec<u8>`, que no es `Copy`.'
+        explanation: 'La vtable tiene una entrada por método, pero un método genérico necesitaría una por cada `T` posible. Se resuelve separando el método genérico o usando genéricos en el llamante. `Box<dyn …>` es perfectamente válido.'
+      - id: which-dyn
+        kind: multiple
+        prompt: '¿Cuáles de estos traits se pueden usar como `dyn Trait`?'
+        options:
+          - text: '`trait Job { fn run(&self); }`'
+            correct: true
+          - text: '`trait Named { fn name(&self) -> String; }`'
+            correct: true
+          - text: '`trait Build { fn new() -> Self; }`'
+          - text: '`trait Mapper { fn map<T>(&self, t: T); }`'
+        explanation: 'Los métodos con `&self` y tipos concretos caben en una vtable. Un método sin receptor que devuelve `Self` o un método genérico impiden el uso como `dyn`, salvo que se excluyan con `where Self: Sized`.'
+      - id: default-method
+        kind: single
+        prompt: 'Los tres canales repiten la misma lógica de reintentos sobre `send`. Producto pide un cuarto canal. ¿Dónde pones los reintentos?'
+        options:
+          - text: 'En un método por defecto del trait que llama a `send`.'
+            correct: true
+          - text: 'Copiados en el nuevo canal, igual que en los otros tres.'
+          - text: 'En una macro que cada canal invoque dentro de `send`.'
+          - text: 'En un `enum` con una variante por canal y un `match` en cada función.'
+        explanation: 'Un método por defecto se escribe una vez y todos los implementadores lo heredan; el canal nuevo solo implementa `send`. Copiar perpetúa la duplicación, la macro la esconde y el `enum` obliga a tocar cada `match` con cada canal nuevo.'
+      - id: hashmap-key
+        kind: multiple
+        prompt: 'Quieres usar `struct Sku { code: String, region: u8 }` como clave de un `HashMap`. ¿Qué traits debes derivar?'
+        options:
+          - text: '`Hash`'
+            correct: true
+          - text: '`PartialEq`'
+            correct: true
+          - text: '`Eq`'
+            correct: true
+          - text: '`Ord`'
+          - text: '`Clone`'
+        explanation: 'Las claves de `HashMap` necesitan `Hash` y `Eq`, y `Eq` exige `PartialEq`. `Ord` lo pide `BTreeMap`, no `HashMap`, y `Clone` no es obligatorio para insertar ni buscar.'
+      - id: sort-floats
+        kind: single
+        prompt: '`latencies.sort()` sobre un `Vec<f64>` no compila. ¿Qué ocurre y cómo lo resuelves?'
+        options:
+          - text: '`f64` no implementa `Ord` por `NaN`; usa `latencies.sort_by(f64::total_cmp)`.'
+            correct: true
+          - text: '`sort` solo funciona con enteros; convierte cada valor a `i64`.'
+          - text: 'Falta importar `std::cmp::Ordering`; añade el `use`.'
+          - text: '`Vec<f64>` no se puede ordenar; usa un `BTreeSet<f64>`.'
+        explanation: '`sort` exige `T: Ord`, un orden total, y `NaN` rompe esa garantía en los floats. `total_cmp` define un orden total explícito. Convertir a entero pierde precisión y `BTreeSet<f64>` tampoco compila, por el mismo motivo.'
+      - id: orphan-rule
+        kind: single
+        prompt: 'Intentas escribir `impl Display for Vec<Order>` para imprimir informes y obtienes `E0117`. ¿Cuál es la corrección habitual?'
+        options:
+          - text: 'Crear un tipo propio `struct Report(Vec<Order>)` e implementar `Display` para él.'
+            correct: true
+          - text: 'Añadir `#[allow(orphan)]` encima del `impl`.'
+          - text: 'Implementar `Display` dentro de un bloque `unsafe`.'
+          - text: 'Pedir a la biblioteca estándar que implemente `Display` para `Vec`.'
+        explanation: 'La regla del huérfano impide implementar un trait ajeno para un tipo ajeno, para que dos crates no choquen. El patrón *newtype* crea un tipo tuyo y resuelve el problema sin coste en tiempo de ejecución. No existe un atributo ni un `unsafe` que lo evite.'
+      - id: fill-where
+        kind: fill
+        prompt: 'Cuando la lista de bounds alarga demasiado la firma, se mueve a una cláusula `____` detrás del tipo de retorno.'
+        accept: ['where']
+        explanation: '`fn f<T, U>(t: T, u: U) where T: Display + Clone, U: Debug` mantiene legibles los parámetros y agrupa todas las restricciones.'
+      - id: fill-plus
+        kind: fill
+        prompt: 'Para exigir dos traits a la vez en un bound, como `Display` y `Clone`, se unen con el símbolo `____`.'
+        accept: ['+']
+        explanation: '`T: Display + Clone` exige que `T` implemente ambos traits.'
+      - id: new-channel-order
+        kind: order
+        prompt: 'Ordena los pasos para añadir un canal de notificación nuevo sin duplicar código.'
+        steps:
+          - 'Definir el trait con los métodos mínimos (`name` y `send`)'
+          - 'Mover la lógica común a métodos por defecto del trait'
+          - 'Implementar el trait para el nuevo tipo de canal'
+          - 'Registrar el canal en la lista `Vec<Box<dyn Notifier>>` según la configuración'
+        explanation: 'El contrato va primero, después lo que se comparte y por último las implementaciones concretas. El registro dinámico es lo último porque depende de que el tipo ya cumpla el trait.'
+      - id: e0599-order
+        kind: order
+        prompt: 'Una función genérica da `E0599: no method named send found for type parameter N`. Ordena el diagnóstico.'
+        steps:
+          - 'Leer qué método falta y sobre qué parámetro genérico'
+          - 'Buscar qué trait define ese método'
+          - 'Añadir ese trait como bound en la firma o en el `where`'
+          - 'Recompilar y comprobar que los llamantes cumplen el nuevo bound'
+        explanation: 'En un genérico, el compilador solo permite los métodos de los traits declarados en sus bounds. Añadir el bound traslada la obligación a los llamantes, y por eso hay que volver a compilarlos.'
+      - id: myth-generics-cost
+        kind: truefalse
+        prompt: 'Los genéricos de Rust tienen un coste en tiempo de ejecución porque se resuelven con reflexión.'
+        answer: false
+        explanation: 'Los genéricos se monomorfizan al compilar: hay una copia especializada por tipo y las llamadas son directas. El coste se paga en tiempo de compilación y en tamaño del binario, no al ejecutar.'
+      - id: impl-arg
+        kind: single
+        prompt: '¿A qué equivale la firma `fn log(x: &impl Display)`?'
+        options:
+          - text: 'A `fn log<T: Display>(x: &T)`'
+            correct: true
+          - text: 'A `fn log(x: &dyn Display)`'
+          - text: 'A `fn log(x: Box<dyn Display>)`'
+          - text: 'A `fn log(x: &Display)`'
+        explanation: '`impl Trait` en un parámetro es azúcar sintáctico de un genérico con bound: despacho estático y una copia por tipo. `&dyn Display` sería despacho dinámico, y `&Display` sin `dyn` ya no es válido en la edición 2021 y posteriores.'
+      - id: struct-bounds
+        kind: single
+        prompt: 'En una revisión ves `struct Cache<K: Hash + Eq, V: Clone> { … }` y que cada función que la usa repite esos bounds. ¿Qué recomiendas?'
+        options:
+          - text: 'Quitar los bounds del struct y ponerlos en los `impl` y funciones que los necesitan.'
+            correct: true
+          - text: 'Añadir también `Debug` y `Send` para cubrir más casos.'
+          - text: 'Cambiar `K` y `V` por `Box<dyn Any>`.'
+          - text: 'Dejarlo así: los bounds en el struct son obligatorios.'
+        explanation: 'Los bounds en la definición del struct se contagian a cada uso. En los `impl` solo se exigen donde una operación los necesita. Añadir más bounds empeora el problema y `dyn Any` renuncia a la comprobación de tipos.'
+      - id: dyn-cost
+        kind: single
+        prompt: '¿Qué coste tiene una llamada a través de `&dyn Notifier` frente a la versión genérica?'
+        options:
+          - text: 'Una indirección por la vtable en cada llamada, que además impide expandirla en línea.'
+            correct: true
+          - text: 'Una reserva de memoria en el heap en cada llamada.'
+          - text: 'Una copia completa del objeto en cada llamada.'
+          - text: 'Un bloqueo (mutex) en cada llamada para proteger la vtable.'
+        explanation: 'El despacho dinámico busca el método en la vtable. `&dyn` no reserva memoria (`Box` reserva una sola vez, al crearlo), no copia el objeto y la vtable es de solo lectura, así que no necesita bloqueos.'
+  en:
+    title: Traits and generics in the notification service
+    intro: You are designing the shared abstraction for the notification channels. Choose bounds, dispatch and trait design as in a real review.
+    itemsPerAttempt: 10
+    items:
+      - id: missing-bound
+        kind: single
+        prompt: '`fn biggest<T>(a: T, b: T) -> T { if a > b { a } else { b } }` does not compile. What is the minimal bound it needs?'
+        options:
+          - text: '`T: PartialOrd`, because the only operation it requires is `>`.'
+            correct: true
+          - text: '`T: Copy`, because `a` and `b` are returned by value.'
+          - text: '`T: Ord + Clone + Debug`, to cover any future use.'
+          - text: '`T: Display`, because the result must be printable.'
+        explanation: 'The body only compares with `>`, which comes from `PartialOrd`. `a` and `b` move without trouble, so `Copy` is not needed. Asking for extra bounds excludes types for no reason; `Display` has nothing to do with comparing.'
+      - id: dyn-mixed
+        kind: single
+        prompt: 'Each customer picks in the dashboard which channels they receive (email, SMS or Slack), and the service loads them at startup. What type stores them?'
+        options:
+          - text: '`Vec<Box<dyn Notifier>>`'
+            correct: true
+          - text: '`Vec<impl Notifier>`'
+          - text: '`Vec<N>` with a generic `N: Notifier`'
+          - text: '`Vec<Notifier>`'
+        explanation: 'Mixing different types chosen at runtime requires trait objects. A generic `Vec<N>` holds a single type, `impl Trait` is not allowed in that position and `Vec<Notifier>` does not compile because a trait has no known size.'
+      - id: static-dispatch
+        kind: single
+        prompt: 'The on-call alert always uses the email channel and is called thousands of times per minute. Which signature do you pick?'
+        options:
+          - text: '`fn alert<N: Notifier>(channel: &N, to: &str)`'
+            correct: true
+          - text: '`fn alert(channel: &Box<dyn Notifier>, to: &str)`'
+          - text: '`fn alert(channel: Vec<Box<dyn Notifier>>, to: &str)`'
+          - text: '`fn alert(channel: &dyn Any, to: &str)`'
+        explanation: 'With a single known type, the generic is monomorphized: the call is direct and can be inlined. `dyn` adds an indirection for no gain, taking the `Vec` by value consumes it and `Any` forces runtime downcasts.'
+      - id: impl-trait-return
+        kind: single
+        prompt: 'A function must return the ids of critical alerts as a `filter` and `map` chain, without allocating an intermediate `Vec`. How do you declare the return type?'
+        options:
+          - text: '`-> impl Iterator<Item = u32>`'
+            correct: true
+          - text: '`-> Iterator<Item = u32>`'
+          - text: '`-> Vec<u32>`'
+          - text: '`-> &dyn Iterator<Item = u32>`'
+        explanation: '`impl Iterator` returns the chain''s concrete type without naming it and without allocating. A bare trait has no size, `Vec<u32>` allocates exactly what you wanted to avoid and a reference to a local iterator would dangle.'
+      - id: dyn-compat
+        kind: single
+        prompt: 'A `Codec` trait has the method `fn encode<T: Serialize>(&self, v: &T) -> Vec<u8>`. Writing `Box<dyn Codec>` triggers `E0038`. Why?'
+        options:
+          - text: 'A generic method makes the trait not *dyn compatible*: it does not fit in a vtable.'
+            correct: true
+          - text: 'The trait is missing `#[derive(Debug)]`.'
+          - text: 'Trait objects can only be used with `&`, never with `Box`.'
+          - text: 'The method returns `Vec<u8>`, which is not `Copy`.'
+        explanation: 'A vtable has one entry per method, but a generic method would need one for every possible `T`. Fix it by splitting out the generic method or by using generics in the caller. `Box<dyn …>` is perfectly valid.'
+      - id: which-dyn
+        kind: multiple
+        prompt: 'Which of these traits can be used as `dyn Trait`?'
+        options:
+          - text: '`trait Job { fn run(&self); }`'
+            correct: true
+          - text: '`trait Named { fn name(&self) -> String; }`'
+            correct: true
+          - text: '`trait Build { fn new() -> Self; }`'
+          - text: '`trait Mapper { fn map<T>(&self, t: T); }`'
+        explanation: 'Methods with `&self` and concrete types fit in a vtable. A receiver-less method returning `Self`, or a generic method, prevents `dyn` use unless it is excluded with `where Self: Sized`.'
+      - id: default-method
+        kind: single
+        prompt: 'All three channels repeat the same retry logic around `send`. Product asks for a fourth channel. Where do you put the retries?'
+        options:
+          - text: 'In a default trait method that calls `send`.'
+            correct: true
+          - text: 'Copied into the new channel, like in the other three.'
+          - text: 'In a macro that each channel invokes inside `send`.'
+          - text: 'In an `enum` with one variant per channel and a `match` in every function.'
+        explanation: 'A default method is written once and every implementer inherits it; the new channel only implements `send`. Copying keeps the duplication, the macro hides it and the `enum` forces you to touch every `match` for every new channel.'
+      - id: hashmap-key
+        kind: multiple
+        prompt: 'You want to use `struct Sku { code: String, region: u8 }` as a `HashMap` key. Which traits must you derive?'
+        options:
+          - text: '`Hash`'
+            correct: true
+          - text: '`PartialEq`'
+            correct: true
+          - text: '`Eq`'
+            correct: true
+          - text: '`Ord`'
+          - text: '`Clone`'
+        explanation: '`HashMap` keys need `Hash` and `Eq`, and `Eq` requires `PartialEq`. `Ord` is what `BTreeMap` asks for, not `HashMap`, and `Clone` is not required to insert or look up.'
+      - id: sort-floats
+        kind: single
+        prompt: '`latencies.sort()` on a `Vec<f64>` does not compile. What is going on, and how do you fix it?'
+        options:
+          - text: '`f64` does not implement `Ord` because of `NaN`; use `latencies.sort_by(f64::total_cmp)`.'
+            correct: true
+          - text: '`sort` only works with integers; convert each value to `i64`.'
+          - text: 'The `std::cmp::Ordering` import is missing; add the `use`.'
+          - text: 'A `Vec<f64>` cannot be sorted; use a `BTreeSet<f64>`.'
+        explanation: '`sort` requires `T: Ord`, a total order, and `NaN` breaks that guarantee for floats. `total_cmp` defines an explicit total order. Converting to integers loses precision and `BTreeSet<f64>` does not compile either, for the same reason.'
+      - id: orphan-rule
+        kind: single
+        prompt: 'You try to write `impl Display for Vec<Order>` to print reports and get `E0117`. What is the usual fix?'
+        options:
+          - text: 'Create your own type `struct Report(Vec<Order>)` and implement `Display` for it.'
+            correct: true
+          - text: 'Add `#[allow(orphan)]` above the `impl`.'
+          - text: 'Implement `Display` inside an `unsafe` block.'
+          - text: 'Ask the standard library to implement `Display` for `Vec`.'
+        explanation: 'The orphan rule forbids implementing a foreign trait for a foreign type, so that two crates cannot clash. The *newtype* pattern creates a type of your own and solves it at zero runtime cost. No attribute or `unsafe` block bypasses it.'
+      - id: fill-where
+        kind: fill
+        prompt: 'When the list of bounds makes the signature too long, it moves into a `____` clause after the return type.'
+        accept: ['where']
+        explanation: '`fn f<T, U>(t: T, u: U) where T: Display + Clone, U: Debug` keeps the parameters readable and groups all the constraints.'
+      - id: fill-plus
+        kind: fill
+        prompt: 'To require two traits at once in a bound, such as `Display` and `Clone`, you join them with the `____` symbol.'
+        accept: ['+']
+        explanation: '`T: Display + Clone` requires `T` to implement both traits.'
+      - id: new-channel-order
+        kind: order
+        prompt: 'Put the steps to add a new notification channel without duplicating code in order.'
+        steps:
+          - 'Define the trait with the minimal methods (`name` and `send`)'
+          - 'Move the shared logic into default trait methods'
+          - 'Implement the trait for the new channel type'
+          - 'Register the channel in the `Vec<Box<dyn Notifier>>` list according to the settings'
+        explanation: 'The contract comes first, then what is shared, and finally the concrete implementations. Dynamic registration comes last because it depends on the type already meeting the trait.'
+      - id: e0599-order
+        kind: order
+        prompt: 'A generic function fails with `E0599: no method named send found for type parameter N`. Put the diagnosis in order.'
+        steps:
+          - 'Read which method is missing and on which generic parameter'
+          - 'Find which trait defines that method'
+          - 'Add that trait as a bound in the signature or the `where` clause'
+          - 'Recompile and check that callers satisfy the new bound'
+        explanation: 'In a generic, the compiler only allows methods from the traits declared in its bounds. Adding the bound moves the obligation to the callers, which is why they need to be recompiled.'
+      - id: myth-generics-cost
+        kind: truefalse
+        prompt: 'Rust generics have a runtime cost because they are resolved through reflection.'
+        answer: false
+        explanation: 'Generics are monomorphized at compile time: there is one specialized copy per type and calls are direct. The cost is paid in compile time and binary size, not at runtime.'
+      - id: impl-arg
+        kind: single
+        prompt: 'What is the signature `fn log(x: &impl Display)` equivalent to?'
+        options:
+          - text: '`fn log<T: Display>(x: &T)`'
+            correct: true
+          - text: '`fn log(x: &dyn Display)`'
+          - text: '`fn log(x: Box<dyn Display>)`'
+          - text: '`fn log(x: &Display)`'
+        explanation: '`impl Trait` in a parameter is syntactic sugar for a bounded generic: static dispatch and one copy per type. `&dyn Display` would be dynamic dispatch, and `&Display` without `dyn` is no longer valid in the 2021 edition and later.'
+      - id: struct-bounds
+        kind: single
+        prompt: 'In a review you see `struct Cache<K: Hash + Eq, V: Clone> { … }`, and every function using it repeats those bounds. What do you recommend?'
+        options:
+          - text: 'Remove the bounds from the struct and put them on the `impl` blocks and functions that need them.'
+            correct: true
+          - text: 'Also add `Debug` and `Send` to cover more cases.'
+          - text: 'Replace `K` and `V` with `Box<dyn Any>`.'
+          - text: 'Leave it: bounds on the struct are mandatory.'
+        explanation: 'Bounds on the struct definition spread to every use. On `impl` blocks they are only required where an operation needs them. More bounds make it worse and `dyn Any` gives up type checking.'
+      - id: dyn-cost
+        kind: single
+        prompt: 'What does a call through `&dyn Notifier` cost compared with the generic version?'
+        options:
+          - text: 'One indirection through the vtable per call, which also prevents inlining.'
+            correct: true
+          - text: 'One heap allocation per call.'
+          - text: 'A full copy of the object per call.'
+          - text: 'A lock (mutex) per call to protect the vtable.'
+        explanation: 'Dynamic dispatch looks the method up in the vtable. `&dyn` does not allocate (`Box` allocates once, when created), does not copy the object and the vtable is read-only, so it needs no locks.'

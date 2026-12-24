@@ -1,0 +1,115 @@
+type: CODE
+shared:
+  language: rust
+  entry: common_dir
+  signature:
+    params: ['string[]']
+    returns: string
+  visibleTests:
+    - name: Dos versiones de la API comparten /srv/app/api
+      args: [['/srv/app/api/v1', '/srv/app/api/v2']]
+      expected: /srv/app/api
+    - name: Se compara por segmentos completos, no por letras
+      args: [['/srv/app/api', '/srv/apple/api']]
+      expected: /srv
+    - name: La barra final no cuenta
+      args: [['/var/log/app/', '/var/log/app']]
+      expected: /var/log/app
+    - name: Sin nada en común queda la raíz
+      args: [['/srv/app', '/var/log']]
+      expected: /
+    - name: Lista vacía
+      args: [[]]
+      expected: ''
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 1
+        maxLength: 5
+        of:
+          type: pick
+          values:
+            - /srv/app/api/v1
+            - /srv/app/api/v2
+            - /srv/app/api/v1/
+            - /srv/app/api
+            - /srv/app/web
+            - /srv/apple/api
+            - /srv/app
+            - /var/log/app
+            - /var/log/apps
+            - //srv//app/api
+            - /
+    edgeCases:
+      - args: [[]]
+      - args: [['/']]
+      - args: [['/srv/app/api/v1']]
+      - args: [['/srv/app/', '/srv/app/api/v1', '/srv/app/web']]
+      - args: [['/srv/app', '/srv/application']]
+      - args: [['//srv//app/api', '/srv/app/api/v2']]
+    reference: |
+      /// Segmentos no vacíos de una ruta, prestados de la cadena original (sin copiar).
+      fn segments(path: &str) -> Vec<&str> {
+          path.split('/').filter(|s| !s.is_empty()).collect()
+      }
+
+      fn common_dir(paths: Vec<String>) -> String {
+          let mut iter = paths.iter();
+          let Some(first) = iter.next() else {
+              return String::new();
+          };
+          let mut common: Vec<&str> = segments(first);
+          for path in iter {
+              let shared = common
+                  .iter()
+                  .zip(segments(path))
+                  .take_while(|(a, b)| **a == *b)
+                  .count();
+              common.truncate(shared);
+          }
+          format!("/{}", common.join("/"))
+      }
+content:
+  es:
+    title: Directorio común de un despliegue
+    instructions: |
+      **Contexto:** la herramienta de despliegue recibe la lista de directorios que cambiaron y necesita el directorio común más profundo para invalidar la caché una sola vez, en lugar de una vez por carpeta. Hoy se calcula comparando letras y falla con rutas como `/srv/app` y `/srv/apple`.
+
+      Escribe `common_dir(paths: Vec<String>) -> String`.
+
+      **Requisitos:**
+
+      1. Las rutas son absolutas y se comparan por **segmentos completos** separados por `/`: `/srv/app` y `/srv/apple` solo comparten `/srv`.
+      2. Ignora los segmentos vacíos: la barra final y las barras dobles no cuentan (`/var/log/app/` equivale a `/var/log/app` y `//srv//app` a `/srv/app`).
+      3. Devuelve el directorio común sin barra final. Si no comparten ningún segmento, devuelve `/`.
+      4. Con una sola ruta, devuelve esa ruta normalizada. Con la lista vacía, devuelve la cadena vacía.
+      5. Trabaja con referencias y slices (`&str`) prestados de `paths`: no hace falta clonar cada ruta.
+
+      - `['/srv/app/api/v1', '/srv/app/api/v2']` → `/srv/app/api`
+    starter: |
+      // Directorio común más profundo, comparando segmentos completos.
+      fn common_dir(paths: Vec<String>) -> String {
+          String::new()
+      }
+  en:
+    title: Common directory of a deployment
+    instructions: |
+      **Context:** the deployment tool receives the list of directories that changed and needs the deepest common directory to purge the cache once instead of once per folder. Today it is computed by comparing characters and it breaks with paths such as `/srv/app` and `/srv/apple`.
+
+      Write `common_dir(paths: Vec<String>) -> String`.
+
+      **Requirements:**
+
+      1. Paths are absolute and are compared by **whole segments** split by `/`: `/srv/app` and `/srv/apple` only share `/srv`.
+      2. Ignore empty segments: a trailing slash and double slashes do not count (`/var/log/app/` equals `/var/log/app` and `//srv//app` equals `/srv/app`).
+      3. Return the common directory without a trailing slash. If they share no segment, return `/`.
+      4. With a single path, return that path normalized. With an empty list, return an empty string.
+      5. Work with references and slices (`&str`) borrowed from `paths`: there is no need to clone each path.
+
+      - `['/srv/app/api/v1', '/srv/app/api/v2']` → `/srv/app/api`
+    starter: |
+      // Deepest common directory, comparing whole segments.
+      fn common_dir(paths: Vec<String>) -> String {
+          String::new()
+      }
