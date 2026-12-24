@@ -16,7 +16,7 @@ Cada concepto sigue el ciclo **O·N·E**:
 
 - **O, Objetivo:** una frase verificable con verbo de acción. Se rechazan "entender" o "conocer".
 - **N, Noción:** la explicación mínima, en Markdown, video, PDF o animación.
-- **E, Ejecución:** quiz, código (JavaScript, TypeScript, Python, SQL o HTML/CSS) o simulación, calificado en el servidor.
+- **E, Ejecución:** quiz, código (JavaScript, TypeScript, Python, SQL, HTML/CSS, Rust, Go o C#) o simulación, calificado en el servidor.
 
 El **ONE Check** (`packages/core/src/one`) es el validador de publicación. Un curso que incumple el método, el SEO, la accesibilidad o los idiomas **no se puede publicar**.
 
@@ -36,7 +36,7 @@ Un certificado ONE se gana con **evidencia**: solo cuentan intentos calificados 
 
 ## Catálogo
 
-Todo el contenido vive en `content/` y se publica con `pnpm content:import`, pasando el ONE Check: **66 cursos** en español e inglés, de 3 a 4 conceptos cada uno y entre 100 y 190 minutos. Están organizados en **5 ramas** (`tecnologia`, `negocios`, `diseno`, `producto` y `liderazgo-y-operaciones`), **40 rutas** y **23 especializaciones profesionales**.
+Todo el contenido vive en `content/` y se publica con `pnpm content:import`, pasando el ONE Check: **72 cursos** en español e inglés, de 5 a 6 conceptos cada uno y entre 265 y 320 minutos. Están organizados en **5 ramas** (`tecnologia`, `negocios`, `diseno`, `producto` y `liderazgo-y-operaciones`), **43 rutas** y **23 especializaciones profesionales**.
 
 Los datos que cambian con el tiempo se contrastaron con fuentes oficiales en diciembre de 2026: Next.js 16, React 19.2, Node.js 26/24/22 LTS, Zod 4, RFC 9457, Tailwind CSS v4, W3C Design Tokens (DTCG 2025.10), React Native / Expo SDK 55+ (Nueva Arquitectura obligatoria), FastAPI + Pydantic v2, dbt Core v2.0 / Fusion, pandas 3.0, PostgreSQL 18, Redis 8 / Valkey, OpenTofu 1.10+ (cifrado de estado y bloqueo nativo en S3), OpenTelemetry + W3C Trace Context, Vitest 4, el retiro de `ingress-nginx` y Gateway API, MCP 2026-07-28 bajo la Agentic AI Foundation, el AI Act con el Digital Omnibus, OWASP Top 10:2025, OWASP Top 10 para LLM 2025, OWASP ASVS 5.0, OAuth 2.1, NIST SP 800-63B-4, SLSA v1.2, EPSS v4, Core Web Vitals (LCP/INP/CLS), Google Search JSON-LD, WCAG 2.2, las 5 métricas DORA (incluido _Deployment Rework Rate_), Scrum Guide 2020, Compose Specification y la guía de uso seguro de GitHub Actions.
 
@@ -91,7 +91,7 @@ packages/db       Prisma 7 + PostgreSQL: borrador ↔ modelo publicado, publicac
 packages/contracts Esquemas Zod compartidos por la API (OpenAPI) y el MCP
 packages/ui       Tokens DTCG (paleta WCAG AA), identidad «Impulso O·1» y sello de certificados
 tools/cli         Contenido como código: importar, publicar, roles, API keys
-content/          Catálogo como código: 66 cursos bilingües, 5 ramas, 40 rutas y 23 especializaciones (ver «Catálogo»)
+content/          Catálogo como código: 72 cursos bilingües, 5 ramas, 43 rutas y 23 especializaciones (ver «Catálogo»)
 ```
 
 **Principio de seguridad:** el navegador nunca recibe respuestas. Lo secreto (respuestas, tests ocultos, grafos de simulación) vive solo en `PracticeDraft` y `PracticeKey`, y lo lee únicamente el calificador. Hay pruebas automáticas que lo verifican en el HTML, la API, el MCP y el modelo publicado.

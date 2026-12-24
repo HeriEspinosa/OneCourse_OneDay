@@ -1,0 +1,133 @@
+type: CODE
+shared:
+  language: csharp
+  entry: Authorize
+  signature:
+    params: ['string[]', 'string[]', int]
+    returns: 'int[]'
+  visibleTests:
+    - name: Sin sesión, con sesión caducada y con sesión válida
+      args: [['100:ana'], ['GET;100;;;2000', 'GET;100;ana;orders:read;1000', 'GET;100;ana;orders:read;1001'], 1000]
+      expected: [401, 401, 200]
+    - name: Un pedido ajeno se responde igual que uno inexistente
+      args: [['100:ana', '200:luis'], ['GET;200;ana;orders:read;2000', 'GET;999;ana;orders:read;2000'], 1000]
+      expected: [404, 404]
+    - name: Falta el permiso o solo se parece
+      args: [['100:ana'], ['DELETE;100;ana;orders:read;2000', 'GET;100;ana;orders:reader;2000', 'DELETE;999;ana;orders:read;2000'], 1000]
+      expected: [403, 403, 403]
+    - name: Administración ve pedidos ajenos, y lo borrado deja de existir
+      args: [['200:luis'], ['GET;200;eva;orders:read orders:admin;2000', 'DELETE;200;eva;orders:admin;2000', 'DELETE;200;luis;orders:write;2000', 'GET;200;eva;orders:read orders:admin;2000'], 1000]
+      expected: [200, 403, 204, 404]
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values: [['100:ana', '200:luis'], ['100:ana'], ['100:luis', '200:luis', '300:eva']]
+      - type: array
+        minLength: 0
+        maxLength: 10
+        of:
+          type: pick
+          values:
+            - 'GET;100;ana;orders:read;2000'
+            - 'GET;200;ana;orders:read orders:write;2000'
+            - 'GET;200;luis;orders:write orders:read;1500'
+            - 'DELETE;100;ana;orders:read orders:write;2000'
+            - 'DELETE;200;ana;orders:write;2000'
+            - 'DELETE;200;eva;orders:admin orders:write;2000'
+            - 'GET;300;eva;orders:read;1200'
+            - 'GET;100;;orders:read;2000'
+            - 'GET;100;ana;;2000'
+            - 'GET;100;Ana;orders:read;2000'
+            - 'DELETE;100;ana;orders:writer;2000'
+            - 'GET;100;ana;orders:read;mañana'
+      - type: pick
+        values: [1000, 1200, 1499, 1500, 2000]
+    edgeCases:
+      - args: [[], [], 0]
+      - args: [[], ['GET;1;ana;orders:read;10', 'DELETE;1;ana;;10'], 5]
+      - args: [['100:ana'], ['DELETE;100;ana;orders:write;10', 'DELETE;100;ana;orders:write;10'], 5]
+      - args: [['100:ana'], ['GET;100;ana;orders:read;5', 'GET;100;ana;orders:read;'], 5]
+    reference: |
+      using System.Globalization;
+
+      public static class Solution
+      {
+          public static List<long> Authorize(List<string> orders, List<string> requests, long now)
+          {
+              var owners = orders.Select(order => order.Split(':')).ToDictionary(parts => parts[0], parts => parts[1]);
+              return [.. requests.Select(request => Status(owners, request.Split(';'), now))];
+          }
+
+          static long Status(Dictionary<string, string> owners, string[] request, long now)
+          {
+              var (method, orderId, user) = (request[0], request[1], request[2]);
+
+              // 401: no sabemos quién es.
+              var validExpiry = long.TryParse(request[4], NumberStyles.None, CultureInfo.InvariantCulture, out var expires);
+              if (user.Length == 0 || !validExpiry || expires <= now) return 401;
+
+              // 403: sabemos quién es, pero le falta el permiso para esta operación.
+              var scopes = request[3].Split(' ');
+              if (!scopes.Contains(method == "DELETE" ? "orders:write" : "orders:read")) return 403;
+
+              // 404: no existe o no es suyo. La respuesta es la misma para no revelar qué ids existen.
+              if (!owners.TryGetValue(orderId, out var owner)) return 404;
+              if (owner != user && !scopes.Contains("orders:admin")) return 404;
+
+              if (method != "DELETE") return 200;
+              owners.Remove(orderId);
+              return 204;
+          }
+      }
+content:
+  es:
+    title: Quién puede ver y borrar cada pedido
+    instructions: |
+      **Contexto:** en una auditoría, un cliente cambió el número de la URL y vio el pedido de otra persona. La API comprobaba que había sesión, pero no de quién era el pedido. Es un IDOR, el fallo de control de acceso más habitual en las API. Vas a escribir la decisión completa.
+
+      Escribe el método `Authorize(List<string> orders, List<string> requests, long now)` dentro de la clase `Solution`.
+
+      - Cada pedido es `id:propietario`.
+      - Cada petición es `MÉTODO;pedido;usuario;permisos;caducidad`. El método es `GET` o `DELETE`, los permisos van separados por espacios y la caducidad es un instante en segundos, igual que `now`.
+
+      Devuelve el código de cada petición, comprobando **en este orden**:
+
+      - `401` si no hay usuario, si la caducidad no es un número entero o si la sesión ya caducó. Caduca justo en ese instante: con caducidad 1000 y `now` 1000, ya no vale.
+      - `403` si falta el permiso: `orders:read` para `GET` y `orders:write` para `DELETE`. Debe coincidir exactamente: `orders:reader` no sirve.
+      - `404` si el pedido no existe **o es de otra persona**. Quien tiene `orders:admin` puede acceder a pedidos ajenos, pero también necesita el permiso de lectura o escritura.
+      - `200` para `GET` y `204` para `DELETE`. Un pedido borrado deja de existir para las peticiones siguientes.
+    starter: |
+      public static class Solution
+      {
+          // Código HTTP de cada petición: 401, 403, 404, 200 o 204.
+          public static List<long> Authorize(List<string> orders, List<string> requests, long now)
+          {
+              return new List<long>();
+          }
+      }
+  en:
+    title: Who can view and delete each order
+    instructions: |
+      **Context:** during an audit, a customer changed the number in the URL and saw someone else's order. The API checked that there was a session, but not whose order it was. It is an IDOR, the most common access control flaw in APIs. You are going to write the complete decision.
+
+      Write the method `Authorize(List<string> orders, List<string> requests, long now)` inside the `Solution` class.
+
+      - Each order is `id:owner`.
+      - Each request is `METHOD;order;user;scopes;expiry`. The method is `GET` or `DELETE`, scopes are separated by spaces and the expiry is an instant in seconds, just like `now`.
+
+      Return the status code of each request, checking **in this order**:
+
+      - `401` if there is no user, if the expiry is not an integer or if the session has already expired. It expires at that very instant: with expiry 1000 and `now` 1000, it is no longer valid.
+      - `403` if the scope is missing: `orders:read` for `GET` and `orders:write` for `DELETE`. It must match exactly: `orders:reader` does not work.
+      - `404` if the order does not exist **or belongs to someone else**. Anyone with `orders:admin` can access other people's orders, but also needs the read or write scope.
+      - `200` for `GET` and `204` for `DELETE`. A deleted order stops existing for the following requests.
+    starter: |
+      public static class Solution
+      {
+          // HTTP status code of each request: 401, 403, 404, 200 or 204.
+          public static List<long> Authorize(List<string> orders, List<string> requests, long now)
+          {
+              return new List<long>();
+          }
+      }

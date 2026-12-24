@@ -1,0 +1,351 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: 'Una suite en la que se puede confiar'
+    intro: 'Heredas una suite lenta que falla al azar. Elige la herramienta adecuada, elimina las esperas y decide qué merece la pena probar.'
+    itemsPerAttempt: 10
+    items:
+      - id: recorder-vs-server
+        kind: single
+        prompt: 'Quieres probar que tu manejador responde `404` si el pedido no existe. ¿Qué usas?'
+        options:
+          - text: '`httptest.NewRecorder` y una llamada directa a `ServeHTTP`.'
+            correct: true
+          - text: 'El servidor real en el puerto 8080 y `http.Get`.'
+          - text: '`httptest.NewServer` con el proveedor de pagos.'
+          - text: 'Un contenedor con la aplicación desplegada.'
+        explanation: '`NewRecorder` ejecuta el manejador en memoria. Un puerto fijo choca con otras pruebas y con lo que tengas abierto en tu equipo.'
+      - id: client-test
+        kind: single
+        prompt: 'Quieres comprobar que tu **cliente** HTTP reintenta cuando el proveedor devuelve `503`. ¿Qué usas?'
+        options:
+          - text: '`httptest.NewServer` con un manejador que falle la primera vez.'
+            correct: true
+          - text: '`httptest.NewRecorder`, que simula al proveedor.'
+          - text: 'El entorno de pruebas real del proveedor.'
+          - text: 'Una variable global que active los reintentos.'
+        explanation: 'El cliente necesita una URL a la que llamar. `NewServer` la da en un puerto libre y permite programar los fallos que quieras.'
+      - id: sleep-flaky
+        kind: single
+        prompt: 'Una prueba lanza una goroutine, espera `time.Sleep(100 * time.Millisecond)` y comprueba el resultado. Falla una de cada veinte veces en la integración continua. ¿Qué haces?'
+        options:
+          - text: 'Esperar a una señal real, como un canal o un `WaitGroup`, o usar `testing/synctest`.'
+            correct: true
+          - text: 'Subir la espera a 2 segundos.'
+          - text: 'Repetir la prueba hasta tres veces.'
+          - text: 'Ejecutarla solo en tu equipo.'
+        explanation: 'Una máquina cargada puede tardar más que cualquier espera fija. Subirla hace la suite más lenta y el fallo menos frecuente, pero no lo elimina.'
+      - id: synctest
+        kind: single
+        prompt: 'Una caché caduca a los 30 minutos y usa `time.Now`. ¿Cómo pruebas la caducidad en milisegundos?'
+        options:
+          - text: 'Dentro de `synctest.Test`, con `time.Sleep(31 * time.Minute)`.'
+            correct: true
+          - text: 'Cambiando la hora del sistema en la integración continua.'
+          - text: 'Bajando la caducidad a 1 segundo solo en las pruebas y esperando.'
+          - text: 'No se puede: hay que confiar en la revisión.'
+        explanation: 'En la burbuja de `synctest` el reloj es virtual y avanza cuando todas las goroutines están bloqueadas. No hace falta cambiar el código de producción.'
+      - id: fatal-vs-error
+        kind: single
+        prompt: 'En una prueba, `resp, err := client.Get(url)` puede fallar, y después lees `resp.StatusCode`. ¿Cómo tratas el error?'
+        options:
+          - text: 'Con `t.Fatalf`, porque sin respuesta no tiene sentido seguir.'
+            correct: true
+          - text: 'Con `t.Errorf`, para ver también los fallos siguientes.'
+          - text: 'Con `log.Fatal`, para detener la suite.'
+          - text: 'Ignorándolo: ya fallará la comprobación del estado.'
+        explanation: 'Con `t.Errorf` la prueba seguiría y `resp` nil causaría un pánico que tapa el error original. `log.Fatal` termina el proceso y las demás pruebas no se ejecutan.'
+      - id: message
+        kind: single
+        prompt: '¿Qué mensaje de fallo ahorra más tiempo a quien lo lee en la integración continua?'
+        options:
+          - text: '`Total([10 20]) = 25, se esperaba 30`'
+            correct: true
+          - text: '`error en el test de totales`'
+          - text: '`assertion failed`'
+          - text: '`se esperaba 30`'
+        explanation: 'Entrada, resultado obtenido y resultado esperado: con eso se entiende el fallo sin abrir el código ni reproducirlo.'
+      - id: repo-test
+        kind: single
+        prompt: 'Tienes un repositorio que ejecuta SQL contra PostgreSQL. ¿Qué prueba da más confianza?'
+        options:
+          - text: 'Ejecutarlo contra un PostgreSQL real en un contenedor desechable.'
+            correct: true
+          - text: 'Un doble que devuelve las filas que tú escribes.'
+          - text: 'Comparar el texto de la consulta con el esperado.'
+          - text: 'Probarlo contra SQLite, que es más rápido.'
+        explanation: 'El riesgo está en el SQL. Un doble o una comparación de textos aprueban aunque la consulta esté mal, y SQLite tiene otros tipos y otra sintaxis.'
+      - id: shuffle
+        kind: single
+        prompt: 'La suite pasa siempre, pero con `go test -shuffle=on` fallan dos pruebas. ¿Qué indica?'
+        options:
+          - text: 'Que comparten estado y dependen del orden.'
+            correct: true
+          - text: 'Que `-shuffle` tiene un fallo conocido.'
+          - text: 'Que hay que quitar la opción.'
+          - text: 'Que falta memoria en la máquina.'
+        explanation: 'Alguna prueba deja datos que otra necesita o que la estorban. Cada una debe crear lo suyo y limpiarlo con `t.Cleanup`.'
+      - id: coverage
+        kind: single
+        prompt: 'El equipo llega al 95 % de cobertura y sigue habiendo fallos en producción. ¿Qué explica mejor esto?'
+        options:
+          - text: 'La cobertura mide qué líneas se ejecutan, no si se comprueba el resultado correcto.'
+            correct: true
+          - text: 'Falta el 5 % restante, que es donde están los fallos.'
+          - text: 'La herramienta de Go calcula mal la cobertura.'
+          - text: 'Hay que sustituir las pruebas unitarias por pruebas manuales.'
+        explanation: 'Una prueba sin comprobaciones también suma cobertura. Úsala para descubrir zonas sin probar, no como nota de calidad.'
+      - id: internal-calls
+        kind: single
+        prompt: 'Una prueba comprueba que `CreateOrder` llama a `validate`, luego a `save` y luego a `notify`. Cada refactorización la rompe aunque todo funcione. ¿Qué cambias?'
+        options:
+          - text: 'Comprobar lo observable: el pedido guardado y la respuesta.'
+            correct: true
+          - text: 'Añadir más llamadas a la lista esperada.'
+          - text: 'Exportar las funciones internas para probarlas mejor.'
+          - text: 'Prohibir las refactorizaciones en ese archivo.'
+        explanation: 'Una prueba atada a los pasos internos falla cuando cambia el **cómo** aunque el **qué** siga bien. Eso convierte la suite en un freno.'
+      - id: result-headers
+        kind: single
+        prompt: 'Tu manejador llama a `WriteHeader(201)` y después pone la cabecera `Location`. La prueba lee `rec.Header()` y pasa, pero los clientes no reciben `Location`. ¿Por qué?'
+        options:
+          - text: '`rec.Header()` muestra el map vivo; `rec.Result().Header` muestra lo que se envió.'
+            correct: true
+          - text: '`httptest` no admite cabeceras personalizadas.'
+          - text: '`Location` solo funciona con el código 302.'
+          - text: 'El cliente tiene que pedir la cabecera de forma explícita.'
+        explanation: 'Las cabeceras se congelan al llamar a `WriteHeader`. Leer siempre `rec.Result()` hace que la prueba vea lo mismo que el cliente.'
+      - id: which-race
+        kind: multiple
+        prompt: '¿Qué puede encontrar `go test -race ./...`?'
+        options:
+          - text: 'Dos goroutines que escriben el mismo map sin protección.'
+            correct: true
+          - text: 'Un contador que se incrementa desde varios manejadores sin `sync` ni `atomic`.'
+            correct: true
+          - text: 'Una carrera en código que ninguna prueba ejecuta.'
+          - text: 'Un interbloqueo entre dos transacciones SQL.'
+          - text: 'Una consulta sin índice.'
+        explanation: 'El detector solo ve accesos a memoria del código que **se ejecuta**. Los bloqueos de la base de datos quedan fuera de su alcance.'
+      - id: which-fuzz
+        kind: multiple
+        prompt: '¿Para qué funciones es especialmente útil el *fuzzing*?'
+        options:
+          - text: 'Un analizador de fechas escrito a mano.'
+            correct: true
+          - text: 'Una función que decodifica un protocolo binario.'
+            correct: true
+          - text: 'Un par codificar y decodificar que debe devolver el original.'
+            correct: true
+          - text: 'Un manejador que llama a tres servicios externos.'
+          - text: 'La función `main`.'
+        explanation: 'Brilla con funciones puras que reciben datos arbitrarios y tienen una propiedad fácil de comprobar: no entrar en pánico o recuperar el valor original.'
+      - id: fill-run
+        kind: fill
+        prompt: 'Dentro de un bucle de casos, `t.____(tt.name, func(t *testing.T) { … })` crea una subprueba con nombre.'
+        accept: ['Run']
+        explanation: 'Con `t.Run` cada caso aparece por separado y se puede ejecutar solo: `go test -run TestCreate/vacío`.'
+      - id: fill-cleanup
+        kind: fill
+        prompt: 'Para deshacer lo que creó una prueba aunque falle, se registra una función con `t.____(…)`.'
+        accept: ['Cleanup']
+        explanation: '`t.Cleanup` se ejecuta al terminar la prueba y sus subpruebas. A diferencia de `defer`, también funciona desde una función auxiliar.'
+      - id: bug-order
+        kind: order
+        prompt: 'Llega un fallo de producción. Ordena los pasos.'
+        steps:
+          - 'Escribir una prueba que lo reproduzca y verla fallar'
+          - 'Corregir el código'
+          - 'Ver pasar la prueba y el resto de la suite'
+          - 'Desplegar con la prueba incluida'
+        explanation: 'Ver fallar la prueba primero demuestra que detecta el problema. Después queda como protección para que no vuelva.'
+      - id: speed-order
+        kind: order
+        prompt: 'Ordena estas pruebas de la que debería ser más abundante a la que menos.'
+        steps:
+          - 'Lógica pura con tablas'
+          - 'Manejadores con `httptest.NewRecorder`'
+          - 'Repositorios contra una base real en contenedor'
+          - 'Recorrido completo con todos los servicios desplegados'
+        explanation: 'Cuanto más rápida y precisa es una prueba, más conviene tener. Las de extremo a extremo son lentas y frágiles: se reservan para pocos recorridos críticos.'
+      - id: flaky-retry
+        kind: truefalse
+        prompt: 'Si una prueba falla de vez en cuando, configurar tres reintentos automáticos resuelve el problema.'
+        answer: false
+        explanation: 'Los reintentos ocultan el síntoma, y a veces el fallo intermitente está en el producto y no en la prueba. Hay que encontrar la causa o borrar la prueba.'
+  en:
+    title: 'A suite you can trust'
+    intro: 'You inherit a slow suite that fails at random. Choose the right tool, remove the waits and decide what is worth testing.'
+    itemsPerAttempt: 10
+    items:
+      - id: recorder-vs-server
+        kind: single
+        prompt: 'You want to test that your handler answers `404` if the order does not exist. What do you use?'
+        options:
+          - text: '`httptest.NewRecorder` and a direct call to `ServeHTTP`.'
+            correct: true
+          - text: 'The real server on port 8080 and `http.Get`.'
+          - text: '`httptest.NewServer` with the payments provider.'
+          - text: 'A container with the deployed application.'
+        explanation: '`NewRecorder` runs the handler in memory. A fixed port clashes with other tests and with whatever is open on your machine.'
+      - id: client-test
+        kind: single
+        prompt: 'You want to check that your HTTP **client** retries when the provider returns `503`. What do you use?'
+        options:
+          - text: '`httptest.NewServer` with a handler that fails the first time.'
+            correct: true
+          - text: '`httptest.NewRecorder`, which simulates the provider.'
+          - text: 'The provider''s real test environment.'
+          - text: 'A global variable that turns retries on.'
+        explanation: 'The client needs a URL to call. `NewServer` provides it on a free port and lets you program whatever failures you want.'
+      - id: sleep-flaky
+        kind: single
+        prompt: 'A test starts a goroutine, waits `time.Sleep(100 * time.Millisecond)` and checks the result. It fails one time in twenty in continuous integration. What do you do?'
+        options:
+          - text: 'Wait for a real signal, such as a channel or a `WaitGroup`, or use `testing/synctest`.'
+            correct: true
+          - text: 'Raise the wait to 2 seconds.'
+          - text: 'Repeat the test up to three times.'
+          - text: 'Run it only on your machine.'
+        explanation: 'A busy machine can take longer than any fixed wait. Raising it makes the suite slower and the failure less frequent, but does not remove it.'
+      - id: synctest
+        kind: single
+        prompt: 'A cache expires after 30 minutes and uses `time.Now`. How do you test the expiry in milliseconds?'
+        options:
+          - text: 'Inside `synctest.Test`, with `time.Sleep(31 * time.Minute)`.'
+            correct: true
+          - text: 'By changing the system time in continuous integration.'
+          - text: 'By lowering the expiry to 1 second in tests only and waiting.'
+          - text: 'You cannot: you have to rely on review.'
+        explanation: 'In the `synctest` bubble the clock is virtual and moves forward when every goroutine is blocked. There is no need to change production code.'
+      - id: fatal-vs-error
+        kind: single
+        prompt: 'In a test, `resp, err := client.Get(url)` may fail, and then you read `resp.StatusCode`. How do you handle the error?'
+        options:
+          - text: 'With `t.Fatalf`, because without a response it makes no sense to continue.'
+            correct: true
+          - text: 'With `t.Errorf`, to see the following failures too.'
+          - text: 'With `log.Fatal`, to stop the suite.'
+          - text: 'By ignoring it: the status check will fail anyway.'
+        explanation: 'With `t.Errorf` the test would go on and a nil `resp` would cause a panic that hides the original error. `log.Fatal` ends the process and the other tests do not run.'
+      - id: message
+        kind: single
+        prompt: 'Which failure message saves the most time for whoever reads it in continuous integration?'
+        options:
+          - text: '`Total([10 20]) = 25, want 30`'
+            correct: true
+          - text: '`error in the totals test`'
+          - text: '`assertion failed`'
+          - text: '`expected 30`'
+        explanation: 'Input, result obtained and result expected: that is enough to understand the failure without opening the code or reproducing it.'
+      - id: repo-test
+        kind: single
+        prompt: 'You have a repository that runs SQL against PostgreSQL. Which test gives you the most confidence?'
+        options:
+          - text: 'Running it against a real PostgreSQL in a disposable container.'
+            correct: true
+          - text: 'A double that returns the rows you write.'
+          - text: 'Comparing the query text with the expected one.'
+          - text: 'Testing it against SQLite, which is faster.'
+        explanation: 'The risk is in the SQL. A double or a text comparison passes even if the query is wrong, and SQLite has other types and another syntax.'
+      - id: shuffle
+        kind: single
+        prompt: 'The suite always passes, but two tests fail with `go test -shuffle=on`. What does it mean?'
+        options:
+          - text: 'That they share state and depend on the order.'
+            correct: true
+          - text: 'That `-shuffle` has a known bug.'
+          - text: 'That the option must be removed.'
+          - text: 'That the machine is short of memory.'
+        explanation: 'Some test leaves data that another one needs or trips over. Each one must create its own and clean it up with `t.Cleanup`.'
+      - id: coverage
+        kind: single
+        prompt: 'The team reaches 95% coverage and there are still bugs in production. What explains it best?'
+        options:
+          - text: 'Coverage measures which lines run, not whether the right result is checked.'
+            correct: true
+          - text: 'The remaining 5% is missing, and that is where the bugs are.'
+          - text: 'The Go tool miscalculates coverage.'
+          - text: 'Unit tests must be replaced with manual tests.'
+        explanation: 'A test without checks also adds coverage. Use it to discover untested areas, not as a quality score.'
+      - id: internal-calls
+        kind: single
+        prompt: 'A test checks that `CreateOrder` calls `validate`, then `save` and then `notify`. Every refactoring breaks it even though everything works. What do you change?'
+        options:
+          - text: 'Check what is observable: the stored order and the response.'
+            correct: true
+          - text: 'Add more calls to the expected list.'
+          - text: 'Export the internal functions to test them better.'
+          - text: 'Forbid refactoring in that file.'
+        explanation: 'A test tied to the internal steps fails when the **how** changes even though the **what** is still right. That turns the suite into a brake.'
+      - id: result-headers
+        kind: single
+        prompt: 'Your handler calls `WriteHeader(201)` and then sets the `Location` header. The test reads `rec.Header()` and passes, but clients do not receive `Location`. Why?'
+        options:
+          - text: '`rec.Header()` shows the live map; `rec.Result().Header` shows what was sent.'
+            correct: true
+          - text: '`httptest` does not support custom headers.'
+          - text: '`Location` only works with code 302.'
+          - text: 'The client has to ask for the header explicitly.'
+        explanation: 'Headers are frozen when `WriteHeader` is called. Always reading `rec.Result()` makes the test see what the client sees.'
+      - id: which-race
+        kind: multiple
+        prompt: 'What can `go test -race ./...` find?'
+        options:
+          - text: 'Two goroutines writing to the same map without protection.'
+            correct: true
+          - text: 'A counter incremented from several handlers without `sync` or `atomic`.'
+            correct: true
+          - text: 'A race in code that no test runs.'
+          - text: 'A deadlock between two SQL transactions.'
+          - text: 'A query without an index.'
+        explanation: 'The detector only sees memory accesses of the code that **runs**. Database locks are beyond its reach.'
+      - id: which-fuzz
+        kind: multiple
+        prompt: 'For which functions is fuzzing especially useful?'
+        options:
+          - text: 'A hand-written date parser.'
+            correct: true
+          - text: 'A function that decodes a binary protocol.'
+            correct: true
+          - text: 'An encode and decode pair that must return the original.'
+            correct: true
+          - text: 'A handler that calls three external services.'
+          - text: 'The `main` function.'
+        explanation: 'It shines with pure functions that receive arbitrary data and have a property that is easy to check: not panicking or recovering the original value.'
+      - id: fill-run
+        kind: fill
+        prompt: 'Inside a loop of cases, `t.____(tt.name, func(t *testing.T) { … })` creates a named subtest.'
+        accept: ['Run']
+        explanation: 'With `t.Run` each case shows up separately and can be run alone: `go test -run TestCreate/empty`.'
+      - id: fill-cleanup
+        kind: fill
+        prompt: 'To undo what a test created even if it fails, you register a function with `t.____(…)`.'
+        accept: ['Cleanup']
+        explanation: '`t.Cleanup` runs when the test and its subtests finish. Unlike `defer`, it also works from a helper function.'
+      - id: bug-order
+        kind: order
+        prompt: 'A production bug arrives. Order the steps.'
+        steps:
+          - 'Write a test that reproduces it and watch it fail'
+          - 'Fix the code'
+          - 'Watch the test and the rest of the suite pass'
+          - 'Deploy with the test included'
+        explanation: 'Watching the test fail first proves that it detects the problem. Afterwards it stays as protection so that the bug does not come back.'
+      - id: speed-order
+        kind: order
+        prompt: 'Order these tests from the ones you should have most of to the ones you should have least of.'
+        steps:
+          - 'Pure logic with tables'
+          - 'Handlers with `httptest.NewRecorder`'
+          - 'Repositories against a real database in a container'
+          - 'A complete journey with every service deployed'
+        explanation: 'The faster and more precise a test is, the more of them you want. End-to-end tests are slow and fragile: keep them for a few critical journeys.'
+      - id: flaky-retry
+        kind: truefalse
+        prompt: 'If a test fails now and then, configuring three automatic retries solves the problem.'
+        answer: false
+        explanation: 'Retries hide the symptom, and sometimes the intermittent failure is in the product and not in the test. You have to find the cause or delete the test.'

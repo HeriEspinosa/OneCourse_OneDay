@@ -1,0 +1,351 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: 'Ordena un proyecto que ha crecido'
+    intro: 'El servicio de reservas ya no cabe en un archivo. Decide cómo repartir módulos y paquetes, qué dejar privado y qué comprobaciones bloquean la integración.'
+    itemsPerAttempt: 10
+    items:
+      - id: main-lib
+        kind: single
+        prompt: 'El cálculo de precios está en `main.rs` y no puedes probarlo desde la carpeta `tests/`. ¿Qué haces?'
+        options:
+          - text: 'Mover la lógica a `src/lib.rs` y dejar `main.rs` solo para arrancar.'
+            correct: true
+          - text: 'Marcar la función como `pub` dentro de `main.rs`.'
+          - text: 'Copiar la función en el archivo de prueba.'
+          - text: 'Crear un `main.rs` por cada prueba.'
+        explanation: 'Las pruebas de integración solo ven la biblioteca del paquete. Un ejecutable no exporta nada, aunque sus funciones sean `pub`.'
+      - id: private-field
+        kind: single
+        prompt: '`pub struct Discount(pub u8)` tiene un `new` que rechaza valores mayores que 100. Aun así aparece un descuento de 120. ¿Por qué?'
+        options:
+          - text: 'El campo es público y alguien lo construyó sin pasar por `new`.'
+            correct: true
+          - text: '`new` no se ejecuta en modo `--release`.'
+          - text: 'Un `u8` puede desbordarse al copiarse.'
+          - text: 'Falta derivar `PartialEq`.'
+        explanation: 'Con `pub u8`, cualquiera puede escribir `Discount(120)`. Al quitar ese `pub`, `new` pasa a ser la única entrada desde fuera del módulo.'
+      - id: pub-crate
+        kind: single
+        prompt: 'Una función auxiliar la necesitan tres módulos del mismo paquete, pero no quieres que otros paquetes dependan de ella. ¿Qué visibilidad le das?'
+        options:
+          - text: '`pub(crate)`'
+            correct: true
+          - text: '`pub`'
+          - text: 'Ninguna, porque lo privado se ve en todo el paquete.'
+          - text: '`pub(super)` en los tres módulos.'
+        explanation: '`pub(crate)` la comparte dentro y te deja cambiarla sin romper a nadie fuera. Lo privado solo se ve en su módulo y en los que contiene.'
+      - id: test-private
+        kind: single
+        prompt: 'Quieres probar una función privada de `pricing.rs` sin hacerla pública. ¿Dónde escribes la prueba?'
+        options:
+          - text: 'En un `#[cfg(test)] mod tests` dentro de `pricing.rs`.'
+            correct: true
+          - text: 'En `tests/pricing.rs`.'
+          - text: 'En un ejemplo de documentación `///`.'
+          - text: 'En `main.rs`.'
+        explanation: 'Un módulo hijo puede ver lo privado de su padre. Las pruebas de `tests/` y las de documentación usan el paquete desde fuera, como un cliente más.'
+      - id: lockfile
+        kind: single
+        prompt: '`Cargo.toml` dice `serde = "1.0"` y `Cargo.lock` no está en el repositorio. ¿Qué riesgo corre la aplicación?'
+        options:
+          - text: 'Que producción se compile con versiones distintas a las que probaste.'
+            correct: true
+          - text: 'Que se instale `serde` 2.0 sin avisar.'
+          - text: 'Que Cargo no pueda compilar sin conexión nunca más.'
+          - text: 'Ninguno: `"1.0"` fija la versión exacta.'
+        explanation: '`"1.0"` significa «cualquier 1.x compatible». La versión exacta la fija el archivo de bloqueo. La rama 2 no entra, porque puede romper la compatibilidad.'
+      - id: locked-flag
+        kind: single
+        prompt: '¿Qué aporta `cargo build --locked` en la integración continua?'
+        options:
+          - text: 'Falla si `Cargo.lock` tendría que cambiar, en lugar de actualizarlo en silencio.'
+            correct: true
+          - text: 'Impide que dos compilaciones se ejecuten a la vez.'
+          - text: 'Cifra las dependencias descargadas.'
+          - text: 'Compila sin optimizaciones.'
+        explanation: 'Sin esa opción, Cargo podría elegir otras versiones cuando los dos archivos no coinciden, y la compilación dejaría de ser reproducible.'
+      - id: split-direction
+        kind: single
+        prompt: 'Vas a dividir el servicio en paquetes. ¿Qué reparto protege mejor las reglas de negocio?'
+        options:
+          - text: '`domain` sin dependencias internas; `storage` y `api` dependen de él.'
+            correct: true
+          - text: '`models`, `traits`, `errors` y `utils`, uno por tipo de archivo.'
+          - text: '`domain` depende de `storage`, para poder guardar.'
+          - text: 'Un paquete por cada endpoint.'
+        explanation: 'Con el dominio en el centro, sus pruebas no necesitan red ni base de datos. Dividir por tipo de archivo obliga a tocar todos los paquetes en cada cambio.'
+      - id: doctest-fail
+        kind: single
+        prompt: 'Cambias la firma de `Discount::new` y `cargo test` falla en un comentario `///`. ¿Qué haces?'
+        options:
+          - text: 'Actualizar el ejemplo: la documentación había quedado obsoleta.'
+            correct: true
+          - text: 'Borrar el ejemplo, porque los comentarios no deben probarse.'
+          - text: 'Marcarlo con `ignore` para que pase.'
+          - text: 'Volver a la firma anterior.'
+        explanation: 'Para eso existen las pruebas de documentación. `ignore` volvería a esconder un ejemplo que ya no compila.'
+      - id: clippy-allow
+        kind: single
+        prompt: 'Clippy señala un caso que, tras revisarlo, es correcto. ¿Cuál es la mejor forma de aceptarlo?'
+        options:
+          - text: '`#[expect(clippy::…, reason = "…")]` justo en ese lugar.'
+            correct: true
+          - text: '`#![allow(clippy::all)]` en `lib.rs`.'
+          - text: 'Quitar Clippy de la integración continua.'
+          - text: 'Cambiar `-D warnings` por `-A warnings`.'
+        explanation: 'La excepción queda acotada y explicada. Además, `expect` avisa si algún día deja de hacer falta, cosa que `allow` no hace.'
+      - id: audit-indirect
+        kind: single
+        prompt: '`cargo audit` avisa de una vulnerabilidad en un paquete que no aparece en tu `Cargo.toml`. ¿Qué haces primero?'
+        options:
+          - text: 'Buscar con `cargo tree -i` quién lo trae y actualizar esa rama.'
+            correct: true
+          - text: 'Ignorarlo, porque no es una dependencia tuya.'
+          - text: 'Añadirlo a `Cargo.toml` con la versión vulnerable.'
+          - text: 'Borrar `Cargo.lock` y volver a compilar.'
+        explanation: 'Las dependencias indirectas también acaban en tu ejecutable. `cargo tree -i` muestra el camino al revés, desde ese paquete hasta el tuyo.'
+      - id: when-workspace
+        kind: single
+        prompt: 'Un proyecto de 1500 líneas, con una sola persona, compila en 8 segundos. Alguien propone dividirlo en ocho paquetes. ¿Qué respondes?'
+        options:
+          - text: 'Que por ahora bastan módulos claros en un solo paquete.'
+            correct: true
+          - text: 'Que sí, porque más paquetes siempre es mejor diseño.'
+          - text: 'Que sí, porque los módulos no pueden ocultar nada.'
+          - text: 'Que es imposible, porque un workspace exige varios repositorios.'
+        explanation: 'Los módulos ya dan privacidad. Dividir compensa cuando la compilación molesta o hay varios equipos; antes solo añade archivos que mantener.'
+      - id: which-see-private
+        kind: multiple
+        prompt: '¿Qué pruebas solo pueden usar la API pública del paquete?'
+        options:
+          - text: 'Las de la carpeta `tests/`.'
+            correct: true
+          - text: 'Las de los comentarios `///`.'
+            correct: true
+          - text: 'Las de `mod tests` en el mismo archivo.'
+          - text: 'Las de un módulo hijo con `use super::*`.'
+        explanation: 'Las dos primeras se compilan como si fueran otro paquete. Un `mod tests` interno, que suele empezar con `use super::*`, sí ve lo privado.'
+      - id: workspace-benefits
+        kind: multiple
+        prompt: '¿Qué obtienes al agrupar paquetes en un workspace?'
+        options:
+          - text: 'Un único `Cargo.lock` para todos.'
+            correct: true
+          - text: 'Una carpeta `target` compartida.'
+            correct: true
+          - text: 'Poder probar todo con `cargo test --workspace`.'
+            correct: true
+          - text: 'Que los campos privados se vean entre paquetes.'
+          - text: 'Que las dependencias puedan formar un ciclo.'
+        explanation: 'La visibilidad no cambia: entre paquetes solo se ve lo `pub`. Y Cargo rechaza las dependencias circulares.'
+      - id: fill-cfg
+        kind: fill
+        prompt: 'Para que un módulo de pruebas no se compile en la versión final, se marca con `#[____(test)]`.'
+        accept: ['cfg']
+        explanation: '`cfg` incluye el código solo si se cumple la condición. `cargo test` activa `test`; `cargo build` no.'
+      - id: fill-clippy
+        kind: fill
+        prompt: 'Para que cualquier aviso de Clippy haga fallar la integración: `cargo ____ -- -D warnings`.'
+        accept: ['clippy']
+        explanation: '`-D warnings` convierte los avisos en errores. Sin esa opción, el comando termina bien aunque haya avisos.'
+      - id: split-order
+        kind: order
+        prompt: 'Vas a sacar las reglas de negocio de un `main.rs` enorme a su propio paquete. Ordena los pasos.'
+        steps:
+          - 'Escribir pruebas que fijen el comportamiento actual'
+          - 'Mover la lógica a módulos dentro de `lib.rs`'
+          - 'Cortar las dependencias del dominio hacia la red y la base de datos'
+          - 'Convertir el módulo de dominio en un paquete del workspace'
+        explanation: 'Las pruebas te protegen durante todo el cambio. Un paquete no puede separarse mientras dependa del resto, porque Cargo no admite ciclos.'
+      - id: audit-order
+        kind: order
+        prompt: '`cargo audit` bloquea la integración por una dependencia indirecta. Ordena los pasos.'
+        steps:
+          - 'Leer el aviso para saber qué versión lo corrige'
+          - 'Localizar con `cargo tree -i` qué dependencia lo trae'
+          - 'Actualizarla con `cargo update` o subiendo la dependencia directa'
+          - 'Ejecutar las pruebas y `cargo audit` de nuevo'
+          - 'Subir el nuevo `Cargo.lock`'
+        explanation: 'Primero hay que saber a qué versión ir y quién la limita. Las pruebas van antes de subir nada, porque una actualización también puede cambiar el comportamiento.'
+      - id: compiles-enough
+        kind: truefalse
+        prompt: 'Como el compilador de Rust es tan estricto, un proyecto que compila no necesita pruebas de lógica.'
+        answer: false
+        explanation: 'El compilador evita errores de memoria y de tipos, pero no sabe si un descuento se calcula sobre el importe correcto. Eso lo comprueban las pruebas.'
+  en:
+    title: 'Tidy up a project that has grown'
+    intro: 'The bookings service no longer fits in one file. Decide how to split modules and packages, what to keep private and which checks block the integration.'
+    itemsPerAttempt: 10
+    items:
+      - id: main-lib
+        kind: single
+        prompt: 'The price calculation is in `main.rs` and you cannot test it from the `tests/` folder. What do you do?'
+        options:
+          - text: 'Move the logic to `src/lib.rs` and leave `main.rs` only for starting up.'
+            correct: true
+          - text: 'Mark the function as `pub` inside `main.rs`.'
+          - text: 'Copy the function into the test file.'
+          - text: 'Create one `main.rs` per test.'
+        explanation: 'Integration tests only see the library of the package. An executable exports nothing, even if its functions are `pub`.'
+      - id: private-field
+        kind: single
+        prompt: '`pub struct Discount(pub u8)` has a `new` that rejects values above 100. Even so, a discount of 120 appears. Why?'
+        options:
+          - text: 'The field is public and someone built it without going through `new`.'
+            correct: true
+          - text: '`new` does not run in `--release` mode.'
+          - text: 'A `u8` can overflow when copied.'
+          - text: '`PartialEq` is not derived.'
+        explanation: 'With `pub u8`, anyone can write `Discount(120)`. Once that `pub` is removed, `new` becomes the only way in from outside the module.'
+      - id: pub-crate
+        kind: single
+        prompt: 'Three modules of the same package need a helper function, but you do not want other packages to depend on it. Which visibility do you give it?'
+        options:
+          - text: '`pub(crate)`'
+            correct: true
+          - text: '`pub`'
+          - text: 'None, because private items are visible in the whole package.'
+          - text: '`pub(super)` in the three modules.'
+        explanation: '`pub(crate)` shares it inside and lets you change it without breaking anyone outside. Private items are only visible in their module and the ones it contains.'
+      - id: test-private
+        kind: single
+        prompt: 'You want to test a private function in `pricing.rs` without making it public. Where do you write the test?'
+        options:
+          - text: 'In a `#[cfg(test)] mod tests` inside `pricing.rs`.'
+            correct: true
+          - text: 'In `tests/pricing.rs`.'
+          - text: 'In a `///` documentation example.'
+          - text: 'In `main.rs`.'
+        explanation: 'A child module can see the private items of its parent. The tests in `tests/` and the documentation ones use the package from outside, like any other client.'
+      - id: lockfile
+        kind: single
+        prompt: '`Cargo.toml` says `serde = "1.0"` and `Cargo.lock` is not in the repository. What risk does the application run?'
+        options:
+          - text: 'Production being built with versions different from the ones you tested.'
+            correct: true
+          - text: '`serde` 2.0 being installed without notice.'
+          - text: 'Cargo never being able to build offline again.'
+          - text: 'None: `"1.0"` pins the exact version.'
+        explanation: '`"1.0"` means "any compatible 1.x". The lock file pins the exact version. The 2 branch does not get in, because it may break compatibility.'
+      - id: locked-flag
+        kind: single
+        prompt: 'What does `cargo build --locked` add in continuous integration?'
+        options:
+          - text: 'It fails if `Cargo.lock` would have to change, instead of updating it silently.'
+            correct: true
+          - text: 'It prevents two builds from running at once.'
+          - text: 'It encrypts the downloaded dependencies.'
+          - text: 'It builds without optimizations.'
+        explanation: 'Without that option, Cargo could choose other versions when the two files do not match, and the build would stop being reproducible.'
+      - id: split-direction
+        kind: single
+        prompt: 'You are going to split the service into packages. Which split best protects the business rules?'
+        options:
+          - text: '`domain` without internal dependencies; `storage` and `api` depend on it.'
+            correct: true
+          - text: '`models`, `traits`, `errors` and `utils`, one per type of file.'
+          - text: '`domain` depends on `storage`, so that it can save.'
+          - text: 'One package per endpoint.'
+        explanation: 'With the domain at the center, its tests need neither network nor database. Splitting by type of file forces you to touch every package in each change.'
+      - id: doctest-fail
+        kind: single
+        prompt: 'You change the signature of `Discount::new` and `cargo test` fails in a `///` comment. What do you do?'
+        options:
+          - text: 'Update the example: the documentation had become outdated.'
+            correct: true
+          - text: 'Delete the example, because comments should not be tested.'
+          - text: 'Mark it with `ignore` so that it passes.'
+          - text: 'Go back to the previous signature.'
+        explanation: 'That is what documentation tests are for. `ignore` would hide again an example that no longer compiles.'
+      - id: clippy-allow
+        kind: single
+        prompt: 'Clippy flags a case that, after reviewing it, is correct. What is the best way to accept it?'
+        options:
+          - text: '`#[expect(clippy::…, reason = "…")]` right at that spot.'
+            correct: true
+          - text: '`#![allow(clippy::all)]` in `lib.rs`.'
+          - text: 'Removing Clippy from continuous integration.'
+          - text: 'Changing `-D warnings` to `-A warnings`.'
+        explanation: 'The exception stays limited and explained. Besides, `expect` warns you if one day it is no longer needed, which `allow` does not do.'
+      - id: audit-indirect
+        kind: single
+        prompt: '`cargo audit` warns about a vulnerability in a package that is not in your `Cargo.toml`. What do you do first?'
+        options:
+          - text: 'Use `cargo tree -i` to find who brings it in and update that branch.'
+            correct: true
+          - text: 'Ignore it, because it is not your dependency.'
+          - text: 'Add it to `Cargo.toml` with the vulnerable version.'
+          - text: 'Delete `Cargo.lock` and build again.'
+        explanation: 'Indirect dependencies also end up in your executable. `cargo tree -i` shows the path in reverse, from that package to yours.'
+      - id: when-workspace
+        kind: single
+        prompt: 'A 1,500-line project, with a single person, builds in 8 seconds. Someone proposes splitting it into eight packages. What do you answer?'
+        options:
+          - text: 'That for now clear modules in a single package are enough.'
+            correct: true
+          - text: 'Yes, because more packages always mean better design.'
+          - text: 'Yes, because modules cannot hide anything.'
+          - text: 'That it is impossible, because a workspace requires several repositories.'
+        explanation: 'Modules already provide privacy. Splitting pays off when the build becomes a nuisance or there are several teams; before that it only adds files to maintain.'
+      - id: which-see-private
+        kind: multiple
+        prompt: 'Which tests can only use the public API of the package?'
+        options:
+          - text: 'The ones in the `tests/` folder.'
+            correct: true
+          - text: 'The ones in `///` comments.'
+            correct: true
+          - text: 'The ones in `mod tests` in the same file.'
+          - text: 'The ones in a child module with `use super::*`.'
+        explanation: 'The first two are compiled as if they were another package. An internal `mod tests`, which usually starts with `use super::*`, does see private items.'
+      - id: workspace-benefits
+        kind: multiple
+        prompt: 'What do you get by grouping packages in a workspace?'
+        options:
+          - text: 'A single `Cargo.lock` for all of them.'
+            correct: true
+          - text: 'A shared `target` folder.'
+            correct: true
+          - text: 'Being able to test everything with `cargo test --workspace`.'
+            correct: true
+          - text: 'Private fields being visible across packages.'
+          - text: 'Dependencies being able to form a cycle.'
+        explanation: 'Visibility does not change: across packages only `pub` items are visible. And Cargo rejects circular dependencies.'
+      - id: fill-cfg
+        kind: fill
+        prompt: 'To keep a test module out of the final build, you mark it with `#[____(test)]`.'
+        accept: ['cfg']
+        explanation: '`cfg` includes the code only if the condition holds. `cargo test` turns `test` on; `cargo build` does not.'
+      - id: fill-clippy
+        kind: fill
+        prompt: 'To make any Clippy warning fail the integration: `cargo ____ -- -D warnings`.'
+        accept: ['clippy']
+        explanation: '`-D warnings` turns warnings into errors. Without that option, the command succeeds even when there are warnings.'
+      - id: split-order
+        kind: order
+        prompt: 'You are going to move the business rules out of a huge `main.rs` into their own package. Order the steps.'
+        steps:
+          - 'Write tests that pin down the current behavior'
+          - 'Move the logic to modules inside `lib.rs`'
+          - 'Cut the dependencies of the domain on the network and the database'
+          - 'Turn the domain module into a package of the workspace'
+        explanation: 'The tests protect you throughout the change. A package cannot be separated while it depends on the rest, because Cargo does not allow cycles.'
+      - id: audit-order
+        kind: order
+        prompt: '`cargo audit` blocks the integration because of an indirect dependency. Order the steps.'
+        steps:
+          - 'Read the advisory to learn which version fixes it'
+          - 'Use `cargo tree -i` to locate which dependency brings it in'
+          - 'Update it with `cargo update` or by raising the direct dependency'
+          - 'Run the tests and `cargo audit` again'
+          - 'Commit the new `Cargo.lock`'
+        explanation: 'First you need to know which version to go to and who limits it. The tests come before committing anything, because an update can also change behavior.'
+      - id: compiles-enough
+        kind: truefalse
+        prompt: 'Since the Rust compiler is so strict, a project that compiles does not need logic tests.'
+        answer: false
+        explanation: 'The compiler prevents memory and type errors, but it does not know whether a discount is applied to the right amount. Tests check that.'

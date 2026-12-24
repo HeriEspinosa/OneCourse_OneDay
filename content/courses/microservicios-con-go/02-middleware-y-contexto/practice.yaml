@@ -1,0 +1,262 @@
+type: CODE
+shared:
+  language: go
+  entry: runPipeline
+  signature:
+    params: ['string[]']
+    returns: 'string[]'
+  visibleTests:
+    - name: El usuario del token llega al manejador
+      args: [['/me|Bearer t-ana|r-1', '/me|Bearer t-luis|r-2']]
+      expected: ['200 r-1 ana', '200 r-2 luis']
+    - name: Las respuestas de error también llevan el id
+      args: [['/me||r-3', '/me|Bearer nope|r-4', '/panic|Bearer t-ana|r-5']]
+      expected: ['401 r-3 unauthorized', '401 r-4 unauthorized', '500 r-5 internal']
+    - name: Un id ausente o inválido se sustituye
+      args: [['/health||', '/health||ID CON ESPACIOS', '/health||ok-9', '/me|Bearer t-ana|']]
+      expected: ['200 gen-1 ok', '200 gen-2 ok', '200 ok-9 ok', '200 gen-3 ana']
+    - name: El servidor sigue vivo después de un pánico
+      args: [['/panic|Bearer t-ana|p', '/health||h', '/otra|Bearer t-ana|x']]
+      expected: ['500 p internal', '200 h ok', '404 x 404 page not found']
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 10
+        of:
+          type: pick
+          values:
+            - '/health||'
+            - '/health|Bearer nope|a1'
+            - '/me|Bearer t-ana|a2'
+            - '/me|Bearer t-luis|'
+            - '/me|t-ana|a3'
+            - '/me|Basic t-ana|a4'
+            - '/me|Bearer |a5'
+            - '/me|Bearer  t-ana|a6'
+            - '/panic|Bearer t-luis|'
+            - '/panic||a7'
+            - '/otra||a8'
+            - '/me|Bearer t-ana|MAYUS'
+            - '/me|Bearer t-ana|aaaaaaaaaaaaaaaaaaaaa'
+    edgeCases:
+      - args: [[]]
+      - args: [['/health||aaaaaaaaaaaaaaaaaaaa', '/health||aaaaaaaaaaaaaaaaaaaaa', '/health||ñ']]
+      - args: [['/panic||z', '/panic|Bearer t-ana|', '/panic|Bearer t-ana|']]
+      - args: [['/health|Bearer t-ana|u', '/me|bearer|v']]
+    reference: |
+      import (
+      	"context"
+      	"fmt"
+      	"net/http"
+      	"net/http/httptest"
+      	"regexp"
+      	"strings"
+      	"sync/atomic"
+      )
+
+      type Middleware func(http.Handler) http.Handler
+
+      // chain aplica los middlewares en el orden en que se leen: el primero es el más externo.
+      func chain(h http.Handler, middlewares ...Middleware) http.Handler {
+      	for i := len(middlewares) - 1; i >= 0; i-- {
+      		h = middlewares[i](h)
+      	}
+      	return h
+      }
+
+      type userKey struct{} // un tipo propio evita choques con claves de otros paquetes
+
+      func userFrom(ctx context.Context) string {
+      	user, _ := ctx.Value(userKey{}).(string)
+      	return user
+      }
+
+      func buildHandler(app http.Handler, tokens map[string]string) http.Handler {
+      	// El id va fuera de todo: así aparece también en los 401 y en los 500.
+      	return chain(app, withRequestID(), withRecovery, withAuth(tokens))
+      }
+
+      var validID = regexp.MustCompile(`^[a-z0-9-]{1,20}$`)
+
+      func withRequestID() Middleware {
+      	var last atomic.Int64
+      	return func(next http.Handler) http.Handler {
+      		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+      			id := r.Header.Get("X-Request-ID")
+      			if !validID.MatchString(id) {
+      				id = fmt.Sprintf("gen-%d", last.Add(1))
+      			}
+      			w.Header().Set("X-Request-ID", id)
+      			next.ServeHTTP(w, r)
+      		})
+      	}
+      }
+
+      func withRecovery(next http.Handler) http.Handler {
+      	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+      		defer func() {
+      			if value := recover(); value != nil {
+      				http.Error(w, "internal", http.StatusInternalServerError)
+      			}
+      		}()
+      		next.ServeHTTP(w, r)
+      	})
+      }
+
+      func withAuth(tokens map[string]string) Middleware {
+      	return func(next http.Handler) http.Handler {
+      		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+      			if r.URL.Path == "/health" {
+      				next.ServeHTTP(w, r)
+      				return
+      			}
+      			token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+      			user, known := tokens[token]
+      			if !ok || !known {
+      				http.Error(w, "unauthorized", http.StatusUnauthorized)
+      				return
+      			}
+      			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey{}, user)))
+      		})
+      	}
+      }
+
+      // Arnés de prueba: monta la aplicación y envía las peticiones. No lo modifiques.
+      func runPipeline(requests []string) []string {
+      	app := http.NewServeMux()
+      	app.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "ok") })
+      	app.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, userFrom(r.Context())) })
+      	app.HandleFunc("GET /panic", func(w http.ResponseWriter, r *http.Request) { panic("fallo") })
+      	handler := buildHandler(app, map[string]string{"t-ana": "ana", "t-luis": "luis"})
+
+      	responses := []string{}
+      	for _, line := range requests {
+      		parts := strings.Split(line, "|")
+      		req := httptest.NewRequest("GET", parts[0], nil)
+      		if parts[1] != "" {
+      			req.Header.Set("Authorization", parts[1])
+      		}
+      		if parts[2] != "" {
+      			req.Header.Set("X-Request-ID", parts[2])
+      		}
+      		rec := httptest.NewRecorder()
+      		handler.ServeHTTP(rec, req)
+      		responses = append(responses, fmt.Sprintf("%d %s %s", rec.Code, rec.Header().Get("X-Request-ID"), strings.TrimSpace(rec.Body.String())))
+      	}
+      	return responses
+      }
+content:
+  es:
+    title: Una cadena de middlewares
+    instructions: |
+      **Contexto:** cuando algo falla, soporte no puede localizar la petición en los registros, porque los `401` y los `500` salen sin identificador. Además, un pánico corta la conexión y el cliente recibe un error de red en lugar de una respuesta.
+
+      Implementa `buildHandler(app, tokens)`, que envuelve la aplicación con tres middlewares, y `userFrom(ctx)`, que lee el usuario del contexto. La función `runPipeline` ya está escrita y contiene las rutas `/health`, `/me` y `/panic`. No la modifiques.
+
+      **Requisitos:**
+
+      - **Identificador:** toda respuesta lleva la cabecera `X-Request-ID`, también los `401`, `404` y `500`. Se respeta el que envía el cliente si tiene de 1 a 20 caracteres, solo letras minúsculas sin acentos, dígitos y guiones. Si falta o no es válido, se genera `gen-1`, `gen-2`… con un contador que solo avanza al generar.
+      - **Recuperación:** un pánico en un manejador responde `500` con el cuerpo `internal`, y el servidor sigue atendiendo.
+      - **Autenticación:** toda ruta exige `Authorization: Bearer <token>` con un token de `tokens`, salvo `/health`. Si falta o no es válido, `401` con el cuerpo `unauthorized`, incluso en rutas que no existen.
+      - `userFrom` devuelve el usuario que guardó el middleware en el contexto, o un texto vacío si no hay.
+    starter: |
+      import (
+      	"context"
+      	"fmt"
+      	"net/http"
+      	"net/http/httptest"
+      	"strings"
+      )
+
+      // Envuelve la aplicación: identificador, recuperación y autenticación.
+      func buildHandler(app http.Handler, tokens map[string]string) http.Handler {
+      	return app
+      }
+
+      // Usuario autenticado que viaja en el contexto.
+      func userFrom(ctx context.Context) string {
+      	return ""
+      }
+
+      // Arnés de prueba: monta la aplicación y envía las peticiones. No lo modifiques.
+      func runPipeline(requests []string) []string {
+      	app := http.NewServeMux()
+      	app.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "ok") })
+      	app.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, userFrom(r.Context())) })
+      	app.HandleFunc("GET /panic", func(w http.ResponseWriter, r *http.Request) { panic("fallo") })
+      	handler := buildHandler(app, map[string]string{"t-ana": "ana", "t-luis": "luis"})
+
+      	responses := []string{}
+      	for _, line := range requests {
+      		parts := strings.Split(line, "|")
+      		req := httptest.NewRequest("GET", parts[0], nil)
+      		if parts[1] != "" {
+      			req.Header.Set("Authorization", parts[1])
+      		}
+      		if parts[2] != "" {
+      			req.Header.Set("X-Request-ID", parts[2])
+      		}
+      		rec := httptest.NewRecorder()
+      		handler.ServeHTTP(rec, req)
+      		responses = append(responses, fmt.Sprintf("%d %s %s", rec.Code, rec.Header().Get("X-Request-ID"), strings.TrimSpace(rec.Body.String())))
+      	}
+      	return responses
+      }
+  en:
+    title: A chain of middlewares
+    instructions: |
+      **Context:** when something fails, support cannot find the request in the logs, because the `401` and `500` responses go out without an identifier. On top of that, a panic cuts the connection and the client receives a network error instead of a response.
+
+      Implement `buildHandler(app, tokens)`, which wraps the application with three middlewares, and `userFrom(ctx)`, which reads the user from the context. The `runPipeline` function is already written and contains the `/health`, `/me` and `/panic` routes. Do not change it.
+
+      **Requirements:**
+
+      - **Identifier:** every response carries the `X-Request-ID` header, including `401`, `404` and `500`. The one sent by the client is kept if it has 1 to 20 characters, only unaccented lowercase letters, digits and hyphens. If it is missing or invalid, `gen-1`, `gen-2`… is generated with a counter that only advances when generating.
+      - **Recovery:** a panic in a handler responds `500` with the body `internal`, and the server keeps serving.
+      - **Authentication:** every route requires `Authorization: Bearer <token>` with a token from `tokens`, except `/health`. If it is missing or invalid, `401` with the body `unauthorized`, even on routes that do not exist.
+      - `userFrom` returns the user the middleware stored in the context, or an empty string if there is none.
+    starter: |
+      import (
+      	"context"
+      	"fmt"
+      	"net/http"
+      	"net/http/httptest"
+      	"strings"
+      )
+
+      // Wraps the application: identifier, recovery and authentication.
+      func buildHandler(app http.Handler, tokens map[string]string) http.Handler {
+      	return app
+      }
+
+      // Authenticated user travelling in the context.
+      func userFrom(ctx context.Context) string {
+      	return ""
+      }
+
+      // Test harness: builds the application and sends the requests. Do not change it.
+      func runPipeline(requests []string) []string {
+      	app := http.NewServeMux()
+      	app.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "ok") })
+      	app.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, userFrom(r.Context())) })
+      	app.HandleFunc("GET /panic", func(w http.ResponseWriter, r *http.Request) { panic("fallo") })
+      	handler := buildHandler(app, map[string]string{"t-ana": "ana", "t-luis": "luis"})
+
+      	responses := []string{}
+      	for _, line := range requests {
+      		parts := strings.Split(line, "|")
+      		req := httptest.NewRequest("GET", parts[0], nil)
+      		if parts[1] != "" {
+      			req.Header.Set("Authorization", parts[1])
+      		}
+      		if parts[2] != "" {
+      			req.Header.Set("X-Request-ID", parts[2])
+      		}
+      		rec := httptest.NewRecorder()
+      		handler.ServeHTTP(rec, req)
+      		responses = append(responses, fmt.Sprintf("%d %s %s", rec.Code, rec.Header().Get("X-Request-ID"), strings.TrimSpace(rec.Body.String())))
+      	}
+      	return responses
+      }

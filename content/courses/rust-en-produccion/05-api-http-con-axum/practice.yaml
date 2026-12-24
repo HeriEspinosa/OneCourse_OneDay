@@ -1,0 +1,220 @@
+type: CODE
+shared:
+  language: rust
+  entry: handle_requests
+  signature:
+    params: ['string[]']
+    returns: 'string[]'
+  visibleTests:
+    - name: Reservar, consultar y liberar un asiento
+      args: [['GET /seats/7', 'POST /seats/7/hold ana', 'GET /seats/7', 'DELETE /seats/7/hold ana', 'GET /seats/7']]
+      expected: ['200 free', '201 ana', '200 ana', '204', '200 free']
+    - name: Repetir la propia reserva no es un error, pero quitar la de otra persona sí
+      args: [['POST /seats/7/hold ana', 'POST /seats/7/hold ana', 'POST /seats/7/hold luis', 'DELETE /seats/7/hold luis', 'DELETE /seats/8/hold ana']]
+      expected: ['201 ana', '200 ana', '409 seat_taken', '409 not_holder', '404 no_hold']
+    - name: Cada entrada inválida tiene su código
+      args: [['GET /seats/abc', 'GET /seats/0', 'GET /seats/51', 'POST /seats/7/hold', 'POST /seats/7/hold Ana!', 'POST /seats/99/hold Ana!']]
+      expected: ['400 invalid_seat', '404 seat_not_found', '404 seat_not_found', '422 invalid_user', '422 invalid_user', '404 seat_not_found']
+    - name: Rutas desconocidas y métodos no admitidos
+      args: [['GET /', 'GET /seats', 'PUT /seats/7/hold ana', 'POST /seats/7 ana', 'DELETE /seats/abc']]
+      expected: ['404 not_found', '404 not_found', '405 method_not_allowed', '405 method_not_allowed', '405 method_not_allowed']
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 14
+        of:
+          type: pick
+          values:
+            - 'GET /seats/1'
+            - 'GET /seats/50'
+            - 'GET /seats/-1'
+            - 'GET /seats/99999999999'
+            - 'POST /seats/1/hold ana'
+            - 'POST /seats/1/hold luis'
+            - 'POST /seats/50/hold luis'
+            - 'POST /seats/1/hold a'
+            - 'POST /seats/1/hold abcdefghijklmnopqrstu'
+            - 'POST /seats/x/hold ana'
+            - 'DELETE /seats/1/hold ana'
+            - 'DELETE /seats/1/hold luis'
+            - 'DELETE /seats/50/hold'
+            - 'DELETE /seats/51/hold ana'
+            - 'PATCH /seats/1'
+            - 'GET /seats/1/hold/extra'
+    edgeCases:
+      - args: [[]]
+      - args: [['POST /seats/1/hold ab', 'POST /seats/1/hold abcdefghijklmnopqrst', 'POST /seats/2/hold abcdefghijklmnopqrst', 'POST /seats/3/hold ñandu']]
+      - args: [['DELETE /seats/5/hold ANA', 'DELETE /seats/5/hold ana', 'GET /otra/5', 'PUT /otra']]
+    reference: |
+      use std::collections::HashMap;
+      use std::num::ParseIntError;
+
+      #[derive(Debug, PartialEq)]
+      enum ApiError {
+          NotFound,
+          MethodNotAllowed,
+          InvalidSeat,
+          SeatNotFound,
+          InvalidUser,
+          SeatTaken,
+          NotHolder,
+          NoHold,
+      }
+
+      impl ApiError {
+          // Único lugar donde un error se convierte en HTTP, como IntoResponse en axum.
+          fn response(&self) -> (u16, &'static str) {
+              match self {
+                  ApiError::NotFound => (404, "not_found"),
+                  ApiError::MethodNotAllowed => (405, "method_not_allowed"),
+                  ApiError::InvalidSeat => (400, "invalid_seat"),
+                  ApiError::SeatNotFound => (404, "seat_not_found"),
+                  ApiError::InvalidUser => (422, "invalid_user"),
+                  ApiError::SeatTaken => (409, "seat_taken"),
+                  ApiError::NotHolder => (409, "not_holder"),
+                  ApiError::NoHold => (404, "no_hold"),
+              }
+          }
+      }
+
+      impl From<ParseIntError> for ApiError {
+          fn from(_: ParseIntError) -> Self {
+              ApiError::InvalidSeat
+          }
+      }
+
+      // Tipos que solo existen si el dato es válido: quien los recibe no tiene que comprobar nada.
+      #[derive(Clone, Copy, PartialEq, Eq, Hash)]
+      struct Seat(i64);
+
+      impl Seat {
+          fn parse(text: &str) -> Result<Self, ApiError> {
+              let number: i64 = text.parse()?;
+              if (1..=50).contains(&number) { Ok(Seat(number)) } else { Err(ApiError::SeatNotFound) }
+          }
+      }
+
+      #[derive(Clone, PartialEq)]
+      struct User(String);
+
+      impl User {
+          fn parse(text: &str) -> Result<Self, ApiError> {
+              let valid = (2..=20).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_lowercase());
+              if valid { Ok(User(text.to_string())) } else { Err(ApiError::InvalidUser) }
+          }
+      }
+
+      #[derive(Default)]
+      struct App {
+          holds: HashMap<Seat, User>,
+      }
+
+      impl App {
+          fn handle(&mut self, request: &str) -> Result<String, ApiError> {
+              let mut parts = request.splitn(3, ' ');
+              let method = parts.next().unwrap_or_default();
+              let path = parts.next().unwrap_or_default();
+              let body = parts.next().unwrap_or_default();
+              let segments: Vec<&str> = path.split('/').skip(1).collect();
+
+              match (method, segments.as_slice()) {
+                  ("GET", ["seats", seat]) => self.show(Seat::parse(seat)?),
+                  ("POST", ["seats", seat, "hold"]) => self.hold(Seat::parse(seat)?, User::parse(body)?),
+                  ("DELETE", ["seats", seat, "hold"]) => self.release(Seat::parse(seat)?, User::parse(body)?),
+                  (_, ["seats", _] | ["seats", _, "hold"]) => Err(ApiError::MethodNotAllowed),
+                  _ => Err(ApiError::NotFound),
+              }
+          }
+
+          fn show(&self, seat: Seat) -> Result<String, ApiError> {
+              let holder = self.holds.get(&seat).map_or("free", |user| user.0.as_str());
+              Ok(format!("200 {holder}"))
+          }
+
+          fn hold(&mut self, seat: Seat, user: User) -> Result<String, ApiError> {
+              match self.holds.get(&seat) {
+                  Some(holder) if *holder == user => Ok(format!("200 {}", user.0)),
+                  Some(_) => Err(ApiError::SeatTaken),
+                  None => {
+                      let response = format!("201 {}", user.0);
+                      self.holds.insert(seat, user);
+                      Ok(response)
+                  }
+              }
+          }
+
+          fn release(&mut self, seat: Seat, user: User) -> Result<String, ApiError> {
+              match self.holds.get(&seat) {
+                  None => Err(ApiError::NoHold),
+                  Some(holder) if *holder != user => Err(ApiError::NotHolder),
+                  Some(_) => {
+                      self.holds.remove(&seat);
+                      Ok("204".to_string())
+                  }
+              }
+          }
+      }
+
+      fn handle_requests(requests: Vec<String>) -> Vec<String> {
+          let mut app = App::default();
+          requests
+              .iter()
+              .map(|request| {
+                  app.handle(request).unwrap_or_else(|error| {
+                      let (status, code) = error.response();
+                      format!("{status} {code}")
+                  })
+              })
+              .collect()
+      }
+content:
+  es:
+    title: Reservas de asientos con errores tipados
+    instructions: |
+      **Contexto:** la API de reservas devuelve `500` para casi todo, porque cada función construye su propio texto de error. Vas a escribir el núcleo que después se conecta a axum: tipos que solo existen si el dato es válido, y un único lugar donde cada error se convierte en una respuesta HTTP.
+
+      Escribe `handle_requests(requests: Vec<String>) -> Vec<String>`. Cada petición es `MÉTODO ruta cuerpo`, separados por un espacio. El cuerpo es opcional y contiene el nombre de la persona. Hay asientos del 1 al 50, y al empezar están todos libres.
+
+      **Rutas:**
+
+      - `GET /seats/<n>` → `200 free`, o `200 <persona>` si está reservado.
+      - `POST /seats/<n>/hold` → `201 <persona>` al reservar. Si ya era suyo, `200 <persona>`. Si es de otra persona, `409 seat_taken`.
+      - `DELETE /seats/<n>/hold` → `204`. Si el asiento está libre, `404 no_hold`. Si es de otra persona, `409 not_holder`.
+
+      **Errores**, comprobados en este orden:
+
+      - `404 not_found` si la ruta no existe.
+      - `405 method_not_allowed` si la ruta existe con otro método, sea cual sea el asiento.
+      - `400 invalid_seat` si el número no es un entero; `404 seat_not_found` si está fuera de 1 a 50.
+      - `422 invalid_user` si la persona no tiene de 2 a 20 letras minúsculas de la `a` a la `z`.
+    starter: |
+      // Una respuesta por petición: "201 ana", "409 seat_taken", "204"…
+      fn handle_requests(requests: Vec<String>) -> Vec<String> {
+          Vec::new()
+      }
+  en:
+    title: Seat bookings with typed errors
+    instructions: |
+      **Context:** the bookings API returns `500` for almost everything, because each function builds its own error text. You are going to write the core that is later connected to axum: types that only exist if the data is valid, and a single place where each error becomes an HTTP response.
+
+      Write `handle_requests(requests: Vec<String>) -> Vec<String>`. Each request is `METHOD path body`, separated by a space. The body is optional and contains the person's name. There are seats 1 to 50, all of them free at the start.
+
+      **Routes:**
+
+      - `GET /seats/<n>` → `200 free`, or `200 <person>` if it is held.
+      - `POST /seats/<n>/hold` → `201 <person>` when holding it. If it was already theirs, `200 <person>`. If it belongs to someone else, `409 seat_taken`.
+      - `DELETE /seats/<n>/hold` → `204`. If the seat is free, `404 no_hold`. If it belongs to someone else, `409 not_holder`.
+
+      **Errors**, checked in this order:
+
+      - `404 not_found` if the route does not exist.
+      - `405 method_not_allowed` if the route exists with another method, whatever the seat.
+      - `400 invalid_seat` if the number is not an integer; `404 seat_not_found` if it is outside 1 to 50.
+      - `422 invalid_user` if the person does not have 2 to 20 lowercase letters from `a` to `z`.
+    starter: |
+      // One response per request: "201 ana", "409 seat_taken", "204"…
+      fn handle_requests(requests: Vec<String>) -> Vec<String> {
+          Vec::new()
+      }

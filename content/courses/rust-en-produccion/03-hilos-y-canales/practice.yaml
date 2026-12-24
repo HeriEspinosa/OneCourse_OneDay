@@ -1,0 +1,110 @@
+type: CODE
+shared:
+  language: rust
+  entry: count_levels
+  signature:
+    params: ['string[]', int]
+    returns: 'map<int>'
+  visibleTests:
+    - name: Tres líneas repartidas entre dos hilos
+      args: [['ERROR sin conexión', 'info arranque', 'Error tiempo agotado'], 2]
+      expected: { ERROR: 2, INFO: 1 }
+    - name: Más hilos que líneas
+      args: [['WARN disco al 90 %'], 8]
+      expected: { WARN: 1 }
+    - name: Con 0 hilos se usa 1, y las líneas vacías no cuentan
+      args: [['INFO a', '', '   ', 'INFO b', 'DEBUG'], 0]
+      expected: { INFO: 2, DEBUG: 1 }
+    - name: Sin líneas
+      args: [[], 4]
+      expected: {}
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 50
+        of:
+          type: pick
+          values: ['ERROR sin conexión', 'error x', 'INFO arranque', 'info', 'Warn lento', '  WARN con sangría', 'DEBUG a b c', '', ' ', 'TRACE', "ERROR\ttabulador"]
+      - type: pick
+        values: [-2, 0, 1, 2, 3, 4, 7, 16]
+    edgeCases:
+      - args: [['a', 'a', 'a', 'a', 'a', 'a', 'a'], 3]
+      - args: [['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'], 4]
+      - args: [['', '', ''], 2]
+    reference: |
+      use std::collections::HashMap;
+      use std::thread;
+
+      fn count_levels(lines: Vec<String>, workers: i64) -> HashMap<String, i64> {
+          let workers = workers.clamp(1, 16) as usize;
+          // Redondeo hacia arriba: ninguna línea se queda sin repartir. chunks(0) sería un pánico.
+          let chunk_size = lines.len().div_ceil(workers).max(1);
+
+          thread::scope(|scope| {
+              // Primero se lanzan todos; recoger en un Vec evita esperar a cada uno antes de lanzar el siguiente.
+              let handles: Vec<_> = lines
+                  .chunks(chunk_size)
+                  .map(|chunk| scope.spawn(move || count_chunk(chunk)))
+                  .collect();
+
+              let mut totals = HashMap::new();
+              for handle in handles {
+                  for (level, count) in handle.join().expect("un hilo terminó con pánico") {
+                      *totals.entry(level).or_insert(0) += count;
+                  }
+              }
+              totals
+          })
+      }
+
+      // Cada hilo cuenta en su propio mapa: no hay nada compartido que proteger.
+      fn count_chunk(lines: &[String]) -> HashMap<String, i64> {
+          let mut counts = HashMap::new();
+          for level in lines.iter().filter_map(|line| line.split_whitespace().next()) {
+              *counts.entry(level.to_uppercase()).or_insert(0) += 1;
+          }
+          counts
+      }
+content:
+  es:
+    title: Contar niveles de log en paralelo
+    instructions: |
+      **Contexto:** cada noche se resumen 200 millones de líneas de log con un solo hilo, y el proceso ya no termina antes de abrir. Un primer intento en paralelo usaba un `Mutex` global para cada línea y resultó más lento que la versión original, porque los hilos pasaban el tiempo esperándose.
+
+      Escribe `count_levels(lines: Vec<String>, workers: i64) -> HashMap<String, i64>`, que cuenta cuántas líneas hay de cada nivel. El nivel es la primera palabra de la línea, en mayúsculas.
+
+      **Requisitos:**
+
+      - Reparte las líneas en bloques entre `workers` hilos con `std::thread::scope`. Con menos de 1, usa 1; no lances más de 16.
+      - Cada hilo cuenta en su propio `HashMap`, y al final se suman los resultados parciales. Así no hace falta ningún bloqueo.
+      - **Todas** las líneas se cuentan, también cuando no se reparten de forma exacta.
+      - Las líneas vacías o con solo espacios se ignoran. Puede haber espacios o tabuladores antes y después de la primera palabra.
+    starter: |
+      use std::collections::HashMap;
+
+      // Número de líneas por nivel (primera palabra, en mayúsculas), contadas en paralelo.
+      fn count_levels(lines: Vec<String>, workers: i64) -> HashMap<String, i64> {
+          HashMap::new()
+      }
+  en:
+    title: Counting log levels in parallel
+    instructions: |
+      **Context:** every night 200 million log lines are summarized with a single thread, and the process no longer finishes before opening time. A first parallel attempt used a global `Mutex` for each line and turned out slower than the original version, because the threads spent their time waiting for each other.
+
+      Write `count_levels(lines: Vec<String>, workers: i64) -> HashMap<String, i64>`, which counts how many lines there are of each level. The level is the first word of the line, in uppercase.
+
+      **Requirements:**
+
+      - Split the lines into chunks among `workers` threads with `std::thread::scope`. If it is less than 1, use 1; do not start more than 16.
+      - Each thread counts in its own `HashMap`, and the partial results are added up at the end. That way no lock is needed.
+      - **Every** line is counted, even when they do not split evenly.
+      - Empty lines, or lines with only spaces, are ignored. There may be spaces or tabs before and after the first word.
+    starter: |
+      use std::collections::HashMap;
+
+      // Number of lines per level (first word, in uppercase), counted in parallel.
+      fn count_levels(lines: Vec<String>, workers: i64) -> HashMap<String, i64> {
+          HashMap::new()
+      }

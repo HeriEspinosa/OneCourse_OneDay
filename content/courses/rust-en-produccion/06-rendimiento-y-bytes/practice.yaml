@@ -1,0 +1,159 @@
+type: CODE
+shared:
+  language: rust
+  entry: read_frames
+  signature:
+    params: ['int[]']
+    returns: 'string[]'
+  visibleTests:
+    - name: Un texto y una temperatura
+      args: [[165, 1, 0, 4, 104, 111, 108, 97, 10, 165, 2, 0, 2, 255, 251, 4]]
+      expected: ['text:hola', 'temp:-5']
+    - name: Un tipo desconocido se informa con su longitud
+      args: [[165, 9, 0, 3, 1, 2, 3, 0]]
+      expected: ['unknown:9:3']
+    - name: Una suma errónea descarta solo esa trama
+      args: [[165, 1, 0, 1, 65, 0, 165, 1, 0, 1, 66, 66]]
+      expected: ['corrupt', 'text:B']
+    - name: Ruido entre tramas y una trama a medias
+      args: [[7, 7, 165, 1, 0, 0, 0, 9, 165, 1, 0, 5, 72]]
+      expected: ['text:', 'incomplete:5']
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values:
+          - [165, 1, 0, 3, 195, 177, 33, 83, 165, 2, 0, 2, 1, 44, 45]
+          - [165, 2, 0, 2, 127, 255, 128, 165, 2, 0, 2, 128, 0, 128, 165, 2, 0, 1, 5, 5]
+          - [165, 1, 0, 2, 195, 40, 235, 165, 1, 0, 1, 90, 90]
+          - [165, 165, 0, 1, 1, 1, 165, 1, 0, 1, 165, 165]
+          - [0, 1, 2, 3]
+          - [165]
+          - [165, 1]
+          - [165, 1, 0]
+          - [165, 1, 255, 255, 1, 2, 3]
+          - [165, 1, 0, 1, 65]
+          - [165, 3, 0, 0, 0, 165, 3, 0, 0, 1, 5, 165, 1, 0, 1, 67, 67]
+          - []
+    edgeCases:
+      - args: [[]]
+      - args: [[165, 1, 0, 1, 65, 65, 165]]
+      - args: [[165, 2, 0, 3, 1, 2, 3, 0, 165, 2, 0, 2, 0, 0, 0]]
+      - args: [[165, 1, 1, 0, 1]]
+      - args: [[165, 1, 0, 2, 195, 40, 235, 165, 1, 0, 1, 90, 90]]
+    reference: |
+      const START: u8 = 0xA5;
+
+      #[derive(Debug, PartialEq)]
+      enum Frame<'a> {
+          Valid { kind: u8, payload: &'a [u8] }, // presta los bytes: no copia nada
+          Corrupt,
+          Incomplete(usize),
+      }
+
+      struct Frames<'a> {
+          rest: &'a [u8],
+      }
+
+      impl<'a> Iterator for Frames<'a> {
+          type Item = Frame<'a>;
+
+          fn next(&mut self) -> Option<Frame<'a>> {
+              let start = self.rest.iter().position(|&byte| byte == START)?;
+              let rest = &self.rest[start..];
+              let Some((kind, payload, checksum, after)) = split_frame(rest) else {
+                  self.rest = &[];
+                  return Some(Frame::Incomplete(rest.len()));
+              };
+              self.rest = after;
+              let expected = payload.iter().fold(0, |acc, byte| acc ^ byte);
+              Some(if checksum == expected { Frame::Valid { kind, payload } } else { Frame::Corrupt })
+          }
+      }
+
+      // None si faltan bytes. split_first_chunk y split_at_checked no pueden salirse del slice.
+      fn split_frame(bytes: &[u8]) -> Option<(u8, &[u8], u8, &[u8])> {
+          let (&[_, kind, high, low], rest) = bytes.split_first_chunk::<4>()?;
+          let length = usize::from(u16::from_be_bytes([high, low]));
+          let (payload, rest) = rest.split_at_checked(length)?;
+          let (&checksum, after) = rest.split_first()?;
+          Some((kind, payload, checksum, after))
+      }
+
+      fn describe(frame: Frame) -> String {
+          match frame {
+              Frame::Valid { kind: 1, payload } => match std::str::from_utf8(payload) {
+                  Ok(text) => format!("text:{text}"),
+                  Err(_) => "corrupt".to_string(),
+              },
+              Frame::Valid { kind: 2, payload } => match payload.try_into() {
+                  Ok(bytes) => format!("temp:{}", i16::from_be_bytes(bytes)),
+                  Err(_) => "corrupt".to_string(),
+              },
+              Frame::Valid { kind, payload } => format!("unknown:{kind}:{}", payload.len()),
+              Frame::Corrupt => "corrupt".to_string(),
+              Frame::Incomplete(remaining) => format!("incomplete:{remaining}"),
+          }
+      }
+
+      fn read_frames(bytes: Vec<i64>) -> Vec<String> {
+          let bytes: Vec<u8> = bytes.iter().map(|&byte| byte as u8).collect();
+          Frames { rest: &bytes }.map(describe).collect()
+      }
+content:
+  es:
+    title: Leer tramas binarias sin copiar
+    instructions: |
+      **Contexto:** los sensores del almacén envían tramas binarias por TCP. El lector actual copia cada mensaje tres veces y entra en pánico con *index out of bounds* cuando una trama llega cortada, lo que detiene la lectura de todos los sensores.
+
+      Escribe `read_frames(bytes: Vec<i64>) -> Vec<String>`. Cada número es un byte, de 0 a 255.
+
+      **Formato de una trama:**
+
+      - 1 byte de inicio, siempre 165 (`0xA5`).
+      - 1 byte de tipo.
+      - 2 bytes de longitud, con el más significativo primero (*big-endian*).
+      - Los datos, con esa longitud.
+      - 1 byte de control: el XOR de todos los datos. Sin datos, es 0.
+
+      **Requisitos:**
+
+      - Busca el siguiente byte de inicio y descarta sin avisar lo que haya antes.
+      - Tipo 1: `text:<texto>`, en UTF-8. Tipo 2: `temp:<número>`, un entero con signo de 16 bits, *big-endian*. Otro tipo: `unknown:<tipo>:<longitud>`.
+      - Si el control no coincide, el texto no es UTF-8 válido o la temperatura no ocupa 2 bytes: `corrupt`. La lectura sigue justo después de esa trama.
+      - Si faltan bytes para completar la trama: `incomplete:<n>`, donde `n` son los bytes que quedan contando el de inicio. Ahí termina la lectura.
+
+      Ninguna entrada debe provocar un pánico.
+    starter: |
+      // "text:hola", "temp:-5", "unknown:9:3", "corrupt" o "incomplete:5".
+      fn read_frames(bytes: Vec<i64>) -> Vec<String> {
+          Vec::new()
+      }
+  en:
+    title: Reading binary frames without copying
+    instructions: |
+      **Context:** the warehouse sensors send binary frames over TCP. The current reader copies each message three times and panics with *index out of bounds* when a frame arrives cut short, which stops the reading of every sensor.
+
+      Write `read_frames(bytes: Vec<i64>) -> Vec<String>`. Each number is a byte, from 0 to 255.
+
+      **Frame format:**
+
+      - 1 start byte, always 165 (`0xA5`).
+      - 1 type byte.
+      - 2 length bytes, most significant first (*big-endian*).
+      - The data, with that length.
+      - 1 check byte: the XOR of all the data. Without data, it is 0.
+
+      **Requirements:**
+
+      - Look for the next start byte and silently discard whatever comes before it.
+      - Type 1: `text:<text>`, in UTF-8. Type 2: `temp:<number>`, a signed 16-bit *big-endian* integer. Any other type: `unknown:<type>:<length>`.
+      - If the check byte does not match, the text is not valid UTF-8 or the temperature does not take 2 bytes: `corrupt`. Reading continues right after that frame.
+      - If bytes are missing to complete the frame: `incomplete:<n>`, where `n` is the number of bytes left counting the start one. Reading ends there.
+
+      No input should cause a panic.
+    starter: |
+      // "text:hello", "temp:-5", "unknown:9:3", "corrupt" or "incomplete:5".
+      fn read_frames(bytes: Vec<i64>) -> Vec<String> {
+          Vec::new()
+      }

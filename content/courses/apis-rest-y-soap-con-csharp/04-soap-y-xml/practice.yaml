@@ -1,0 +1,166 @@
+type: CODE
+shared:
+  language: csharp
+  entry: ReadStock
+  signature:
+    params: ['string[]']
+    returns: 'string[]'
+  visibleTests:
+    - name: La misma respuesta con prefijos distintos
+      args:
+        - - '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><StockResponse xmlns="urn:erp:stock:v1"><Sku>A-1</Sku><Quantity>12</Quantity></StockResponse></soap:Body></soap:Envelope>'
+          - '<x:Envelope xmlns:x="http://schemas.xmlsoap.org/soap/envelope/" xmlns:e="urn:erp:stock:v1"><x:Header/><x:Body><e:StockResponse><e:Sku> B-7 </e:Sku><e:Quantity>0</e:Quantity></e:StockResponse></x:Body></x:Envelope>'
+      expected: ['ok:A-1:12', 'ok:B-7:0']
+    - name: Un Fault de SOAP 1.1 y otro de SOAP 1.2
+      args:
+        - - '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>SKU desconocido</faultstring></s:Fault></s:Body></s:Envelope>'
+          - '<env:Envelope xmlns:env="http://www.w3.org/2003/05/soap-envelope"><env:Body><env:Fault><env:Code><env:Value>env:Receiver</env:Value></env:Code><env:Reason><env:Text xml:lang="es">ERP detenido</env:Text></env:Reason></env:Fault></env:Body></env:Envelope>'
+      expected: ['fault:Client', 'fault:Receiver']
+    - name: XML mal formado, DTD y espacio de nombres equivocado
+      args:
+        - - '<html><body>502 Bad Gateway</body></html>'
+          - '<s:Envelope'
+          - '<!DOCTYPE x [<!ENTITY e "A-1">]><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><StockResponse xmlns="urn:erp:stock:v1"><Sku>&e;</Sku><Quantity>1</Quantity></StockResponse></s:Body></s:Envelope>'
+          - '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><StockResponse xmlns="urn:erp:stock:v2"><Sku>A-1</Sku><Quantity>1</Quantity></StockResponse></s:Body></s:Envelope>'
+      expected: [invalid, invalid, invalid, invalid]
+  hidden:
+    count: 10
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 6
+        of:
+          type: pick
+          values:
+            - '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><StockResponse xmlns="urn:erp:stock:v1"><Sku>C-3</Sku><Quantity>450</Quantity></StockResponse></soap:Body></soap:Envelope>'
+            - '<Envelope xmlns="http://www.w3.org/2003/05/soap-envelope"><Body><r:StockResponse xmlns:r="urn:erp:stock:v1"><r:Quantity>7</r:Quantity><r:Sku>Ñ-9 &amp; co</r:Sku></r:StockResponse></Body></Envelope>'
+            - '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><StockResponse xmlns="urn:erp:stock:v1"><Sku>D-4</Sku><Quantity>-1</Quantity></StockResponse></s:Body></s:Envelope>'
+            - '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><StockResponse xmlns="urn:erp:stock:v1"><Sku></Sku><Quantity>3</Quantity></StockResponse></s:Body></s:Envelope>'
+            - '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><StockResponse xmlns="urn:erp:stock:v1"><Sku>E-5</Sku></StockResponse></s:Body></s:Envelope>'
+            - '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultcode>s:Server</faultcode><faultstring>timeout</faultstring></s:Fault></s:Body></s:Envelope>'
+            - '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultcode>Client</faultcode></s:Fault></s:Body></s:Envelope>'
+            - '<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Body><s:Fault><s:Code><s:Value>s:Sender</s:Value><s:Subcode><s:Value>m:BadSku</s:Value></s:Subcode></s:Code></s:Fault></s:Body></s:Envelope>'
+            - '<s:Envelope xmlns:s="http://example.com/otro"><s:Body><StockResponse xmlns="urn:erp:stock:v1"><Sku>F-6</Sku><Quantity>1</Quantity></StockResponse></s:Body></s:Envelope>'
+            - '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body/></s:Envelope>'
+            - '{"sku":"A-1","quantity":1}'
+            - ''
+    edgeCases:
+      - args: [[]]
+      - args:
+          - - '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><StockResponse xmlns="urn:erp:stock:v2"><Sku xmlns="urn:erp:stock:v1">G-7</Sku><Quantity xmlns="urn:erp:stock:v1">4</Quantity></StockResponse></s:Body></s:Envelope>'
+      - args:
+          - - '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Header><StockResponse xmlns="urn:erp:stock:v1"><Sku>H-1</Sku><Quantity>9</Quantity></StockResponse></s:Header><s:Body/></s:Envelope>'
+      - args:
+          - - '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><StockResponse xmlns="urn:erp:stock:v1"><Sku>A-1</Sku><Quantity> 5 </Quantity></StockResponse></s:Body></s:Envelope>'
+            - '<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultstring>sin código</faultstring></s:Fault></s:Body></s:Envelope>'
+    reference: |
+      using System.Globalization;
+      using System.Xml;
+      using System.Xml.Linq;
+
+      public static class Solution
+      {
+          static readonly XNamespace Soap11 = "http://schemas.xmlsoap.org/soap/envelope/";
+          static readonly XNamespace Soap12 = "http://www.w3.org/2003/05/soap-envelope";
+          static readonly XNamespace Stock = "urn:erp:stock:v1";
+
+          public static List<string> ReadStock(List<string> responses) => [.. responses.Select(Read)];
+
+          static string Read(string xml)
+          {
+              if (Load(xml) is not { } root) return "invalid";
+              var soap = root.Name.Namespace;
+              if (root.Name.LocalName != "Envelope" || (soap != Soap11 && soap != Soap12)) return "invalid";
+              if (root.Element(soap + "Body") is not { } body) return "invalid";
+
+              if (body.Element(soap + "Fault") is { } fault)
+              {
+                  var code = soap == Soap11
+                      ? (string?)fault.Element("faultcode") // en SOAP 1.1 los hijos de Fault no llevan namespace
+                      : (string?)fault.Element(soap + "Code")?.Element(soap + "Value");
+                  code = code?.Trim().Split(':')[^1];
+                  return string.IsNullOrEmpty(code) ? "invalid" : $"fault:{code}";
+              }
+
+              var response = body.Element(Stock + "StockResponse");
+              var sku = ((string?)response?.Element(Stock + "Sku"))?.Trim();
+              var quantity = ((string?)response?.Element(Stock + "Quantity"))?.Trim();
+              return !string.IsNullOrEmpty(sku) && int.TryParse(quantity, NumberStyles.None, CultureInfo.InvariantCulture, out var units)
+                  ? $"ok:{sku}:{units}"
+                  : "invalid";
+          }
+
+          static XElement? Load(string xml)
+          {
+              // Una respuesta externa no debe definir entidades: se prohíbe el DTD y se evita XXE.
+              var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+              try
+              {
+                  using var reader = XmlReader.Create(new StringReader(xml), settings);
+                  return XDocument.Load(reader).Root;
+              }
+              catch (XmlException)
+              {
+                  return null;
+              }
+          }
+      }
+content:
+  es:
+    title: Leer respuestas SOAP sin sorpresas
+    instructions: |
+      **Contexto:** el ERP responde por SOAP. El código actual busca `<soap:Body>` con una expresión regular y dejó de funcionar cuando el proveedor cambió el prefijo a `s:`, aunque el mensaje significaba lo mismo. Además, cuando falla el balanceador llega una página HTML y el proceso se cae.
+
+      Escribe el método `ReadStock(List<string> responses)` dentro de la clase `Solution`. Cada elemento es una respuesta HTTP completa en texto. Devuelve, en el mismo orden:
+
+      - `ok:<sku>:<cantidad>` si el `Body` contiene un `StockResponse` con `Sku` y `Quantity`, los tres en el espacio de nombres `urn:erp:stock:v1`.
+      - `fault:<código>` si el `Body` contiene un `Fault`, sin el prefijo del código (`s:Client` → `Client`).
+      - `invalid` en cualquier otro caso.
+
+      **Requisitos:**
+
+      - Admite SOAP 1.1 (`http://schemas.xmlsoap.org/soap/envelope/`) y SOAP 1.2 (`http://www.w3.org/2003/05/soap-envelope`). Compara **espacios de nombres**, nunca prefijos.
+      - En SOAP 1.1 el código está en `faultcode`, **sin** espacio de nombres. En SOAP 1.2 está en `Code` y, dentro, `Value`, ambos en el espacio de nombres del sobre.
+      - Quita los espacios de los extremos del SKU y de la cantidad. El SKU no puede estar vacío y la cantidad es un entero mayor o igual que 0, solo con dígitos.
+      - El XML mal formado o con un DTD (`<!DOCTYPE`) es `invalid`. No lances excepciones.
+    starter: |
+      using System.Xml;
+      using System.Xml.Linq;
+
+      public static class Solution
+      {
+          // ok:<sku>:<cantidad>, fault:<código> o invalid.
+          public static List<string> ReadStock(List<string> responses)
+          {
+              return new List<string>();
+          }
+      }
+  en:
+    title: Reading SOAP responses without surprises
+    instructions: |
+      **Context:** the ERP answers over SOAP. The current code looks for `<soap:Body>` with a regular expression and stopped working when the vendor changed the prefix to `s:`, even though the message meant the same. On top of that, when the load balancer fails an HTML page arrives and the process crashes.
+
+      Write the method `ReadStock(List<string> responses)` inside the `Solution` class. Each element is a complete HTTP response as text. Return, in the same order:
+
+      - `ok:<sku>:<quantity>` if the `Body` contains a `StockResponse` with `Sku` and `Quantity`, all three in the `urn:erp:stock:v1` namespace.
+      - `fault:<code>` if the `Body` contains a `Fault`, without the code's prefix (`s:Client` → `Client`).
+      - `invalid` in any other case.
+
+      **Requirements:**
+
+      - Support SOAP 1.1 (`http://schemas.xmlsoap.org/soap/envelope/`) and SOAP 1.2 (`http://www.w3.org/2003/05/soap-envelope`). Compare **namespaces**, never prefixes.
+      - In SOAP 1.1 the code is in `faultcode`, **without** a namespace. In SOAP 1.2 it is in `Code` and, inside it, `Value`, both in the envelope's namespace.
+      - Trim the spaces around the SKU and the quantity. The SKU cannot be empty and the quantity is an integer greater than or equal to 0, digits only.
+      - XML that is malformed or has a DTD (`<!DOCTYPE`) is `invalid`. Do not throw exceptions.
+    starter: |
+      using System.Xml;
+      using System.Xml.Linq;
+
+      public static class Solution
+      {
+          // ok:<sku>:<quantity>, fault:<code> or invalid.
+          public static List<string> ReadStock(List<string> responses)
+          {
+              return new List<string>();
+          }
+      }

@@ -1,0 +1,351 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: 'Integración SOAP bajo control'
+    intro: 'Heredas la integración con el ERP de un proveedor. Decide cómo generar el cliente, qué hacer con cada error y cómo evitar que su caída arrastre a tu aplicación.'
+    itemsPerAttempt: 10
+    items:
+      - id: generate-client
+        kind: single
+        prompt: 'El proveedor te da la dirección de un WSDL con 40 operaciones. ¿Cómo empiezas?'
+        options:
+          - text: 'Generando el cliente con `dotnet-svcutil` a partir del WSDL.'
+            correct: true
+          - text: 'Escribiendo a mano los sobres XML de las 40 operaciones.'
+          - text: 'Convirtiendo el WSDL a OpenAPI y usando un cliente REST.'
+          - text: 'Instalando .NET Framework, porque .NET moderno no puede consumir SOAP.'
+        explanation: 'La herramienta crea los tipos y la clase cliente. .NET moderno sí consume SOAP mediante los paquetes `System.ServiceModel`.'
+      - id: catch-order
+        kind: single
+        prompt: 'Un `catch (CommunicationException)` aparece antes que `catch (FaultException)`. ¿Qué pasa?'
+        options:
+          - text: 'No compila: `FaultException` hereda de `CommunicationException` y su bloque nunca se alcanzaría.'
+            correct: true
+          - text: 'Funciona bien: el orden de los `catch` no importa.'
+          - text: 'Los `Fault` se ignoran sin avisar.'
+          - text: '`FaultException` se lanza dos veces.'
+        explanation: 'El compilador lo rechaza con CS0160. El peligro real es capturar solo `CommunicationException`: compila, y trata los errores de negocio como fallos de red.'
+      - id: fault-retry
+        kind: single
+        prompt: 'El servicio responde con un `Fault` de código `Client` y texto «SKU desconocido». ¿Qué haces?'
+        options:
+          - text: 'Traducirlo a «no existe» en tu dominio, sin reintentar.'
+            correct: true
+          - text: 'Reintentar tres veces con espera creciente.'
+          - text: 'Abrir el cortacircuitos: el servicio está caído.'
+          - text: 'Devolver `500` a tu usuario.'
+        explanation: 'El código `Client` indica que el problema está en la petición. Repetirla daría el mismo resultado.'
+      - id: timeout-order
+        kind: single
+        prompt: 'Envías un pedido al ERP con `CreateOrder` y salta `TimeoutException`. ¿Qué sabes?'
+        options:
+          - text: 'Nada seguro: el pedido pudo crearse o no.'
+            correct: true
+          - text: 'Que el pedido no se creó y puedes reenviarlo.'
+          - text: 'Que el pedido se creó y falta la confirmación.'
+          - text: 'Que el ERP rechazó los datos.'
+        explanation: 'Se agotó tu espera, no necesariamente su trabajo. Antes de reenviar, consulta el estado del pedido o usa una clave de idempotencia.'
+      - id: default-timeout
+        kind: single
+        prompt: 'El ERP tarda 60 segundos y toda la web se vuelve lenta, incluso páginas que no lo usan. ¿Por qué y qué haces primero?'
+        options:
+          - text: 'Las peticiones se acumulan esperando; fijar un `SendTimeout` de pocos segundos.'
+            correct: true
+          - text: 'El WSDL es demasiado grande; reducirlo.'
+          - text: 'Falta memoria; aumentar la máquina.'
+          - text: 'SOAP bloquea la base de datos; usar otra.'
+        explanation: 'Sin un límite corto, cada petición retiene recursos mientras espera. El tiempo límite convierte una caída ajena en una función degradada.'
+      - id: anticorruption
+        kind: single
+        prompt: '`StockServiceClient` se usa en 14 archivos y cambia el WSDL. ¿Qué diseño evita repetir el problema?'
+        options:
+          - text: 'Una interfaz propia y un único adaptador que conozca los tipos del ERP.'
+            correct: true
+          - text: 'Editar a mano el cliente generado para que no cambie.'
+          - text: 'Copiar los tipos generados en cada módulo.'
+          - text: 'Una clase estática global con el cliente.'
+        explanation: 'La capa anticorrupción deja el contrato ajeno en un solo lugar. El código generado no se edita, porque se pierde al regenerarlo.'
+      - id: abort-close
+        kind: single
+        prompt: 'Una llamada falla dentro de `using (var client = new StockServiceClient())`. ¿Qué riesgo hay?'
+        options:
+          - text: '`Dispose` llama a `Close`, que puede lanzar otra excepción y ocultar la original.'
+            correct: true
+          - text: '`using` no libera nada en los clientes SOAP.'
+          - text: 'El canal se reutiliza en la petición siguiente.'
+          - text: 'Ninguno: `using` es el patrón recomendado aquí.'
+        explanation: 'Con el canal en estado de error, `Close` falla. El patrón seguro es `CloseAsync` si todo fue bien y `Abort` en los `catch`.'
+      - id: corewcf
+        kind: single
+        prompt: 'Un cliente antiguo exige que **tú** publiques un servicio SOAP y tu API es ASP.NET Core. ¿Qué eliges?'
+        options:
+          - text: 'CoreWCF, junto a tus endpoints REST.'
+            correct: true
+          - text: '`dotnet-svcutil`, que también crea servidores.'
+          - text: 'Reescribir toda la API en .NET Framework.'
+          - text: 'Devolver XML desde un endpoint REST cualquiera.'
+        explanation: 'CoreWCF aporta la parte servidor, con su WSDL. `dotnet-svcutil` solo genera clientes, y devolver XML suelto no cumple el contrato SOAP.'
+      - id: facade-status
+        kind: single
+        prompt: 'Tu endpoint REST `GET /stock/{sku}` consulta el ERP, y el ERP no responde. ¿Qué código devuelves?'
+        options:
+          - text: '`503`, porque una dependencia no está disponible.'
+            correct: true
+          - text: '`404`, porque no encontraste el dato.'
+          - text: '`200` con una cantidad de 0.'
+          - text: '`400`, porque la petición falló.'
+        explanation: 'Devolver 0 o `404` sería mentir: la tienda mostraría «agotado» y perdería ventas. `503` indica que el problema es temporal.'
+      - id: binding-choice
+        kind: single
+        prompt: 'El WSDL describe un servicio SOAP 1.1 sobre HTTPS sin extensiones WS-*. ¿Qué enlace corresponde?'
+        options:
+          - text: '`BasicHttpBinding` con seguridad de transporte.'
+            correct: true
+          - text: '`WSHttpBinding`, que es más moderno.'
+          - text: '`NetTcpBinding`, que es más rápido.'
+          - text: 'Ninguno: HTTPS no necesita enlace.'
+        explanation: '`BasicHttpBinding` habla SOAP 1.1. `WSHttpBinding` usa SOAP 1.2, y un servicio 1.1 rechazaría sus mensajes.'
+      - id: stale-cache
+        kind: single
+        prompt: 'El ERP cae durante una hora. La página de producto solo necesita una cantidad orientativa. ¿Qué ofreces?'
+        options:
+          - text: 'El último dato en caché, indicando de qué hora es.'
+            correct: true
+          - text: 'Un error a pantalla completa hasta que vuelva.'
+          - text: 'Una cantidad inventada para no perder ventas.'
+          - text: 'Reintentos sin fin mientras el usuario espera.'
+        explanation: 'Un dato reciente y honesto mantiene la página útil. Para confirmar la compra sí hace falta la cantidad real o una reserva posterior.'
+      - id: which-transient
+        kind: multiple
+        prompt: '¿Qué situaciones de una **lectura** de existencias tiene sentido reintentar?'
+        options:
+          - text: '`CommunicationException` por una conexión cortada.'
+            correct: true
+          - text: '`TimeoutException` aislada.'
+            correct: true
+          - text: '`FaultException` con código `Client`.'
+          - text: '`XmlException` porque llegó una página HTML de inicio de sesión.'
+          - text: 'Un `401` por credenciales caducadas.'
+        explanation: 'Los fallos de red y los tiempos agotados pueden desaparecer solos, y repetir una lectura no tiene efectos. Los demás necesitan un cambio en la petición o en la configuración.'
+      - id: which-ask-vendor
+        kind: multiple
+        prompt: '¿Qué pedirías al proveedor **antes** de estimar la integración?'
+        options:
+          - text: 'Un entorno de pruebas.'
+            correct: true
+          - text: 'Un ejemplo de cada `Fault` posible.'
+            correct: true
+          - text: 'Su tiempo de respuesta y disponibilidad habituales.'
+            correct: true
+          - text: 'El código fuente de su servidor.'
+          - text: 'Que migre a REST antes de empezar.'
+        explanation: 'Con esos tres datos puedes diseñar los errores y los tiempos límite. No necesitas su código, y condicionar el proyecto a una migración ajena lo bloquea.'
+      - id: fill-wsdl
+        kind: fill
+        prompt: 'El documento XML que describe las operaciones, los tipos y la dirección de un servicio SOAP se llama ____.'
+        accept: ['WSDL']
+        explanation: 'El WSDL es el contrato. Suele publicarse en la dirección del servicio con `?wsdl`.'
+      - id: fill-abort
+        kind: fill
+        prompt: 'Si la llamada falló, el canal se libera con `client.____()`, que no intenta despedirse del servidor.'
+        accept: ['Abort']
+        explanation: '`Abort` cierra de inmediato y no lanza una excepción que oculte la causa. `CloseAsync` es para cuando todo fue bien.'
+      - id: integration-order
+        kind: order
+        prompt: 'Ordena los pasos para integrar un servicio SOAP nuevo.'
+        steps:
+          - 'Obtener el WSDL y probar una operación real'
+          - 'Generar el cliente con `dotnet-svcutil`'
+          - 'Escribir el adaptador que traduce tipos y errores'
+          - 'Usar la interfaz propia desde el resto de la aplicación'
+        explanation: 'Probar primero una llamada real descubre problemas de red, versión y credenciales antes de escribir código.'
+      - id: contract-change-order
+        kind: order
+        prompt: 'El proveedor anuncia un WSDL nuevo. Ordena los pasos.'
+        steps:
+          - 'Regenerar el cliente en una rama aparte'
+          - 'Corregir el adaptador donde ya no compile'
+          - 'Ejecutar las pruebas con mensajes reales guardados'
+          - 'Desplegar coordinando la fecha con el proveedor'
+        explanation: 'El compilador señala qué cambió, las pruebas confirman que los mensajes se siguen leyendo bien, y la fecha evita quedarse con un contrato que ya no existe.'
+      - id: soap-legacy
+        kind: truefalse
+        prompt: 'Si un servicio SOAP estable funciona bien, lo prioritario es reescribirlo en REST cuanto antes.'
+        answer: false
+        explanation: 'Reescribir algo estable cuesta dinero y añade riesgo sin beneficio para el usuario. Aíslalo con un adaptador y dedica REST o gRPC a lo nuevo.'
+  en:
+    title: 'A SOAP integration under control'
+    intro: 'You inherit the integration with a vendor''s ERP. Decide how to generate the client, what to do with each error and how to prevent its downtime from dragging your application down.'
+    itemsPerAttempt: 10
+    items:
+      - id: generate-client
+        kind: single
+        prompt: 'The vendor gives you the address of a WSDL with 40 operations. How do you start?'
+        options:
+          - text: 'By generating the client with `dotnet-svcutil` from the WSDL.'
+            correct: true
+          - text: 'By hand-writing the XML envelopes of the 40 operations.'
+          - text: 'By converting the WSDL to OpenAPI and using a REST client.'
+          - text: 'By installing .NET Framework, because modern .NET cannot consume SOAP.'
+        explanation: 'The tool creates the types and the client class. Modern .NET does consume SOAP, through the `System.ServiceModel` packages.'
+      - id: catch-order
+        kind: single
+        prompt: 'A `catch (CommunicationException)` appears before `catch (FaultException)`. What happens?'
+        options:
+          - text: 'It does not compile: `FaultException` inherits from `CommunicationException` and its block would never be reached.'
+            correct: true
+          - text: 'It works fine: the order of the `catch` blocks does not matter.'
+          - text: 'Faults are ignored silently.'
+          - text: '`FaultException` is thrown twice.'
+        explanation: 'The compiler rejects it with CS0160. The real danger is catching only `CommunicationException`: it compiles, and treats business errors as network failures.'
+      - id: fault-retry
+        kind: single
+        prompt: 'The service answers with a `Fault` whose code is `Client` and text is "Unknown SKU". What do you do?'
+        options:
+          - text: 'Translate it into "does not exist" in your domain, without retrying.'
+            correct: true
+          - text: 'Retry three times with a growing wait.'
+          - text: 'Open the circuit breaker: the service is down.'
+          - text: 'Return `500` to your user.'
+        explanation: 'The `Client` code says that the problem is in the request. Repeating it would give the same result.'
+      - id: timeout-order
+        kind: single
+        prompt: 'You send an order to the ERP with `CreateOrder` and a `TimeoutException` is thrown. What do you know?'
+        options:
+          - text: 'Nothing for sure: the order may or may not have been created.'
+            correct: true
+          - text: 'That the order was not created and you can resend it.'
+          - text: 'That the order was created and only the confirmation is missing.'
+          - text: 'That the ERP rejected the data.'
+        explanation: 'Your wait ran out, not necessarily their work. Before resending, check the status of the order or use an idempotency key.'
+      - id: default-timeout
+        kind: single
+        prompt: 'The ERP takes 60 seconds and the whole site becomes slow, even pages that do not use it. Why, and what do you do first?'
+        options:
+          - text: 'Requests pile up waiting; set a `SendTimeout` of a few seconds.'
+            correct: true
+          - text: 'The WSDL is too big; make it smaller.'
+          - text: 'Memory is short; get a bigger machine.'
+          - text: 'SOAP locks the database; use another one.'
+        explanation: 'Without a short limit, each request holds resources while it waits. The time limit turns someone else''s downtime into a degraded feature.'
+      - id: anticorruption
+        kind: single
+        prompt: '`StockServiceClient` is used in 14 files and the WSDL changes. Which design prevents the problem from happening again?'
+        options:
+          - text: 'Your own interface and a single adapter that knows the ERP types.'
+            correct: true
+          - text: 'Editing the generated client by hand so that it does not change.'
+          - text: 'Copying the generated types into each module.'
+          - text: 'A global static class holding the client.'
+        explanation: 'The anti-corruption layer keeps the foreign contract in one place. Generated code is not edited, because the edits are lost when it is regenerated.'
+      - id: abort-close
+        kind: single
+        prompt: 'A call fails inside `using (var client = new StockServiceClient())`. What is the risk?'
+        options:
+          - text: '`Dispose` calls `Close`, which can throw another exception and hide the original one.'
+            correct: true
+          - text: '`using` releases nothing in SOAP clients.'
+          - text: 'The channel is reused in the next request.'
+          - text: 'None: `using` is the recommended pattern here.'
+        explanation: 'With the channel in a faulted state, `Close` fails. The safe pattern is `CloseAsync` if all went well and `Abort` in the `catch` blocks.'
+      - id: corewcf
+        kind: single
+        prompt: 'An old customer demands that **you** publish a SOAP service, and your API is ASP.NET Core. What do you choose?'
+        options:
+          - text: 'CoreWCF, next to your REST endpoints.'
+            correct: true
+          - text: '`dotnet-svcutil`, which also creates servers.'
+          - text: 'Rewriting the whole API in .NET Framework.'
+          - text: 'Returning XML from any REST endpoint.'
+        explanation: 'CoreWCF provides the server side, with its WSDL. `dotnet-svcutil` only generates clients, and returning loose XML does not fulfil the SOAP contract.'
+      - id: facade-status
+        kind: single
+        prompt: 'Your REST endpoint `GET /stock/{sku}` queries the ERP, and the ERP does not respond. Which code do you return?'
+        options:
+          - text: '`503`, because a dependency is unavailable.'
+            correct: true
+          - text: '`404`, because you did not find the data.'
+          - text: '`200` with a quantity of 0.'
+          - text: '`400`, because the request failed.'
+        explanation: 'Returning 0 or `404` would be a lie: the store would show "sold out" and lose sales. `503` says that the problem is temporary.'
+      - id: binding-choice
+        kind: single
+        prompt: 'The WSDL describes a SOAP 1.1 service over HTTPS without WS-* extensions. Which binding fits?'
+        options:
+          - text: '`BasicHttpBinding` with transport security.'
+            correct: true
+          - text: '`WSHttpBinding`, which is more modern.'
+          - text: '`NetTcpBinding`, which is faster.'
+          - text: 'None: HTTPS needs no binding.'
+        explanation: '`BasicHttpBinding` speaks SOAP 1.1. `WSHttpBinding` uses SOAP 1.2, and a 1.1 service would reject its messages.'
+      - id: stale-cache
+        kind: single
+        prompt: 'The ERP goes down for an hour. The product page only needs an approximate quantity. What do you offer?'
+        options:
+          - text: 'The last cached figure, stating what time it is from.'
+            correct: true
+          - text: 'A full-screen error until it comes back.'
+          - text: 'A made-up quantity so as not to lose sales.'
+          - text: 'Endless retries while the user waits.'
+        explanation: 'A recent and honest figure keeps the page useful. Confirming the purchase does take the real quantity or a later reservation.'
+      - id: which-transient
+        kind: multiple
+        prompt: 'Which situations in a stock **read** are worth retrying?'
+        options:
+          - text: '`CommunicationException` caused by a dropped connection.'
+            correct: true
+          - text: 'An isolated `TimeoutException`.'
+            correct: true
+          - text: '`FaultException` with the `Client` code.'
+          - text: '`XmlException` because an HTML sign-in page arrived.'
+          - text: 'A `401` caused by expired credentials.'
+        explanation: 'Network failures and timeouts can go away by themselves, and repeating a read has no side effects. The others need a change in the request or in the configuration.'
+      - id: which-ask-vendor
+        kind: multiple
+        prompt: 'What would you ask the vendor for **before** estimating the integration?'
+        options:
+          - text: 'A test environment.'
+            correct: true
+          - text: 'An example of every possible `Fault`.'
+            correct: true
+          - text: 'Their usual response time and availability.'
+            correct: true
+          - text: 'The source code of their server.'
+          - text: 'That they migrate to REST before you start.'
+        explanation: 'With those three facts you can design the errors and the time limits. You do not need their code, and tying the project to someone else''s migration blocks it.'
+      - id: fill-wsdl
+        kind: fill
+        prompt: 'The XML document that describes the operations, types and address of a SOAP service is called ____.'
+        accept: ['WSDL']
+        explanation: 'The WSDL is the contract. It is usually published at the service address with `?wsdl`.'
+      - id: fill-abort
+        kind: fill
+        prompt: 'If the call failed, the channel is released with `client.____()`, which does not try to say goodbye to the server.'
+        accept: ['Abort']
+        explanation: '`Abort` closes immediately and does not throw an exception that hides the cause. `CloseAsync` is for when all went well.'
+      - id: integration-order
+        kind: order
+        prompt: 'Order the steps to integrate a new SOAP service.'
+        steps:
+          - 'Get the WSDL and try a real operation'
+          - 'Generate the client with `dotnet-svcutil`'
+          - 'Write the adapter that translates types and errors'
+          - 'Use your own interface from the rest of the application'
+        explanation: 'Trying a real call first uncovers network, version and credential problems before you write any code.'
+      - id: contract-change-order
+        kind: order
+        prompt: 'The vendor announces a new WSDL. Order the steps.'
+        steps:
+          - 'Regenerate the client on a separate branch'
+          - 'Fix the adapter where it no longer compiles'
+          - 'Run the tests with saved real messages'
+          - 'Deploy, coordinating the date with the vendor'
+        explanation: 'The compiler points to what changed, the tests confirm that the messages are still read correctly, and the date keeps you from being stuck with a contract that no longer exists.'
+      - id: soap-legacy
+        kind: truefalse
+        prompt: 'If a stable SOAP service works well, the priority is to rewrite it in REST as soon as possible.'
+        answer: false
+        explanation: 'Rewriting something stable costs money and adds risk without any benefit for the user. Isolate it with an adapter and use REST or gRPC for what is new.'

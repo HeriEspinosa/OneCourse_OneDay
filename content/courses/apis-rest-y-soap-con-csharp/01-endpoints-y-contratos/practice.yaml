@@ -1,0 +1,188 @@
+type: CODE
+shared:
+  language: csharp
+  entry: HandleRequests
+  signature:
+    params: ['string[]']
+    returns: 'string[]'
+  visibleTests:
+    - name: Crear, leer y borrar un producto
+      args: [['POST /products Taza|900', 'GET /products/1', 'DELETE /products/1', 'GET /products/1']]
+      expected: ['201 /products/1', '200 Taza|900', '204', '404']
+    - name: Los ids no se reutilizan
+      args: [['POST /products Taza|900', 'DELETE /products/1', 'POST /products Plato|700', 'GET /products']]
+      expected: ['201 /products/1', '204', '201 /products/2', '200 1']
+    - name: Ruta desconocida, método no admitido y cuerpo inválido
+      args: [['GET /orders', 'DELETE /products', 'POST /products/1 Taza|900', 'GET /products/abc', 'POST /products Taza', 'POST /products |900', 'POST /products Taza|-1']]
+      expected: ['404', '405', '405', '404', '400', '400', '400']
+    - name: PUT comprueba primero que el producto exista
+      args: [['PUT /products/1 Taza|0', 'POST /products Taza|900', 'PUT /products/1 Taza|0', 'PUT /products/1 Taza XL|1200', 'GET /products/1']]
+      expected: ['404', '201 /products/1', '400', '204', '200 Taza XL|1200']
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 14
+        of:
+          type: pick
+          values:
+            - 'POST /products Taza|900'
+            - 'POST /products Plato hondo|700'
+            - 'POST /products Vaso|0'
+            - 'POST /products Vaso|9.5'
+            - 'POST /products'
+            - 'GET /products'
+            - 'GET /products/1'
+            - 'GET /products/2'
+            - 'GET /products/0'
+            - 'PUT /products/1 Jarra|1500'
+            - 'PUT /products/2 |10'
+            - 'PUT /products'
+            - 'DELETE /products/1'
+            - 'DELETE /products/2'
+            - 'PATCH /products/1 Taza|1'
+            - 'GET /products/1/reviews'
+            - 'GET /'
+    edgeCases:
+      - args: [[]]
+      - args: [['DELETE /products/1', 'GET /products', 'PUT /products/1 A|1']]
+      - args: [['POST /products A|1', 'POST /products B|2', 'DELETE /products/2', 'POST /products C|3', 'GET /products/2', 'GET /products/3']]
+      - args: [['PATCH /products', 'PATCH /products/abc', 'PATCH /orders', 'PATCH /products/9']]
+    reference: |
+      using System.Globalization;
+
+      public static class Solution
+      {
+          public static List<string> HandleRequests(List<string> requests)
+          {
+              var api = new ProductsApi();
+              return [.. requests.Select(api.Handle)];
+          }
+      }
+
+      sealed record Product(string Name, long PriceCents);
+
+      sealed class ProductsApi
+      {
+          readonly Dictionary<int, Product> _products = [];
+          int _lastId;
+
+          public string Handle(string request)
+          {
+              var parts = request.Split(' ', 3);
+              var body = parts.Length == 3 ? parts[2] : "";
+              return parts[1].Split('/', StringSplitOptions.RemoveEmptyEntries) switch
+              {
+                  ["products"] => HandleCollection(parts[0], body),
+                  ["products", var text] when ParseId(text) is int id => HandleItem(parts[0], id, body),
+                  _ => "404",
+              };
+          }
+
+          string HandleCollection(string method, string body)
+          {
+              switch (method)
+              {
+                  case "GET":
+                      return $"200 {_products.Count}";
+                  case "POST":
+                      if (ParseProduct(body) is not { } product) return "400";
+                      _products[++_lastId] = product; // el contador nunca retrocede: un id borrado no se reutiliza
+                      return $"201 /products/{_lastId}";
+                  default:
+                      return "405";
+              }
+          }
+
+          string HandleItem(string method, int id, string body)
+          {
+              if (method is not ("GET" or "PUT" or "DELETE")) return "405";
+              if (!_products.TryGetValue(id, out var current)) return "404";
+              switch (method)
+              {
+                  case "GET":
+                      return $"200 {current.Name}|{current.PriceCents}";
+                  case "DELETE":
+                      _products.Remove(id);
+                      return "204";
+                  default:
+                      if (ParseProduct(body) is not { } updated) return "400";
+                      _products[id] = updated;
+                      return "204";
+              }
+          }
+
+          static int? ParseId(string text) =>
+              int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0 ? id : null;
+
+          static Product? ParseProduct(string body) =>
+              body.Split('|') is [{ Length: > 0 } name, var price]
+              && long.TryParse(price, NumberStyles.None, CultureInfo.InvariantCulture, out var cents)
+              && cents > 0
+                  ? new Product(name, cents)
+                  : null;
+      }
+content:
+  es:
+    title: El contrato HTTP de una API de productos
+    instructions: |
+      **Contexto:** la API de productos responde `200` a todo, incluso cuando el producto no existe, y reutiliza los ids borrados. La aplicación móvil muestra productos equivocados. Vas a fijar el contrato en una versión en memoria antes de llevarlo a ASP.NET Core.
+
+      Escribe el método `HandleRequests(List<string> requests)` dentro de la clase `Solution`. Cada petición es `MÉTODO ruta cuerpo`, separados por un espacio, y el cuerpo es opcional. Devuelve una respuesta por petición, en orden. La API empieza vacía.
+
+      **Rutas:**
+
+      - `GET /products` → `200 <cantidad de productos>`
+      - `POST /products` con cuerpo `nombre|céntimos` → `201 /products/<id>`
+      - `GET /products/<id>` → `200 nombre|céntimos`
+      - `PUT /products/<id>` con cuerpo → `204`
+      - `DELETE /products/<id>` → `204`
+
+      **Requisitos:**
+
+      - Los ids son 1, 2, 3… y **no se reutilizan** aunque se borre el producto.
+      - El cuerpo es válido si tiene un nombre no vacío, un solo `|` y un entero mayor que 0 escrito solo con dígitos. Si no, `400`. El nombre puede llevar espacios.
+      - Una ruta conocida con otro método devuelve `405`, exista o no el producto.
+      - Una ruta desconocida, o un id que no es un entero mayor que 0, devuelve `404` con cualquier método.
+      - Si el producto no existe, `404`, aunque el cuerpo también sea inválido.
+    starter: |
+      public static class Solution
+      {
+          // Una respuesta HTTP por petición: "201 /products/1", "200 Taza|900", "404"…
+          public static List<string> HandleRequests(List<string> requests)
+          {
+              return new List<string>();
+          }
+      }
+  en:
+    title: The HTTP contract of a products API
+    instructions: |
+      **Context:** the products API answers `200` to everything, even when the product does not exist, and it reuses deleted ids. The mobile app shows the wrong products. You are going to pin down the contract in an in-memory version before taking it to ASP.NET Core.
+
+      Write the method `HandleRequests(List<string> requests)` inside the `Solution` class. Each request is `METHOD path body`, separated by a space, and the body is optional. Return one response per request, in order. The API starts empty.
+
+      **Routes:**
+
+      - `GET /products` → `200 <number of products>`
+      - `POST /products` with body `name|cents` → `201 /products/<id>`
+      - `GET /products/<id>` → `200 name|cents`
+      - `PUT /products/<id>` with a body → `204`
+      - `DELETE /products/<id>` → `204`
+
+      **Requirements:**
+
+      - Ids are 1, 2, 3… and are **never reused**, even if the product is deleted.
+      - The body is valid if it has a non-empty name, a single `|` and an integer greater than 0 written with digits only. Otherwise, `400`. The name may contain spaces.
+      - A known path with another method returns `405`, whether or not the product exists.
+      - An unknown path, or an id that is not an integer greater than 0, returns `404` with any method.
+      - If the product does not exist, `404`, even if the body is also invalid.
+    starter: |
+      public static class Solution
+      {
+          // One HTTP response per request: "201 /products/1", "200 Mug|900", "404"…
+          public static List<string> HandleRequests(List<string> requests)
+          {
+              return new List<string>();
+          }
+      }

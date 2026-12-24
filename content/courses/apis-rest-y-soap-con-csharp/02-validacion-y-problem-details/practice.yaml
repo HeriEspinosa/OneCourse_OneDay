@@ -1,0 +1,140 @@
+type: CODE
+shared:
+  language: csharp
+  entry: ValidateOrder
+  signature:
+    params: [string, string, string, string]
+    returns: 'map<string[]>'
+  visibleTests:
+    - name: Un pedido correcto no tiene errores
+      args: ['ana@example.com', '3', 'es', '']
+      expected: {}
+    - name: Se devuelven los errores de todos los campos a la vez
+      args: ['', 'tres', 'FR', '']
+      expected: { email: [required], quantity: [invalid], country: [unsupported] }
+    - name: Un campo puede tener varios errores, en orden
+      args: ['ana@example.com', '1', 'MX', 'ab-1']
+      expected: { coupon: [length, charset, min_quantity] }
+    - name: Formato y rango son errores distintos
+      args: ['ana@localhost', '101', ' mx ', 'VERANO26']
+      expected: { email: [invalid], quantity: [out_of_range] }
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values: ['ana@example.com', ' luis@tienda.mx ', '', '   ', 'ana', '@example.com', 'ana@', 'a@b@c.com', 'ana@.com', 'ana@example.', 'ana@x.io']
+      - type: pick
+        values: ['1', '2', '100', '101', '0', '-3', '', ' 5 ', '2.5', 'dos', '99999999999']
+      - type: pick
+        values: ['ES', 'mx', 'Ar', 'CO', 'FR', '', ' es ', 'ESP']
+      - type: pick
+        values: ['', '  ', 'VERANO26', 'verano26', 'ABC', 'ABCDEFGHIJK', 'ABC-123', 'ab', 'ABC123', ' ABC123 ']
+    edgeCases:
+      - args: ['', '', '', '']
+      - args: ['ana@example.com', '1', 'ES', 'ABC123']
+      - args: ['ana@example.com', '0', 'ES', 'ABC123']
+      - args: ['a@b@c.com', 'x', 'xx', 'ñandú!']
+      - args: ['ana@example.com', '2', 'CO', 'ABCDEFGHIJ']
+    reference: |
+      using System.Globalization;
+
+      public static class Solution
+      {
+          static readonly HashSet<string> Countries = new(StringComparer.OrdinalIgnoreCase) { "ES", "MX", "AR", "CO" };
+
+          public static Dictionary<string, List<string>> ValidateOrder(string email, string quantity, string country, string coupon)
+          {
+              var errors = new ValidationErrors();
+
+              email = email.Trim();
+              if (email.Length == 0) errors.Add("email", "required");
+              else if (!IsEmail(email)) errors.Add("email", "invalid");
+
+              quantity = quantity.Trim();
+              long? units = null;
+              if (quantity.Length == 0) errors.Add("quantity", "required");
+              else if (!long.TryParse(quantity, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var parsed)) errors.Add("quantity", "invalid");
+              else if (parsed is < 1 or > 100) errors.Add("quantity", "out_of_range");
+              else units = parsed;
+
+              country = country.Trim();
+              if (country.Length == 0) errors.Add("country", "required");
+              else if (!Countries.Contains(country)) errors.Add("country", "unsupported");
+
+              coupon = coupon.Trim();
+              if (coupon.Length > 0)
+              {
+                  // Reglas independientes: se comprueban todas, sin «else».
+                  if (coupon.Length is < 6 or > 10) errors.Add("coupon", "length");
+                  if (!coupon.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c))) errors.Add("coupon", "charset");
+                  if (units == 1) errors.Add("coupon", "min_quantity");
+              }
+              return errors.ByField;
+          }
+
+          static bool IsEmail(string text) =>
+              text.Split('@') is [{ Length: > 0 }, { Length: > 0 } domain]
+              && domain.Contains('.')
+              && !domain.StartsWith('.')
+              && !domain.EndsWith('.');
+      }
+
+      sealed class ValidationErrors
+      {
+          public Dictionary<string, List<string>> ByField { get; } = [];
+
+          public void Add(string field, string code)
+          {
+              if (!ByField.TryGetValue(field, out var codes)) ByField[field] = codes = [];
+              codes.Add(code);
+          }
+      }
+content:
+  es:
+    title: Todos los errores de un pedido, de una vez
+    instructions: |
+      **Contexto:** el formulario de pedidos solo devuelve el primer error que encuentra. El cliente lo corrige, reenvía y aparece otro, así hasta cuatro veces. Vas a construir el objeto `errors` que viajará en la respuesta Problem Details, con todos los errores de todos los campos.
+
+      Escribe el método `ValidateOrder(string email, string quantity, string country, string coupon)` dentro de la clase `Solution`. Devuelve un `Dictionary<string, List<string>>` con los códigos de error de cada campo, o vacío si el pedido es válido. Quita primero los espacios de los extremos de cada valor.
+
+      **Reglas:**
+
+      - `email`: vacío → `required`. Debe tener una sola `@` con texto a ambos lados, y un dominio que contenga un punto sin empezar ni acabar en él; si no → `invalid`.
+      - `quantity`: vacío → `required`; si no es un entero → `invalid`; fuera de 1 a 100 → `out_of_range`.
+      - `country`: vacío → `required`; si no es ES, MX, AR o CO, sin distinguir mayúsculas → `unsupported`.
+      - `coupon`: es opcional. Si llega, comprueba **las tres** reglas en este orden: entre 6 y 10 caracteres → `length`; solo letras mayúsculas A-Z y dígitos → `charset`; con una cantidad válida igual a 1 no se admite cupón → `min_quantity`.
+
+      Los campos sin errores no aparecen en el resultado.
+    starter: |
+      public static class Solution
+      {
+          // Códigos de error por campo; un diccionario vacío significa «pedido válido».
+          public static Dictionary<string, List<string>> ValidateOrder(string email, string quantity, string country, string coupon)
+          {
+              return new Dictionary<string, List<string>>();
+          }
+      }
+  en:
+    title: Every error in an order, all at once
+    instructions: |
+      **Context:** the order form only returns the first error it finds. The customer fixes it, resubmits and another one shows up, up to four times. You are going to build the `errors` object that will travel in the Problem Details response, with every error of every field.
+
+      Write the method `ValidateOrder(string email, string quantity, string country, string coupon)` inside the `Solution` class. Return a `Dictionary<string, List<string>>` with the error codes of each field, or an empty one if the order is valid. First trim the spaces around each value.
+
+      **Rules:**
+
+      - `email`: empty → `required`. It must have a single `@` with text on both sides, and a domain that contains a dot without starting or ending with it; otherwise → `invalid`.
+      - `quantity`: empty → `required`; if it is not an integer → `invalid`; outside 1 to 100 → `out_of_range`.
+      - `country`: empty → `required`; if it is not ES, MX, AR or CO, case-insensitively → `unsupported`.
+      - `coupon`: optional. If present, check **all three** rules in this order: between 6 and 10 characters → `length`; only uppercase letters A-Z and digits → `charset`; with a valid quantity equal to 1 no coupon is allowed → `min_quantity`.
+
+      Fields without errors do not appear in the result.
+    starter: |
+      public static class Solution
+      {
+          // Error codes per field; an empty dictionary means "valid order".
+          public static Dictionary<string, List<string>> ValidateOrder(string email, string quantity, string country, string coupon)
+          {
+              return new Dictionary<string, List<string>>();
+          }
+      }

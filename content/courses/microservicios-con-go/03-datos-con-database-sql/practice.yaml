@@ -1,0 +1,355 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: 'Diagnóstico de un servicio de monederos'
+    intro: 'El servicio se congela con carga y algunas transferencias quedan a medias. Encuentra la causa, corrige las transacciones y dimensiona el pool.'
+    itemsPerAttempt: 10
+    items:
+      - id: frozen
+        kind: single
+        prompt: 'Con carga, el servicio deja de responder: CPU al 2 %, sin errores, y `db.Stats()` muestra 20 de 20 conexiones en uso. ¿Qué buscas primero?'
+        options:
+          - text: 'Un `rows` sin cerrar o una transacción sin terminar.'
+            correct: true
+          - text: 'Una consulta sin índice.'
+          - text: 'Una carrera de datos en un map.'
+          - text: 'Un fallo del recolector de basura.'
+        explanation: 'Las consultas nuevas esperan en silencio a que se libere una conexión. Una consulta lenta también las ocupa, pero entonces la base de datos mostraría actividad.'
+      - id: db-in-tx
+        kind: single
+        prompt: 'Dentro de una transacción, el segundo `UPDATE` usa `db.ExecContext` en lugar de `tx.ExecContext`. ¿Qué consecuencia tiene?'
+        options:
+          - text: 'Se ejecuta en otra conexión, fuera de la transacción, y el `Rollback` no lo deshace.'
+            correct: true
+          - text: 'Ninguna: `db` detecta que hay una transacción abierta.'
+          - text: 'No compila, porque los tipos son distintos.'
+          - text: 'Se confirma toda la transacción antes de tiempo.'
+        explanation: '`db` toma cualquier conexión libre del pool. Así aparecen transferencias a medias. Además, con el pool al límite, puede quedarse esperando para siempre.'
+      - id: defer-rollback
+        kind: single
+        prompt: 'Una función hace `defer tx.Rollback()` y termina con `return tx.Commit()`. ¿Deshace el `Rollback` los cambios confirmados?'
+        options:
+          - text: 'No: tras un `Commit` correcto devuelve un error que se ignora y no cambia nada.'
+            correct: true
+          - text: 'Sí: `defer` se ejecuta al final y lo deshace todo.'
+          - text: 'Sí, salvo que se use un nivel de aislamiento alto.'
+          - text: 'Solo si el contexto se canceló.'
+        explanation: 'Es el patrón recomendado: `Rollback` cubre cualquier salida con error y resulta inofensivo después de confirmar.'
+      - id: check-then-act
+        kind: single
+        prompt: 'El código lee el saldo, comprueba en Go que alcanza y después ejecuta el `UPDATE`. Con dos peticiones a la vez, el saldo queda negativo. ¿Cuál es el arreglo más simple?'
+        options:
+          - text: 'Un solo `UPDATE … WHERE id = $2 AND cents >= $1` y comprobar las filas afectadas.'
+            correct: true
+          - text: 'Un `sync.Mutex` alrededor de la función.'
+          - text: 'Repetir la lectura dos veces antes de escribir.'
+          - text: 'Aumentar `SetMaxOpenConns`.'
+        explanation: 'La base de datos comprueba y descuenta en un paso. Un mutex solo protege una instancia: con dos copias del servicio, el fallo vuelve.'
+      - id: idle-default
+        kind: single
+        prompt: 'El servicio usa 20 conexiones a la vez con carga, pero no llama a `SetMaxIdleConns`. ¿Qué observarás?'
+        options:
+          - text: 'Conexiones que se abren y cierran sin parar, porque por defecto solo se guardan 2.'
+            correct: true
+          - text: 'Que se guardan las 20, porque es el valor por defecto.'
+          - text: 'Errores `too many connections` inmediatos.'
+          - text: 'Nada: ese ajuste solo afecta a las pruebas.'
+        explanation: 'Abrir una conexión cuesta varios viajes de red. Igualar las inactivas a las abiertas evita ese trabajo.'
+      - id: null-scan
+        kind: single
+        prompt: '`Scan(&note)` devuelve «converting NULL to string is unsupported». ¿Cómo lo resuelves si la nota es opcional?'
+        options:
+          - text: 'Leyendo en un `sql.Null[string]` o en un `*string`.'
+            correct: true
+          - text: 'Ignorando el error, porque `note` queda vacío.'
+          - text: 'Cambiando la columna a `NOT NULL` con el valor `"null"`.'
+          - text: 'Usando `QueryContext` en lugar de `QueryRowContext`.'
+        explanation: 'Un `string` de Go no puede representar «no hay valor». Ignorar el error ocultaría también los fallos de verdad.'
+      - id: no-rows
+        kind: single
+        prompt: '`QueryRowContext(…).Scan(&a)` devuelve `sql.ErrNoRows` al buscar una cuenta. ¿Qué debe recibir el manejador HTTP?'
+        options:
+          - text: 'Un error de tu dominio, como `ErrAccountNotFound`, que traduce a `404`.'
+            correct: true
+          - text: 'El propio `sql.ErrNoRows`, para que lo interprete.'
+          - text: '`nil` y una cuenta vacía.'
+          - text: 'Un `500`, porque la consulta falló.'
+        explanation: 'El repositorio traduce el error técnico y el manejador no necesita saber que hay SQL. Devolver una cuenta vacía provocaría errores más tarde y más lejos.'
+      - id: rows-err
+        kind: single
+        prompt: 'Un listado devuelve a veces 312 filas y a veces 1000, sin errores. El bucle `for rows.Next()` termina y se devuelve la lista. ¿Qué falta?'
+        options:
+          - text: 'Comprobar `rows.Err()` al salir del bucle.'
+            correct: true
+          - text: 'Llamar a `rows.Close()` antes del bucle.'
+          - text: 'Añadir `ORDER BY` a la consulta.'
+          - text: 'Reservar la capacidad del slice.'
+        explanation: '`Next` devuelve `false` tanto al acabar como al cortarse la conexión. Solo `rows.Err()` distingue los dos casos.'
+      - id: pool-size
+        kind: single
+        prompt: 'La base admite 100 conexiones, tienes 6 instancias del servicio y tareas nocturnas que usan 10. ¿Qué `SetMaxOpenConns` es razonable?'
+        options:
+          - text: 'Unas 15 por instancia.'
+            correct: true
+          - text: '100 por instancia, para no quedarse corto.'
+          - text: 'Sin límite: ya lo gestiona la base.'
+          - text: '1 por instancia, para evitar bloqueos.'
+        explanation: '6 × 15 = 90, más las 10 de las tareas, justo dentro del límite. Con 100 por instancia, un pico agotaría la base para todos.'
+      - id: http-in-tx
+        kind: single
+        prompt: 'Una transacción descuenta el saldo, llama por HTTP al banco y después confirma. ¿Qué problema tiene?'
+        options:
+          - text: 'Retiene una conexión y bloqueos de filas mientras espera a un tercero.'
+            correct: true
+          - text: 'Ninguno: así el banco y la base quedan sincronizados.'
+          - text: '`net/http` no se puede usar dentro de una transacción.'
+          - text: 'El `Commit` se ejecuta antes de que responda el banco.'
+        explanation: 'Si el banco tarda 30 segundos, esas filas quedan bloqueadas 30 segundos. Además, un `Rollback` no deshace la llamada al banco. Registra la intención, confirma y llama después.'
+      - id: deadlock
+        kind: single
+        prompt: 'Dos transferencias simultáneas, de A a B y de B a A, fallan con *deadlock detected*. ¿Cómo lo evitas?'
+        options:
+          - text: 'Actualizando siempre las cuentas en el mismo orden, por ejemplo por id.'
+            correct: true
+          - text: 'Quitando las transacciones.'
+          - text: 'Usando dos objetos `sql.DB`.'
+          - text: 'Aumentando el tiempo límite del contexto.'
+        explanation: 'Cada transacción tiene una fila y espera la otra. Con un orden fijo, la segunda espera al principio y nadie se cruza. Si aun así ocurre, se repite la transacción completa.'
+      - id: which-context
+        kind: multiple
+        prompt: '¿Qué consigues al pasar `r.Context()` a `QueryContext`?'
+        options:
+          - text: 'Que se deje de esperar una conexión si el cliente se va.'
+            correct: true
+          - text: 'Que la consulta se cancele al vencer el tiempo límite de la petición.'
+            correct: true
+          - text: 'Que la consulta use un índice.'
+          - text: 'Que se reintente sola si falla.'
+          - text: 'Que los resultados se guarden en caché.'
+        explanation: 'El contexto transporta la señal de parada. No cambia el plan de la consulta ni añade reintentos o caché.'
+      - id: which-leaks
+        kind: multiple
+        prompt: '¿Qué situaciones dejan una conexión del pool ocupada de más?'
+        options:
+          - text: 'Salir del bucle de `rows` con `return` sin haber hecho `defer rows.Close()`.'
+            correct: true
+          - text: 'Una transacción que no llega a `Commit` ni a `Rollback`.'
+            correct: true
+          - text: 'Una llamada HTTP lenta dentro de una transacción.'
+            correct: true
+          - text: 'Usar `ExecContext` para un `INSERT`.'
+          - text: 'Compartir un `*sql.DB` entre goroutines.'
+        explanation: '`ExecContext` devuelve la conexión al terminar, y `*sql.DB` está pensado para compartirse.'
+      - id: fill-ping
+        kind: fill
+        prompt: '`sql.Open` no se conecta. Para comprobar la conexión al arrancar se llama a `db.____(ctx)`.'
+        accept: ['PingContext']
+        explanation: '`PingContext` fuerza una conexión real y respeta el tiempo límite. Así el servicio falla al arrancar y no con el primer cliente.'
+      - id: fill-affected
+        kind: fill
+        prompt: 'Para saber cuántas filas cambió un `UPDATE`, se consulta `res.____()`.'
+        accept: ['RowsAffected']
+        explanation: 'Cero filas afectadas en un `UPDATE` con condición significa que la condición no se cumplió: sin saldo, sin existencias o versión antigua.'
+      - id: tx-order
+        kind: order
+        prompt: 'Ordena los pasos de una transferencia correcta.'
+        steps:
+          - '`BeginTx` con el contexto de la petición'
+          - '`defer tx.Rollback()`'
+          - 'Retirar con la condición de saldo y comprobar las filas afectadas'
+          - 'Ingresar en la otra cuenta'
+          - '`tx.Commit()` y devolver su error'
+        explanation: 'El `defer` va justo después de abrir, para cubrir todas las salidas. El error de `Commit` se devuelve: también puede fallar.'
+      - id: rows-order
+        kind: order
+        prompt: 'Ordena los pasos para leer varias filas sin fugas.'
+        steps:
+          - '`rows, err := db.QueryContext(…)`'
+          - 'Comprobar `err`'
+          - '`defer rows.Close()`'
+          - 'Recorrer con `rows.Next()` y `rows.Scan`'
+          - 'Comprobar `rows.Err()`'
+        explanation: 'Si `err` no es nil, `rows` es nil y llamar a `Close` provocaría un pánico: por eso el error se comprueba antes del `defer`.'
+      - id: db-per-request
+        kind: truefalse
+        prompt: 'Lo correcto es llamar a `sql.Open` en cada petición y cerrarlo al terminar, para no compartir conexiones entre usuarios.'
+        answer: false
+        explanation: '`*sql.DB` es un pool seguro para usar desde muchas goroutines. Se crea uno por proceso; abrir uno por petición pierde la reutilización y agota la base de datos.'
+  en:
+    title: 'Diagnosing a wallet service'
+    intro: 'The service freezes under load and some transfers are left half done. Find the cause, fix the transactions and size the pool.'
+    itemsPerAttempt: 10
+    items:
+      - id: frozen
+        kind: single
+        prompt: 'Under load, the service stops answering: CPU at 2%, no errors, and `db.Stats()` shows 20 of 20 connections in use. What do you look for first?'
+        options:
+          - text: 'An unclosed `rows` or an unfinished transaction.'
+            correct: true
+          - text: 'A query without an index.'
+          - text: 'A data race in a map.'
+          - text: 'A garbage collector failure.'
+        explanation: 'New queries wait silently for a connection to be released. A slow query also holds them, but then the database would show activity.'
+      - id: db-in-tx
+        kind: single
+        prompt: 'Inside a transaction, the second `UPDATE` uses `db.ExecContext` instead of `tx.ExecContext`. What is the consequence?'
+        options:
+          - text: 'It runs on another connection, outside the transaction, and `Rollback` does not undo it.'
+            correct: true
+          - text: 'None: `db` detects that a transaction is open.'
+          - text: 'It does not compile, because the types differ.'
+          - text: 'The whole transaction is committed too early.'
+        explanation: '`db` takes any free connection from the pool. That is how half-done transfers appear. Besides, with the pool at its limit, it can wait forever.'
+      - id: defer-rollback
+        kind: single
+        prompt: 'A function does `defer tx.Rollback()` and ends with `return tx.Commit()`. Does `Rollback` undo the committed changes?'
+        options:
+          - text: 'No: after a successful `Commit` it returns an error that is ignored and changes nothing.'
+            correct: true
+          - text: 'Yes: `defer` runs at the end and undoes everything.'
+          - text: 'Yes, unless a high isolation level is used.'
+          - text: 'Only if the context was cancelled.'
+        explanation: 'It is the recommended pattern: `Rollback` covers any exit with an error and is harmless after committing.'
+      - id: check-then-act
+        kind: single
+        prompt: 'The code reads the balance, checks in Go that it is enough and then runs the `UPDATE`. With two requests at once, the balance goes negative. What is the simplest fix?'
+        options:
+          - text: 'A single `UPDATE … WHERE id = $2 AND cents >= $1` and checking the affected rows.'
+            correct: true
+          - text: 'A `sync.Mutex` around the function.'
+          - text: 'Repeating the read twice before writing.'
+          - text: 'Raising `SetMaxOpenConns`.'
+        explanation: 'The database checks and subtracts in one step. A mutex only protects one instance: with two copies of the service, the bug is back.'
+      - id: idle-default
+        kind: single
+        prompt: 'The service uses 20 connections at once under load, but does not call `SetMaxIdleConns`. What will you observe?'
+        options:
+          - text: 'Connections opening and closing nonstop, because only 2 are kept by default.'
+            correct: true
+          - text: 'That all 20 are kept, because it is the default value.'
+          - text: 'Immediate `too many connections` errors.'
+          - text: 'Nothing: that setting only affects tests.'
+        explanation: 'Opening a connection takes several network round trips. Matching the idle ones to the open ones avoids that work.'
+      - id: null-scan
+        kind: single
+        prompt: '`Scan(&note)` returns "converting NULL to string is unsupported". How do you solve it if the note is optional?'
+        options:
+          - text: 'By reading into a `sql.Null[string]` or a `*string`.'
+            correct: true
+          - text: 'By ignoring the error, because `note` stays empty.'
+          - text: 'By changing the column to `NOT NULL` with the value `"null"`.'
+          - text: 'By using `QueryContext` instead of `QueryRowContext`.'
+        explanation: 'A Go `string` cannot represent "there is no value". Ignoring the error would also hide the real failures.'
+      - id: no-rows
+        kind: single
+        prompt: '`QueryRowContext(…).Scan(&a)` returns `sql.ErrNoRows` when looking up an account. What should the HTTP handler receive?'
+        options:
+          - text: 'An error of your domain, such as `ErrAccountNotFound`, which it turns into `404`.'
+            correct: true
+          - text: '`sql.ErrNoRows` itself, to interpret it.'
+          - text: '`nil` and an empty account.'
+          - text: 'A `500`, because the query failed.'
+        explanation: 'The repository translates the technical error, and the handler does not need to know that there is SQL. Returning an empty account would cause errors later and further away.'
+      - id: rows-err
+        kind: single
+        prompt: 'A list sometimes returns 312 rows and sometimes 1,000, without errors. The `for rows.Next()` loop ends and the list is returned. What is missing?'
+        options:
+          - text: 'Checking `rows.Err()` after the loop.'
+            correct: true
+          - text: 'Calling `rows.Close()` before the loop.'
+          - text: 'Adding `ORDER BY` to the query.'
+          - text: 'Reserving the capacity of the slice.'
+        explanation: '`Next` returns `false` both when it finishes and when the connection drops. Only `rows.Err()` tells the two cases apart.'
+      - id: pool-size
+        kind: single
+        prompt: 'The database supports 100 connections, you have 6 instances of the service and nightly jobs that use 10. Which `SetMaxOpenConns` is reasonable?'
+        options:
+          - text: 'About 15 per instance.'
+            correct: true
+          - text: '100 per instance, so as not to fall short.'
+          - text: 'No limit: the database handles it.'
+          - text: '1 per instance, to avoid locks.'
+        explanation: '6 × 15 = 90, plus the 10 for the jobs, just within the limit. With 100 per instance, a spike would exhaust the database for everyone.'
+      - id: http-in-tx
+        kind: single
+        prompt: 'A transaction subtracts the balance, calls the bank over HTTP and then commits. What is the problem?'
+        options:
+          - text: 'It holds a connection and row locks while waiting for a third party.'
+            correct: true
+          - text: 'None: this way the bank and the database stay in sync.'
+          - text: '`net/http` cannot be used inside a transaction.'
+          - text: 'The `Commit` runs before the bank answers.'
+        explanation: 'If the bank takes 30 seconds, those rows stay locked for 30 seconds. Besides, a `Rollback` does not undo the call to the bank. Record the intent, commit and call afterwards.'
+      - id: deadlock
+        kind: single
+        prompt: 'Two simultaneous transfers, from A to B and from B to A, fail with *deadlock detected*. How do you avoid it?'
+        options:
+          - text: 'By always updating the accounts in the same order, for example by id.'
+            correct: true
+          - text: 'By removing the transactions.'
+          - text: 'By using two `sql.DB` objects.'
+          - text: 'By raising the context''s time limit.'
+        explanation: 'Each transaction holds one row and waits for the other. With a fixed order, the second one waits at the start and nobody crosses. If it still happens, repeat the whole transaction.'
+      - id: which-context
+        kind: multiple
+        prompt: 'What do you achieve by passing `r.Context()` to `QueryContext`?'
+        options:
+          - text: 'It stops waiting for a connection if the client leaves.'
+            correct: true
+          - text: 'The query is cancelled when the request''s time limit expires.'
+            correct: true
+          - text: 'The query uses an index.'
+          - text: 'It retries by itself if it fails.'
+          - text: 'The results are cached.'
+        explanation: 'The context carries the stop signal. It does not change the query plan or add retries or caching.'
+      - id: which-leaks
+        kind: multiple
+        prompt: 'Which situations keep a pool connection busy for too long?'
+        options:
+          - text: 'Leaving the `rows` loop with `return` without `defer rows.Close()`.'
+            correct: true
+          - text: 'A transaction that never reaches `Commit` or `Rollback`.'
+            correct: true
+          - text: 'A slow HTTP call inside a transaction.'
+            correct: true
+          - text: 'Using `ExecContext` for an `INSERT`.'
+          - text: 'Sharing one `*sql.DB` among goroutines.'
+        explanation: '`ExecContext` returns the connection when it finishes, and `*sql.DB` is meant to be shared.'
+      - id: fill-ping
+        kind: fill
+        prompt: '`sql.Open` does not connect. To check the connection at startup you call `db.____(ctx)`.'
+        accept: ['PingContext']
+        explanation: '`PingContext` forces a real connection and respects the time limit. That way the service fails at startup and not with the first customer.'
+      - id: fill-affected
+        kind: fill
+        prompt: 'To find out how many rows an `UPDATE` changed, you check `res.____()`.'
+        accept: ['RowsAffected']
+        explanation: 'Zero affected rows in a conditional `UPDATE` means that the condition was not met: no balance, no stock or an old version.'
+      - id: tx-order
+        kind: order
+        prompt: 'Order the steps of a correct transfer.'
+        steps:
+          - '`BeginTx` with the request''s context'
+          - '`defer tx.Rollback()`'
+          - 'Withdraw with the balance condition and check the affected rows'
+          - 'Deposit into the other account'
+          - '`tx.Commit()` and return its error'
+        explanation: 'The `defer` goes right after opening, to cover every exit. The error from `Commit` is returned: it can fail too.'
+      - id: rows-order
+        kind: order
+        prompt: 'Order the steps to read several rows without leaks.'
+        steps:
+          - '`rows, err := db.QueryContext(…)`'
+          - 'Check `err`'
+          - '`defer rows.Close()`'
+          - 'Walk through with `rows.Next()` and `rows.Scan`'
+          - 'Check `rows.Err()`'
+        explanation: 'If `err` is not nil, `rows` is nil and calling `Close` would panic: that is why the error is checked before the `defer`.'
+      - id: db-per-request
+        kind: truefalse
+        prompt: 'The right thing is to call `sql.Open` on each request and close it at the end, so that connections are not shared between users.'
+        answer: false
+        explanation: '`*sql.DB` is a pool that is safe to use from many goroutines. Create one per process; opening one per request loses reuse and exhausts the database.'

@@ -1,0 +1,351 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: 'Diagnóstico de un servicio asíncrono'
+    intro: 'El servicio de reservas se atasca con carga, pierde correos y deja cobros a medias. Encuentra la causa de cada síntoma y elige la corrección.'
+    itemsPerAttempt: 10
+    items:
+      - id: thread-sleep
+        kind: single
+        prompt: 'Con unas pocas peticiones a `/report`, hasta `/health` tarda segundos. El manejador llama a `std::thread::sleep`. ¿Qué ocurre?'
+        options:
+          - text: 'Se bloquean los hilos del runtime y ninguna otra tarea avanza en ellos.'
+            correct: true
+          - text: 'La red está saturada.'
+          - text: 'Hay una carrera de datos entre los manejadores.'
+          - text: '`/health` espera a que termine `/report` porque comparten ruta.'
+        explanation: 'Una tarea solo cede el hilo en un `.await`. `tokio::time::sleep(…).await` espera sin ocuparlo.'
+      - id: forgot-await
+        kind: single
+        prompt: 'La función `async fn save(…)` se llama así: `let _ = save(&booking);`. No hay errores y no se guarda nada. ¿Por qué?'
+        options:
+          - text: 'El futuro nunca se espera, así que su cuerpo no llega a ejecutarse.'
+            correct: true
+          - text: 'Se ejecuta en segundo plano y aún no ha terminado.'
+          - text: '`let _` cancela la escritura cuando ya ha empezado.'
+          - text: 'La base de datos descarta la operación.'
+        explanation: 'Llamar a una función `async` solo crea el futuro. Aquí `let _` además calla el aviso del compilador, por eso nadie lo vio.'
+      - id: sequential-await
+        kind: single
+        prompt: 'Tres consultas independientes de 300 ms se esperan una tras otra y la petición tarda 900 ms. ¿Qué cambias?'
+        options:
+          - text: 'Esperarlas juntas con `tokio::try_join!`.'
+            correct: true
+          - text: 'Envolver cada una en `spawn_blocking`.'
+          - text: 'Marcar la función como `async` dos veces.'
+          - text: 'Añadir más hilos al runtime.'
+        explanation: '`try_join!` las avanza a la vez y tarda lo que la más lenta. Más hilos no ayudan: cada `.await` seguía esperando al anterior.'
+      - id: cpu-heavy
+        kind: single
+        prompt: 'Generar un PDF ocupa 400 ms de CPU dentro de un manejador. ¿Cuál es la corrección más directa?'
+        options:
+          - text: '`tokio::task::spawn_blocking(…).await`'
+            correct: true
+          - text: '`tokio::join!` con el resto del manejador.'
+          - text: 'Declarar `render_ticket` como `async fn`.'
+          - text: '`tokio::time::timeout` de 100 ms.'
+        explanation: 'Lo mueve a hilos destinados a trabajo bloqueante. Ponerle `async` no añade ningún punto donde ceder el hilo, y un `timeout` tampoco puede interrumpir un cálculo que no cede.'
+      - id: lost-errors
+        kind: single
+        prompt: 'Los correos se envían con `tokio::spawn(send_email(b));`. Algunos no llegan y no hay nada en el registro. ¿Cuál es la causa probable?'
+        options:
+          - text: 'Se descarta el `JoinHandle` y con él el `Err` que devuelve la tarea.'
+            correct: true
+          - text: '`tokio::spawn` no ejecuta la tarea sin `.await`.'
+          - text: 'Las tareas se cancelan al descartar el `JoinHandle`.'
+          - text: 'Tokio limita las tareas a una por petición.'
+        explanation: 'La tarea arranca y sigue por su cuenta aunque descartes el *handle*, pero su resultado se pierde. Recógelo o registra el error dentro de la tarea.'
+      - id: not-send
+        kind: single
+        prompt: 'Al lanzar una tarea, el compilador dice que el futuro no es `Send` porque `MutexGuard` se usa a través de un `.await`. ¿Qué es lo mejor si solo lees un valor?'
+        options:
+          - text: 'Copiar el valor en un bloque corto y soltar el bloqueo antes del `.await`.'
+            correct: true
+          - text: 'Implementar `Send` a mano con `unsafe`.'
+          - text: 'Quitar el `Mutex` y usar una variable global mutable.'
+          - text: 'Cambiar `tokio::spawn` por `std::thread::sleep`.'
+        explanation: 'Así el bloqueo dura un instante y nadie espera por él durante la llamada de red. `tokio::sync::Mutex` compilaría, pero mantendría bloqueados a los demás.'
+      - id: cancel-halfway
+        kind: single
+        prompt: 'Con `timeout(1 s, charge_and_save())` aparecen cobros sin reserva guardada. ¿Qué pasa?'
+        options:
+          - text: 'Al vencer el tiempo, el futuro se descarta en su `.await` y no llega a guardar.'
+            correct: true
+          - text: '`timeout` ejecuta la función dos veces.'
+          - text: 'Tokio reordena las dos operaciones.'
+          - text: 'El `Err` de `timeout` deshace la reserva.'
+        explanation: 'Cancelar es dejar de avanzar, no deshacer. El cobro ya salió. Lanza el trabajo con `spawn` y limita la espera del *handle*, o hazlo reanudable.'
+      - id: unbounded-spawn
+        kind: single
+        prompt: 'Una importación hace `tokio::spawn` por cada una de 200 000 filas y la base rechaza conexiones. ¿Qué cambias?'
+        options:
+          - text: 'Limitar el trabajo simultáneo con `Semaphore` o `buffer_unordered(20)`.'
+            correct: true
+          - text: 'Usar `std::thread::spawn` por fila.'
+          - text: 'Subir el límite de conexiones a 200 000.'
+          - text: 'Quitar los `.await` de las tareas.'
+        explanation: 'Las tareas son baratas; lo que consumen no. Un tope adapta la carga a lo que la base admite.'
+      - id: join-error
+        kind: single
+        prompt: '`handle.await` devuelve un `Err` cuyo `is_panic()` es `true`. ¿Qué significa?'
+        options:
+          - text: 'La tarea entró en pánico; el resto del programa sigue funcionando.'
+            correct: true
+          - text: 'Todo el proceso ha terminado.'
+          - text: 'La tarea devolvió el `Err` de tu función.'
+          - text: 'La tarea se canceló con `abort()`.'
+        explanation: 'Tokio aísla el pánico en la tarea y te lo entrega como `JoinError`. El `Err` de tu función llegaría dentro de un `Ok`, y una cancelación daría `is_cancelled()`.'
+      - id: async-or-threads
+        kind: single
+        prompt: 'Un programa redimensiona 5000 imágenes ya cargadas en memoria. ¿Qué eliges?'
+        options:
+          - text: 'Hilos o `rayon`, porque todo es cálculo.'
+            correct: true
+          - text: 'Una tarea de Tokio por imagen.'
+          - text: '`tokio::join!` con las 5000.'
+          - text: '`async` con un runtime de un solo hilo.'
+        explanation: 'Async rinde cuando el programa espera. Aquí no hay nada que esperar: interesa repartir el cálculo entre los núcleos.'
+      - id: joinset-drop
+        kind: single
+        prompt: 'Una función guarda tareas en un `JoinSet`, recoge la primera y hace `return`. ¿Qué pasa con las demás?'
+        options:
+          - text: 'Se cancelan al liberarse el `JoinSet`.'
+            correct: true
+          - text: 'Siguen hasta terminar, como con `tokio::spawn`.'
+          - text: 'La función espera a que acaben.'
+          - text: 'El programa entra en pánico.'
+        explanation: 'Es una diferencia útil con un `JoinHandle` suelto: el grupo no deja tareas huérfanas. Si deben terminar, sigue llamando a `join_next()`.'
+      - id: which-block
+        kind: multiple
+        prompt: '¿Qué operaciones bloquean un hilo del runtime si aparecen en una función `async`?'
+        options:
+          - text: 'Calcular durante 300 ms sin ningún `.await`.'
+            correct: true
+          - text: '`std::fs::read` de un archivo de 2 GB.'
+            correct: true
+          - text: 'Una consulta con un cliente de base de datos síncrono.'
+            correct: true
+          - text: '`tokio::time::sleep(…).await`'
+          - text: '`receiver.recv().await` en un canal de Tokio.'
+        explanation: 'Las dos últimas ceden el hilo mientras esperan. Las otras lo retienen hasta terminar: van en `spawn_blocking` o se sustituyen por una versión asíncrona.'
+      - id: which-cancel
+        kind: multiple
+        prompt: '¿Qué situaciones pueden cortar un futuro a medias?'
+        options:
+          - text: 'Perder en un `tokio::select!`.'
+            correct: true
+          - text: 'Vencer el tiempo de un `tokio::time::timeout`.'
+            correct: true
+          - text: 'Terminar antes que los demás en un `join!`.'
+          - text: 'Descartar el `JoinHandle` de una tarea lanzada.'
+        explanation: '`join!` espera a todos. Una tarea cuyo *handle* se descarta sigue viva; para cancelarla hace falta `abort()`.'
+      - id: fill-blocking
+        kind: fill
+        prompt: 'Para ejecutar código síncrono largo sin frenar el runtime: `tokio::task::____(move || …).await`.'
+        accept: ['spawn_blocking']
+        explanation: 'Usa un grupo de hilos aparte. Devuelve un *handle* que se espera como el de cualquier tarea.'
+      - id: fill-join-next
+        kind: fill
+        prompt: 'Para recoger las tareas de un `JoinSet` según van terminando: `while let Some(result) = tasks.____().await`.'
+        accept: ['join_next']
+        explanation: 'Devuelve `None` cuando ya no queda ninguna. El orden es el de finalización, no el de lanzamiento.'
+      - id: shutdown-order
+        kind: order
+        prompt: 'El servicio recibe la señal de parada. Ordena un apagado limpio.'
+        steps:
+          - 'Dejar de aceptar peticiones nuevas'
+          - 'Avisar a las tareas de fondo con el `CancellationToken`'
+          - 'Esperar a que terminen lo que tienen, con un tiempo máximo'
+          - 'Cerrar el pool de la base de datos'
+          - 'Salir del proceso'
+        explanation: 'Las tareas todavía necesitan la base mientras terminan, así que el pool se cierra después. El tiempo máximo evita que una sola tarea impida apagar.'
+      - id: diagnose-order
+        kind: order
+        prompt: 'El servicio se atasca con carga. Ordena el diagnóstico.'
+        steps:
+          - 'Reproducir el atasco con una prueba de carga'
+          - 'Ver con `tokio-console` qué tarea ocupa el hilo sin ceder'
+          - 'Mover ese trabajo a `spawn_blocking`'
+          - 'Repetir la misma prueba de carga y comparar'
+        explanation: 'Sin reproducirlo no se puede saber si el cambio lo arregló. La herramienta señala la tarea culpable, y así no se toca código al azar.'
+      - id: std-mutex
+        kind: truefalse
+        prompt: 'En código asíncrono es correcto usar `std::sync::Mutex` si el bloqueo es breve y se suelta antes de cualquier `.await`.'
+        answer: true
+        explanation: 'Es incluso lo recomendado por Tokio para secciones cortas. Su versión asíncrona es más lenta y solo hace falta cuando el bloqueo debe cruzar un `.await`.'
+  en:
+    title: 'Diagnosing an asynchronous service'
+    intro: 'The bookings service gets stuck under load, loses emails and leaves charges halfway. Find the cause of each symptom and choose the fix.'
+    itemsPerAttempt: 10
+    items:
+      - id: thread-sleep
+        kind: single
+        prompt: 'With just a few requests to `/report`, even `/health` takes seconds. The handler calls `std::thread::sleep`. What is happening?'
+        options:
+          - text: 'The runtime threads are blocked and no other task advances on them.'
+            correct: true
+          - text: 'The network is saturated.'
+          - text: 'There is a data race between the handlers.'
+          - text: '`/health` waits for `/report` to finish because they share a route.'
+        explanation: 'A task only gives up its thread at an `.await`. `tokio::time::sleep(…).await` waits without occupying it.'
+      - id: forgot-await
+        kind: single
+        prompt: 'The function `async fn save(…)` is called like this: `let _ = save(&booking);`. There are no errors and nothing is saved. Why?'
+        options:
+          - text: 'The future is never awaited, so its body never runs.'
+            correct: true
+          - text: 'It runs in the background and has not finished yet.'
+          - text: '`let _` cancels the write after it has started.'
+          - text: 'The database discards the operation.'
+        explanation: 'Calling an `async` function only creates the future. Here `let _` also silences the compiler warning, which is why nobody saw it.'
+      - id: sequential-await
+        kind: single
+        prompt: 'Three independent 300 ms queries are awaited one after another and the request takes 900 ms. What do you change?'
+        options:
+          - text: 'Await them together with `tokio::try_join!`.'
+            correct: true
+          - text: 'Wrap each one in `spawn_blocking`.'
+          - text: 'Mark the function as `async` twice.'
+          - text: 'Add more threads to the runtime.'
+        explanation: '`try_join!` advances them at once and takes as long as the slowest one. More threads do not help: each `.await` was still waiting for the previous one.'
+      - id: cpu-heavy
+        kind: single
+        prompt: 'Generating a PDF takes 400 ms of CPU inside a handler. What is the most direct fix?'
+        options:
+          - text: '`tokio::task::spawn_blocking(…).await`'
+            correct: true
+          - text: '`tokio::join!` with the rest of the handler.'
+          - text: 'Declaring `render_ticket` as `async fn`.'
+          - text: 'A 100 ms `tokio::time::timeout`.'
+        explanation: 'It moves the work to threads meant for blocking jobs. Adding `async` does not create any point where the thread is given up, and a `timeout` cannot interrupt a computation that never yields either.'
+      - id: lost-errors
+        kind: single
+        prompt: 'Emails are sent with `tokio::spawn(send_email(b));`. Some never arrive and there is nothing in the log. What is the likely cause?'
+        options:
+          - text: 'The `JoinHandle` is discarded and with it the `Err` the task returns.'
+            correct: true
+          - text: '`tokio::spawn` does not run the task without `.await`.'
+          - text: 'Tasks are cancelled when the `JoinHandle` is discarded.'
+          - text: 'Tokio limits tasks to one per request.'
+        explanation: 'The task starts and goes on by itself even if you discard the handle, but its result is lost. Collect it or log the error inside the task.'
+      - id: not-send
+        kind: single
+        prompt: 'When starting a task, the compiler says that the future is not `Send` because a `MutexGuard` is used across an `.await`. What is best if you only read a value?'
+        options:
+          - text: 'Copy the value in a short block and release the lock before the `.await`.'
+            correct: true
+          - text: 'Implement `Send` by hand with `unsafe`.'
+          - text: 'Remove the `Mutex` and use a mutable global variable.'
+          - text: 'Replace `tokio::spawn` with `std::thread::sleep`.'
+        explanation: 'That way the lock lasts an instant and nobody waits for it during the network call. `tokio::sync::Mutex` would compile, but would keep the others locked out.'
+      - id: cancel-halfway
+        kind: single
+        prompt: 'With `timeout(1 s, charge_and_save())` some charges appear without a saved booking. What is going on?'
+        options:
+          - text: 'When time runs out, the future is dropped at its `.await` and never gets to save.'
+            correct: true
+          - text: '`timeout` runs the function twice.'
+          - text: 'Tokio reorders the two operations.'
+          - text: 'The `Err` from `timeout` undoes the booking.'
+        explanation: 'Cancelling means no longer advancing, not undoing. The charge had already gone out. Start the work with `spawn` and limit the wait on the handle, or make it resumable.'
+      - id: unbounded-spawn
+        kind: single
+        prompt: 'An import calls `tokio::spawn` for each of 200,000 rows and the database rejects connections. What do you change?'
+        options:
+          - text: 'Cap the simultaneous work with `Semaphore` or `buffer_unordered(20)`.'
+            correct: true
+          - text: 'Use `std::thread::spawn` per row.'
+          - text: 'Raise the connection limit to 200,000.'
+          - text: 'Remove every `.await` from the tasks.'
+        explanation: 'Tasks are cheap; what they consume is not. A cap adapts the load to what the database can take.'
+      - id: join-error
+        kind: single
+        prompt: '`handle.await` returns an `Err` whose `is_panic()` is `true`. What does it mean?'
+        options:
+          - text: 'The task panicked; the rest of the program keeps working.'
+            correct: true
+          - text: 'The whole process has ended.'
+          - text: 'The task returned the `Err` from your function.'
+          - text: 'The task was cancelled with `abort()`.'
+        explanation: 'Tokio isolates the panic in the task and hands it to you as a `JoinError`. The `Err` from your function would arrive inside an `Ok`, and a cancellation would give `is_cancelled()`.'
+      - id: async-or-threads
+        kind: single
+        prompt: 'A program resizes 5,000 images already loaded in memory. What do you choose?'
+        options:
+          - text: 'Threads or `rayon`, because it is all computation.'
+            correct: true
+          - text: 'One Tokio task per image.'
+          - text: '`tokio::join!` with all 5,000.'
+          - text: '`async` with a single-threaded runtime.'
+        explanation: 'Async pays off when the program waits. Here there is nothing to wait for: you want to share the computation among the cores.'
+      - id: joinset-drop
+        kind: single
+        prompt: 'A function keeps tasks in a `JoinSet`, collects the first one and does `return`. What happens to the others?'
+        options:
+          - text: 'They are cancelled when the `JoinSet` is dropped.'
+            correct: true
+          - text: 'They go on until they finish, as with `tokio::spawn`.'
+          - text: 'The function waits for them to end.'
+          - text: 'The program panics.'
+        explanation: 'It is a useful difference from a loose `JoinHandle`: the group leaves no orphan tasks. If they must finish, keep calling `join_next()`.'
+      - id: which-block
+        kind: multiple
+        prompt: 'Which operations block a runtime thread if they appear in an `async` function?'
+        options:
+          - text: 'Computing for 300 ms without any `.await`.'
+            correct: true
+          - text: '`std::fs::read` of a 2 GB file.'
+            correct: true
+          - text: 'A query with a synchronous database client.'
+            correct: true
+          - text: '`tokio::time::sleep(…).await`'
+          - text: '`receiver.recv().await` on a Tokio channel.'
+        explanation: 'The last two give up the thread while waiting. The others hold it until they finish: put them in `spawn_blocking` or replace them with an asynchronous version.'
+      - id: which-cancel
+        kind: multiple
+        prompt: 'Which situations can cut a future halfway?'
+        options:
+          - text: 'Losing in a `tokio::select!`.'
+            correct: true
+          - text: 'Running out of time in a `tokio::time::timeout`.'
+            correct: true
+          - text: 'Finishing before the others in a `join!`.'
+          - text: 'Discarding the `JoinHandle` of a started task.'
+        explanation: '`join!` waits for all of them. A task whose handle is discarded stays alive; cancelling it takes `abort()`.'
+      - id: fill-blocking
+        kind: fill
+        prompt: 'To run long synchronous code without holding back the runtime: `tokio::task::____(move || …).await`.'
+        accept: ['spawn_blocking']
+        explanation: 'It uses a separate group of threads. It returns a handle that you await like that of any task.'
+      - id: fill-join-next
+        kind: fill
+        prompt: 'To collect the tasks of a `JoinSet` as they finish: `while let Some(result) = tasks.____().await`.'
+        accept: ['join_next']
+        explanation: 'It returns `None` when there are none left. The order is that of completion, not that of starting.'
+      - id: shutdown-order
+        kind: order
+        prompt: 'The service receives the stop signal. Order a clean shutdown.'
+        steps:
+          - 'Stop accepting new requests'
+          - 'Notify the background tasks with the `CancellationToken`'
+          - 'Wait for them to finish what they have, with a maximum time'
+          - 'Close the database pool'
+          - 'Exit the process'
+        explanation: 'The tasks still need the database while they finish, so the pool is closed afterwards. The maximum time prevents a single task from stopping the shutdown.'
+      - id: diagnose-order
+        kind: order
+        prompt: 'The service gets stuck under load. Order the diagnosis.'
+        steps:
+          - 'Reproduce the problem with a load test'
+          - 'Use `tokio-console` to see which task holds the thread without yielding'
+          - 'Move that work to `spawn_blocking`'
+          - 'Repeat the same load test and compare'
+        explanation: 'Without reproducing it, you cannot know whether the change fixed it. The tool points at the guilty task, so you do not touch code at random.'
+      - id: std-mutex
+        kind: truefalse
+        prompt: 'In asynchronous code it is fine to use `std::sync::Mutex` if the lock is brief and released before any `.await`.'
+        answer: true
+        explanation: 'Tokio itself recommends it for short sections. Its asynchronous version is slower and only needed when the lock must cross an `.await`.'

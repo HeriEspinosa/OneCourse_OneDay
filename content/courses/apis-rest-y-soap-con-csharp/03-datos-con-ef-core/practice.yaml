@@ -1,0 +1,353 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: 'Diagnóstico del acceso a datos'
+    intro: 'Revisas una API de pedidos lenta que usa EF Core. Cuenta consultas, corrige cargas de más y evita que dos personas se pisen los cambios.'
+    itemsPerAttempt: 10
+    items:
+      - id: n-plus-one
+        kind: single
+        prompt: 'Un endpoint carga 200 pedidos y, dentro de un `foreach`, carga las líneas de cada uno. ¿Cuántas consultas se ejecutan y qué propones?'
+        options:
+          - text: '201; una proyección con `Select` que calcule todo en una sola consulta.'
+            correct: true
+          - text: '1; EF Core agrupa las consultas del bucle automáticamente.'
+          - text: '200; añadir `AsNoTracking()` para reducirlas a una.'
+          - text: '201; ejecutar el bucle con `Task.WhenAll` sobre el mismo contexto.'
+        explanation: 'Es el problema N+1: una consulta para los pedidos y otra por cada pedido. `AsNoTracking` no cambia el número de consultas, y un `DbContext` no admite operaciones simultáneas.'
+      - id: empty-collection
+        kind: single
+        prompt: 'Ejecutas `db.Orders.ToListAsync()` sin `Include` ni carga diferida y recorres `order.Lines`. ¿Qué encuentras?'
+        options:
+          - text: 'Colecciones vacías, sin ningún error.'
+            correct: true
+          - text: 'Las líneas, cargadas en una segunda consulta automática.'
+          - text: 'Una `NullReferenceException` en cualquier caso.'
+          - text: 'Una excepción de EF Core que pide añadir `Include`.'
+        explanation: 'EF Core no carga relaciones que no pediste. Si la propiedad se inicializa como lista vacía, así se queda, y el fallo parece «este pedido no tiene líneas».'
+      - id: tolist-early
+        kind: single
+        prompt: '`(await db.Orders.ToListAsync()).Where(o => o.Status == "open")` funciona, pero cada mes va más lento. ¿Por qué?'
+        options:
+          - text: 'Trae la tabla entera a memoria y filtra en el servidor web.'
+            correct: true
+          - text: '`Where` ejecuta una consulta por cada pedido.'
+          - text: 'Falta un índice en la columna `Status`.'
+          - text: '`ToListAsync` bloquea la tabla mientras lee.'
+        explanation: 'Lo que va después de materializar ya no es SQL. Un índice no ayudaría, porque la consulta no lleva filtro. Pon `Where` antes de `ToListAsync`.'
+      - id: context-lifetime
+        kind: single
+        prompt: 'Alguien registra el `DbContext` como singleton «para no abrir tantas conexiones». ¿Qué consecuencia tiene?'
+        options:
+          - text: 'Varias peticiones usan a la vez un objeto que no admite concurrencia, y acumula entidades sin fin.'
+            correct: true
+          - text: 'Ninguna: es la configuración recomendada para API con mucho tráfico.'
+          - text: 'La aplicación usa más conexiones que antes.'
+          - text: 'Las migraciones dejan de funcionar.'
+        explanation: 'El contexto debe durar lo que dura una petición, que es lo que hace `AddDbContext`. Las conexiones ya se reutilizan mediante el pool del proveedor.'
+      - id: no-tracking-save
+        kind: single
+        prompt: 'Lees un pedido con `AsNoTracking()`, cambias su estado y llamas a `SaveChangesAsync()`. ¿Qué ocurre?'
+        options:
+          - text: 'No se guarda nada y el método devuelve 0.'
+            correct: true
+          - text: 'Se guarda con normalidad.'
+          - text: 'Se lanza `DbUpdateConcurrencyException`.'
+          - text: 'Se inserta un pedido nuevo con otro id.'
+        explanation: 'Sin seguimiento, el contexto no sabe que la entidad cambió. Para modificar, consulta con seguimiento o usa `ExecuteUpdateAsync`.'
+      - id: keyset
+        kind: single
+        prompt: 'La página 5000 de un listado tarda 3 segundos con `Skip(100_000).Take(20)`. ¿Qué cambio lo resuelve?'
+        options:
+          - text: 'Paginar por clave: `Where(o => o.Id > after).OrderBy(o => o.Id).Take(20)`.'
+            correct: true
+          - text: 'Aumentar `Take` a 1000 para hacer menos peticiones.'
+          - text: 'Quitar `OrderBy`, que es lo que cuesta.'
+          - text: 'Añadir `Include` para traer las líneas de una vez.'
+        explanation: 'Con `Skip`, la base recorre y descarta todas las filas anteriores. Por clave, el índice salta directamente al punto. Sin `OrderBy`, el orden de las páginas no está garantizado.'
+      - id: concurrency
+        kind: single
+        prompt: 'Dos personas abren el mismo pedido con versión 3. La primera guarda. ¿Qué pasa cuando guarda la segunda, si `Version` tiene `[ConcurrencyCheck]`?'
+        options:
+          - text: 'No se actualiza ninguna fila y EF Core lanza `DbUpdateConcurrencyException`.'
+            correct: true
+          - text: 'Su cambio sobrescribe el de la primera.'
+          - text: 'EF Core combina los dos cambios.'
+          - text: 'La base bloquea la fila hasta que la primera cierra la pantalla.'
+        explanation: 'El `UPDATE` incluye `WHERE Version = 3`, y la fila ya tiene la 4. Se responde `409` y la persona decide con los datos actuales.'
+      - id: raw-sql
+        kind: single
+        prompt: 'Necesitas SQL a medida con un filtro que escribe el usuario. ¿Qué opción es segura?'
+        options:
+          - text: '`db.Orders.FromSql($"SELECT * FROM Orders WHERE Customer = {name}")`'
+            correct: true
+          - text: '`db.Orders.FromSqlRaw("SELECT * FROM Orders WHERE Customer = ''" + name + "''")`'
+          - text: 'Sustituir las comillas de `name` y concatenar.'
+          - text: 'Validar en el navegador que `name` no lleve comillas.'
+        explanation: '`FromSql` recibe la cadena interpolada y convierte cada hueco en un parámetro. Concatenar abre la puerta a la inyección SQL, y limpiar comillas a mano acaba fallando.'
+      - id: bulk-update
+        kind: single
+        prompt: 'Hay que marcar como caducados 80 000 borradores. ¿Qué eliges?'
+        options:
+          - text: '`ExecuteUpdateAsync` con el filtro: un solo `UPDATE`.'
+            correct: true
+          - text: 'Cargar los 80 000, cambiarlos y guardar una vez.'
+          - text: 'Un bucle que cargue y guarde de uno en uno.'
+          - text: 'Borrarlos y crearlos de nuevo con el estado nuevo.'
+        explanation: '`ExecuteUpdateAsync` no trae filas a memoria. Ten en cuenta que no actualiza las entidades que el contexto ya tuviera cargadas.'
+      - id: if-match
+        kind: single
+        prompt: 'El cliente envía `PUT /orders/7` con `If-Match: "3"` y el pedido ya va por la versión 4. ¿Qué respondes?'
+        options:
+          - text: '`412 Precondition Failed`'
+            correct: true
+          - text: '`404 Not Found`'
+          - text: '`304 Not Modified`'
+          - text: '`200 OK`, y guardas la versión del cliente'
+        explanation: 'El cliente puso una condición, «solo si sigue en la 3», y no se cumple: eso es `412`. `304` es para lecturas con `If-None-Match`.'
+      - id: max-size
+        kind: single
+        prompt: 'El listado acepta `?size=` del cliente y lo pasa directo a `Take(size)`. ¿Qué arreglas?'
+        options:
+          - text: 'Acotarlo en el servidor: `Take(Math.Clamp(size, 1, 100))`.'
+            correct: true
+          - text: 'Nada: el cliente sabe cuántos necesita.'
+          - text: 'Documentar que no se debe pedir más de 100.'
+          - text: 'Validarlo en el frontend con un desplegable.'
+        explanation: 'Con `size=1000000`, cualquiera puede agotar la memoria del servidor. Los límites que protegen el servicio se aplican siempre en el servidor.'
+      - id: which-projection
+        kind: multiple
+        prompt: '¿Qué ventajas tiene proyectar a un DTO con `Select` antes de `ToListAsync`?'
+        options:
+          - text: 'Pide solo las columnas necesarias.'
+            correct: true
+          - text: 'No deja entidades en seguimiento.'
+            correct: true
+          - text: 'Puede calcular datos de relaciones en la misma consulta.'
+            correct: true
+          - text: 'Permite modificar el resultado y guardarlo.'
+          - text: 'Crea automáticamente los índices que faltan.'
+        explanation: 'La proyección es para leer. Para modificar y guardar hace falta la entidad, y los índices se definen en el modelo.'
+      - id: which-materialize
+        kind: multiple
+        prompt: '¿Cuáles de estas llamadas envían la consulta a la base de datos?'
+        options:
+          - text: '`ToListAsync()`'
+            correct: true
+          - text: '`FirstOrDefaultAsync()`'
+            correct: true
+          - text: '`CountAsync()`'
+            correct: true
+          - text: '`Where(…)`'
+          - text: '`OrderBy(…)`'
+        explanation: '`Where` y `OrderBy` solo describen la consulta. Se ejecuta cuando pides un resultado concreto.'
+      - id: fill-notracking
+        kind: fill
+        prompt: 'Para leer entidades completas sin que el contexto las vigile, se añade `.____()` a la consulta.'
+        accept: ['AsNoTracking']
+        explanation: '`AsNoTracking()` ahorra memoria en lecturas. Si proyectas a un DTO, no hace falta.'
+      - id: fill-include
+        kind: fill
+        prompt: 'Completa para traer los pedidos junto con sus líneas: `db.Orders.____(o => o.Lines).ToListAsync()`'
+        accept: ['Include']
+        explanation: '`Include` carga la relación en la misma operación. Úsalo cuando necesites las entidades completas; para leer, una proyección suele ser mejor.'
+      - id: diagnose-order
+        kind: order
+        prompt: 'Ordena los pasos para arreglar un endpoint lento que usa EF Core.'
+        steps:
+          - 'Activar el registro de SQL y contar las consultas'
+          - 'Identificar si hay consultas repetidas o filas de más'
+          - 'Reescribir la consulta con filtros y una proyección'
+          - 'Medir de nuevo con datos de tamaño real'
+        explanation: 'Primero se mira qué SQL se ejecuta. Sin medir antes y después, cualquier cambio es una apuesta.'
+      - id: conflict-order
+        kind: order
+        prompt: 'Ordena lo que ocurre cuando se detecta una edición simultánea con un testigo de concurrencia.'
+        steps:
+          - 'El cliente lee el pedido con su versión'
+          - 'Otra persona guarda y la versión aumenta'
+          - 'El cliente guarda y el `UPDATE` no afecta a ninguna fila'
+          - 'La API responde `409` y el cliente vuelve a cargar'
+        explanation: 'La versión leída al principio viaja en el `WHERE` del `UPDATE`. Si ya no coincide, nadie pierde sus cambios sin enterarse.'
+      - id: two-ops
+        kind: truefalse
+        prompt: 'Un mismo `DbContext` puede ejecutar dos consultas a la vez si se lanzan con `Task.WhenAll`.'
+        answer: false
+        explanation: 'Un contexto solo admite una operación a la vez y lanza una excepción. Para consultas simultáneas, crea un contexto por consulta con `IDbContextFactory`.'
+  en:
+    title: 'Diagnosing data access'
+    intro: 'You are reviewing a slow orders API that uses EF Core. Count queries, fix excessive loading and prevent two people from overwriting each other.'
+    itemsPerAttempt: 10
+    items:
+      - id: n-plus-one
+        kind: single
+        prompt: 'An endpoint loads 200 orders and, inside a `foreach`, loads the lines of each one. How many queries run and what do you propose?'
+        options:
+          - text: '201; a `Select` projection that computes everything in a single query.'
+            correct: true
+          - text: '1; EF Core groups the queries of the loop automatically.'
+          - text: '200; adding `AsNoTracking()` to reduce them to one.'
+          - text: '201; running the loop with `Task.WhenAll` on the same context.'
+        explanation: 'This is the N+1 problem: one query for the orders and another for each order. `AsNoTracking` does not change the number of queries, and a `DbContext` does not support simultaneous operations.'
+      - id: empty-collection
+        kind: single
+        prompt: 'You run `db.Orders.ToListAsync()` without `Include` or lazy loading and walk through `order.Lines`. What do you find?'
+        options:
+          - text: 'Empty collections, without any error.'
+            correct: true
+          - text: 'The lines, loaded by a second automatic query.'
+          - text: 'A `NullReferenceException` in every case.'
+          - text: 'An EF Core exception asking you to add `Include`.'
+        explanation: 'EF Core does not load relationships you did not ask for. If the property is initialized as an empty list, it stays that way, and the failure looks like "this order has no lines".'
+      - id: tolist-early
+        kind: single
+        prompt: '`(await db.Orders.ToListAsync()).Where(o => o.Status == "open")` works, but it gets slower every month. Why?'
+        options:
+          - text: 'It brings the whole table into memory and filters on the web server.'
+            correct: true
+          - text: '`Where` runs one query per order.'
+          - text: 'An index is missing on the `Status` column.'
+          - text: '`ToListAsync` locks the table while it reads.'
+        explanation: 'Anything after materializing is no longer SQL. An index would not help, because the query has no filter. Put `Where` before `ToListAsync`.'
+      - id: context-lifetime
+        kind: single
+        prompt: 'Someone registers the `DbContext` as a singleton "to avoid opening so many connections". What is the consequence?'
+        options:
+          - text: 'Several requests use at once an object that does not support concurrency, and it piles up entities forever.'
+            correct: true
+          - text: 'None: it is the recommended setup for high-traffic APIs.'
+          - text: 'The application uses more connections than before.'
+          - text: 'Migrations stop working.'
+        explanation: 'The context must last as long as a request, which is what `AddDbContext` does. Connections are already reused by the provider''s pool.'
+      - id: no-tracking-save
+        kind: single
+        prompt: 'You read an order with `AsNoTracking()`, change its status and call `SaveChangesAsync()`. What happens?'
+        options:
+          - text: 'Nothing is saved and the method returns 0.'
+            correct: true
+          - text: 'It is saved as usual.'
+          - text: '`DbUpdateConcurrencyException` is thrown.'
+          - text: 'A new order is inserted with another id.'
+        explanation: 'Without tracking, the context does not know that the entity changed. To modify it, query with tracking or use `ExecuteUpdateAsync`.'
+      - id: keyset
+        kind: single
+        prompt: 'Page 5000 of a list takes 3 seconds with `Skip(100_000).Take(20)`. Which change fixes it?'
+        options:
+          - text: 'Keyset pagination: `Where(o => o.Id > after).OrderBy(o => o.Id).Take(20)`.'
+            correct: true
+          - text: 'Raising `Take` to 1000 to make fewer requests.'
+          - text: 'Removing `OrderBy`, which is the expensive part.'
+          - text: 'Adding `Include` to bring the lines in one go.'
+        explanation: 'With `Skip`, the database walks and discards all the previous rows. By key, the index jumps straight to the point. Without `OrderBy`, the order of the pages is not guaranteed.'
+      - id: concurrency
+        kind: single
+        prompt: 'Two people open the same order at version 3. The first one saves. What happens when the second one saves, if `Version` has `[ConcurrencyCheck]`?'
+        options:
+          - text: 'No row is updated and EF Core throws `DbUpdateConcurrencyException`.'
+            correct: true
+          - text: 'Their change overwrites the first one.'
+          - text: 'EF Core merges both changes.'
+          - text: 'The database locks the row until the first person closes the screen.'
+        explanation: 'The `UPDATE` includes `WHERE Version = 3`, and the row is already at 4. Respond `409` and let the person decide with the current data.'
+      - id: raw-sql
+        kind: single
+        prompt: 'You need hand-written SQL with a filter typed by the user. Which option is safe?'
+        options:
+          - text: '`db.Orders.FromSql($"SELECT * FROM Orders WHERE Customer = {name}")`'
+            correct: true
+          - text: '`db.Orders.FromSqlRaw("SELECT * FROM Orders WHERE Customer = ''" + name + "''")`'
+          - text: 'Replacing the quotes in `name` and concatenating.'
+          - text: 'Checking in the browser that `name` has no quotes.'
+        explanation: '`FromSql` receives the interpolated string and turns each hole into a parameter. Concatenating opens the door to SQL injection, and cleaning quotes by hand ends up failing.'
+      - id: bulk-update
+        kind: single
+        prompt: 'You have to mark 80,000 drafts as expired. What do you choose?'
+        options:
+          - text: '`ExecuteUpdateAsync` with the filter: a single `UPDATE`.'
+            correct: true
+          - text: 'Loading all 80,000, changing them and saving once.'
+          - text: 'A loop that loads and saves them one by one.'
+          - text: 'Deleting them and creating them again with the new status.'
+        explanation: '`ExecuteUpdateAsync` brings no rows into memory. Bear in mind that it does not update entities the context had already loaded.'
+      - id: if-match
+        kind: single
+        prompt: 'The client sends `PUT /orders/7` with `If-Match: "3"` and the order is already at version 4. What do you answer?'
+        options:
+          - text: '`412 Precondition Failed`'
+            correct: true
+          - text: '`404 Not Found`'
+          - text: '`304 Not Modified`'
+          - text: '`200 OK`, and you save the client''s version'
+        explanation: 'The client set a condition, "only if it is still at 3", and it is not met: that is `412`. `304` is for reads with `If-None-Match`.'
+      - id: max-size
+        kind: single
+        prompt: 'The list accepts `?size=` from the client and passes it straight to `Take(size)`. What do you fix?'
+        options:
+          - text: 'Bound it on the server: `Take(Math.Clamp(size, 1, 100))`.'
+            correct: true
+          - text: 'Nothing: the client knows how many it needs.'
+          - text: 'Document that nobody should ask for more than 100.'
+          - text: 'Validate it in the frontend with a dropdown.'
+        explanation: 'With `size=1000000`, anyone can exhaust the server''s memory. Limits that protect the service are always applied on the server.'
+      - id: which-projection
+        kind: multiple
+        prompt: 'What are the advantages of projecting into a DTO with `Select` before `ToListAsync`?'
+        options:
+          - text: 'It asks only for the columns needed.'
+            correct: true
+          - text: 'It leaves no tracked entities.'
+            correct: true
+          - text: 'It can compute data from relationships in the same query.'
+            correct: true
+          - text: 'It lets you modify the result and save it.'
+          - text: 'It automatically creates the missing indexes.'
+        explanation: 'Projections are for reading. Modifying and saving takes the entity, and indexes are defined in the model.'
+      - id: which-materialize
+        kind: multiple
+        prompt: 'Which of these calls send the query to the database?'
+        options:
+          - text: '`ToListAsync()`'
+            correct: true
+          - text: '`FirstOrDefaultAsync()`'
+            correct: true
+          - text: '`CountAsync()`'
+            correct: true
+          - text: '`Where(…)`'
+          - text: '`OrderBy(…)`'
+        explanation: '`Where` and `OrderBy` only describe the query. It runs when you ask for a concrete result.'
+      - id: fill-notracking
+        kind: fill
+        prompt: 'To read whole entities without the context watching them, you add `.____()` to the query.'
+        accept: ['AsNoTracking']
+        explanation: '`AsNoTracking()` saves memory on reads. If you project into a DTO, you do not need it.'
+      - id: fill-include
+        kind: fill
+        prompt: 'Complete the code to bring the orders together with their lines: `db.Orders.____(o => o.Lines).ToListAsync()`'
+        accept: ['Include']
+        explanation: '`Include` loads the relationship in the same operation. Use it when you need whole entities; for reading, a projection is usually better.'
+      - id: diagnose-order
+        kind: order
+        prompt: 'Order the steps to fix a slow endpoint that uses EF Core.'
+        steps:
+          - 'Turn on SQL logging and count the queries'
+          - 'Identify whether there are repeated queries or extra rows'
+          - 'Rewrite the query with filters and a projection'
+          - 'Measure again with data of a realistic size'
+        explanation: 'First look at which SQL runs. Without measuring before and after, any change is a gamble.'
+      - id: conflict-order
+        kind: order
+        prompt: 'Order what happens when a simultaneous edit is detected with a concurrency token.'
+        steps:
+          - 'The client reads the order with its version'
+          - 'Someone else saves and the version increases'
+          - 'The client saves and the `UPDATE` affects no rows'
+          - 'The API responds `409` and the client reloads'
+        explanation: 'The version read at the start travels in the `WHERE` of the `UPDATE`. If it no longer matches, nobody loses their changes without knowing.'
+      - id: two-ops
+        kind: truefalse
+        prompt: 'The same `DbContext` can run two queries at once if they are started with `Task.WhenAll`.'
+        answer: false
+        explanation: 'A context supports only one operation at a time and throws an exception. For simultaneous queries, create one context per query with `IDbContextFactory`.'

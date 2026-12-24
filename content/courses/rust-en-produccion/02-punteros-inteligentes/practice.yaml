@@ -1,0 +1,139 @@
+type: CODE
+shared:
+  language: rust
+  entry: category_report
+  signature:
+    params: ['string[]']
+    returns: 'string[]'
+  visibleTests:
+    - name: El total de una categoría incluye el de sus hijas
+      args: [['ropa::100', 'camisas:ropa:40', 'lino:camisas:5', 'hogar::7']]
+      expected: ['ropa:145:0', 'camisas:45:1', 'lino:5:2', 'hogar:7:0']
+    - name: Las hijas pueden llegar antes que la madre
+      args: [['lino:camisas:5', 'camisas:ropa:40', 'ropa::100']]
+      expected: ['lino:5:2', 'camisas:45:1', 'ropa:145:0']
+    - name: Una madre desconocida convierte a la hija en raíz
+      args: [['camisas:ropa:40', 'lino:camisas:5']]
+      expected: ['camisas:45:0', 'lino:5:1']
+    - name: De un id repetido solo cuenta la primera línea
+      args: [['ropa::100', 'camisas:ropa:40', 'camisas::999', 'camisas:hogar:1']]
+      expected: ['ropa:140:0', 'camisas:40:1']
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values:
+          - ['a::1', 'b:a:2', 'c:a:3', 'd:b:4', 'e:b:5', 'f:e:6']
+          - ['f:e:6', 'e:b:5', 'd:b:-4', 'c:a:3', 'b:a:2', 'a::1']
+          - ['a::0', 'b:a:0', 'x:nada:9', 'y:x:1', 'y:a:50', 'a:b:7']
+          - ['n1::1', 'n2:n1:1', 'n3:n2:1', 'n4:n3:1', 'n5:n4:1', 'n6:n5:1', 'n7:n6:1', 'n8:n7:1']
+          - ['solo::-3']
+          - ['ñ::10', 'té:ñ:20', 'café:ñ:30']
+          - ['a::1', 'b::2', 'c::3', 'd:c:1', 'e:c:1', 'f:b:1']
+          - []
+    edgeCases:
+      - args: [[]]
+      - args: [['a::9000000000', 'b:a:9000000000']]
+      - args: [['h:p:1', 'p::0', 'h:p:100', 'g:h:2']]
+    reference: |
+      use std::cell::RefCell;
+      use std::collections::HashMap;
+      use std::rc::{Rc, Weak};
+
+      struct Node {
+          id: String,
+          amount: i64,
+          parent: RefCell<Weak<Node>>,        // no mantiene viva a la madre: evita un ciclo
+          children: RefCell<Vec<Rc<Node>>>, // la madre sí es dueña de sus hijas
+      }
+
+      impl Node {
+          fn total(&self) -> i64 {
+              self.amount + self.children.borrow().iter().map(|child| child.total()).sum::<i64>()
+          }
+
+          fn depth(&self) -> usize {
+              match self.parent.borrow().upgrade() {
+                  Some(parent) => parent.depth() + 1,
+                  None => 0,
+              }
+          }
+      }
+
+      fn category_report(rows: Vec<String>) -> Vec<String> {
+          let mut nodes: Vec<Rc<Node>> = Vec::new();
+          let mut by_id: HashMap<String, Rc<Node>> = HashMap::new();
+          let mut parent_ids: Vec<String> = Vec::new();
+
+          for row in &rows {
+              let mut fields = row.split(':');
+              let (Some(id), Some(parent), Some(amount)) = (fields.next(), fields.next(), fields.next()) else {
+                  continue;
+              };
+              if by_id.contains_key(id) {
+                  continue;
+              }
+              let node = Rc::new(Node {
+                  id: id.to_string(),
+                  amount: amount.parse().unwrap_or(0),
+                  parent: RefCell::new(Weak::new()),
+                  children: RefCell::new(Vec::new()),
+              });
+              by_id.insert(id.to_string(), Rc::clone(&node));
+              nodes.push(node);
+              parent_ids.push(parent.to_string());
+          }
+
+          // Segunda pasada: ahora existen todas, así que el orden de llegada no importa.
+          for (node, parent_id) in nodes.iter().zip(&parent_ids) {
+              if let Some(parent) = by_id.get(parent_id) {
+                  *node.parent.borrow_mut() = Rc::downgrade(parent);
+                  parent.children.borrow_mut().push(Rc::clone(node));
+              }
+          }
+
+          nodes.iter().map(|node| format!("{}:{}:{}", node.id, node.total(), node.depth())).collect()
+      }
+content:
+  es:
+    title: Informe de ventas por categoría
+    instructions: |
+      **Contexto:** el catálogo es un árbol: cada categoría conoce a su madre y a sus hijas. La primera versión en Rust enlazaba ambas con `Rc` y la memoria crecía con cada informe, porque madre e hija se mantenían vivas la una a la otra.
+
+      Escribe `category_report(rows: Vec<String>) -> Vec<String>`. Cada fila es `id:madre:importe`, con la madre vacía si es una raíz. El importe es un entero y puede ser negativo.
+
+      **Requisitos:**
+
+      - Devuelve una entrada por categoría, en el orden de su primera aparición, con la forma `id:total:profundidad`.
+      - El total suma el importe propio y el de **todas** sus descendientes.
+      - La profundidad es 0 en una raíz, 1 en sus hijas, y así sucesivamente.
+      - Una hija puede llegar antes que su madre. Si la madre no aparece en ninguna fila, la categoría se trata como raíz.
+      - Si un id se repite, solo cuenta su primera fila. Los datos no contienen ciclos.
+
+      Practica con `Rc<RefCell<…>>` para las hijas y `Weak` para la madre, que es el diseño que evita la fuga.
+    starter: |
+      // Una línea "id:total:profundidad" por categoría, en orden de aparición.
+      fn category_report(rows: Vec<String>) -> Vec<String> {
+          Vec::new()
+      }
+  en:
+    title: Sales report by category
+    instructions: |
+      **Context:** the catalog is a tree: each category knows its parent and its children. The first Rust version linked both with `Rc` and memory grew with every report, because parent and child kept each other alive.
+
+      Write `category_report(rows: Vec<String>) -> Vec<String>`. Each row is `id:parent:amount`, with an empty parent if it is a root. The amount is an integer and can be negative.
+
+      **Requirements:**
+
+      - Return one entry per category, in the order of its first appearance, with the form `id:total:depth`.
+      - The total adds its own amount and that of **all** its descendants.
+      - The depth is 0 for a root, 1 for its children, and so on.
+      - A child can arrive before its parent. If the parent does not appear in any row, the category is treated as a root.
+      - If an id repeats, only its first row counts. The data contains no cycles.
+
+      Practice with `Rc<RefCell<…>>` for the children and `Weak` for the parent, which is the design that avoids the leak.
+    starter: |
+      // One "id:total:depth" line per category, in order of appearance.
+      fn category_report(rows: Vec<String>) -> Vec<String> {
+          Vec::new()
+      }

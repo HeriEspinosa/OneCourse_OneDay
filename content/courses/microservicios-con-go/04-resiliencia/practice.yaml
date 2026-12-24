@@ -1,0 +1,140 @@
+type: CODE
+shared:
+  language: go
+  entry: runBreaker
+  signature:
+    params: ['string[]', int, int]
+    returns: 'string[]'
+  visibleTests:
+    - name: Se abre al tercer fallo seguido y rechaza sin llamar
+      args: [['0:fail', '1:fail', '2:fail', '3:ok', '4:ok'], 3, 10]
+      expected: ['fail closed', 'fail closed', 'fail open', 'rejected open', 'rejected open']
+    - name: Un éxito reinicia la cuenta de fallos
+      args: [['0:fail', '1:ok', '2:fail', '3:ok', '4:fail'], 2, 10]
+      expected: ['fail closed', 'ok closed', 'fail closed', 'ok closed', 'fail closed']
+    - name: Tras la espera deja pasar una llamada de prueba
+      args: [['0:fail', '9:ok', '10:ok', '11:fail', '12:ok'], 1, 10]
+      expected: ['fail open', 'rejected open', 'ok closed', 'fail open', 'rejected open']
+    - name: Si la prueba falla, la espera empieza de nuevo
+      args: [['0:fail', '1:fail', '6:fail', '10:ok', '11:ok'], 2, 5]
+      expected: ['fail closed', 'fail open', 'fail open', 'rejected open', 'ok closed']
+  hidden:
+    count: 12
+    args:
+      - type: pick
+        values:
+          - ['0:fail', '0:fail', '0:fail', '5:ok', '10:fail', '14:ok', '15:ok', '16:fail', '17:fail', '18:fail', '30:fail', '31:ok']
+          - ['1:ok', '2:fail', '3:fail', '4:fail', '5:fail', '9:ok', '20:fail', '21:ok', '25:ok', '40:ok']
+          - ['0:fail', '3:fail', '6:fail', '9:fail', '12:fail', '15:ok', '18:fail', '21:ok', '24:fail', '27:fail']
+          - ['100:fail', '100:fail', '100:ok', '105:ok', '105:fail', '106:fail', '110:ok', '111:ok']
+          - ['0:ok', '1:ok', '2:ok']
+      - type: pick
+        values: [-1, 0, 1, 2, 3, 5]
+      - type: pick
+        values: [0, 1, 4, 5, 10]
+    edgeCases:
+      - args: [[], 3, 10]
+      - args: [['0:fail', '0:ok', '0:fail'], 1, 0]
+      - args: [['7:fail', '8:fail', '17:fail', '26:ok', '27:ok'], 2, 10]
+      - args: [['0:fail', '1:fail', '6:ok', '7:fail', '8:fail'], 2, 5]
+    reference: |
+      import (
+      	"strconv"
+      	"strings"
+      )
+
+      type state string
+
+      const (
+      	closed   state = "closed"
+      	open     state = "open"
+      	halfOpen state = "half-open"
+      )
+
+      // Breaker recibe la hora como dato: así se puede probar sin esperar de verdad.
+      type Breaker struct {
+      	threshold int
+      	cooldown  int
+      	state     state
+      	failures  int
+      	openedAt  int
+      }
+
+      func NewBreaker(threshold, cooldown int) *Breaker {
+      	return &Breaker{threshold: max(1, threshold), cooldown: max(0, cooldown), state: closed}
+      }
+
+      // Allow dice si la llamada puede salir ahora.
+      func (b *Breaker) Allow(now int) bool {
+      	if b.state == open && now-b.openedAt >= b.cooldown {
+      		b.state = halfOpen
+      	}
+      	return b.state != open
+      }
+
+      // Report anota el resultado de una llamada que sí salió.
+      func (b *Breaker) Report(now int, ok bool) {
+      	if ok {
+      		b.state, b.failures = closed, 0
+      		return
+      	}
+      	b.failures++
+      	if b.state == halfOpen || b.failures >= b.threshold {
+      		b.state, b.openedAt = open, now
+      	}
+      }
+
+      func runBreaker(calls []string, threshold int, cooldown int) []string {
+      	breaker := NewBreaker(threshold, cooldown)
+      	results := make([]string, 0, len(calls))
+      	for _, call := range calls {
+      		instant, outcome, _ := strings.Cut(call, ":")
+      		now, _ := strconv.Atoi(instant)
+      		if !breaker.Allow(now) {
+      			results = append(results, "rejected "+string(breaker.state))
+      			continue
+      		}
+      		breaker.Report(now, outcome == "ok")
+      		results = append(results, outcome+" "+string(breaker.state))
+      	}
+      	return results
+      }
+content:
+  es:
+    title: Un cortacircuitos para el servicio de pagos
+    instructions: |
+      **Contexto:** el proveedor de pagos cae y tu servicio sigue llamándolo miles de veces por minuto. Cada llamada espera al tiempo límite, las goroutines se acumulan y cae también tu servicio. Un cortacircuitos deja de llamar durante un rato y comprueba después si el proveedor ha vuelto.
+
+      Escribe `runBreaker(calls []string, threshold int, cooldown int) []string`. Cada llamada es `instante:resultado`: el instante en segundos, nunca decreciente, y lo que **ocurriría** si la llamada sale, `ok` o `fail`.
+
+      **Estados:**
+
+      - `closed`: las llamadas salen. Al acumular `threshold` fallos **seguidos**, pasa a `open` en ese instante. Un éxito pone la cuenta a cero.
+      - `open`: las llamadas se rechazan sin salir. Cuando han pasado `cooldown` segundos o más desde que se abrió, la siguiente llamada sale como prueba.
+      - `half-open`: es esa llamada de prueba. Si va bien, pasa a `closed` con la cuenta a cero. Si falla, vuelve a `open` y la espera empieza de nuevo en ese instante.
+
+      Devuelve una entrada por llamada con `<resultado> <estado después>`, donde el resultado es `ok`, `fail` o `rejected`. Si `threshold` es menor que 1, usa 1.
+    starter: |
+      // Resultado de cada llamada y estado del cortacircuitos después: "ok closed", "rejected open"…
+      func runBreaker(calls []string, threshold int, cooldown int) []string {
+      	return nil
+      }
+  en:
+    title: A circuit breaker for the payments service
+    instructions: |
+      **Context:** the payments provider goes down and your service keeps calling it thousands of times per minute. Each call waits for the time limit, goroutines pile up and your service goes down too. A circuit breaker stops calling for a while and then checks whether the provider is back.
+
+      Write `runBreaker(calls []string, threshold int, cooldown int) []string`. Each call is `instant:outcome`: the instant in seconds, never decreasing, and what **would happen** if the call goes out, `ok` or `fail`.
+
+      **States:**
+
+      - `closed`: calls go out. After `threshold` failures **in a row**, it becomes `open` at that instant. A success resets the count.
+      - `open`: calls are rejected without going out. Once `cooldown` seconds or more have passed since it opened, the next call goes out as a probe.
+      - `half-open`: that probe call. If it works, the state becomes `closed` with the count at zero. If it fails, it goes back to `open` and the wait starts again at that instant.
+
+      Return one entry per call with `<result> <state afterwards>`, where the result is `ok`, `fail` or `rejected`. If `threshold` is less than 1, use 1.
+    starter: |
+      // Result of each call and breaker state afterwards: "ok closed", "rejected open"…
+      func runBreaker(calls []string, threshold int, cooldown int) []string {
+      	return nil
+      }

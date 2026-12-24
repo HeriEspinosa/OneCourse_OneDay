@@ -1,0 +1,306 @@
+type: CODE
+shared:
+  language: go
+  entry: serveTasks
+  signature:
+    params: ['string[]']
+    returns: 'string[]'
+  visibleTests:
+    - name: Crear, leer y borrar una tarea
+      args: [['POST /tasks {"title":" Comprar pan "}', 'GET /tasks/1', 'DELETE /tasks/1', 'GET /tasks/1']]
+      expected:
+        - '201 /tasks/1 {"done":false,"id":1,"title":"Comprar pan"}'
+        - '200 {"done":false,"id":1,"title":"Comprar pan"}'
+        - '204'
+        - '404 {"error":"not_found"}'
+    - name: Cuerpos que no se aceptan
+      args: [['POST /tasks {"title":"a","admin":true}', 'POST /tasks {"title":"a"} {"title":"b"}', 'POST /tasks', 'POST /tasks {"title":7}', 'POST /tasks {"title":"  "}']]
+      expected:
+        - '400 {"error":"invalid_body"}'
+        - '400 {"error":"invalid_body"}'
+        - '400 {"error":"invalid_body"}'
+        - '400 {"error":"invalid_body"}'
+        - '422 {"error":"title_required"}'
+    - name: El enrutador responde 405 y 404 por ti
+      args: [['PUT /tasks/1', 'GET /tasks', 'GET /otra', 'DELETE /tasks/abc']]
+      expected: ['405', '405', '404', '404 {"error":"not_found"}']
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 12
+        of:
+          type: pick
+          values:
+            - 'POST /tasks {"title":"Leer"}'
+            - 'POST /tasks {"title":"Ñandú"}'
+            - 'POST /tasks {"title":""}'
+            - 'POST /tasks {}'
+            - 'POST /tasks {"title":"a","id":9}'
+            - 'POST /tasks [1]'
+            - 'POST /tasks {"title":"a"'
+            - 'GET /tasks/1'
+            - 'GET /tasks/2'
+            - 'GET /tasks/-1'
+            - 'DELETE /tasks/1'
+            - 'DELETE /tasks/2'
+            - 'PATCH /tasks/1 {}'
+            - 'GET /'
+    edgeCases:
+      - args: [[]]
+      - args: [['POST /tasks {"title":"a"}', 'DELETE /tasks/1', 'POST /tasks {"title":"b"}', 'GET /tasks/2']]
+      - args: [['POST /tasks {"title":"a"} x', 'POST /tasks {"title":"b"}', 'GET /tasks/1']]
+      - args: [['DELETE /tasks/1', 'POST /tasks null', 'POST /tasks {"title":"c"}   ']]
+    reference: |
+      import (
+      	"encoding/json"
+      	"io"
+      	"net/http"
+      	"net/http/httptest"
+      	"strconv"
+      	"strings"
+      	"sync"
+      )
+
+      type Task struct {
+      	ID    int    `json:"id"`
+      	Title string `json:"title"`
+      	Done  bool   `json:"done"`
+      }
+
+      type taskAPI struct {
+      	mu     sync.Mutex // cada petición corre en su propia goroutine
+      	tasks  map[int]Task
+      	lastID int
+      }
+
+      func newAPI() http.Handler {
+      	api := &taskAPI{tasks: map[int]Task{}}
+      	mux := http.NewServeMux()
+      	mux.HandleFunc("POST /tasks", api.create)
+      	mux.HandleFunc("GET /tasks/{id}", api.get)
+      	mux.HandleFunc("DELETE /tasks/{id}", api.delete)
+      	return mux
+      }
+
+      func (a *taskAPI) create(w http.ResponseWriter, r *http.Request) {
+      	var input struct {
+      		Title string `json:"title"`
+      	}
+      	if err := decodeJSON(w, r, &input); err != nil {
+      		writeError(w, http.StatusBadRequest, "invalid_body")
+      		return
+      	}
+      	title := strings.TrimSpace(input.Title)
+      	if title == "" {
+      		writeError(w, http.StatusUnprocessableEntity, "title_required")
+      		return
+      	}
+      	a.mu.Lock()
+      	a.lastID++
+      	task := Task{ID: a.lastID, Title: title}
+      	a.tasks[task.ID] = task
+      	a.mu.Unlock()
+
+      	w.Header().Set("Location", "/tasks/"+strconv.Itoa(task.ID))
+      	writeJSON(w, http.StatusCreated, task)
+      }
+
+      func (a *taskAPI) get(w http.ResponseWriter, r *http.Request) {
+      	id, _ := strconv.Atoi(r.PathValue("id")) // un id inválido vale 0, que nunca existe
+      	a.mu.Lock()
+      	task, ok := a.tasks[id]
+      	a.mu.Unlock()
+      	if !ok {
+      		writeError(w, http.StatusNotFound, "not_found")
+      		return
+      	}
+      	writeJSON(w, http.StatusOK, task)
+      }
+
+      func (a *taskAPI) delete(w http.ResponseWriter, r *http.Request) {
+      	id, _ := strconv.Atoi(r.PathValue("id"))
+      	a.mu.Lock()
+      	_, ok := a.tasks[id]
+      	delete(a.tasks, id)
+      	a.mu.Unlock()
+      	if !ok {
+      		writeError(w, http.StatusNotFound, "not_found")
+      		return
+      	}
+      	w.WriteHeader(http.StatusNoContent)
+      }
+
+      func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
+      	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+      	decoder.DisallowUnknownFields()
+      	if err := decoder.Decode(dst); err != nil {
+      		return err
+      	}
+      	// Decode lee un solo valor: hay que comprobar que no sobra nada detrás.
+      	if _, err := decoder.Token(); err != io.EOF {
+      		return io.ErrUnexpectedEOF
+      	}
+      	return nil
+      }
+
+      func writeJSON(w http.ResponseWriter, status int, value any) {
+      	w.Header().Set("Content-Type", "application/json") // antes de WriteHeader
+      	w.WriteHeader(status)
+      	json.NewEncoder(w).Encode(value)
+      }
+
+      func writeError(w http.ResponseWriter, status int, code string) {
+      	writeJSON(w, status, map[string]string{"error": code})
+      }
+
+      // Arnés de prueba: envía cada petición a tu servidor. No lo modifiques.
+      func serveTasks(requests []string) []string {
+      	api := newAPI()
+      	responses := []string{}
+      	for _, line := range requests {
+      		parts := strings.SplitN(line, " ", 3)
+      		body := ""
+      		if len(parts) == 3 {
+      			body = parts[2]
+      		}
+      		rec := httptest.NewRecorder()
+      		api.ServeHTTP(rec, httptest.NewRequest(parts[0], parts[1], strings.NewReader(body)))
+      		result := rec.Result() // lo que recibió el cliente, no lo que se cambió después
+      		response := strconv.Itoa(result.StatusCode)
+      		if location := result.Header.Get("Location"); location != "" {
+      			response += " " + location
+      		}
+      		var value any
+      		if result.Header.Get("Content-Type") == "application/json" && json.Unmarshal(rec.Body.Bytes(), &value) == nil {
+      			normalized, _ := json.Marshal(value)
+      			response += " " + string(normalized)
+      		}
+      		responses = append(responses, response)
+      	}
+      	return responses
+      }
+content:
+  es:
+    title: Una API de tareas con net/http
+    instructions: |
+      **Contexto:** el servicio de tareas acepta cualquier cosa: ignora los campos mal escritos, admite un JSON seguido de basura y responde siempre `text/plain`. Vas a escribir la versión correcta con la biblioteca estándar, sin frameworks.
+
+      Implementa `newAPI() http.Handler`, que devuelve el servidor. La función `serveTasks` ya está escrita: le envía peticiones reales y convierte cada respuesta en texto. No la modifiques.
+
+      **Rutas:**
+
+      - `POST /tasks` con `{"title": "…"}` → `201`, cabecera `Location: /tasks/<id>` y la tarea `{"id", "title", "done"}`, con `done` a `false`. Los ids son 1, 2, 3… y no se reutilizan.
+      - `GET /tasks/{id}` → `200` y la tarea.
+      - `DELETE /tasks/{id}` → `204` sin cuerpo.
+
+      **Errores**, siempre en JSON con la forma `{"error": "<código>"}`:
+
+      - `400` e `invalid_body` si el JSON no es válido, tiene un campo desconocido, un tipo equivocado o algo más detrás del objeto.
+      - `422` y `title_required` si el título queda vacío al quitar los espacios de los extremos. El título se guarda sin esos espacios.
+      - `404` y `not_found` si la tarea no existe o el id no es un número.
+
+      Las respuestas con cuerpo llevan `Content-Type: application/json`. Los `405` y los `404` de rutas desconocidas los genera `http.ServeMux` si usas patrones con método, como `"POST /tasks"`. En un servidor real, varias peticiones llegan a la vez: protege los datos con un `sync.Mutex`.
+    starter: |
+      import (
+      	"encoding/json"
+      	"net/http"
+      	"net/http/httptest"
+      	"strconv"
+      	"strings"
+      )
+
+      // Devuelve el servidor con POST /tasks, GET /tasks/{id} y DELETE /tasks/{id}.
+      func newAPI() http.Handler {
+      	mux := http.NewServeMux()
+      	return mux
+      }
+
+      // Arnés de prueba: envía cada petición a tu servidor. No lo modifiques.
+      func serveTasks(requests []string) []string {
+      	api := newAPI()
+      	responses := []string{}
+      	for _, line := range requests {
+      		parts := strings.SplitN(line, " ", 3)
+      		body := ""
+      		if len(parts) == 3 {
+      			body = parts[2]
+      		}
+      		rec := httptest.NewRecorder()
+      		api.ServeHTTP(rec, httptest.NewRequest(parts[0], parts[1], strings.NewReader(body)))
+      		result := rec.Result() // lo que recibió el cliente, no lo que se cambió después
+      		response := strconv.Itoa(result.StatusCode)
+      		if location := result.Header.Get("Location"); location != "" {
+      			response += " " + location
+      		}
+      		var value any
+      		if result.Header.Get("Content-Type") == "application/json" && json.Unmarshal(rec.Body.Bytes(), &value) == nil {
+      			normalized, _ := json.Marshal(value)
+      			response += " " + string(normalized)
+      		}
+      		responses = append(responses, response)
+      	}
+      	return responses
+      }
+  en:
+    title: A tasks API with net/http
+    instructions: |
+      **Context:** the tasks service accepts anything: it ignores misspelled fields, takes JSON followed by garbage and always answers `text/plain`. You are going to write the correct version with the standard library, without frameworks.
+
+      Implement `newAPI() http.Handler`, which returns the server. The `serveTasks` function is already written: it sends real requests to it and turns each response into text. Do not change it.
+
+      **Routes:**
+
+      - `POST /tasks` with `{"title": "…"}` → `201`, a `Location: /tasks/<id>` header and the task `{"id", "title", "done"}`, with `done` set to `false`. Ids are 1, 2, 3… and are not reused.
+      - `GET /tasks/{id}` → `200` and the task.
+      - `DELETE /tasks/{id}` → `204` without a body.
+
+      **Errors**, always in JSON with the shape `{"error": "<code>"}`:
+
+      - `400` and `invalid_body` if the JSON is invalid, has an unknown field, a wrong type or anything else after the object.
+      - `422` and `title_required` if the title is empty after trimming the surrounding spaces. The title is stored without those spaces.
+      - `404` and `not_found` if the task does not exist or the id is not a number.
+
+      Responses with a body carry `Content-Type: application/json`. `http.ServeMux` generates the `405` responses and the `404` for unknown routes if you use patterns with a method, such as `"POST /tasks"`. On a real server several requests arrive at once: protect the data with a `sync.Mutex`.
+    starter: |
+      import (
+      	"encoding/json"
+      	"net/http"
+      	"net/http/httptest"
+      	"strconv"
+      	"strings"
+      )
+
+      // Returns the server with POST /tasks, GET /tasks/{id} and DELETE /tasks/{id}.
+      func newAPI() http.Handler {
+      	mux := http.NewServeMux()
+      	return mux
+      }
+
+      // Test harness: sends each request to your server. Do not change it.
+      func serveTasks(requests []string) []string {
+      	api := newAPI()
+      	responses := []string{}
+      	for _, line := range requests {
+      		parts := strings.SplitN(line, " ", 3)
+      		body := ""
+      		if len(parts) == 3 {
+      			body = parts[2]
+      		}
+      		rec := httptest.NewRecorder()
+      		api.ServeHTTP(rec, httptest.NewRequest(parts[0], parts[1], strings.NewReader(body)))
+      		result := rec.Result() // what the client received, not what changed afterwards
+      		response := strconv.Itoa(result.StatusCode)
+      		if location := result.Header.Get("Location"); location != "" {
+      			response += " " + location
+      		}
+      		var value any
+      		if result.Header.Get("Content-Type") == "application/json" && json.Unmarshal(rec.Body.Bytes(), &value) == nil {
+      			normalized, _ := json.Marshal(value)
+      			response += " " + string(normalized)
+      		}
+      		responses = append(responses, response)
+      	}
+      	return responses
+      }
