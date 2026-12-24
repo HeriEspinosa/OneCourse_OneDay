@@ -1,0 +1,196 @@
+type: CODE
+shared:
+  language: go
+  entry: importUsers
+  signature:
+    params: ['string[]']
+    returns: 'string[]'
+  visibleTests:
+    - name: Un usuario válido se normaliza
+      args: [[' Ana@Acme.io , 34 , mx ']]
+      expected: ['ok:ana@acme.io:MX']
+    - name: Cada línea informa su propio error
+      args: [['ana@acme.io,34', 'ana.acme.io,34,MX', 'luis@acme.io,treinta,ES', 'eva@acme.io,29,ESP']]
+      expected: ['error:fields', 'error:email', 'error:age', 'error:country']
+    - name: La edad debe estar entre 13 y 120
+      args: [['kid@acme.io,12,MX', 'teen@acme.io,13,MX', 'old@acme.io,121,MX']]
+      expected: ['error:age', 'ok:teen@acme.io:MX', 'error:age']
+    - name: Un correo repetido se rechaza aunque cambien las mayúsculas
+      args: [['ana@acme.io,34,MX', 'ANA@acme.io,35,ES', 'bad,1,XX', 'ana@acme.io,34,MX']]
+      expected: ['ok:ana@acme.io:MX', 'error:duplicate', 'error:email', 'error:duplicate']
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 7
+        of:
+          type: pick
+          values:
+            - 'ana@acme.io,34,MX'
+            - ' Ana@Acme.io , 34 , mx '
+            - 'luis@acme.io,29,es'
+            - 'luis@acme.io,29'
+            - 'luis@acme.io,29,ES,extra'
+            - 'eva@acme,40,CO'
+            - 'eva@@acme.io,40,CO'
+            - '@acme.io,40,CO'
+            - 'eva @acme.io,40,CO'
+            - 'eva@acme.io,cuarenta,CO'
+            - 'eva@acme.io,40.5,CO'
+            - 'eva@acme.io,12,CO'
+            - 'eva@acme.io,120,CO'
+            - 'eva@acme.io,40,COL'
+            - 'eva@acme.io,40,C1'
+            - 'eva@acme.io,40,co'
+            - ''
+    edgeCases:
+      - args: [[]]
+      - args: [['']]
+      - args: [['a@b.c,13,ar', 'A@B.C,120,AR']]
+      - args: [['x@y.z,030,MX', 'x2@y.z, 30 ,MX']]
+      - args: [['eva@acme.io,40,ÑO', 'eva@acme.io,40,CO']]
+      - args: [['nope,abc,123', 'ok@acme.io,abc,123', 'ok@acme.io,30,123']]
+    reference: |
+      import (
+      	"errors"
+      	"fmt"
+      	"strconv"
+      	"strings"
+      )
+
+      // Errores centinela: el motivo de cada rechazo, comparable con errors.Is.
+      var (
+      	errFields    = errors.New("fields")
+      	errEmail     = errors.New("email")
+      	errAge       = errors.New("age")
+      	errCountry   = errors.New("country")
+      	errDuplicate = errors.New("duplicate")
+      )
+
+      type user struct {
+      	email   string
+      	age     int
+      	country string
+      }
+
+      func parseEmail(raw string) (string, error) {
+      	email := strings.ToLower(strings.TrimSpace(raw))
+      	local, domain, ok := strings.Cut(email, "@")
+      	if !ok || local == "" || domain == "" || strings.Contains(domain, "@") ||
+      		!strings.Contains(domain, ".") || strings.ContainsAny(email, " \t") {
+      		return "", fmt.Errorf("correo %q: %w", raw, errEmail)
+      	}
+      	return email, nil
+      }
+
+      func parseAge(raw string) (int, error) {
+      	age, err := strconv.Atoi(strings.TrimSpace(raw))
+      	if err != nil {
+      		return 0, fmt.Errorf("edad %q: %w", raw, errAge)
+      	}
+      	if age < 13 || age > 120 {
+      		return 0, fmt.Errorf("edad %d fuera de rango: %w", age, errAge)
+      	}
+      	return age, nil
+      }
+
+      func isASCIILetter(b byte) bool { return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') }
+
+      func parseCountry(raw string) (string, error) {
+      	code := strings.TrimSpace(raw)
+      	if len(code) != 2 || !isASCIILetter(code[0]) || !isASCIILetter(code[1]) {
+      		return "", fmt.Errorf("país %q: %w", raw, errCountry)
+      	}
+      	return strings.ToUpper(code), nil
+      }
+
+      func parseUser(line string) (user, error) {
+      	parts := strings.Split(line, ",")
+      	if len(parts) != 3 {
+      		return user{}, fmt.Errorf("%d campos: %w", len(parts), errFields)
+      	}
+      	email, err := parseEmail(parts[0])
+      	if err != nil {
+      		return user{}, err
+      	}
+      	age, err := parseAge(parts[1])
+      	if err != nil {
+      		return user{}, err
+      	}
+      	country, err := parseCountry(parts[2])
+      	if err != nil {
+      		return user{}, err
+      	}
+      	return user{email: email, age: age, country: country}, nil
+      }
+
+      func reasonCode(err error) string {
+      	for _, sentinel := range []error{errFields, errEmail, errAge, errCountry, errDuplicate} {
+      		if errors.Is(err, sentinel) {
+      			return sentinel.Error()
+      		}
+      	}
+      	return "unknown"
+      }
+
+      func importUsers(lines []string) []string {
+      	seen := make(map[string]bool)
+      	out := make([]string, 0, len(lines))
+      	for _, line := range lines {
+      		u, err := parseUser(line)
+      		if err == nil && seen[u.email] {
+      			err = fmt.Errorf("%s: %w", u.email, errDuplicate)
+      		}
+      		if err != nil {
+      			out = append(out, "error:"+reasonCode(err))
+      			continue
+      		}
+      		seen[u.email] = true
+      		out = append(out, fmt.Sprintf("ok:%s:%s", u.email, u.country))
+      	}
+      	return out
+      }
+content:
+  es:
+    title: Importación de usuarios
+    instructions: |
+      **Contexto:** el equipo de crecimiento importa cada semana un CSV de registros de un socio. El importador actual descarta el lote entero ante la primera línea mala y solo informa `invalid input`. Te piden validar línea por línea e informar la causa exacta de cada rechazo, para devolver el informe al socio.
+
+      Escribe `importUsers(lines []string) []string`. Cada línea tiene el formato `correo,edad,país` y devuelves un resultado por línea, en el mismo orden. Se ignoran los espacios alrededor de cada campo.
+
+      **Comprobaciones, en este orden (informa solo la primera que falle):**
+
+      1. `error:fields`: la línea no tiene exactamente 3 campos separados por comas.
+      2. `error:email`: el correo, en minúsculas, no tiene exactamente una `@` con texto a ambos lados, o su dominio no contiene un punto, o contiene espacios.
+      3. `error:age`: la edad no es un entero o no está entre 13 y 120, ambos incluidos.
+      4. `error:country`: el país no son exactamente 2 letras ASCII.
+      5. `error:duplicate`: el correo ya se importó en una línea **válida** anterior del mismo lote.
+
+      Si la línea es válida, devuelve `ok:<correo en minúsculas>:<PAÍS en mayúsculas>`, por ejemplo `ok:ana@acme.io:MX`.
+    starter: |
+      // Valida cada línea y devuelve ok:<correo>:<PAÍS> o error:<motivo>.
+      func importUsers(lines []string) []string {
+      	return nil
+      }
+  en:
+    title: User import
+    instructions: |
+      **Context:** the growth team imports a partner's sign-up CSV every week. The current importer drops the whole batch at the first bad line and only reports `invalid input`. You are asked to validate line by line and report the exact cause of each rejection, so the report can be sent back to the partner.
+
+      Write `importUsers(lines []string) []string`. Each line has the format `email,age,country` and you return one result per line, in the same order. Spaces around each field are ignored.
+
+      **Checks, in this order (report only the first one that fails):**
+
+      1. `error:fields`: the line does not have exactly 3 comma-separated fields.
+      2. `error:email`: the lowercased email does not have exactly one `@` with text on both sides, or its domain has no dot, or it contains spaces.
+      3. `error:age`: the age is not an integer or is not between 13 and 120, both included.
+      4. `error:country`: the country is not exactly 2 ASCII letters.
+      5. `error:duplicate`: the email was already imported on an earlier **valid** line of the same batch.
+
+      If the line is valid, return `ok:<lowercase email>:<UPPERCASE COUNTRY>`, for example `ok:ana@acme.io:MX`.
+    starter: |
+      // Validate each line and return ok:<email>:<COUNTRY> or error:<reason>.
+      func importUsers(lines []string) []string {
+      	return nil
+      }

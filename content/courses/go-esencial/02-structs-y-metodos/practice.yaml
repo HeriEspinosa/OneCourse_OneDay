@@ -1,0 +1,186 @@
+type: CODE
+shared:
+  language: go
+  entry: balances
+  signature:
+    params: ['string[]']
+    returns: 'map<int>'
+  visibleTests:
+    - name: Abrir, depositar y retirar
+      args: [['open:ana', 'deposit:ana:10000', 'withdraw:ana:2550']]
+      expected: { ana: 7450 }
+    - name: Una transferencia mueve el dinero entre cuentas
+      args: [['open:ana', 'open:luis', 'deposit:ana:5000', 'transfer:ana:luis:1500']]
+      expected: { ana: 3500, luis: 1500 }
+    - name: Sin saldo suficiente la operación se rechaza entera
+      args: [['open:ana', 'open:luis', 'deposit:ana:1000', 'transfer:ana:luis:5000', 'withdraw:ana:1001']]
+      expected: { ana: 1000, luis: 0 }
+    - name: Se ignoran cuentas desconocidas, importes inválidos y reaperturas
+      args: [['deposit:carla:500', 'open:ana', 'deposit:ana:-50', 'deposit:ana:abc', 'deposit:ana:300', 'open:ana']]
+      expected: { ana: 300 }
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 12
+        of:
+          type: pick
+          values:
+            - 'open:ana'
+            - 'open:luis'
+            - 'open:ana'
+            - 'deposit:ana:10000'
+            - 'deposit:luis:2550'
+            - 'deposit:ana:-50'
+            - 'deposit:ana:abc'
+            - 'deposit:carla:100'
+            - 'withdraw:ana:3000'
+            - 'withdraw:luis:99999'
+            - 'withdraw:ana'
+            - 'transfer:ana:luis:1500'
+            - 'transfer:luis:ana:500'
+            - 'transfer:ana:ana:100'
+            - 'transfer:ana:carla:100'
+            - 'close:ana'
+    edgeCases:
+      - args: [[]]
+      - args: [['open:ana', 'open:luis', 'deposit:ana:100', 'transfer:ana:ana:100', 'transfer:ana:luis:100', 'transfer:ana:luis:1']]
+      - args: [['open:ana', 'deposit:ana:0', 'withdraw:ana:0', 'deposit:ana:007']]
+      - args: [['open:', 'deposit::100', 'open:ana', 'withdraw:ana:1']]
+    reference: |
+      import (
+      	"errors"
+      	"strconv"
+      	"strings"
+      )
+
+      var errInsufficientFunds = errors.New("saldo insuficiente")
+
+      type Account struct {
+      	ID      string
+      	Balance int // céntimos
+      }
+
+      // Receptor puntero: los métodos modifican la cuenta original, no una copia.
+      func (a *Account) Deposit(cents int) { a.Balance += cents }
+
+      func (a *Account) Withdraw(cents int) error {
+      	if cents > a.Balance {
+      		return errInsufficientFunds
+      	}
+      	a.Balance -= cents
+      	return nil
+      }
+
+      type Ledger struct {
+      	accounts map[string]*Account
+      }
+
+      func NewLedger() *Ledger { return &Ledger{accounts: make(map[string]*Account)} }
+
+      func (l *Ledger) Open(id string) {
+      	if _, exists := l.accounts[id]; id != "" && !exists {
+      		l.accounts[id] = &Account{ID: id}
+      	}
+      }
+
+      func (l *Ledger) Transfer(from, to string, cents int) {
+      	src, okFrom := l.accounts[from]
+      	dst, okTo := l.accounts[to]
+      	if !okFrom || !okTo || from == to {
+      		return
+      	}
+      	if src.Withdraw(cents) == nil {
+      		dst.Deposit(cents)
+      	}
+      }
+
+      func parseCents(raw string) (int, bool) {
+      	cents, err := strconv.Atoi(raw)
+      	return cents, err == nil && cents > 0
+      }
+
+      func balances(ops []string) map[string]int {
+      	ledger := NewLedger()
+      	for _, op := range ops {
+      		parts := strings.Split(op, ":")
+      		switch {
+      		case len(parts) == 2 && parts[0] == "open":
+      			ledger.Open(parts[1])
+      		case len(parts) == 3 && (parts[0] == "deposit" || parts[0] == "withdraw"):
+      			account, ok := ledger.accounts[parts[1]]
+      			cents, valid := parseCents(parts[2])
+      			if !ok || !valid {
+      				continue
+      			}
+      			if parts[0] == "deposit" {
+      				account.Deposit(cents)
+      			} else {
+      				_ = account.Withdraw(cents)
+      			}
+      		case len(parts) == 4 && parts[0] == "transfer":
+      			if cents, valid := parseCents(parts[3]); valid {
+      				ledger.Transfer(parts[1], parts[2], cents)
+      			}
+      		}
+      	}
+      	out := make(map[string]int, len(ledger.accounts))
+      	for id, account := range ledger.accounts {
+      		out[id] = account.Balance
+      	}
+      	return out
+      }
+content:
+  es:
+    title: Libro de cuentas
+    instructions: |
+      **Contexto:** el monedero de una fintech reconstruye los saldos a partir del registro de operaciones del día. La versión actual guarda las cuentas como valores en un `map` y llama a métodos que modifican copias: los depósitos «desaparecen» y conciliación detecta descuadres cada noche.
+
+      Escribe `balances(ops []string) map[string]int`. Los importes son **céntimos enteros**.
+
+      **Operaciones** (se aplican en orden):
+
+      - `open:<cuenta>` abre una cuenta con saldo 0. Reabrir una cuenta existente, o abrir una con nombre vacío, no hace nada.
+      - `deposit:<cuenta>:<céntimos>` suma el importe.
+      - `withdraw:<cuenta>:<céntimos>` resta el importe solo si hay saldo suficiente. Si no lo hay, se rechaza sin cambiar nada.
+      - `transfer:<origen>:<destino>:<céntimos>` mueve el importe solo si hay saldo suficiente en el origen. Si el origen y el destino son la misma cuenta, no hace nada.
+
+      **Reglas:**
+
+      1. Se ignora cualquier operación sobre una cuenta que no está abierta.
+      2. Se ignoran los importes que no son un entero mayor que 0, y las operaciones mal formadas o desconocidas.
+      3. Devuelve un `map` con el saldo final de **todas** las cuentas abiertas.
+
+      Modela la cuenta con un struct y métodos (`Deposit`, `Withdraw`) que modifiquen el saldo.
+    starter: |
+      // Saldo final (en céntimos) de cada cuenta abierta.
+      func balances(ops []string) map[string]int {
+      	return map[string]int{}
+      }
+  en:
+    title: Account ledger
+    instructions: |
+      **Context:** a fintech wallet rebuilds balances from the day's operation log. The current version stores accounts as values in a `map` and calls methods that change copies: deposits "disappear" and reconciliation finds mismatches every night.
+
+      Write `balances(ops []string) map[string]int`. Amounts are **integer cents**.
+
+      **Operations** (applied in order):
+
+      - `open:<account>` opens an account with a balance of 0. Reopening an existing account, or opening one with an empty name, does nothing.
+      - `deposit:<account>:<cents>` adds the amount.
+      - `withdraw:<account>:<cents>` subtracts the amount only if the balance is enough. Otherwise it is rejected without changing anything.
+      - `transfer:<from>:<to>:<cents>` moves the amount only if the origin balance is enough. If origin and destination are the same account, it does nothing.
+
+      **Rules:**
+
+      1. Any operation on an account that is not open is ignored.
+      2. Amounts that are not an integer greater than 0, and malformed or unknown operations, are ignored.
+      3. Return a `map` with the final balance of **every** open account.
+
+      Model the account with a struct and methods (`Deposit`, `Withdraw`) that change the balance.
+    starter: |
+      // Final balance (in cents) of each open account.
+      func balances(ops []string) map[string]int {
+      	return map[string]int{}
+      }

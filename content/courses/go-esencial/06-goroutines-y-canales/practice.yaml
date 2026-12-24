@@ -1,0 +1,118 @@
+type: CODE
+shared:
+  language: go
+  entry: shardAll
+  signature:
+    params: ['string[]', int, int]
+    returns: 'int[]'
+  visibleTests:
+    - name: Cuatro pedidos en 8 particiones con 2 workers
+      args: [['order-1001', 'order-1002', 'order-1003', 'order-1004'], 8, 2]
+      expected: [4, 5, 2, 3]
+    - name: Más workers que claves
+      args: [['user-42'], 16, 4]
+      expected: [11]
+    - name: Workers en 0 se trata como 1
+      args: [[a, b, c, d, e, f], 3, 0]
+      expected: [1, 1, 2, 1, 2, 2]
+    - name: Sin claves
+      args: [[], 4, 3]
+      expected: []
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 60
+        of:
+          type: pick
+          values: [order-1001, order-1002, user-42, user-7, sku-ñandú, sku-ÉLAN, tenant-acme, tenant-globex, '', a, b]
+      - type: pick
+        values: [1, 2, 3, 8, 16, 64]
+      - type: pick
+        values: [-1, 0, 1, 2, 4, 8, 100]
+    edgeCases:
+      - args: [[], 1, 1]
+      - args: [[''], 7, 1]
+      - args: [['sku-ñandú', 'sku-ÉLAN'], 5, 2]
+      - args: [[a, a, a, a, a, a, a, a, a, a], 2, 10]
+      - args: [[order-1001, order-1002, user-42, user-7, tenant-acme, tenant-globex, a, b, order-1001, user-42, sku-ñandú, sku-ÉLAN], 16, 3]
+    reference: |
+      import (
+      	"hash/fnv"
+      	"sync"
+      )
+
+      type job struct {
+      	index int
+      	key   string
+      }
+
+      func shardOf(key string, shards int) int {
+      	h := fnv.New32a()
+      	h.Write([]byte(key))
+      	return int(h.Sum32() % uint32(shards))
+      }
+
+      func shardAll(keys []string, shards int, workers int) []int {
+      	workers = max(1, min(workers, len(keys)))
+      	results := make([]int, len(keys))
+      	jobs := make(chan job)
+
+      	var wg sync.WaitGroup
+      	for range workers {
+      		wg.Go(func() {
+      			// Cada worker escribe en índices distintos: no hay carrera de datos.
+      			for j := range jobs {
+      				results[j.index] = shardOf(j.key, shards)
+      			}
+      		})
+      	}
+      	for i, key := range keys {
+      		jobs <- job{index: i, key: key}
+      	}
+      	close(jobs) // el productor es quien cierra el canal
+      	wg.Wait()
+      	return results
+      }
+content:
+  es:
+    title: Particionado concurrente de claves
+    instructions: |
+      **Contexto:** el servicio de eventos reparte cada clave (pedido, usuario, cliente) en una de `shards` particiones de Kafka. Con millones de claves por lote, el cálculo secuencial es el cuello de botella, y un primer intento concurrente devolvía los resultados desordenados porque cada goroutine hacía `append` al terminar.
+
+      Escribe `shardAll(keys []string, shards int, workers int) []int`.
+
+      **Requisitos:**
+
+      1. La partición de una clave es el hash **FNV-1a de 32 bits** de sus bytes (`hash/fnv`, `fnv.New32a()`) módulo `shards`. Siempre `shards >= 1`.
+      2. Reparte el trabajo entre `workers` goroutines que lean las claves de un canal. Si `workers` es menor que 1, usa 1; si hay más workers que claves, no lances goroutines de sobra.
+      3. Devuelve las particiones **en el mismo orden que las claves de entrada**, sin carreras de datos.
+      4. Espera a que terminen todos los workers antes de devolver (por ejemplo, con `sync.WaitGroup`) y cierra el canal desde el lado que envía.
+
+      - `["order-1001", "order-1002", "order-1003", "order-1004"]`, 8 particiones → `[4, 5, 2, 3]`
+    starter: |
+      // Partición FNV-1a de cada clave, calculada con un pool de workers, en el orden de entrada.
+      func shardAll(keys []string, shards int, workers int) []int {
+      	return nil
+      }
+  en:
+    title: Concurrent key sharding
+    instructions: |
+      **Context:** the event service assigns each key (order, user, tenant) to one of `shards` Kafka partitions. With millions of keys per batch, the sequential computation is the bottleneck, and a first concurrent attempt returned results out of order because each goroutine called `append` when it finished.
+
+      Write `shardAll(keys []string, shards int, workers int) []int`.
+
+      **Requirements:**
+
+      1. A key's partition is the **32-bit FNV-1a** hash of its bytes (`hash/fnv`, `fnv.New32a()`) modulo `shards`. `shards >= 1` always holds.
+      2. Spread the work across `workers` goroutines that read keys from a channel. If `workers` is less than 1, use 1; if there are more workers than keys, do not start extra goroutines.
+      3. Return the partitions **in the same order as the input keys**, without data races.
+      4. Wait for every worker to finish before returning (for example, with `sync.WaitGroup`) and close the channel from the sending side.
+
+      - `["order-1001", "order-1002", "order-1003", "order-1004"]`, 8 partitions → `[4, 5, 2, 3]`
+    starter: |
+      // FNV-1a partition of each key, computed with a worker pool, in input order.
+      func shardAll(keys []string, shards int, workers int) []int {
+      	return nil
+      }

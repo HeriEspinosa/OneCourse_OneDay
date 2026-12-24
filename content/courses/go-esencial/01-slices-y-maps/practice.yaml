@@ -1,0 +1,106 @@
+type: CODE
+shared:
+  language: go
+  entry: topTags
+  signature:
+    params: ['string[]', int]
+    returns: 'string[]'
+  visibleTests:
+    - name: Las más usadas primero
+      args: [[go, rust, go, sql, go, rust], 2]
+      expected: [go, rust]
+    - name: Mayúsculas y espacios cuentan como la misma etiqueta
+      args: [[' Go', go, GO, Rust, '  ', ''], 5]
+      expected: [go, rust]
+    - name: Los empates se ordenan alfabéticamente
+      args: [[sql, docker, k8s, docker, sql, k8s], 3]
+      expected: [docker, k8s, sql]
+    - name: n igual a 0 o sin etiquetas
+      args: [[go], 0]
+      expected: []
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 25
+        of:
+          type: pick
+          values: [go, Go, ' go ', rust, Rust, kubernetes, k8s, '', '  ', docker, DOCKER, sql, Ñandú, ñandú]
+      - type: pick
+        values: [0, 1, 2, 3, 5, 10]
+    edgeCases:
+      - args: [[], 3]
+      - args: [['', ' '], 2]
+      - args: [[b, a, c], 2]
+      - args: [[go, go, rust], -1]
+      - args: [[Ñandú, ñandú, NANDU], 5]
+    reference: |
+      import (
+      	"cmp"
+      	"slices"
+      	"strings"
+      )
+
+      func topTags(tags []string, n int) []string {
+      	counts := make(map[string]int)
+      	for _, tag := range tags {
+      		tag = strings.ToLower(strings.TrimSpace(tag))
+      		if tag == "" {
+      			continue
+      		}
+      		counts[tag]++
+      	}
+      	names := make([]string, 0, len(counts))
+      	for name := range counts {
+      		names = append(names, name)
+      	}
+      	slices.SortFunc(names, func(a, b string) int {
+      		if c := cmp.Compare(counts[b], counts[a]); c != 0 {
+      			return c
+      		}
+      		return strings.Compare(a, b)
+      	})
+      	return names[:max(0, min(n, len(names)))]
+      }
+content:
+  es:
+    title: Etiquetas más usadas
+    instructions: |
+      **Contexto:** el blog técnico de la empresa muestra en la portada las etiquetas más usadas. El informe actual cuenta `Go`, `go` y ` go ` como tres etiquetas distintas, y además el orden cambia en cada recarga cuando hay empates, porque el orden de recorrido de un `map` es aleatorio.
+
+      Escribe `topTags(tags []string, n int) []string`.
+
+      **Requisitos:**
+
+      1. Normaliza cada etiqueta: quita los espacios de los extremos y pásala a minúsculas. Ignora las que queden vacías.
+      2. Cuenta cuántas veces aparece cada etiqueta normalizada.
+      3. Ordena de más a menos apariciones. Los empates se ordenan alfabéticamente (orden de bytes, como `strings.Compare`).
+      4. Devuelve como mucho las `n` primeras. Si `n` es 0 o negativo, devuelve una lista vacía.
+
+      - `[go, rust, go, sql, go, rust]` con `n = 2` → `[go, rust]`
+    starter: |
+      // Las n etiquetas más usadas, normalizadas, con desempate alfabético.
+      func topTags(tags []string, n int) []string {
+      	return nil
+      }
+  en:
+    title: Most used tags
+    instructions: |
+      **Context:** the company's tech blog shows the most used tags on its home page. The current report counts `Go`, `go` and ` go ` as three different tags, and the order also changes on every reload when there are ties, because the iteration order of a `map` is random.
+
+      Write `topTags(tags []string, n int) []string`.
+
+      **Requirements:**
+
+      1. Normalize each tag: trim surrounding spaces and lowercase it. Ignore the ones that end up empty.
+      2. Count how many times each normalized tag appears.
+      3. Sort from most to fewest appearances. Ties are sorted alphabetically (byte order, as `strings.Compare` does).
+      4. Return at most the first `n`. If `n` is 0 or negative, return an empty list.
+
+      - `[go, rust, go, sql, go, rust]` with `n = 2` → `[go, rust]`
+    starter: |
+      // The n most used tags, normalized, with alphabetical tie-breaking.
+      func topTags(tags []string, n int) []string {
+      	return nil
+      }

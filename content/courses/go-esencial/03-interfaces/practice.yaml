@@ -1,0 +1,347 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Interfaces en el servicio de facturación
+    intro: Revisas el diseño de facturación y pagos. Decide qué cumple cada interfaz, dónde declararla y qué devuelve realmente un error.
+    itemsPerAttempt: 10
+    items:
+      - id: implicit
+        kind: single
+        prompt: 'Facturación declara `type Charger interface { Charge(ctx context.Context, id string, cents int) (string, error) }`. ¿Qué necesita `*StripeClient` para poder usarse como `Charger`?'
+        options:
+          - text: 'Tener un método `Charge` con exactamente esa firma; no hay que declarar nada más.'
+            correct: true
+          - text: 'Declarar `type StripeClient struct implements Charger`.'
+          - text: 'Embeber `Charger` dentro del struct `StripeClient`.'
+          - text: 'Registrar el tipo con `interfaces.Register(Charger, StripeClient{})`.'
+        explanation: 'En Go las interfaces se satisfacen implícitamente: basta con tener los métodos. No existe `implements` ni ningún registro, y embeber la interfaz en el struct compila pero deja el método sin implementar (pánico al llamarlo).'
+      - id: method-set
+        kind: single
+        prompt: '`Client` implementa `Charge` con receptor puntero (`func (c *Client) Charge(…)`). ¿Qué pasa con `var c Charger = Client{}`?'
+        options:
+          - text: 'No compila: solo `*Client` tiene el método; hay que escribir `&Client{}`.'
+            correct: true
+          - text: 'Compila: Go toma la dirección automáticamente.'
+          - text: 'Compila, pero `Charge` modifica una copia.'
+          - text: 'Compila y falla en tiempo de ejecución al llamar a `Charge`.'
+        explanation: 'El conjunto de métodos de `Client` no incluye los de receptor puntero. La dirección automática solo se aplica al llamar un método sobre una variable, no al asignar a una interfaz.'
+      - id: typed-nil
+        kind: single
+        prompt: '`validate` declara `var perr *PaymentError`, solo lo asigna si el importe es inválido y termina con `return perr` (tipo de retorno `error`). ¿Qué devuelve `validate(100) != nil`?'
+        options:
+          - text: '`true`: la interfaz contiene el tipo `*PaymentError` con valor nil.'
+            correct: true
+          - text: '`false`: el puntero es nil, así que el error es nil.'
+          - text: 'No compila: un puntero nil no se puede devolver como `error`.'
+          - text: 'Entra en pánico por desreferenciar un puntero nil.'
+        explanation: 'Una interfaz es nil solo si su tipo y su valor lo son. Al devolver `perr`, la interfaz guarda el tipo `*PaymentError` aunque el valor sea nil, y la comparación con nil da `true`.'
+      - id: fix-typed-nil
+        kind: single
+        prompt: '¿Cuál es la corrección idiomática de `validate` para que el camino sin error devuelva un error nil de verdad?'
+        options:
+          - text: 'Devolver `&PaymentError{…}` en el caso inválido y `return nil` literal en el resto.'
+            correct: true
+          - text: 'Cambiar la comparación del llamante por `if err.(*PaymentError) != nil`.'
+          - text: 'Inicializar `perr := &PaymentError{}` para que nunca sea nil.'
+          - text: 'Devolver `*PaymentError` en lugar de `error` en todas las funciones.'
+        explanation: 'Devolver el `nil` literal deja la interfaz vacía. Cambiar al llamante es frágil, inicializar el puntero convierte todo en error y devolver el tipo concreto en lugar de `error` rompe la convención y el encadenamiento con otros errores.'
+      - id: small-interface
+        kind: single
+        prompt: 'Una función de informes solo llama a `Get` de un `Storage` de 14 métodos, y su test necesita un fake de 14 métodos. ¿Qué propones?'
+        options:
+          - text: 'Declarar en el paquete de informes una interfaz con solo `Get` y recibir esa.'
+            correct: true
+          - text: 'Generar el fake de 14 métodos con una herramienta y dejarlo así.'
+          - text: 'Recibir `any` y hacer una aserción a `Storage` dentro.'
+          - text: 'Pasar el struct concreto de Postgres y probar contra una base real.'
+        explanation: 'La interfaz mínima, del lado del consumidor, documenta lo que la función usa de verdad y hace el fake trivial. Generar fakes enormes mantiene el acoplamiento, `any` pierde la comprobación de tipos y la base real ralentiza los tests unitarios.'
+      - id: where-declare
+        kind: single
+        prompt: 'El paquete `payments` exporta `StripeClient`. ¿Dónde se declara idiomáticamente la interfaz `Charger` que usa `billing`?'
+        options:
+          - text: 'En `billing`, el paquete que la usa.'
+            correct: true
+          - text: 'En `payments`, junto a `StripeClient`, con el nombre `IStripeClient`.'
+          - text: 'En un paquete `interfaces` compartido por todo el proyecto.'
+          - text: 'En `main`, para que todos los paquetes la importen.'
+        explanation: 'Como la satisfacción es implícita, el consumidor define lo que necesita y el proveedor no depende de él. Un paquete `interfaces` común crea acoplamiento central, y el prefijo `I` no es idiomático en Go.'
+      - id: assertion-panic
+        kind: single
+        prompt: '`x` es de tipo `any` y contiene un `int`. ¿Qué ocurre con `s := x.(string)`?'
+        options:
+          - text: 'Pánico en tiempo de ejecución; con `s, ok := x.(string)`, `ok` sería `false`.'
+            correct: true
+          - text: 'No compila, porque `x` es de tipo `any`.'
+          - text: '`s` vale la cadena vacía y la ejecución sigue.'
+          - text: '`s` vale el número convertido a texto.'
+        explanation: 'Una aserción de tipo sin `ok` provoca un pánico si el tipo no coincide. La forma con `ok` devuelve el valor cero y `false`. Las aserciones nunca convierten valores.'
+      - id: fill-type-switch
+        kind: fill
+        prompt: 'Para decidir entre varios tipos concretos guardados en una interfaz se escribe `switch v := x.(____)`.'
+        accept: ['type']
+        explanation: 'El *type switch* (`switch v := x.(type)`) ejecuta el caso del tipo concreto, con `v` ya convertido a ese tipo en cada rama.'
+      - id: fill-stringer
+        kind: fill
+        prompt: 'Si un tipo tiene el método `____() string`, `fmt.Println` lo usa para imprimirlo (interfaz `fmt.Stringer`).'
+        accept: ['String']
+        explanation: '`fmt.Stringer` pide un único método `String() string`. Es un buen ejemplo de interfaz pequeña que muchos tipos cumplen sin declararlo.'
+      - id: which-writer
+        kind: multiple
+        prompt: 'Quieres pasar un destino a `fmt.Fprintf`, que recibe un `io.Writer`. ¿Cuáles de estos tipos lo satisfacen?'
+        options:
+          - text: '`*bytes.Buffer`'
+            correct: true
+          - text: '`*os.File`'
+            correct: true
+          - text: '`*strings.Builder`'
+            correct: true
+          - text: '`string`'
+          - text: '`[]byte`'
+        explanation: 'Los tres primeros tienen un método `Write([]byte) (int, error)`. `string` y `[]byte` son datos, no tipos con métodos: no satisfacen ninguna interfaz con métodos.'
+      - id: compile-check
+        kind: single
+        prompt: '¿Para qué sirve escribir `var _ Charger = (*Client)(nil)` junto al adaptador?'
+        options:
+          - text: 'Para que la compilación falle si `*Client` deja de cumplir `Charger`.'
+            correct: true
+          - text: 'Para registrar `Client` como implementación por defecto de `Charger`.'
+          - text: 'Para inicializar un `Client` global en estado nil.'
+          - text: 'Para que `Charger` acepte también valores nil.'
+        explanation: 'Es una comprobación en tiempo de compilación sin coste en ejecución: el blank identifier descarta la variable. Si la firma de `Charge` cambia, el error aparece al compilar y no al usarlo.'
+      - id: return-structs
+        kind: single
+        prompt: 'Estás escribiendo el constructor del repositorio de Postgres. ¿Qué debe devolver?'
+        options:
+          - text: 'El tipo concreto, `*PostgresRepo`; el consumidor define la interfaz que necesite.'
+            correct: true
+          - text: 'Una interfaz `Repository` con todos sus métodos, para ocultar la implementación.'
+          - text: '`any`, para poder cambiar la implementación sin tocar la firma.'
+          - text: 'Un `map[string]any` con las funciones del repositorio.'
+        explanation: '«Acepta interfaces, devuelve structs»: devolver el tipo concreto no limita al llamante, que puede asignarlo a cualquier interfaz que cumpla. Devolver una interfaz grande obliga a todos a usarla entera.'
+      - id: fake-for-tests
+        kind: single
+        prompt: 'Los tests de `Billing.Close` tardan 6 minutos porque cada uno hace una petición real al proveedor de pagos. ¿Qué cambias?'
+        options:
+          - text: 'Que `Billing` reciba un `Charger` y, en los tests, un fake que lo cumpla.'
+            correct: true
+          - text: 'Ejecutar los tests solo de noche en la CI.'
+          - text: 'Añadir un `time.Sleep` más corto entre peticiones.'
+          - text: 'Usar `httptest` para cada test unitario de lógica de negocio.'
+        explanation: 'Inyectar la dependencia como interfaz permite sustituirla por un fake en memoria. Programar los tests de noche solo esconde el problema y `httptest` sirve para probar el adaptador HTTP, no la lógica de facturación.'
+      - id: extract-order
+        kind: order
+        prompt: 'Ordena los pasos para extraer una interfaz que permita probar `Billing` sin red.'
+        steps:
+          - 'Identificar qué métodos del cliente usa `Billing`'
+          - 'Declarar la interfaz mínima en el paquete de facturación'
+          - 'Cambiar el campo de `Billing` al tipo de la interfaz'
+          - 'Escribir el fake y el test que lo usa'
+        explanation: 'Primero se descubre la necesidad real del consumidor, después se declara, se inyecta y por último se aprovecha en los tests. Declarar la interfaz antes de saber qué se usa produce interfaces grandes.'
+      - id: decorator-order
+        kind: order
+        prompt: 'Un `retryCharger` envuelve al cliente real y también cumple `Charger`. Ordena las llamadas cuando `Billing.Close` cobra.'
+        steps:
+          - '`Billing.Close` llama a `payments.Charge`'
+          - '`retryCharger.Charge` aplica su política de reintentos'
+          - '`stripeClient.Charge` construye la petición'
+          - 'La API del proveedor responde'
+        explanation: 'Un decorador cumple la misma interfaz y delega en el tipo que envuelve. `Billing` no sabe que hay reintentos: solo ve un `Charger`.'
+      - id: myth-implements
+        kind: truefalse
+        prompt: 'En Go un tipo debe declarar explícitamente qué interfaces implementa.'
+        answer: false
+        explanation: 'La satisfacción es implícita: si el tipo tiene los métodos, cumple la interfaz. Por eso puedes definir interfaces para tipos de otros paquetes sin modificarlos.'
+      - id: any-overuse
+        kind: single
+        prompt: 'En una revisión ves `func Process(data any) any` con un `switch` de 9 casos dentro. ¿Qué recomiendas?'
+        options:
+          - text: 'Funciones con tipos concretos, o genéricos si la lógica es la misma para varios tipos.'
+            correct: true
+          - text: 'Añadir un décimo caso `default` que entre en pánico.'
+          - text: 'Cambiar `any` por `interface{}`, que es más explícito.'
+          - text: 'Envolver el resultado en otro `any` para mayor flexibilidad.'
+        explanation: '`any` traslada a la ejecución errores que el compilador podría detectar. `interface{}` es exactamente lo mismo que `any`, y un `default` con pánico no arregla el diseño.'
+      - id: embedded-interface
+        kind: single
+        prompt: '¿Qué significa `type ReadWriter interface { io.Reader; io.Writer }`?'
+        options:
+          - text: 'Que para cumplirla un tipo necesita los métodos `Read` y `Write`.'
+            correct: true
+          - text: 'Que basta con tener `Read` o `Write`.'
+          - text: 'Que `ReadWriter` hereda la implementación de `io.Reader`.'
+          - text: 'Que los tipos deben embeber `io.Reader` e `io.Writer` en su struct.'
+        explanation: 'Embeber interfaces une sus conjuntos de métodos. No hay herencia de implementación, y los tipos solo necesitan tener los métodos.'
+  en:
+    title: Interfaces in the billing service
+    intro: You are reviewing the billing and payments design. Decide what satisfies each interface, where to declare it and what an error really returns.
+    itemsPerAttempt: 10
+    items:
+      - id: implicit
+        kind: single
+        prompt: 'Billing declares `type Charger interface { Charge(ctx context.Context, id string, cents int) (string, error) }`. What does `*StripeClient` need to be usable as a `Charger`?'
+        options:
+          - text: 'A `Charge` method with exactly that signature; nothing else needs declaring.'
+            correct: true
+          - text: 'To declare `type StripeClient struct implements Charger`.'
+          - text: 'To embed `Charger` inside the `StripeClient` struct.'
+          - text: 'To register the type with `interfaces.Register(Charger, StripeClient{})`.'
+        explanation: 'In Go, interfaces are satisfied implicitly: having the methods is enough. There is no `implements` and no registry, and embedding the interface in the struct compiles but leaves the method unimplemented (it panics when called).'
+      - id: method-set
+        kind: single
+        prompt: '`Client` implements `Charge` with a pointer receiver (`func (c *Client) Charge(…)`). What happens with `var c Charger = Client{}`?'
+        options:
+          - text: 'It does not compile: only `*Client` has the method; you must write `&Client{}`.'
+            correct: true
+          - text: 'It compiles: Go takes the address automatically.'
+          - text: 'It compiles, but `Charge` changes a copy.'
+          - text: 'It compiles and fails at runtime when `Charge` is called.'
+        explanation: 'The method set of `Client` does not include pointer-receiver methods. Automatic addressing only applies when calling a method on a variable, not when assigning to an interface.'
+      - id: typed-nil
+        kind: single
+        prompt: '`validate` declares `var perr *PaymentError`, only assigns it when the amount is invalid and ends with `return perr` (return type `error`). What does `validate(100) != nil` return?'
+        options:
+          - text: '`true`: the interface holds the type `*PaymentError` with a nil value.'
+            correct: true
+          - text: '`false`: the pointer is nil, so the error is nil.'
+          - text: 'It does not compile: a nil pointer cannot be returned as `error`.'
+          - text: 'It panics from dereferencing a nil pointer.'
+        explanation: 'An interface is nil only if both its type and its value are nil. Returning `perr` stores the type `*PaymentError` in the interface even though the value is nil, so the comparison with nil is `true`.'
+      - id: fix-typed-nil
+        kind: single
+        prompt: 'What is the idiomatic fix for `validate` so that the no-error path returns a truly nil error?'
+        options:
+          - text: 'Return `&PaymentError{…}` in the invalid case and a literal `return nil` otherwise.'
+            correct: true
+          - text: 'Change the caller''s check to `if err.(*PaymentError) != nil`.'
+          - text: 'Initialize `perr := &PaymentError{}` so it is never nil.'
+          - text: 'Return `*PaymentError` instead of `error` from every function.'
+        explanation: 'Returning the literal `nil` leaves the interface empty. Changing the caller is fragile, initializing the pointer turns everything into an error and returning the concrete type instead of `error` breaks the convention and the chaining with other errors.'
+      - id: small-interface
+        kind: single
+        prompt: 'A reporting function only calls `Get` on a 14-method `Storage`, and its test needs a 14-method fake. What do you propose?'
+        options:
+          - text: 'Declare an interface with only `Get` in the reporting package and accept that.'
+            correct: true
+          - text: 'Generate the 14-method fake with a tool and leave it.'
+          - text: 'Take `any` and assert it to `Storage` inside.'
+          - text: 'Pass the concrete Postgres struct and test against a real database.'
+        explanation: 'The minimal, consumer-side interface documents what the function really uses and makes the fake trivial. Generating huge fakes keeps the coupling, `any` loses type checking and a real database slows unit tests down.'
+      - id: where-declare
+        kind: single
+        prompt: 'The `payments` package exports `StripeClient`. Where is the `Charger` interface used by `billing` idiomatically declared?'
+        options:
+          - text: 'In `billing`, the package that uses it.'
+            correct: true
+          - text: 'In `payments`, next to `StripeClient`, named `IStripeClient`.'
+          - text: 'In an `interfaces` package shared by the whole project.'
+          - text: 'In `main`, so every package imports it.'
+        explanation: 'Because satisfaction is implicit, the consumer defines what it needs and the provider does not depend on it. A shared `interfaces` package creates central coupling, and the `I` prefix is not idiomatic in Go.'
+      - id: assertion-panic
+        kind: single
+        prompt: '`x` has type `any` and holds an `int`. What happens with `s := x.(string)`?'
+        options:
+          - text: 'A runtime panic; with `s, ok := x.(string)`, `ok` would be `false`.'
+            correct: true
+          - text: 'It does not compile, because `x` has type `any`.'
+          - text: '`s` is the empty string and execution continues.'
+          - text: '`s` is the number converted to text.'
+        explanation: 'A type assertion without `ok` panics if the type does not match. The `ok` form returns the zero value and `false`. Assertions never convert values.'
+      - id: fill-type-switch
+        kind: fill
+        prompt: 'To choose among several concrete types stored in an interface you write `switch v := x.(____)`.'
+        accept: ['type']
+        explanation: 'The *type switch* (`switch v := x.(type)`) runs the case for the concrete type, with `v` already converted to that type in each branch.'
+      - id: fill-stringer
+        kind: fill
+        prompt: 'If a type has the `____() string` method, `fmt.Println` uses it to print the value (the `fmt.Stringer` interface).'
+        accept: ['String']
+        explanation: '`fmt.Stringer` asks for a single `String() string` method. It is a good example of a small interface that many types satisfy without saying so.'
+      - id: which-writer
+        kind: multiple
+        prompt: 'You want to pass a destination to `fmt.Fprintf`, which takes an `io.Writer`. Which of these types satisfy it?'
+        options:
+          - text: '`*bytes.Buffer`'
+            correct: true
+          - text: '`*os.File`'
+            correct: true
+          - text: '`*strings.Builder`'
+            correct: true
+          - text: '`string`'
+          - text: '`[]byte`'
+        explanation: 'The first three have a `Write([]byte) (int, error)` method. `string` and `[]byte` are data, not types with methods: they satisfy no interface that has methods.'
+      - id: compile-check
+        kind: single
+        prompt: 'What is `var _ Charger = (*Client)(nil)` next to the adapter for?'
+        options:
+          - text: 'To make the build fail if `*Client` stops satisfying `Charger`.'
+            correct: true
+          - text: 'To register `Client` as the default `Charger` implementation.'
+          - text: 'To initialize a global `Client` in a nil state.'
+          - text: 'To let `Charger` accept nil values too.'
+        explanation: 'It is a compile-time check with no runtime cost: the blank identifier discards the variable. If the `Charge` signature changes, the error shows up at build time, not when it is used.'
+      - id: return-structs
+        kind: single
+        prompt: 'You are writing the Postgres repository constructor. What should it return?'
+        options:
+          - text: 'The concrete type, `*PostgresRepo`; the consumer defines whatever interface it needs.'
+            correct: true
+          - text: 'A `Repository` interface with all its methods, to hide the implementation.'
+          - text: '`any`, so the implementation can change without touching the signature.'
+          - text: 'A `map[string]any` with the repository functions.'
+        explanation: '"Accept interfaces, return structs": returning the concrete type does not limit the caller, who can assign it to any interface it satisfies. Returning a big interface forces everyone to use all of it.'
+      - id: fake-for-tests
+        kind: single
+        prompt: 'The `Billing.Close` tests take 6 minutes because each one makes a real request to the payment provider. What do you change?'
+        options:
+          - text: 'Make `Billing` take a `Charger` and, in tests, a fake that satisfies it.'
+            correct: true
+          - text: 'Run the tests only at night in CI.'
+          - text: 'Add a shorter `time.Sleep` between requests.'
+          - text: 'Use `httptest` for every business-logic unit test.'
+        explanation: 'Injecting the dependency as an interface lets you replace it with an in-memory fake. Scheduling the tests at night only hides the problem, and `httptest` is for testing the HTTP adapter, not the billing logic.'
+      - id: extract-order
+        kind: order
+        prompt: 'Put the steps to extract an interface that lets you test `Billing` without the network in order.'
+        steps:
+          - 'Identify which client methods `Billing` uses'
+          - 'Declare the minimal interface in the billing package'
+          - 'Change the `Billing` field to the interface type'
+          - 'Write the fake and the test that uses it'
+        explanation: 'First you find the consumer''s real need, then you declare it, inject it and finally use it in tests. Declaring the interface before knowing what is used produces big interfaces.'
+      - id: decorator-order
+        kind: order
+        prompt: 'A `retryCharger` wraps the real client and also satisfies `Charger`. Put the calls in order when `Billing.Close` charges.'
+        steps:
+          - '`Billing.Close` calls `payments.Charge`'
+          - '`retryCharger.Charge` applies its retry policy'
+          - '`stripeClient.Charge` builds the request'
+          - 'The provider API responds'
+        explanation: 'A decorator satisfies the same interface and delegates to the type it wraps. `Billing` does not know there are retries: it only sees a `Charger`.'
+      - id: myth-implements
+        kind: truefalse
+        prompt: 'In Go, a type must explicitly declare which interfaces it implements.'
+        answer: false
+        explanation: 'Satisfaction is implicit: if the type has the methods, it satisfies the interface. That is why you can define interfaces for types from other packages without changing them.'
+      - id: any-overuse
+        kind: single
+        prompt: 'In a review you see `func Process(data any) any` with a 9-case `switch` inside. What do you recommend?'
+        options:
+          - text: 'Functions with concrete types, or generics if the logic is the same for several types.'
+            correct: true
+          - text: 'Add a tenth `default` case that panics.'
+          - text: 'Replace `any` with `interface{}`, which is more explicit.'
+          - text: 'Wrap the result in another `any` for flexibility.'
+        explanation: '`any` moves to runtime the mistakes the compiler could catch. `interface{}` is exactly the same as `any`, and a panicking `default` does not fix the design.'
+      - id: embedded-interface
+        kind: single
+        prompt: 'What does `type ReadWriter interface { io.Reader; io.Writer }` mean?'
+        options:
+          - text: 'To satisfy it, a type needs both the `Read` and `Write` methods.'
+            correct: true
+          - text: 'Having either `Read` or `Write` is enough.'
+          - text: 'That `ReadWriter` inherits the implementation of `io.Reader`.'
+          - text: 'That types must embed `io.Reader` and `io.Writer` in their struct.'
+        explanation: 'Embedding interfaces joins their method sets. There is no implementation inheritance, and types only need to have the methods.'

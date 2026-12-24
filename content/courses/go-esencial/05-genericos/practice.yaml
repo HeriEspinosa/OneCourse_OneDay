@@ -1,0 +1,351 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Genéricos en el paquete de utilidades
+    intro: Limpias el paquete util del equipo de plataforma. Elige constraints, detecta errores de compilación y decide dónde no usar genéricos.
+    itemsPerAttempt: 10
+    items:
+      - id: constraint-set
+        kind: single
+        prompt: 'Vas a escribir `type Set[T ____] struct{ items map[T]struct{} }`. ¿Qué constraint necesitas como mínimo?'
+        options:
+          - text: '`comparable`, porque `T` se usa como clave de un map.'
+            correct: true
+          - text: '`any`, porque el set puede guardar cualquier tipo.'
+          - text: '`cmp.Ordered`, para poder ordenar los elementos.'
+          - text: '`fmt.Stringer`, para poder imprimir el set.'
+        explanation: 'Las claves de un map deben admitir `==`, y eso es exactamente lo que garantiza `comparable`. `any` no lo garantiza (los slices no son comparables), y `cmp.Ordered` excluiría structs que sí podrían ser claves.'
+      - id: constraint-max
+        kind: single
+        prompt: '`func Max[T comparable](a, b T) T { if a > b { return a }; return b }` no compila. ¿Qué cambias?'
+        options:
+          - text: 'El constraint a `cmp.Ordered`, que permite `>`.'
+            correct: true
+          - text: 'El constraint a `any`, que es más general.'
+          - text: 'Añadir una aserción `a.(int) > b.(int)`.'
+          - text: 'Nada: hay que llamar a la función con `Max[int]`.'
+        explanation: '`comparable` solo garantiza `==` y `!=`. El compilador lo explica: «type parameter T cannot use operator >». `any` es aún más restrictivo, y no se pueden hacer aserciones sobre un parámetro de tipo sin pasar por `any`.'
+      - id: tilde
+        kind: single
+        prompt: 'Con `type Number interface{ int | int64 | float64 }`, la llamada `Sum([]time.Duration{…})` falla con «time.Duration does not satisfy Number». ¿Por qué?'
+        options:
+          - text: '`time.Duration` es un tipo definido sobre `int64`; hace falta `~int64` en el constraint.'
+            correct: true
+          - text: '`time.Duration` no es un número y no se puede sumar.'
+          - text: 'Los genéricos no aceptan tipos de la biblioteca estándar.'
+          - text: 'Hay que convertir cada valor con `int64(d)` dentro de `Sum`.'
+        explanation: 'Sin `~`, el constraint solo acepta exactamente `int64`. Con `~int64` acepta cualquier tipo cuyo tipo subyacente sea `int64`, como `time.Duration`. El compilador lo sugiere: «possibly missing ~ for int64».'
+      - id: infer
+        kind: single
+        prompt: 'Con `func Max[T cmp.Ordered](values ...T) (T, bool)`, ¿qué tipo usa la llamada `Max(3, 9, 4)`?'
+        options:
+          - text: '`int`, inferido a partir de los argumentos.'
+            correct: true
+          - text: '`any`, porque no se indicó el tipo.'
+          - text: '`float64`, el tipo numérico más general.'
+          - text: 'Ninguno: no compila sin escribir `Max[int]`.'
+        explanation: 'El compilador infiere `T` de los argumentos: las constantes enteras sin tipo toman su tipo por defecto, `int`. Escribir `Max[int]` es válido, pero no necesario.'
+      - id: generics-vs-interface
+        kind: single
+        prompt: 'Correo, SMS y Slack envían notificaciones con lógica distinta (plantillas, límites, reintentos). Un compañero propone `func Send[T Email | SMS | Slack](n T)`. ¿Qué recomiendas?'
+        options:
+          - text: 'Una interfaz `Notifier` con un método `Send`: el comportamiento cambia según el tipo.'
+            correct: true
+          - text: 'Mantener el genérico y añadir un `switch any(n).(type)` dentro.'
+          - text: 'Un genérico con constraint `any` para admitir canales futuros.'
+          - text: 'Tres funciones genéricas, una por canal.'
+        explanation: 'Los genéricos sirven cuando el mismo algoritmo se aplica a varios tipos. Cuando cada tipo hace algo distinto, una interfaz con métodos expresa eso sin `switch` de tipos.'
+      - id: stdlib-first
+        kind: single
+        prompt: 'En `util` encuentras `ContainsString`, `IndexOfInt` y `SortedKeys`. ¿Qué haces?'
+        options:
+          - text: 'Sustituirlas por `slices.Contains`, `slices.Index` y `slices.Sorted(maps.Keys(m))`.'
+            correct: true
+          - text: 'Convertirlas en genéricos propios dentro de `util`.'
+          - text: 'Mantenerlas, porque son más rápidas que la biblioteca estándar.'
+          - text: 'Moverlas a un paquete `helpers` compartido.'
+        explanation: 'Los paquetes `slices`, `maps` y `cmp` ya son genéricos y están mantenidos por el equipo de Go. Reescribirlos añade código que hay que probar y mantener sin ningún beneficio.'
+      - id: any-equality
+        kind: single
+        prompt: '`func Equal[T any](a, b T) bool { return a == b }` no compila. ¿Qué dice el compilador y cómo se arregla?'
+        options:
+          - text: '«incomparable types in type set»; se arregla con `T comparable`.'
+            correct: true
+          - text: '«missing return»; falta un `return false`.'
+          - text: '«cannot infer T»; hay que llamarla como `Equal[int]`.'
+          - text: 'Compila sin problemas: `==` funciona con cualquier tipo.'
+        explanation: '`any` incluye tipos que no admiten `==`, como los slices y los maps. `comparable` restringe `T` a los tipos que sí lo admiten.'
+      - id: no-infer
+        kind: single
+        prompt: '`func NewSet[T comparable]() *Set[T]` no recibe argumentos. ¿Cómo la llamas para crear un set de textos?'
+        options:
+          - text: '`NewSet[string]()`, porque `T` no se puede inferir sin argumentos.'
+            correct: true
+          - text: '`NewSet()`, y el tipo se fija al añadir el primer elemento.'
+          - text: '`NewSet(string)`, pasando el tipo como argumento.'
+          - text: '`NewSet[any]()`, que admite textos y cualquier otro tipo.'
+        explanation: 'La inferencia usa los argumentos. Sin ellos, el compilador dice «cannot infer T» y hay que instanciar el tipo explícitamente. `NewSet[any]()` compila, pero pierde la comprobación de tipos y entra en pánico si se guarda un valor no comparable, como un slice.'
+      - id: which-ordered
+        kind: multiple
+        prompt: '¿Qué tipos cumplen `cmp.Ordered`?'
+        options:
+          - text: '`int64`'
+            correct: true
+          - text: '`float64`'
+            correct: true
+          - text: '`string`'
+            correct: true
+          - text: '`[]int`'
+          - text: '`bool`'
+        explanation: '`cmp.Ordered` incluye los enteros, los floats y los strings (y los tipos definidos sobre ellos). Los slices no admiten `<`, y `bool` no tiene orden en Go.'
+      - id: which-comparable
+        kind: multiple
+        prompt: '¿Cuáles de estos tipos se pueden usar en un `Set[T comparable]`?'
+        options:
+          - text: '`string`'
+            correct: true
+          - text: '`struct{ ID int; Region string }`'
+            correct: true
+          - text: '`int`'
+            correct: true
+          - text: '`[]string`'
+          - text: '`map[string]int`'
+        explanation: 'Los structs cuyos campos son todos comparables también lo son. Los slices y los maps no admiten `==` (salvo contra `nil`), así que no pueden ser claves.'
+      - id: fill-tilde
+        kind: fill
+        prompt: 'Para que un constraint acepte también los tipos definidos sobre `int64`, como `time.Duration`, se escribe `____int64`.'
+        accept: ['~']
+        explanation: '`~int64` significa «cualquier tipo cuyo tipo subyacente sea `int64`».'
+      - id: fill-comparable
+        kind: fill
+        prompt: 'El constraint predeclarado que permite usar `==` y usar el tipo como clave de un map se llama `____`.'
+        accept: ['comparable']
+        explanation: '`comparable` está predeclarado en el lenguaje, como `any`.'
+      - id: refactor-order
+        kind: order
+        prompt: 'Ordena los pasos para eliminar funciones duplicadas con genéricos.'
+        steps:
+          - 'Detectar copias del mismo algoritmo para tipos distintos'
+          - 'Comprobar si ya existe en `slices`, `maps` o `cmp`'
+          - 'Escribir la función genérica con el constraint más débil que funcione'
+          - 'Sustituir las llamadas y borrar las funciones duplicadas'
+        explanation: 'Primero se confirma la duplicación real y se busca en la biblioteca estándar; solo si no existe se escribe el genérico. Borrar las copias al final evita romper llamadas mientras tanto.'
+      - id: strength-order
+        kind: order
+        prompt: 'Ordena estos constraints de más débil (admite más tipos) a más fuerte (admite menos).'
+        steps:
+          - '`any`'
+          - '`comparable`'
+          - '`cmp.Ordered`'
+        explanation: '`any` admite todos los tipos, `comparable` solo los que admiten `==`, y `cmp.Ordered` solo los que además tienen orden (números y strings). Pide siempre el más débil que te sirva.'
+      - id: myth-runtime
+        kind: truefalse
+        prompt: 'Los tipos de una función genérica de Go se comprueban en tiempo de ejecución, como con `interface{}` y aserciones.'
+        answer: false
+        explanation: 'La comprobación de tipos de los genéricos ocurre al compilar: una llamada con un tipo que no cumple el constraint no compila. Con `interface{}` y aserciones, el error aparece al ejecutar en forma de pánico.'
+      - id: zero-value
+        kind: single
+        prompt: 'Una función genérica debe devolver el valor cero de `T` cuando la lista está vacía. ¿Cómo lo escribes?'
+        options:
+          - text: '`var zero T` y después `return zero`.'
+            correct: true
+          - text: '`return nil`'
+          - text: '`return T{}`'
+          - text: '`return 0`'
+        explanation: '`var zero T` vale para cualquier tipo. `nil` solo vale para punteros, slices, maps y similares, `T{}` no funciona con todos los tipos y `0` no es un `string`.'
+      - id: type-switch-smell
+        kind: single
+        prompt: 'En una revisión ves una función genérica cuyo cuerpo es un `switch any(v).(type)` con un caso distinto para cada tipo. ¿Qué indica?'
+        options:
+          - text: 'Que el comportamiento cambia por tipo: mejor una interfaz o funciones separadas.'
+            correct: true
+          - text: 'Que falta un constraint más fuerte, como `cmp.Ordered`.'
+          - text: 'Que es el uso recomendado de los genéricos en Go.'
+          - text: 'Que hay que añadir un caso `default` con pánico.'
+        explanation: 'Un genérico que pregunta el tipo para decidir qué hacer no reutiliza ningún algoritmo. Es una señal de que el diseño pide una interfaz con métodos o funciones específicas.'
+      - id: weakest-constraint
+        kind: single
+        prompt: '`func Contains[T cmp.Ordered](s []T, v T) bool` solo usa `==` en su cuerpo. ¿Qué cambiarías?'
+        options:
+          - text: 'El constraint a `comparable`, para que funcione también con structs comparables.'
+            correct: true
+          - text: 'Nada: `cmp.Ordered` es más seguro.'
+          - text: 'El constraint a `any`, que es el más general.'
+          - text: 'Añadir `~` a `cmp.Ordered`.'
+        explanation: 'Pide el constraint más débil que permita las operaciones del cuerpo. Con `==` basta `comparable`; `any` no lo permite y `cmp.Ordered` excluye sin motivo tipos como los structs.'
+  en:
+    title: Generics in the utilities package
+    intro: You are cleaning up the platform team's util package. Pick constraints, spot compile errors and decide where not to use generics.
+    itemsPerAttempt: 10
+    items:
+      - id: constraint-set
+        kind: single
+        prompt: 'You are writing `type Set[T ____] struct{ items map[T]struct{} }`. What is the minimal constraint you need?'
+        options:
+          - text: '`comparable`, because `T` is used as a map key.'
+            correct: true
+          - text: '`any`, because the set can hold any type.'
+          - text: '`cmp.Ordered`, so the elements can be sorted.'
+          - text: '`fmt.Stringer`, so the set can be printed.'
+        explanation: 'Map keys must support `==`, which is exactly what `comparable` guarantees. `any` does not guarantee it (slices are not comparable), and `cmp.Ordered` would exclude structs that could be keys.'
+      - id: constraint-max
+        kind: single
+        prompt: '`func Max[T comparable](a, b T) T { if a > b { return a }; return b }` does not compile. What do you change?'
+        options:
+          - text: 'The constraint to `cmp.Ordered`, which allows `>`.'
+            correct: true
+          - text: 'The constraint to `any`, which is more general.'
+          - text: 'Add an assertion `a.(int) > b.(int)`.'
+          - text: 'Nothing: you must call it as `Max[int]`.'
+        explanation: '`comparable` only guarantees `==` and `!=`. The compiler says so: "type parameter T cannot use operator >". `any` is even more restrictive, and you cannot assert on a type parameter without going through `any`.'
+      - id: tilde
+        kind: single
+        prompt: 'With `type Number interface{ int | int64 | float64 }`, the call `Sum([]time.Duration{…})` fails with "time.Duration does not satisfy Number". Why?'
+        options:
+          - text: '`time.Duration` is a type defined on `int64`; the constraint needs `~int64`.'
+            correct: true
+          - text: '`time.Duration` is not a number and cannot be added.'
+          - text: 'Generics do not accept standard library types.'
+          - text: 'Each value must be converted with `int64(d)` inside `Sum`.'
+        explanation: 'Without `~`, the constraint only accepts exactly `int64`. With `~int64` it accepts any type whose underlying type is `int64`, such as `time.Duration`. The compiler hints at it: "possibly missing ~ for int64".'
+      - id: infer
+        kind: single
+        prompt: 'With `func Max[T cmp.Ordered](values ...T) (T, bool)`, which type does the call `Max(3, 9, 4)` use?'
+        options:
+          - text: '`int`, inferred from the arguments.'
+            correct: true
+          - text: '`any`, because no type was given.'
+          - text: '`float64`, the most general numeric type.'
+          - text: 'None: it does not compile without `Max[int]`.'
+        explanation: 'The compiler infers `T` from the arguments: untyped integer constants take their default type, `int`. Writing `Max[int]` is valid but unnecessary.'
+      - id: generics-vs-interface
+        kind: single
+        prompt: 'Email, SMS and Slack send notifications with different logic (templates, limits, retries). A teammate proposes `func Send[T Email | SMS | Slack](n T)`. What do you recommend?'
+        options:
+          - text: 'A `Notifier` interface with a `Send` method: the behavior changes per type.'
+            correct: true
+          - text: 'Keep the generic and add a `switch any(n).(type)` inside.'
+          - text: 'A generic with an `any` constraint to allow future channels.'
+          - text: 'Three generic functions, one per channel.'
+        explanation: 'Generics fit when the same algorithm applies to several types. When each type does something different, an interface with methods expresses that without a type switch.'
+      - id: stdlib-first
+        kind: single
+        prompt: 'In `util` you find `ContainsString`, `IndexOfInt` and `SortedKeys`. What do you do?'
+        options:
+          - text: 'Replace them with `slices.Contains`, `slices.Index` and `slices.Sorted(maps.Keys(m))`.'
+            correct: true
+          - text: 'Turn them into custom generics inside `util`.'
+          - text: 'Keep them, because they are faster than the standard library.'
+          - text: 'Move them into a shared `helpers` package.'
+        explanation: 'The `slices`, `maps` and `cmp` packages are already generic and maintained by the Go team. Rewriting them adds code to test and maintain with no benefit.'
+      - id: any-equality
+        kind: single
+        prompt: '`func Equal[T any](a, b T) bool { return a == b }` does not compile. What does the compiler say, and how do you fix it?'
+        options:
+          - text: '"incomparable types in type set"; fix it with `T comparable`.'
+            correct: true
+          - text: '"missing return"; a `return false` is missing.'
+          - text: '"cannot infer T"; it must be called as `Equal[int]`.'
+          - text: 'It compiles fine: `==` works on any type.'
+        explanation: '`any` includes types that do not support `==`, such as slices and maps. `comparable` restricts `T` to the types that do.'
+      - id: no-infer
+        kind: single
+        prompt: '`func NewSet[T comparable]() *Set[T]` takes no arguments. How do you call it to create a set of strings?'
+        options:
+          - text: '`NewSet[string]()`, because `T` cannot be inferred without arguments.'
+            correct: true
+          - text: '`NewSet()`, and the type is fixed when the first element is added.'
+          - text: '`NewSet(string)`, passing the type as an argument.'
+          - text: '`NewSet[any]()`, which accepts strings and any other type.'
+        explanation: 'Inference uses the arguments. Without them, the compiler says "cannot infer T" and you must instantiate the type explicitly. `NewSet[any]()` compiles, but it loses type checking and panics if a non-comparable value, such as a slice, is stored.'
+      - id: which-ordered
+        kind: multiple
+        prompt: 'Which types satisfy `cmp.Ordered`?'
+        options:
+          - text: '`int64`'
+            correct: true
+          - text: '`float64`'
+            correct: true
+          - text: '`string`'
+            correct: true
+          - text: '`[]int`'
+          - text: '`bool`'
+        explanation: '`cmp.Ordered` covers integers, floats and strings (and the types defined on them). Slices do not support `<`, and `bool` has no ordering in Go.'
+      - id: which-comparable
+        kind: multiple
+        prompt: 'Which of these types can be used in a `Set[T comparable]`?'
+        options:
+          - text: '`string`'
+            correct: true
+          - text: '`struct{ ID int; Region string }`'
+            correct: true
+          - text: '`int`'
+            correct: true
+          - text: '`[]string`'
+          - text: '`map[string]int`'
+        explanation: 'Structs whose fields are all comparable are comparable too. Slices and maps do not support `==` (except against `nil`), so they cannot be keys.'
+      - id: fill-tilde
+        kind: fill
+        prompt: 'For a constraint to also accept the types defined on `int64`, such as `time.Duration`, you write `____int64`.'
+        accept: ['~']
+        explanation: '`~int64` means "any type whose underlying type is `int64`".'
+      - id: fill-comparable
+        kind: fill
+        prompt: 'The predeclared constraint that allows `==` and lets the type be a map key is called `____`.'
+        accept: ['comparable']
+        explanation: '`comparable` is predeclared in the language, like `any`.'
+      - id: refactor-order
+        kind: order
+        prompt: 'Put the steps to remove duplicated functions with generics in order.'
+        steps:
+          - 'Spot copies of the same algorithm for different types'
+          - 'Check whether it already exists in `slices`, `maps` or `cmp`'
+          - 'Write the generic function with the weakest constraint that works'
+          - 'Replace the calls and delete the duplicated functions'
+        explanation: 'First confirm the real duplication and look in the standard library; only if it is missing do you write the generic. Deleting the copies last avoids breaking calls in between.'
+      - id: strength-order
+        kind: order
+        prompt: 'Order these constraints from weakest (accepts more types) to strongest (accepts fewer).'
+        steps:
+          - '`any`'
+          - '`comparable`'
+          - '`cmp.Ordered`'
+        explanation: '`any` accepts every type, `comparable` only those that support `==`, and `cmp.Ordered` only those that are also ordered (numbers and strings). Always ask for the weakest one that works.'
+      - id: myth-runtime
+        kind: truefalse
+        prompt: 'The types of a Go generic function are checked at runtime, as with `interface{}` and type assertions.'
+        answer: false
+        explanation: 'Generic type checking happens at compile time: a call with a type that does not meet the constraint does not compile. With `interface{}` and assertions, the error shows up at runtime as a panic.'
+      - id: zero-value
+        kind: single
+        prompt: 'A generic function must return the zero value of `T` when the list is empty. How do you write it?'
+        options:
+          - text: '`var zero T` and then `return zero`.'
+            correct: true
+          - text: '`return nil`'
+          - text: '`return T{}`'
+          - text: '`return 0`'
+        explanation: '`var zero T` works for any type. `nil` only works for pointers, slices, maps and similar, `T{}` does not work for every type and `0` is not a `string`.'
+      - id: type-switch-smell
+        kind: single
+        prompt: 'In a review you see a generic function whose body is a `switch any(v).(type)` with a different case for each type. What does it signal?'
+        options:
+          - text: 'That behavior changes per type: an interface or separate functions fit better.'
+            correct: true
+          - text: 'That a stronger constraint, such as `cmp.Ordered`, is missing.'
+          - text: 'That it is the recommended use of generics in Go.'
+          - text: 'That a `default` case with a panic must be added.'
+        explanation: 'A generic that asks for the type to decide what to do reuses no algorithm. It is a sign that the design calls for an interface with methods or specific functions.'
+      - id: weakest-constraint
+        kind: single
+        prompt: '`func Contains[T cmp.Ordered](s []T, v T) bool` only uses `==` in its body. What would you change?'
+        options:
+          - text: 'The constraint to `comparable`, so it also works with comparable structs.'
+            correct: true
+          - text: 'Nothing: `cmp.Ordered` is safer.'
+          - text: 'The constraint to `any`, the most general one.'
+          - text: 'Add `~` to `cmp.Ordered`.'
+        explanation: 'Ask for the weakest constraint that allows the operations in the body. `==` only needs `comparable`; `any` does not allow it and `cmp.Ordered` excludes types such as structs for no reason.'
