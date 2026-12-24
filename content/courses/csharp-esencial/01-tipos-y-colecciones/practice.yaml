@@ -1,0 +1,131 @@
+type: CODE
+shared:
+  language: csharp
+  entry: MergeStock
+  signature:
+    params: ['string[]']
+    returns: 'map<int>'
+  visibleTests:
+    - name: Suma movimientos de varios almacenes
+      args: [['A-1:5', 'a-1:-2', 'B-7:+3']]
+      expected: { A-1: 3, B-7: 3 }
+    - name: Se ignoran las líneas mal formadas
+      args: [['A-1:5', 'A-1', ':4', 'A-1:1.5', 'A-1:1,000', 'C-2: 7 ', 'A-1:x:2']]
+      expected: { A-1: 5, C-2: 7 }
+    - name: Los SKU con total cero no aparecen
+      args: [['X:4', 'x:-4', 'Y:0']]
+      expected: {}
+    - name: La clave conserva la primera grafía
+      args: [['  sku-9 :2', 'SKU-9:3']]
+      expected: { sku-9: 5 }
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 14
+        of:
+          type: pick
+          values:
+            - 'A-1:5'
+            - 'a-1:-2'
+            - 'A-1:-3'
+            - 'B-7:+3'
+            - 'b-7:4'
+            - 'Café-2:1'
+            - 'CAFÉ-2:2'
+            - ' c-9 : 10 '
+            - 'C-9:-10'
+            - 'A-1'
+            - ':4'
+            - 'B-7:1.5'
+            - 'B-7:1,000'
+            - 'B-7:x:2'
+            - 'Z:0'
+            - ''
+    edgeCases:
+      - args: [[]]
+      - args: [['', ':', ' : ', 'A:', ':5']]
+      - args: [['Café-2:1', 'CAFÉ-2:2', 'café-2:3']]
+      - args: [['A:5', 'a:-5', 'a:2']]
+      - args: [['A:3000000000', 'B:99999999999999999999', 'C:-0']]
+    reference: |
+      using System.Globalization;
+
+      public static class Solution
+      {
+          public static Dictionary<string, long> MergeStock(List<string> movements)
+          {
+              // El comparador decide qué claves son «la misma»: aquí, sin distinguir mayúsculas.
+              var totals = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+              foreach (var movement in movements)
+              {
+                  if (!TryParseMovement(movement, out var sku, out var delta)) continue;
+                  // Si la clave ya existe con otra grafía, el indexador conserva la primera.
+                  totals[sku] = totals.GetValueOrDefault(sku) + delta;
+              }
+              return totals
+                  .Where(entry => entry.Value != 0)
+                  .ToDictionary(entry => entry.Key, entry => entry.Value);
+          }
+
+          static bool TryParseMovement(string movement, out string sku, out long delta)
+          {
+              sku = "";
+              delta = 0;
+              var parts = movement.Split(':');
+              if (parts.Length != 2) return false;
+              sku = parts[0].Trim();
+              return sku.Length > 0
+                  && long.TryParse(parts[1].Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out delta);
+          }
+      }
+content:
+  es:
+    title: Consolidar el stock de varios almacenes
+    instructions: |
+      **Contexto:** cada almacén envía sus movimientos de stock como texto, y cada uno escribe los SKU a su manera: `A-1`, `a-1` o ` A-1 `. El informe actual cuenta `A-1` y `a-1` como productos distintos, y una línea mal formada (`A-1:1,000`) tumba el proceso con una `FormatException`.
+
+      Escribe el método `MergeStock(List<string> movements)` dentro de la clase `Solution`. Devuelve un `Dictionary<string, long>` con el stock neto de cada SKU.
+
+      **Requisitos:**
+
+      1. Cada movimiento tiene la forma `sku:delta`, con **exactamente un** `:`. Quita los espacios de los extremos del SKU y del delta.
+      2. El delta es un entero con signo opcional (`5`, `+3`, `-2`). Ignora las líneas sin SKU, con más o menos de un `:` o con un delta que no sea entero (`1.5`, `1,000`, `x`). No lances excepciones.
+      3. Los SKU se comparan **sin distinguir mayúsculas** (`A-1` y `a-1` son el mismo). La clave del resultado conserva **la primera grafía** que aparece en una línea válida.
+      4. No incluyas los SKU cuyo total neto sea 0.
+
+      - `["A-1:5", "a-1:-2", "B-7:+3"]` → `{ "A-1": 3, "B-7": 3 }`
+    starter: |
+      public static class Solution
+      {
+          // Stock neto por SKU (sin distinguir mayúsculas), ignorando las líneas inválidas.
+          public static Dictionary<string, long> MergeStock(List<string> movements)
+          {
+              return new Dictionary<string, long>();
+          }
+      }
+  en:
+    title: Merge stock from several warehouses
+    instructions: |
+      **Context:** each warehouse sends its stock movements as text, and each one writes SKUs its own way: `A-1`, `a-1` or ` A-1 `. The current report counts `A-1` and `a-1` as different products, and a malformed line (`A-1:1,000`) crashes the job with a `FormatException`.
+
+      Write the method `MergeStock(List<string> movements)` inside the `Solution` class. Return a `Dictionary<string, long>` with the net stock of each SKU.
+
+      **Requirements:**
+
+      1. Each movement has the form `sku:delta`, with **exactly one** `:`. Trim the spaces around the SKU and the delta.
+      2. The delta is an integer with an optional sign (`5`, `+3`, `-2`). Ignore lines without a SKU, with more or fewer than one `:`, or with a delta that is not an integer (`1.5`, `1,000`, `x`). Do not throw exceptions.
+      3. SKUs are compared **case-insensitively** (`A-1` and `a-1` are the same). The result key keeps **the first spelling** that appears in a valid line.
+      4. Leave out SKUs whose net total is 0.
+
+      - `["A-1:5", "a-1:-2", "B-7:+3"]` → `{ "A-1": 3, "B-7": 3 }`
+    starter: |
+      public static class Solution
+      {
+          // Net stock per SKU (case-insensitive), ignoring invalid lines.
+          public static Dictionary<string, long> MergeStock(List<string> movements)
+          {
+              return new Dictionary<string, long>();
+          }
+      }

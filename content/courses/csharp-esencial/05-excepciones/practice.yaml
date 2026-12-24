@@ -1,0 +1,190 @@
+type: CODE
+shared:
+  language: csharp
+  entry: RunJobs
+  signature:
+    params: ['string[]', int]
+    returns: 'string[]'
+  visibleTests:
+    - name: Reintenta los fallos transitorios y no los permanentes
+      args: [['timeout,ok', 'notfound', 'timeout,timeout,timeout,ok'], 3]
+      expected: ['ok:2', 'failed:notfound:1', 'failed:timeout:3']
+    - name: Un proveedor no disponible también es transitorio
+      args: [['unavailable,unavailable,ok', 'invalid', 'ok'], 5]
+      expected: ['ok:3', 'failed:invalid:1', 'ok:1']
+    - name: Un fallo permanente detiene los reintentos
+      args: [['timeout,notfound,ok'], 4]
+      expected: ['failed:notfound:2']
+    - name: Menos de un intento se trata como uno
+      args: [['timeout,ok', 'ok'], 0]
+      expected: ['failed:timeout:1', 'ok:1']
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 8
+        of:
+          type: pick
+          values:
+            - ok
+            - timeout
+            - unavailable
+            - notfound
+            - invalid
+            - 'timeout,ok'
+            - 'unavailable,ok'
+            - 'timeout,unavailable,ok'
+            - 'unavailable,timeout,timeout,ok'
+            - 'timeout,timeout,timeout,timeout,ok'
+            - 'timeout,invalid,ok'
+            - 'unavailable,unavailable,notfound'
+      - type: pick
+        values: [-1, 0, 1, 2, 3, 4, 6]
+    edgeCases:
+      - args: [[], 3]
+      - args: [['timeout', 'unavailable'], 7]
+      - args: [['timeout,timeout,ok', 'timeout,timeout,timeout,ok'], 3]
+      - args: [['unavailable,ok', 'invalid,ok'], 1]
+    reference: |
+      using System.Net;
+
+      public static class Solution
+      {
+          // Simula al proveedor: no lo modifiques.
+          static void CallProvider(string outcome)
+          {
+              switch (outcome)
+              {
+                  case "ok": return;
+                  case "timeout": throw new TimeoutException("El proveedor no respondió a tiempo.");
+                  case "unavailable": throw new HttpRequestException("Servicio no disponible.", null, HttpStatusCode.ServiceUnavailable);
+                  case "notfound": throw new KeyNotFoundException("El cliente no existe.");
+                  default: throw new ArgumentException("Los datos del cobro no son válidos.");
+              }
+          }
+
+          public static List<string> RunJobs(List<string> jobs, long maxAttempts) =>
+              [.. jobs.Select(job => RunJob(job.Split(','), Math.Max(1, maxAttempts)))];
+
+          static string RunJob(string[] outcomes, long maxAttempts)
+          {
+              for (var attempt = 1; ; attempt++)
+              {
+                  var outcome = outcomes[Math.Min(attempt, outcomes.Length) - 1];
+                  try
+                  {
+                      CallProvider(outcome);
+                      return $"ok:{attempt}";
+                  }
+                  catch (Exception ex) when (IsTransient(ex) && attempt < maxAttempts)
+                  {
+                      // Transitorio y quedan intentos: el bucle lo repite.
+                  }
+                  catch (Exception ex)
+                  {
+                      return $"failed:{CodeOf(ex)}:{attempt}";
+                  }
+              }
+          }
+
+          static bool IsTransient(Exception ex) =>
+              ex is TimeoutException or HttpRequestException { StatusCode: HttpStatusCode.ServiceUnavailable };
+
+          static string CodeOf(Exception ex) => ex switch
+          {
+              TimeoutException => "timeout",
+              HttpRequestException => "unavailable",
+              KeyNotFoundException => "notfound",
+              _ => "invalid",
+          };
+      }
+content:
+  es:
+    title: Reintentos de cobro con filtros de excepción
+    instructions: |
+      **Contexto:** el servicio de cobros reintenta **cualquier** error cinco veces. Cuando el cliente no existe, hace cinco llamadas inútiles; y cuando el proveedor se satura, el registro no dice cuántos intentos hubo. Vas a escribir una política que distinga los fallos transitorios de los permanentes.
+
+      Escribe el método `RunJobs(List<string> jobs, long maxAttempts)` dentro de la clase `Solution`. Cada trabajo es una lista separada por comas con lo que ocurre en cada intento: `timeout,ok` falla en el primero y funciona en el segundo. Si hay más intentos que elementos, se repite el último. Llama a `CallProvider` (ya incluida, no la modifiques) una vez por intento: termina con normalidad o lanza una excepción.
+
+      - `timeout` → `TimeoutException` (transitorio)
+      - `unavailable` → `HttpRequestException` con estado 503 (transitorio)
+      - `notfound` → `KeyNotFoundException` (permanente)
+      - `invalid` → `ArgumentException` (permanente)
+
+      **Requisitos:**
+
+      1. Reintenta **solo** los fallos transitorios, hasta un total de `maxAttempts` intentos. Si `maxAttempts` es menor que 1, haz un intento.
+      2. Un fallo permanente termina el trabajo de inmediato.
+      3. Devuelve, en el mismo orden, `ok:<intentos>` o `failed:<resultado>:<intentos>`, con el resultado del último intento.
+      4. Un trabajo fallido no impide ejecutar los siguientes.
+
+      - `["timeout,ok", "notfound", "timeout,timeout,timeout,ok"]` y 3 intentos → `["ok:2", "failed:notfound:1", "failed:timeout:3"]`
+    starter: |
+      using System.Net;
+
+      public static class Solution
+      {
+          // Simula al proveedor: no lo modifiques.
+          static void CallProvider(string outcome)
+          {
+              switch (outcome)
+              {
+                  case "ok": return;
+                  case "timeout": throw new TimeoutException("El proveedor no respondió a tiempo.");
+                  case "unavailable": throw new HttpRequestException("Servicio no disponible.", null, HttpStatusCode.ServiceUnavailable);
+                  case "notfound": throw new KeyNotFoundException("El cliente no existe.");
+                  default: throw new ArgumentException("Los datos del cobro no son válidos.");
+              }
+          }
+
+          // Resultado de cada trabajo: ok:<intentos> o failed:<resultado>:<intentos>.
+          public static List<string> RunJobs(List<string> jobs, long maxAttempts)
+          {
+              return new List<string>();
+          }
+      }
+  en:
+    title: Payment retries with exception filters
+    instructions: |
+      **Context:** the billing service retries **any** error five times. When the customer does not exist, it makes five useless calls; and when the provider is overloaded, the log does not say how many attempts there were. You are going to write a policy that tells transient failures from permanent ones.
+
+      Write the method `RunJobs(List<string> jobs, long maxAttempts)` inside the `Solution` class. Each job is a comma-separated list of what happens on each attempt: `timeout,ok` fails on the first and works on the second. If there are more attempts than elements, the last one repeats. Call `CallProvider` (already included, do not change it) once per attempt: it either finishes normally or throws an exception.
+
+      - `timeout` → `TimeoutException` (transient)
+      - `unavailable` → `HttpRequestException` with status 503 (transient)
+      - `notfound` → `KeyNotFoundException` (permanent)
+      - `invalid` → `ArgumentException` (permanent)
+
+      **Requirements:**
+
+      1. Retry **only** transient failures, up to a total of `maxAttempts` attempts. If `maxAttempts` is less than 1, make one attempt.
+      2. A permanent failure ends the job immediately.
+      3. Return, in the same order, `ok:<attempts>` or `failed:<outcome>:<attempts>`, with the outcome of the last attempt.
+      4. A failed job does not prevent the following ones from running.
+
+      - `["timeout,ok", "notfound", "timeout,timeout,timeout,ok"]` and 3 attempts → `["ok:2", "failed:notfound:1", "failed:timeout:3"]`
+    starter: |
+      using System.Net;
+
+      public static class Solution
+      {
+          // Simulates the provider: do not change it.
+          static void CallProvider(string outcome)
+          {
+              switch (outcome)
+              {
+                  case "ok": return;
+                  case "timeout": throw new TimeoutException("The provider did not respond in time.");
+                  case "unavailable": throw new HttpRequestException("Service unavailable.", null, HttpStatusCode.ServiceUnavailable);
+                  case "notfound": throw new KeyNotFoundException("The customer does not exist.");
+                  default: throw new ArgumentException("The payment data is not valid.");
+              }
+          }
+
+          // Result of each job: ok:<attempts> or failed:<outcome>:<attempts>.
+          public static List<string> RunJobs(List<string> jobs, long maxAttempts)
+          {
+              return new List<string>();
+          }
+      }

@@ -1,0 +1,129 @@
+type: CODE
+shared:
+  language: csharp
+  entry: MonthlyRevenue
+  signature:
+    params: ['string[]']
+    returns: 'map<int>'
+  visibleTests:
+    - name: Suma los pedidos pagados de cada mes
+      args: [['A1,2026-01-15,1000,paid', 'A2,2026-01-20,500,paid', 'A3,2026-02-01,700,paid', 'A4,2026-02-02,900,pending']]
+      expected: { 2026-01: 1500, 2026-02: 700 }
+    - name: De un pedido repetido solo cuenta su primera línea válida
+      args: [['B1,2026-03-01,900,pending', 'B1,2026-03-01,900,paid', 'B2,2026-03-09,300,PAID', 'B2,2026-04-09,300,paid']]
+      expected: { 2026-03: 300 }
+    - name: Las líneas mal formadas se descartan antes que nada
+      args: [['C1,2026-02-30,100,paid', 'C1,2026-05-01,100,paid', 'C2,2026-05-01,-5,paid', 'C3,2026-05-01,abc,paid', 'C4;2026-05-01;100;paid', ' C5 , 2026-05-02 , 250 , paid ']]
+      expected: { 2026-05: 350 }
+    - name: Sin pedidos pagados no hay meses
+      args: [['D1,2026-06-01,100,refunded']]
+      expected: {}
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 16
+        of:
+          type: pick
+          values:
+            - 'A1,2026-01-15,1000,paid'
+            - 'A1,2026-01-15,1000,pending'
+            - 'A2,2026-01-31,500,Paid'
+            - 'A2,2026-02-01,500,paid'
+            - 'A3,2026-02-28,700,paid'
+            - 'A3,2026-02-29,700,paid'
+            - 'A4,2025-12-31,1250,paid'
+            - 'A4,2025-12-31,1250,refunded'
+            - 'A5,2024-02-29,80,paid'
+            - 'A5,2026-13-01,80,paid'
+            - 'A6,2026-3-05,60,paid'
+            - 'A6,2026-03-05,60,paid'
+            - 'A7,2026-03-06,0,paid'
+            - 'A7,2026-03-06,12.5,paid'
+            - ' A8 , 2026-03-07 , 40 , paid '
+            - ',2026-03-07,40,paid'
+            - 'A9,2026-03-07,40'
+            - 'A9,2026-03-07,40,paid,extra'
+    edgeCases:
+      - args: [[]]
+      - args: [['E1,2026-01-01,10,pending', 'E1,2026-01-01,10,paid', 'E1,2026-01-01,10,paid']]
+      - args: [['E1,bad,10,paid', 'E1,2026-01-01,10,paid', 'E1,2026-01-01,99,paid']]
+      - args: [['E1,2026-01-01,3000000000,paid', 'E2,2026-01-02,3000000000,paid']]
+      - args: [['e1,2026-01-01,10,paid', 'E1,2026-01-01,20,paid']]
+    reference: |
+      using System.Globalization;
+
+      public static class Solution
+      {
+          public static Dictionary<string, long> MonthlyRevenue(List<string> lines) =>
+              lines
+                  .Select(Parse)
+                  .OfType<Order>() // descarta los null de las líneas mal formadas
+                  .DistinctBy(order => order.Id) // antes de filtrar por estado: manda la primera línea
+                  .Where(order => order.Status.Equals("paid", StringComparison.OrdinalIgnoreCase))
+                  .GroupBy(order => order.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture))
+                  .ToDictionary(month => month.Key, month => month.Sum(order => order.Cents));
+
+          static Order? Parse(string line)
+          {
+              var fields = line.Split(',', StringSplitOptions.TrimEntries);
+              return fields is [{ Length: > 0 } id, var day, var amount, var status]
+                  && DateOnly.TryParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+                  && long.TryParse(amount, NumberStyles.None, CultureInfo.InvariantCulture, out var cents)
+                  && cents > 0
+                      ? new Order(id, date, cents, status)
+                      : null;
+          }
+      }
+
+      sealed record Order(string Id, DateOnly Date, long Cents, string Status);
+content:
+  es:
+    title: Ingresos mensuales con LINQ
+    instructions: |
+      **Contexto:** la exportación de pedidos repite líneas cuando un pedido cambia de estado, y el informe de ingresos los cuenta dos veces. Además, una fecha imposible (`2026-02-30`) sumó dinero en febrero, porque el código anterior solo recortaba los siete primeros caracteres.
+
+      Escribe el método `MonthlyRevenue(List<string> lines)` dentro de la clase `Solution`. Devuelve un `Dictionary<string, long>` con los céntimos ingresados en cada mes (`yyyy-MM`).
+
+      **Requisitos, en este orden:**
+
+      1. Cada línea es `id,fecha,centimos,estado`. Quita los espacios de los extremos de cada campo y descarta la línea si no tiene exactamente 4 campos, si el id está vacío, si la fecha no es un día real con formato `yyyy-MM-dd` o si los céntimos no son un entero mayor que 0 escrito solo con dígitos.
+      2. De las líneas válidas con el mismo id (distinguiendo mayúsculas), quédate solo con **la primera**, tenga el estado que tenga.
+      3. De las que quedan, cuenta solo las de estado `paid`, sin distinguir mayúsculas.
+      4. Suma los céntimos por mes. Los meses sin pedidos pagados no aparecen.
+
+      - `["B1,2026-03-01,900,pending", "B1,2026-03-01,900,paid", "B2,2026-03-09,300,PAID"]` → `{ "2026-03": 300 }`
+    starter: |
+      public static class Solution
+      {
+          // Céntimos ingresados por mes: líneas válidas → primera de cada id → pagadas → suma.
+          public static Dictionary<string, long> MonthlyRevenue(List<string> lines)
+          {
+              return new Dictionary<string, long>();
+          }
+      }
+  en:
+    title: Monthly revenue with LINQ
+    instructions: |
+      **Context:** the order export repeats lines when an order changes status, and the revenue report counts those orders twice. On top of that, an impossible date (`2026-02-30`) added money to February, because the previous code just cut the first seven characters.
+
+      Write the method `MonthlyRevenue(List<string> lines)` inside the `Solution` class. Return a `Dictionary<string, long>` with the cents earned in each month (`yyyy-MM`).
+
+      **Requirements, in this order:**
+
+      1. Each line is `id,date,cents,status`. Trim the spaces around each field and discard the line if it does not have exactly 4 fields, if the id is empty, if the date is not a real day in `yyyy-MM-dd` format, or if the cents are not an integer greater than 0 written with digits only.
+      2. Among valid lines with the same id (case-sensitive), keep only **the first one**, whatever its status.
+      3. From what remains, count only the ones with status `paid`, case-insensitively.
+      4. Add up the cents by month. Months without paid orders do not appear.
+
+      - `["B1,2026-03-01,900,pending", "B1,2026-03-01,900,paid", "B2,2026-03-09,300,PAID"]` → `{ "2026-03": 300 }`
+    starter: |
+      public static class Solution
+      {
+          // Cents earned per month: valid lines → first of each id → paid → sum.
+          public static Dictionary<string, long> MonthlyRevenue(List<string> lines)
+          {
+              return new Dictionary<string, long>();
+          }
+      }

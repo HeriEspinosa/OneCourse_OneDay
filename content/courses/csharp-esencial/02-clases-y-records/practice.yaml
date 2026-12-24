@@ -1,0 +1,347 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Elegir el tipo correcto para el dominio
+    intro: Revisas el modelo de dominio de una tienda. Decide entre class, record y struct, predice qué se comparte y qué se copia, y detecta errores de compilación.
+    itemsPerAttempt: 10
+    items:
+      - id: class-equality
+        kind: single
+        prompt: 'Dos objetos de `class Address` tienen la misma calle y la misma ciudad, pero se crearon con dos `new`. La clase no redefine la igualdad. ¿Qué devuelve `a == b`?'
+        options:
+          - text: '`false`, porque en una clase `==` compara si son el mismo objeto.'
+            correct: true
+          - text: '`true`, porque todos los campos tienen el mismo valor.'
+          - text: 'No compila, porque las clases no admiten `==`.'
+          - text: '`true` la primera vez y `false` después de modificar uno.'
+        explanation: 'Por defecto, una clase se compara por referencia. Si la igualdad debe depender de los datos, lo natural es un `record`.'
+      - id: record-list
+        kind: single
+        prompt: '`record Cart(string Id, List<string> Skus)`. Creas dos carritos con el mismo `Id` y dos listas distintas con los mismos SKU. ¿Qué devuelve `c1 == c2`?'
+        options:
+          - text: '`false`, porque `List<T>` se compara por referencia.'
+            correct: true
+          - text: '`true`, porque un record compara todo su contenido en profundidad.'
+          - text: 'No compila, porque un record no puede contener listas.'
+          - text: '`true`, siempre que las listas tengan el mismo orden.'
+        explanation: 'El record compara cada miembro con la igualdad de su propio tipo, y la de `List<T>` es por referencia. Para comparar el contenido, define tu propia igualdad o usa un tipo de colección que lo haga.'
+      - id: with-result
+        kind: single
+        prompt: 'Con `var b = a with { Name = "y" }`, donde `a` es `record Tagged(string Name, List<string> Tags)`, ejecutas `b.Tags.Add("nuevo")`. ¿Qué pasa con `a`?'
+        options:
+          - text: '`a.Tags` también contiene "nuevo": la copia es superficial.'
+            correct: true
+          - text: 'Nada: `with` copia también la lista.'
+          - text: 'Se lanza una excepción, porque los records son inmutables.'
+          - text: '`a.Name` pasa a valer "y".'
+        explanation: '`with` copia los campos, y el campo `Tags` es una referencia. Las dos instancias apuntan a la misma lista. Una colección inmutable evita el problema.'
+      - id: list-struct
+        kind: single
+        prompt: '`Point` es un `struct` con un campo público `X`. ¿Por qué `points[0].X = 5` no compila cuando `points` es una `List<Point>`?'
+        options:
+          - text: 'Porque `points[0]` devuelve una copia y el cambio se perdería.'
+            correct: true
+          - text: 'Porque los campos de un struct son siempre de solo lectura.'
+          - text: 'Porque `List<T>` no puede contener structs.'
+          - text: 'Porque falta declarar la lista como `readonly`.'
+        explanation: 'Es el error CS1612: el indexador devuelve una copia, que no es una variable. Se corrige con `points[0] = new Point { X = 5 }` y, mejor aún, con un `readonly struct`.'
+      - id: record-struct-mutable
+        kind: single
+        prompt: 'Declaras `record struct Money(long Cents, string Currency)`. ¿Compila `m.Cents = 0` si `m` es una variable local?'
+        options:
+          - text: 'Sí: en un `record struct` las propiedades posicionales son modificables; hace falta `readonly`.'
+            correct: true
+          - text: 'No: las propiedades posicionales de cualquier record son `init`.'
+          - text: 'No: los structs no pueden tener propiedades modificables.'
+          - text: 'Sí, pero solo dentro de un método del propio `Money`.'
+        explanation: 'En un `record` (clase), las propiedades posicionales son `init`. En un `record struct` tienen `set`. Con `readonly record struct` vuelven a ser inmutables.'
+      - id: choose-entity
+        kind: single
+        prompt: 'Un `Order` cambia de estado, tiene un `Id` y dos pedidos con los mismos artículos son pedidos distintos. ¿Qué tipo eliges?'
+        options:
+          - text: '`class`, porque importa la identidad y su estado evoluciona.'
+            correct: true
+          - text: '`record`, porque genera la igualdad automáticamente.'
+          - text: '`struct`, para que cada pedido tenga su propia copia.'
+          - text: '`readonly record struct`, por rendimiento.'
+        explanation: 'Una entidad se distingue por quién es, no por sus datos actuales. La igualdad por valor de un record confundiría dos pedidos iguales en contenido, y un struct perdería cambios al copiarse.'
+      - id: choose-value
+        kind: single
+        prompt: 'Necesitas detectar direcciones duplicadas con un `HashSet`. Una dirección se define solo por su calle, ciudad y código postal. ¿Qué eliges?'
+        options:
+          - text: '`record Address(string Street, string City, string PostalCode)`.'
+            correct: true
+          - text: 'Una `class` con propiedades `get; set;` y sin redefinir la igualdad.'
+          - text: 'Un `string` con los tres campos concatenados.'
+          - text: 'Una `class` con un `Guid` generado al crear cada dirección.'
+        explanation: 'El record genera `Equals` y `GetHashCode` por valor, que es justo lo que usa `HashSet`. Concatenar textos confunde campos, y un `Guid` haría distintas todas las direcciones.'
+      - id: default-struct
+        kind: single
+        prompt: '`readonly record struct Money(long Cents, string Currency)` valida la moneda en su constructor. ¿Qué contiene un elemento de `new Money[3]`?'
+        options:
+          - text: '`Cents` a 0 y `Currency` a null: el constructor no se ejecuta.'
+            correct: true
+          - text: 'Null, hasta que asignes un valor.'
+          - text: 'Un `Money` creado con el constructor y argumentos vacíos.'
+          - text: 'No compila: un array de structs exige valores iniciales.'
+        explanation: 'Los elementos de un array de structs nacen con su valor por defecto, sin pasar por ningún constructor. Por eso un struct debe tolerar que sus campos estén a cero o null.'
+      - id: encapsulate-list
+        kind: single
+        prompt: '`Order` debe garantizar que toda línea tenga cantidad positiva. ¿Qué diseño lo cumple?'
+        options:
+          - text: 'Lista privada, `IReadOnlyList<OrderLine> Lines` y un método `AddLine` que valida.'
+            correct: true
+          - text: '`public List<OrderLine> Lines { get; set; }` y un comentario con la regla.'
+          - text: '`public List<OrderLine> Lines { get; }`, que ya es de solo lectura.'
+          - text: 'Convertir `Order` en un record para que sea inmutable.'
+        explanation: 'Una propiedad sin `set` impide cambiar la lista por otra, pero no impide llamar a `Lines.Add(…)`. Solo el método controla qué entra en la lista.'
+      - id: required-init
+        kind: single
+        prompt: '`public required string Id { get; init; }`. ¿Qué garantiza esta declaración?'
+        options:
+          - text: 'Que quien crea el objeto debe asignar `Id` y que después no se puede cambiar.'
+            correct: true
+          - text: 'Que `Id` nunca será un texto vacío.'
+          - text: 'Que `Id` se genera automáticamente si no se indica.'
+          - text: 'Que `Id` solo se puede leer desde dentro de la clase.'
+        explanation: '`required` provoca el error CS9035 si falta la asignación, e `init` provoca CS8852 si se intenta cambiar después. Ninguno de los dos valida el contenido: un texto vacío pasa.'
+      - id: primary-ctor
+        kind: single
+        prompt: '`class PriceService(decimal rate) { … }`. Desde otra clase escribes `service.rate`. ¿Qué ocurre?'
+        options:
+          - text: 'No compila: en una clase, el parámetro no genera una propiedad pública.'
+            correct: true
+          - text: 'Devuelve la tarifa, igual que en un record posicional.'
+          - text: 'Devuelve siempre 0, porque el parámetro ya no existe.'
+          - text: 'Compila solo si la clase es `sealed`.'
+        explanation: 'En una clase, los parámetros del constructor primario solo están disponibles dentro de ella. Es en los records donde cada parámetro genera además una propiedad pública.'
+      - id: which-struct
+        kind: multiple
+        prompt: '¿Cuáles de estos tipos son buenos candidatos a `readonly struct`?'
+        options:
+          - text: 'Una coordenada con dos `float`.'
+            correct: true
+          - text: 'Un rango de fechas con dos `DateOnly`.'
+            correct: true
+          - text: 'Un cliente con historial, direcciones y preferencias.'
+          - text: 'Un pedido que cambia de estado varias veces.'
+        explanation: 'Los structs convienen a valores pequeños e inmutables. Un cliente o un pedido tienen identidad, muchos campos y cambios de estado: son clases.'
+      - id: which-generated
+        kind: multiple
+        prompt: '¿Qué genera el compilador para `record Address(string Street, string City)`?'
+        options:
+          - text: 'Igualdad por valor con `Equals` y `==`.'
+            correct: true
+          - text: 'Un `ToString` que muestra las propiedades.'
+            correct: true
+          - text: 'Soporte para copiar con `with`.'
+            correct: true
+          - text: 'Validación de que los textos no estén vacíos.'
+          - text: 'Copia profunda de las colecciones que contenga.'
+        explanation: 'El record ahorra código repetitivo de igualdad, texto y copia. La validación del contenido y la copia de las colecciones internas siguen siendo cosa tuya.'
+      - id: fill-with
+        kind: fill
+        prompt: 'Completa para crear una copia del record con otra ciudad: `var moved = address ____ { City = "Lugo" };`'
+        accept: ['with']
+        explanation: 'La expresión `with` copia el record y cambia solo las propiedades indicadas. El original queda intacto.'
+      - id: fill-sealed
+        kind: fill
+        prompt: 'La palabra clave que impide que otras clases hereden de `Order` es `____`.'
+        accept: ['sealed']
+        explanation: 'Con `sealed class Order`, heredar produce el error CS0509. Es una buena opción por defecto para las clases que no se diseñaron para la herencia.'
+      - id: with-order
+        kind: order
+        prompt: 'Ordena lo que ocurre al ejecutar `var b = a with { City = "Lugo" };`.'
+        steps:
+          - 'Se crea una copia superficial del objeto `a`'
+          - 'Se asigna "Lugo" a la propiedad `City` de la copia'
+          - 'La variable `b` recibe la referencia a la copia'
+        explanation: 'Primero se clona y después se inicializan las propiedades indicadas sobre el clon. En ningún momento se modifica `a`.'
+      - id: decide-order
+        kind: order
+        prompt: 'Ordena los pasos para elegir el tipo de un concepto nuevo del dominio.'
+        steps:
+          - 'Preguntar si dos con los mismos datos son el mismo'
+          - 'Elegir `class` o `record` según esa respuesta'
+          - 'Proteger el estado con propiedades `init` y listas privadas'
+          - 'Medir y, si es un valor pequeño y compensa, pasarlo a `readonly record struct`'
+        explanation: 'La igualdad decide entre entidad y valor, y sobre esa base se protege el estado. El struct es una optimización posterior que se justifica midiendo.'
+      - id: mutable-key
+        kind: truefalse
+        prompt: 'Si añades a un `HashSet` un record con una propiedad `set` y después cambias esa propiedad, `Contains` seguirá encontrándolo sin problemas.'
+        answer: false
+        explanation: 'El hash se calculó con el valor antiguo, y la igualdad por valor hace que cambie con los datos. El conjunto lo busca en otro sitio y `Contains` devuelve `false`. Usa solo tipos inmutables como claves.'
+  en:
+    title: Choosing the right type for the domain
+    intro: You are reviewing the domain model of a store. Decide between class, record and struct, predict what is shared and what is copied, and spot compile errors.
+    itemsPerAttempt: 10
+    items:
+      - id: class-equality
+        kind: single
+        prompt: 'Two `class Address` objects have the same street and city, but were created with two `new` expressions. The class does not override equality. What does `a == b` return?'
+        options:
+          - text: '`false`, because in a class `==` checks whether they are the same object.'
+            correct: true
+          - text: '`true`, because every field has the same value.'
+          - text: 'It does not compile, because classes do not support `==`.'
+          - text: '`true` the first time and `false` after modifying one of them.'
+        explanation: 'By default, a class is compared by reference. If equality must depend on the data, a `record` is the natural choice.'
+      - id: record-list
+        kind: single
+        prompt: '`record Cart(string Id, List<string> Skus)`. You create two carts with the same `Id` and two different lists holding the same SKUs. What does `c1 == c2` return?'
+        options:
+          - text: '`false`, because `List<T>` is compared by reference.'
+            correct: true
+          - text: '`true`, because a record compares all its content in depth.'
+          - text: 'It does not compile, because a record cannot contain lists.'
+          - text: '`true`, as long as the lists have the same order.'
+        explanation: 'The record compares each member using the equality of its own type, and for `List<T>` that is by reference. To compare the content, define your own equality or use a collection type that does it.'
+      - id: with-result
+        kind: single
+        prompt: 'With `var b = a with { Name = "y" }`, where `a` is a `record Tagged(string Name, List<string> Tags)`, you run `b.Tags.Add("new")`. What happens to `a`?'
+        options:
+          - text: '`a.Tags` also contains "new": the copy is shallow.'
+            correct: true
+          - text: 'Nothing: `with` copies the list too.'
+          - text: 'An exception is thrown, because records are immutable.'
+          - text: '`a.Name` becomes "y".'
+        explanation: '`with` copies the fields, and the `Tags` field is a reference. Both instances point to the same list. An immutable collection avoids the problem.'
+      - id: list-struct
+        kind: single
+        prompt: '`Point` is a `struct` with a public field `X`. Why does `points[0].X = 5` fail to compile when `points` is a `List<Point>`?'
+        options:
+          - text: 'Because `points[0]` returns a copy and the change would be lost.'
+            correct: true
+          - text: 'Because the fields of a struct are always read-only.'
+          - text: 'Because `List<T>` cannot contain structs.'
+          - text: 'Because the list must be declared as `readonly`.'
+        explanation: 'This is error CS1612: the indexer returns a copy, which is not a variable. Fix it with `points[0] = new Point { X = 5 }` or, better still, with a `readonly struct`.'
+      - id: record-struct-mutable
+        kind: single
+        prompt: 'You declare `record struct Money(long Cents, string Currency)`. Does `m.Cents = 0` compile if `m` is a local variable?'
+        options:
+          - text: 'Yes: in a `record struct` the positional properties are mutable; `readonly` is needed.'
+            correct: true
+          - text: 'No: the positional properties of any record are `init`.'
+          - text: 'No: structs cannot have mutable properties.'
+          - text: 'Yes, but only inside a method of `Money` itself.'
+        explanation: 'In a `record` (class), positional properties are `init`. In a `record struct` they have `set`. With `readonly record struct` they are immutable again.'
+      - id: choose-entity
+        kind: single
+        prompt: 'An `Order` changes state, has an `Id`, and two orders with the same items are different orders. Which type do you choose?'
+        options:
+          - text: '`class`, because identity matters and its state evolves.'
+            correct: true
+          - text: '`record`, because it generates equality automatically.'
+          - text: '`struct`, so that each order has its own copy.'
+          - text: '`readonly record struct`, for performance.'
+        explanation: 'An entity is told apart by who it is, not by its current data. The value equality of a record would confuse two orders with the same content, and a struct would lose changes when copied.'
+      - id: choose-value
+        kind: single
+        prompt: 'You need to detect duplicate addresses with a `HashSet`. An address is defined only by its street, city and postal code. What do you choose?'
+        options:
+          - text: '`record Address(string Street, string City, string PostalCode)`.'
+            correct: true
+          - text: 'A `class` with `get; set;` properties and no equality override.'
+          - text: 'A `string` with the three fields concatenated.'
+          - text: 'A `class` with a `Guid` generated when each address is created.'
+        explanation: 'The record generates `Equals` and `GetHashCode` by value, which is exactly what `HashSet` uses. Concatenating text mixes up fields, and a `Guid` would make every address different.'
+      - id: default-struct
+        kind: single
+        prompt: '`readonly record struct Money(long Cents, string Currency)` validates the currency in its constructor. What does an element of `new Money[3]` contain?'
+        options:
+          - text: '`Cents` set to 0 and `Currency` set to null: the constructor does not run.'
+            correct: true
+          - text: 'Null, until you assign a value.'
+          - text: 'A `Money` created by the constructor with empty arguments.'
+          - text: 'It does not compile: an array of structs requires initial values.'
+        explanation: 'The elements of an array of structs start with their default value, without going through any constructor. That is why a struct must tolerate fields that are zero or null.'
+      - id: encapsulate-list
+        kind: single
+        prompt: '`Order` must guarantee that every line has a positive quantity. Which design achieves it?'
+        options:
+          - text: 'A private list, `IReadOnlyList<OrderLine> Lines` and an `AddLine` method that validates.'
+            correct: true
+          - text: '`public List<OrderLine> Lines { get; set; }` and a comment stating the rule.'
+          - text: '`public List<OrderLine> Lines { get; }`, which is already read-only.'
+          - text: 'Turning `Order` into a record so that it becomes immutable.'
+        explanation: 'A property without `set` prevents replacing the list with another one, but it does not prevent calling `Lines.Add(…)`. Only the method controls what goes into the list.'
+      - id: required-init
+        kind: single
+        prompt: '`public required string Id { get; init; }`. What does this declaration guarantee?'
+        options:
+          - text: 'That whoever creates the object must set `Id` and that it cannot change afterwards.'
+            correct: true
+          - text: 'That `Id` will never be an empty string.'
+          - text: 'That `Id` is generated automatically if it is not given.'
+          - text: 'That `Id` can only be read from inside the class.'
+        explanation: '`required` causes error CS9035 if the assignment is missing, and `init` causes CS8852 if you try to change it later. Neither validates the content: an empty string gets through.'
+      - id: primary-ctor
+        kind: single
+        prompt: '`class PriceService(decimal rate) { … }`. From another class you write `service.rate`. What happens?'
+        options:
+          - text: 'It does not compile: in a class, the parameter does not generate a public property.'
+            correct: true
+          - text: 'It returns the rate, just like in a positional record.'
+          - text: 'It always returns 0, because the parameter no longer exists.'
+          - text: 'It compiles only if the class is `sealed`.'
+        explanation: 'In a class, primary constructor parameters are only available inside it. Records are the ones where each parameter also generates a public property.'
+      - id: which-struct
+        kind: multiple
+        prompt: 'Which of these types are good candidates for a `readonly struct`?'
+        options:
+          - text: 'A coordinate with two `float` values.'
+            correct: true
+          - text: 'A date range with two `DateOnly` values.'
+            correct: true
+          - text: 'A customer with history, addresses and preferences.'
+          - text: 'An order that changes state several times.'
+        explanation: 'Structs suit small, immutable values. A customer or an order has identity, many fields and state changes: those are classes.'
+      - id: which-generated
+        kind: multiple
+        prompt: 'What does the compiler generate for `record Address(string Street, string City)`?'
+        options:
+          - text: 'Value equality with `Equals` and `==`.'
+            correct: true
+          - text: 'A `ToString` that shows the properties.'
+            correct: true
+          - text: 'Support for copying with `with`.'
+            correct: true
+          - text: 'Validation that the strings are not empty.'
+          - text: 'A deep copy of any collections it contains.'
+        explanation: 'The record saves repetitive code for equality, text and copying. Validating the content and copying inner collections is still up to you.'
+      - id: fill-with
+        kind: fill
+        prompt: 'Complete the code to create a copy of the record with another city: `var moved = address ____ { City = "Lugo" };`'
+        accept: ['with']
+        explanation: 'The `with` expression copies the record and changes only the given properties. The original stays intact.'
+      - id: fill-sealed
+        kind: fill
+        prompt: 'The keyword that prevents other classes from inheriting from `Order` is `____`.'
+        accept: ['sealed']
+        explanation: 'With `sealed class Order`, inheriting causes error CS0509. It is a good default for classes that were not designed for inheritance.'
+      - id: with-order
+        kind: order
+        prompt: 'Order what happens when `var b = a with { City = "Lugo" };` runs.'
+        steps:
+          - 'A shallow copy of object `a` is created'
+          - '"Lugo" is assigned to the `City` property of the copy'
+          - 'Variable `b` receives the reference to the copy'
+        explanation: 'First the object is cloned, then the given properties are initialized on the clone. `a` is never modified.'
+      - id: decide-order
+        kind: order
+        prompt: 'Order the steps to choose the type of a new domain concept.'
+        steps:
+          - 'Ask whether two with the same data are the same one'
+          - 'Choose `class` or `record` based on that answer'
+          - 'Protect the state with `init` properties and private lists'
+          - 'Measure and, if it is a small value and pays off, move it to a `readonly record struct`'
+        explanation: 'Equality decides between entity and value, and the state is protected on that basis. The struct is a later optimization that must be justified by measuring.'
+      - id: mutable-key
+        kind: truefalse
+        prompt: 'If you add a record with a `set` property to a `HashSet` and then change that property, `Contains` will still find it without problems.'
+        answer: false
+        explanation: 'The hash was computed with the old value, and value equality makes it change with the data. The set looks for it elsewhere and `Contains` returns `false`. Use only immutable types as keys.'

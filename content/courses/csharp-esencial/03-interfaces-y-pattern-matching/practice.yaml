@@ -1,0 +1,154 @@
+type: CODE
+shared:
+  language: csharp
+  entry: ShippingQuotes
+  signature:
+    params: ['string[]']
+    returns: 'int[]'
+  visibleTests:
+    - name: Cartas en los límites de cada tramo
+      args: [['letter:20', 'letter:21', 'letter:500', 'letter:501']]
+      expected: [90, 250, 250, -1]
+    - name: Cajas con kilos empezados y recargo por frágil
+      args: [['box:2000', 'box:2001', 'box:3500:fragile']]
+      expected: [600, 750, 1200]
+    - name: Palés y límites de peso
+      args: [['pallet:200', 'pallet:1001', 'box:30001']]
+      expected: [5100, -1, -1]
+    - name: Los envíos mal formados se rechazan
+      args: [['letter:0', 'envelope:10', 'letter:10:fragile', 'box:abc', 'box:500:urgent', '']]
+      expected: [-1, -1, -1, -1, -1, -1]
+  hidden:
+    count: 12
+    args:
+      - type: array
+        minLength: 0
+        maxLength: 10
+        of:
+          type: pick
+          values:
+            - 'letter:1'
+            - 'letter:20'
+            - 'letter:350'
+            - 'letter:501'
+            - 'letter:20:fragile'
+            - 'box:750'
+            - 'box:2000:fragile'
+            - 'box:2999'
+            - 'box:3000'
+            - 'box:3001:fragile'
+            - 'box:30000'
+            - 'box:30001:fragile'
+            - 'box:-5'
+            - 'box:'
+            - 'pallet:1'
+            - 'pallet:1000'
+            - 'pallet:80:fragile'
+            - 'crate:10'
+    edgeCases:
+      - args: [[]]
+      - args: [['box:30000:fragile', 'box:29001', 'box:2001:fragile', 'box:1']]
+      - args: [['box:500:fragile:fragile', 'box::fragile', 'letter', ':20', 'pallet:0']]
+      - args: [['box:99999999999', 'pallet:99999999999', 'letter:99999999999']]
+    reference: |
+      using System.Globalization;
+
+      public static class Solution
+      {
+          const long Rejected = -1;
+
+          public static List<long> ShippingQuotes(List<string> parcels) =>
+              [.. parcels.Select(text => Parse(text) is { } parcel ? Quote(parcel) : Rejected)];
+
+          // Patrones de lista: describen la forma exacta del texto ya separado.
+          static Parcel? Parse(string text) => text.Split(':') switch
+          {
+              ["letter", var grams] when Weight(grams) is int w => new Letter(w),
+              ["box", var grams] when Weight(grams) is int w => new Box(w, Fragile: false),
+              ["box", var grams, "fragile"] when Weight(grams) is int w => new Box(w, Fragile: true),
+              ["pallet", var kilos] when Weight(kilos) is int w => new Pallet(w),
+              _ => null,
+          };
+
+          static int? Weight(string text) =>
+              int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value > 0
+                  ? value
+                  : null;
+
+          static long Quote(Parcel parcel) => parcel switch
+          {
+              Letter { Grams: <= 20 } => 90,
+              Letter { Grams: <= 500 } => 250,
+              Letter => Rejected,
+              Box { Grams: > 30_000 } => Rejected,
+              Box box => 600 + StartedKilosOver2(box.Grams) * 150 + (box.Fragile ? 300 : 0),
+              Pallet { Kilos: <= 1000 } pallet => 4500 + 3 * pallet.Kilos,
+              Pallet => Rejected,
+          };
+
+          // Redondeo hacia arriba con enteros: 1 g por encima de 2 kg ya cuenta como un kilo.
+          static int StartedKilosOver2(int grams) => Math.Max(0, (grams - 2000 + 999) / 1000);
+      }
+
+      // Jerarquía cerrada: el compilador sabe que no hay más variantes y exige cubrirlas todas.
+      closed record Parcel;
+      sealed record Letter(int Grams) : Parcel;
+      sealed record Box(int Grams, bool Fragile) : Parcel;
+      sealed record Pallet(int Kilos) : Parcel;
+content:
+  es:
+    title: Tarifas de envío con patrones
+    instructions: |
+      **Contexto:** el cálculo de tarifas de la empresa de paquetería es una cadena de `if` anidados de 200 líneas. Cada cambio de tarifa rompe un tramo distinto, y una carta marcada como frágil se acaba cobrando como caja. Vas a reescribirlo con records y una `switch` expression.
+
+      Escribe el método `ShippingQuotes(List<string> parcels)` dentro de la clase `Solution`. Devuelve un `List<long>` con el precio en céntimos de cada envío, en el mismo orden, o `-1` si se rechaza.
+
+      **Tarifas:**
+
+      1. `letter:<gramos>` — hasta 20 g, 90; hasta 500 g, 250; más peso, rechazada.
+      2. `box:<gramos>` — hasta 2000 g, 600. Por encima, se suman 150 **por cada kilo empezado** que pase de 2 kg (2001 g ya paga uno). Más de 30000 g, rechazada.
+      3. `box:<gramos>:fragile` — igual que la anterior, más 300 de recargo.
+      4. `pallet:<kilos>` — 4500 más 3 por cada kilo. Más de 1000 kg, rechazado.
+
+      **Se rechaza** (`-1`) cualquier otra forma: un tipo desconocido, un peso que no sea un entero mayor que 0, campos de más o `fragile` en algo que no sea una caja. Los límites están incluidos en su tramo. No lances excepciones.
+
+      - `["box:2000", "box:2001", "box:3500:fragile"]` → `[600, 750, 1200]`
+    starter: |
+      public static class Solution
+      {
+          // Precio en céntimos de cada envío, o -1 si se rechaza.
+          public static List<long> ShippingQuotes(List<string> parcels)
+          {
+              return new List<long>();
+          }
+      }
+
+      // Declara aquí tus records: Letter, Box, Pallet…
+  en:
+    title: Shipping rates with patterns
+    instructions: |
+      **Context:** the parcel company's rate calculation is a 200-line chain of nested `if` statements. Every rate change breaks a different bracket, and a letter marked as fragile ends up being charged as a box. You are going to rewrite it with records and a `switch` expression.
+
+      Write the method `ShippingQuotes(List<string> parcels)` inside the `Solution` class. Return a `List<long>` with the price in cents of each parcel, in the same order, or `-1` if it is rejected.
+
+      **Rates:**
+
+      1. `letter:<grams>` — up to 20 g, 90; up to 500 g, 250; heavier, rejected.
+      2. `box:<grams>` — up to 2000 g, 600. Above that, add 150 **for each started kilo** over 2 kg (2001 g already pays for one). Over 30000 g, rejected.
+      3. `box:<grams>:fragile` — same as above, plus a 300 surcharge.
+      4. `pallet:<kilos>` — 4500 plus 3 for each kilo. Over 1000 kg, rejected.
+
+      Any other shape is **rejected** (`-1`): an unknown kind, a weight that is not an integer greater than 0, extra fields, or `fragile` on anything other than a box. Limits belong to their bracket. Do not throw exceptions.
+
+      - `["box:2000", "box:2001", "box:3500:fragile"]` → `[600, 750, 1200]`
+    starter: |
+      public static class Solution
+      {
+          // Price in cents of each parcel, or -1 if it is rejected.
+          public static List<long> ShippingQuotes(List<string> parcels)
+          {
+              return new List<long>();
+          }
+      }
+
+      // Declare your records here: Letter, Box, Pallet…

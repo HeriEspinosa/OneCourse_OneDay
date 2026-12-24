@@ -1,0 +1,353 @@
+type: QUIZ
+settings:
+  passThreshold: 0.8
+  minTimeSec: 90
+content:
+  es:
+    title: Diagnóstico de código asíncrono
+    intro: Revisas una API de ASP.NET Core que se satura con poca CPU. Predice tiempos, encuentra errores que se pierden y elige la herramienta adecuada en cada caso.
+    itemsPerAttempt: 10
+    items:
+      - id: sequential-time
+        kind: single
+        prompt: 'Tres llamadas independientes tardan 300 ms cada una. El código hace `await A(); await B(); await C();`. ¿Cuánto tarda y cómo lo mejoras?'
+        options:
+          - text: 'Unos 900 ms; con las tres tareas iniciadas y `Task.WhenAll`, unos 300 ms.'
+            correct: true
+          - text: 'Unos 300 ms; `await` ya las ejecuta a la vez.'
+          - text: 'Unos 900 ms; con `.Result` en cada una, unos 300 ms.'
+          - text: 'Unos 900 ms; no se puede mejorar sin más CPU.'
+        explanation: 'Con `await` en cada línea, la siguiente llamada no empieza hasta que termina la anterior. Si primero se crean las tres tareas, las esperas se solapan.'
+      - id: result-pool
+        kind: single
+        prompt: 'En ASP.NET Core, un servicio usa `GetOrdersAsync(id).Result`. Con 200 usuarios, las peticiones se encolan con la CPU al 10 %. ¿Por qué?'
+        options:
+          - text: 'Cada `.Result` bloquea un hilo mientras espera, y se agotan los disponibles.'
+            correct: true
+          - text: '`.Result` ejecuta la consulta dos veces.'
+          - text: 'La base de datos necesita más índices.'
+          - text: 'El recolector de basura detiene la aplicación.'
+        explanation: 'CPU baja y peticiones encoladas son el síntoma típico del agotamiento de hilos: están ocupados esperando. Con `await` de principio a fin, el hilo se libera durante la espera.'
+      - id: async-void
+        kind: single
+        prompt: '`async void Notify()` lanza una excepción después de un `await`. Quien lo llama lo envuelve en `try`/`catch`. En una aplicación de consola, ¿qué ocurre?'
+        options:
+          - text: 'El `catch` no la captura y el proceso termina.'
+            correct: true
+          - text: 'El `catch` la captura con normalidad.'
+          - text: 'La excepción se ignora y todo sigue.'
+          - text: 'No compila: `async` exige devolver `Task`.'
+        explanation: 'Sin una `Task`, no hay nada donde guardar el error ni nada que esperar: la excepción queda sin controlar. Devuelve `Task` y espérala.'
+      - id: whenall-order
+        kind: single
+        prompt: '`await Task.WhenAll(tareas)` con tres `Task<string>`: la primera tarda 60 ms, la segunda 10 y la tercera 30. ¿En qué orden llegan los resultados?'
+        options:
+          - text: 'En el orden de la lista: primera, segunda y tercera.'
+            correct: true
+          - text: 'En el orden en que terminan: segunda, tercera y primera.'
+          - text: 'En un orden que cambia en cada ejecución.'
+          - text: 'Solo llega el de la más rápida.'
+        explanation: '`WhenAll` devuelve un array con la misma posición que cada tarea. Para tratar los resultados según terminan existe `Task.WhenEach`; para quedarse con la primera, `Task.WhenAny`.'
+      - id: whenall-errors
+        kind: single
+        prompt: 'Dos de las cinco tareas de un `Task.WhenAll` fallan. ¿Qué recibe el `catch` que rodea al `await`?'
+        options:
+          - text: 'Una sola de las excepciones; todas están en la propiedad `Exception` de la tarea combinada.'
+            correct: true
+          - text: 'Una `AggregateException` con las dos.'
+          - text: 'Nada: las tareas que terminan bien ocultan los fallos.'
+          - text: 'Dos ejecuciones del `catch`, una por fallo.'
+        explanation: '`await` relanza una excepción, no el conjunto. Si necesitas todas, guarda la tarea de `WhenAll` en una variable y consulta `Exception.InnerExceptions`.'
+      - id: lock-await
+        kind: single
+        prompt: 'Necesitas que solo una petición a la vez renueve un token de acceso con una llamada HTTP. `lock (gate) { await RenewAsync(); }` no compila. ¿Qué usas?'
+        options:
+          - text: '`SemaphoreSlim(1)` con `await WaitAsync()` y `Release()` en un `finally`.'
+            correct: true
+          - text: '`lock` con `RenewAsync().Result` dentro.'
+          - text: 'Un `async void` dentro del `lock`.'
+          - text: 'Un campo `bool` que indique si ya se está renovando.'
+        explanation: 'Es el error CS1996. `SemaphoreSlim` admite espera asíncrona. Con `.Result` compilaría, pero bloquearía hilos, y un `bool` sin sincronizar permite que dos peticiones entren a la vez.'
+      - id: cancel-cooperative
+        kind: single
+        prompt: 'Cancelas el `CancellationToken` de un método que recibe el token pero nunca lo usa ni lo pasa a otras llamadas. ¿Qué ocurre?'
+        options:
+          - text: 'Nada: el método sigue hasta el final.'
+            correct: true
+          - text: 'El método se detiene en la siguiente línea.'
+          - text: 'El hilo se interrumpe por la fuerza.'
+          - text: 'Se lanza `TimeoutException`.'
+        explanation: 'La cancelación es cooperativa: el código debe pasar el token a las operaciones que espera o comprobarlo con `ThrowIfCancellationRequested()`.'
+      - id: batch-limit
+        kind: single
+        prompt: 'Debes sincronizar 10 000 clientes con una API externa que admite unas 10 llamadas simultáneas. ¿Qué eliges?'
+        options:
+          - text: '`Parallel.ForEachAsync` con `MaxDegreeOfParallelism = 8`.'
+            correct: true
+          - text: '`Task.WhenAll` sobre las 10 000 tareas.'
+          - text: 'Un `foreach` con `.Result` en cada llamada.'
+          - text: 'Un `foreach` con `async void` para no esperar.'
+        explanation: '`WhenAll` lanzaría las 10 000 llamadas de golpe. `Parallel.ForEachAsync` mantiene ocupados ocho huecos y pasa al siguiente cliente en cuanto queda uno libre.'
+      - id: task-run-web
+        kind: single
+        prompt: 'En un endpoint de ASP.NET Core, alguien envuelve un cálculo de 200 ms en `await Task.Run(…)` «para que escale». ¿Qué consigue?'
+        options:
+          - text: 'Nada útil: libera un hilo del mismo grupo para ocupar otro.'
+            correct: true
+          - text: 'Que el cálculo tarde menos.'
+          - text: 'Que el cálculo use varios núcleos automáticamente.'
+          - text: 'Que la petición no consuma CPU.'
+        explanation: 'La asincronía ayuda a esperar entrada y salida. El cálculo necesita un hilo de todos modos. `Task.Run` sí tiene sentido en aplicaciones de escritorio, para no congelar la interfaz.'
+      - id: dbcontext-parallel
+        kind: single
+        prompt: 'Lanzas dos consultas de Entity Framework a la vez con `Task.WhenAll` sobre el mismo `DbContext` y falla. ¿Cuál es la solución?'
+        options:
+          - text: 'Usar un `DbContext` por consulta o esperarlas una tras otra.'
+            correct: true
+          - text: 'Añadir `ConfigureAwait(false)` a las dos.'
+          - text: 'Cambiar `Task.WhenAll` por `Task.WaitAll`.'
+          - text: 'Marcar el `DbContext` como `static`.'
+        explanation: 'Un `DbContext` admite una sola operación a la vez. `IDbContextFactory` permite crear uno por cada consulta simultánea.'
+      - id: optional-timeout
+        kind: single
+        prompt: 'Las recomendaciones son opcionales y no deben retrasar la página más de 400 ms. También hay que parar si el cliente se desconecta (`ct`). ¿Qué haces?'
+        options:
+          - text: 'Crear un token enlazado a `ct` con `CancelAfter(400 ms)` y pasarlo a la llamada.'
+            correct: true
+          - text: 'Usar `Thread.Sleep(400)` y comprobar si ya terminó.'
+          - text: 'Llamar a `.Wait(400)` sobre la tarea.'
+          - text: 'Lanzar la llamada sin esperarla.'
+        explanation: '`CreateLinkedTokenSource(ct)` combina los dos motivos de cancelación, y la operación se detiene de verdad. `Thread.Sleep` y `.Wait` bloquean el hilo.'
+      - id: which-await-benefit
+        kind: multiple
+        prompt: '¿En qué operaciones ayuda `async`/`await` a que un servidor atienda más peticiones?'
+        options:
+          - text: 'Una consulta a la base de datos.'
+            correct: true
+          - text: 'Una llamada HTTP a otro servicio.'
+            correct: true
+          - text: 'La lectura de un archivo grande.'
+            correct: true
+          - text: 'El cálculo de un millón de números primos.'
+          - text: 'La ordenación de una lista en memoria.'
+        explanation: 'Las tres primeras pasan casi todo el tiempo esperando entrada o salida, y el hilo se puede liberar. Las otras dos usan la CPU todo el rato.'
+      - id: which-smells
+        kind: multiple
+        prompt: '¿Qué señales marcarías en una revisión de código de servidor?'
+        options:
+          - text: '`SaveAsync(order);` sin `await`.'
+            correct: true
+          - text: '`GetUserAsync(id).Result`'
+            correct: true
+          - text: '`async void SendEmail(string to)`'
+            correct: true
+          - text: '`await Task.WhenAll(a, b);`'
+          - text: '`public async Task<User> GetAsync(int id, CancellationToken ct)`'
+        explanation: 'Sin `await` se pierden los errores (aviso CS4014), `.Result` bloquea un hilo y `async void` puede terminar el proceso. Las otras dos son buenas prácticas.'
+      - id: fill-whenall
+        kind: fill
+        prompt: 'Completa para esperar a que terminen las dos tareas: `await Task.____(taskA, taskB);`'
+        accept: ['WhenAll']
+        explanation: '`Task.WhenAll` se espera con `await` sin bloquear. `Task.WaitAll`, en cambio, bloquea el hilo.'
+      - id: fill-token
+        kind: fill
+        prompt: 'El tipo que se pasa a los métodos asíncronos para avisar de que ya no interesa el resultado es `____`.'
+        accept: ['CancellationToken', 'System.Threading.CancellationToken']
+        explanation: '`CancellationToken` transporta el aviso; `CancellationTokenSource` es quien lo emite.'
+      - id: await-order
+        kind: order
+        prompt: 'Ordena lo que ocurre al ejecutar `var user = await GetUserAsync(id);` cuando la respuesta tarda.'
+        steps:
+          - 'Se llama a `GetUserAsync` y la petición sale a la red'
+          - 'El método se suspende y devuelve el hilo'
+          - 'El hilo atiende otras peticiones'
+          - 'Llega la respuesta y el método continúa con el resultado'
+        explanation: 'La operación empieza al llamar al método. El `await` libera el hilo durante la espera, y ahí está la ganancia.'
+      - id: fix-order
+        kind: order
+        prompt: 'Ordena los pasos para eliminar un `.Result` que está en el fondo de la cadena de llamadas.'
+        steps:
+          - 'Localizar la llamada bloqueante'
+          - 'Cambiar `.Result` por `await` y hacer el método `async Task<T>`'
+          - 'Repetir el cambio en quien lo llama, hasta el controlador'
+          - 'Comprobar con una prueba de carga que ya no se encolan las peticiones'
+        explanation: 'El cambio sube desde el punto bloqueante hasta la entrada. Si un solo nivel intermedio sigue bloqueando, el problema continúa. La prueba de carga lo confirma.'
+      - id: faster-query
+        kind: truefalse
+        prompt: 'Cambiar una consulta síncrona por su versión con `await` hace que esa consulta termine antes.'
+        answer: false
+        explanation: 'La consulta tarda lo mismo. Lo que mejora es cuántas peticiones puede atender el servidor a la vez, porque el hilo no se queda esperando.'
+  en:
+    title: Diagnosing asynchronous code
+    intro: You are reviewing an ASP.NET Core API that chokes with low CPU use. Predict timings, find errors that get lost and choose the right tool in each case.
+    itemsPerAttempt: 10
+    items:
+      - id: sequential-time
+        kind: single
+        prompt: 'Three independent calls take 300 ms each. The code does `await A(); await B(); await C();`. How long does it take and how do you improve it?'
+        options:
+          - text: 'About 900 ms; with the three tasks started and `Task.WhenAll`, about 300 ms.'
+            correct: true
+          - text: 'About 300 ms; `await` already runs them at the same time.'
+          - text: 'About 900 ms; with `.Result` on each one, about 300 ms.'
+          - text: 'About 900 ms; it cannot be improved without more CPU.'
+        explanation: 'With an `await` on each line, the next call does not start until the previous one finishes. If the three tasks are created first, the waits overlap.'
+      - id: result-pool
+        kind: single
+        prompt: 'In ASP.NET Core, a service uses `GetOrdersAsync(id).Result`. With 200 users, requests queue up while the CPU is at 10%. Why?'
+        options:
+          - text: 'Each `.Result` blocks a thread while waiting, and the available ones run out.'
+            correct: true
+          - text: '`.Result` runs the query twice.'
+          - text: 'The database needs more indexes.'
+          - text: 'The garbage collector pauses the application.'
+        explanation: 'Low CPU and queued requests are the typical symptom of thread starvation: threads are busy waiting. With `await` all the way, the thread is released during the wait.'
+      - id: async-void
+        kind: single
+        prompt: '`async void Notify()` throws an exception after an `await`. The caller wraps it in `try`/`catch`. In a console application, what happens?'
+        options:
+          - text: 'The `catch` does not capture it and the process ends.'
+            correct: true
+          - text: 'The `catch` captures it as usual.'
+          - text: 'The exception is ignored and everything carries on.'
+          - text: 'It does not compile: `async` requires returning `Task`.'
+        explanation: 'Without a `Task`, there is nowhere to store the error and nothing to await: the exception goes unhandled. Return `Task` and await it.'
+      - id: whenall-order
+        kind: single
+        prompt: '`await Task.WhenAll(tasks)` with three `Task<string>`: the first takes 60 ms, the second 10 and the third 30. In what order do the results arrive?'
+        options:
+          - text: 'In list order: first, second and third.'
+            correct: true
+          - text: 'In the order they finish: second, third and first.'
+          - text: 'In an order that changes on every run.'
+          - text: 'Only the fastest one arrives.'
+        explanation: '`WhenAll` returns an array where each result keeps the position of its task. To handle results as they finish there is `Task.WhenEach`; to keep the first one, `Task.WhenAny`.'
+      - id: whenall-errors
+        kind: single
+        prompt: 'Two of the five tasks in a `Task.WhenAll` fail. What does the `catch` around the `await` receive?'
+        options:
+          - text: 'Just one of the exceptions; all of them are in the `Exception` property of the combined task.'
+            correct: true
+          - text: 'An `AggregateException` with both.'
+          - text: 'Nothing: the tasks that succeed hide the failures.'
+          - text: 'Two runs of the `catch`, one per failure.'
+        explanation: '`await` rethrows one exception, not the whole set. If you need them all, store the `WhenAll` task in a variable and check `Exception.InnerExceptions`.'
+      - id: lock-await
+        kind: single
+        prompt: 'Only one request at a time should renew an access token with an HTTP call. `lock (gate) { await RenewAsync(); }` does not compile. What do you use?'
+        options:
+          - text: '`SemaphoreSlim(1)` with `await WaitAsync()` and `Release()` in a `finally`.'
+            correct: true
+          - text: '`lock` with `RenewAsync().Result` inside.'
+          - text: 'An `async void` inside the `lock`.'
+          - text: 'A `bool` field that says whether it is already being renewed.'
+        explanation: 'This is error CS1996. `SemaphoreSlim` supports asynchronous waiting. With `.Result` it would compile but block threads, and an unsynchronized `bool` lets two requests in at once.'
+      - id: cancel-cooperative
+        kind: single
+        prompt: 'You cancel the `CancellationToken` of a method that receives the token but never uses it or passes it to other calls. What happens?'
+        options:
+          - text: 'Nothing: the method runs to the end.'
+            correct: true
+          - text: 'The method stops at the next line.'
+          - text: 'The thread is interrupted by force.'
+          - text: '`TimeoutException` is thrown.'
+        explanation: 'Cancellation is cooperative: the code must pass the token to the operations it awaits or check it with `ThrowIfCancellationRequested()`.'
+      - id: batch-limit
+        kind: single
+        prompt: 'You must sync 10,000 customers with an external API that supports about 10 simultaneous calls. What do you choose?'
+        options:
+          - text: '`Parallel.ForEachAsync` with `MaxDegreeOfParallelism = 8`.'
+            correct: true
+          - text: '`Task.WhenAll` over the 10,000 tasks.'
+          - text: 'A `foreach` with `.Result` on each call.'
+          - text: 'A `foreach` with `async void` so as not to wait.'
+        explanation: '`WhenAll` would start the 10,000 calls at once. `Parallel.ForEachAsync` keeps eight slots busy and moves on to the next customer as soon as one is free.'
+      - id: task-run-web
+        kind: single
+        prompt: 'In an ASP.NET Core endpoint, someone wraps a 200 ms computation in `await Task.Run(…)` "so that it scales". What does that achieve?'
+        options:
+          - text: 'Nothing useful: it frees one thread of the pool to occupy another one.'
+            correct: true
+          - text: 'The computation takes less time.'
+          - text: 'The computation uses several cores automatically.'
+          - text: 'The request does not consume CPU.'
+        explanation: 'Asynchrony helps with waiting for input and output. The computation needs a thread anyway. `Task.Run` does make sense in desktop applications, to avoid freezing the interface.'
+      - id: dbcontext-parallel
+        kind: single
+        prompt: 'You start two Entity Framework queries at once with `Task.WhenAll` on the same `DbContext` and it fails. What is the solution?'
+        options:
+          - text: 'Use one `DbContext` per query or await them one after the other.'
+            correct: true
+          - text: 'Add `ConfigureAwait(false)` to both.'
+          - text: 'Replace `Task.WhenAll` with `Task.WaitAll`.'
+          - text: 'Mark the `DbContext` as `static`.'
+        explanation: 'A `DbContext` supports only one operation at a time. `IDbContextFactory` lets you create one for each simultaneous query.'
+      - id: optional-timeout
+        kind: single
+        prompt: 'Recommendations are optional and must not delay the page by more than 400 ms. You must also stop if the client disconnects (`ct`). What do you do?'
+        options:
+          - text: 'Create a token linked to `ct` with `CancelAfter(400 ms)` and pass it to the call.'
+            correct: true
+          - text: 'Use `Thread.Sleep(400)` and check whether it has finished.'
+          - text: 'Call `.Wait(400)` on the task.'
+          - text: 'Start the call without awaiting it.'
+        explanation: '`CreateLinkedTokenSource(ct)` combines both reasons to cancel, and the operation really stops. `Thread.Sleep` and `.Wait` block the thread.'
+      - id: which-await-benefit
+        kind: multiple
+        prompt: 'For which operations does `async`/`await` help a server handle more requests?'
+        options:
+          - text: 'A database query.'
+            correct: true
+          - text: 'An HTTP call to another service.'
+            correct: true
+          - text: 'Reading a large file.'
+            correct: true
+          - text: 'Computing a million prime numbers.'
+          - text: 'Sorting a list in memory.'
+        explanation: 'The first three spend almost all their time waiting for input or output, and the thread can be released. The other two use the CPU all the time.'
+      - id: which-smells
+        kind: multiple
+        prompt: 'Which signs would you flag in a server code review?'
+        options:
+          - text: '`SaveAsync(order);` without `await`.'
+            correct: true
+          - text: '`GetUserAsync(id).Result`'
+            correct: true
+          - text: '`async void SendEmail(string to)`'
+            correct: true
+          - text: '`await Task.WhenAll(a, b);`'
+          - text: '`public async Task<User> GetAsync(int id, CancellationToken ct)`'
+        explanation: 'Without `await`, errors get lost (warning CS4014), `.Result` blocks a thread and `async void` can end the process. The other two are good practice.'
+      - id: fill-whenall
+        kind: fill
+        prompt: 'Complete the code to wait for both tasks to finish: `await Task.____(taskA, taskB);`'
+        accept: ['WhenAll']
+        explanation: '`Task.WhenAll` is awaited without blocking. `Task.WaitAll`, by contrast, blocks the thread.'
+      - id: fill-token
+        kind: fill
+        prompt: 'The type passed to asynchronous methods to signal that the result is no longer needed is `____`.'
+        accept: ['CancellationToken', 'System.Threading.CancellationToken']
+        explanation: '`CancellationToken` carries the signal; `CancellationTokenSource` is the one that issues it.'
+      - id: await-order
+        kind: order
+        prompt: 'Order what happens when `var user = await GetUserAsync(id);` runs and the response takes a while.'
+        steps:
+          - '`GetUserAsync` is called and the request goes out to the network'
+          - 'The method is suspended and gives the thread back'
+          - 'The thread serves other requests'
+          - 'The response arrives and the method continues with the result'
+        explanation: 'The operation starts when the method is called. The `await` releases the thread during the wait, and that is where the gain lies.'
+      - id: fix-order
+        kind: order
+        prompt: 'Order the steps to remove a `.Result` at the bottom of the call chain.'
+        steps:
+          - 'Locate the blocking call'
+          - 'Replace `.Result` with `await` and make the method `async Task<T>`'
+          - 'Repeat the change in its caller, up to the controller'
+          - 'Check with a load test that requests no longer queue up'
+        explanation: 'The change goes up from the blocking point to the entry. If a single intermediate level keeps blocking, the problem remains. The load test confirms it.'
+      - id: faster-query
+        kind: truefalse
+        prompt: 'Replacing a synchronous query with its `await` version makes that query finish sooner.'
+        answer: false
+        explanation: 'The query takes the same time. What improves is how many requests the server can handle at once, because the thread is not left waiting.'
