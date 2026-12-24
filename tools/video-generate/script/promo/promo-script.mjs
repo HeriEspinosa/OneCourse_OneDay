@@ -250,6 +250,13 @@ export function buildSubtitles(timelineClips, maxLineChars = 38) {
   return { cues, srt };
 }
 
+/**
+ * Cifras del catálogo para los copys. Se actualizan aquí al ampliar `content/`.
+ * Las escenas del video (`PROMO_SCENES`) llevan sus propias cifras: describen la grabación ya
+ * renderizada y solo deben cambiar al volver a narrarla y renderizarla.
+ */
+const PROMO_CATALOG = { courses: 72, paths: 43, specializations: 23 };
+
 /** Genera copys listos para publicar en LinkedIn, Instagram/TikTok/Shorts, X y Facebook. */
 export function buildSocialCopies() {
   return `# Copys listos para redes sociales — OneCourse OneDay
@@ -276,8 +283,8 @@ Por eso diseñé una nueva metodología de aprendizaje desde cero —el **Métod
 Cada concepto sigue el ciclo **O·N·E** (**O**bjetivo verificable · **N**oción mínima · **E**jecución real) y pasa por el validador automático **ONE Check** antes de publicarse.
 
 Qué ya puedes usar gratis hoy mismo:
-- 66 cursos bilingües (ES / EN) en 5 ramas: Tecnología, IA, Datos, Diseño, Producto, Negocios y Liderazgo
-- 40 rutas de un curso por día y 23 especializaciones
+- ${PROMO_CATALOG.courses} cursos bilingües (ES / EN) en 5 ramas: Tecnología, IA, Datos, Diseño, Producto, Negocios y Liderazgo
+- ${PROMO_CATALOG.paths} rutas de un curso por día y ${PROMO_CATALOG.specializations} especializaciones
 - Certificados ONE verificables basados en evidencia (≥ 85 %, constancia en días distintos y repaso espaciado a 7 días) listos para tu portafolio y LinkedIn
 - Espacios gratuitos para equipos, lectura sin conexión (PWA), Studio editorial, API REST v1 y servidor MCP para agentes de IA
 
@@ -300,7 +307,7 @@ Creé **OneCourse OneDay** y una nueva metodología llamada **Método ONE**:
 2️⃣ Una práctica real obligatoria (código, PostgreSQL, HTML/CSS y simulaciones calificadas en servidor)
 3️⃣ Un curso completo en un solo día
 
-66 cursos bilingües, 40 rutas, 23 especializaciones, certificados verificables para LinkedIn, equipos gratis, API y MCP… y todo **100 % GRATIS**, sin anuncios ni muros de pago.
+${PROMO_CATALOG.courses} cursos bilingües, ${PROMO_CATALOG.paths} rutas, ${PROMO_CATALOG.specializations} especializaciones, certificados verificables para LinkedIn, equipos gratis, API y MCP… y todo **100 % GRATIS**, sin anuncios ni muros de pago.
 
 Si te ayuda a aprender, compártelo, explora el repo en GitHub o apóyanos con una donación / patrocinio para mantener los servidores en línea y crear más cursos.
 
@@ -316,7 +323,7 @@ Si te ayuda a aprender, compártelo, explora el repo en GitHub o apóyanos con u
 
 Aprender no es ver 40 horas de video. Es poder hacer algo que ayer no podías hacer.
 
-Creé el **Método ONE** (Un concepto · Una práctica · Un día) y lancé **OneCourse OneDay**: 66 cursos bilingües con código real, PostgreSQL, HTML/CSS, certificados verificables, API y MCP.
+Creé el **Método ONE** (Un concepto · Una práctica · Un día) y lancé **OneCourse OneDay**: ${PROMO_CATALOG.courses} cursos bilingües con código real, PostgreSQL, HTML/CSS, certificados verificables, API y MCP.
 
 100 % gratis y en GitHub. También puedes donar o ser patrocinador para sostener el proyecto:
 🌐 ${PROMO_BRAND.siteUrl}

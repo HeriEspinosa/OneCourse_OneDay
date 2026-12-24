@@ -7,6 +7,7 @@ import { getDb, listUserDonations } from '@one/db';
 import { PageHero } from '@/components/catalog/bits';
 import { DonateForm } from '@/components/site/donate-form';
 import { getLocale } from '@/i18n/server';
+import { getStats } from '@/lib/data';
 import { routes } from '@/lib/routes';
 import { pageMetadata } from '@/lib/seo';
 import { getSessionUser } from '@/lib/session';
@@ -15,12 +16,13 @@ import { getDonationPriceId, isStripeEnabled } from '@/lib/stripe';
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const isEn = locale === 'en';
+  const { courses } = await getStats(locale);
   return pageMetadata({
     locale,
     title: isEn ? `Support ${BRAND.name}` : `Apoyar ${BRAND.name}`,
     description: isEn
-      ? 'OneCourse OneDay, its 66 courses, verifiable certificates and teams are 100% free. Support infrastructure and new courses with a voluntary donation.'
-      : 'OneCourse OneDay, sus 66 cursos, certificados verificables y equipos son 100 % gratuitos. Apoya la infraestructura y nuevos cursos con una donación voluntaria.',
+      ? `OneCourse OneDay, its ${courses} courses, verifiable certificates and teams are 100% free. Support infrastructure and new courses with a voluntary donation.`
+      : `OneCourse OneDay, sus ${courses} cursos, certificados verificables y equipos son 100 % gratuitos. Apoya la infraestructura y nuevos cursos con una donación voluntaria.`,
     paths: Object.fromEntries(LOCALES.map((l) => [l, routes.donate(l)])),
   });
 }
