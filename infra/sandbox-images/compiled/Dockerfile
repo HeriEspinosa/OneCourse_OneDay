@@ -78,11 +78,14 @@ RUN curl --retry 5 --retry-all-errors -sSfL https://dot.net/v1/dotnet-install.sh
 # Calentamiento: deja en la imagen la caché de la biblioteca estándar de Go y los paquetes que
 # `dotnet build` restaura para una «file-based app». Sin esto, la primera compilación dentro de una
 # microVM sin red fallaría o tardaría mucho más.
+# net/http/httptest arrastra casi toda la biblioteca estándar que usan los ejercicios de servicios en
+# Go: sin precompilarla, cada envío la compilaría desde cero.
 RUN mkdir -p /tmp/warm && cd /tmp/warm \
  && printf 'fn main() { println!("ok"); }\n' > warm.rs \
  && rustc --edition 2024 -C opt-level=1 -o warm_rs warm.rs && ./warm_rs \
  && printf 'package main\n\nimport (\n\t"encoding/json"\n\t"fmt"\n\t"reflect"\n\t"time"\n)\n\nfunc main() {\n\tb, _ := json.Marshal(map[string]int{"ok": 1})\n\tfmt.Println(string(b), reflect.TypeOf(b), time.Second)\n}\n' > warm.go \
  && go build -o warm_go warm.go && ./warm_go \
+ && CGO_ENABLED=0 go build net/http/httptest log/slog hash/fnv maps slices \
  && printf 'public static class Warm { public static void Main() { var w = new System.Text.Json.Utf8JsonWriter(new System.IO.MemoryStream()); w.WriteStartObject(); w.WriteEndObject(); w.Flush(); System.Console.WriteLine("ok"); } }\n' > warm.cs \
  && dotnet build warm.cs -o out --nologo -v q && dotnet out/warm.dll \
  && cd / && rm -rf /tmp/warm \
