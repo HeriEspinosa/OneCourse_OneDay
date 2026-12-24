@@ -128,6 +128,24 @@ describe('planCompiled', () => {
     expect(JSON.parse(plan.requestJson)).toEqual({ timeoutMs: 1000, cases: [[[1, 2]]] });
   });
 
+  it('C#: rechaza las directivas #: que alterarían el proyecto MSBuild', () => {
+    for (const directive of ['#:property PreBuildEvent=id', '  #:package Foo@1.0', '#:sdk X']) {
+      const plan = planCompiled(
+        'csharp',
+        { ...request, language: 'csharp', code: `${directive}\n${request.code}` },
+        { dir: '/tmp/one', windows: false },
+      );
+      expect(plan).toEqual({ error: expect.stringMatching(/directivas/) });
+    }
+    // Un `#:` que no inicia línea (dentro de un string) no es una directiva.
+    const plan = planCompiled(
+      'csharp',
+      { ...request, language: 'csharp', code: 'var s = "#:property";' },
+      { dir: '/tmp/one', windows: false },
+    );
+    expect('error' in plan).toBe(false);
+  });
+
   it('Rust y C#: el código del estudiante va primero (las líneas de error coinciden)', () => {
     for (const language of ['rust', 'csharp'] as const) {
       const code = `// línea 1 del estudiante\n${request.code}`;

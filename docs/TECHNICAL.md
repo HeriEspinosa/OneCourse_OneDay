@@ -97,6 +97,45 @@ Cada decisión sigue el formato _contexto → decisión → consecuencia_.
 - **Decisión:** cada ejercicio en esos lenguajes declara `signature` (`params` y `returns`) con una gramática mínima: `int` (64 bits), `float`, `bool`, `string`, `T[]` y `map<T>` con claves de texto (`packages/practice/src/code/signature.ts`). A partir de ella, `compiled.ts` genera un programa con el código del estudiante primero (los números de línea de los errores coinciden con el editor) y un puente que lee los casos, aplica un tiempo máximo por caso, captura pánicos o excepciones y escribe el resultado. Solo usa la biblioteca estándar, porque la microVM no tiene red: en Rust incluye un lector JSON mínimo y en C# lectores tipados sin reflexión (las «file-based apps» desactivan la serialización por reflexión). La compilación tiene su propio presupuesto de tiempo (`COMPILE_BUDGET_MS`). En producción, el runner usa una imagen propia del Vercel Container Registry (`infra/sandbox-images/compiled`, variable `SANDBOX_IMAGE_COMPILED`). El botón «Probar» de estos lenguajes llama a la acción `runCode`, que ejecuta solo los tests visibles en el servidor, no califica ni consume el intento y tiene su propio límite (10 por minuto).
 - **Consecuencia:** al importar, los datos del ejercicio (tests visibles, casos borde y número de generadores) se validan contra la firma, así que un error de autoría aparece en la importación y no como un fallo del estudiante. Sin la variable de la imagen, esos lenguajes responden con un mensaje claro y el resto de la plataforma no se ve afectado. Añadir otro lenguaje compilado es añadir su generador y su imagen, sin cambiar la calificación.
 
+### D13. Ejecución de código en defensa en profundidad
+
+- **Contexto:** el código del estudiante es código arbitrario. La microVM de Vercel Sandbox (efímera, sin red) es la frontera principal, pero su usuario por defecto (`ubuntu`) tiene sudo sin contraseña. Además, ese código se compila y ejecuta dentro de la misma VM que lee el resultado.
+- **Decisión:** se aplican capas independientes. Cada una frena el ataque aunque otra falle.
+  1. **VM efímera y sin red.** Hay una VM por ejecución, con `networkPolicy: 'deny-all'` fijo en el adaptador (`vercel-micro-vm.ts`; no es configurable) y vida máxima acotada. La VM no contiene secretos, y la referencia y el estudiante se ejecutan en VMs distintas.
+  2. **Usuario sin privilegios.** `prepareCommand` (como root) hace lo siguiente:
+     - crea `student`, que no está en sudoers;
+     - le entrega `/tmp/one` con permisos 700;
+     - comprueba que, tras el cambio de usuario, el proceso no es root ni puede usar sudo.
+
+     Si algo falla, no se ejecuta nada: falla cerrado.
+
+  3. **`setpriv --no-new-privs`.** Cada comando del estudiante, ya sea compilar o ejecutar, cambia a `student`, limpia sus grupos y activa `no_new_privs`, con lo que ningún binario setuid (sudo, su…) puede devolverle privilegios.
+  4. **Límites duros (`ulimit`) que el proceso no puede subir.** Se fijan:
+     - CPU;
+     - tamaño de archivo: 256 MiB al compilar, 4 MiB al ejecutar y 1 MiB en intérpretes;
+     - procesos e hilos: 512 / 256 / 128, contra las «fork bombs»;
+     - volcados de núcleo desactivados;
+     - memoria: `ulimit -v` de 1 GiB en Rust y Python, un tope duro del montón de 512 MiB en .NET (`DOTNET_GCHeapHardLimit`), `GOMEMLIMIT` en Go y `--max-old-space-size=512` en Node. En todos los casos la memoria total de la VM es el límite final.
+  5. **Salida acotada dentro de la VM.** Se recortan los 64 KiB del compilador y los 4 MiB del resultado sin romper la tubería, así que un programa que imprime sin parar no llena la memoria del servidor.
+  6. **Lectura como `student`.** `result.json` y `stderr.log` se leen con los permisos de `student`, así que un enlace simbólico hacia `/etc/shadow` no sirve para filtrar archivos del sistema.
+  7. **Sin ejecución en tiempo de compilación.** En C# se rechazan las directivas `#:` de las «file-based apps», que podrían inyectar propiedades de MSBuild. Rust se compila con `rustc` suelto (sin build.rs ni crates externas) y Go se compila con cgo desactivado.
+  8. **PATH mínimo y explícito** en la imagen compilada (`/usr/local/bin:/usr/bin:/bin`).
+
+  El reloj (`AbortSignal`) corta el comando. Los casos ya escritos se conservan y los demás se marcan como interrumpidos.
+
+- **Pruebas:** el runner depende del puerto `MicroVm` (`runners/micro-vm.ts`). En producción lo implementa Vercel; en las pruebas, un contenedor Docker sin red con la misma imagen (`runners/testing/docker-micro-vm.ts`). `micro-vm.docker.test.ts` verifica de punta a punta:
+  - que el código corre sin root, con `NoNewPrivs: 1`, sin sudo, sin acceso a `/etc/shadow` y sin red;
+  - que una «fork bomb» se frena;
+  - que escribir un archivo enorme se corta;
+  - que se rechaza la memoria excesiva;
+  - que el truco del enlace simbólico no funciona;
+  - que el tiempo se corta por caso;
+  - que se rechazan las directivas `#:`.
+
+  Se activa con `ONE_SANDBOX_IMAGE`.
+
+- **Consecuencia:** un ejercicio calificado tiene que ser ligero. Los laboratorios pesados (servidores, bases de datos, concurrencia, dependencias externas, red) se documentan en la Noción como «Práctica en tu máquina» (`docs/CONTENT_PRO_PLAN.md`, §6.2). El ejercicio de la plataforma se queda con el núcleo lógico.
+
 ## 3. Modelo de datos
 
 ```mermaid

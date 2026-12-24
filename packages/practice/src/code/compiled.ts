@@ -45,12 +45,27 @@ function join(options: PlanOptions, name: string): string {
   return options.dir.endsWith(sep) ? options.dir + name : options.dir + sep + name;
 }
 
+/**
+ * Rechaza las vías que dejarían ejecutar algo durante la COMPILACIÓN, antes de los límites de la
+ * ejecución. En C#, las directivas `#:` de las «file-based apps» (`#:property`, `#:package`,
+ * `#:sdk`, `#:project`) cambian el proyecto MSBuild que se genera: con una propiedad bastaría para
+ * lanzar comandos al compilar. En Rust y Go no hay equivalente con rustc o `go build` sueltos
+ * (sin build.rs, sin macros procedurales externas y con cgo desactivado).
+ */
+function forbiddenDirective(language: CompiledLanguage, code: string): string | undefined {
+  if (language === 'csharp' && /^\s*#:/m.test(code))
+    return 'Las directivas «#:» (property, package, sdk, project) no están permitidas en los ejercicios.';
+  return undefined;
+}
+
 export function planCompiled(
   language: CompiledLanguage,
   request: CodeRunRequest,
   options: PlanOptions,
 ): CompiledPlan | { error: string } {
   if (!request.signature) return { error: 'El ejercicio no declara su firma (signature).' };
+  const forbidden = forbiddenDirective(language, request.code);
+  if (forbidden) return { error: forbidden };
   const parsed = parseSignature(request.signature);
   if (!parsed.ok) return { error: parsed.errors.join('; ') };
   const { params, returns } = parsed.value;

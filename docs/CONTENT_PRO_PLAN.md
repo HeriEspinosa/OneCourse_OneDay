@@ -209,7 +209,16 @@ settings:
 
 ### 6.2 CODE profesional
 
-Esquema: [`packages/practice/src/code/schema.ts`](../packages/practice/src/code/schema.ts). Lenguajes: `javascript`, `typescript`, `python`, `sql` y `html`.
+Esquema: [`packages/practice/src/code/schema.ts`](../packages/practice/src/code/schema.ts). Lenguajes: `javascript`, `typescript`, `python`, `sql`, `html`, `rust`, `go` y `csharp`.
+
+- **Rust, Go y C# exigen `signature`**: los tipos de los parámetros y del resultado (`int`, `float`, `bool`, `string`, `T[]`, `map<T>`). El validador comprueba que todos los tests respeten esos tipos. En C#, la función es un método `public static` de la clase `Solution`, y las directivas `#:` están prohibidas.
+- **La plataforma solo califica ejercicios ligeros.** Cada ejecución corre en una microVM aislada, con límites duros de tiempo, CPU, memoria, procesos y tamaño de archivo. Un ejercicio calificado debe resolverse en milisegundos, con datos pequeños y sin red, archivos, hilos ni procesos.
+- **Lo pesado o complejo se hace en la máquina del estudiante.** Esto incluye servidores, bases de datos reales, concurrencia intensa, benchmarks, proyectos con dependencias (cargo, go modules, NuGet), compilaciones largas y cualquier cosa que necesite red. Va en la Noción, en una sección `:::callout[Práctica en tu máquina]{type="tip"}` con:
+  - los pasos exactos;
+  - las versiones;
+  - qué resultado debe observar el estudiante.
+
+  El ejercicio calificado de la plataforma se queda con el núcleo lógico de ese laboratorio: la función pura que se puede probar en segundos.
 
 - **El enunciado es un ticket real**: contexto de negocio, requisitos numerados, formato de entrada y salida, y restricciones (redondeos, orden, casos límite que deben manejarse).
 - **≥ 3 `visibleTests`** con nombres descriptivos («Carrito vacío», «Empate en el total»…).

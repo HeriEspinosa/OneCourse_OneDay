@@ -14,6 +14,49 @@ Versiones fijadas en el `Dockerfile`:
 | Go       | 1.27.5                          | SHA-256 publicado en go.dev/dl, fijado en el `Dockerfile` |
 | .NET SDK | 11.0.100                        | Script oficial `dotnet-install.sh` con la versión exacta  |
 
+## Seguridad
+
+El código del estudiante no corre nunca con el usuario por defecto de la imagen (`ubuntu`), que tiene sudo. El runner lo ejecuta así:
+
+1. Cambia al usuario `student`, que se crea en esta imagen, no está en sudoers y no tiene shell de inicio de sesión. Lo hace con `setpriv --no-new-privs`, que impide recuperar privilegios con binarios setuid.
+2. Aplica límites duros de CPU, tamaño de archivo, procesos y memoria, que el programa no puede subir.
+3. Recorta la salida dentro de la propia microVM.
+4. Lee el resultado con los permisos de `student`.
+
+El detalle está en la decisión D13 de `docs/TECHNICAL.md`.
+
+La imagen y el runner comparten un contrato. Si cambias alguna de estas rutas, cambia también `vercel-sandbox-runner.ts`:
+
+- `rustc`, `go` y `dotnet` están enlazados en `/usr/local/bin`. `rustc` apunta al binario real, no al proxy de rustup.
+- La caché de Go está en `/opt/go-cache` y los paquetes de NuGet en `/opt/nuget-packages`, ambas propiedad de `student`.
+
+## Paso 0. Probar la imagen en local (recomendado antes de subirla)
+
+Con Docker Desktop:
+
+1. Construye la imagen desde la raíz del repositorio:
+
+   ```bash
+   docker build --platform linux/amd64 -t one-sandbox-compiled:local infra/sandbox-images/compiled
+   ```
+
+2. Ejecuta las pruebas de integración contra ella. Simulan la microVM con un contenedor sin red:
+
+   ```bash
+   ONE_SANDBOX_IMAGE=one-sandbox-compiled:local pnpm --filter @one/practice exec vitest run src/code/runners/micro-vm.docker.test.ts
+   ```
+
+   En PowerShell:
+
+   ```powershell
+   $env:ONE_SANDBOX_IMAGE = 'one-sandbox-compiled:local'; pnpm --filter @one/practice exec vitest run src/code/runners/micro-vm.docker.test.ts
+   ```
+
+3. Todas deben pasar. Compilan y ejecutan Rust, Go y C#, y comprueban:
+   - que el código no corre como root, que no puede usar sudo, que no lee `/etc/shadow` y que no tiene red;
+   - que una «fork bomb», un archivo enorme y un exceso de memoria se cortan;
+   - que el truco del enlace simbólico no funciona.
+
 ## Paso 1. Construir y subir la imagen
 
 Necesitas la CLI de Vercel con sesión iniciada en el equipo y el proyecto de la plataforma.
@@ -45,6 +88,7 @@ Si la variable no existe, los ejercicios de Rust, Go y C# responden con el mensa
 1. Importa en un entorno de pruebas un curso que tenga un ejercicio de Rust, Go o C#.
 2. Abre el ejercicio, pulsa «Probar» y después «Enviar».
 3. Los tests visibles deben mostrar su resultado. La primera ejecución de C# puede tardar unos segundos más que las siguientes.
+4. Si en los registros del servidor aparece «No se pudo aislar la ejecución en la microVM», el runner se negó a ejecutar porque no pudo garantizar el aislamiento: falló cerrado. Revisa que la imagen desplegada sea la de esta carpeta.
 
 ## Cómo actualizar una versión
 

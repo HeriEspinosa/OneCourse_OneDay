@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import type { Extension } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import type { CodeLanguage } from '@one/practice';
-import { isCompiledLanguage } from '@one/practice/browser';
 
 interface Props {
   value: string;
@@ -13,6 +13,37 @@ interface Props {
   onChange: (value: string) => void;
   onPaste: (chars: number, blocked: boolean) => void;
   onKey: () => void;
+}
+
+/**
+ * Carga bajo demanda el modo de resaltado del lenguaje del ejercicio.
+ * C# no tiene paquete oficial de CodeMirror 6: se usa el modo clásico `clike` a través de StreamLanguage.
+ */
+async function loadLanguage(language: CodeLanguage): Promise<Extension> {
+  switch (language) {
+    case 'python':
+      return import('@codemirror/lang-python').then((m) => m.python());
+    case 'sql':
+      return import('@codemirror/lang-sql').then((m) => m.sql({ dialect: m.PostgreSQL }));
+    case 'html':
+      return import('@codemirror/lang-html').then((m) => m.html());
+    case 'rust':
+      return import('@codemirror/lang-rust').then((m) => m.rust());
+    case 'go':
+      return import('@codemirror/lang-go').then((m) => m.go());
+    case 'csharp': {
+      const [{ StreamLanguage }, { csharp }] = await Promise.all([
+        import('@codemirror/language'),
+        import('@codemirror/legacy-modes/mode/clike'),
+      ]);
+      return StreamLanguage.define(csharp);
+    }
+    case 'javascript':
+    case 'typescript':
+      return import('@codemirror/lang-javascript').then((m) =>
+        m.javascript({ typescript: language === 'typescript' }),
+      );
+  }
 }
 
 /** CodeMirror 6 cargado bajo demanda: no pesa en las páginas que no tienen ejercicio de código. */
@@ -39,18 +70,7 @@ export default function CodeEditor({
           import('codemirror'),
           import('@codemirror/view'),
           import('@codemirror/commands'),
-          // Rust, Go y C#: texto sin resaltado hasta incorporar sus modos de lenguaje.
-          isCompiledLanguage(language)
-            ? Promise.resolve([])
-            : language === 'python'
-              ? import('@codemirror/lang-python').then((m) => m.python())
-              : language === 'sql'
-                ? import('@codemirror/lang-sql').then((m) => m.sql({ dialect: m.PostgreSQL }))
-                : language === 'html'
-                  ? import('@codemirror/lang-html').then((m) => m.html())
-                  : import('@codemirror/lang-javascript').then((m) =>
-                      m.javascript({ typescript: language === 'typescript' }),
-                    ),
+          loadLanguage(language),
           import('@codemirror/theme-one-dark'),
         ]);
       if (cancelled || !host.current) return;

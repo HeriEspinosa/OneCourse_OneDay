@@ -1,16 +1,24 @@
 /**
- * Pruebas de integración de Rust, Go y C# con el runner local.
+ * Pruebas de integración de Rust, Go y C# (runner local o, con ONE_SANDBOX_IMAGE, el de producción).
  *
  * Compilan y ejecutan de verdad, así que necesitan la toolchain instalada en la máquina. Si un
  * lenguaje no compila un programa trivial (toolchain ausente o incompleta), sus pruebas se omiten
  * y el motivo queda en la salida de Vitest.
+ *
+ * Con ONE_SANDBOX_IMAGE (imagen de infra/sandbox-images/compiled construida en local), las mismas
+ * pruebas usan el runner de producción sobre un contenedor Docker sin red, con el aislamiento real.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { CodeRunRequest, CodeRunResult } from './runner';
 import { createLocalRunner } from './runners/local-runner';
+import { createDockerMicroVm } from './runners/testing/docker-micro-vm';
+import { createVercelSandboxRunner } from './runners/vercel-sandbox-runner';
 import type { CompiledLanguage } from './signature';
 
-const runner = createLocalRunner();
+const image = process.env.ONE_SANDBOX_IMAGE?.trim();
+const runner = image
+  ? createVercelSandboxRunner({ compiledImage: image, createVm: createDockerMicroVm })
+  : createLocalRunner();
 
 interface Fixture {
   entry: string;
@@ -66,7 +74,7 @@ function request(language: CompiledLanguage, code: string, cases: unknown[][]): 
   };
 }
 
-describe.each(['rust', 'go', 'csharp'] as const)('runner local: %s', (language) => {
+describe.each(['rust', 'go', 'csharp'] as const)(`runner ${runner.name}: %s`, (language) => {
   const fx = FIXTURES[language];
   let unavailable: string | undefined;
 
