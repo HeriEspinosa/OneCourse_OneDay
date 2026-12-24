@@ -12,7 +12,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { CodeRunRequest, CodeRunResult } from '../runner';
 import type { CompiledLanguage } from '../signature';
-import { createDockerMicroVm, dockerImageUnavailable } from './testing/docker-micro-vm';
+import { createDockerMicroVm, dockerImageUnavailable } from './docker-micro-vm';
 import { createVercelSandboxRunner } from './vercel-sandbox-runner';
 
 const image = process.env.ONE_SANDBOX_IMAGE?.trim();

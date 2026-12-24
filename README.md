@@ -117,16 +117,16 @@ pnpm dev                        # http://localhost:3000
 
 ## Scripts
 
-| Comando                                                                                   | Qué hace                                                                                         |
-| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `pnpm dev` / `pnpm build` / `pnpm start`                                                  | Web en desarrollo / build de producción / servidor de producción                                 |
-| `pnpm lint` · `pnpm typecheck`                                                            | ESLint · TypeScript en todos los paquetes                                                        |
-| `pnpm test`                                                                               | Pruebas unitarias y de integración (Vitest; `db` requiere la base levantada)                     |
-| `pnpm test:e2e`                                                                           | Playwright: sitio, prácticas con sesión real, Studio, API y MCP                                  |
-| `pnpm content:import [carpeta] [--only=curso] [--no-publish] [--force] [--concurrency=N]` | Contenido como código                                                                            |
-| `pnpm db:migrate` · `pnpm db:studio`                                                      | Migraciones en desarrollo · Prisma Studio                                                        |
-| `pnpm cert:revoke <código> <motivo>`                                                      | Revoca un certificado ONE                                                                        |
-| `pnpm brand:assets`                                                                       | Regenera los SVGs del brand kit, `favicon.ico` e iconos PWA/iOS desde la geometría «Impulso O·1» |
+| Comando                                                                                                       | Qué hace                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev` / `pnpm build` / `pnpm start`                                                                      | Web en desarrollo / build de producción / servidor de producción                                                |
+| `pnpm lint` · `pnpm typecheck`                                                                                | ESLint · TypeScript en todos los paquetes                                                                       |
+| `pnpm test`                                                                                                   | Pruebas unitarias y de integración (Vitest; `db` requiere la base levantada)                                    |
+| `pnpm test:e2e`                                                                                               | Playwright: sitio, prácticas con sesión real, Studio, API y MCP                                                 |
+| `pnpm content:import [carpeta] [--only=curso] [--no-publish] [--force] [--docker[=imagen]] [--concurrency=N]` | Contenido como código. `--docker` comprueba Rust, Go y C# en la imagen de producción, sin instalar compiladores |
+| `pnpm db:migrate` · `pnpm db:studio`                                                                          | Migraciones en desarrollo · Prisma Studio                                                                       |
+| `pnpm cert:revoke <código> <motivo>`                                                                          | Revoca un certificado ONE                                                                                       |
+| `pnpm brand:assets`                                                                                           | Regenera los SVGs del brand kit, `favicon.ico` e iconos PWA/iOS desde la geometría «Impulso O·1»                |
 
 ## Crear cursos
 
@@ -191,7 +191,7 @@ En producción, la app **no arranca** si falta configuración crítica (`src/ins
 1. Proyecto en Vercel con _Root Directory_ `apps/web` (el `vercel.json` ya define build y cron). Variables de arriba en _Production_.
 2. Dominio propio y redirección `www` ↔ raíz hacia **una** sola URL, la de `NEXT_PUBLIC_SITE_URL`.
 3. Primer despliegue: el build de _Production_ aplica las migraciones (`pnpm db:deploy`); los _previews_ no las tocan.
-4. Contenido y equipo, desde tu equipo con las variables de producción: `pnpm content:import ./content` y `pnpm admin:grant tu@correo.com ADMIN`.
+4. Contenido y equipo, desde tu equipo con las variables de producción: `pnpm content:import ./content --docker` y `pnpm admin:grant tu@correo.com ADMIN`.
 5. Verifica los textos legales (ya configurados bajo jurisdicción de República Dominicana, Ley núm. 172-13, en `packages/core/src/brand.ts` y editables desde Studio → **Sitio**).
 6. Monitoreo y PWA: apunta tu monitor de disponibilidad a `/api/health` (comprueba PostgreSQL y Upstash Redis); el Service Worker (`public/sw.js`) habilita lectura sin conexión de nociones visitadas y la página `/offline`.
 7. Buscadores: en **Google Search Console** crea una propiedad de **dominio** (verificación con un registro TXT en el DNS) y envía `https://TU-DOMINIO/sitemap.xml`. En **Bing Webmaster Tools**, «Importar desde Google Search Console» trae el sitio y el sitemap en un paso. Activa también _Speed Insights_ y _Web Analytics_ en Vercel.

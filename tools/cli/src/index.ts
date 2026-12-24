@@ -17,8 +17,8 @@ import {
   upsertTerms,
   writeConcurrency,
 } from '@one/db';
-import { createLocalRunner } from '@one/practice/runners/local';
 import { readContentFolder } from './content-folder';
+import { selectVerificationRunner } from './verification-runner';
 
 const [command, ...args] = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
@@ -42,6 +42,8 @@ async function importContent() {
   const force = flags.has('--force');
   const lang: Locale = flags.has('--en') ? 'en' : 'es';
   const concurrency = parseConcurrency();
+  // Antes de tocar la base: si se pidió Docker y no está listo, no se importa nada a medias.
+  const verification = await selectVerificationRunner(args, process.env.CODE_RUNNER);
   const db = getDb();
 
   console.log(color.bold(`\nONE · importando contenido desde ${root}\n`));
@@ -87,12 +89,14 @@ async function importContent() {
   const tags = new Set<string>(['catalog', 'graph', 'search']);
   if (publish) {
     console.log(color.bold('\nONE Check\n'));
-    const runner = process.env.CODE_RUNNER === 'local-unsafe' ? createLocalRunner() : undefined;
+    console.log(`  ${color.dim(`· código de referencia: ${verification.description}`)}`);
     // Cada curso se imprime al terminar, así que el orden puede variar entre ejecuciones.
     if (!changed.length)
       console.log(`  ${color.dim('· nada que publicar: el contenido coincide con lo publicado')}`);
     await mapWithConcurrency(changed, concurrency, async (course, index) => {
-      const result = await publishCourse(db, changedIds[index]!, { runner });
+      const result = await publishCourse(db, changedIds[index]!, {
+        runner: verification.runner,
+      });
       const status = result.published ? color.green('PUBLICADO') : color.red('RECHAZADO');
       // Un solo console.log por curso: con tareas en paralelo, sus líneas no se intercalan con las de otro.
       const lines = [
@@ -237,7 +241,7 @@ const commands: Record<string, () => Promise<void>> = {
 const run = command ? commands[command] : undefined;
 if (!run) {
   console.error(
-    'Comandos: import [carpeta] [--only=<curso>] [--no-publish] [--force] [--concurrency=N] · grant <email> <rol> · apikey <org> [nombre] · revoke <código> <motivo>',
+    'Comandos: import [carpeta] [--only=<curso>] [--no-publish] [--force] [--docker[=imagen]] [--concurrency=N] · grant <email> <rol> · apikey <org> [nombre] · revoke <código> <motivo>',
   );
   process.exit(1);
 }

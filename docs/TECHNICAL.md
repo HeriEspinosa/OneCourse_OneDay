@@ -123,7 +123,7 @@ Cada decisión sigue el formato _contexto → decisión → consecuencia_.
 
   El reloj (`AbortSignal`) corta el comando. Los casos ya escritos se conservan y los demás se marcan como interrumpidos.
 
-- **Pruebas:** el runner depende del puerto `MicroVm` (`runners/micro-vm.ts`). En producción lo implementa Vercel; en las pruebas, un contenedor Docker sin red con la misma imagen (`runners/testing/docker-micro-vm.ts`). `micro-vm.docker.test.ts` verifica de punta a punta:
+- **Pruebas:** el runner depende del puerto `MicroVm` (`runners/micro-vm.ts`). En producción lo implementa Vercel; en las pruebas, un contenedor Docker sin red con la misma imagen (`runners/docker-micro-vm.ts`). `micro-vm.docker.test.ts` verifica de punta a punta:
   - que el código corre sin root, con `NoNewPrivs: 1`, sin sudo, sin acceso a `/etc/shadow` y sin red;
   - que una «fork bomb» se frena;
   - que escribir un archivo enorme se corta;
@@ -133,6 +133,12 @@ Cada decisión sigue el formato _contexto → decisión → consecuencia_.
   - que se rechazan las directivas `#:`.
 
   Se activa con `ONE_SANDBOX_IMAGE`.
+
+- **Verificación de contenido con Docker (`content:import --docker`):** al publicar, el ONE Check ejecuta la solución de referencia de cada práctica. Con `--docker`, Rust, Go y C# se ejecutan en la imagen de producción y los demás lenguajes, en la máquina (`runners/docker-runner.ts`). Así se publica desde un equipo sin compiladores y con las mismas versiones que en producción. Decisiones:
+  - **De uno en uno.** Los contenedores de Docker comparten kernel, y `ulimit -u` cuenta los hilos por usuario en todo el kernel. Varios contenedores a la vez agotan juntos el límite de `student`, y .NET falla al arrancar. En Vercel no ocurre: cada ejecución tiene su propia microVM.
+  - **Sin repetir.** La referencia y los casos son los mismos en español y en inglés, así que cada práctica se compila una sola vez.
+  - **Falla antes de empezar.** Si Docker o la imagen no están disponibles, no se escribe nada en la base de datos.
+  - **Solo para contenido del repositorio.** El código de los estudiantes se ejecuta siempre en Vercel Sandbox.
 
 - **Consecuencia:** un ejercicio calificado tiene que ser ligero. Los laboratorios pesados (servidores, bases de datos, concurrencia, dependencias externas, red) se documentan en la Noción como «Práctica en tu máquina» (`docs/CONTENT_PRO_PLAN.md`, §6.2). El ejercicio de la plataforma se queda con el núcleo lógico.
 

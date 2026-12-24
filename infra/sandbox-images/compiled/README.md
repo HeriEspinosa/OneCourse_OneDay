@@ -61,25 +61,34 @@ Con Docker Desktop:
 
 Necesitas la CLI de Vercel con sesión iniciada en el equipo y el proyecto de la plataforma.
 
-1. Abre una terminal en esta carpeta: `infra/sandbox-images/compiled`.
-2. Inicia sesión en el registro de contenedores de Vercel:
+1. Abre una terminal en esta carpeta: `infra/sandbox-images/compiled`. Docker Desktop debe estar abierto.
+2. Enlaza la carpeta con el proyecto de Vercel de la plataforma. Es importante elegir ese mismo proyecto: por defecto, una microVM solo puede usar imágenes de su propio proyecto. Crea una carpeta `.vercel` que Git ignora.
+
+   ```bash
+   vercel link
+   ```
+
+3. Inicia sesión en el registro de contenedores de Vercel. La sesión dura 12 horas:
 
    ```bash
    vercel vcr login docker
    ```
 
-3. Construye y sube la imagen con una etiqueta de versión. Nunca uses `latest`:
+4. Construye y sube la imagen con una etiqueta de versión. Nunca uses `latest`. No hace falta crear antes el repositorio:
 
    ```bash
    vercel vcr build docker . one-compiled:v1 --push
    ```
 
+5. En el panel de Vercel, espera a que la imagen aparezca como **Ready**. Hasta entonces, las ejecuciones fallan con `image_not_ready`.
+
 La construcción tarda varios minutos: descarga los tres compiladores y compila un programa de calentamiento en cada lenguaje. Ese calentamiento deja dentro de la imagen las cachés que los compiladores necesitan, porque las microVM no tienen red.
 
 ## Paso 2. Configurar la plataforma
 
-1. En el proyecto de Vercel, añade la variable de entorno `SANDBOX_IMAGE_COMPILED` con el nombre de la imagen, por ejemplo `one-compiled:v1`.
-2. Vuelve a desplegar la aplicación.
+1. En el proyecto de Vercel, abre **Settings → Environment Variables** y añade `SANDBOX_IMAGE_COMPILED` con el nombre de la imagen, por ejemplo `one-compiled:v1`, para los entornos Production y Preview. También se admite el nombre completo: `vcr.vercel.com/<equipo>/<proyecto>/one-compiled:v1`.
+2. Comprueba que `CODE_RUNNER` vale `vercel-sandbox` en esos mismos entornos.
+3. Vuelve a desplegar la aplicación: las variables nuevas solo se aplican a los despliegues posteriores.
 
 Si la variable no existe, los ejercicios de Rust, Go y C# responden con el mensaje «Este lenguaje todavía no está disponible en el entorno de ejecución». El resto de lenguajes no se ve afectado.
 
@@ -96,8 +105,18 @@ Si la variable no existe, los ejercicios de Rust, Go y C# responden con el mensa
 2. Construye la imagen con una etiqueta nueva (`one-compiled:v2`).
 3. Cambia `SANDBOX_IMAGE_COMPILED` y vuelve a desplegar. La etiqueta anterior sirve como vuelta atrás inmediata.
 
+## Publicar contenido con esta imagen
+
+Con la imagen construida en local (paso 0), el importador comprueba las prácticas de Rust, Go y C# sin que instales sus compiladores:
+
+```bash
+pnpm content:import --docker
+```
+
+Para usar otra etiqueta: `--docker=<imagen>`. Los contenedores se ejecutan de uno en uno, así que no lances dos importaciones con `--docker` a la vez.
+
 ## Desarrollo local
 
-En local no se usa esta imagen: el ejecutor `local-unsafe` llama a los compiladores instalados en la máquina (`rustc`, `go` y `dotnet`). Las pruebas de `packages/practice/src/code/compiled.test.ts` se omiten solas, indicando el motivo, para cualquier lenguaje cuyo compilador no esté instalado o completo.
+Al probar ejercicios en la web en local no se usa esta imagen: el ejecutor `local-unsafe` llama a los compiladores instalados en la máquina (`rustc`, `go` y `dotnet`). Las pruebas de `packages/practice/src/code/compiled.test.ts` se omiten solas, indicando el motivo, para cualquier lenguaje cuyo compilador no esté instalado o completo.
 
 Ing. Heri Espinosa

@@ -11,7 +11,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { CodeRunRequest, CodeRunResult } from './runner';
 import { createLocalRunner } from './runners/local-runner';
-import { createDockerMicroVm } from './runners/testing/docker-micro-vm';
+import { createDockerMicroVm } from './runners/docker-micro-vm';
 import { createVercelSandboxRunner } from './runners/vercel-sandbox-runner';
 import type { CompiledLanguage } from './signature';
 

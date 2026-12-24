@@ -1,15 +1,20 @@
 import { spawn } from 'node:child_process';
-import type { MicroVmFactory, VmCommandResult } from '../micro-vm';
+import type { MicroVmFactory, VmCommandResult } from './micro-vm';
 
 /**
- * Adaptador SOLO PARA PRUEBAS: simula la microVM con un contenedor Docker de la misma imagen.
+ * Simula la microVM con un contenedor Docker de la misma imagen. Lo usan las pruebas de integración
+ * y la verificación de contenido del CLI (`content:import --docker`). NUNCA debe ejecutar código de
+ * estudiantes: en producción eso lo hace Vercel Sandbox.
  *
  * Reproduce lo que importa del entorno de producción:
  *  - sin red (`--network none`, el equivalente a deny-all);
  *  - archivos escritos con el usuario por defecto de la imagen (`ubuntu`), como la API de Vercel;
  *  - comandos «como root» con `docker exec -u 0`, como `sudo: true` (conserva el entorno);
  *  - el contenedor se destruye en `stop()` o, como máximo, al vencer `timeoutMs`.
- * No sustituye a la prueba en Vercel: el kernel y la frontera de la VM son distintos.
+ * No sustituye a la prueba en Vercel: el kernel y la frontera de la VM son distintos. Una diferencia
+ * importante: todos los contenedores comparten kernel, y `ulimit -u` cuenta los hilos por usuario en
+ * todo el kernel. Varios contenedores a la vez agotan juntos el límite de `student` y .NET falla al
+ * arrancar («Stack overflow», OutOfMemory). Por eso `docker-runner.ts` los ejecuta de uno en uno.
  */
 interface DockerResult {
   code: number;
@@ -48,9 +53,12 @@ function asResult(result: DockerResult): VmCommandResult {
 export async function dockerImageUnavailable(image: string): Promise<string | undefined> {
   try {
     const inspected = await docker(['image', 'inspect', image, '--format', '{{.Id}}']);
-    return inspected.code === 0 ? undefined : `la imagen ${image} no existe en Docker`;
+    if (inspected.code === 0) return undefined;
+    return /no such image/i.test(inspected.stderr)
+      ? `la imagen ${image} no existe en Docker`
+      : `Docker no responde: ${inspected.stderr.trim().split('\n')[0] ?? ''}`;
   } catch {
-    return 'Docker no está disponible';
+    return 'Docker no está instalado o no está en el PATH';
   }
 }
 
