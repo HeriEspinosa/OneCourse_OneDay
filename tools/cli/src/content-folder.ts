@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parse } from 'yaml';
 import { LOCALES, type Locale, type RelationType } from '@one/core';
-import { readCourseFiles, type UploadedTextFile } from '@one/content';
+import { findTruncatedTexts, readCourseFiles, type UploadedTextFile } from '@one/content';
 import type { CourseDraftInput, SequenceInput, TermInput } from '@one/db';
 
 /**
@@ -77,6 +77,14 @@ export async function readContentFolder(root: string, only?: string): Promise<Co
   const terms = await optional<TermInput[]>('taxonomy.yaml', []);
   const paths = await optional<SequenceInput[]>('paths.yaml', []);
   const specializations = await optional<SequenceInput[]>('specializations.yaml', []);
+
+  // Una coma sin comillas corta el texto sin que YAML dé error: mejor detener la importación que publicarlo.
+  const truncated = findTruncatedTexts([...terms, ...paths, ...specializations]);
+  if (truncated.length) {
+    throw new Error(
+      `Textos cortados por una coma sin comillas (escríbelos entre comillas):\n${truncated.join('\n')}`,
+    );
+  }
 
   const coursesDir = path.join(root, 'courses');
   const courseDirs = existsSync(coursesDir)

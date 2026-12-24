@@ -3,6 +3,7 @@ export { compileNotion, DIRECTIVES, CALLOUT_TYPES, type CompileOptions } from '.
 export { toPortableHtml } from './portable';
 export { htmlToMarkdown } from './import/html';
 export { parseFrontmatter } from './frontmatter';
+export { findTruncatedTexts, type TranslatedEntry } from './truncated';
 export {
   readCourseFiles,
   parseCoursePackageText,

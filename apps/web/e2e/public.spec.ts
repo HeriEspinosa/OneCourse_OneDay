@@ -60,6 +60,20 @@ test.describe('sitio público', () => {
     await expect(page.getByRole('heading', { name: 'Tu siguiente paso' })).toBeVisible();
   });
 
+  test('concepto renombrado: redirección permanente; concepto inexistente: 404 real', async ({
+    request,
+  }) => {
+    const renamed = await request.get('/es/cursos/typescript-esencial/tipos-e-inferencia', {
+      maxRedirects: 0,
+    });
+    expect(renamed.status()).toBe(308);
+    expect(renamed.headers().location).toMatch(/\/es\/cursos\/typescript-esencial\/tipos$/);
+
+    // Slug distinto en cada ejecución: la primera visita, sin caché, también debe responder 404.
+    const missing = await request.get(`/es/cursos/typescript-esencial/no-existe-${Date.now()}`);
+    expect(missing.status()).toBe(404);
+  });
+
   test('las respuestas nunca llegan al navegador', async ({ page }) => {
     for (const url of [
       '/es/cursos/git-en-un-dia/commits',

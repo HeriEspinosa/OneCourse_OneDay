@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type { NextConfig } from 'next';
+import { renamedConceptRedirects } from './src/lib/renamed-concepts';
 import { localizedRedirects, localizedRewrites } from './src/lib/routes';
 
 // Un solo .env en la raíz del monorepo.
@@ -59,7 +60,7 @@ const nextConfig: NextConfig = {
     return localizedRewrites();
   },
   async redirects() {
-    return localizedRedirects();
+    return [...renamedConceptRedirects(), ...localizedRedirects()];
   },
   async headers() {
     return [

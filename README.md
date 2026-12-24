@@ -160,7 +160,10 @@ Directivas de la Noción: `::video[Título]{youtube="ID"}`, `::video{asset="…"
 ## SEO
 
 - URLs localizadas (`/es/cursos/…` · `/en/courses/…`) con `hreflang`, `x-default` y canonical.
-- Una página indexable por concepto.
+- Una página indexable por concepto, generada en el build. Un concepto inexistente responde 404 real.
+- Títulos de hasta 60 caracteres siempre que el nombre de la página lo permite (`apps/web/src/lib/seo-text.ts`): el curso y la marca se añaden solo si caben. Las descripciones se ajustan a 160 caracteres sin partir palabras.
+- Al renombrar el slug de un concepto publicado, añade el anterior a `apps/web/src/lib/renamed-concepts.ts`: genera la redirección permanente que conserva el posicionamiento.
+- En los YAML de contenido, escribe entre comillas los textos con comas dentro de `{ … }`. La importación se detiene si detecta alguno cortado.
 - Páginas de intersección profesión × tecnología, sección o industria (`/es/profesiones/desarrollador-web/tecnologias/javascript`). Solo existen si tienen al menos 2 cursos y no duplican la página de la profesión ni la del tema, para evitar contenido pobre o duplicado. Aparecen solas en el sitemap y en las páginas de faceta a medida que crece el catálogo.
 - JSON-LD de Course, LearningResource, Quiz, VideoObject, BreadcrumbList, ItemList, Organization, WebSite + SearchAction y DefinedTerm (Método ONE).
 - Sitemap con alternates y videos, `robots.txt`, `llms.txt`, imágenes OG dinámicas e IndexNow al publicar.
