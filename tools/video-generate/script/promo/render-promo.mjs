@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { FFMPEG, narrationMix } from '../lib/mix.mjs';
 import { PATHS } from '../lib/paths.mjs';
 import { voiceClip } from '../lib/voice.mjs';
-import { buildSocialCopies, buildSubtitles, PROMO_SCENES } from './promo-script.mjs';
+import { buildSocialCopies, buildSubtitles, PROMO_CATALOG, PROMO_SCENES } from './promo-script.mjs';
 
 const requireFromWeb = createRequire(path.join(PATHS.appRoot, 'apps', 'web', 'package.json'));
 const { chromium } = requireFromWeb('@playwright/test');
@@ -128,6 +128,7 @@ async function renderFormat({ name, width, height, vertical, burnSubtitles, time
     burnSubtitles,
     totalMs: timeline.totalMs,
     scenes: timeline.scenes,
+    catalog: PROMO_CATALOG,
     cues,
     captures,
   });

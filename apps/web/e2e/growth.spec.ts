@@ -10,7 +10,11 @@ test.describe('salud, PWA, embeds, donaciones y suite de aprendizaje', () => {
     page,
     request,
   }) => {
-    const health = await request.get('/api/health');
+    const live = await request.get('/api/health');
+    expect(live.status()).toBe(200);
+    expect(await live.json()).toMatchObject({ status: 'ok' });
+
+    const health = await request.get('/api/health/ready');
     expect(health.status()).toBe(200);
     const body = (await health.json()) as { checks: { db: string } };
     expect(body.checks.db).toBe('ok');

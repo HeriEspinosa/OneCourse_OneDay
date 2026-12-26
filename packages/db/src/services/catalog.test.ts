@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MIN_INTERSECTION_COURSES } from '@one/core';
 import { getDb } from '../client';
 import { cloneSeedCourse } from '../testing';
@@ -91,5 +91,58 @@ describe.skipIf(!hasDb)('intersecciones (integración)', () => {
     );
     const sitemap = await catalog.sitemap();
     expect(sitemap.intersections.en.map((i) => i.term.slug)).toContain('cybersecurity');
+  });
+});
+
+/**
+ * Transferencia: Neon limita los datos que salen de la base, así que estas lecturas no deben volver a
+ * descargar la Noción compilada ni repetir el catálogo entero en cada página.
+ */
+describe.skipIf(!hasDb)('lecturas ligeras (integración)', () => {
+  it('el sitemap trae los campos que usa y nunca el modelo completo', async () => {
+    const { courses, concepts } = await catalog.sitemap();
+    expect(courses.length).toBeGreaterThan(0);
+    expect(concepts.length).toBeGreaterThan(0);
+    for (const row of [...courses, ...concepts]) expect(row).not.toHaveProperty('data');
+
+    const sample = concepts[0]!;
+    const model = await catalog.getConceptById(sample.locale, sample.conceptId);
+    expect(sample).toMatchObject({
+      title: model!.title,
+      objective: model!.objective,
+      videos: model!.notion.videos,
+    });
+  });
+
+  it('el sitemap conserva los videos de una Noción', async () => {
+    const { conceptId, locale, data } = await db.publishedConcept.findFirstOrThrow();
+    const videos = [{ youtube: 'dQw4w9WgXcQ', title: 'Prueba' }];
+    const where = { conceptId_locale: { conceptId, locale } };
+    const model = data as { notion: object };
+    try {
+      await db.publishedConcept.update({
+        where,
+        data: { data: { ...model, notion: { ...model.notion, videos } } },
+      });
+      const { concepts } = await catalog.sitemap();
+      const row = concepts.find((c) => c.conceptId === conceptId && c.locale === locale);
+      expect(row?.videos).toEqual(videos);
+    } finally {
+      await db.publishedConcept.update({ where, data: { data: model } });
+    }
+  });
+
+  it('las intersecciones salen de las lecturas compartidas, con el mismo resultado', async () => {
+    const cards = vi.fn(catalog.listCourses);
+    const terms = vi.fn((locale: 'es' | 'en') => catalog.listTerms(locale));
+    const sharing = createCatalog(db, { cards, terms });
+    const expected = await catalog.listIntersections('es');
+    expect(await sharing.listIntersections('es')).toEqual(expected);
+    const { profession, term } = expected[0]!;
+    expect(await sharing.getIntersection('es', profession.slug, term.kind, term.slug)).toEqual(
+      await catalog.getIntersection('es', profession.slug, term.kind, term.slug),
+    );
+    expect(cards).toHaveBeenCalled();
+    expect(terms).toHaveBeenCalled();
   });
 });

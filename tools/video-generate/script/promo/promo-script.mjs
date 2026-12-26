@@ -22,6 +22,18 @@ export const PROMO_BRAND = Object.freeze({
 });
 
 /**
+ * Cifras del catálogo: única fuente para el video, la miniatura y los copys.
+ * Al ampliar `content/` se cambian aquí y, con letra, en la narración de la escena
+ * `06-catalogo-rutas` (cambiar ese texto obliga a generar su audio de nuevo).
+ */
+export const PROMO_CATALOG = Object.freeze({
+  courses: 72,
+  paths: 43,
+  specializations: 23,
+  branches: 5,
+});
+
+/**
  * 10 escenas del spot publicitario (~85 s).
  * ~40 % dedicado al Método ONE (leyes, ciclo O·N·E, ejecución real y ONE Check).
  * Todas las frases terminan en punto para respetar la entonación natural de Qwen3-TTS.
@@ -80,13 +92,13 @@ export const PROMO_SCENES = [
   {
     id: '06-catalogo-rutas',
     kicker: 'CATÁLOGO BILINGÜE ES · EN',
-    headline: '66 cursos · 40 rutas · 23 especializaciones',
+    headline: `${PROMO_CATALOG.courses} cursos · ${PROMO_CATALOG.paths} rutas · ${PROMO_CATALOG.specializations} especializaciones`,
     subheadline: 'Un curso por día hacia una profesión real.',
     type: 'catalog',
     capture: 'paths',
     secondaryCapture: 'courses',
     urlBar: 'https://one-course-one-day.vercel.app/es/rutas',
-    text: 'Hoy ya tienes sesenta y seis cursos bilingües en español e inglés, organizados en cinco ramas, cuarenta rutas de un curso por día y veintitrés especializaciones profesionales: tecnología, inteligencia artificial, datos, diseño, producto, negocios y liderazgo.',
+    text: 'Hoy ya tienes setenta y dos cursos bilingües en español e inglés, organizados en cinco ramas, cuarenta y tres rutas de un curso por día y veintitrés especializaciones profesionales: tecnología, inteligencia artificial, datos, diseño, producto, negocios y liderazgo.',
   },
   {
     id: '07-certificacion-one',
@@ -249,13 +261,6 @@ export function buildSubtitles(timelineClips, maxLineChars = 38) {
       .join('\n') + '\n';
   return { cues, srt };
 }
-
-/**
- * Cifras del catálogo para los copys. Se actualizan aquí al ampliar `content/`.
- * Las escenas del video (`PROMO_SCENES`) llevan sus propias cifras: describen la grabación ya
- * renderizada y solo deben cambiar al volver a narrarla y renderizarla.
- */
-const PROMO_CATALOG = { courses: 72, paths: 43, specializations: 23 };
 
 /** Genera copys listos para publicar en LinkedIn, Instagram/TikTok/Shorts, X y Facebook. */
 export function buildSocialCopies() {

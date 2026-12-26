@@ -13,13 +13,23 @@ import {
   getDb,
   getPlatformRatingSummary,
   platformRatingTag,
+  type Catalog,
 } from '@one/db';
 
 /**
  * Lecturas públicas cacheadas. Todo el sitio, la API y el MCP leen por aquí.
  * Al publicar, `revalidateTag` invalida solo lo que cambió.
  */
-const catalog = () => createCatalog(getDb());
+const catalog = (): Catalog =>
+  createCatalog(getDb(), { cards: listCourses, terms: listTerms, graph: getGraph });
+
+/** Grafo completo del catálogo: lo comparten las recomendaciones de todos los cursos. */
+async function getGraph() {
+  'use cache';
+  cacheLife('max');
+  cacheTag(catalogTags.all, catalogTags.graph);
+  return catalog().getGraph();
+}
 
 export async function getCourse(locale: Locale, slug: string) {
   'use cache';
@@ -134,7 +144,7 @@ export async function pathsForCourse(locale: Locale, courseId: string) {
   cacheLife('max');
   cacheTag(catalogTags.all, catalogTags.graph);
   const ids = await getDb().pathCourse.findMany({ where: { courseId }, select: { pathId: true } });
-  const all = await catalog().listPaths(locale);
+  const all = await listPaths(locale);
   return all.filter((p) => ids.some((i) => i.pathId === p.id));
 }
 

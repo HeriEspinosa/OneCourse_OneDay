@@ -179,7 +179,7 @@ flowchart LR
   DB --> ST["/studio/ratings · promedio, distribución, comentarios"]
 ```
 
-- **Salud del servicio:** `/api/health` comprueba conectividad de PostgreSQL y Upstash Redis sin exponer secretos.
+- **Salud del servicio:** dos chequeos separados. `/api/health` (ligero) confirma que la aplicación responde, sin tocar dependencias; es el indicado para monitores frecuentes. `/api/health/ready` (completo) comprueba PostgreSQL y Upstash Redis sin exponer secretos: responde 503 si falla la base y `degraded` si solo falla Redis.
 
 ## 4. Flujos principales
 

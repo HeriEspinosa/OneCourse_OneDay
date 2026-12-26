@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { PATHS } from '../lib/paths.mjs';
+import { PROMO_CATALOG } from './promo-script.mjs';
 
 const requireFromWeb = createRequire(path.join(PATHS.appRoot, 'apps', 'web', 'package.json'));
 const { chromium } = requireFromWeb('@playwright/test');
@@ -320,7 +321,7 @@ function buildHtml({ dark, homeDataUrl, methodDataUrl }) {
 
       <div class="stats-row">
         <span class="stat-chip">100 % GRATIS</span>
-        <span class="stat-chip alt">66 Cursos</span>
+        <span class="stat-chip alt">${PROMO_CATALOG.courses} Cursos</span>
         <span class="stat-chip alt">Práctica real</span>
         <span class="stat-chip alt">Open Source</span>
       </div>

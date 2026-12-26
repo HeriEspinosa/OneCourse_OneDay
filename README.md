@@ -188,12 +188,12 @@ En producción, la app **no arranca** si falta configuración crítica (`src/ins
 
 **Orden de lanzamiento**
 
-1. Proyecto en Vercel con _Root Directory_ `apps/web` (el `vercel.json` ya define build y cron). Variables de arriba en _Production_.
+1. Proyecto en Vercel con _Root Directory_ `apps/web` (el `vercel.json` ya define build y cron, y omite el despliegue si solo cambian `tools/`, `docs/` o `content/`). Variables de arriba en _Production_.
 2. Dominio propio y redirección `www` ↔ raíz hacia **una** sola URL, la de `NEXT_PUBLIC_SITE_URL`.
 3. Primer despliegue: el build de _Production_ aplica las migraciones (`pnpm db:deploy`); los _previews_ no las tocan.
 4. Contenido y equipo, desde tu equipo con las variables de producción: `pnpm content:import ./content --docker` y `pnpm admin:grant tu@correo.com ADMIN`.
 5. Verifica los textos legales (ya configurados bajo jurisdicción de República Dominicana, Ley núm. 172-13, en `packages/core/src/brand.ts` y editables desde Studio → **Sitio**).
-6. Monitoreo y PWA: apunta tu monitor de disponibilidad a `/api/health` (comprueba PostgreSQL y Upstash Redis); el Service Worker (`public/sw.js`) habilita lectura sin conexión de nociones visitadas y la página `/offline`.
+6. Monitoreo y PWA: apunta tu monitor de disponibilidad a `/api/health` (chequeo ligero: no toca la base de datos). Para vigilar también PostgreSQL y Upstash Redis usa `/api/health/ready`, con poca frecuencia (p. ej. cada hora) porque cada llamada despierta la base de Neon; el Service Worker (`public/sw.js`) habilita lectura sin conexión de nociones visitadas y la página `/offline`.
 7. Buscadores: en **Google Search Console** crea una propiedad de **dominio** (verificación con un registro TXT en el DNS) y envía `https://TU-DOMINIO/sitemap.xml`. En **Bing Webmaster Tools**, «Importar desde Google Search Console» trae el sitio y el sitemap en un paso. Activa también _Speed Insights_ y _Web Analytics_ en Vercel.
 8. Prueba de humo en producción: entrar con enlace mágico, aprobar una práctica de cada tipo (quiz, código, SQL, HTML/CSS, simulación) y publicar un curso desde Studio.
 

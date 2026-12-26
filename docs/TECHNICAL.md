@@ -241,6 +241,15 @@ Las relaciones entre cursos se comparan aparte: si solo cambian ellas, se reescr
 - Los resultados del ONE Check se imprimen a medida que termina cada curso, así que su orden puede variar entre ejecuciones.
 - Para corregir un único curso usa `--only=<curso>`.
 
+### Transferencia de la base de datos
+
+Neon limita los datos que salen de la base (5 GB al mes en el plan gratuito) y suspende el proyecto al agotarlos (`SQLSTATE 53000`). Un build prerenderiza unas 2 000 páginas, así que una consulta pesada repetida por página se multiplica. Reglas que mantienen bajo el consumo:
+
+- **Lecturas compartidas.** `createCatalog(db, shared)` acepta tres lecturas que recorren el catálogo entero (`cards`, `terms` y `graph`). `apps/web/src/lib/data.ts` le pasa versiones con `'use cache'`, de modo que cada proceso las descarga una vez y no una vez por página. Comparten las etiquetas `catalog` y `graph` con quienes las consumen, y publicar las invalida juntas.
+- **Sin `data` en los listados.** `PublishedConcept.data` contiene la Noción compilada (unos 50 KB por fila). El sitemap y `llms.txt` leen solo columnas y extraen los videos dentro de PostgreSQL.
+- **Medido el 26-12-2026** con 72 cursos y 856 conceptos publicados (es + en): el build pasó de 406 MB a 70 MB. Unos 43 MB son el contenido de cada concepto, que crece con el catálogo.
+- **Builds omitidos.** `ignoreCommand` (`apps/web/vercel.json`) cancela el despliegue si, desde el último despliegue **exitoso** de la rama (`VERCEL_GIT_PREVIOUS_SHA`), solo cambiaron `tools/`, `docs/` o `content/`. El build no lee `content/`: los cursos se publican con `pnpm content:import`, que también invalida la caché del sitio. No compara con el commit anterior porque, tras un despliegue fallido, se perderían cambios de la app. Compila siempre que haya duda: primer despliegue de una rama, _redeploy_ del mismo commit o SHA fuera del clon parcial de Vercel (10 commits). Los builds omitidos aparecen como `CANCELED` y siguen contando para el límite de despliegues de Vercel, pero no leen la base de datos.
+
 ## 5. Calidad
 
 | Comprobación                                                    | Comando                                                                                                                                                         |

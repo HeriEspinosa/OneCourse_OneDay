@@ -31,7 +31,7 @@ export async function GET() {
       .sort((a, b) => a.locale.localeCompare(b.locale))
       .map(
         (c) =>
-          `- [${c.data.title}](${absolute(routes.course(c.locale, c.slug))}) (${c.locale}, ${c.data.minutes} min): ${c.data.summary}`,
+          `- [${c.title}](${absolute(routes.course(c.locale, c.slug))}) (${c.locale}, ${c.minutes} min): ${c.summary}`,
       ),
     '',
     '## Rutas / Paths',

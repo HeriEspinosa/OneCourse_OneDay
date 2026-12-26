@@ -53,7 +53,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         return parent ? [[v.locale, routes.concept(v.locale, parent, v.slug)]] : [];
       }),
     );
-    const videos = versions[0]!.data.notion.videos.filter((video) => video.youtube || video.src);
+    const videos = versions[0]!.videos.filter((video) => video.youtube || video.src);
     add(paths, {
       lastModified: versions[0]!.updatedAt,
       changeFrequency: 'monthly',
@@ -61,8 +61,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...(videos.length
         ? {
             videos: videos.map((video) => ({
-              title: video.title ?? versions[0]!.data.title,
-              description: versions[0]!.data.objective,
+              title: video.title ?? versions[0]!.title,
+              description: versions[0]!.objective,
               thumbnail_loc: video.youtube
                 ? `https://i.ytimg.com/vi/${video.youtube}/hqdefault.jpg`
                 : absolute('/icon-512.png'),

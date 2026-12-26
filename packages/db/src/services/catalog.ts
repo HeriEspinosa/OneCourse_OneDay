@@ -7,9 +7,12 @@ import {
   type GraphCourse,
   type IntersectionKind,
   type Locale,
+  type GraphPath,
+  type GraphRelation,
   type NextReason,
   type TaxonomyKind,
 } from '@one/core';
+import type { CompiledNotion } from '@one/content';
 import type { Db } from '../client';
 import type { ConceptReadModel, CourseCard, CourseReadModel, TermRef } from '../read-models';
 
@@ -113,7 +116,32 @@ export function toCard(model: CourseReadModel): CourseCard {
 
 const asCourse = (data: unknown) => data as CourseReadModel;
 
-export function createCatalog(db: Db) {
+/** Grafo del catálogo publicado: entrada de `recommendNext`. */
+export interface CatalogGraph {
+  courses: GraphCourse[];
+  relations: GraphRelation[];
+  paths: GraphPath[];
+}
+
+/**
+ * Lecturas que recorren el catálogo ENTERO y que muchas páginas necesitan por igual.
+ * Por defecto van a la base. La web inyecta versiones cacheadas: sin compartirlas, un build las
+ * repetía una vez por página y descargaba cientos de MB (Neon cobra o limita esa transferencia).
+ */
+export interface CatalogSources {
+  cards(locale: Locale): Promise<CourseCard[]>;
+  terms(locale: Locale): Promise<TermSummary[]>;
+  graph(): Promise<CatalogGraph>;
+}
+
+export function createCatalog(db: Db, shared: Partial<CatalogSources> = {}) {
+  const sources: CatalogSources = {
+    cards: async (locale) => (await publishedCourses(locale)).map(toCard),
+    terms: (locale) => termSummaries(locale),
+    graph,
+    ...shared,
+  };
+
   async function publishedCourses(
     locale: Locale,
     where: { courseIds?: string[]; termId?: string; level?: CourseLevel } = {},
@@ -196,7 +224,7 @@ export function createCatalog(db: Db) {
   }
 
   async function intersectionsFor(locale: Locale) {
-    const [terms, courses] = await Promise.all([termSummaries(locale), publishedCourses(locale)]);
+    const [terms, courses] = await Promise.all([sources.terms(locale), sources.cards(locale)]);
     const byId = new Map(terms.map((t) => [t.id, t]));
     const pairs = computeIntersections(courses.map((c) => ({ id: c.id, terms: c.terms })));
     return {
@@ -218,7 +246,7 @@ export function createCatalog(db: Db) {
     };
   }
 
-  async function graph() {
+  async function graph(): Promise<CatalogGraph> {
     const [courses, relations, paths] = await Promise.all([
       db.course.findMany({
         where: { published: { some: {} } },
@@ -228,7 +256,7 @@ export function createCatalog(db: Db) {
       db.path.findMany({ include: { courses: { orderBy: { order: 'asc' } } } }),
     ]);
     return {
-      courses: courses.map((c): GraphCourse => ({ id: c.id, terms: c.terms.map((t) => t.term) })),
+      courses: courses.map((c) => ({ id: c.id, terms: c.terms.map((t) => t.term) })),
       relations: relations.map((r) => ({ fromId: r.fromId, toId: r.toId, type: r.type })),
       paths: paths.map((p) => ({ id: p.id, courseIds: p.courses.map((c) => c.courseId) })),
     };
@@ -280,13 +308,15 @@ export function createCatalog(db: Db) {
 
     listTerms: termSummaries,
 
+    getGraph: graph,
+
     async getTerm(locale: Locale, kind: TaxonomyKind, slug: string) {
       const translation = await db.taxonomyTermTranslation.findUnique({
         where: { kind_locale_slug: { kind, locale, slug } },
         select: { termId: true },
       });
       if (!translation) return null;
-      const all = await termSummaries(locale);
+      const all = await sources.terms(locale);
       const term = all.find((t) => t.id === translation.termId)!;
       const courses = await publishedCourses(locale, { termId: term.id });
       const courseIds = courses.map((c) => c.id);
@@ -350,7 +380,7 @@ export function createCatalog(db: Db) {
       const { courseIds, ...summary } = found;
       return {
         ...summary,
-        courses: courses.filter((c) => courseIds.includes(c.id)).map(toCard),
+        courses: courses.filter((c) => courseIds.includes(c.id)),
         alternates,
         siblings: list
           .filter((i) => i.profession.id === found.profession.id && i.term.id !== found.term.id)
@@ -483,7 +513,7 @@ export function createCatalog(db: Db) {
       completedCourseIds: string[] = [],
       limit = 3,
     ): Promise<Recommendation[]> {
-      const g = await graph();
+      const g = await sources.graph();
       const steps = recommendNext({
         currentCourseId: courseId,
         ...g,
@@ -527,11 +557,13 @@ export function createCatalog(db: Db) {
       const rows = await db.publishedCourse.findMany({
         where: { locale },
         orderBy: { courseId: 'asc' },
-        select: { data: true },
+        select: { courseId: true },
       });
       if (!rows.length) return null;
       const day = Math.floor(date.getTime() / 86_400_000);
-      return toCard(asCourse(rows[day % rows.length]!.data));
+      const { courseId } = rows[day % rows.length]!;
+      const [course] = await publishedCourses(locale, { courseIds: [courseId] });
+      return course ? toCard(course) : null;
     },
 
     async stats(locale: Locale) {
@@ -624,7 +656,10 @@ export function createCatalog(db: Db) {
       });
     },
 
-    /** Todo lo publicado, para sitemaps, llms.txt y feeds. */
+    /**
+     * Todo lo publicado, para sitemaps, llms.txt y feeds.
+     * No selecciona `data`: incluye la Noción compilada y sumaba más de 40 MB por lectura.
+     */
     async sitemap() {
       const intersections = Object.fromEntries(
         await Promise.all(
@@ -637,9 +672,17 @@ export function createCatalog(db: Db) {
           ),
         ),
       ) as Record<Locale, IntersectionSummary[]>;
-      const [courses, concepts, terms, paths, specs] = await Promise.all([
+      const [courses, concepts, videoRows, terms, paths, specs] = await Promise.all([
         db.publishedCourse.findMany({
-          select: { courseId: true, locale: true, slug: true, updatedAt: true, data: true },
+          select: {
+            courseId: true,
+            locale: true,
+            slug: true,
+            updatedAt: true,
+            title: true,
+            summary: true,
+            minutes: true,
+          },
         }),
         db.publishedConcept.findMany({
           select: {
@@ -648,16 +691,28 @@ export function createCatalog(db: Db) {
             locale: true,
             slug: true,
             updatedAt: true,
-            data: true,
+            title: true,
+            objective: true,
           },
         }),
+        // Prisma no selecciona una parte de un JSON: los videos se extraen en la propia base.
+        db.$queryRaw<
+          Array<{ conceptId: string; locale: Locale; videos: CompiledNotion['videos'] }>
+        >`
+          SELECT "conceptId", "locale"::text AS "locale", "data" #> '{notion,videos}' AS "videos"
+          FROM "PublishedConcept"
+          WHERE "data" #> '{notion,videos}' <> '[]'::jsonb`,
         db.taxonomyTerm.findMany({ include: { translations: true } }),
         db.path.findMany({ include: { translations: true } }),
         db.specialization.findMany({ include: { translations: true } }),
       ]);
+      const videosOf = new Map(videoRows.map((v) => [`${v.conceptId}:${v.locale}`, v.videos]));
       return {
-        courses: courses.map((c) => ({ ...c, data: asCourse(c.data) })),
-        concepts: concepts.map((c) => ({ ...c, data: c.data as unknown as ConceptReadModel })),
+        courses,
+        concepts: concepts.map((c) => ({
+          ...c,
+          videos: videosOf.get(`${c.conceptId}:${c.locale}`) ?? [],
+        })),
         terms,
         paths,
         specializations: specs,
